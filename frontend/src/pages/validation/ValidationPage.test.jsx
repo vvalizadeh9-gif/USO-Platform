@@ -1,22 +1,21 @@
-// ICT / CRA validation (UEP-16 §8): the view switch and its memory, selection
-// (row click, X, select-all mixed), return reasons, Undo, shortcuts ignored
-// while typing, and the viewer's tabs per file kind.
+// ICT / CRA validation (UEP-32 §4): one village inbox grouped by letter; a
+// letter's checkbox selects its villages; single and batch Confirm / Return
+// with Undo; the Return reason is required; a changed category is sent; the
+// letter on the right, its Excel tab only with an xlsx, full screen and Esc.
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { allState } from './FilingTable'
-import { missingReasons } from './ReturnPanel'
-import { readView } from './useValidation'
+import { groupByLetter, letterState, matchRow, reviewBody, toggleLetter } from './villageModel'
 
-vi.mock('../../context/AuthContext', () => ({ useAuth: () => globalThis.withSeededAccess({ user: { id: 7, role: { name: 'Coordinator' } } }) }))
+const auth = vi.hoisted(() => ({ role: 'Coordinator' }))
+vi.mock('../../context/AuthContext', () => ({ useAuth: () => globalThis.withSeededAccess({ user: { id: 7, role: { name: auth.role } } }) }))
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }))
 vi.mock('../../context/ToastContext', () => ({ useToast: () => toast }))
-vi.mock('../../shell/HomeData', () => ({ useHomeData: () => ({ data: null }) }))
+vi.mock('../../shell/crumbs', () => ({ usePageCrumb: () => {} }))
 
 const api = vi.hoisted(() => ({
-  fetchValidation: vi.fn(), fetchGroup: vi.fn(), reviewFilings: vi.fn(), fetchEmail: vi.fn(),
-  downloadEvidence: vi.fn(), downloadAttachment: vi.fn(), downloadLetterZip: vi.fn(),
+  fetchVillages: vi.fn(), fetchSheet: vi.fn(), reviewFilings: vi.fn(), fetchEmail: vi.fn(), downloadEvidence: vi.fn(),
 }))
 vi.mock('./api', () => ({
   ...api,
@@ -24,240 +23,203 @@ vi.mock('./api', () => ({
   evidenceUrl: (id) => `/api/v1/acceptance/my-work/evidence/${id}`,
   attachmentUrl: (id, i) => `/api/v1/acceptance/my-work/evidence/${id}/email/attachments/${i}`,
 }))
+vi.mock('../filing/api', () => ({
+  fetchCategories: vi.fn().mockResolvedValue([
+    { id: 1, code: 'contractor', label: 'Contractor' }, { id: 2, code: 'cpg_power', label: 'CPG Power' },
+  ]),
+}))
 vi.mock('../mywork/api', () => ({ sendNow: vi.fn(), REVIEW_PATH: '/acceptance/letters/review' }))
 
 const ValidationPage = (await import('./ValidationPage')).default
 const HOLD = 6000
 
-const filing = (id, authority, extra = {}) => ({
-  submission_id: id, authority, version: 0, village_id: id, village_code: `V-${id}`, village_name: 'روستا',
-  site_id: 1, site_code: 'TB-4471', letter_number: authority === 'ICT' ? '1405/3290' : 'CRA-77',
-  letter_date: '2026-10-14', letter_date_shamsi: '1405/07/22', requested_techs: ['3G', '4G'],
-  claims: [{ tech: '3G', result: 'approved' }, { tech: '4G', result: 'approved' }],
-  missing_techs: [], has_rejection: false, has_evidence: true, waiting_days: 1, late: false, ...extra,
+const tech = (t, claimed_status) => ({ tech: t, requested: true, claimed_status })
+const row = (id, letterId, extra = {}) => ({
+  submission_id: id, version: 2, letter_id: letterId, village_id: id, village_name: `روستا ${id}`,
+  village_code: `V-${id}`, site_code: 'ESF-118', province: 'اصفهان', contractor: 'Contractor A',
+  techs: [tech('2G', 'approved'), tech('3G', 'approved')], has_rejection: false, has_evidence: true,
+  late: false, proposed_category: null, ...extra,
+})
+const letter = (id, extra = {}) => ({
+  id, number: id, date: '2026-11-28', date_shamsi: '1405/09/07', contractor: 'Contractor A', villages: 2,
+  late: false, due_days: 3, evidence: [{ id: 11, kind: 'scan', viewer: 'pdf', filename: 'letter.pdf' }], ...extra,
 })
 
-const letter = (authority, evidence) => ({
-  authority, letter_number: authority === 'ICT' ? '1405/3290' : 'CRA-77', letter_date: '2026-10-14',
-  letter_date_shamsi: '1405/07/22', villages: 2, without_evidence: 0, evidence,
-  duplicate_use: { villages: authority === 'ICT' ? 3 : 0, contractors: 1 },
-})
-
-const ICT_FILES = [
-  { id: 11, filename: 'letter.pdf', kind: 'pdf', size_bytes: 2048 },
-  { id: 12, filename: 'mail.eml', kind: 'email', size_bytes: 900 },
-]
-
-function listFor(group) {
+function payload() {
   return {
-    authority: 'ICT', group, sla_days: 2, next_cursor: null, contractors: [{ id: 3, name: 'پیشرو فن' }],
-    provinces: [], regions: [],
-    counts: { waiting: 3, late: 0, filtered: 3, letter: 1, site: 1, has_rejection: 1 },
-    groups: [{
-      key: group === 'letter' ? '1405/3290' : '1', kind: group, label: group === 'letter' ? '1405/3290' : 'TB-4471',
-      contractor: { id: 3, name: 'پیشرو فن' }, province: 'کرمان', letter_date: '2026-10-14',
-      letter_date_shamsi: '1405/07/22', waiting_days: 1, late: false, villages: 3, rejected: 1, letters: 1,
-      other_waiting: group === 'site' ? 1 : 0,
-    }],
-  }
-}
-
-function groupFor(group) {
-  const ict = [
-    filing(101, 'ICT', { has_rejection: true, claims: [{ tech: '3G', result: 'approved' }, { tech: '4G', result: 'rejected' }] }),
-    filing(102, 'ICT', { missing_techs: ['4G'], claims: [{ tech: '3G', result: 'approved' }] }),
-    filing(103, 'ICT'),
-  ]
-  return {
-    authority: 'ICT', sla_days: 2,
-    group: listFor(group).groups[0],
-    filings: ict,
-    other: group === 'site' ? { authority: 'CRA', sla_days: 2, filings: [filing(201, 'CRA')] } : null,
-    letters: group === 'site'
-      ? [letter('ICT', ICT_FILES), letter('CRA', [{ id: 21, filename: 'scan.png', kind: 'image', size_bytes: 10 }])]
-      : [letter('ICT', ICT_FILES)],
+    authority: 'ICT', sla_days: 5, area: ['اصفهان', 'یزد'], regions: [], contractors: [],
+    counts: { villages: 3, letters: 2, late: 1 },
+    letters: [
+      letter('9870', { late: true, due_days: -2, evidence: [
+        { id: 11, kind: 'scan', viewer: 'pdf', filename: 'letter.pdf' },
+        { id: 12, kind: 'attachment', viewer: 'file', filename: 'villages.xlsx' }] }),
+      letter('9941', { villages: 1 }),
+    ],
+    letter_options: [{ id: '9870', late: true }, { id: '9941', late: false }],
+    rows: [
+      row(101, '9870', { has_rejection: true, techs: [tech('2G', 'approved'), tech('3G', 'rejected')], proposed_category: 'contractor' }),
+      row(102, '9870', { techs: [tech('2G', 'approved'), tech('3G', null)] }),
+      row(201, '9941'),
+    ],
   }
 }
 
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true })
-  window.localStorage.clear()
+  auth.role = 'Coordinator'
   for (const fn of [...Object.values(api), ...Object.values(toast)]) fn.mockReset()
-  api.fetchValidation.mockImplementation(async (params) => listFor(params.group))
-  api.fetchGroup.mockImplementation(async (group) => groupFor(group))
+  api.fetchVillages.mockResolvedValue(payload())
   api.reviewFilings.mockResolvedValue({ results: [] })
-  api.fetchEmail.mockResolvedValue({
-    from: 'ICT <ict@example.org>', to: 'co@example.org', cc: null, date: '2026-10-14T10:00:00+03:30',
-    subject: 'Acceptance', text_body: 'Approved for 3G', attachments: [],
-  })
+  api.fetchSheet.mockResolvedValue({ sheet: 'Sheet1', columns: ['A', 'B'], rows: [['Code', 'Result'], ['V-102', 'OK']], truncated: false })
 })
 afterEach(() => vi.useRealTimers())
 
 async function open() {
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
   render(<MemoryRouter><ValidationPage authority="ICT" /></MemoryRouter>)
-  await screen.findByRole('table', { name: 'ICT filings' })
+  await screen.findByText('V-101 · ESF-118')
   return user
 }
+const rowOf = (code) => screen.getByText(`${code} · ESF-118`).closest('tr')
+const passTheHold = () => act(async () => { vi.advanceTimersByTime(HOLD + 300) })
 
-const rowOf = (code) => screen.getByText(code).closest('tr')
-const passTheHold = () => act(async () => { vi.advanceTimersByTime(HOLD + 10) })
-
-describe('views', () => {
-  it('opens By letter and remembers By site per user', async () => {
-    const user = await open()
-    expect(screen.getByRole('button', { name: /By letter/, pressed: true })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 1, name: 'ICT validation' })).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: /By site/ }))
-    await screen.findByRole('table', { name: 'CRA filings' })
-    expect(readView(7)).toBe('site')
-    expect(screen.getByText('also waiting on this site')).toBeInTheDocument()
-    expect(screen.getByText(/\+1 CRA/)).toBeInTheDocument()
-  })
-
-  it('lists rejected and incomplete rows first, with a not-filed tag', async () => {
+describe('the village inbox', () => {
+  it('shows the counts, the coordinator area and groups villages under letters, late first', async () => {
     await open()
-    expect(rowOf('V-101')).toHaveClass('is-attention')
-    expect(within(rowOf('V-102')).getByText('4G not filed')).toBeInTheDocument()
-    expect(within(rowOf('V-101')).getByText('4G rejected')).toHaveClass('is-rejected')
-    expect(screen.getByText(/also used on 3 other villages/)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'ICT validation' })).toBeInTheDocument()
+    expect(screen.getByText('اصفهان · یزد')).toBeInTheDocument()
+    const groups = screen.getAllByRole('button', { name: /^Letter / })
+    expect(groups.map((b) => b.textContent)).toEqual(['Letter ۹۸۷۰', 'Letter ۹۹۴۱'])
+    expect(screen.getByText('2 d over')).toBeInTheDocument()
+    expect(screen.queryByRole('radiogroup')).toBeNull()      // no By letter / By site switch
   })
-})
 
-describe('selection', () => {
-  it('ticks on row click and X, and select-all shows mixed', async () => {
+  it('a letter checkbox selects its villages and shows mixed when partly selected', async () => {
     const user = await open()
-    await user.click(rowOf('V-101'))
-    const all = screen.getByRole('checkbox', { name: /Select all 3 ICT filings/ })
-    expect(all.indeterminate).toBe(true)
-    expect(screen.getByText('1 selected')).toBeInTheDocument()
-
-    fireEvent.keyDown(window, { key: 'j' })
-    fireEvent.keyDown(window, { key: 'x' })
-    expect(screen.getByText('2 selected')).toBeInTheDocument()
-
-    await user.click(all)
-    expect(screen.getByText('All 3 selected')).toBeInTheDocument()
-    expect(all.indeterminate).toBe(false)
+    const box = screen.getByRole('checkbox', { name: 'Select letter 9870' })
+    await user.click(screen.getByRole('checkbox', { name: 'Select V-101' }))
+    expect(box.indeterminate).toBe(true)
+    await user.click(box)
+    expect(screen.getByRole('checkbox', { name: 'Select V-102' })).toBeChecked()
+    expect(screen.getByText('selected').parentElement).toHaveTextContent('2 selected')
+    expect(screen.getByRole('button', { name: /Confirm 2/ })).toBeInTheDocument()
   })
 
-  it('selects every filing, not only the rows drawn', () => {
-    const many = Array.from({ length: 500 }, (_, i) => ({ submission_id: i }))
-    expect(allState(many, new Set(many.map((f) => f.submission_id)))).toMatchObject({ checked: true, count: 500 })
-    expect(allState(many, new Set([1]))).toMatchObject({ mixed: true, count: 1 })
-  })
-
-  it('ignores shortcuts while typing', async () => {
+  it('shows filed techs and the proposed category for a rejected village', async () => {
     await open()
-    const search = screen.getByRole('searchbox')
-    fireEvent.keyDown(search, { key: 'x' })
-    fireEvent.keyDown(search, { key: 'c' })
-    expect(screen.queryByText(/selected/)).toBeNull()
+    expect(within(rowOf('V-101')).getByRole('combobox', { name: 'Category for V-101' })).toHaveValue('contractor')
+    expect(within(rowOf('V-102')).getByTitle('3G not filed')).toBeInTheDocument()
   })
 })
 
 describe('confirm, return and undo', () => {
-  it('confirms the selection after the hold, with versions', async () => {
+  it('confirms one row after the hold, with its version and the changed category', async () => {
     const user = await open()
-    await user.click(rowOf('V-103'))
-    fireEvent.keyDown(window, { key: 'c' })
-    expect(screen.getByRole('status')).toHaveTextContent('Confirmed 1 ICT filing')
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Category for V-101' }), 'cpg_power')
+    await user.click(screen.getByRole('button', { name: 'Confirm V-101' }))
+    expect(screen.getByRole('status')).toHaveTextContent('Confirmed 1 village')
     expect(api.reviewFilings).not.toHaveBeenCalled()
     await passTheHold()
     expect(api.reviewFilings).toHaveBeenCalledWith({
-      authority: 'ICT', decision: 'confirm', items: [{ submission_id: 103, version: 0 }],
+      authority: 'ICT', decision: 'confirm', items: [{ submission_id: 101, version: 2, category: 'cpg_power' }],
     })
   })
 
-  it('Undo within the hold sends nothing and restores the row', async () => {
+  it('confirms a batch with C, and Undo within the hold sends nothing', async () => {
     const user = await open()
-    await user.click(rowOf('V-103'))
-    await user.click(screen.getByRole('button', { name: /Confirm/ }))
-    expect(screen.queryByText('V-103')).toBeNull()
+    await user.click(screen.getByRole('checkbox', { name: 'Select letter 9870' }))
+    fireEvent.keyDown(window, { key: 'c' })
+    expect(screen.getByRole('status')).toHaveTextContent('Confirmed 2 villages')
+    await act(async () => { vi.advanceTimersByTime(300) })
+    expect(screen.queryByText('V-101 · ESF-118')).toBeNull()
     await user.click(screen.getByRole('button', { name: /Undo/ }))
     await passTheHold()
     expect(api.reviewFilings).not.toHaveBeenCalled()
-    expect(screen.getByText('V-103')).toBeInTheDocument()
+    expect(screen.getByText('V-101 · ESF-118')).toBeInTheDocument()
   })
 
-  it('Return is blocked without reasons; own reasons win over the shared one', async () => {
+  it('Return needs a reason and sends it with the note for every village', async () => {
     const user = await open()
-    await user.click(rowOf('V-101'))
-    await user.click(rowOf('V-103'))
-    fireEvent.keyDown(window, { key: 'r' })
-    const send = screen.getByRole('button', { name: /Return 2 to/ })
-    await user.click(send)
-    expect(screen.getByRole('alert')).toHaveTextContent('2 filings have no reason')
-    await user.type(screen.getByRole('textbox', { name: 'Own reason for V-101' }), 'wrong village')
-    await user.click(send)
-    expect(screen.getByRole('alert')).toHaveTextContent('1 filing has no reason')
-    await user.type(screen.getByRole('textbox', { name: /Reason for all 2 selected/ }), 'illegible')
+    await user.click(screen.getByRole('checkbox', { name: 'Select V-101' }))
+    await user.click(screen.getByRole('checkbox', { name: 'Select V-201' }))
+    await user.click(screen.getByRole('button', { name: 'Return 2' }))
+    const panel = screen.getByRole('form', { name: 'Return villages' })
+    expect(within(panel).getByText('2 villages go back to the contractor')).toBeInTheDocument()
+    const send = within(panel).getByRole('button', { name: 'Return 2' })
+    expect(send).toBeDisabled()
+    await user.selectOptions(within(panel).getByRole('combobox', { name: /Return reason/ }), 'Scan unreadable')
+    await user.type(within(panel).getByRole('textbox', { name: 'Note' }), 'send a clearer copy')
     await user.click(send)
     await passTheHold()
     expect(api.reviewFilings).toHaveBeenCalledWith({
-      authority: 'ICT', decision: 'return', shared_reason: 'illegible',
-      items: [{ submission_id: 101, version: 0, reason: 'wrong village' }, { submission_id: 103, version: 0 }],
+      authority: 'ICT', decision: 'return', shared_reason: 'Scan unreadable · send a clearer copy',
+      items: [{ submission_id: 101, version: 2 }, { submission_id: 201, version: 2 }],
     })
   })
 
-  it('missingReasons needs the shared reason or one each', () => {
-    const fs = [{ submission_id: 1 }, { submission_id: 2 }]
-    expect(missingReasons(fs, '', { 1: 'x' })).toEqual([{ submission_id: 2 }])
-    expect(missingReasons(fs, 'all', {})).toEqual([])
-  })
-
-  it('sends one request per authority from a merged site', async () => {
+  it('a 409 says who decided it and reloads', async () => {
     const user = await open()
-    await user.click(screen.getByRole('button', { name: /By site/ }))
-    await screen.findByRole('table', { name: 'CRA filings' })
-    await user.click(rowOf('V-103'))
-    await user.click(rowOf('V-201'))
-    expect(screen.getByText(/1 ICT/)).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: /Confirm/ }))
+    api.reviewFilings.mockRejectedValue({ response: { status: 409, data: { detail: { errors: [
+      { code: 'stale', submission_id: 201, decided_by: 'PM', decided_at: '2026-11-29T08:00:00Z' }] } } } })
+    await user.click(screen.getByRole('button', { name: 'Confirm V-201' }))
     await passTheHold()
-    await passTheHold()
-    const sent = api.reviewFilings.mock.calls.map(([body]) => body.authority).sort()
-    expect(sent).toEqual(['CRA', 'ICT'])
-  })
-
-  it('a 409 names who decided and keeps the rest selected', async () => {
-    api.reviewFilings.mockRejectedValue({
-      response: { status: 409, data: { detail: { errors: [
-        { code: 'stale', submission_id: 103, decided_by: 'Ali R.', decided_at: '2026-10-18T07:12:00Z', status: 'approved' },
-      ] } } },
-    })
-    const user = await open()
-    await user.click(rowOf('V-101'))
-    await user.click(rowOf('V-103'))
-    fireEvent.keyDown(window, { key: 'c' })
-    await passTheHold()
-    expect(toast.info).toHaveBeenCalledWith(expect.stringMatching(/^1 was already confirmed by Ali R\./), expect.any(String))
-    expect(await screen.findByText('1 selected')).toBeInTheDocument()
-  })
-
-  it('a filing without evidence needs the outside tick', async () => {
-    api.fetchGroup.mockImplementation(async () => ({ ...groupFor('letter'), filings: [filing(301, 'ICT', { has_evidence: false })] }))
-    const user = await open()
-    await user.click(rowOf('V-301'))
-    const confirm = screen.getByRole('button', { name: /Confirm/ })
-    expect(confirm).toBeDisabled()
-    await user.click(screen.getByRole('checkbox', { name: /checked the evidence outside UEP/ }))
-    expect(confirm).toBeEnabled()
+    expect(toast.info).toHaveBeenCalledWith(expect.stringMatching(/^1 already decided by PM/))
   })
 })
 
-describe('evidence viewer', () => {
-  it('opens a tab per file and draws each kind its own way', async () => {
+describe('the letter viewer', () => {
+  it('opens the focused village\'s letter fitted to the width, with an Excel tab only when there is an xlsx', async () => {
     const user = await open()
-    await user.click(screen.getByRole('button', { name: /View/ }))
-    const viewer = screen.getByRole('region', { name: /Evidence for ICT letter/ })
-    const tabs = within(viewer).getAllByRole('tab')
-    expect(tabs.map((t) => t.textContent)).toEqual([expect.stringMatching(/^PDFletter\.pdf/), expect.stringMatching(/^MAILmail\.eml/)])
-    expect(viewer.querySelector('iframe')).toHaveAttribute('src', '/api/v1/acceptance/my-work/evidence/11#page=1&zoom=100')
-    await user.click(tabs[1])
-    expect(await within(viewer).findByText('Approved for 3G')).toBeInTheDocument()
-    expect(viewer.querySelector('iframe')).toBeNull()
+    const viewer = screen.getByRole('region', { name: 'Letter 9870' })
+    expect(viewer.querySelector('iframe')).toHaveAttribute('src', '/api/v1/acceptance/my-work/evidence/11#page=1&view=FitH')
+    await user.click(within(viewer).getByRole('tab', { name: /Excel/ }))
+    expect(await within(viewer).findByText('V-102')).toBeInTheDocument()
+    await user.click(rowOf('V-201'))
+    const other = screen.getByRole('region', { name: 'Letter 9941' })
+    expect(within(other).queryByRole('tab', { name: /Excel/ })).toBeNull()
+  })
+
+  it('highlights the focused village\'s row in the Excel grid', async () => {
+    const user = await open()
+    await user.click(rowOf('V-102'))
+    const viewer = screen.getByRole('region', { name: 'Letter 9870' })
+    await user.click(within(viewer).getByRole('tab', { name: /Excel/ }))
+    expect((await within(viewer).findByText('V-102')).closest('tr')).toHaveClass('is-hit')
+  })
+
+  it('full screen closes on Esc and gives focus back to its button', async () => {
+    const user = await open()
+    const button = screen.getByRole('button', { name: 'Full screen' })
+    await user.click(button)
+    expect(screen.getByRole('dialog', { name: /full screen/ })).toBeInTheDocument()
     fireEvent.keyDown(window, { key: 'Escape' })
-    expect(screen.queryByRole('region', { name: /Evidence for ICT letter/ })).toBeNull()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(button).toHaveFocus()
+  })
+})
+
+describe('the model', () => {
+  const rows = [row(1, 'A'), row(2, 'A'), row(3, 'B')]
+  it('groups rows by letter and hides held ones', () => {
+    const g = groupByLetter([letter('A'), letter('B')], rows, new Set([3]))
+    expect(g.map((x) => [x.letter.id, x.rows.length])).toEqual([['A', 2]])
+  })
+  it('toggles a whole letter', () => {
+    const a = rows.slice(0, 2)
+    const on = toggleLetter(new Set([1]), a)
+    expect(letterState(a, on)).toBe('all')
+    expect(letterState(a, toggleLetter(on, a))).toBe('none')
+  })
+  it('sends a category only where the reviewer changed a rejected village\'s proposal', () => {
+    const body = reviewBody({
+      authority: 'ICT', decision: 'confirm',
+      rows: [row(1, 'A', { has_rejection: true, proposed_category: 'contractor' }), row(2, 'A', { has_rejection: true, proposed_category: 'contractor' })],
+      categories: { 1: 'contractor', 2: 'cpg_power' },
+    })
+    expect(body.items).toEqual([{ submission_id: 1, version: 2 }, { submission_id: 2, version: 2, category: 'cpg_power' }])
+  })
+  it('finds the Excel row whose cell equals the village code', () => {
+    expect(matchRow({ rows: [['x'], ['  v-9 ', 'ok']] }, 'V-9')).toBe(1)
+    expect(matchRow({ rows: [['V-90']] }, 'V-9')).toBe(-1)
   })
 })

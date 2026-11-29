@@ -511,3 +511,172 @@ def test_f10_cpg_power_comments_and_marks_fixed_its_own_case(client, who):
         assert {(e.new_value or {}).get("owner_action") for e in logged} >= {"comment", "fixed"}
     finally:
         db.close()
+
+
+# ---------------------------------------------------------------------------
+# UEP-32: Filing's village view and a result per technology
+# ---------------------------------------------------------------------------
+def _xlsx_bytes(rows=(("Code", "Result"), ("C-m1", "OK"))) -> bytes:
+    import io
+
+    from openpyxl import Workbook
+
+    book = Workbook()
+    for r in rows:
+        book.active.append(list(r))
+    out = io.BytesIO()
+    book.save(out)
+    return out.getvalue()
+
+
+def _upload(client, h, name, body) -> str:
+    r = client.post(f"{API}/scans", headers=h, files={"file": (name, body)})
+    assert r.status_code == 201, r.text
+    return r.json()["scan_id"]
+
+
+def _add_village(label, tech, *, province="p1", contractor="ca") -> int:
+    """A fresh on-air village after the seed (its case is made on the next inbox read)."""
+    from app.models.workitem import Site, Village, WorkItem
+
+    db = SessionLocal()
+    try:
+        site = Site(site_code=f"CS-{label}", province_id=IDS[province])
+        db.add(site)
+        db.flush()
+        wi = WorkItem(site_id=site.id, site_type="Target", requested_technology=tech, dt_status="Done",
+                      dt_sc_contractor_id=IDS[contractor], dt_date_gregorian=date(2015, 1, 1),
+                      current_stage="DT Done", last_stage=ONAIR)
+        db.add(wi)
+        db.flush()
+        v = Village(work_item_id=wi.id, village_code=f"C-{label}", village_name=f"روستا {label}",
+                    target_classification="هدف", ict_status="NotFiled")
+        db.add(v)
+        db.commit()
+        V[label] = v.id
+        return v.id
+    finally:
+        db.close()
+
+
+def _villages(client, h, authority="ICT", **params) -> dict:
+    return _inbox(client, h, authority, view="villages", **params)
+
+
+def _items(client, h, items, comment="Letter received", authority="ICT", scans=None):
+    return client.post(f"{API}/cases/update", headers=h, json={
+        "authority": authority, "comment": comment, "letter_no": "9941", "letter_date": "1405/08/21",
+        "scan_ids": scans if scans is not None else [_scan(client, h)], "items": items,
+    })
+
+
+def _claims_of(village_id) -> dict[str, str]:
+    from app.models.acceptance_workflow import AcceptanceSubmission
+
+    db = SessionLocal()
+    try:
+        sub = (db.query(AcceptanceSubmission).filter_by(village_id=village_id, authority="ICT")
+               .order_by(AcceptanceSubmission.id.desc()).first())
+        return {t.technology: t.claimed_status for t in sub.technologies}
+    finally:
+        db.close()
+
+
+def test_uep32_village_view_rows_carry_province_contractor_techs_and_bucket(client, who):
+    _add_village("m1", "2G3G4G")
+    payload = _villages(client, who["pm"])
+    rows = {r["village_id"]: r for r in payload["rows"]}
+    m1 = rows[V["m1"]]
+    assert m1["province"] == "CaseProv1" and m1["contractor"] == "Contractor A"
+    assert [t["tech"] for t in m1["techs"]] == ["2G", "3G", "4G"]
+    assert {t["state"] for t in m1["techs"]} == {"waiting"}
+    assert m1["status_bucket"] == "not_filled" and m1["read_only"] is False
+    assert sum(payload["buckets"].values()) == len(payload["rows"])
+    # Not filled first, then rejected, then the rest.
+    order = [r["status_bucket"] for r in payload["rows"]]
+    assert order == sorted(order, key=["not_filled", "rejected", "waiting", "rejected_teams", "in_validation"].index)
+    # A commented village has a last comment and is no longer "not filled".
+    a2 = rows[V["a2"]]
+    assert a2["last_comment"]["text"] and a2["last_comment"]["age_days"] == 0
+    # The groups view is untouched.
+    assert _inbox(client, who["pm"])["groups"]
+
+
+def test_uep32_contractor_sees_team_basket_villages_read_only(client, who):
+    # ``rej`` (contractor A) sits in the PM's Parked basket since the basket test.
+    payload = _villages(client, who["co_a"])
+    rows = {r["village_id"]: r for r in payload["rows"]}
+    assert rows[V["rej"]]["read_only"] is True
+    assert rows[V["rej"]]["status_bucket"] == "rejected_teams"
+    assert payload["buckets"]["rejected_teams"] >= 1
+    # The inbox's own scope and counts stay narrow; a save there is refused.
+    assert V["rej"] not in _rows(_inbox(client, who["co_a"]))
+    assert payload["counts"] == _inbox(client, who["co_a"])["counts"]
+    r = _items(client, who["co_a"], [{"village_id": V["rej"], "techs": {"2G": "approved"}}])
+    assert r.status_code == 404
+
+
+def test_uep32_one_rejected_tech_rejects_the_village_with_per_tech_claims(client, who):
+    r = _items(client, who["pm"], [{"village_id": V["m1"], "category": "cpg_power",
+                                    "techs": {"2G": "approved", "3G": "approved", "4G": "rejected"}}])
+    assert r.status_code == 200, r.text
+    assert r.json()["applied"] == [V["m1"]] and r.json()["choice"] == "rejected"
+    assert _claims_of(V["m1"]) == {"2G": "Approved", "3G": "Approved", "4G": "Rejected"}
+    assert set(_rows(_inbox(client, who["power"]))) == {V["m1"]}
+
+
+def test_uep32_items_need_a_category_and_every_open_tech(client, who):
+    vid = _add_village("m2", "2G3G")
+    _villages(client, who["pm"])
+    r = _items(client, who["pm"], [{"village_id": vid, "techs": {"2G": "approved", "3G": "rejected"}}])
+    assert r.status_code == 400
+    assert {"field": "category", "code": "missing", "village_id": vid} in r.json()["detail"]["errors"]
+    r = _items(client, who["pm"], [{"village_id": vid, "techs": {"2G": "approved"}}])
+    assert r.status_code == 400
+    assert any(e["code"] == "missing" and e.get("tech") == "3G" for e in r.json()["detail"]["errors"])
+    r = _items(client, who["pm"], [{"village_id": vid, "techs": {"2G": "approved", "3G": "approved", "4G": "approved"}}])
+    assert r.status_code == 400
+    assert any(e["code"] == "unknown" and e.get("tech") == "4G" for e in r.json()["detail"]["errors"])
+    r = _items(client, who["pm"], [{"village_id": vid, "techs": {"2G": "waiting", "3G": "approved"}}])
+    assert r.status_code == 400
+
+
+def test_uep32_scan_rule_one_pdf_and_an_optional_excel(client, who):
+    vid = V["m2"]
+    xlsx = _upload(client, who["pm"], "villages.xlsx", _xlsx_bytes())
+    body = [{"village_id": vid, "techs": {"2G": "approved", "3G": "approved"}}]
+    r = _items(client, who["pm"], body, scans=[xlsx])
+    assert r.status_code == 400 and r.json()["detail"]["errors"][0]["field"] == "scan"
+    r = _items(client, who["pm"], body, scans=[_scan(client, who["pm"]), xlsx, xlsx])
+    assert r.status_code == 400
+    r = _items(client, who["pm"], body, scans=[_scan(client, who["pm"]), xlsx])
+    assert r.status_code == 200, r.text
+    assert r.json()["choice"] == "approved" and r.json()["applied"] == [vid]
+    assert V["m2"] not in _rows(_inbox(client, who["pm"]))
+
+
+def test_uep32_contractor_items_go_to_validation_and_old_body_still_works(client, who):
+    vid = _add_village("m3", "2G3G")
+    _villages(client, who["co_a"])
+    r = _items(client, who["co_a"], [{"village_id": vid, "category": "contractor",
+                                      "techs": {"2G": "rejected", "3G": "approved"}}])
+    assert r.status_code == 200, r.text
+    assert r.json()["in_validation"] == [vid] and r.json()["applied"] == []
+    row = {x["village_id"]: x for x in _villages(client, who["pm"])["rows"]}[vid]
+    assert row["status_bucket"] == "in_validation"
+    assert {t["state"] for t in row["techs"]} == {"in_validation"}
+    # The UEP-22 single-choice body is unchanged.
+    other = _add_village("m4", "2G")
+    _villages(client, who["pm"])
+    r = _save(client, who["pm"], [other], "approved", comment="ok", **_letter(client, who["pm"]))
+    assert r.status_code == 200, r.text
+    assert r.json()["choice"] == "approved"
+
+
+def test_uep32_save_comment_keeps_a_rejected_village_where_it_is(client, who):
+    # ``m1`` is rejected into CPG Power (above); a comment alone does not fix it.
+    r = _save(client, who["pm"], [V["m1"]], "comment", comment="Asked CPG Power for a date")
+    assert r.status_code == 200, r.text
+    assert set(_rows(_inbox(client, who["power"]))) == {V["m1"]}
+    row = {x["village_id"]: x for x in _villages(client, who["pm"])["rows"]}[V["m1"]]
+    assert row["last_comment"]["text"] == "Asked CPG Power for a date" and row["state"] == "rejected"

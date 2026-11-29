@@ -21,6 +21,7 @@ from app.core.deps import PM
 from app.models.reference import User
 from app.services import acceptance_validation as V
 from app.services import email_evidence, evidence_store
+from app.services import evidence_sheet as evidence_sheet_service
 from app.services.acceptance_letters import normalize_letter_number
 from app.services.audit import record_audit
 
@@ -88,6 +89,31 @@ def validation_list(
         "provinces": result.provinces if user.role.name == PM else [],
         "regions": result.regions if user.role.name == PM else [],
     }
+
+
+@router.get("/my-work/validation/villages")
+def validation_villages(
+    authority: str = Query(..., description="ICT|CRA"),
+    letter_id: str | None = Query(None, max_length=120),
+    late: bool = False,
+    contractor_id: int | None = None,
+    region_id: int | None = None,
+    q: str | None = Query(None, max_length=120),
+    db: Session = Depends(get_db),
+    user: User = Depends(require_validator),
+) -> dict:
+    """UEP-32: every filed village waiting for one authority, grouped by
+    letter, late first -- same scope and filters as ``validation_list``."""
+    if region_id is not None and user.role.name != PM:
+        raise _error(403, "forbidden_filter", "Province and region filters are the PM's")
+    out = _run(V.village_inbox, db, user, _authority(authority),
+               V.Filters(late=late, contractor_id=contractor_id, region_id=region_id, q=q),
+               normalize_letter_number(letter_id) if letter_id else None)
+    if user.role.name != PM:
+        out["regions"] = []
+    # The coordinator's area chip: the provinces they are granted.
+    out["area"] = [] if user.sees_all_provinces else sorted(p.name for p in user.provinces)
+    return out
 
 
 @router.get("/my-work/validation/{group}/{key:path}")
@@ -166,6 +192,25 @@ def evidence_view(
     response = _serve(db, record, inline=True)
     _audit(db, user, audit_actions.EVIDENCE_VIEWED, record, submission)
     return response
+
+
+@router.get("/my-work/evidence/{evidence_id}/sheet")
+def evidence_sheet(
+    evidence_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_worker),
+) -> dict:
+    """UEP-32: an Excel attachment's first sheet as rows, read-only and capped
+    (``evidence_sheet``). Same access as the download; 415 for anything else."""
+    record, submission = _run(V.evidence_record, db, user, evidence_id)
+    if evidence_store.extension_of(record.stored_path) != "xlsx":
+        raise _error(415, "not_a_workbook", "Only an Excel attachment has a sheet")
+    try:
+        sheet = evidence_sheet_service.first_sheet(_bytes(db, record))
+    except evidence_sheet_service.SheetError as exc:
+        raise _error(422, "unreadable_workbook", str(exc)) from None
+    _audit(db, user, audit_actions.EVIDENCE_VIEWED, record, submission, {"sheet": sheet.name})
+    return {"sheet": sheet.name, "columns": sheet.columns, "rows": sheet.rows, "truncated": sheet.truncated}
 
 
 @router.get("/my-work/evidence/{evidence_id}/download")

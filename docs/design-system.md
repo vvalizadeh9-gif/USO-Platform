@@ -551,3 +551,50 @@ Month and Area share one layout: a **measure list** on the left (288px, 224px be
 - **Measure list** (`MeasureList.jsx`): groups under a 24px icon tile (`--uep-accent-tint`), an uppercase 12px title and the unit. A row is a button; the selected one is solid `--uep-accent` with `--uep-on-accent` text (muted parts on `--uep-accent-on-tint`), one at a time, `aria-pressed`. Headline rows: name 600, figure 20px `--uep-weight-bold`. Others: 34px, secondary ink. Area's five measures are equal 60px rows; Total villages is an information row on `--uep-page`, not a button.
 - **One accent.** Colour marks the exception only. Month's share strip (14px, `--uep-share-strip`): leader `--uep-accent`, second `--uep-rank-second`, the rest `--uep-border-strong`, Unattributed hatched grey and last. Where fewer is better, the top two are `--uep-text` / `--uep-text-3`, never red. No green on this page.
 - **Deviation bar** (`RankBar.jsx`, 10px, `--uep-rank-bar`): `--uep-track` with a 1px `--uep-border` inset; `--uep-neutral-data` up to the lower of rate and national; the difference solid `--uep-accent` when better, or `--uep-danger-stripe`/`--uep-danger-tint` stripes with a `--uep-danger-edge` inset when worse; a 2px `--uep-text` tick at national. The fill grows over `--uep-dur-grow` with `--uep-ease-grow`, the difference `--uep-grow-follow` later; off under reduced motion. Every bar has a spoken label ("Qazvin 40%, national 51%, 11 points behind"), and every gap is also signed text.
+
+## Acceptance refined: filing panel, rail late pill, motion (UEP-32)
+
+### Rail tiles and the late pill
+
+Rail items lead with a 24px tile (radius 6) in the page's colour (`--uep-ict`,
+`--uep-cra`, `--uep-app-acceptance`) and a white Carbon icon, label 14, count on
+the right. Pages may name a `section` (Filing, Validation): a 12/600 caption.
+The count is neutral (12/500 `--uep-text-2`) and turns into a red pill
+(`--uep-danger-tint` / `--uep-danger`, 12/600, radius 4, `title="N late"`)
+when the page has late items (Home's `late` per queue).
+
+### Filling panel
+
+Right column, `--uep-filing-panel` (440px), full height, **never scrolls**:
+header (village 18/600 Vazirmatn, meta 13), the Now line (status pill, days,
+last comment cut to one line), a bordered group with one row per requested
+technology and an `Approved | Rejected` segmented control (30px; pressed =
+green or red tint, never solid; a second click clears), the light-red rejection
+box with the seven category chips (26px, radius 999), the letter row (number,
+Shamsi date, two 64px upload squares: Scan *, Excel), the comment (52px; 44px
+under 820px height) and a sticky footer with the outcome text and the one
+primary button. Under 820px height the panel uses gap 10 and row padding 5.
+
+### Buttons and shadows
+
+Buttons 34px (small 28), radius 8, 13/500. Secondary: white, 1px
+`--uep-border-strong`, `--uep-shadow-1`. Primary: cobalt with a 1px cobalt
+shadow and a faint inner top light. Press scale .98 (100ms); focus
+`--uep-focus-ring-32` (3px cobalt at 22%). `--uep-shadow-3` is for menus and
+full screen. Scroll bars are thin with a transparent track
+(`--uep-scrollbar-thumb`).
+
+### Motion
+
+| What | Motion |
+|---|---|
+| Hover, selection, toggles | 150ms `--uep-ease-standard` |
+| Press | scale .98 / .94 (mini toggles), 100ms |
+| Row selection edge | scaleY 0 → 1, 200ms |
+| Panel content on village change | fade + 6px rise, 220ms |
+| Rejection box and letter row appear | fade + 6px rise, 200ms |
+| Saved / confirmed rows leave | fade + 12px left, 200ms |
+| Status bar | grow from the left, 600ms, page open only |
+| Full screen | fade 200ms, content scale .97 → 1, 240ms |
+
+Everything stops under `prefers-reduced-motion`; no animation blocks input.

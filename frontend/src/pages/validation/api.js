@@ -43,3 +43,9 @@ export const downloadLetterZip = (authority, letterNumber) => save(
   `${BASE}/letters/evidence.zip`, { authority, letter_number: letterNumber },
   `${authority}-${letterNumber.replaceAll('/', '-')}.zip`,
 )
+
+/** UEP-32: every filed village waiting for one authority, grouped by letter. */
+export const fetchVillages = (params) => api.get(`${BASE}/validation/villages`, { params }).then((r) => r.data)
+
+/** UEP-32: an Excel attachment's first sheet as rows (read-only, capped). */
+export const fetchSheet = (id) => api.get(`${BASE}/evidence/${id}/sheet`).then((r) => r.data)

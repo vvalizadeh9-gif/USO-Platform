@@ -81,3 +81,41 @@ export function validationEmail() {
     attachments: [{ index: 0, filename: 'cra-scan.pdf', content_type: 'application/pdf', size_bytes: 120000, kind: 'pdf' }],
   }
 }
+
+// UEP-32: the village inbox -- three letters (one late, one with an Excel
+// attachment), enough villages that the table scrolls inside its card.
+const tech = (t, claimed_status) => ({ tech: t, requested: true, claimed_status })
+function villageRow(id, letterId, i) {
+  const rejected = i % 5 === 0
+  return {
+    submission_id: id, version: 1, letter_id: letterId, village_id: id, village_name: NAMES[i % NAMES.length],
+    village_code: `KR-${1000 + id}-V1`, site_code: `TB-${4400 + (i % 9)}`, province: 'کرمان', contractor: 'پیشرو فن',
+    techs: [tech('2G', 'approved'), tech('3G', rejected ? 'rejected' : 'approved'), tech('4G', i % 7 === 3 ? null : 'approved')],
+    has_rejection: rejected, has_evidence: true, late: letterId === '9870', proposed_category: rejected ? 'contractor' : null,
+  }
+}
+
+export function validationVillages(url) {
+  const authority = new URL(url).searchParams.get('authority') || 'ICT'
+  const plan = [['9870', 14], ['9941', 12], ['9958', 10]]
+  const rows = plan.flatMap(([letterId, n], k) => Array.from({ length: n }, (_, i) => villageRow(1000 * (k + 1) + i, letterId, i)))
+  const letters = [
+    { id: '9870', number: '9870', date: '2026-11-20', date_shamsi: '1405/08/29', contractor: 'پیشرو فن', villages: 14, late: true, due_days: -2,
+      evidence: [{ id: 11, kind: 'scan', viewer: 'pdf', filename: 'ict-9870.pdf' }, { id: 31, kind: 'attachment', viewer: 'file', filename: 'villages-9870.xlsx' }] },
+    { id: '9941', number: '9941', date: '2026-11-26', date_shamsi: '1405/09/05', contractor: 'پیشرو فن', villages: 12, late: false, due_days: 3,
+      evidence: [{ id: 12, kind: 'scan', viewer: 'pdf', filename: 'ict-9941.pdf' }] },
+    { id: '9958', number: '9958', date: '2026-11-27', date_shamsi: '1405/09/06', contractor: 'پیشرو فن', villages: 10, late: false, due_days: 4,
+      evidence: [{ id: 13, kind: 'scan', viewer: 'pdf', filename: 'ict-9958.pdf' }] },
+  ]
+  return {
+    authority, sla_days: 5, area: ['کرمان', 'یزد'], regions: [], contractors: [{ id: 3, name: 'پیشرو فن' }],
+    counts: { villages: rows.length, letters: letters.length, late: 14 },
+    letters, rows, letter_options: letters.map((l) => ({ id: l.id, late: l.late })),
+  }
+}
+
+export function validationSheet() {
+  const rows = [['Village code', 'Site', '2G', '3G', '4G']]
+  for (let i = 0; i < 14; i += 1) rows.push([`KR-${2000 + i}-V1`, `TB-${4400 + (i % 9)}`, 'OK', 'OK', 'OK'])
+  return { sheet: 'Villages', columns: ['A', 'B', 'C', 'D', 'E'], rows, truncated: false }
+}

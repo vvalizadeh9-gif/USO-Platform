@@ -32,6 +32,16 @@ export const CATEGORY_OWNER_ROLES = [
   'HuaweiCleanup',
 ]
 
+// UEP-32: the rejection-owner roles. They keep their own basket (Acceptance ›
+// My basket) and have no ICT / CRA filing. Mirrors core/deps.TEAM_BASKET_ROLES.
+export const TEAM_BASKET_ROLES = ['NwgPlanning', 'CpgPso', 'CpgRolloutPM', 'CpgPower', 'ManagedService']
+
+export const isTeamBasketRole = (user) => TEAM_BASKET_ROLES.includes(user?.role?.name)
+
+/** ICT / CRA filing: the PM, coordinators and contractors (UEP-32 §1.2). */
+const FILING_ROLES = ['PM', 'Coordinator', 'Contractor']
+export const canFile = (user) => can(user, FEATURE.ACCEPTANCE_CASES) && FILING_ROLES.includes(user?.role?.name)
+
 export function isCategoryOwner(roleName) {
   return CATEGORY_OWNER_ROLES.includes(roleName)
 }

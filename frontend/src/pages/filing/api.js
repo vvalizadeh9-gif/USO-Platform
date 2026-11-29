@@ -21,3 +21,6 @@ export function uploadScan(file) {
 
 export const fetchBaskets = (authority) => get('/insights/acceptance-baskets', { authority })
 export const fetchBasketCell = (params) => get('/insights/acceptance-baskets/cell', params)
+
+/** UEP-32: one authority's villages with their status bucket, techs and last comment. */
+export const fetchVillages = (params) => get('/acceptance/inbox', { ...params, view: 'villages' })
