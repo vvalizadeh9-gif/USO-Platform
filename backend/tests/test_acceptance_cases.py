@@ -671,3 +671,12 @@ def test_uep32_contractor_items_go_to_validation_and_old_body_still_works(client
     r = _save(client, who["pm"], [other], "approved", comment="ok", **_letter(client, who["pm"]))
     assert r.status_code == 200, r.text
     assert r.json()["choice"] == "approved"
+
+
+def test_uep32_save_comment_keeps_a_rejected_village_where_it_is(client, who):
+    # ``m1`` is rejected into CPG Power (above); a comment alone does not fix it.
+    r = _save(client, who["pm"], [V["m1"]], "comment", comment="Asked CPG Power for a date")
+    assert r.status_code == 200, r.text
+    assert set(_rows(_inbox(client, who["power"]))) == {V["m1"]}
+    row = {x["village_id"]: x for x in _villages(client, who["pm"])["rows"]}[V["m1"]]
+    assert row["last_comment"]["text"] == "Asked CPG Power for a date" and row["state"] == "rejected"

@@ -13,8 +13,36 @@ function row(i, state) {
   }
 }
 
+// UEP-32: Filing's village view -- three technologies, every bucket.
+const BUCKETS = ['not_filled', 'rejected', 'waiting', 'in_validation']
+function villageRow(i) {
+  const bucket = BUCKETS[i % BUCKETS.length]
+  const base = row(i, bucket === 'rejected' ? 'rejected' : 'waiting')
+  return {
+    ...base, work_item_id: i, province: 'اصفهان', contractor: 'Contractor A', contractor_id: 1,
+    category_code: bucket === 'rejected' ? 'cpg_power' : null, status_bucket: bucket,
+    in_validation: bucket === 'in_validation', read_only: false,
+    techs: ['2G', '3G', '4G'].map((tech, k) => ({ tech, state: bucket === 'in_validation' ? 'in_validation' : (k === 2 && bucket === 'rejected' ? 'rejected' : 'waiting') })),
+    last_comment: { text: 'Asked ICT for the letter; they promised it next week after the site visit', by: 'Coordinator', age_days: 3 },
+  }
+}
+
+export function casesVillages(authority) {
+  const rows = Array.from({ length: 48 }, (_, i) => villageRow(i + 1))
+  const buckets = { not_filled: 0, rejected: 0, waiting: 0, rejected_teams: 0, in_validation: 0 }
+  rows.forEach((r) => { buckets[r.status_bucket] += 1 })
+  const order = ['not_filled', 'rejected', 'waiting', 'rejected_teams', 'in_validation']
+  rows.sort((a, b) => order.indexOf(a.status_bucket) - order.indexOf(b.status_bucket))
+  return {
+    authority, view: 'villages', counts: { all: 48 }, groups: [], sla_days: 14, fresh_days: 7, buckets, rows,
+    contractors: [{ id: 1, name: 'Contractor A' }, { id: 2, name: 'Contractor B' }],
+    can: { record_letters: true, comment: true, fix: true, change_basket: true, lands_directly: true, read_only: false },
+  }
+}
+
 export function casesInbox(url) {
   const authority = new URL(url).searchParams.get('authority') || 'ICT'
+  if (new URL(url).searchParams.get('view') === 'villages') return casesVillages(authority)
   const waiting = Array.from({ length: 30 }, (_, i) => row(i + 1, 'waiting'))
   const rejected = Array.from({ length: 12 }, (_, i) => row(i + 40, 'rejected'))
   return {

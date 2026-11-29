@@ -46,7 +46,11 @@ from .validation_link import CaseContext, basket_owner
 CHOICE_WAITING = "waiting"
 CHOICE_APPROVED = "approved"
 CHOICE_REJECTED = "rejected"
-CHOICES = (CHOICE_WAITING, CHOICE_APPROVED, CHOICE_REJECTED)
+#: UEP-32 "Save comment": a comment only, whatever the state (``waiting`` on a
+#: rejected case means "Fixed · back to contractor").
+CHOICE_COMMENT = "comment"
+CHOICES = (CHOICE_WAITING, CHOICE_APPROVED, CHOICE_REJECTED, CHOICE_COMMENT)
+NO_LETTER = (CHOICE_WAITING, CHOICE_COMMENT)
 CHOICE_MIXED = "mixed"
 TECH_RESULTS = (CHOICE_APPROVED, CHOICE_REJECTED)
 MAX_VILLAGES = letters.MAX_VILLAGES
@@ -115,7 +119,7 @@ def field_errors(req: UpdateRequest) -> list[dict]:
         errors.append({"field": "comment", "code": "missing"})
     if req.choice == CHOICE_REJECTED and not req.category:
         errors.append({"field": "category", "code": "missing"})
-    if req.choice != CHOICE_WAITING:
+    if req.choice not in NO_LETTER:
         if not (req.letter_no or "").strip():
             errors.append({"field": "letter_no", "code": "missing"})
         if not (req.letter_date or "").strip():
@@ -134,7 +138,7 @@ def may_save(user: User, kind: str, choice: str, row: CaseRow) -> bool:
     if kind == scope.KIND_CONTRACTOR:
         return True
     if kind == scope.KIND_TEAM:
-        return choice == CHOICE_WAITING and row.state == STATE_REJECTED
+        return choice in NO_LETTER and row.state == STATE_REJECTED
     return False
 
 
@@ -201,8 +205,8 @@ def save(db: Session, user: User, req: UpdateRequest) -> UpdateOutcome:
     rows = _rows(db, user, kind, req, authority)
     transitions.lock(db, [r.case_id for r in rows])
     text = req.comment.strip()
-    if req.choice == CHOICE_WAITING:
-        _save_waiting(db, user, rows, text, req.request_id, outcome)
+    if req.choice in NO_LETTER:
+        _save_waiting(db, user, rows, text, req.request_id, outcome, fix=req.choice == CHOICE_WAITING)
     else:
         _save_letter(db, user, rows, req, authority, category, text, outcome)
     _audit(db, user, req, authority, category, outcome)
@@ -210,10 +214,10 @@ def save(db: Session, user: User, req: UpdateRequest) -> UpdateOutcome:
 
 
 def _save_waiting(db: Session, user: User, rows: list[CaseRow], text: str,
-                  request_id: str | None, outcome: UpdateOutcome) -> None:
+                  request_id: str | None, outcome: UpdateOutcome, *, fix: bool = True) -> None:
     for row in rows:
         case = transitions.case_for(db, row.village_id, row.authority)
-        if row.state == STATE_REJECTED:
+        if fix and row.state == STATE_REJECTED:
             transitions.fix(db, case, user, text, contractor=row.contractor_name, request_id=request_id)
         else:
             transitions.comment(db, case, user, text, request_id=request_id)

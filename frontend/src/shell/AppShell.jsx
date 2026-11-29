@@ -58,7 +58,7 @@ function readLastApp() {
 export default function AppShell() {
   const { user, logout, mustChangePassword } = useAuth()
   const location = useLocation()
-  const { counts } = useHomeData()
+  const { counts, late } = useHomeData()
   const [pageMode, setPageMode] = useState(PAGE_MODE.scroll)
   const [pageCrumb, setPageCrumb] = useState(null)
   const pageModeValue = useMemo(() => ({ setMode: setPageMode }), [])
@@ -96,7 +96,7 @@ export default function AppShell() {
         onSignOut={logout}
       />
       <div className="uep-shell-body">
-        {!isHome && <AppRail app={app} activePage={page} counts={counts} />}
+        {!isHome && <AppRail app={app} activePage={page} counts={counts} late={late} />}
         <main className={`main main-${pageMode} uep-shell-main ${isHome ? 'is-home' : ''}`.trim()}>
           <PageCrumbContext.Provider value={setPageCrumb}>
           <PageModeContext.Provider value={pageModeValue}>

@@ -507,6 +507,14 @@
   font-weight: var(--uep-weight-semibold);
 }
 .uep-rail-count { font-size: var(--uep-fs-caption); font-weight: var(--uep-weight-medium); }
+/* UEP-32: a page with late items. */
+.uep-rail-count.is-late {
+  padding: 0 6px;
+  border-radius: var(--uep-radius-sm);
+  background: var(--uep-danger-tint);
+  color: var(--uep-danger);
+  font-weight: var(--uep-weight-semibold);
+}
 
 /* Narrow screens: the rail collapses to its header; on mobile it stacks. */
 @media (max-width: 1100px) {

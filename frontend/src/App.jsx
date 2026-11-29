@@ -6,7 +6,7 @@ import { useAuth } from './context/AuthContext'
 import { Loading } from './components/ui'
 import { loginPathFor } from './lib/returnTo'
 import { AREA, FEATURE as F, meets } from './lib/access'
-import { HOME_ROLES, canOpenMonthlyPlan, homeFor } from './lib/roles'
+import { HOME_ROLES, canFile, canOpenMonthlyPlan, homeFor, isTeamBasketRole } from './lib/roles'
 import NoAccess from './components/NoAccess'
 import Login from './pages/Login'
 
@@ -24,6 +24,8 @@ const ExplorerList = lazy(() => import('./pages/explorer/ExplorerList'))
 const SiteRecord = lazy(() => import('./pages/explorer/SiteRecord'))
 const Home = lazy(() => import('./pages/Home'))
 const FilingPage = lazy(() => import('./pages/filing/FilingPage'))
+const FillByLetterPage = lazy(() => import('./pages/filing/FillByLetterPage'))
+const BasketPage = lazy(() => import('./pages/filing/BasketPage'))
 const AcceptanceBaskets = lazy(() => import('./pages/reports/AcceptanceBaskets'))
 const ValidationPage = lazy(() => import('./pages/validation/ValidationPage'))
 const MonthlyPlan = lazy(() => import('./pages/monthlyplan/MonthlyPlan'))
@@ -40,15 +42,33 @@ const ProvinceAssignmentsPage = lazy(() => import('./pages/admin/ProvinceAssignm
 const SignInSettingsPage = lazy(() => import('./pages/admin/SignInSettingsPage'))
 const ChangePassword = lazy(() => import('./pages/ChangePassword'))
 
-// UEP-22: Filing is the acceptance cases inbox at /filing. My Work's old
-// addresses land there, keeping the authority; a validation bookmark
-// (tab=filled) still lands on ICT validation.
-function MyWorkRedirect() {
-  const { search } = useLocation()
+// UEP-32: ICT filing and CRA filing are /filing/ict and /filing/cra; a basket
+// team's old Filing is /acceptance/basket. My Work's old addresses and
+// /filing?authority= land on the right one; a validation bookmark (tab=filled)
+// still lands on ICT validation.
+function filingTarget(search, user) {
   const params = new URLSearchParams(search)
-  if (params.get('tab') === 'filled') return <Navigate to="/validation/ict" replace />
-  const authority = (params.get('authority') || '').toUpperCase()
-  return <Navigate to={authority === 'CRA' ? '/filing?authority=CRA' : '/filing'} replace />
+  if (params.get('tab') === 'filled') return '/validation/ict'
+  // Baskets and Home links name a village; it stays selected.
+  const village = params.get('village') ? `?village=${encodeURIComponent(params.get('village'))}` : ''
+  if (isTeamBasketRole(user)) return `/acceptance/basket${search}`
+  return `${(params.get('authority') || '').toUpperCase() === 'CRA' ? '/filing/cra' : '/filing/ict'}${village}`
+}
+
+function FilingRedirect() {
+  const { search } = useLocation()
+  const { user } = useAuth()
+  return <Navigate to={filingTarget(search, user)} replace />
+}
+
+const FILING_AUTHORITIES = { ict: 'ICT', cra: 'CRA' }
+
+/** /filing/ict, /filing/cra and their Fill by letter; keyed by authority. */
+function FilingRoute({ letter = false }) {
+  const { authority } = useParams()
+  const name = FILING_AUTHORITIES[String(authority || '')]
+  if (!name) return <Navigate to="/filing/ict" replace />
+  return letter ? <FillByLetterPage key={name} authority={name} /> : <FilingPage key={name} authority={name} />
 }
 
 const VALIDATION_AUTHORITIES = { ict: 'ICT', cra: 'CRA' }
@@ -263,8 +283,11 @@ export default function App() {
               React Router, so selecting a village unmounted the workspace and
               remounted it — silently resetting the chosen bucket and the
               search box on every click. */}
-          <Route path="/filing" element={<Protected need={AREA.ACCEPTANCE_CASES}><FilingPage /></Protected>} />
-          <Route path="/my-work/*" element={<MyWorkRedirect />} />
+          <Route path="/filing" element={<Protected need={AREA.ACCEPTANCE_CASES}><FilingRedirect /></Protected>} />
+          <Route path="/filing/:authority" element={<Protected need={canFile}><FilingRoute /></Protected>} />
+          <Route path="/filing/:authority/letter" element={<Protected need={canFile}><FilingRoute letter /></Protected>} />
+          <Route path="/acceptance/basket" element={<Protected need={isTeamBasketRole}><BasketPage /></Protected>} />
+          <Route path="/my-work/*" element={<FilingRedirect />} />
           {/* ICT and CRA validation (UEP-16): the PM's and coordinators'. */}
           <Route
             path="/validation/:authority"
@@ -300,8 +323,8 @@ export default function App() {
           {/* UEP-21: PM, Coordinator and Viewer; the server scopes and gates acting. */}
           <Route path="/submissions" element={<Protected need={AREA.SUBMISSIONS}><Submissions /></Protected>} />
           <Route path="/submissions/batches/:number" element={<Protected need={AREA.SUBMISSIONS}><SubmissionBatch /></Protected>} />
-          <Route path="/acceptance" element={<Navigate to="/filing" replace />} />
-          <Route path="/my-acceptance" element={<Navigate to="/filing" replace />} />
+          <Route path="/acceptance" element={<FilingRedirect />} />
+          <Route path="/my-acceptance" element={<FilingRedirect />} />
           <Route path="/admin" element={<Protected need={ADMIN_PAGE}><Admin /></Protected>} />
           <Route path="/admin/sla" element={<Protected need={F.SLA_POLICIES}><SlaPoliciesPage /></Protected>} />
           <Route path="/admin/provinces" element={<Protected need={F.PROVINCE_ASSIGNMENTS}><ProvinceAssignmentsPage /></Protected>} />

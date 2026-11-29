@@ -147,16 +147,21 @@ describe('Drive test rail without Dashboard', () => {
   })
 })
 
-// UEP-16: the Acceptance rail is Filing, ICT validation and CRA validation.
+// UEP-32: the Acceptance rail is ICT filing, CRA filing, ICT validation and
+// CRA validation; basket teams get My basket only.
 describe('Acceptance rail', () => {
   const pagesOf = (role) => appsFor(role).find((a) => a.id === 'acceptance')?.pages.map((p) => p.id)
 
-  it.each(['PM', 'Coordinator'])('gives %s Filing and both validation pages', (role) => {
-    expect(pagesOf(role)).toEqual(['filing', 'ict-validation', 'cra-validation'])
+  it.each(['PM', 'Coordinator'])('gives %s both filing and both validation pages', (role) => {
+    expect(pagesOf(role)).toEqual(['ict-filing', 'cra-filing', 'ict-validation', 'cra-validation'])
   })
 
-  it.each(['Contractor', 'Viewer'])('gives %s Filing only', (role) => {
-    expect(pagesOf(role)).toEqual(['filing'])
+  it('gives a contractor both filing pages and no validation', () => {
+    expect(pagesOf('Contractor')).toEqual(['ict-filing', 'cra-filing'])
+  })
+
+  it.each(['CpgPower', 'CpgPso', 'NwgPlanning'])('gives %s My basket only', (role) => {
+    expect(pagesOf(role)).toEqual(['my-basket'])
   })
 
   it('puts Submissions in the Drive test app, after Tests, counted by submit_to_ict (UEP-21)', () => {
@@ -172,9 +177,9 @@ describe('Acceptance rail', () => {
     expect(pagesOf('RegionalManager')).toBeUndefined()
   })
 
-  it.each(['PM', 'Viewer', 'Contractor'])('opens on Filing for %s and has no Dashboard or Letters', (role) => {
+  it.each(['PM', 'Coordinator', 'Contractor'])('opens on ICT filing for %s and has no Dashboard or Letters', (role) => {
     const app = appsFor(role).find((a) => a.id === 'acceptance')
-    expect(appRoute(app)).toBe('/filing')
+    expect(appRoute(app)).toBe('/filing/ict')
     expect(app.pages.map((p) => p.route)).not.toContain('/reports/acceptance')
     expect(app.pages.map((p) => p.id)).not.toContain('letters')
   })
@@ -184,10 +189,12 @@ describe('Acceptance rail', () => {
     const ict = app.pages.find((p) => p.id === 'ict-validation')
     const cra = app.pages.find((p) => p.id === 'cra-validation')
     expect([ict.tile, cra.tile]).toEqual(['--uep-ict', '--uep-cra'])
-    const counts = { ict_to_validate: 12, cra_to_validate: 5, acceptance_filing: 30, ict_pending: 99 }
+    const counts = { ict_to_validate: 12, cra_to_validate: 5, acceptance_filing: 30, ict_pending: 99, cra_pending: 7 }
     expect(pageCount(ict, counts)).toBe(12)
     expect(pageCount(cra, counts)).toBe(5)
-    expect(pageCount(app.pages.find((p) => p.id === 'filing'), counts)).toBe(30)
+    expect(pageCount(app.pages.find((p) => p.id === 'ict-filing'), counts)).toBe(99)
+    expect(pageCount(app.pages.find((p) => p.id === 'cra-filing'), counts)).toBe(7)
+    expect(locate(appsFor('Coordinator'), '/filing/cra/letter', '').page.id).toBe('cra-filing')
     expect(locate(appsFor('Coordinator'), '/validation/cra', '').page.id).toBe('cra-validation')
   })
 
@@ -211,8 +218,8 @@ describe('role access matrix in the registry', () => {
   })
 
   it.each(FIVE)('offers %s no Insights, Explorer, and only the Drive test pages it had', (role) => {
-    // UEP-22: the team basket roles also work Filing (their basket).
-    const filing = role === 'HuaweiCleanup' ? {} : { acceptance: ['filing'] }
+    // UEP-32: the team basket roles work My basket, not Filing.
+    const filing = role === 'HuaweiCleanup' ? {} : { acceptance: ['my-basket'] }
     expect(pagesBy(role)).toEqual({ explorer: ['explorer'], 'drive-test': ['fixes'], ...filing })
     expect(appGroupsFor(role).map((g) => g.id)).not.toContain('insights')
   })

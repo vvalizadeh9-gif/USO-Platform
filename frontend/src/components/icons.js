@@ -2,6 +2,12 @@
 // icon is fetched at run time. No other pack is mixed in on UEP-foundation
 // pages. Each icon has Carbon's 16px glyph and its 20px glyph; the Icon
 // component picks the one drawn for the size asked for.
+import dataTable16 from '@carbon/icons/es/data-table/16.js'
+import dataTable20 from '@carbon/icons/es/data-table/20.js'
+import maximize16 from '@carbon/icons/es/maximize/16.js'
+import maximize20 from '@carbon/icons/es/maximize/20.js'
+import minimize16 from '@carbon/icons/es/minimize/16.js'
+import minimize20 from '@carbon/icons/es/minimize/20.js'
 import car16 from '@carbon/icons/es/car/16.js'
 import car20 from '@carbon/icons/es/car/20.js'
 import portfolio16 from '@carbon/icons/es/portfolio/16.js'
@@ -329,6 +335,10 @@ export const ICONS = Object.freeze({
   // UEP-26 sign-in help panel and Admin › Sign-in page.
   'phone': { 16: phone16, 20: phone20 },
   'save': { 16: save16, 20: save20 },
+  // UEP-32 letter viewer: the Excel tab and full screen.
+  'data-table': { 16: dataTable16, 20: dataTable20 },
+  'maximize': { 16: maximize16, 20: maximize20 },
+  'minimize': { 16: minimize16, 20: minimize20 },
 })
 
 /** @typedef {keyof typeof ICONS} IconName */

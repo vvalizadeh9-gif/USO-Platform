@@ -13,7 +13,7 @@
  * endpoint re-checks them server-side.
  */
 import { FEATURE as F, meets } from '../lib/access'
-import { canOpenMonthlyPlan } from '../lib/roles'
+import { canFile, canOpenMonthlyPlan, isTeamBasketRole } from '../lib/roles'
 
 /**
  * @typedef {'rollout' | 'planning' | 'insights' | 'platform'} AppGroup
@@ -149,13 +149,22 @@ export const APPS = Object.freeze([
     group: 'rollout',
     need: F.ACCEPTANCE_CASES,
     pages: [
-      // UEP-22: Filing is the acceptance cases inbox (team roles see their own
-      // basket). Its count is the rail-only acceptance_filing queue -- every
-      // open case in the viewer's inbox, ICT and CRA -- so it equals the two
-      // inbox headers. Each validation page counts one authority.
-      { id: 'filing', label: 'Filing', route: '/filing', also: ['/my-work'], queues: ['acceptance_filing'], icon: 'edit', tile: '--uep-app-acceptance' },
-      { id: 'ict-validation', label: 'ICT validation', route: '/validation/ict', need: F.VALIDATION, queues: ['ict_to_validate'], icon: 'task--approved', tile: '--uep-ict' },
-      { id: 'cra-validation', label: 'CRA validation', route: '/validation/cra', need: F.VALIDATION, queues: ['cra_to_validate'], icon: 'task--approved', tile: '--uep-cra' },
+      // UEP-32: ICT filing and CRA filing are separate pages, each counting
+      // its authority's open villages (staff: Pending ICT/CRA; a contractor:
+      // waiting). Basket teams have no filing: they work My basket.
+      {
+        id: 'ict-filing', section: 'Filing', label: 'ICT filing', route: '/filing/ict', need: canFile,
+        queues: ['ict_pending', 'ict_case_waiting'], icon: 'edit', tile: '--uep-ict',
+        also: ['/filing', '/filing/ict/letter', '/my-work'],
+      },
+      {
+        id: 'cra-filing', section: 'Filing', label: 'CRA filing', route: '/filing/cra', need: canFile,
+        queues: ['cra_pending', 'cra_case_waiting'], icon: 'edit', tile: '--uep-cra',
+        also: ['/filing/cra/letter'],
+      },
+      { id: 'my-basket', label: 'My basket', route: '/acceptance/basket', need: isTeamBasketRole, queues: ['case_team_basket'], icon: 'inventory-management', tile: '--uep-app-acceptance' },
+      { id: 'ict-validation', section: 'Validation', label: 'ICT validation', route: '/validation/ict', need: F.VALIDATION, queues: ['ict_to_validate'], icon: 'task--approved', tile: '--uep-ict' },
+      { id: 'cra-validation', section: 'Validation', label: 'CRA validation', route: '/validation/cra', need: F.VALIDATION, queues: ['cra_to_validate'], icon: 'task--approved', tile: '--uep-cra' },
     ],
   },
   {

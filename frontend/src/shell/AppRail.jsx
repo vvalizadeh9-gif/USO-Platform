@@ -11,7 +11,7 @@ import { formatNumber } from '../lib/numbers'
  * Every item leads with a 24px colour tile and a 16px white Carbon icon, like
  * AppTile (UEP-14 §2). Pages that name a `section` are grouped under it; a
  * section with one page (History) is that page alone. */
-export default function AppRail({ app, activePage, counts }) {
+export default function AppRail({ app, activePage, counts, late = {} }) {
   const [collapsed, setCollapsed] = useState(false)
   if (!app || app.pages.length < 2) return null
   return (
@@ -32,6 +32,8 @@ export default function AppRail({ app, activePage, counts }) {
       <nav className="uep-rail-items">
         {app.pages.map((page, i) => {
           const count = pageCount(page, counts)
+          // UEP-32: the count turns into a red pill when the page has late items.
+          const lateCount = pageCount(page, late) || 0
           const active = page.id === activePage?.id
           const section = page.section && page.section !== page.label && page.section !== app.pages[i - 1]?.section
           return (
@@ -49,7 +51,14 @@ export default function AppRail({ app, activePage, counts }) {
                   </span>
                 )}
                 <span className="uep-rail-label">{page.label}</span>
-                {count > 0 && <span className="uep-rail-count">{formatNumber(count)}</span>}
+                {count > 0 && (
+                  <span
+                    className={`uep-rail-count${lateCount > 0 ? ' is-late' : ''}`}
+                    title={lateCount > 0 ? `${formatNumber(lateCount)} late` : undefined}
+                  >
+                    {formatNumber(count)}
+                  </span>
+                )}
               </Link>
             </Fragment>
           )

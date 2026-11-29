@@ -554,4 +554,34 @@
   --uep-heat-legend-blue: #7EA4F7;
   --uep-heat-legend-red: #F87171;
   --uep-stripe-line: #FCA5A5;          /* No comment's border */
+
+  /* Acceptance refined (UEP-32): ICT / CRA filing, Fill by letter, validation. */
+  --uep-shadow-3: 0 12px 32px rgba(20, 23, 31, 0.16), 0 2px 6px rgba(20, 23, 31, 0.08);
+  --uep-surface-sub: var(--uep-surface-sunken);
+  --uep-filing-panel: 440px;           /* the always-open filling panel */
+  --uep-fill-letter-steps: 320px;      /* Fill by letter's steps card */
+  --uep-status-bar: 10px;              /* the status card's stacked bar */
+  --uep-tech-chip: 22px;               /* one technology chip */
+  --uep-upload-square: 64px;           /* the panel's Scan and Excel buttons */
+  --uep-ease-standard: cubic-bezier(0.2, 0, 0.38, 0.9);
+  --uep-ease-out: cubic-bezier(0, 0, 0.3, 1);
+  --uep-waiting-soft: #FEF6E0;         /* "Waiting for ICT/CRA" segment (light waiting) */
+  --uep-validation-grey: #9AA3B2;      /* "In validation" segment */
+  --uep-rejected-soft: #F7B4B4;        /* "Rejected · teams" segment (light red) */
+  --uep-scrollbar-thumb: #D3D8E0;
+  --uep-scrollbar-thumb-hover: #A9B1BE;
+  --uep-overlay: rgba(14, 17, 23, 0.86); /* the letter viewer's full screen */
+  --uep-focus-ring-32: 0 0 0 3px rgba(29, 78, 216, 0.22); /* UEP-32 focus: 3px cobalt at 22% */
 }
+
+/* UEP-32: thin scroll bars everywhere, a transparent track and a grey thumb. */
+* { scrollbar-width: thin; scrollbar-color: var(--uep-scrollbar-thumb) transparent; }
+*::-webkit-scrollbar { width: 10px; height: 10px; }
+*::-webkit-scrollbar-track, *::-webkit-scrollbar-corner { background: transparent; }
+*::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background: var(--uep-scrollbar-thumb);
+  background-clip: padding-box;
+}
+*::-webkit-scrollbar-thumb:hover { background-color: var(--uep-scrollbar-thumb-hover); }
