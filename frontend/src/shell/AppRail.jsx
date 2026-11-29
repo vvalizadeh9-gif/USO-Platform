@@ -31,7 +31,7 @@ export default function AppRail({ app, activePage, counts, late = {} }) {
       </div>
       <nav className="uep-rail-items">
         {app.pages.map((page, i) => {
-          const count = pageCount(page, counts)
+          const count = page.railCount === false ? 0 : pageCount(page, counts)
           // UEP-32: the count turns into a red pill when the page has late items.
           const lateCount = pageCount(page, late) || 0
           const active = page.id === activePage?.id
