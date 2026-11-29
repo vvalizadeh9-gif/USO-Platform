@@ -51,6 +51,9 @@ GROUPS = (GROUP_LETTER, GROUP_SITE)
 
 MAX_LIMIT = 500
 
+ROLE_SCAN = "scan"
+ROLE_ATTACHMENT = "attachment"
+
 
 class ValidationError(ValueError):
     def __init__(self, message: str, code: str, status: int = 400):
@@ -452,6 +455,12 @@ def _order(fs: list[Filing]) -> list[Filing]:
     ))
 
 
+def evidence_role(stored_path: str) -> str:
+    """UEP-32: an Excel file on a letter is its attachment; anything else is
+    the scan. (``kind`` already names the viewer type: pdf, image, email.)"""
+    return ROLE_ATTACHMENT if evidence_store.extension_of(stored_path) == "xlsx" else ROLE_SCAN
+
+
 def _letters(db: Session, fs: list[Filing]) -> list[dict]:
     by_letter: dict[tuple[str, str], list[Filing]] = defaultdict(list)
     for f in fs:
@@ -472,6 +481,7 @@ def _letters(db: Session, fs: list[Filing]) -> list[dict]:
                     "id": row.id,
                     "filename": row.original_filename,
                     "kind": kind,
+                    "role": evidence_role(row.stored_path),
                     "content_type": evidence_store.media_type_for(row.stored_path),
                     "size_bytes": row.size_bytes,
                     "pages": None,

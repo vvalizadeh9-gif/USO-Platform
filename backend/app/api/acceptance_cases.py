@@ -52,14 +52,18 @@ def get_inbox(
     q: str | None = Query(None, max_length=4000),
     basket: str | None = Query(None, max_length=80),
     bucket: str | None = Query(None, max_length=20),
+    view: str = inbox.VIEW_GROUPS,
+    contractor_id: int | None = None,
     db: Session = Depends(get_db),
     user: User = Depends(require_filing),
 ) -> dict:
-    """One authority's open cases: two groups, oldest in basket first."""
+    """One authority's open cases: two groups, oldest in basket first, or
+    (``view=villages``, UEP-32) one row per village with its status bucket."""
     _kind(user)
     counts.ensure_synced(db)
     try:
-        out = inbox.build(db, user, _authority(authority), tab, inbox.Filters(q, basket, bucket))
+        out = inbox.build(db, user, _authority(authority), tab,
+                          inbox.Filters(q, basket, bucket, contractor_id), view)
     except inbox.InboxError as exc:
         raise _error(400, "invalid_tab", str(exc)) from None
     out["can"] = _abilities(user)
@@ -162,10 +166,21 @@ def get_history(
     return history.build(db, row, c.today)
 
 
+class UpdateItemIn(BaseModel):
+    """UEP-32: one village's result per technology."""
+
+    village_id: int
+    techs: dict[str, str] = Field(..., max_length=5)
+    category: str | None = Field(None, max_length=40)
+
+
 class UpdateIn(BaseModel):
-    village_ids: list[int] = Field(..., min_length=1, max_length=update.MAX_VILLAGES)
+    """One choice for ``village_ids`` (UEP-22), or ``items`` (UEP-32)."""
+
+    village_ids: list[int] = Field(default_factory=list, max_length=update.MAX_VILLAGES)
     authority: str
-    choice: str
+    choice: str | None = None
+    items: list[UpdateItemIn] = Field(default_factory=list, max_length=update.MAX_VILLAGES)
     comment: str | None = Field(None, max_length=4000)
     category: str | None = None
     letter_no: str | None = Field(None, max_length=120)
@@ -183,6 +198,7 @@ def post_update(payload: UpdateIn, db: Session = Depends(get_db), user: User = D
         choice=payload.choice, comment=payload.comment, category=payload.category,
         letter_no=payload.letter_no, letter_date=payload.letter_date,
         scan_ids=tuple(payload.scan_ids), request_id=payload.request_id,
+        items=tuple(update.ItemInput(i.village_id, dict(i.techs), i.category) for i in payload.items),
     )
     try:
         outcome = update.save(db, user, req)

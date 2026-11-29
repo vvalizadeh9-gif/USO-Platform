@@ -11,9 +11,15 @@ The three choices, for one village or many in one transaction:
 
 A comment is required on every save. A save carrying a ``request_id`` that
 was already applied is answered as applied and not repeated.
+
+UEP-32 ``items``: one letter, a result per technology per village. Any
+rejected technology rejects the village (one category per village); all
+approved approves it; every open requested technology needs a result. Items
+with the same outcome and category are filed together; still all or nothing.
 """
 from __future__ import annotations
 
+from collections import defaultdict
 from dataclasses import dataclass, field
 
 from sqlalchemy import select
@@ -30,7 +36,7 @@ from app.models.reference import User
 from app.models.workitem import Village, WorkItem
 from app.services import acceptance_letters as letters
 from app.services import acceptance_workflow as flow
-from app.services import scan_tokens
+from app.services import evidence_store, scan_tokens
 from app.services.audit import record_audit
 
 from . import counts, scope, transitions
@@ -41,6 +47,8 @@ CHOICE_WAITING = "waiting"
 CHOICE_APPROVED = "approved"
 CHOICE_REJECTED = "rejected"
 CHOICES = (CHOICE_WAITING, CHOICE_APPROVED, CHOICE_REJECTED)
+CHOICE_MIXED = "mixed"
+TECH_RESULTS = (CHOICE_APPROVED, CHOICE_REJECTED)
 MAX_VILLAGES = letters.MAX_VILLAGES
 MODULE = "AcceptanceCase"
 
@@ -56,16 +64,26 @@ class UpdateError(Exception):
 
 
 @dataclass(frozen=True)
+class ItemInput:
+    """UEP-32: one village's result per technology on a letter."""
+
+    village_id: int
+    techs: dict[str, str]              # tech -> approved | rejected
+    category: str | None = None        # required when any tech is rejected
+
+
+@dataclass(frozen=True)
 class UpdateRequest:
     village_ids: tuple[int, ...]
     authority: str
-    choice: str
+    choice: str | None
     comment: str | None
     category: str | None = None        # rejection category code
     letter_no: str | None = None
     letter_date: str | None = None     # Shamsi
     scan_ids: tuple[str, ...] = ()
     request_id: str | None = None
+    items: tuple[ItemInput, ...] = ()
 
 
 @dataclass
@@ -174,6 +192,8 @@ def save(db: Session, user: User, req: UpdateRequest) -> UpdateOutcome:
     if already_applied(db, user, req.request_id):
         outcome.replayed = True
         return outcome
+    if req.items:
+        return _save_items(db, user, kind, req, authority, outcome)
     errors = field_errors(req)
     if errors:
         raise UpdateError("Some fields are missing", errors)
@@ -214,17 +234,20 @@ def _villages(db: Session, ids: list[int]) -> dict[int, Village]:
 
 
 def _save_letter(db: Session, user: User, rows: list[CaseRow], req: UpdateRequest, authority: str,
-                 category: AcceptanceRejectionCategory | None, text: str, outcome: UpdateOutcome) -> None:
-    villages = _villages(db, [r.village_id for r in rows])
+                 category: AcceptanceRejectionCategory | None, text: str, outcome: UpdateOutcome,
+                 *, choice: str | None = None, claims: dict[int, tuple] | None = None) -> None:
+    """File one letter for ``rows``: one ``choice`` copied to every tech, or
+    ``claims`` per village (UEP-32 items)."""
+    choice = choice or req.choice
+    if claims is None:
+        villages = _villages(db, [r.village_id for r in rows])
+        claims = {r.village_id: _claims(villages[r.village_id], authority, choice, text) for r in rows}
     filing = letters.LetterFiling(
         authority=authority, letter_number=req.letter_no, letter_date=req.letter_date,
         scan_id=req.scan_ids[0] if req.scan_ids else None, scan_ids=tuple(req.scan_ids),
-        items=tuple(
-            letters.LetterItem(r.village_id, _claims(villages[r.village_id], authority, req.choice, text))
-            for r in rows
-        ),
+        items=tuple(letters.LetterItem(r.village_id, claims[r.village_id]) for r in rows),
     )
-    ctx = CaseContext(choice=req.choice, comment=text,
+    ctx = CaseContext(choice=choice, comment=text,
                       category_id=category.id if category else None, request_id=req.request_id)
     try:
         result = letters.file_letter(db, user, filing, case_context=ctx)
@@ -232,6 +255,114 @@ def _save_letter(db: Session, user: User, rows: list[CaseRow], req: UpdateReques
         raise UpdateError(exc.message, [_letter_error(e) for e in exc.errors], status=exc.status_code) from None
     target = outcome.applied if result.decided else outcome.in_validation
     target.extend(r.village_id for r in result.results)
+
+
+# --------------------------------------------------------------------------
+# UEP-32: a letter with a result per technology per village
+# --------------------------------------------------------------------------
+def item_choice(item: ItemInput) -> str | None:
+    """Any rejected tech rejects the village; all approved approves it."""
+    results = set(item.techs.values())
+    if not results or not results <= set(TECH_RESULTS):
+        return None
+    return CHOICE_REJECTED if CHOICE_REJECTED in results else CHOICE_APPROVED
+
+
+def item_errors(req: UpdateRequest) -> list[dict]:
+    """Comment, letter number and date always; per item a valid result on
+    every tech it names and, when rejected, a category; no village twice."""
+    errors = []
+    if not (req.comment or "").strip():
+        errors.append({"field": "comment", "code": "missing"})
+    if not (req.letter_no or "").strip():
+        errors.append({"field": "letter_no", "code": "missing"})
+    if not (req.letter_date or "").strip():
+        errors.append({"field": "letter_date", "code": "missing"})
+    if not 1 <= len(req.items) <= MAX_VILLAGES:
+        errors.append({"field": "items", "code": "invalid_count"})
+    seen: set[int] = set()
+    for item in req.items:
+        choice = item_choice(item)
+        if item.village_id in seen:
+            errors.append({"field": "items", "code": "duplicate_village", "village_id": item.village_id})
+        seen.add(item.village_id)
+        if choice is None:
+            errors.append({"field": "techs", "code": "invalid", "village_id": item.village_id})
+        elif choice == CHOICE_REJECTED and not item.category:
+            errors.append({"field": "category", "code": "missing", "village_id": item.village_id})
+    return errors
+
+
+def scan_errors(user: User, scan_ids: tuple[str, ...]) -> list[dict]:
+    """One PDF scan is required, at most one Excel attachment, nothing else."""
+    exts = []
+    for scan_id in scan_ids:
+        try:
+            exts.append(evidence_store.extension_of(scan_tokens.redeem(scan_id, user_id=user.id).stored_path))
+        except scan_tokens.ScanError as exc:
+            return [{"field": "scan", "code": exc.code, "message": str(exc)}]
+    if exts.count("pdf") != 1:
+        return [{"field": "scan", "code": "missing" if "pdf" not in exts else "too_many"}]
+    if exts.count("xlsx") > 1 or len(exts) > exts.count("pdf") + exts.count("xlsx"):
+        return [{"field": "attachment", "code": "invalid"}]
+    return []
+
+
+def _tech_errors(item: ItemInput, village: Village, authority: str) -> list[dict]:
+    """Every open requested tech, and only those, carries a result."""
+    open_techs = set(flow.techs_to_file(village, authority))
+    named = set(item.techs)
+    errors = [{"field": "techs", "code": "unknown", "tech": t, "village_id": item.village_id}
+              for t in sorted(named - open_techs)]
+    errors += [{"field": "techs", "code": "missing", "tech": t, "village_id": item.village_id}
+               for t in sorted(open_techs - named)]
+    return errors
+
+
+def _tech_claims(item: ItemInput, village: Village, authority: str, text: str) -> tuple:
+    return tuple(
+        letters.ClaimInput(t, item.techs[t], text if item.techs[t] == CHOICE_REJECTED else None)
+        for t in flow.techs_to_file(village, authority)
+    )
+
+
+def _item_rows(db: Session, user: User, kind: str, req: UpdateRequest, authority: str) -> list[CaseRow]:
+    """The items' cases, each checked against the choice its techs make."""
+    rows: list[CaseRow] = []
+    for choice in TECH_RESULTS:
+        ids = tuple(i.village_id for i in req.items if item_choice(i) == choice)
+        if ids:
+            sub = UpdateRequest(village_ids=ids, authority=authority, choice=choice, comment=req.comment)
+            rows += _rows(db, user, kind, sub, authority)
+    return rows
+
+
+def _save_items(db: Session, user: User, kind: str, req: UpdateRequest, authority: str,
+                outcome: UpdateOutcome) -> UpdateOutcome:
+    errors = item_errors(req) or scan_errors(user, req.scan_ids)
+    if errors:
+        raise UpdateError("Some fields are missing", errors)
+    categories = {code: _category(db, code) for code in {i.category for i in req.items
+                                                          if item_choice(i) == CHOICE_REJECTED}}
+    rows = {r.village_id: r for r in _item_rows(db, user, kind, req, authority)}
+    villages = _villages(db, list(rows))
+    tech_errors = [e for i in req.items for e in _tech_errors(i, villages[i.village_id], authority)]
+    if tech_errors:
+        raise UpdateError("Give a result for every open technology", tech_errors)
+    transitions.lock(db, [r.case_id for r in rows.values()])
+    text = req.comment.strip()
+    groups: dict[tuple[str, str | None], list[ItemInput]] = defaultdict(list)
+    for item in req.items:
+        choice = item_choice(item)
+        groups[(choice, item.category if choice == CHOICE_REJECTED else None)].append(item)
+    for (choice, code), items in groups.items():
+        claims = {i.village_id: _tech_claims(i, villages[i.village_id], authority, text) for i in items}
+        _save_letter(db, user, [rows[i.village_id] for i in items], req, authority,
+                     categories.get(code), text, outcome, choice=choice, claims=claims)
+    choices = {choice for choice, _code in groups}
+    outcome.choice = choices.pop() if len(choices) == 1 else CHOICE_MIXED
+    _audit(db, user, req, authority, None, outcome)
+    return outcome
 
 
 def _letter_error(e) -> dict:
@@ -246,8 +377,10 @@ def _audit(db: Session, user: User, req: UpdateRequest, authority: str,
         db, user_id=user.id, action=audit_actions.UPDATED, module=MODULE,
         entity_type="AcceptanceCase", entity_id=None,
         new_value={
-            "authority": authority, "choice": req.choice,
+            "authority": authority, "choice": outcome.choice,
             "category": category.code if category else None,
+            "items": [{"village_id": i.village_id, "techs": i.techs, "category": i.category}
+                      for i in req.items] or None,
             "letter_no": req.letter_no, "applied": outcome.applied,
             "in_validation": outcome.in_validation, "request_id": req.request_id,
         },

@@ -15,6 +15,10 @@ the same villages without the on-air rule, so its figures are untouched.
 * Contractor: their own sites (the site contractor, else the CPM drive-test
   contractor) -- waiting cases, and rejections in the Contractor category.
 * A team role: rejections in its own basket, every region.
+
+UEP-32: Filing's village view also shows a contractor their villages in the
+other baskets (``KIND_CONTRACTOR_READ``), read-only; saves, Home and the rail
+keep the narrow contractor scope (:func:`contractor_acts_on`).
 """
 from __future__ import annotations
 
@@ -53,6 +57,8 @@ KIND_CONTRACTOR = "contractor"
 KIND_TEAM = "team"
 #: Internal: no role clause, for a village the caller may already read.
 KIND_ANY = "any"
+#: Internal (UEP-32): every open case on a contractor's sites, any basket.
+KIND_CONTRACTOR_READ = "contractor_read"
 
 #: Roles that read every case in their row scope.
 STAFF_ROLES = (PM, COORDINATOR, VIEWER, REGIONAL)
@@ -108,7 +114,17 @@ def _role_clause(db: Session, user: User, kind: str) -> ColumnElement[bool] | No
     if kind == KIND_TEAM:
         return and_(AcceptanceCase.state == STATE_REJECTED,
                     AcceptanceCase.basket_role == user.role.name)
+    if kind == KIND_CONTRACTOR_READ:
+        return site_contractor() == user.contractor_id
     return None
+
+
+def contractor_acts_on(row: CaseRow) -> bool:
+    """The narrow contractor scope over a loaded row: waiting, or rejected
+    into the Contractor basket (the same test as ``_role_clause``)."""
+    return row.state == STATE_WAITING or (
+        row.state == STATE_REJECTED and row.basket_role == BASKET_CONTRACTOR
+    )
 
 
 def _side_status(authority_col) -> ColumnElement:
