@@ -86,7 +86,7 @@
 }
 .fl-row-main:active { transform: scale(var(--uep-press-scale)); }
 .fl-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.fl-row-name { font-size: var(--uep-fs-15); font-weight: var(--uep-weight-medium); }
+.fl-row-name { font-size: var(--uep-fs-body); font-weight: var(--uep-weight-medium); }
 .fl-row-sub { font-size: var(--uep-fs-caption); color: var(--uep-text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fl-row-sub .fl-danger { font-weight: var(--uep-weight-semibold); }
 .fl-row-days { font-weight: var(--uep-weight-semibold); white-space: nowrap; }
@@ -154,7 +154,7 @@
   display: flex; flex-direction: column; gap: 14px; padding: 18px var(--uep-space-20);
   background: var(--uep-surface); border: var(--uep-border-width) solid var(--uep-border); border-radius: var(--uep-radius-panel);
 }
-.fl-card-title { margin: 0; font-size: var(--uep-fs-15); font-weight: var(--uep-weight-semibold); }
+.fl-card-title { margin: 0; font-size: var(--uep-fs-body); font-weight: var(--uep-weight-semibold); }
 .fl-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .fl-tile {
   min-height: var(--uep-case-tile); display: flex; align-items: center; gap: 10px; padding: var(--uep-space-8) var(--uep-space-12);
@@ -231,7 +231,7 @@
 .fl-history-title { margin: 0; font-size: var(--uep-fs-card-title); font-weight: var(--uep-weight-semibold); }
 .fl-history-sub { display: block; font-size: var(--uep-fs-caption); color: var(--uep-text-2); }
 .fl-history-total { text-align: right; }
-.fl-history-days { display: block; font-size: var(--uep-fs-greeting); font-weight: var(--uep-weight-semibold); line-height: 1; }
+.fl-history-days { display: block; font-size: var(--uep-fs-page-title); font-weight: var(--uep-weight-semibold); line-height: 1; }
 .fl-history-list { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 18px; }
 .fl-steps { list-style: none; margin: 0; padding: 0; }
 .fl-step {

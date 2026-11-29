@@ -225,7 +225,7 @@ def _matches(f: Filing, flt: Filters) -> bool:
     if flt.q and flt.q.strip():
         needle = to_latin(flt.q).strip().lower()
         hay = " ".join(str(x or "") for x in (
-            f.letter_number, f.site_code, f.village_code, f.contractor_name,
+            f.letter_number, f.site_code, f.village_code, f.contractor_name, f.village_name,
         )).lower()
         if needle not in to_latin(hay):
             return False
@@ -561,3 +561,75 @@ def letter_files(db: Session, user: User, authority: str, letter_number: str) ->
     for row in rows:
         seen.setdefault(row.sha256, row)
     return list(seen.values())
+
+
+# --------------------------------------------------------------------------
+# UEP-32: one village inbox, grouped by letter
+# --------------------------------------------------------------------------
+def _tech_cells(f: Filing) -> list[dict]:
+    """Each requested technology with what this filing claims for it (None: not filed)."""
+    claimed = {c["tech"]: c["result"] for c in f.claims}
+    return [{"tech": t, "requested": True, "claimed_status": claimed.get(t)} for t in f.requested_techs]
+
+
+def _letter_card(number: str, fs: list[Filing], evidence: list[dict], days: int) -> dict:
+    dates = [f.letter_date for f in fs if f.letter_date]
+    letter_date = min(dates) if dates else None
+    contractors = sorted({f.contractor_name or "" for f in fs})
+    oldest = max(f.waiting_days for f in fs)
+    return {
+        "id": number, "number": number,
+        "date": letter_date, "date_shamsi": format_shamsi(letter_date),
+        "contractor": ", ".join(c for c in contractors if c) or None,
+        "villages": len(fs), "late": any(f.late for f in fs),
+        # Days left before the validation SLA (negative: days over).
+        "due_days": days - oldest,
+        "evidence": [{"id": e["id"], "kind": e["role"], "viewer": e["kind"], "filename": e["filename"]}
+                     for e in evidence],
+    }
+
+
+def village_inbox(db: Session, user: User, authority: str, flt: Filters, letter_id: str | None = None) -> dict:
+    """Every filed village waiting for ``authority``, grouped by letter, late
+    letters first; ``counts`` are what the filters leave."""
+    days = sla_days(db, authority)
+    everything = filings(db, user, authority)
+    base = [f for f in everything if _matches(f, flt)]
+    shown = [f for f in base if not letter_id or f.letter_number == letter_id]
+    by_letter: dict[str, list[Filing]] = defaultdict(list)
+    for f in shown:
+        by_letter[f.letter_number].append(f)
+    options: dict[str, list[Filing]] = defaultdict(list)
+    for f in base:
+        options[f.letter_number].append(f)
+    evidence = {e["letter_number"]: e["evidence"] for e in _letters(db, shown)}
+    letters = sorted(
+        (_letter_card(n, fs, evidence.get(n, []), days) for n, fs in by_letter.items()),
+        key=lambda c: (not c["late"], c["due_days"], c["number"]),
+    )
+    order = {c["id"]: i for i, c in enumerate(letters)}
+    from app.services.acceptance_cases.validation_link import proposed_codes
+
+    proposed = proposed_codes(db, [filing_out(f) for f in shown])
+    rows = sorted(shown, key=lambda f: (order[f.letter_number], f.village_code or "", f.submission_id))
+    contractors, _provinces, regions = _options(db, everything)
+    return {
+        "authority": authority,
+        "sla_days": days,
+        "counts": {"villages": len(shown), "letters": len(letters), "late": sum(1 for f in shown if f.late)},
+        "letters": letters,
+        "rows": [{
+            "submission_id": f.submission_id, "version": f.version, "letter_id": f.letter_number,
+            "village_id": f.village_id, "village_name": f.village_name, "village_code": f.village_code,
+            "site_code": f.site_code, "province": f.province_name, "contractor": f.contractor_name,
+            "techs": _tech_cells(f), "has_rejection": f.has_rejection, "has_evidence": f.has_evidence,
+            "late": f.late, "proposed_category": proposed.get(f.submission_id),
+        } for f in rows],
+        "contractors": contractors,
+        "regions": regions,
+        # The Letter select: every letter the other filters leave, late first.
+        "letter_options": [
+            {"id": n, "late": any(f.late for f in fs)}
+            for n, fs in sorted(options.items(), key=lambda kv: (not any(f.late for f in kv[1]), kv[0]))
+        ],
+    }
