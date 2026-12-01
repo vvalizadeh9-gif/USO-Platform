@@ -57,12 +57,12 @@ def _category(db: Session, category_id: int | None) -> AcceptanceRejectionCatego
 
 
 def _contractor_name(db: Session, village_id: int) -> str | None:
-    from .scope import site_contractor
+    from .scope import case_contractor
 
     return db.execute(
         select(Contractor.name)
         .select_from(Village).join(WorkItem, Village.work_item_id == WorkItem.id)
-        .join(Contractor, Contractor.id == site_contractor())
+        .join(Contractor, Contractor.id == case_contractor())
         .where(Village.id == village_id)
     ).scalar_one_or_none()
 

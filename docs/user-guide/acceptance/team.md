@@ -14,7 +14,7 @@ how many are over the SLA (14 days) and how many have no comment in 7 days.
   for 7 days is flagged red for everyone.
 - **Fixed · back to contractor** (press **W**) when the problem is solved.
   Say what was fixed; the comment is required. The village goes back to the
-  site contractor, who asks the authority again, and leaves your basket.
+  contractor, who asks the authority again, and leaves your basket.
 
 You cannot record an approval or a rejection, and you cannot move a village
 to another basket; ask the coordinator if it is in the wrong one.

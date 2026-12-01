@@ -174,11 +174,11 @@ def _dt(client, headers, code, **body):
 def test_f3_incomplete_or_badly_dated_submissions_are_422(client):
     pm = _login(client, "lab_pm")
     tomorrow = (jalali.tehran_today() + timedelta(days=2)).isoformat()
+    # A missing date is refused by the request schema; no report is needed (UEP-34).
+    assert _dt(client, pm, "LAB0003", report_link=LINK).status_code == 422
     cases = [
-        ({"report_link": LINK}, "Add the date"),
-        ({"execution_date": tomorrow, "report_link": LINK}, "can't be in the future"),
-        ({"execution_date": "2025-05-01", "report_link": LINK}, "on-air date"),
-        ({"execution_date": "2025-07-01"}, "Attach the report file or add a report link"),
+        ({"execution_date": tomorrow}, "can't be in the future"),
+        ({"execution_date": "2025-05-01"}, "on-air date"),
     ]
     for body, words in cases:
         r = _dt(client, pm, "LAB0003", **body)

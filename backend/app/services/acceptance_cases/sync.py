@@ -1,6 +1,7 @@
 """Give every universe village its two cases, and keep waiting clocks right.
 
-Run once at deploy (``python -m app.scripts.backfill_acceptance_cases``) and
+Run once at deploy (``python -m app.scripts.backfill_acceptance_cases``), for
+one site when its drive test is approved (UEP-34), and
 on every Filing, Baskets and Home read after that, so a village that enters
 the universe -- a drive test approved, a CPM import -- gets its cases without
 anyone having to remember a job. Creating is idempotent: a case that exists is
@@ -146,14 +147,18 @@ class UniverseVillage:
     work_item_created: datetime | None
 
 
-def universe_villages(db: Session) -> list[UniverseVillage]:
-    """The universe, one village per site, site type and village code."""
-    rows = db.execute(
+def universe_villages(db: Session, work_item_ids=None) -> list[UniverseVillage]:
+    """The universe, one village per site, site type and village code;
+    optionally only these sites'."""
+    stmt = (
         select(Village.id, Village.work_item_id, Village.village_code, Village.ict_status,
                Village.cra_status, Village.first_seen_at, WorkItem.created_at)
         .join(WorkItem, Village.work_item_id == WorkItem.id)
         .where(scope.universe_clause(db))
-    ).all()
+    )
+    if work_item_ids is not None:
+        stmt = stmt.where(WorkItem.id.in_(list(work_item_ids)))
+    rows = db.execute(stmt).all()
     return [UniverseVillage(r[0], r[1], r[3], r[4], r[5], r[6]) for r in one_per_village(rows)]
 
 
@@ -258,21 +263,28 @@ def new_case(v: UniverseVillage, authority: str, facts: Facts, verdict: Verdict 
     return case_row, events
 
 
-def _existing(db: Session) -> set[tuple[int, str]]:
-    return set(db.execute(select(AcceptanceCase.village_id, AcceptanceCase.authority)).all())
+def _existing(db: Session, village_ids=None) -> set[tuple[int, str]]:
+    stmt = select(AcceptanceCase.village_id, AcceptanceCase.authority)
+    if village_ids is not None:
+        stmt = stmt.where(AcceptanceCase.village_id.in_(list(village_ids)))
+    return set(db.execute(stmt).all())
 
 
-def ensure_cases(db: Session, today: date | None = None) -> int:
-    """Create every missing case. Returns how many. Caller commits."""
+def ensure_cases(db: Session, today: date | None = None, work_item_ids=None) -> int:
+    """Create every missing case, or only these sites'. Returns how many.
+    Caller commits."""
     today = today or rules.tehran_today()
-    have = _existing(db)
+    villages = universe_villages(db, work_item_ids)
+    have = _existing(db, None if work_item_ids is None else [v.village_id for v in villages])
     missing = [
-        (v, a) for v in universe_villages(db) for a in AUTHORITIES
+        (v, a) for v in villages for a in AUTHORITIES
         if (v.village_id, a) not in have
     ]
     if missing:
         _create(db, missing, today)
-    refresh_waiting_starts(db, today)
+    if work_item_ids is None:
+        # The global clock fix-up belongs to the whole-programme pass only.
+        refresh_waiting_starts(db, today)
     return len(missing)
 
 

@@ -145,9 +145,18 @@ describe('Tests', () => {
     expect(screen.getAllByRole('tab').filter((t) => t.closest('.uw-card')).map((t) => t.textContent)).toEqual(['To review', 'With contractors', 'Reviewed'])
     expect(screen.queryByRole('button', { name: /details of/ })).toBeNull()
     expect(headers(screen.getByRole('table'))).not.toContain('Batch')
-    expect(screen.getAllByText('No report').length).toBeGreaterThan(0)
+    // No report is needed (UEP-34): a submission without files shows nothing.
+    expect(headers(screen.getByRole('table'))).toContain('Report')
+    expect(screen.queryByText('No report')).toBeNull()
     expect(screen.getAllByText('2 files').length).toBeGreaterThan(0)
     expect(screen.getByText('DT-500')).toHaveClass('uw-sub')
+  })
+
+  it('accepts a drive test without files, with nothing to tick', async () => {
+    await draw('/drive-test?tab=tests')
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select every site shown' }))
+    expect(screen.queryByRole('checkbox', { name: /outside UEP/ })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Accept' })).toBeEnabled()
   })
 
   it('asks for one send-back reason from a dropdown', async () => {

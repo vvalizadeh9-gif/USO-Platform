@@ -484,6 +484,7 @@ from app.schemas import (  # noqa: E402
     TechnologyClaimOut,
 )
 from app.services import acceptance_workflow as flow  # noqa: E402
+from app.services.acceptance_cases.scope import fileable_villages, may_file_village  # noqa: E402
 from app.services import evidence_store  # noqa: E402
 from app.api import my_work  # noqa: E402
 from app.services import acceptance_rounds  # noqa: E402
@@ -519,6 +520,12 @@ def _load_village(db: Session, user: UserModel, village_id: int) -> Village:
         # discover which site codes belong to someone else by probing ids.
         raise HTTPException(404, "Village not found")
     return village
+
+
+def _require_filing_access(db: Session, user: UserModel, village_id: int) -> None:
+    """Filing follows the case basket (UEP-34); the same 404 as an unseen village."""
+    if not may_file_village(db, user, village_id):
+        raise HTTPException(404, "Village not found")
 
 
 def _submission_states(db: Session, village_ids: list[int]) -> dict:
@@ -1082,6 +1089,7 @@ def create_submission(
 ) -> AcceptanceSubmissionOut:
     """Record a claimed ICT or CRA verdict for one village."""
     village = _load_village(db, user, village_id)
+    _require_filing_access(db, user, village_id)
     source = (
         SOURCE_CONTRACTOR if user.role.name == CONTRACTOR else SOURCE_COORDINATOR
     )
@@ -1163,7 +1171,10 @@ def create_bulk_submissions(
     villages = {
         v.id: v
         for v in db.execute(
-            _village_query(user, db).where(Village.id.in_(village_ids))
+            _village_query(user, db).where(
+                Village.id.in_(village_ids),
+                Village.id.in_(fileable_villages(user, db).with_only_columns(Village.id)),
+            )
         ).unique().scalars().all()
     }
 
@@ -1284,7 +1295,7 @@ def create_bulk_submissions(
 def _editable(db: Session, user: UserModel, submission_id: int) -> AcceptanceSubmission:
     """Load a submission the caller is allowed to change, or refuse."""
     submission = db.get(AcceptanceSubmission, submission_id)
-    if submission is None or not flow.may_see_village(db, user, submission.village_id):
+    if submission is None or not may_file_village(db, user, submission.village_id):
         raise HTTPException(404, "Submission not found")
     # The submitter fixes their own mistakes; staff may correct anyone's.
     if submission.submitted_by != user.id and user.role.name not in _REVIEW_ROLES:

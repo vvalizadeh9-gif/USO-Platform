@@ -46,7 +46,7 @@ from app.services import acceptance_workflow as acceptance_flow
 from app.services import evidence_store
 from app.services import hc_queues
 from app.services import health_check as hc
-from app.services import dt_workflow, undo
+from app.services import drive_test_completion, dt_workflow, undo
 from app.services.audit import notify_roles, record_audit
 from app.services.visibility import apply_work_item_scope, visible_work_item_ids
 from app.services.workflow import refresh_stage
@@ -356,8 +356,9 @@ def submit_drive_test(
     db: Session = Depends(get_db),
     user: User = Depends(require_access(F.FIELD_RESULTS, "edit")),
 ):
-    """Contractor submits a drive test with a report link. Previous active DT
-    is archived. A submission carrying files uses ``/drive-test/upload``."""
+    """Contractor submits a drive test; the date is all it needs (UEP-34).
+    Previous active DT is archived. A submission carrying files uses
+    ``/drive-test/upload``."""
     return _submit_drive_test(db, user, work_item_id, payload.execution_date,
                               payload.report_link, [])
 
@@ -371,19 +372,18 @@ def submit_drive_test_with_files(
     db: Session = Depends(get_db),
     user: User = Depends(require_access(F.FIELD_RESULTS, "edit")),
 ):
-    """The same submission with its report files in one request, so a drive
-    test never waits for review with nothing to review (UEP-24 F3)."""
+    """The same submission with report files in the same request. No UEP
+    screen sends a file since UEP-34; the endpoint stays for old clients."""
     return _submit_drive_test(db, user, work_item_id, execution_date, report_link, files)
 
 
 DT_ALREADY_WAITING = "A drive test for this site is already waiting for review."
 
 
-def _check_drive_test_submission(wi: WorkItem, execution_date, report_link: str | None,
-                                 files: int) -> None:
-    """UEP-24 F2/F3: one open drive test per site, and a complete, sensibly
-    dated submission. 409 for the duplicate, 422 for the rest. A drive test
-    that was Returned or Rejected may be submitted again."""
+def _check_drive_test_submission(wi: WorkItem, execution_date) -> None:
+    """UEP-24 F2/F3: one open drive test per site, with a sensible date: 409
+    for the duplicate, 422 for the date. A drive test that was Returned or
+    Rejected may be submitted again."""
     if any(d.status == "Submitted" for d in wi.drive_tests):
         raise HTTPException(409, DT_ALREADY_WAITING)
     if execution_date is None:
@@ -402,8 +402,6 @@ def _check_drive_test_submission(wi: WorkItem, execution_date, report_link: str 
             "The drive test date must be on or after the site's on-air date "
             f"({jalali.format_shamsi(on_air)}).",
         )
-    if not (report_link or "").strip() and files == 0:
-        raise HTTPException(422, "Attach the report file or add a report link, then submit again.")
 
 
 def _store_evidence(db: Session, dt: DriveTest, file: UploadFile, user: User) -> DriveTestEvidence:
@@ -440,7 +438,7 @@ def _submit_drive_test(db: Session, user: User, work_item_id: int, execution_dat
         raise HTTPException(
             422, f"Attach at most {evidence_store.MAX_FILES_PER_SUBMISSION} files to one drive test.",
         )
-    _check_drive_test_submission(wi, execution_date, report_link, len(files))
+    _check_drive_test_submission(wi, execution_date)
     for prev in wi.drive_tests:
         if prev.is_active:
             prev.is_active = False
@@ -493,9 +491,12 @@ def review_drive_test(
     left the busiest role in the platform unable to finish the work it had
     assigned.
 
+    Approval rests on the drive-test date; no report file is needed (UEP-34).
+
     Approving is what makes a drive test *count*: besides moving the work
     item to its final stage, it writes the outcome through to the work
-    item's ``dt_status`` / ``dt_date_gregorian``. Those two columns are what
+    item's ``dt_status`` / ``dt_date_gregorian`` and starts acceptance
+    (``services/drive_test_completion``). Those two columns are what
     the Drive Test dashboard's "DT Done" KPI reads. Without this write-back
     the CPM import remains the only thing that can ever mark a site Done,
     and in-app drive tests stay invisible to the dashboard that exists to
@@ -505,9 +506,6 @@ def review_drive_test(
         raise HTTPException(400, "decision must be Approved, Rejected or Returned")
     dt = _load_drive_test(drive_test_id, db, user)
     wi = _load_work_item(dt.work_item_id, db, user)
-    checked_outside = payload.decision == "Approved" and payload.report_checked_outside
-    if payload.decision == "Approved" and not dt.evidence and not checked_outside:
-        raise HTTPException(422, "Attach a report or confirm you checked it outside UEP")
 
     dt.status = payload.decision
     dt.coordinator_reviewed_by = user.id
@@ -521,10 +519,8 @@ def review_drive_test(
         dt_workflow.open_next_round(db, wi, user)
     if payload.decision == "Approved":
         # Write-back: the in-app workflow becomes the source of truth for
-        # this site's drive-test outcome until the next CPM import.
-        wi.dt_status = "Done"
-        wi.dt_date_gregorian = dt.execution_date
-        wi.dt_problem_category = None
+        # this site's drive-test outcome, and acceptance starts (UEP-34).
+        drive_test_completion.complete_drive_test(db, wi, dt, user)
     refresh_stage(wi)
     record_audit(
         db, user_id=user.id,
@@ -534,10 +530,7 @@ def review_drive_test(
         ),
         module="DriveTest", entity_type="DriveTest",
         entity_id=dt.id,
-        new_value={
-            "coordinator_decision": payload.decision,
-            **({"report_checked_outside": True} if checked_outside and not dt.evidence else {}),
-        },
+        new_value={"coordinator_decision": payload.decision},
     )
     if payload.decision != "Approved":
         notify_roles(
@@ -589,10 +582,8 @@ def my_dt_counts(
 # metadata in the database, and a download that derives its media type from
 # what the bytes actually are rather than from what the uploader claimed.
 #
-# A drive test previously carried a date and an optional ``report_link`` that
-# no screen ever set, so a reviewer approving one had nothing to approve
-# against -- and approval is what writes ``dt_status = "Done"`` and moves the
-# national KPI.
+# Since UEP-34 a report is optional and the UEP screens send none; files
+# already stored stay readable in site history.
 @router.post(
     "/drive-tests/{drive_test_id}/evidence",
     response_model=EvidenceOut,
