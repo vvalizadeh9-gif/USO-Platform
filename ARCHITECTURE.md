@@ -332,7 +332,31 @@ two ask "what needs me", not "how much is there".
 
 A PM assigns a work item to a drive-test contractor. The contractor either
 submits a result or returns it to the coordinator with a reason. A submitted
-result is reviewed by a Coordinator.
+result is reviewed by a Coordinator or the PM.
+
+The lifecycle is **HC → DT → Acceptance** (UEP-34). A submission is the
+drive-test date and nothing else (typed or picked, Gregorian; not in the
+future in Asia/Tehran, not before on air). No report file is needed, to send
+or to approve; files already stored stay readable in site history.
+
+**Acceptance starts at approval, not at submission.** In the approval's own
+transaction, `services/drive_test_completion.complete_drive_test`:
+
+* marks the site DT Done with the drive test's date;
+* sets `work_items.dt_sc_contractor_id` to the contractor of the assignment
+  that was active when the drive test was submitted (old and new values in the
+  audit log). With no such assignment (the PM submitted, or the contractor had
+  handed the site back) the contractor is left as it was, never guessed;
+* creates every eligible village's missing ICT and CRA case with the case code
+  (§5k), and is safe to run twice.
+
+Sending a drive test back changes nothing in acceptance. **The drive-test
+contractor owns the Waiting cases** (§5k, "Whose basket"). A later CPM import
+never touches the drive-test fields of a site the app has written.
+
+Alembic `a6d3f1b8c724` repairs sites approved in the app before this
+(`services/drive_test_repair`): data only, reversible from the audit log, and
+it prints its counts.
 
 Work-item stages through this flow: `New` → `Ready for Assignment` → `Assigned`
 → `DT Submitted` → `Coordinator Approved`, with `Returned by Contractor` and
@@ -2180,7 +2204,7 @@ a rejection nobody knew who had to act. It is now a focus inbox of **cases**
 ```
 waiting  ──approved──▶ approved
    │  ▲
-rejected │  fixed (back to the site contractor, clock restarts)
+rejected │  fixed (back to the contractor, clock restarts)
    ▼  │
 rejected ──basket change (PM/coordinator, with a reason)──▶ rejected
 ```
@@ -2190,10 +2214,19 @@ rejected ──basket change (PM/coordinator, with a reason)──▶ rejected
   one village per site, site type and village code
   (`action_queues.sources.acceptance.one_per_village`). Lifecycle Gaps counts
   the same villages without the on-air rule; its figures do not change.
-* **Waiting** is always the village's **site contractor**'s basket
-  (`work_items.site_contractor_id`, else the CPM DT contractor until the next
-  import fills the master field). **Rejected** sits in the basket of its
-  category. **Approved** leaves every inbox.
+* **Waiting** is always a **contractor**'s basket. **Rejected** sits in the
+  basket of its category. **Approved** leaves every inbox.
+* **Whose basket** (`scope.case_contractor`, UEP-34), first that applies:
+  1. the contractor who did the site's drive test, when the drive test in
+     force was approved in the app under an assignment;
+  2. else `work_items.site_contractor_id` (CPM's site contractor);
+  3. else the CPM DT contractor.
+
+  A case stores no contractor, so the basket follows the site. A later
+  imported drive test supersedes the app's, and rule 1 no longer applies.
+  **Filing follows the basket** (`scope.fileable_villages`): a contractor files
+  a letter only for villages whose basket is theirs, so one who held the site
+  earlier cannot, and a site contractor can without any drive-test link.
 * `acceptance_cases` holds the state, `basket_role`, `category_id` and
   `state_since`; `acceptance_case_events` is the append-only history
   (created, approved, rejected, fixed, comment, basket_changed), written by
@@ -2206,7 +2239,7 @@ rejected ──basket change (PM/coordinator, with a reason)──▶ rejected
 
 `acceptance_rejection_categories` (code, label, basket_role, sort, active),
 seeded by the migration: Parked → PM, NWG R&D → NwgPlanning, Contractor → the
-site contractor, CPG PSO → **CpgPso** (a team role created for this; it owns
+case's contractor, CPG PSO → **CpgPso** (a team role created for this; it owns
 no health-check category), CPG PMO → CpgRolloutPM, CPG Power → CpgPower, MS →
 ManagedService. `core/deps.TEAM_BASKET_ROLES` names the team roles; a team
 role sees only rejections in its own basket, in every region, and can comment
@@ -2252,7 +2285,8 @@ Letter files go through `evidence_store` (§5, "Letters, evidence, and dates").
 `sync.ensure_cases` creates the cases a village is owed, mapping the cached
 side status: Approved → approved (with the letter of its latest validated
 round), Rejected → rejected without a category, anything else → waiting. It is
-idempotent, runs once at deploy (`python -m app.scripts.backfill_acceptance_cases`)
+idempotent, runs for one site when its drive test is approved (UEP-34), once at
+deploy (`python -m app.scripts.backfill_acceptance_cases`)
 and on every Filing, Baskets and Home read, so new universe villages get cases
 without a job.
 

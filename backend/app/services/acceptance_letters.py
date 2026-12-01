@@ -51,6 +51,7 @@ from app.services import acceptance_rounds as rounds
 from app.services import acceptance_workflow as flow
 from app.services import my_work_status as S
 from app.services import evidence_store, scan_tokens
+from app.services.acceptance_cases.scope import fileable_villages
 from app.services.audit import notify, notify_roles, record_audit
 
 MAX_VILLAGES = 500
@@ -260,7 +261,7 @@ def _duplicate_errors(items: tuple[LetterItem, ...]) -> list[ItemError]:
 
 def _load_villages(db: Session, user: User, village_ids: list[int]) -> dict[int, Village]:
     flow.lock_villages(db, village_ids)
-    stmt = flow.visible_villages(user, db).where(Village.id.in_(village_ids)).options(
+    stmt = fileable_villages(user, db).where(Village.id.in_(village_ids)).options(
         selectinload(Village.acceptances),
         selectinload(Village.work_item).selectinload(WorkItem.site),
     )

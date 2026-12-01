@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import Icon from '../../components/Icon'
+import TechTiles from '../../components/TechTiles'
 import { Fa, StepError } from '../../components/work/parts'
 import { formatNumber } from '../../lib/numbers'
 import { typeLabel } from './listModel'
@@ -143,11 +144,7 @@ export default function SitePassport({ record, status, onRetry, highlight, onHig
             </div>
             <div className="exp-group">
               <h3 className="exp-title">Technology</h3>
-              {g.requested_technology?.length ? (
-                <span className="exp-techs" role="group" aria-label={`Requested technology: ${g.requested_technology.join(', ')}`}>
-                  {g.requested_technology.map((t) => <span key={t} className="exp-tech">{t}</span>)}
-                </span>
-              ) : <span className="exp-none">—</span>}
+              <TechTiles technologies={g.requested_technology} />
             </div>
           </div>
           <div className="exp-cell exp-contractors">

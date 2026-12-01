@@ -5,10 +5,12 @@ Filing shows every open ICT and CRA case in your regions (the PM sees all).
 
 ## Three states
 
-- **Waiting**: always in the site contractor's basket.
+- **Waiting**: always in a contractor's basket. After you approve a drive test,
+  it is the basket of the contractor who did it. Otherwise it is the site
+  contractor's.
 - **Rejected**: in the basket the rejection category names. Parked goes to
   the PM; NWG R&D, CPG PSO, CPG PMO, CPG Power and MS go to their team;
-  Contractor goes back to the site contractor.
+  Contractor goes back to that contractor.
 - **Approved**: done, and gone from the inbox.
 
 ## Recording a letter

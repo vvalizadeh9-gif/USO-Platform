@@ -362,11 +362,13 @@ describe('Take action', () => {
     await draw()
     await user.click(screen.getByRole('button', { name: /Take action/ }))
     let drawer = screen.getByRole('dialog', { name: 'Take action' })
-    // UEP-24 F3: the report goes with the submission, so it needs a file.
-    expect(within(drawer).getByRole('button', { name: 'Submit for review' })).toBeDisabled()
-    await user.upload(drawer.querySelector('input[type="file"]'), new File(['%PDF-1.4'], 'report.pdf', { type: 'application/pdf' }))
-    await user.click(within(drawer).getByRole('button', { name: 'Submit for review' }))
-    expect(api.post).toHaveBeenCalledWith('/work-items/7/drive-test/upload', expect.any(FormData), expect.anything())
+    // UEP-34: the date is all it takes; it starts empty and takes no file.
+    const date = within(drawer).getByRole('textbox', { name: 'Drive test date' })
+    expect(date).toHaveValue('')
+    expect(drawer.querySelector('input[type="file"]')).toBeNull()
+    await user.type(date, '2026-09-30')
+    await user.click(within(drawer).getByRole('button', { name: 'Send for approval' }))
+    expect(api.post).toHaveBeenCalledWith('/work-items/7/drive-test', { execution_date: '2026-09-30' })
 
     await user.click(screen.getByRole('button', { name: /Take action/ }))
     drawer = screen.getByRole('dialog', { name: 'Take action' })

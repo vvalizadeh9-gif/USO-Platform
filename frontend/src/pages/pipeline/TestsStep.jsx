@@ -35,10 +35,10 @@ const EXPORT_COLUMNS = [
   { label: 'Outcome', value: (r) => r.outcome },
 ]
 
-/** "3 files", or a red "No report"; nothing to show while with the contractor. */
+/** "3 files" on a submission that came with files; no report is needed
+ * (UEP-34), so one without shows nothing. */
 function ReportCell({ row, tab }) {
-  if (tab === 'with') return <span className="uw-none">—</span>
-  if (!row.evidence_count) return <span className="uw-late">No report</span>
+  if (tab === 'with' || !row.evidence_count) return <span className="uw-none">—</span>
   return <span>{formatNumber(row.evidence_count)} {row.evidence_count === 1 ? 'file' : 'files'}</span>
 }
 
@@ -59,7 +59,6 @@ export default function TestsStep({ step, panelProps, onExport }) {
   const [selected, setSelected] = useState(() => new Set())
   const [decision, setDecision] = useState('accept')
   const [reason, setReason] = useState('')
-  const [checkedOutside, setCheckedOutside] = useState(false)
   const [busy, setBusy] = useState(false)
   const [contractors, setContractors] = useState([])
   const [history, setHistory] = useState({ id: null, code: null })
@@ -93,8 +92,7 @@ export default function TestsStep({ step, panelProps, onExport }) {
 
   const reviewing = tab === 'review' && !readOnly
   const chosen = (rows || []).filter((r) => selected.has(r.work_item_id))
-  const noFiles = chosen.some((r) => r.evidence_count === 0)
-  const canGo = chosen.length > 0 && !busy && (decision === 'accept' ? !noFiles || checkedOutside : Boolean(reason))
+  const canGo = chosen.length > 0 && !busy && (decision === 'accept' || Boolean(reason))
 
   async function decide() {
     setBusy(true)
@@ -103,7 +101,6 @@ export default function TestsStep({ step, panelProps, onExport }) {
         await api.post(`/drive-tests/${r.drive_test_id}/coordinator-review`, {
           decision: decision === 'accept' ? 'Approved' : 'Returned',
           comment: decision === 'accept' ? null : reason,
-          ...(decision === 'accept' && r.evidence_count === 0 ? { report_checked_outside: true } : {}),
         })
       }
       confirmAction({
@@ -112,7 +109,6 @@ export default function TestsStep({ step, panelProps, onExport }) {
           : `✓ ${plural(chosen.length, 'site')} sent back to the same contractor as the next round.`,
       })
       setReason('')
-      setCheckedOutside(false)
       setDecision('accept')
     } catch (err) {
       toast.error('Could not save', err.response?.data?.detail || 'Please try again.')
@@ -122,7 +118,9 @@ export default function TestsStep({ step, panelProps, onExport }) {
     }
   }
 
-  const cols = (reviewing ? 1 : 0) + 6 + (tab === 'reviewed' ? 1 : 0)
+  // The Report column is there only when some row came with files (UEP-34).
+  const reports = Boolean(rows?.some((r) => r.evidence_count > 0))
+  const cols = (reviewing ? 1 : 0) + (reports ? 6 : 5) + (tab === 'reviewed' ? 1 : 0)
   const allOn = rows?.length > 0 && rows.every((r) => selected.has(r.work_item_id))
 
   return (
@@ -169,11 +167,6 @@ export default function TestsStep({ step, panelProps, onExport }) {
                 onChange={(e) => setReason(e.target.value)}
                 options={SEND_BACK_REASONS.map((r) => ({ value: r, label: r }))}
               />
-            ) : noFiles ? (
-              <label className="uw-check-line">
-                <input type="checkbox" checked={checkedOutside} onChange={(e) => setCheckedOutside(e.target.checked)} />
-                I checked the report outside UEP
-              </label>
             ) : null}
             <button
               type="button"
@@ -200,7 +193,7 @@ export default function TestsStep({ step, panelProps, onExport }) {
             <col style={{ width: '11%' }} />
             <col style={{ width: '19%' }} />
             <col style={{ width: '19%' }} />
-            <col style={{ width: '13%' }} />
+            {reports && <col style={{ width: '13%' }} />}
             <col />
             {tab === 'reviewed' && <col style={{ width: '12%' }} />}
           </colgroup>
@@ -223,7 +216,7 @@ export default function TestsStep({ step, panelProps, onExport }) {
               <th scope="col">Villages</th>
               <SortHeader id="province" label="Province" sort={sort} onSort={onSort} />
               <SortHeader id="contractor" label="Contractor" sort={sort} onSort={onSort} />
-              <th scope="col">Report</th>
+              {reports && <th scope="col">Report</th>}
               <SortHeader id="aging" label={tab === 'with' ? `Aging · SLA ${rows?.[0]?.sla_days ?? 14} d` : 'Aging'} sort={sort} onSort={onSort} />
               {tab === 'reviewed' && <th scope="col">Outcome</th>}
             </tr>
@@ -260,7 +253,7 @@ export default function TestsStep({ step, panelProps, onExport }) {
                     <td><VillageCount villages={r.villages} /></td>
                     <td><Fa>{r.province}</Fa></td>
                     <td><Fa>{r.contractor}</Fa></td>
-                    <td><ReportCell row={r} tab={tab} /></td>
+                    {reports && <td><ReportCell row={r} tab={tab} /></td>}
                     <td><WaitingCell days={r.aging_days} slaDays={tab === 'reviewed' ? null : r.sla_days} /></td>
                     {tab === 'reviewed' && (
                       <td>

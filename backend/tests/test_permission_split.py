@@ -162,7 +162,7 @@ def test_pm_can_still_reach_drive_test_endpoint(client, tokens):
     r = client.post(
         "/api/v1/work-items/999999/drive-test",
         headers=_auth(tokens["PM"]),
-        json={},
+        json={"execution_date": "2026-01-01"},
     )
     assert r.status_code == 404, r.text
 

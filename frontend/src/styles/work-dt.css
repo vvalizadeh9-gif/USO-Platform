@@ -118,7 +118,6 @@
 .uw-expand svg { transition: transform var(--uep-dur-fast) var(--uep-ease-productive); }
 .uw-expand[aria-expanded='true'] svg { transform: rotate(90deg); }
 .uw-expand-body { display: flex; flex-direction: column; gap: 6px; animation: uw-open 200ms var(--uep-ease-productive) backwards; }
-.uw-check-line { display: inline-flex; align-items: center; gap: 6px; font-size: var(--uep-fs-small); }
 .uw-result.is-ready { color: var(--uep-ready); }
 .uw-result.is-ready i { background: var(--uep-ready); }
 .uw-result.is-not-ready { color: var(--uep-not-ready); }
