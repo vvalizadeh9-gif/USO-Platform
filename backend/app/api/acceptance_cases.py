@@ -15,7 +15,7 @@ from app.core.access import Area, require_access
 from app.core.database import get_db
 from app.models.acceptance_case import STATE_APPROVED, STATE_REJECTED, AcceptanceRejectionCategory
 from app.models.reference import User
-from app.services.acceptance_cases import baskets, counts, history, inbox, scope, update
+from app.services.acceptance_cases import baskets, counts, history, inbox, scope, update, updates
 from app.services.acceptance_cases.scope import CaseRow
 
 router = APIRouter(tags=["acceptance-cases"])
@@ -117,6 +117,13 @@ def _box(row: CaseRow, latest: dict | None, approved_on) -> dict:
         "in_validation": row.in_validation,
         "comment": None if row.state == STATE_APPROVED else _comment_line(row, latest),
     }
+
+
+@router.get("/acceptance/updates")
+def get_updates(db: Session = Depends(get_db), user: User = Depends(require_filing)) -> dict:
+    """UEP-37: what others did on my villages in the last 30 days (empty for staff)."""
+    _kind(user)
+    return {"items": updates.feed(db, user)}
 
 
 @router.get("/acceptance/cases/{village_id}")

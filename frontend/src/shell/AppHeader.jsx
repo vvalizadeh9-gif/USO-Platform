@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import markUrl from '../assets/uep-mark.svg'
 import Icon from '../components/Icon'
+import UpdatesBell from '../components/UpdatesBell'
 import { initialsOf } from '../lib/initials'
 import AccountPopover from './AccountPopover'
 import AppLauncher from './AppLauncher'
@@ -44,6 +45,7 @@ export default function AppHeader({ user, apps, crumbs, onSignOut }) {
         </nav>
       )}
       <GlobalSearch apps={apps} />
+      <UpdatesBell user={user} />
       <button
         ref={accountRef}
         type="button"

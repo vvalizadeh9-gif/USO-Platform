@@ -806,3 +806,20 @@ html[data-uep-motion='reduce'] .uep-select-menu { animation: none; }
 .uep-select-group { padding: var(--uep-space-8) var(--uep-space-8) var(--uep-space-4); font-size: var(--uep-fs-caption); color: var(--uep-text-3); }
 .uep-select-empty { padding: var(--uep-space-8); font-size: var(--uep-fs-small); color: var(--uep-text-3); }
 
+
+/* UEP-37: the Updates bell and its list. */
+.uep-bell { position: relative; }
+.uep-bell-dot {
+  position: absolute; top: 2px; right: 0; min-width: 16px; height: 16px; padding: 0 4px; border-radius: var(--uep-radius-pill);
+  background: var(--uep-danger); color: var(--uep-surface); font-size: 11px; line-height: 16px; font-weight: var(--uep-weight-semibold); text-align: center;
+}
+.uep-updates { right: var(--uep-space-12); width: 360px; max-height: 70vh; overflow-y: auto; transform-origin: top right; padding: var(--uep-space-8); }
+.uep-updates-title { display: block; padding: 4px var(--uep-space-8) var(--uep-space-8); font-size: var(--uep-fs-small); }
+.uep-updates-empty { margin: 0; padding: var(--uep-space-8); color: var(--uep-text-3); font-size: var(--uep-fs-small); }
+.uep-updates-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.uep-updates-list a { display: flex; flex-direction: column; gap: 2px; padding: 8px var(--uep-space-8); border-radius: var(--uep-radius-control); color: var(--uep-text); text-decoration: none; }
+.uep-updates-list a:hover { background: var(--uep-page); }
+.uep-updates-list .is-new a { box-shadow: inset 3px 0 0 var(--uep-accent); }
+.uep-updates-head { display: flex; justify-content: space-between; gap: var(--uep-space-8); font-weight: var(--uep-weight-semibold); font-size: var(--uep-fs-small); }
+.uep-updates-head small { color: var(--uep-text-3); font-weight: var(--uep-weight-regular, 400); font-size: var(--uep-fs-caption); white-space: nowrap; }
+.uep-updates-text { font-size: var(--uep-fs-small); color: var(--uep-text-2); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }

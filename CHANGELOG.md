@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Updates on my villages (UEP-37).** A contractor, or a team that owns a basket, hears what others did on their villages without opening each one.
+  - **Feed.** `GET /acceptance/updates`: the last 30 days of comments, approvals, rejections, fixes and basket moves written by somebody else on the cases the caller may see (a contractor: every open case on their sites, in any basket; a team: its own basket). A return reads "Returned: reason". Staff get an empty feed. Nothing is stored and there is no migration.
+  - **Bell.** A bell in the header shows the unread count (newer than the last time this browser opened it, kept per user) and a list that links to the village in ICT/CRA filing. A role with no updates sees no bell.
+  - **Follow-up.** A contractor's comment on a village held by another team (UEP-36) reaches that team's feed; the village list shows the holder under the status pill, and "no update" in red when its last comment is stale.
+  - **Deploy:** one image tag. No migration, no environment change. In-app only, no email.
+
 - **The contractor acts on every village of theirs; returned villages say so (UEP-36).** A contractor is accountable for all their villages, also those held by another team's basket, and must see why a village came back.
   - **Acts everywhere.** A contractor can comment and file a result (a claim for validation) on villages held by another team; `POST /acceptance/cases/update` now loads all open cases on their own sites. Those villages are still not in To do, Home or the rail. Another contractor's village stays out of reach (404). Rows carry `with_others` (`read_only` is now always false); the panel says the letter goes to validation and moves the village only when confirmed.
   - **Returned.** Rows carry `returned` (who, role, when, reason, the filed per-technology results, category, letter number and date, comment). The panel shows "Returned by the PM/coordinator on ..." with the reason and starts from those values; leaving without edits does not ask "Leave this village?".

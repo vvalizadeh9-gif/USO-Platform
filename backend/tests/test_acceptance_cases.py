@@ -648,6 +648,25 @@ def test_uep36_a_returned_round_carries_who_why_and_what_was_filed(client, who):
     assert ret["category"] == "contractor" and ret["letter_no"] == "9941"
 
 
+def test_uep37_updates_feed_shows_what_others_did_on_my_villages(client, who):
+    # The PM comments on a village that sits in a team basket; contractor A hears of it.
+    r = _save(client, who["pm"], [V["rej"]], "comment", comment="Power confirmed the date")
+    assert r.status_code == 200, r.text
+    items = client.get(f"{API}/updates", headers=who["co_a"]).json()["items"]
+    mine = [i for i in items if i["village_id"] == V["rej"] and i["text"] == "Power confirmed the date"]
+    assert len(mine) == 1 and mine[0]["kind"] == "comment" and mine[0]["authority"] == "ICT"
+    assert mine[0]["by"] and mine[0]["village_code"] == "C-rej"
+    # My own comment is not news to me.
+    r = _save(client, who["co_a"], [V["rej"]], "comment", comment="Called Power twice")
+    assert r.status_code == 200, r.text
+    items = client.get(f"{API}/updates", headers=who["co_a"]).json()["items"]
+    assert "Called Power twice" not in [i["text"] for i in items]
+    # Another contractor sees nothing of it; staff have no feed.
+    assert not [i for i in client.get(f"{API}/updates", headers=who["co_b"]).json()["items"]
+                if i["village_id"] == V["rej"]]
+    assert client.get(f"{API}/updates", headers=who["pm"]).json()["items"] == []
+
+
 def test_uep32_one_rejected_tech_rejects_the_village_with_per_tech_claims(client, who):
     r = _items(client, who["pm"], [{"village_id": V["m1"], "category": "cpg_power",
                                     "techs": {"2G": "approved", "3G": "approved", "4G": "rejected"}}])

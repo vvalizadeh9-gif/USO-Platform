@@ -26,7 +26,14 @@ function Row({ row, selected, leaving, showContractor, onSelect }) {
       </td>
       {showContractor && <td className="fr-contractor fr-hide-sm fr-hide-md">{row.contractor}</td>}
       <td><TechChips techs={row.techs} /></td>
-      <td className="fr-hide-sm"><span className={`fr-pill is-${pill.tone}`} title={pill.title}>{pill.label}</span></td>
+      <td className="fr-hide-sm">
+        <span className={`fr-pill is-${pill.tone}`} title={pill.title}>{pill.label}</span>
+        {row.with_others && (
+          <span className={`fr-sub fr-holder${row.stale ? ' is-stale' : ''}`}>
+            {row.basket_owner}{row.stale ? ' · no update' : ''}
+          </span>
+        )}
+      </td>
       <td className={`fr-days${row.over_sla ? ' is-late' : ''}`}>{formatNumber(row.days_in_basket)}</td>
     </tr>
   )

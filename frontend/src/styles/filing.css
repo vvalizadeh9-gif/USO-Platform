@@ -451,6 +451,8 @@ html[data-uep-motion='reduce'] .fl-skel-row { animation: none; }
   background: var(--uep-track); color: var(--uep-text-2);
 }
 .fr-pill.is-not_filled, .fr-pill.is-waiting { background: var(--uep-waiting-tint); color: var(--uep-waiting); }
+.fr-holder { display: block; }
+.fr-holder.is-stale { color: var(--uep-status-danger-ink); }
 .fr-pill.is-rejected, .fr-pill.is-rejected_teams { background: var(--uep-danger-tint); color: var(--uep-danger); }
 
 /* ---- Filling panel ------------------------------------------------------ */
