@@ -577,7 +577,14 @@
   --uep-fill-letter-steps: 320px;      /* Fill by letter's steps card */
   --uep-status-bar: 10px;              /* the status card's stacked bar */
   --uep-tech-chip: 22px;               /* one technology chip */
-  --uep-upload-square: 64px;           /* the panel's Scan and Excel buttons */
+  /* UEP-35: hint text that can never be mistaken for a typed value (4.83:1
+     on white, 2.3x lighter than --uep-text-3), and form-field borders that
+     meet WCAG 1.4.11's 3:1 for a control's edge (3.15:1 on white). */
+  --uep-placeholder: #6B7280;
+  --uep-field-border: #8792A2;
+  /* A shortcut badge on a cobalt button: deep cobalt over cobalt keeps white
+     text above 7:1 (a white wash dropped it to ~4.3:1). */
+  --uep-kbd-on-accent: rgba(15, 31, 75, 0.35);
   --uep-ease-out: cubic-bezier(0, 0, 0.3, 1);
   --uep-waiting-soft: #FEF6E0;         /* "Waiting for ICT/CRA" segment (light waiting) */
   --uep-validation-grey: #9AA3B2;      /* "In validation" segment */

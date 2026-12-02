@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import Icon from '../../components/Icon'
 import PageFrame from '../../components/PageFrame'
+import { ConfirmDialog } from '../../components/ui'
 import { useToast } from '../../context/ToastContext'
 import { formatNumber } from '../../lib/numbers'
 import { useHomeData } from '../../shell/HomeData'
@@ -61,6 +62,7 @@ export default function FilingPage({ authority }) {
   const [query, setQuery] = useState(params.get('q') || '')
   const q = useDebounced(query, 250)
   const [leavingId, setLeavingId] = useState(null)
+  const [leaveTo, setLeaveTo] = useState(null)
   const panel = useRef(null)
   const categories = useCategories()
 
@@ -86,11 +88,23 @@ export default function FilingPage({ authority }) {
   const selected = rows.find((r) => r.village_id === wanted) || rows[0] || null
   const position = selected ? rows.indexOf(selected) + 1 : 0
 
-  const select = useCallback((id) => setParam({ village: id }), [setParam])
+  // UEP-35: moving to another village never silently drops typed work.
+  const go = useCallback((id) => setParam({ village: id }), [setParam])
+  const select = useCallback((id) => {
+    if (id === selected?.village_id) return
+    if (panel.current?.isDirty()) setLeaveTo(id)
+    else go(id)
+  }, [go, selected])
   const step = useCallback((delta) => {
     const id = stepRow(rows, selected?.village_id, delta)
     if (id) select(id)
   }, [rows, selected, select])
+
+  useEffect(() => {
+    const onLeave = (e) => { if (panel.current?.isDirty()) { e.preventDefault(); e.returnValue = '' } }
+    window.addEventListener('beforeunload', onLeave)
+    return () => window.removeEventListener('beforeunload', onLeave)
+  }, [])
 
   const onSave = useCallback(async (body, { commentOnly }) => {
     const out = await api.saveUpdate(body)
@@ -105,8 +119,8 @@ export default function FilingPage({ authority }) {
     }
     await reload()
     home?.reload?.()
-    if (!commentOnly && following) select(following)
-  }, [selected, rows, toast, authority, reload, home, select])
+    if (!commentOnly && following) go(following)
+  }, [selected, rows, toast, authority, reload, home, go])
 
   // ↑ / ↓ move · Ctrl Enter saves
   useEffect(() => {
@@ -177,6 +191,15 @@ export default function FilingPage({ authority }) {
           <section className="fr-card fr-panel is-empty" aria-label="Filling panel" />
         )}
       </div>
+      <ConfirmDialog
+        open={leaveTo != null}
+        title="Leave this village?"
+        message={`What you entered for ${selected?.village_name || selected?.village_code || 'this village'} is not saved yet.`}
+        confirmLabel="Discard and leave"
+        danger
+        onCancel={() => setLeaveTo(null)}
+        onConfirm={() => { const id = leaveTo; setLeaveTo(null); go(id) }}
+      />
     </PageFrame>
   )
 }

@@ -2,6 +2,8 @@
 // Fill by letter's code parsing, as plain functions the pages and tests share.
 // The server decides every state and checks every save again; this words the
 // buckets and builds the request.
+import { fileIds, isUploading } from '../../lib/letterFiles'
+import { letterDateError, letterDateIso, letterNumberError } from '../../lib/letterRules'
 
 export const APPROVED = 'approved'
 export const REJECTED = 'rejected'
@@ -71,34 +73,55 @@ export function togglePick(picks, tech, result) {
   return next
 }
 
+/** UEP-35: on a partial pick, the techs set and the techs left waiting. */
+export function partialSplit(picks, open) {
+  return { set: open.filter((t) => picks[t]), left: open.filter((t) => !picks[t]) }
+}
+
 /** The panel footer's left text. */
 export function footerText(outcome, picks, open, basket) {
   if (outcome === REJECTED) return { text: `Village rejected · to ${basket || 'a basket'}`, tone: 'rejected' }
   if (outcome === APPROVED) return { text: 'Village approved', tone: 'approved' }
-  if (outcome === 'partial') return { text: `${open.filter((t) => picks[t] === APPROVED).join(', ')} approved`, tone: 'neutral' }
+  if (outcome === 'partial') {
+    const { set, left } = partialSplit(picks, open)
+    return { text: `${set.join(', ')} approved · ${left.join(', ')} waiting`, tone: 'neutral' }
+  }
   return { text: 'No status change', tone: 'neutral' }
 }
 
-/** Why Save is disabled, or null. Every open tech needs a result (PM, UEP-32 §2.4). */
-export function blockReason({ outcome, category, comment, letter }) {
-  if (outcome === REJECTED && !category) return 'Pick a category'
-  if (outcome === 'partial') return 'Set every technology'
-  if (!String(comment || '').trim()) return 'Add a comment'
-  if (outcome === APPROVED || outcome === REJECTED) {
-    if (!String(letter.no || '').trim()) return 'Add the letter number'
-    if (!String(letter.date || '').trim()) return 'Add the letter date'
-    if (!letter.scan) return 'Attach the scan'
+/** True when a letter goes with this save (any technology was set). */
+export const needsLetter = (outcome) => outcome !== 'none'
+
+/**
+ * UEP-35: everything stopping a save, per field, in words, in screen order.
+ * Empty when the save can go. Scan and Attachments are optional.
+ */
+export function panelProblems({ outcome, category, comment, letter, today }) {
+  const problems = {}
+  if (outcome === REJECTED && !category) problems.category = 'Pick a category.'
+  if (needsLetter(outcome)) {
+    const no = letterNumberError(letter.no)
+    const date = letterDateError(letter.date, today)
+    if (no) problems.no = no
+    if (date) problems.date = date
+    if (isUploading(letter)) problems.files = 'Wait for the files to finish uploading.'
   }
-  return null
+  if (!String(comment || '').trim()) problems.comment = 'Add a comment.'
+  return problems
 }
 
-const scanIds = (letter) => [letter.scan?.id, letter.excel?.id].filter(Boolean)
+/** "Fix 2 fields to save", or the one problem's own words. */
+export function problemSummary(problems) {
+  const list = Object.values(problems)
+  if (!list.length) return null
+  return list.length === 1 ? list[0] : `Fix ${list.length} things to save`
+}
 
 /** POST /acceptance/cases/update for a letter: one item per village. */
 export function itemsBody({ authority, comment, letter, items, requestId }) {
   return {
-    authority, comment: comment.trim(), letter_no: letter.no, letter_date: letter.date,
-    scan_ids: scanIds(letter), request_id: requestId,
+    authority, comment: comment.trim(), letter_no: letter.no.trim(), letter_date: letterDateIso(letter.date),
+    scan_ids: fileIds(letter), request_id: requestId,
     items: items.map(({ villageId, picks, category }) => ({
       village_id: villageId, techs: picks,
       category: Object.values(picks).includes(REJECTED) ? category : null,

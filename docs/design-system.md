@@ -575,6 +575,18 @@ Shamsi date, two 64px upload squares: Scan *, Excel), the comment (52px; 44px
 under 820px height) and a sticky footer with the outcome text and the one
 primary button. Under 820px height the panel uses gap 10 and row padding 5.
 
+**UEP-35 letter block** (`LetterFields`, shared with Fill by letter): row 1 =
+Letter number (empty, hint in `--uep-placeholder`) and the shared Gregorian
+date field; row 2 = two equal drop boxes (`FileDrop`: Scan · optional,
+Attachments · optional), the label inside the box, dashed `--uep-field-border`,
+cobalt wash on hover and while a file is dragged over the block. Files are
+cards (thumb or icon, name, size, remove); a refused file keeps a red card with
+the reason. In the panel a box holding files shrinks to a 32px header with
+`+ Add`. Errors sit under their field with the Carbon `warning` icon; Save is
+never disabled for a missing field. Field borders use `--uep-field-border`
+(3:1, WCAG 1.4.11). The panel body scrolls only as a safety net (many files on
+a 768px screen); the usual rejected three-technology letter with one scan fits.
+
 ### Buttons and shadows
 
 Buttons 34px (small 28), radius 8, 13/500. Secondary: white, 1px

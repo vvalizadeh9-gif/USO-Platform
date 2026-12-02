@@ -49,7 +49,7 @@ function usePlacement(popRef, anchorRef) {
  * Days after today and before on air cannot be picked. Arrow keys move by a
  * day or a week, Page Up and Page Down by a month.
  */
-export default function DriveTestCalendar({ value, today, onAir, onPick, anchorRef }) {
+export default function DriveTestCalendar({ value, today, onAir, onPick, anchorRef, label = 'Choose drive test date' }) {
   const popRef = useRef(null)
   const clamp = (iso) => {
     if (onAir && iso < onAir) return onAir
@@ -99,7 +99,7 @@ export default function DriveTestCalendar({ value, today, onAir, onPick, anchorR
   const step = (n) => setCursor(clamp(addMonths(cursor, n)))
 
   return (
-    <div className="dtc" role="dialog" aria-label="Choose drive test date" ref={popRef}>
+    <div className="dtc" role="dialog" aria-label={label} ref={popRef}>
       <div className="dtc-head">
         <button
           type="button" className="dtc-icon" aria-label="Previous month"

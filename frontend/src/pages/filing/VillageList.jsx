@@ -20,11 +20,11 @@ function Row({ row, selected, leaving, showContractor, onSelect }) {
           <span className="fr-sub">{row.village_code}</span>
         </button>
       </td>
-      <td className="fr-hide-sm">
+      <td className="fr-hide-sm fr-hide-md">
         <span className="fr-site">{row.site_code}</span>
         <span className="fr-sub fa" dir="auto">{row.province}</span>
       </td>
-      {showContractor && <td className="fr-contractor fr-hide-sm">{row.contractor}</td>}
+      {showContractor && <td className="fr-contractor fr-hide-sm fr-hide-md">{row.contractor}</td>}
       <td><TechChips techs={row.techs} /></td>
       <td className="fr-hide-sm"><span className={`fr-pill is-${pill.tone}`} title={pill.title}>{pill.label}</span></td>
       <td className={`fr-days${row.over_sla ? ' is-late' : ''}`}>{formatNumber(row.days_in_basket)}</td>
@@ -69,8 +69,8 @@ export default function VillageList({
           <table className="fr-table">
             <colgroup>
               <col />
-              <col className="fr-col-site fr-hide-sm" />
-              {showContractor && <col className="fr-col-contractor fr-hide-sm" />}
+              <col className="fr-col-site fr-hide-sm fr-hide-md" />
+              {showContractor && <col className="fr-col-contractor fr-hide-sm fr-hide-md" />}
               <col className="fr-col-tech" />
               <col className="fr-col-status fr-hide-sm" />
               <col className="fr-col-days" />
@@ -78,8 +78,8 @@ export default function VillageList({
             <thead>
               <tr>
                 <th scope="col">Village</th>
-                <th scope="col" className="fr-hide-sm">Site · province</th>
-                {showContractor && <th scope="col" className="fr-hide-sm">Contractor</th>}
+                <th scope="col" className="fr-hide-sm fr-hide-md">Site · province</th>
+                {showContractor && <th scope="col" className="fr-hide-sm fr-hide-md">Contractor</th>}
                 <th scope="col">Technology</th>
                 <th scope="col" className="fr-hide-sm">Status</th>
                 <th scope="col" className="fr-days">Days</th>

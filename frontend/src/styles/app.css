@@ -3640,7 +3640,7 @@ a.lifecycle-step:focus-visible { outline: 2px solid var(--uep-accent); outline-o
   background: var(--uep-surface); color: var(--uep-text); font: inherit; font-size: var(--uep-fs-body); line-height: var(--uep-lh-control);
 }
 .mw-input:focus { outline: none; border-color: var(--uep-accent); box-shadow: 0 0 0 1px var(--uep-accent); }
-.mw-input::placeholder { color: var(--uep-text-3); }
+.mw-input::placeholder { color: var(--uep-placeholder); opacity: 1; }
 .mw-input.is-invalid, .mw-input.is-invalid:focus { border-color: var(--uep-status-danger-ink); }
 .mw-input.is-invalid::placeholder { color: var(--uep-status-danger-ink); }
 .mw-input-sm { height: 32px; padding: 0 8px; font-size: var(--uep-fs-small); line-height: var(--uep-lh-meta); }

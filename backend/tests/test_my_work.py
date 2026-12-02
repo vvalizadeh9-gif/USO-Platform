@@ -400,7 +400,8 @@ def test_letter_field_errors_are_reported_per_field(client):
                 number="  ", date="1405/13/40", scan=False)
     assert r.status_code == 400
     codes = {(e.get("field"), e["code"]) for e in r.json()["detail"]["errors"]}
-    assert codes == {("letter_number", "missing"), ("letter_date", "invalid_date"), ("scan_id", "scan_missing")}
+    # UEP-35: the scan is optional, so only the number and date are reported.
+    assert codes == {("letter_number", "missing"), ("letter_date", "invalid_date")}
 
 
 def test_a_scan_token_is_its_uploaders_alone(client):

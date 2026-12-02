@@ -6,10 +6,12 @@ import Icon from './Icon'
 /**
  * "Drive test date": typed (28 Nov 2026, 2026-11-28 or 28/11/2026) or picked
  * from the calendar. `text` is what the field shows; the parent owns it and
- * decides when `error` is shown.
+ * decides when `error` is shown. UEP-35 reuses it for the letter date
+ * (`label`, `placeholder`, `required`).
  */
 export default function DriveTestDateField({
   id = 'dt-date', text, onChange, onLeave, error, today, onAir, inputRef,
+  label = 'Drive test date', placeholder = 'e.g. 28 Nov 2026', required = false,
 }) {
   const [open, setOpen] = useState(false)
   const wrapRef = useRef(null)
@@ -57,18 +59,19 @@ export default function DriveTestDateField({
 
   return (
     <div className="dtd" ref={wrapRef} onBlur={onBlur}>
-      <label className="dtd-label" htmlFor={id}>Drive test date</label>
+      <label className="dtd-label" htmlFor={id}>{label}{required && <span className="fr-req" aria-hidden="true"> *</span>}</label>
       <div className={`dtd-box ${error ? 'is-invalid' : ''}`.trim()} ref={boxRef}>
         <input
           id={id}
           ref={inputRef}
           type="text"
           autoComplete="off"
-          placeholder="e.g. 28 Nov 2026"
+          placeholder={placeholder}
+          aria-required={required || undefined}
           className="dtd-input"
           value={text}
           aria-invalid={Boolean(error)}
-          aria-describedby={messageId}
+          aria-describedby={error ? messageId : undefined}
           onChange={(e) => onChange(e.target.value)}
           onFocus={() => setOpen(false)}
         />
@@ -93,6 +96,7 @@ export default function DriveTestDateField({
           onAir={onAir}
           onPick={pick}
           anchorRef={boxRef}
+          label={`Choose ${label.toLowerCase()}`}
         />
       )}
     </div>
