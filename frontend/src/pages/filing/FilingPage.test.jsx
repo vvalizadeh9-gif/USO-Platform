@@ -96,6 +96,29 @@ describe('ICT filing', () => {
     expect(screen.queryByRole('columnheader', { name: 'Contractor' })).toBeNull()
   })
 
+  it('lets a contractor act on a village that is with another team (UEP-36)', async () => {
+    const teams = row(5, 'rejected_teams', { with_others: true, basket_owner: 'CPG Power', techs: [tech('2G', 'approved'), tech('4G', 'rejected')] })
+    api.fetchVillages.mockResolvedValue(payload([teams], CONTRACTOR))
+    renderPage()
+    await screen.findByRole('heading', { name: 'روستا 5' })
+    expect(within(panel()).getByText(/With CPG Power\. Your letter goes to validation/)).toBeInTheDocument()
+    expect(within(panel()).getByText('Letter number')).toBeInTheDocument()
+    expect(within(panel()).getByRole('button', { name: /Save/ })).toBeEnabled()
+  })
+
+  it('shows who returned a village, why, and starts from what the contractor filed (UEP-36)', async () => {
+    const back = { by: 'Sara', role: 'PM', at: '2026-12-02T08:00:00', reason: 'Scan is unreadable', round: 1,
+      techs: { '2G': 'approved', '3G': 'approved', '4G': 'rejected' }, category: 'contractor',
+      letter_no: '9941', letter_date: '2026-11-20', comment: 'Rejected 4G' }
+    api.fetchVillages.mockResolvedValue(payload([row(1, 'waiting', { returned: back })], CONTRACTOR))
+    renderPage()
+    await screen.findByRole('heading', { name: 'روستا 1' })
+    expect(within(panel()).getByText(/Returned by the PM/)).toBeInTheDocument()
+    expect(within(panel()).getByText('Scan is unreadable')).toBeInTheDocument()
+    expect(within(panel()).getByRole('textbox', { name: /Letter number/ })).toHaveValue('۹۹۴۱')
+    expect(within(panel()).getByRole('textbox', { name: /Comment/ })).toHaveValue('Rejected 4G')
+  })
+
   it('opens the first village with only its requested technologies', async () => {
     api.fetchVillages.mockResolvedValue(payload([row(1, 'not_filled', { techs: [tech('2G'), tech('4G')] })]))
     renderPage()

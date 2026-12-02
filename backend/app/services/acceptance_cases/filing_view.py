@@ -24,6 +24,8 @@ from sqlalchemy.orm import Session
 
 from app.models.acceptance import Acceptance
 from app.models.acceptance_case import STATE_REJECTED
+from app.models.acceptance_workflow import REVIEW_RETURNED, AcceptanceSubmission
+from app.models.reference import User
 from app.services.tech_parser import parse_technologies
 
 from . import history, rules
@@ -76,6 +78,48 @@ def _statuses(db: Session, authority: str, village_ids: list[int]) -> dict[int, 
     return out
 
 
+def returned_info(db: Session, authority: str, village_ids: list[int]) -> dict[int, dict]:
+    """UEP-36: for a village whose latest round was returned by the PM or the
+    coordinator, who returned it, why, and what the contractor had filed, so
+    the filling panel can say so and start from the old values."""
+    if not village_ids:
+        return {}
+    latest: dict[int, AcceptanceSubmission] = {}
+    for sub in db.execute(
+        select(AcceptanceSubmission)
+        .where(AcceptanceSubmission.village_id.in_(village_ids), AcceptanceSubmission.authority == authority)
+        .order_by(AcceptanceSubmission.round_no, AcceptanceSubmission.id)
+    ).scalars():
+        latest[sub.village_id] = sub
+    returned = {v: s for v, s in latest.items() if s.review_status == REVIEW_RETURNED}
+    if not returned:
+        return {}
+    from .validation_link import proposed_codes
+
+    codes = proposed_codes(db, [{"submission_id": s.id, "village_id": v, "authority": authority}
+                                for v, s in returned.items()])
+    users = {u.id: u for u in db.execute(
+        select(User).where(User.id.in_({s.reviewed_by for s in returned.values() if s.reviewed_by}))
+    ).scalars()}
+    out = {}
+    for vid, sub in returned.items():
+        who = users.get(sub.reviewed_by)
+        out[vid] = {
+            "by": who.full_name if who else None,
+            "role": who.role.name if who else None,
+            "at": sub.reviewed_at.isoformat() if sub.reviewed_at else None,
+            "reason": sub.review_comment,
+            "round": sub.round_no,
+            "techs": {t.technology: t.claimed_status.lower() for t in sub.technologies},
+            "category": codes.get(sub.id),
+            "letter_no": sub.letter_number,
+            "letter_date": sub.letter_date.isoformat() if sub.letter_date else None,
+            "comment": next((t.comment for t in sub.technologies if t.comment), None),
+        }
+    return out
+
+
+
 def _last_comment(latest: dict | None, clock: rules.Clock) -> dict | None:
     if not latest:
         return None
@@ -101,7 +145,7 @@ def contractor_options(rows: list[CaseRow]) -> list[dict]:
 
 
 def row_out(row: CaseRow, key: str, read_only: bool, statuses: dict[str, str],
-            latest: dict | None, clock: rules.Clock) -> dict:
+            latest: dict | None, clock: rules.Clock, returned: dict | None = None) -> dict:
     return {
         "case_id": row.case_id,
         "village_id": row.village_id,
@@ -121,9 +165,11 @@ def row_out(row: CaseRow, key: str, read_only: bool, statuses: dict[str, str],
         "over_sla": row.over_sla,
         "stale": row.stale,
         "in_validation": row.in_validation,
-        "read_only": read_only,
+        "read_only": False,
+        "with_others": read_only,
         "techs": tech_states(row, statuses),
         "last_comment": _last_comment(latest, clock),
+        "returned": returned if not row.in_validation else None,
     }
 
 
@@ -132,8 +178,9 @@ def build_rows(db: Session, authority: str, keyed: list[tuple[CaseRow, str]],
     rows = [r for r, _k in keyed]
     statuses = _statuses(db, authority, [r.village_id for r in rows])
     latest = history.latest_comment(db, [r.case_id for r in rows])
+    returned = returned_info(db, authority, [r.village_id for r in rows])
     return [
         row_out(r, key, r.case_id in read_only_ids, statuses.get(r.village_id, {}),
-                latest.get(r.case_id), clock)
+                latest.get(r.case_id), clock, returned.get(r.village_id))
         for r, key in ordered(keyed)
     ]
