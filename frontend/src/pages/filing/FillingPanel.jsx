@@ -225,7 +225,7 @@ const FillingPanel = forwardRef(function FillingPanel(
               <RejectionBox categories={categories} category={category} onCategory={setCategory}
                 basket={basket} error={shown('category')} />
             )}
-            {needsLetter(outcome) && (
+            {canLetter && (
               <LetterFields idPrefix={`fr-${row.village_id}`} letter={letter} setLetter={setLetter} compact
                 today={today} errors={{ no: shown('no'), date: shown('date') }}
                 onLeave={(field) => setTouched((t) => ({ ...t, [field]: true }))} />

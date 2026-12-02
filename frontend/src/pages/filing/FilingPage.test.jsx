@@ -104,11 +104,11 @@ describe('ICT filing', () => {
     expect(within(panel()).queryByRole('group', { name: '3G result' })).toBeNull()
   })
 
-  it('saves a comment when no technology is set, without the letter row', async () => {
+  it('saves a comment when no technology is set; the letter fields stay visible', async () => {
     const user = userEvent.setup()
     renderPage()
     await screen.findByRole('heading', { name: 'روستا 1' })
-    expect(within(panel()).queryByText('Letter number')).toBeNull()
+    expect(within(panel()).getByText('Letter number')).toBeInTheDocument()
     await user.type(within(panel()).getByRole('textbox', { name: /Comment/ }), 'Chased ICT')
     await user.click(within(panel()).getByRole('button', { name: /Save comment/ }))
     expect(api.saveUpdate).toHaveBeenCalledWith(expect.objectContaining({ choice: 'comment', village_ids: [1], comment: 'Chased ICT' }))
