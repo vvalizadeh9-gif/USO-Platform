@@ -133,14 +133,34 @@ const isDirtyState = ({ picks, category, comment, letter }) => Boolean(
   || letter.scans.length || letter.attachments.length,
 )
 
+/** UEP-36: the picks of a returned round, for the technologies still open. */
+const returnedPicks = (back, open) => Object.fromEntries(
+  Object.entries(back.techs || {}).filter(([tech]) => open.includes(tech)),
+)
+
+const when = (iso) => (iso ? new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '')
+const BY = { PM: 'the PM', Coordinator: 'the coordinator' }
+
+/** The contractor's reminder of who sent the village back, and why. */
+function ReturnedNote({ back }) {
+  return (
+    <div className="fr-returned" role="note">
+      <b>Returned by {BY[back.role] || back.by || 'the reviewer'}{back.at ? ` on ${when(back.at)}` : ''}</b>
+      <span>{back.reason}</span>
+      <span className="fr-returned-hint">Your earlier answers are filled in. Correct them and save again.</span>
+    </div>
+  )
+}
+
 const FillingPanel = forwardRef(function FillingPanel(
   { authority, row, position, total, categories, can, isContractor, onStep, onSave }, ref,
 ) {
   const open = openTechs(row)
-  const [picks, setPicks] = useState({})
-  const [category, setCategory] = useState(null)
-  const [letter, setLetter] = useState(BLANK_LETTER)
-  const [comment, setComment] = useState('')
+  const back = row.returned
+  const [picks, setPicks] = useState(() => (back ? returnedPicks(back, open) : {}))
+  const [category, setCategory] = useState(() => (back?.category ? categories.find((c) => c.code === back.category) || null : null))
+  const [letter, setLetter] = useState(() => (back ? { ...BLANK_LETTER, no: back.letter_no || '', date: back.letter_date || '' } : BLANK_LETTER))
+  const [comment, setComment] = useState(back?.comment || '')
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState(null)
   const [showAll, setShowAll] = useState(false)
@@ -196,7 +216,10 @@ const FillingPanel = forwardRef(function FillingPanel(
   }
   useImperativeHandle(ref, () => ({
     save,
-    isDirty: () => !locked && isDirtyState({ picks, category, comment, letter }),
+    isDirty: () => !locked && (back
+      ? JSON.stringify({ picks, category: category?.code, comment, no: letter.no, date: letter.date, f: letter.scans.length + letter.attachments.length })
+        !== JSON.stringify({ picks: returnedPicks(back, open), category: back.category || undefined, comment: back.comment || '', no: back.letter_no || '', date: back.letter_date || '', f: 0 })
+      : isDirtyState({ picks, category, comment, letter })),
   }))
 
   const split = partialSplit(picks, open)
@@ -216,6 +239,12 @@ const FillingPanel = forwardRef(function FillingPanel(
           </div>
         ) : (
           <form className="fr-form" noValidate onSubmit={(e) => { e.preventDefault(); save() }}>
+            {back && canLetter && <ReturnedNote back={back} />}
+            {row.with_others && canLetter && (
+              <p className="fr-quiet fr-with-others" role="note">
+                <span>With {row.basket_owner}. Your letter goes to validation and moves the village only when it is confirmed.</span>
+              </p>
+            )}
             {canLetter && open.length > 0 && (
               <TechRows row={row} picks={picks}
                 onPick={(tech, result) => setPicks((p) => togglePick(p, tech, result))}

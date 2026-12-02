@@ -30,7 +30,7 @@ function GroupRow({ letter, rows, selected, onToggleLetter, onOpen, colSpan }) {
           <span className="vx-group-meta">
             {letter.contractor && <><bdi dir="rtl" className="fa">{letter.contractor}</bdi> · </>}
             {letter.date_shamsi && <><bdi dir="rtl" className="fa">{toPersianDigits(letter.date_shamsi)}</bdi> · </>}
-            {formatNumber(rows.length)} villages
+            {formatNumber(rows.length)} {rows.length === 1 ? 'village' : 'villages'}
           </span>
           <span className={`vx-due${due.late ? ' is-late' : ''}`}>{due.text}</span>
         </div>

@@ -169,8 +169,12 @@ def already_applied(db: Session, user: User, request_id: str | None) -> bool:
 
 def _rows(db: Session, user: User, kind: str, req: UpdateRequest, authority: str) -> list[CaseRow]:
     c = counts.clock(db)
+    # UEP-36: a contractor acts on every open case of their sites, also the ones
+    # in another team's basket (they negotiate the approval). A letter is still
+    # only a claim that a PM or coordinator confirms.
+    load_kind = scope.KIND_CONTRACTOR_READ if kind == scope.KIND_CONTRACTOR else kind
     rows = scope.load_cases(db, user, c, authority=authority, open_only=True,
-                            village_ids=list(req.village_ids), kind=kind)
+                            village_ids=list(req.village_ids), kind=load_kind)
     found = {r.village_id for r in rows}
     missing = [v for v in dict.fromkeys(req.village_ids) if v not in found]
     if missing:

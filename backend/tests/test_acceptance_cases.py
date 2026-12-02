@@ -602,18 +602,50 @@ def test_uep32_village_view_rows_carry_province_contractor_techs_and_bucket(clie
     assert _inbox(client, who["pm"])["groups"]
 
 
-def test_uep32_contractor_sees_team_basket_villages_read_only(client, who):
+def test_uep36_contractor_acts_on_team_basket_villages(client, who):
     # ``rej`` (contractor A) sits in the PM's Parked basket since the basket test.
     payload = _villages(client, who["co_a"])
     rows = {r["village_id"]: r for r in payload["rows"]}
-    assert rows[V["rej"]]["read_only"] is True
+    assert rows[V["rej"]]["with_others"] is True and rows[V["rej"]]["read_only"] is False
     assert rows[V["rej"]]["status_bucket"] == "rejected_teams"
     assert payload["buckets"]["rejected_teams"] >= 1
-    # The inbox's own scope and counts stay narrow; a save there is refused.
+    # The inbox's own scope and counts stay narrow (To do is only their own move) ...
     assert V["rej"] not in _rows(_inbox(client, who["co_a"]))
     assert payload["counts"] == _inbox(client, who["co_a"])["counts"]
+    # ... but they can file the result of a negotiation: a claim for validation.
     r = _items(client, who["co_a"], [{"village_id": V["rej"], "techs": {"2G": "approved"}}])
+    assert r.status_code == 200, r.text
+    assert r.json()["in_validation"] == [V["rej"]] and r.json()["applied"] == []
+
+
+def test_uep36_another_contractor_still_cannot_act_on_it(client, who):
+    r = _items(client, who["co_b"], [{"village_id": V["rej"], "techs": {"2G": "approved"}}])
     assert r.status_code == 404
+
+
+def test_uep36_a_returned_round_carries_who_why_and_what_was_filed(client, who):
+    vid = _add_village("m6", "2G3G4G")
+    _villages(client, who["co_a"])
+    r = _items(client, who["co_a"], [{"village_id": vid, "category": "contractor",
+                                      "techs": {"2G": "approved", "3G": "approved", "4G": "rejected"}}])
+    assert r.status_code == 200, r.text
+    from app.models.acceptance_workflow import AcceptanceSubmission
+    db = SessionLocal()
+    try:
+        sub = db.query(AcceptanceSubmission).filter_by(village_id=vid, review_status="Pending").one()
+        sid, version = sub.id, sub.version
+    finally:
+        db.close()
+    r = client.post(f"{API}/letters/review", headers=who["coord"], json={
+        "authority": "ICT", "decision": "return", "reason": "Scan is unreadable",
+        "items": [{"submission_id": sid, "version": version}],
+    })
+    assert r.status_code == 200, r.text
+    row = {x["village_id"]: x for x in _villages(client, who["co_a"])["rows"]}[vid]
+    ret = row["returned"]
+    assert ret["reason"] == "Scan is unreadable" and ret["role"] == "Coordinator"
+    assert ret["techs"] == {"2G": "approved", "3G": "approved", "4G": "rejected"}
+    assert ret["category"] == "contractor" and ret["letter_no"] == "9941"
 
 
 def test_uep32_one_rejected_tech_rejects_the_village_with_per_tech_claims(client, who):
