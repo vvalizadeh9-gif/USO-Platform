@@ -467,8 +467,8 @@ html[data-uep-motion='reduce'] .fl-skel-row { animation: none; }
   padding: var(--uep-space-12) var(--uep-space-16); animation: fr-rise 220ms var(--uep-ease-out) both;
 }
 .fr-form { flex: 1; display: flex; flex-direction: column; gap: var(--uep-space-12); min-height: 0; }
-.fr-panel .fr-comment { flex: 1; min-height: 0; }
-.fr-panel .fr-comment .fr-textarea { flex: 1; min-height: 52px; height: auto; }
+.fr-panel .fr-comment { flex: none; }
+.fr-panel .fr-comment .fr-textarea { flex: none; min-height: 0; height: 56px; }
 .fr-now { display: flex; align-items: center; gap: var(--uep-space-8); min-width: 0; font-size: var(--uep-fs-caption); }
 .fr-now-days { color: var(--uep-text-3); white-space: nowrap; }
 .fr-now-days.is-late { color: var(--uep-danger); font-weight: var(--uep-weight-medium); }
@@ -540,8 +540,7 @@ html[data-uep-motion='reduce'] .fl-skel-row { animation: none; }
   .fd.is-compact .fd-box-main { flex: none; }
   .fd.is-compact .fd-box-hint { flex: 1; min-width: 0; }
   .fd.is-compact .fd-box-hint::before { content: '· '; }
-  .fr-textarea, .fr-panel .fr-comment .fr-textarea { min-height: 44px; height: 44px; }
-  .fr-panel .fr-comment .fr-textarea { height: auto; }
+  .fr-textarea, .fr-panel .fr-comment .fr-textarea { min-height: 0; height: 44px; }
   .fr-table td { height: 46px; }
   .fr-status { padding-block: 10px; }
 }
