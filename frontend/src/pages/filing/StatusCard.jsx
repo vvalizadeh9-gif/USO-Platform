@@ -28,7 +28,7 @@ export default function StatusCard({ groups, total, bucket, onBucket }) {
           ))}
         </div>
         <div className="fr-chips">
-          {groups.map((g, gi) => (
+          {groups.filter((g) => g.chips.some((c) => c.count > 0)).map((g, gi) => (
             <div key={g.caption || gi} className="fr-chip-group">
               {g.caption && <span className="fr-chip-caption">{g.caption}</span>}
               {g.chips.filter((c) => c.count > 0).map((c) => (

@@ -9,14 +9,16 @@ ICT and CRA acceptance is recorded **per village, per technology**
   rejection category** for the whole village, whatever the other technologies
   say. The category drops the village into that owner's basket;
 - **every open requested technology approved → the village is approved**;
-- a letter must give a result for **every requested technology not yet
-  approved** (PM decision, UEP-32). Partial letters are refused (400).
+- a letter may answer **only some** open technologies (PM decision, UEP-35):
+  those are decided and the rest stay waiting. Filing asks "Save a partial
+  result?" before sending one.
 
 The case states stay three: **Approved, Rejected, Waiting**. Waiting always sits
-in the contractor's basket. Every save needs a comment; Approved and Rejected
-need the letter number, the Shamsi letter date and a PDF scan (an Excel
-attachment is optional, at most one). "Save comment" records a comment and
-moves nothing.
+in the contractor's basket. Every save needs a comment; a result needs the
+letter number and the letter date (Gregorian on Filing; the API also takes
+Shamsi). Files are optional (UEP-35): **Scan** = PDF or pictures (JPG, PNG,
+WEBP, HEIC, TIFF), **Attachments** = XLS, XLSX, CSV or ZIP; up to 10 files of
+20 MB each per letter. "Save comment" records a comment and moves nothing.
 
 A **PM or coordinator** filing is decided at once. A **contractor** filing is a
 claim: the village waits in ICT / CRA validation until a PM or coordinator

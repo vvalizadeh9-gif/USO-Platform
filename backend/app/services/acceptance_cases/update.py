@@ -4,7 +4,7 @@ The three choices, for one village or many in one transaction:
 
 * ``waiting`` -- on a waiting case, a comment; on a rejected case, "Fixed ·
   back to contractor".
-* ``approved`` / ``rejected`` -- a letter (number, Shamsi date, scan), filed
+* ``approved`` / ``rejected`` -- a letter (number, date, optional files), filed
   through ``acceptance_letters.file_letter`` like every other letter: a PM's or
   coordinator's lands at once, a contractor's goes to ICT/CRA validation and
   the case moves when a coordinator confirms it (``validation_link``).
@@ -14,7 +14,8 @@ was already applied is answered as applied and not repeated.
 
 UEP-32 ``items``: one letter, a result per technology per village. Any
 rejected technology rejects the village (one category per village); all
-approved approves it; every open requested technology needs a result. Items
+approved approves it. UEP-35: a letter may answer only some open technologies
+(the others stay waiting), and scan and attachments are optional. Items
 with the same outcome and category are filed together; still all or nothing.
 """
 from __future__ import annotations
@@ -243,6 +244,7 @@ def _save_letter(db: Session, user: User, rows: list[CaseRow], req: UpdateReques
     """File one letter for ``rows``: one ``choice`` copied to every tech, or
     ``claims`` per village (UEP-32 items)."""
     choice = choice or req.choice
+    partial = claims is not None
     if claims is None:
         villages = _villages(db, [r.village_id for r in rows])
         claims = {r.village_id: _claims(villages[r.village_id], authority, choice, text) for r in rows}
@@ -250,6 +252,7 @@ def _save_letter(db: Session, user: User, rows: list[CaseRow], req: UpdateReques
         authority=authority, letter_number=req.letter_no, letter_date=req.letter_date,
         scan_id=req.scan_ids[0] if req.scan_ids else None, scan_ids=tuple(req.scan_ids),
         items=tuple(letters.LetterItem(r.village_id, claims[r.village_id]) for r in rows),
+        partial=partial,
     )
     ctx = CaseContext(choice=choice, comment=text,
                       category_id=category.id if category else None, request_id=req.request_id)
@@ -298,35 +301,33 @@ def item_errors(req: UpdateRequest) -> list[dict]:
 
 
 def scan_errors(user: User, scan_ids: tuple[str, ...]) -> list[dict]:
-    """One PDF scan is required, at most one Excel attachment, nothing else."""
-    exts = []
+    """UEP-35: scans (PDF or pictures) and attachments (Excel, CSV, ZIP) are
+    both optional; every file must be one of the two, at most
+    MAX_FILES_PER_SUBMISSION in all."""
+    if len(scan_ids) > evidence_store.MAX_FILES_PER_SUBMISSION:
+        return [{"field": "attachment", "code": "too_many"}]
     for scan_id in scan_ids:
         try:
-            exts.append(evidence_store.extension_of(scan_tokens.redeem(scan_id, user_id=user.id).stored_path))
+            path = scan_tokens.redeem(scan_id, user_id=user.id).stored_path
         except scan_tokens.ScanError as exc:
             return [{"field": "scan", "code": exc.code, "message": str(exc)}]
-    if exts.count("pdf") != 1:
-        return [{"field": "scan", "code": "missing" if "pdf" not in exts else "too_many"}]
-    if exts.count("xlsx") > 1 or len(exts) > exts.count("pdf") + exts.count("xlsx"):
-        return [{"field": "attachment", "code": "invalid"}]
+        if evidence_store.letter_file_kind(path) is None:
+            return [{"field": "attachment", "code": "invalid"}]
     return []
 
 
 def _tech_errors(item: ItemInput, village: Village, authority: str) -> list[dict]:
-    """Every open requested tech, and only those, carries a result."""
+    """Only open requested techs carry a result. UEP-35: some may be left out
+    (a partial letter); the rest stay waiting."""
     open_techs = set(flow.techs_to_file(village, authority))
-    named = set(item.techs)
-    errors = [{"field": "techs", "code": "unknown", "tech": t, "village_id": item.village_id}
-              for t in sorted(named - open_techs)]
-    errors += [{"field": "techs", "code": "missing", "tech": t, "village_id": item.village_id}
-               for t in sorted(open_techs - named)]
-    return errors
+    return [{"field": "techs", "code": "unknown", "tech": t, "village_id": item.village_id}
+            for t in sorted(set(item.techs) - open_techs)]
 
 
 def _tech_claims(item: ItemInput, village: Village, authority: str, text: str) -> tuple:
     return tuple(
         letters.ClaimInput(t, item.techs[t], text if item.techs[t] == CHOICE_REJECTED else None)
-        for t in flow.techs_to_file(village, authority)
+        for t in flow.techs_to_file(village, authority) if t in item.techs
     )
 
 
@@ -352,7 +353,7 @@ def _save_items(db: Session, user: User, kind: str, req: UpdateRequest, authorit
     villages = _villages(db, list(rows))
     tech_errors = [e for i in req.items for e in _tech_errors(i, villages[i.village_id], authority)]
     if tech_errors:
-        raise UpdateError("Give a result for every open technology", tech_errors)
+        raise UpdateError("Some technologies are not open on these villages", tech_errors)
     transitions.lock(db, [r.case_id for r in rows.values()])
     text = req.comment.strip()
     groups: dict[tuple[str, str | None], list[ItemInput]] = defaultdict(list)

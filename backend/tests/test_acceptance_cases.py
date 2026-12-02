@@ -625,34 +625,62 @@ def test_uep32_one_rejected_tech_rejects_the_village_with_per_tech_claims(client
     assert set(_rows(_inbox(client, who["power"]))) == {V["m1"]}
 
 
-def test_uep32_items_need_a_category_and_every_open_tech(client, who):
+def test_uep32_items_need_a_category_and_only_open_techs(client, who):
     vid = _add_village("m2", "2G3G")
     _villages(client, who["pm"])
     r = _items(client, who["pm"], [{"village_id": vid, "techs": {"2G": "approved", "3G": "rejected"}}])
     assert r.status_code == 400
     assert {"field": "category", "code": "missing", "village_id": vid} in r.json()["detail"]["errors"]
-    r = _items(client, who["pm"], [{"village_id": vid, "techs": {"2G": "approved"}}])
-    assert r.status_code == 400
-    assert any(e["code"] == "missing" and e.get("tech") == "3G" for e in r.json()["detail"]["errors"])
     r = _items(client, who["pm"], [{"village_id": vid, "techs": {"2G": "approved", "3G": "approved", "4G": "approved"}}])
     assert r.status_code == 400
     assert any(e["code"] == "unknown" and e.get("tech") == "4G" for e in r.json()["detail"]["errors"])
     r = _items(client, who["pm"], [{"village_id": vid, "techs": {"2G": "waiting", "3G": "approved"}}])
     assert r.status_code == 400
-
-
-def test_uep32_scan_rule_one_pdf_and_an_optional_excel(client, who):
-    vid = V["m2"]
-    xlsx = _upload(client, who["pm"], "villages.xlsx", _xlsx_bytes())
-    body = [{"village_id": vid, "techs": {"2G": "approved", "3G": "approved"}}]
-    r = _items(client, who["pm"], body, scans=[xlsx])
-    assert r.status_code == 400 and r.json()["detail"]["errors"][0]["field"] == "scan"
-    r = _items(client, who["pm"], body, scans=[_scan(client, who["pm"]), xlsx, xlsx])
+    r = _items(client, who["pm"], [{"village_id": vid, "techs": {}}])
     assert r.status_code == 400
-    r = _items(client, who["pm"], body, scans=[_scan(client, who["pm"]), xlsx])
+
+
+def test_uep35_partial_letter_approves_some_techs_and_keeps_the_village_waiting(client, who):
+    vid = _add_village("p1", "2G3G")
+    _villages(client, who["pm"])
+    r = _items(client, who["pm"], [{"village_id": vid, "techs": {"2G": "approved"}}], comment="2G only so far")
+    assert r.status_code == 200, r.text
+    assert _claims_of(vid) == {"2G": "Approved"}
+    row = {x["village_id"]: x for x in _villages(client, who["pm"])["rows"]}[vid]
+    assert row["state"] == "waiting"
+    assert {t["tech"]: t["state"] for t in row["techs"]}["2G"] == "approved"
+    assert row["last_comment"]["text"] == "2G only so far"
+    r = _items(client, who["pm"], [{"village_id": vid, "techs": {"3G": "approved"}}], comment="3G now")
+    assert r.status_code == 200, r.text
+    assert vid not in {x["village_id"] for x in _villages(client, who["pm"])["rows"]}
+
+
+def test_uep35_files_are_optional_scans_and_attachments(client, who):
+    vid = V["m2"]
+    body = [{"village_id": vid, "techs": {"2G": "approved", "3G": "approved"}}]
+    docx = _upload(client, who["pm"], "notes.docx", _xlsx_bytes())
+    r = _items(client, who["pm"], body, scans=[docx])
+    assert r.status_code == 400 and r.json()["detail"]["errors"][0]["field"] == "attachment"
+    png = _upload(client, who["pm"], "photo.png", b"\x89PNG\r\n\x1a\n" + b"0" * 64)
+    csv = _upload(client, who["pm"], "villages.csv", "code,name\nC-m2,روستا\n".encode())
+    xlsx = _upload(client, who["pm"], "villages.xlsx", _xlsx_bytes())
+    r = _items(client, who["pm"], body, scans=[png, _scan(client, who["pm"]), csv, xlsx, xlsx])
     assert r.status_code == 200, r.text
     assert r.json()["choice"] == "approved" and r.json()["applied"] == [vid]
-    assert V["m2"] not in _rows(_inbox(client, who["pm"]))
+
+
+def test_uep35_no_files_and_a_gregorian_date_are_accepted(client, who):
+    vid = _add_village("p2", "2G")
+    late = _add_village("p3", "2G")
+    _villages(client, who["pm"])
+    r = client.post(f"{API}/cases/update", headers=who["pm"], json={
+        "authority": "ICT", "comment": "ok", "letter_no": "9942", "letter_date": "2026-11-20",
+        "scan_ids": [], "items": [{"village_id": vid, "techs": {"2G": "approved"}}]})
+    assert r.status_code == 200, r.text
+    r = client.post(f"{API}/cases/update", headers=who["pm"], json={
+        "authority": "ICT", "comment": "ok", "letter_no": "9943", "letter_date": "2099-01-01",
+        "scan_ids": [], "items": [{"village_id": late, "techs": {"2G": "approved"}}]})
+    assert r.status_code == 400 and r.json()["detail"]["errors"][0]["field"] == "letter_date"
 
 
 def test_uep32_contractor_items_go_to_validation_and_old_body_still_works(client, who):

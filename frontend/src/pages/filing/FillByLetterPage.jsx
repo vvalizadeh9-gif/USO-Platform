@@ -11,7 +11,8 @@ import { formatNumber } from '../../lib/numbers'
 import { toPersianDigits } from '../../lib/persianDigits'
 import { useHomeData } from '../../shell/HomeData'
 import { usePageCrumb } from '../../shell/crumbs'
-import { DigitInput } from '../mywork/LetterFields'
+import { tehranTodayIso } from '../../lib/dtDate'
+import LetterFields, { BLANK_LETTER } from './LetterFields'
 import * as api from './api'
 import { newRequestId } from './filingModel'
 import {
@@ -22,7 +23,9 @@ import {
   lettersVillages,
   letterSummary,
   openTechs,
+  panelProblems,
   parseCodes,
+  problemSummary,
   resolveCode,
 } from './panelModel'
 import '../../styles/filing.css'
@@ -35,27 +38,6 @@ function Step({ n, title, children }) {
       <h2 className="fr-step-title" id={`fr-step-${n}`}><span className="fr-step-n" aria-hidden="true">{n}</span>{title}</h2>
       {children}
     </section>
-  )
-}
-
-function Drop({ label, accept, file, busy, onFile, sub, action, onAction }) {
-  const input = useRef(null)
-  return (
-    <div className={`fr-drop${file ? ' has-file' : ''}`}>
-      <button type="button" className="fr-drop-main" disabled={busy} onClick={() => input.current?.click()}>
-        <Icon name={file ? 'document' : 'upload'} size={20} />
-        <span className="fr-drop-text">
-          <span className="fr-drop-name">{busy ? 'Uploading…' : file ? file.name : label}</span>
-          {file && <span className="fr-drop-sub">{sub}</span>}
-        </span>
-      </button>
-      {file && <button type="button" className="fr-link" onClick={onAction}>{action}</button>}
-      <input ref={input} type="file" hidden accept={accept} onChange={(e) => {
-        const picked = e.target.files?.[0]
-        e.target.value = ''
-        if (picked) onFile(picked)
-      }} />
-    </div>
   )
 }
 
@@ -130,7 +112,7 @@ function Grid({ rows, picks, categories, categoryById, onPick, onCategory }) {
               {TECHS.map((t) => (
                 <td key={t}>
                   {!states[t] && <span className="fr-sub">—</span>}
-                  {states[t] === APPROVED && <span className="fr-tech is-approved" title={`${t} approved`}>{t}</span>}
+                  {states[t] === APPROVED && <span className="fr-tmark is-approved" title={`${t} approved`}><i aria-hidden="true" />{t}</span>}
                   {states[t] && states[t] !== APPROVED && (
                     <MiniToggle tech={`${row.village_code} ${t}`} value={own[t]} onChange={(v) => onPick(row.village_id, t, v)} />
                   )}
@@ -161,8 +143,9 @@ export default function FillByLetterPage({ authority }) {
   const back = `/filing/${authority.toLowerCase()}`
   const [universe, setUniverse] = useState([])
   const [categories, setCategories] = useState([])
-  const [letter, setLetter] = useState({ no: '', date: '', scan: null, excel: null })
-  const [uploading, setUploading] = useState(null)
+  const [letter, setLetter] = useState(BLANK_LETTER)
+  const [showAll, setShowAll] = useState(false)
+  const [touched, setTouched] = useState({})
   const [chips, setChips] = useState([])
   const [picks, setPicks] = useState({})
   const [categoryById, setCategoryById] = useState({})
@@ -196,23 +179,15 @@ export default function FillByLetterPage({ authority }) {
     })
   }
 
-  const attach = (key) => async (file) => {
-    setUploading(key)
-    try {
-      const scan = await api.uploadScan(file)
-      setLetter((l) => ({ ...l, [key]: { id: scan.scan_id, name: scan.filename } }))
-      setError(null)
-    } catch (err) {
-      setError(err?.response?.data?.detail?.message || 'The file could not be attached')
-    } finally {
-      setUploading(null)
-    }
-  }
-
-  const blocked = !rows.length || summary.needCategory > 0 || !comment.trim()
-    || !letter.no.trim() || !letter.date.trim() || !letter.scan
+  // UEP-35: the same letter rules as the panel; every village here has a result.
+  const today = tehranTodayIso()
+  const problems = panelProblems({ outcome: 'approved', category: true, comment, letter, today })
+  if (!rows.length) problems.villages = 'Add the villages in the letter.'
+  if (summary.needCategory > 0) problems.category = `${summary.needCategory} rejected ${summary.needCategory === 1 ? 'village needs' : 'villages need'} a category.`
+  const shown = (field) => (showAll || touched[field] ? problems[field] : null)
   const save = async () => {
-    if (blocked || busy) return
+    if (busy) return
+    if (Object.keys(problems).length) { setShowAll(true); return }
     setBusy(true)
     setError(null)
     try {
@@ -242,7 +217,7 @@ export default function FillByLetterPage({ authority }) {
 
   const restart = () => {
     setSaved(null); setChips([]); setPicks({}); setCategoryById({}); setComment('')
-    setLetter({ no: '', date: '', scan: null, excel: null })
+    setLetter(BLANK_LETTER); setShowAll(false); setTouched({})
     api.fetchVillages({ authority }).then((d) => setUniverse(d.rows || [])).catch(() => {})
   }
 
@@ -279,26 +254,22 @@ export default function FillByLetterPage({ authority }) {
       <div className="fr-letter-grid">
         <section className="fr-card fr-steps" aria-label="Letter">
           <Step n={1} title="Letter">
-            <div className="fr-two">
-              <label className="fr-field"><span className="fr-label">Number <span className="fr-req">*</span></span>
-                <DigitInput value={letter.no} placeholder="۹۹۴۱" onChange={(no) => setLetter((l) => ({ ...l, no }))} />
-              </label>
-              <label className="fr-field"><span className="fr-label">Date <span className="fr-req">*</span></span>
-                <DigitInput value={letter.date} placeholder="۱۴۰۵/۰۹/۰۷" onChange={(date) => setLetter((l) => ({ ...l, date }))} />
-              </label>
-            </div>
-            <Drop label="Scan (PDF) *" accept=".pdf" file={letter.scan} busy={uploading === 'scan'} onFile={attach('scan')}
-              sub="Scan" action="Replace" onAction={() => setLetter((l) => ({ ...l, scan: null }))} />
-            <Drop label="Excel attachment · optional" accept=".xlsx" file={letter.excel} busy={uploading === 'excel'} onFile={attach('excel')}
-              sub="Excel attachment · optional" action="Remove" onAction={() => setLetter((l) => ({ ...l, excel: null }))} />
+            <LetterFields idPrefix="fbl" letter={letter} setLetter={setLetter} today={today}
+              errors={{ no: shown('no'), date: shown('date') }}
+              onLeave={(field) => setTouched((t) => ({ ...t, [field]: true }))} />
+            {shown('files') && <span className="fr-field-error"><Icon name="warning" size={16} />{shown('files')}</span>}
           </Step>
           <Step n={2} title="Villages in the letter">
             <CodeInput chips={chips} onAdd={addCodes} onRemove={removeChip} />
           </Step>
           <Step n={3} title="Comment">
             <label className="fr-field"><span className="sr-only">Comment (required)</span>
-              <textarea className="fr-textarea" value={comment} onChange={(e) => setComment(e.target.value)} />
+              <textarea className={`fr-textarea${shown('comment') ? ' is-invalid' : ''}`} value={comment}
+                aria-required="true" aria-invalid={Boolean(shown('comment')) || undefined}
+                placeholder="What did the letter say?"
+                onChange={(e) => setComment(e.target.value)} onBlur={() => setTouched((t) => ({ ...t, comment: true }))} />
             </label>
+            {shown('comment') && <span className="fr-field-error"><Icon name="warning" size={16} />{shown('comment')}</span>}
           </Step>
           {error && <p className="fr-error" role="alert">{error}</p>}
         </section>
@@ -326,8 +297,9 @@ export default function FillByLetterPage({ authority }) {
               <b>{formatNumber(summary.approved)}</b> villages approved · <b>{formatNumber(summary.rejected)}</b> villages rejected
             </span>
             {summary.needCategory > 0 && <span className="fr-sum-need">{formatNumber(summary.needCategory)} need a category</span>}
+            {showAll && problemSummary(problems) && <span className="fr-sum-need" role="status">{problemSummary(problems)}</span>}
             <span className="fr-spacer" />
-            <button type="button" className="fr-btn fr-btn-primary" disabled={blocked || busy} onClick={save}>
+            <button type="button" className="fr-btn fr-btn-primary" disabled={busy} onClick={save}>
               {busy && <span className="spinner fl-spinner" aria-hidden="true" />}
               Save {formatNumber(rows.length)} villages<kbd className="fr-kbd">Ctrl ↵</kbd>
             </button>

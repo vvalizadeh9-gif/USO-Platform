@@ -3,10 +3,12 @@ import { describe, expect, it } from 'vitest'
 import {
   afterSave,
   barSegments,
-  blockReason,
   bucketGroups,
   footerText,
   itemsBody,
+  panelProblems,
+  partialSplit,
+  problemSummary,
   letterSummary,
   openTechs,
   parseCodes,
@@ -41,29 +43,37 @@ describe('the village rule', () => {
 })
 
 describe('the panel footer and save', () => {
-  const letter = { no: '9870', date: '1405/09/07', scan: { id: 's' }, excel: null }
+  const letter = { no: '9870', date: '20 Nov 2026', scans: [{ id: 's', status: 'ready' }], attachments: [] }
+  const today = '2026-12-01'
   it('words the outcome', () => {
     expect(footerText('rejected', {}, [], 'NWG RND').text).toBe('Village rejected · to NWG RND')
     expect(footerText('approved', {}, [], null).text).toBe('Village approved')
-    expect(footerText('partial', { '2G': 'approved', '3G': 'approved' }, ['2G', '3G', '4G'], null).text).toBe('2G, 3G approved')
+    expect(footerText('partial', { '2G': 'approved', '3G': 'approved' }, ['2G', '3G', '4G'], null).text).toBe('2G, 3G approved · 4G waiting')
+    expect(partialSplit({ '2G': 'approved' }, ['2G', '3G', '4G'])).toEqual({ set: ['2G'], left: ['3G', '4G'] })
     expect(footerText('none', {}, [], null).text).toBe('No status change')
   })
-  it('blocks a rejection without a category, then a partial pick, then missing fields', () => {
-    expect(blockReason({ outcome: 'rejected', category: null, comment: 'x', letter })).toBe('Pick a category')
-    expect(blockReason({ outcome: 'partial', category: null, comment: 'x', letter })).toBe('Set every technology')
-    expect(blockReason({ outcome: 'approved', category: null, comment: ' ', letter })).toBe('Add a comment')
-    expect(blockReason({ outcome: 'approved', category: null, comment: 'x', letter: { ...letter, scan: null } })).toBe('Attach the scan')
-    expect(blockReason({ outcome: 'none', category: null, comment: 'x', letter: { no: '' } })).toBeNull()
+  it('names every problem per field; files are optional and a partial pick is allowed', () => {
+    expect(panelProblems({ outcome: 'rejected', category: null, comment: 'x', letter, today })).toEqual({ category: 'Pick a category.' })
+    expect(panelProblems({ outcome: 'partial', category: null, comment: 'x', letter, today })).toEqual({})
+    expect(panelProblems({ outcome: 'approved', category: null, comment: 'x', letter: { ...letter, scans: [] }, today })).toEqual({})
+    const empty = panelProblems({ outcome: 'approved', category: null, comment: ' ', letter: { no: '', date: '', scans: [], attachments: [] }, today })
+    expect(Object.keys(empty)).toEqual(['no', 'date', 'comment'])
+    expect(problemSummary(empty)).toBe('Fix 3 things to save')
+    expect(panelProblems({ outcome: 'approved', comment: 'x', letter: { ...letter, date: '2 Dec 2026' }, today }).date).toMatch(/future/)
+    expect(panelProblems({ outcome: 'approved', comment: 'x', letter: { ...letter, scans: [{ status: 'uploading' }] }, today }).files).toMatch(/uploading/)
+    expect(panelProblems({ outcome: 'none', category: null, comment: 'x', letter: { no: '' }, today })).toEqual({})
   })
-  it('sends a category only for a rejected village, and the Excel with the scan', () => {
+  it('sends a category only for a rejected village, every ready file and an ISO date', () => {
     const body = itemsBody({
-      authority: 'ICT', comment: ' ok ', requestId: 'r', letter: { ...letter, excel: { id: 'x' } },
+      authority: 'ICT', comment: ' ok ', requestId: 'r',
+      letter: { ...letter, attachments: [{ id: 'x', status: 'ready' }, { id: 'bad', status: 'error' }] },
       items: [
         { villageId: 1, picks: { '2G': 'approved' }, category: 'cpg_power' },
         { villageId: 2, picks: { '2G': 'rejected' }, category: 'cpg_power' },
       ],
     })
     expect(body.scan_ids).toEqual(['s', 'x'])
+    expect(body.letter_date).toBe('2026-11-20')
     expect(body.comment).toBe('ok')
     expect(body.items.map((i) => i.category)).toEqual([null, 'cpg_power'])
   })
