@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **The contractor acts on every village of theirs; returned villages say so (UEP-36).** A contractor is accountable for all their villages, also those held by another team's basket, and must see why a village came back.
+  - **Acts everywhere.** A contractor can comment and file a result (a claim for validation) on villages held by another team; `POST /acceptance/cases/update` now loads all open cases on their own sites. Those villages are still not in To do, Home or the rail. Another contractor's village stays out of reach (404). Rows carry `with_others` (`read_only` is now always false); the panel says the letter goes to validation and moves the village only when confirmed.
+  - **Returned.** Rows carry `returned` (who, role, when, reason, the filed per-technology results, category, letter number and date, comment). The panel shows "Returned by the PM/coordinator on ..." with the reason and starts from those values; leaving without edits does not ask "Leave this village?".
+  - **ICT/CRA validation.** The viewer is the wider side (list 0.62fr, viewer 1fr); the letter header is a thin section row and reads "1 village".
+  - **Deploy:** one image tag. No migration, no environment change.
+
 - **ICT / CRA filing refined (UEP-35).** User note: "UEP-35: the letter starts empty with a Gregorian date picker; Scan (PDF or pictures) and Attachments (Excel, CSV, ZIP) are optional drop boxes with preview and remove; a letter may answer only some technologies after a confirmation; Save says what is missing next to each field; moving away from unsaved work asks first."
   - **Letter.** Letter number starts empty (grey hint "Number on the letter", never a sample number); letters, digits, spaces, `/ - .`, at least one digit, 30 characters max. Letter date uses the shared Gregorian field (`28 Nov 2026`, `2026-11-28`, `28/11/2026`, or a Saturday-first calendar; no future days). The server accepts ISO Gregorian `letter_date` beside Shamsi; validation pages still show letter dates in Shamsi.
   - **Files.** Scan: PDF, JPG, PNG, WEBP, HEIC/HEIF, TIFF. Attachments: XLS, XLSX, CSV, ZIP. Several files per box, both optional, up to 10 per letter, 20 MB each; type, size and count are checked in the browser before upload and again on the server (magic bytes; CSV parsed as text). PDF and JPG/PNG/WEBP preview in a new tab; HEIC and TIFF download (browsers cannot show them). No RAR.
