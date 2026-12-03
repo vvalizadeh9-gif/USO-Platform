@@ -34,6 +34,7 @@ export default function AppRail({ app, activePage, counts, late = {} }) {
           const count = page.railCount === false ? 0 : pageCount(page, counts)
           // UEP-32: the count turns into a red pill when the page has late items.
           const lateCount = pageCount(page, late) || 0
+          const muted = page.mutedQueues?.some((key) => counts[key] > 0)
           const active = page.id === activePage?.id
           const section = page.section && page.section !== page.label && page.section !== app.pages[i - 1]?.section
           return (
@@ -53,7 +54,7 @@ export default function AppRail({ app, activePage, counts, late = {} }) {
                 <span className="uep-rail-label">{page.label}</span>
                 {count > 0 && (
                   <span
-                    className={`uep-rail-count${lateCount > 0 ? ' is-late' : ''}`}
+                    className={`uep-rail-count${muted ? ' is-muted' : lateCount > 0 ? ' is-late' : ''}`}
                     title={lateCount > 0 ? `${formatNumber(lateCount)} late` : undefined}
                   >
                     {formatNumber(count)}

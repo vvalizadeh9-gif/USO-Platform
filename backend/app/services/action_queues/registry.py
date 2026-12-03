@@ -74,6 +74,11 @@ def _acceptance_queues(authority: str) -> list[QueueDefinition]:
            cases.filing_url(authority, "waiting"), {CONTRACTOR},
            cases.queue(f"{prefix}_case_waiting"), holder=OTHERS, entity="case",
            unit="villages", on_board=False),
+        # The contractor's filing rail badge (types.RAIL_QUEUES, UEP-37).
+        _q(f"{prefix}_case_filing", stage, f"File {authority} letters", f"{authority} filing",
+           cases.filing_url(authority), {CONTRACTOR},
+           cases.queue(f"{prefix}_case_filing"), holder=SELF, entity="case",
+           unit="villages", on_board=False),
         # The authority answers; the PM only chases.
         _q(f"{prefix}_follow_up", stage, f"Follow up with {authority}", f"{authority} follow-up",
            url(authority, S.TAB_WITH_AUTHORITY), {PM},

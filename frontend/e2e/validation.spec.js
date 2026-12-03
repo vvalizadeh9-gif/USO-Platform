@@ -51,11 +51,11 @@ test('a coordinator confirms a letter, returns a village and undoes one', async 
 
   await page.getByRole('button', { name: 'Return KR-3000-V1' }).click()
   const panel = page.getByRole('form', { name: 'Return villages' })
-  await panel.getByRole('combobox', { name: /Return reason/ }).selectOption('Village not on the letter')
+  await panel.getByRole('combobox', { name: /Return reason/ }).selectOption('Wrong attachment')
   await panel.getByRole('button', { name: 'Return 1' }).click()
   await page.clock.runFor(6500)
   await expect.poll(() => sent.length).toBe(2)
-  expect(sent[1]).toMatchObject({ decision: 'return', shared_reason: 'Village not on the letter' })
+  expect(sent[1]).toMatchObject({ decision: 'return', shared_reason: 'Wrong attachment' })
 
   await page.getByRole('button', { name: 'Confirm KR-3001-V1' }).click()
   await page.getByRole('button', { name: 'Undo' }).click()

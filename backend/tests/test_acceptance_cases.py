@@ -408,8 +408,10 @@ def _home(client, h) -> dict:
 def test_counts_agree_across_inbox_home_and_baskets(client, who):
     ict, cra = _inbox(client, who["pm"], "ICT"), _inbox(client, who["pm"], "CRA")
     home = _home(client, who["pm"])
-    assert home["ict_pending"]["count"] == ict["counts"]["all"]
-    assert home["cra_pending"]["count"] == cra["counts"]["all"]
+    # UEP-37: a village in validation is in the validation count, not here.
+    waiting_filing = [r for r in _rows(ict).values() if not r["in_validation"]]
+    assert home["ict_pending"]["count"] == len(waiting_filing)
+    assert home["cra_pending"]["count"] == sum(not r["in_validation"] for r in _rows(cra).values())
     assert home["ict_pending"]["acceptance"]["no_comment"] == ict["counts"]["no_comment"]
     grid = client.get(INSIGHTS, headers=who["pm"]).json()
     assert grid["open"] == ict["counts"]["all"] + cra["counts"]["all"]
@@ -419,7 +421,8 @@ def test_counts_agree_across_inbox_home_and_baskets(client, who):
 
     co = _home(client, who["co_a"])
     mine = _inbox(client, who["co_a"], "ICT")
-    assert co["ict_case_waiting"]["count"] == mine["counts"]["waiting"]
+    assert co["ict_case_waiting"]["count"] == sum(
+        r["state"] == "waiting" and not r["in_validation"] for r in _rows(mine).values())
 
 
 def test_basket_cell_lists_its_villages(client, who):
@@ -759,3 +762,70 @@ def test_uep32_save_comment_keeps_a_rejected_village_where_it_is(client, who):
     assert set(_rows(_inbox(client, who["power"]))) == {V["m1"]}
     row = {x["village_id"]: x for x in _villages(client, who["pm"])["rows"]}[V["m1"]]
     assert row["last_comment"]["text"] == "Asked CPG Power for a date" and row["state"] == "rejected"
+
+
+# ---------------------------------------------------------------------------
+# UEP-37: an open village is in exactly one badge, Filing or Validation
+# ---------------------------------------------------------------------------
+def _badge(client, h, key) -> int:
+    body = client.get("/api/v1/home/summary", headers=h).json()
+    tickets = [t for g in body["groups"] for t in g["tickets"]] + body["rail_tickets"]
+    return next((t["count"] for t in tickets if t["queue_key"] == key), 0)
+
+
+def _staff_badges(client, h, prefix="ict") -> tuple[int, int]:
+    return _badge(client, h, f"{prefix}_pending"), _badge(client, h, f"{prefix}_to_validate")
+
+
+def _pending_submission(village_id) -> dict:
+    from app.models.acceptance_workflow import AcceptanceSubmission
+
+    db = SessionLocal()
+    try:
+        sub = db.query(AcceptanceSubmission).filter_by(village_id=village_id, review_status="Pending").one()
+        return {"submission_id": sub.id, "version": sub.version}
+    finally:
+        db.close()
+
+
+def _decide(client, h, village_id, decision, **extra) -> None:
+    r = client.post(f"{API}/letters/review", headers=h, json={
+        "authority": "ICT", "decision": decision, "items": [_pending_submission(village_id)], **extra})
+    assert r.status_code == 200, r.text
+
+
+def _assert_badges_add_up(client, who) -> None:
+    for name in ("pm", "coord"):
+        for authority in ("ICT", "CRA"):
+            cases = list(_rows(_inbox(client, who[name], authority)).values())
+            filing, validation = _staff_badges(client, who[name], authority.lower())
+            assert validation == sum(c["in_validation"] for c in cases), (name, authority)
+            assert filing + validation == len(cases), (name, authority)
+    mine = list(_rows(_inbox(client, who["co_a"])).values())
+    filed = sum(c["in_validation"] for c in mine)
+    assert _badge(client, who["co_a"], "ict_case_filing") + filed == len(mine)
+
+
+def test_uep37_a_filed_village_moves_from_filing_to_validation(client, who):
+    vid, other = _add_village("u37a", "2G"), _add_village("u37b", "2G")
+    _villages(client, who["pm"])
+    _assert_badges_add_up(client, who)
+    filing, validation = _staff_badges(client, who["pm"])
+    mine = _badge(client, who["co_a"], "ict_case_filing")
+
+    for village in (vid, other):
+        r = _items(client, who["co_a"], [{"village_id": village, "techs": {"2G": "approved"}}])
+        assert r.status_code == 200, r.text
+        filing, validation, mine = filing - 1, validation + 1, mine - 1
+        assert _staff_badges(client, who["pm"]) == (filing, validation)
+        assert _badge(client, who["co_a"], "ict_case_filing") == mine
+        _assert_badges_add_up(client, who)
+
+    _decide(client, who["pm"], vid, "confirm")
+    assert _staff_badges(client, who["pm"]) == (filing, validation - 1)
+    _decide(client, who["pm"], other, "return", shared_reason="Letter missing")
+    assert _staff_badges(client, who["pm"]) == (filing + 1, validation - 2)
+    assert _badge(client, who["co_a"], "ict_case_filing") == mine + 1
+    _assert_badges_add_up(client, who)
+    row = {x["village_id"]: x for x in _villages(client, who["co_a"])["rows"]}[other]
+    assert row["returned"]["reason"] == "Letter missing"

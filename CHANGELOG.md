@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Safety and data fixes (UEP-37).** User note: "UEP-37: pages no longer crash after a new version goes live; Filing and Validation badges never count a village twice (Filing shows grey for PM and coordinators); return reasons are Letter missing, Attachment missing, Wrong attachment, Other; contractors' Insights show only their own sites."
+  - **API.** For a contractor only: `/drive-test/trend` returns no `months` and a live `latest_flows` (adds `new_assignments`, `moved_away`); `/drive-test/overview` has no deltas and only their provinces; `/drive-test/plan-delivery` contractor counts are null; `/kpi/area` `national` rates are null; the deprecated `/kpi/summary`, `/kpi/export.xlsx` and `/kpi/export.pdf` are a 403. Everyone else's responses are unchanged.
+  - **Home.** Pending ICT/CRA and a contractor's waiting rows drop villages that are in validation.
+  - **Deploy:** one image tag. The nginx config changes ship inside the frontend image. No migration, no environment change.
+
 - **Updates on my villages (UEP-37).** A contractor, or a team that owns a basket, hears what others did on their villages without opening each one.
   - **Feed.** `GET /acceptance/updates`: the last 30 days of comments, approvals, rejections, fixes and basket moves written by somebody else on the cases the caller may see (a contractor: every open case on their sites, in any basket; a team: its own basket). A return reads "Returned: reason". Staff get an empty feed. Nothing is stored and there is no migration.
   - **Bell.** A bell in the header shows the unread count (newer than the last time this browser opened it, kept per user) and a list that links to the village in ICT/CRA filing. A role with no updates sees no bell.

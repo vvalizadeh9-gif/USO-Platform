@@ -394,6 +394,25 @@ column is seeded by the CPM import and only ever written to `Done` again, by
 drive-test approval. So a site assigned to a contractor **inside the app**
 stays `Not started` until an import says otherwise.
 
+### Contractors never read snapshot aggregates (UEP-37)
+
+`MonthlySnapshot` has a province but no contractor, so any figure read from it
+counts every company's sites. For a contractor:
+
+* `GET /drive-test/trend` returns no `months`, and `latest_flows` is counted
+  live from their own sites (`DriveTestAnalytics.assignment_ledger`):
+  Start + New assignments - Drive tests done - Moved away = Today.
+* `GET /drive-test/overview` has no deltas and offers only the provinces their
+  sites are in. Other companies' names become one "Other contractors" row.
+* `GET /drive-test/plan-delivery` has no contractor counts and no programme
+  average; `GET /kpi/area` has no national rates.
+* The deprecated `/kpi/summary`, `/kpi/export.xlsx` and `/kpi/export.pdf` are
+  a 403.
+
+`tests/test_uep37_contractor_scope.py` reads every Insights endpoint and
+export, adds another contractor's sites, and requires that nothing changed. A
+new endpoint belongs in its list.
+
 ### Acceptance
 
 Acceptance is the approval of finished drive-test work, so a site whose drive
@@ -2301,6 +2320,14 @@ without a job.
 figures) and the Baskets grid all filter the same `scope.load_cases` rows.
 `tests/test_acceptance_cases.py` holds inbox = Home = Baskets.
 
+**Filing counts leave out villages in validation (UEP-37).** A contractor's
+filing keeps the case open until it is confirmed, so `_pending` and `_waiting`
+skip `in_validation` rows. Every open village of an authority is in one badge:
+Filing (`{ict,cra}_pending`; a contractor's rail badge is the rail-only
+`{ict,cra}_case_filing`) + Validation (`{ict,cra}_to_validate`) = open cases.
+For PM and coordinators Filing is the contractors' work, so the rail draws it
+in grey (`mutedQueues` in `appRegistry.js`).
+
 ### Who sees what
 
 | Role | Filing | Can |
@@ -2582,6 +2609,14 @@ measured which clock the existing values were on rather than assuming — see
 ---
 
 ## 8. How the code is arranged
+
+**Pages load through `lazyPage` (UEP-37).** A deploy removes the old page
+files, so a tab opened before it gets a 404 for them. `lib/lazyPage.js` then
+reloads the tab once per build (a `sessionStorage` key, so it cannot loop);
+`main.jsx` does the same on `vite:preloadError`. If that reload was already
+used, the page error says "A new version of UEP is ready". Use `lazyPage`, not
+`lazy`, for every page in `App.jsx`. nginx sends `index.html` with
+`Cache-Control: no-cache` and keeps `/assets/` immutable.
 
 ```
 backend/app/

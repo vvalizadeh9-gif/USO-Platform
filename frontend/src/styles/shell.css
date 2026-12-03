@@ -507,6 +507,8 @@
   font-weight: var(--uep-weight-semibold);
 }
 .uep-rail-count { font-size: var(--uep-fs-caption); font-weight: var(--uep-weight-medium); }
+/* UEP-37: somebody else's work; stays grey when late or on the open page. */
+.uep-rail-count.is-muted { color: var(--uep-text-3); font-weight: var(--uep-weight-regular); }
 /* UEP-32: a page with late items. */
 .uep-rail-count.is-late {
   padding: 0 6px;

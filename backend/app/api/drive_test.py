@@ -36,7 +36,7 @@ from app.core.access import Area, Feature as F, require_access
 from app.core import jalali
 from app.core.database import get_db
 from app.core import audit_actions
-from app.core.deps import get_current_user
+from app.core.deps import CONTRACTOR, get_current_user
 from app.models.reference import Contractor, Province, User
 from app.models.workitem import Assignment
 from app.schemas import (
@@ -44,6 +44,7 @@ from app.schemas import (
     ChartPoint,
     ContractorAchievementRow,
     ContractorLoadRow,
+    ContractorMonthFlows,
     ContractorScorecardRow,
     DriveTestFlow,
     DriveTestKpis,
@@ -87,7 +88,11 @@ from app.services.drive_test_analytics import (
 from app.services.snapshots import get_month_over_month
 from app.services import dt_workflow
 from app.services.audit import record_audit
-from app.services.visibility import visible_province_ids, visible_work_item_ids
+from app.services.visibility import (
+    selectable_province_ids,
+    visible_province_ids,
+    visible_work_item_ids,
+)
 
 router = APIRouter(prefix="/drive-test", tags=["drive-test"])
 
@@ -103,7 +108,7 @@ _XLSX_MEDIA_TYPE = (
 )
 
 
-def _resolve_province(user: User, province_id: int | None) -> int | None:
+def _resolve_province(db: Session, user: User, province_id: int | None) -> int | None:
     """Validate a requested province against the caller's own scope.
 
     Returns the id to filter on, or ``None`` for the caller's full scope. A
@@ -117,7 +122,7 @@ def _resolve_province(user: User, province_id: int | None) -> int | None:
     """
     if province_id is None:
         return None
-    allowed = visible_province_ids(user)
+    allowed = selectable_province_ids(user, db)
     if allowed is not None and province_id not in allowed:
         raise HTTPException(404, "Province not found in your scope")
     return province_id
@@ -126,14 +131,9 @@ def _resolve_province(user: User, province_id: int | None) -> int | None:
 def _province_options(db: Session, user: User) -> list[ProvinceOption]:
     """The provinces this caller may narrow to, alphabetically.
 
-    A contractor is scoped by what is assigned to them rather than by
-    geography, so ``visible_province_ids`` returns every province for them the
-    same as it does for an unrestricted staff account. Offering the full list
-    is still correct: the filter only ever removes rows from what the caller
-    could already see, so a province holding none of their sites narrows the
-    dashboard to zero rather than revealing anything.
+    A contractor is offered the provinces their sites are in (UEP-37).
     """
-    allowed = visible_province_ids(user)
+    allowed = selectable_province_ids(user, db)
     stmt = select(Province).order_by(Province.name)
     if allowed is not None:
         if not allowed:
@@ -153,7 +153,7 @@ def drive_test_overview(
     user: User = Depends(get_current_user),
 ) -> DriveTestOverview:
     """Return the full Drive Test Project dashboard payload for this user."""
-    province_id = _resolve_province(user, province_id)
+    province_id = _resolve_province(db, user, province_id)
     analytics = DriveTestAnalytics(db, user, province_id=province_id)
     kpis = analytics.compute_kpis()
     # Off the same cached work items the KPIs were counted from, so the
@@ -262,8 +262,17 @@ def drive_test_trend(
     ``months`` is capped at 36 rather than unbounded: past three years the
     axis stops being readable long before the query stops being cheap, so the
     limit is about the chart, not the database.
+
+    A **contractor** never reads the snapshots, which have no contractor
+    dimension: their ledger is counted live from their own sites, and they get
+    no month series, which no screen reads (UEP-37).
     """
-    province_id = _resolve_province(user, province_id)
+    province_id = _resolve_province(db, user, province_id)
+    if user.role.name == CONTRACTOR:
+        ledger = DriveTestAnalytics(db, user, province_id=province_id).assignment_ledger()
+        return DriveTestTrend(
+            months=[], latest_flows=ContractorMonthFlows(**ledger), province_id=province_id
+        )
     if province_id is not None:
         scope: list[int] | None = [province_id]
     else:
@@ -293,7 +302,7 @@ def drive_test_flow(
     items through :class:`DriveTestAnalytics` the way ``/overview`` does,
     rather than the monthly snapshot table. Read-only: nothing is written.
     """
-    province_id = _resolve_province(user, province_id)
+    province_id = _resolve_province(db, user, province_id)
     analytics = DriveTestAnalytics(db, user, province_id=province_id)
     flow = analytics.monthly_flow()
     return DriveTestFlow(
@@ -326,7 +335,7 @@ def plan_delivery(
 
     Open to every signed-in role, because the answer is already scoped to the
     caller: staff see the contractors their work-item scope reaches, and a
-    contractor sees one row — their own — plus an unnamed programme average.
+    contractor sees one row — their own — and nothing about anyone else.
     That narrowing happens in the service's queries, not in this layer.
 
     The period defaults to the current Shamsi month, which is what the
@@ -562,7 +571,7 @@ def export_delivery_workbook(
     names the file and turns an over-cap workbook into a 400. Everything about
     what is in the file lives in ``services/dt_workbook.py``.
     """
-    allowed = visible_province_ids(user)
+    allowed = selectable_province_ids(user, db)
     in_scope = (
         province_id is None or allowed is None or province_id in allowed
     )
@@ -614,8 +623,11 @@ def _previous_totals(db: Session, user: User, province_id: int | None = None) ->
 
     Returning ``{}`` where there is no snapshot is deliberate: the caller reads
     ``key in prev`` and renders no delta at all, which is honest about not
-    knowing rather than showing a change of zero.
+    knowing rather than showing a change of zero. A contractor always gets
+    ``{}``: the snapshots count every company's sites (UEP-37).
     """
+    if user.role.name == CONTRACTOR:
+        return {}
     if province_id is not None:
         return get_month_over_month(db, province_id)
 

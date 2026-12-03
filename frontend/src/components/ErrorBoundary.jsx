@@ -1,5 +1,6 @@
 import { Component, useState } from 'react'
 import api from '../api/client'
+import { isChunkLoadError } from '../lib/lazyPage'
 import Icon from './Icon'
 import BrandMark from './BrandMark'
 
@@ -69,7 +70,7 @@ export default class ErrorBoundary extends Component {
     const { level = 'page', title, tile } = this.props
     if (level === 'card') return <CardError title={title} tile={tile} onRetry={this.retry} />
     if (level === 'app') return <AppError errorId={errorId} />
-    return <PageError errorId={errorId} />
+    return <PageError errorId={errorId} newVersion={isChunkLoadError(error)} />
   }
 }
 
@@ -98,13 +99,16 @@ function reload() {
   window.location.reload()
 }
 
-function PageError({ errorId }) {
+/** `newVersion`: the page file is gone and the one automatic reload was used. */
+function PageError({ errorId, newVersion }) {
   return (
     <div className="uep-error-page" role="alert">
       <span className="uep-error-tile" aria-hidden="true">
         <Icon name="warning" size={20} />
       </span>
-      <h1 className="uep-error-title">This page couldn&rsquo;t load</h1>
+      <h1 className="uep-error-title">
+        {newVersion ? 'A new version of UEP is ready' : <>This page couldn&rsquo;t load</>}
+      </h1>
       <p className="uep-error-line">Your data is safe. Reload to try again.</p>
       <div className="uep-error-actions">
         <button type="button" className="btn btn-primary" onClick={reload}>
