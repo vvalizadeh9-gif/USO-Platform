@@ -100,7 +100,7 @@ const shape = (map, id) =>
   screen.getByTestId(`cov-map-${map}`).querySelector(`[data-shape="${id}"]`)
 // The old map fades out before the new one is drawn.
 const toCra = async () => {
-  await userEvent.click(screen.getByRole('button', { name: 'CRA approval · by region' }))
+  await userEvent.click(screen.getByRole('button', { name: 'CRA' }))
   await screen.findByTestId('cov-map-cra')
 }
 const panel = () => screen.getByRole('region', { name: /detail$/ })
@@ -120,8 +120,8 @@ describe('the map switch', () => {
     await draw()
     const group = screen.getByRole('group', { name: 'Map' })
     expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual([
-      'ICT approval · by province',
-      'CRA approval · by region',
+      'ICT',
+      'CRA',
     ])
     expect(shapes('ict')).toHaveLength(31)
     expect(screen.queryByTestId('cov-map-cra')).not.toBeInTheDocument()
@@ -292,7 +292,7 @@ describe('the detail panel', () => {
     await userEvent.click(shape('ict', ISFAHAN))
     await toCra()
     expect(screen.getByText('Select a CRA region on the map')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'ICT approval · by province' }))
+    await userEvent.click(screen.getByRole('button', { name: 'ICT' }))
     expect(await screen.findByText('Select a province on the map')).toBeInTheDocument()
   })
 
@@ -319,7 +319,7 @@ describe('scope and drift', () => {
     body.provinces = body.provinces.filter((p) => p.key === ISFAHAN)
     body.regions = body.regions.filter((r) => r.name === 'Central')
     await draw(body)
-    expect(screen.getByText(/Showing your own scope only/)).toHaveTextContent('Hossein')
+    expect(screen.getByText(/Your scope only/)).toHaveTextContent('Hossein')
     expect(shape('ict', ISFAHAN).dataset.state).toBe('coloured')
     expect(shape('ict', QOM).dataset.state).toBe('outside')
     await userEvent.click(shape('ict', QOM))

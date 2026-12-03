@@ -42,10 +42,10 @@ import { deliveredLink } from './links'
  * other company (UEP-37): the contractor counts are null. The endpoint enforces
  * it; this component shows whatever it was given.
  */
-export default function PipThisMonth({ state, onRetry, scoped, provinceName }) {
+export default function PipThisMonth({ state, onRetry, scoped, provinceName, own }) {
   return (
     <Section
-      title="PIP this month"
+      title={own ? 'Your PIP' : 'PIP this month'}
       tile="calendar"
       subtitle={state.data?.month_label && <MonthLabel label={state.data.month_label} />}
       inline
@@ -62,21 +62,24 @@ export default function PipThisMonth({ state, onRetry, scoped, provinceName }) {
       skeletonRows={3}
       className="dt-pip-section"
       info={
-        <InfoTip label="About PIP this month">
-          Each contractor&rsquo;s own plan and delivery are in the contractor scorecard. A PIP
-          has to be approved before its achievement is scored, and a PIP is committed for the
-          whole programme, not per province.
+        <InfoTip label={own ? 'About your PIP' : 'About PIP this month'}>
+          {own
+            ? 'A PIP has to be approved before its achievement is scored, and it is committed ' +
+              'for all your sites, not per province.'
+            : 'Each contractor\u2019s own plan and delivery are in the contractor scorecard. A PIP ' +
+              'has to be approved before its achievement is scored, and a PIP is committed for ' +
+              'the whole programme, not per province.'}
         </InfoTip>
       }
     >
       {(data) => (
-        <PipTiles data={data} scoped={scoped} provinceName={provinceName} />
+        <PipTiles data={data} scoped={scoped} provinceName={provinceName} own={own} />
       )}
     </Section>
   )
 }
 
-function PipTiles({ data, scoped, provinceName }) {
+function PipTiles({ data, scoped, provinceName, own }) {
   const pct = data.achievement_percent
   const committed = pct != null
   const remaining = committed ? Math.max(0, data.pip - data.actual) : null
@@ -139,7 +142,8 @@ function PipTiles({ data, scoped, provinceName }) {
       )}
 
       {/* Nothing committed is a state, not a note: no bar, and why. */}
-      {!committed && (
+      {!committed && own && <p className="dt-pip-uncommitted">No plan for this month</p>}
+      {!committed && !own && (
         <p className="dt-pip-uncommitted">
           {data.committed_contractors == null
             ? 'You have no approved PIP'

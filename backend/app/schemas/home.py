@@ -198,6 +198,8 @@ class QueueItemOut(BaseModel):
     label: str
     site_id: str | None = None
     village_name: str | None = None
+    #: Villages the item covers; health checks only (UEP-38).
+    villages: int | None = None
     province: str | None = None
     cra_region: str | None = None
     holder_name: str | None = None
@@ -227,6 +229,8 @@ class QueueItemsOut(BaseModel):
     total: int
     #: Every status's count in the whole queue (the chips), search applied.
     counts_by_status: dict[str, int]
+    #: How far ahead "due soon" looks in this list, in days (UEP-38).
+    due_soon_days: int
     group: Literal["none", "province", "contractor"]
     groups: list[QueueGroupOut]
     page: int

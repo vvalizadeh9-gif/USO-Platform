@@ -121,6 +121,14 @@ export function flowHasActivity(data) {
  * The scale is fitted to BOTH lines, so neither can leave the plot whichever
  * of the two is higher.
  */
+/** What the chart calls its reference line and the area between the lines:
+ * a contractor's payload is on the assigned basis (UEP-38). */
+export function flowNames(data) {
+  return data?.basis === 'assigned'
+    ? { onAir: 'Assigned', gap: 'Pending' }
+    : { onAir: 'On air', gap: 'Gap' }
+}
+
 export function flowView(data) {
   const points = cumulativePoints(data)
   const months = data.months
@@ -130,7 +138,8 @@ export function flowView(data) {
   // up on the DT-done side. The larger of the two rather than their sum,
   // because a site can be missing both dates and be counted on both sides.
   const notPlaced = Math.max(data.not_placed?.on_air ?? 0, data.not_placed?.dt_done ?? 0)
-  return { points, months, changes: monthChanges(points), floor, ceiling, ticks, notPlaced }
+  const names = flowNames(data)
+  return { points, months, changes: monthChanges(points), floor, ceiling, ticks, notPlaced, names }
 }
 
 /** How many months the KPI sparklines draw. */
@@ -156,10 +165,14 @@ export function kpiSeries(data) {
 /** The notes behind the card's info icon. */
 export function flowNotes(data) {
   const { floor, notPlaced } = flowView(data)
+  const own = data.basis === 'assigned'
   const notes = [
-    'Sites on air against drive tests done, every month since Farvardin 1404.',
-    'The lines are the programme’s running totals, carried from the opening balance on ' +
-      '1 Farvardin 1404, so the gap is the real backlog at each month’s end.' +
+    own
+      ? 'Your assigned sites against drive tests done, every month since Farvardin 1404. ' +
+        'A site sits in the month it was assigned.'
+      : 'Sites on air against drive tests done, every month since Farvardin 1404.',
+    `The lines are ${own ? 'your' : 'the programme’s'} running totals, carried from the opening balance on ` +
+      `1 Farvardin 1404, so the ${own ? 'pending area' : 'gap'} is the real backlog at each month’s end.` +
       (floor > 0 ? ` The scale starts at ${count(floor)}, not zero.` : ''),
     'The readout beside the key shows the latest month. Hover or focus a month to read ' +
       'its running totals and what it changed.',

@@ -1,10 +1,9 @@
 import { useId, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { motion } from 'framer-motion'
-import { AlertTriangle, X } from './carbon'
+import { X } from './carbon'
 import { AuthorityChip, EmptyState, SegmentedControl } from './ui'
 import { useDialogFocus } from './useDialogFocus'
-import Waffle from './Waffle'
 import { formatNumber } from '../lib/numbers'
 
 /**
@@ -14,16 +13,14 @@ import { formatNumber } from '../lib/numbers'
  * Built for Lifecycle Gaps and kept free of it, so any page with a figure and
  * the owners behind it can use it. The page owns the data and passes it in:
  *
- * * `eyebrow`, `authority`, `title` -- the header (the chip always names the
- *   authority);
- * * `hero` -- { figure, filled, line, note }: the figure (normally an export
- *   button), its waffle squares out of 100, and the lines under it;
+ * * `authority`, `title` -- the header (the chip always names the authority);
+ * * `hero` -- { figure, note }: the total (normally an export button), read as
+ *   villages, and a line about where it came from;
  * * `lens`, `lensOptions`, `onLens` -- the "Group by" control. Omit
  *   `lensOptions` to hide it (a scoped viewer has only their own row);
- * * `rows` -- [{ name, count, share, marks, attribution, note, sub }], every
- *   row, in order; `renderCount(row)` draws a row's count (an export button);
- * * `summary` -- the line over the list; `total` -- what the rows must add up
- *   to, checked in `check` ({ ok, text });
+ * * `rows` -- [{ name, count, share, attribution, note, sub }], every row,
+ *   most pending first; `renderCount(row)` draws a row's count (an export button);
+ * * `summary` -- the line over the list;
  * * `empty` -- { title, hint }: shown instead of the list when there is
  *   nothing to list yet;
  * * `loading` -- the list is being re-read (a new lens): dimmed, busy.
@@ -36,7 +33,6 @@ import { formatNumber } from '../lib/numbers'
 export default function GapDrawer({
   open,
   onClose,
-  eyebrow,
   authority,
   title,
   hero,
@@ -46,8 +42,6 @@ export default function GapDrawer({
   rows = [],
   renderCount = (row) => formatNumber(row.count),
   summary,
-  shareNote,
-  check,
   empty,
   loading = false,
 }) {
@@ -73,7 +67,6 @@ export default function GapDrawer({
       >
         <header className="gap-drawer-head">
           <div className="gap-drawer-titles">
-            <div className="gap-drawer-eyebrow">{eyebrow}</div>
             <h2 className="gap-drawer-title" id={titleId}>
               <AuthorityChip authority={authority} />
               <span>{title}</span>
@@ -84,19 +77,11 @@ export default function GapDrawer({
           </button>
         </header>
 
-        <div className="gap-drawer-hero">
-          <Waffle
-            size="hero"
-            authority={authority}
-            filled={hero.filled}
-            empty={hero.empty}
-          />
-          <div className="gap-drawer-hero-text">
-            <div className="gap-drawer-figure">{hero.figure}</div>
-            {hero.line && <p className="gap-drawer-line">{hero.line}</p>}
-            {hero.note && <p className="gap-drawer-note">{hero.note}</p>}
-          </div>
-        </div>
+        <p className="gap-drawer-total">
+          <span className="gap-drawer-figure">{hero.figure}</span>
+          villages
+        </p>
+        {hero.note && <p className="gap-drawer-note">{hero.note}</p>}
 
         {lensOptions && (
           <SegmentedControl
@@ -119,35 +104,18 @@ export default function GapDrawer({
               <table className="gap-drawer-table">
                 <thead>
                   <tr>
-                    <th scope="col" className="gap-drawer-mark-col">
-                      <span className="sr-only">Share mark</span>
-                    </th>
                     <th scope="col">Name</th>
                     <th scope="col" className="num">Pending</th>
-                    <th scope="col" className="num">Share of gap</th>
+                    <th scope="col" className="num">Share</th>
                   </tr>
                 </thead>
                 <tbody>
                   {rows.map((row) => (
-                    <Row key={`${row.attribution}:${row.name}`} row={row} authority={authority} renderCount={renderCount} />
+                    <Row key={`${row.attribution}:${row.name}`} row={row} renderCount={renderCount} />
                   ))}
                 </tbody>
               </table>
             </div>
-            <footer className="gap-drawer-foot">
-              <span>{shareNote}</span>
-              {check && (
-                <span
-                  className={`gap-drawer-check ${check.ok ? '' : 'bad'}`.trim()}
-                  data-testid="gap-checksum"
-                  role={check.ok ? undefined : 'alert'}
-                >
-                  {!check.ok && <AlertTriangle size={15} aria-hidden="true" />}
-                  {check.text}
-                  {check.ok && <span aria-label="checked"> ✓</span>}
-                </span>
-              )}
-            </footer>
           </>
         )}
       </motion.aside>
@@ -156,13 +124,10 @@ export default function GapDrawer({
   )
 }
 
-function Row({ row, authority, renderCount }) {
+function Row({ row, renderCount }) {
   const owned = row.attribution === 'owned'
   return (
     <tr className={owned ? undefined : 'is-unowned'}>
-      <td className="gap-drawer-mark-col">
-        <Waffle size="mark" total={20} columns={20} filled={row.marks} authority={authority} />
-      </td>
       <th scope="row" className="gap-drawer-name">
         <span className={owned ? 'text-farsi' : undefined} dir={owned ? 'auto' : undefined} title={row.note}>
           {row.name}
@@ -172,7 +137,14 @@ function Row({ row, authority, renderCount }) {
       </th>
       <td className="num">{renderCount(row)}</td>
       <td className="num gap-drawer-share">
-        {row.share == null ? '—' : `${row.share.toFixed(1)}%`}
+        <span className="gap-drawer-share-cell">
+          <span className="gap-drawer-bar" aria-hidden="true">
+            <i style={{ width: `${row.share ?? 0}%` }} />
+          </span>
+          <span className="gap-drawer-share-value">
+            {row.share == null ? '—' : `${row.share.toFixed(1)}%`}
+          </span>
+        </span>
       </td>
     </tr>
   )

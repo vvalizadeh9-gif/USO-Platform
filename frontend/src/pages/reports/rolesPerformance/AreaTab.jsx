@@ -9,6 +9,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { SegmentedControl } from '../../../components/ui'
 import { useToast } from '../../../context/ToastContext'
+import { useAuth } from '../../../context/AuthContext'
 import DateText from '../../../components/DateText'
 import MeasureList from './MeasureList'
 import PerfHeader from './PerfHeader'
@@ -26,6 +27,7 @@ import {
   fmtRate,
   gapPoints,
   gapsLink,
+  pendingOf,
   rankLabel,
   rankRows,
   scopeParams,
@@ -47,8 +49,14 @@ export default function AreaTab({ scope, onScope, search }) {
   const onExportError = useCallback((message) => toast.error('Export failed', message), [toast])
   const exporter = useExport('/kpi/area.xlsx', query, 'UEP-roles-area.xlsx', onExportError)
 
+  // A contractor's pipeline starts at what is assigned to it, with no On air
+  // row (UEP-38).
+  const { user } = useAuth()
+  const own = user?.role?.name === 'Contractor'
+  const measures = own ? AREA_MEASURES.filter((m) => m.key !== 'onair') : AREA_MEASURES
+
   const asked = params.get('measure')
-  const measure = AREA_MEASURES.some((m) => m.key === asked) ? asked : AREA_DEFAULT_MEASURE
+  const measure = measures.some((m) => m.key === asked) ? asked : AREA_DEFAULT_MEASURE
   const setMeasure = (key) => {
     const next = new URLSearchParams(params)
     next.set('measure', key)
@@ -82,11 +90,11 @@ export default function AreaTab({ scope, onScope, search }) {
               rows: [
                 {
                   key: 'villages',
-                  label: 'Total villages',
+                  label: own ? 'Assigned' : 'Total villages',
                   kind: 'info',
                   value: <Num>{fmtCount(data.totals.villages)}</Num>,
                 },
-                ...AREA_MEASURES.map((m) => ({
+                ...measures.map((m) => ({
                   key: m.key,
                   label: m.label,
                   kind: 'even',
@@ -115,6 +123,22 @@ export default function AreaTab({ scope, onScope, search }) {
           )}
         </RpCard>
       </div>
+    </>
+  )
+}
+
+/** A row's two counts for the selected measure: done, then pending. */
+function Figures({ row, measure }) {
+  return (
+    <>
+      <span className="rp-rank-count">
+        <Num>{fmtCount(row.measures[measure].count)}</Num>
+        <small> done</small>
+      </span>
+      <span className="rp-rank-count">
+        <Num>{fmtCount(pendingOf(row.measures, row.villages, measure))}</Num>
+        <small> pending</small>
+      </span>
     </>
   )
 }
@@ -154,7 +178,7 @@ function Ranking({ data, measure, breakdown, onBreakdown }) {
           <h2 className="rp-panel-title">{info.label} by {noun.one}</h2>
           <p className="rp-panel-sub">{compares ? 'Behind national first' : 'Lowest first'}</p>
         </div>
-        {compares && (
+        {compares && compared.length > 0 && (
           <p className="rp-behind">
             <Num><b>{fmtCount(behind)}</b></Num> of <Num>{fmtCount(compared.length)}</Num>{' '}
             {compared.length === 1 ? noun.one : noun.many}
@@ -176,10 +200,18 @@ function Ranking({ data, measure, breakdown, onBreakdown }) {
           </span>
         )}
       </div>
+      <p className="rp-rank-totals" data-testid="rp-rank-totals">
+        <span><Num>{fmtCount(data.totals[measure].count)}</Num> done</span>
+        <span>
+          <Num>{fmtCount(pendingOf(data.totals, data.totals.villages, measure))}</Num> pending
+        </span>
+      </p>
       <ol className="rp-rank-list" aria-label={`${info.label} by ${noun.one}`}>
         {compares && (
           <li className="rp-rank-row rp-rank-national">
             <span className="rp-rank-name">National average</span>
+            <span />
+            <span />
             <RankBar rate={national} reference={national} national
               label={`National average ${fmtRate(national)}`} />
             <Num className="rp-rank-rate">{fmtRate(national)}</Num>
@@ -197,23 +229,33 @@ function Ranking({ data, measure, breakdown, onBreakdown }) {
                 <span className="rp-rank-name" dir="auto">{row.name}</span>
                 <RankBar rate={row.rate} reference={national}
                   label={rankLabel(row.name, row.rate, national)} />
+                <Figures row={row} measure={measure} />
                 <Num className="rp-rank-rate">{fmtRate(row.rate)}</Num>
                 {compares && <Num className={`rp-gap rp-gap-${tone}`}>{gap.text}</Num>}
               </Link>
             </li>
           )
         })}
-        {low.map((row) => (
-          <li key={row.name}>
-            <Link to={gapsLink(breakdown, row)} className="rp-rank-row rp-rank-low"
-              title={`Open ${row.name} in Lifecycle Gaps`}>
-              <span className="rp-rank-name" dir="auto">{row.name}</span>
-              <span className="rp-rank-nc">
-                Not compared · fewer than {data.low_sample_threshold} DT-done villages
-              </span>
-            </Link>
-          </li>
-        ))}
+        {low.map((row) => {
+          const rate = row.measures[measure].rate
+          const why = `Fewer than ${data.low_sample_threshold} DT-done villages, so not ranked against national`
+          return (
+            <li key={row.name}>
+              <Link to={gapsLink(breakdown, row)} className="rp-rank-row rp-rank-low"
+                title={`Open ${row.name} in Lifecycle Gaps`}>
+                <span className="rp-rank-who">
+                  <span className="rp-rank-name" dir="auto">{row.name}</span>
+                  <span className="rp-rank-tag" title={why}>Small sample</span>
+                </span>
+                <RankBar rate={rate} reference={national}
+                  label={rankLabel(row.name, rate, null)} />
+                <Figures row={row} measure={measure} />
+                <Num className="rp-rank-rate">{fmtRate(rate)}</Num>
+                {compares && <span />}
+              </Link>
+            </li>
+          )
+        })}
       </ol>
     </>
   )

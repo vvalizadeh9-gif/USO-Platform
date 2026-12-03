@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Contractor dashboards and UI clean-ups (UEP-38).** User note: "UEP-38: contractors see their own Drive test dashboard (Total assigned, DT done, Pending DT, assigned-basis chart, province and duration breakdowns) and Acceptance dashboard (In acceptance); Roles performance shows real counts and Pending for every province and region; Map switch is ICT | CRA; simpler Health checks drawer for contractors; cleaner Lifecycle gaps drawer; the Insights menu is never cut off."
+  - **API (contractor only, additive).** `/drive-test/overview` adds `total_assigned`, `total_dt_done`, `total_pending`, `by_province`, `by_duration`, `no_assignment_date`, `no_dt_date`; `/drive-test/flow` places sites by assignment month and returns `basis: "assigned"`; `/drive-test/sites` accepts buckets `assigned_all`, `assigned_done`, `assigned_pending`; `/acceptance/overview` adds `kpis.in_acceptance` and `/acceptance/sites` the metric `in_acceptance`. Staff responses are unchanged.
+  - **Figures that change for contractors.** Acceptance dashboard figures, drill lists and the progress chart now count the villages that have an acceptance case (drive test approved and on air, the basket contractor), as Filing does. In a queue whose SLA is shorter than a week, "due soon" is one day or less left, on Home's bar, rail, rows, trend and export.
+  - **Export.** The area export has a Pending column beside each measure.
+  - **Deploy:** one image tag. No migration, no environment change.
+
 - **Safety and data fixes (UEP-37).** User note: "UEP-37: pages no longer crash after a new version goes live; Filing and Validation badges never count a village twice (Filing shows grey for PM and coordinators); return reasons are Letter missing, Attachment missing, Wrong attachment, Other; contractors' Insights show only their own sites."
   - **API.** For a contractor only: `/drive-test/trend` returns no `months` and a live `latest_flows` (adds `new_assignments`, `moved_away`); `/drive-test/overview` has no deltas and only their provinces; `/drive-test/plan-delivery` contractor counts are null; `/kpi/area` `national` rates are null; the deprecated `/kpi/summary`, `/kpi/export.xlsx` and `/kpi/export.pdf` are a 403. Everyone else's responses are unchanged.
   - **Home.** Pending ICT/CRA and a contractor's waiting rows drop villages that are in validation.

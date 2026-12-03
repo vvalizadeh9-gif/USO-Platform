@@ -85,9 +85,12 @@ def _gregorian(value: datetime | date | None) -> str | None:
 def item_cells(row: dict) -> dict:
     """A list row with the export's derived columns."""
     base = get_settings().app_base_url.rstrip("/")
+    label = STATUS_LABELS.get(row["status"], row["status"])
+    if row["status"] == "due_soon" and row.get("due_soon_days") == 1:
+        label = "Due soon"
     return {
         **row,
-        "status_label": STATUS_LABELS.get(row["status"], row["status"]),
+        "status_label": label,
         "due_date": _gregorian(row.get("due_at")),
         "link": f"{base}{row['url']}",
     }

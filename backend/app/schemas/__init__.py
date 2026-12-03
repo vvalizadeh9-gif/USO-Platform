@@ -1689,6 +1689,32 @@ class DriveTestFlow(BaseModel):
     province_id: int | None = None
 
 
+class ProvinceAssignedRow(BaseModel):
+    province_id: int | None = None
+    name: str
+    assigned: int
+    dt_done: int
+    pending: int
+
+
+class ContractorDriveTestOverview(DriveTestOverview):
+    """The overview plus a contractor's own figures (UEP-38)."""
+
+    total_assigned: int
+    total_dt_done: int
+    total_pending: int
+    by_province: list[ProvinceAssignedRow]
+    by_duration: list[ChartPoint]
+    no_assignment_date: int
+    no_dt_date: int
+
+
+class ContractorDriveTestFlow(DriveTestFlow):
+    """A contractor's flow: ``on_air``/``on_aired`` count assignments."""
+
+    basis: str = "assigned"
+
+
 # ----- Acceptance dashboard -----
 class AcceptanceKpis(BaseModel):
     """Overview KPI cards. Counts are of every (site, village) row in the
@@ -1797,8 +1823,14 @@ class ProvinceAcceptanceRow(BaseModel):
     cra_pending_age_buckets: dict[str, int] = Field(default_factory=dict)
 
 
+class ContractorAcceptanceKpis(AcceptanceKpis):
+    """A contractor's KPIs, with its villages in acceptance (UEP-38)."""
+
+    in_acceptance: int
+
+
 class AcceptanceOverview(BaseModel):
-    kpis: AcceptanceKpis
+    kpis: ContractorAcceptanceKpis | AcceptanceKpis
     analysis: AcceptanceAnalysis
     provinces: list[ProvinceAcceptanceRow]
 

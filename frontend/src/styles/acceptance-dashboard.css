@@ -161,6 +161,7 @@
   margin: auto 0 0; padding-block-start: 10px; border-block-start: 1px solid var(--uep-divider);
   display: grid; grid-template-columns: 1fr 1fr auto; align-items: end; gap: 12px;
 }
+.acc-pip-todate dl { display: contents; }
 .acc-pip-todate dt { font-size: var(--uep-fs-caption); line-height: 16px; color: var(--uep-text-3); }
 .acc-pip-todate dd { margin: 0; font-size: var(--uep-fs-card-title); line-height: 22px; font-weight: var(--uep-weight-semibold); color: var(--uep-text); }
 .acc-pip-gap { font-size: var(--uep-fs-caption); line-height: 22px; font-weight: var(--uep-weight-semibold); color: var(--uep-text-2); white-space: nowrap; }

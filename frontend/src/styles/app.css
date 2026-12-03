@@ -3149,7 +3149,6 @@ a.lifecycle-step:focus-visible { outline: 2px solid var(--uep-accent); outline-o
 .gap-drawer[data-authority="cra"] { --auth-ink: var(--uep-cra); }
 .gap-drawer-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex: none; }
 .gap-drawer-titles { min-width: 0; }
-.gap-drawer-eyebrow { font-size: var(--uep-fs-small); line-height: var(--uep-lh-meta); font-weight: 600; color: var(--uep-accent); }
 .gap-drawer-title {
   display: flex; align-items: center; gap: 8px; margin-top: 2px;
   font-size: var(--uep-fs-card-title); line-height: var(--uep-lh-heading); font-weight: 600;
@@ -3158,16 +3157,9 @@ a.lifecycle-step:focus-visible { outline: 2px solid var(--uep-accent); outline-o
   width: 32px; height: 32px; padding: 0; flex: none;
   display: inline-grid; place-items: center; border-radius: var(--uep-radius-control);
 }
-.gap-drawer-hero {
-  display: flex; align-items: center; gap: 16px; flex: none;
-  padding: 16px; background: var(--uep-surface-subtle);
-  border: 1px solid var(--uep-track); border-radius: var(--uep-radius-tile);
-}
-.gap-drawer-hero-text { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .gap-drawer-figure {
   font-size: var(--uep-fs-kpi); line-height: var(--uep-lh-figure); font-weight: 600; color: var(--auth-ink);
 }
-.gap-drawer-line { font-size: var(--uep-fs-small); line-height: var(--uep-lh-meta); color: var(--uep-text-2); font-variant-numeric: tabular-nums; }
 .gap-drawer-note { font-size: var(--uep-fs-caption); line-height: var(--uep-lh-caption); color: var(--uep-text-3); }
 .gap-drawer-lenses { align-self: flex-start; flex-wrap: nowrap; flex: none; max-width: 100%; }
 .gap-drawer-lenses .ui-seg-option { padding: 0 12px; }
@@ -3191,7 +3183,6 @@ a.lifecycle-step:focus-visible { outline: 2px solid var(--uep-accent); outline-o
   border-bottom: 1px solid var(--uep-border);
 }
 .gap-drawer-table .num { text-align: end; white-space: nowrap; }
-.gap-drawer-mark-col { width: 1%; padding-inline-start: 0; }
 .gap-drawer-name { font-weight: 500; min-width: 0; }
 .gap-drawer-name > span:first-child { display: block; }
 .gap-drawer-name .text-farsi { font-weight: 500; }
@@ -3201,18 +3192,6 @@ a.lifecycle-step:focus-visible { outline: 2px solid var(--uep-accent); outline-o
 .gap-drawer-table tr.is-unowned .gap-drawer-name > span:first-child { font-style: italic; color: var(--uep-text-2); }
 .gap-drawer-table td:nth-child(3) { font-weight: 600; }
 .gap-drawer-share { color: var(--uep-text-2); }
-.gap-drawer-foot {
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; flex: none;
-  padding-top: 12px; border-top: 1px solid var(--uep-divider);
-  font-size: var(--uep-fs-small); line-height: var(--uep-lh-meta); color: var(--uep-text-2);
-  font-variant-numeric: tabular-nums;
-}
-.gap-drawer-check { color: var(--uep-status-success-ink); font-weight: 600; }
-.gap-drawer-check.bad {
-  display: flex; align-items: flex-start; gap: 8px; flex-basis: 100%;
-  padding: 10px 14px; border-radius: var(--uep-radius-tile);
-  background: var(--uep-status-danger-soft); color: var(--uep-status-danger-ink);
-}
 .gap-drawer-empty { flex: 1 1 auto; min-height: 0; display: grid; place-items: center; }
 
 /* ----- ExportNumber (components/ExportNumber.jsx): a count that exports ----
@@ -3820,3 +3799,16 @@ a.lifecycle-step:focus-visible { outline: 2px solid var(--uep-accent); outline-o
   font-size: var(--uep-fs-body);
 }
 .uep-shamsi-input:focus-visible { outline: var(--uep-focus-outline-width) solid var(--uep-accent); outline-offset: var(--uep-focus-outline-offset); }
+
+/* UEP-38: the ICT | CRA switch sits in one row beside the legend. */
+.cov-map-head .cov-switch { display: inline-flex; flex-direction: row; flex-wrap: nowrap; flex: none; }
+.cov-map-head .cov-by { margin-inline-end: auto; white-space: nowrap; font-size: var(--uep-fs-small); color: var(--uep-text-2); }
+.cov-scope { margin: 0; flex: none; font-size: var(--uep-fs-small); color: var(--uep-text-3); }
+
+/* UEP-38: a gap's owners: one thin solid bar for each share. */
+.gap-drawer-total { flex: none; margin: 0; font-size: var(--uep-fs-small); color: var(--uep-text-2); }
+.gap-drawer-total .gap-drawer-figure { display: inline-block; margin-inline-end: var(--uep-space-8); }
+.gap-drawer-share-cell { display: flex; align-items: center; justify-content: flex-end; gap: var(--uep-space-8); }
+.gap-drawer-bar { width: 96px; height: 4px; border-radius: var(--uep-radius-pill); background: var(--uep-divider); overflow: hidden; }
+.gap-drawer-bar i { display: block; height: 100%; background: var(--auth-ink); }
+.gap-drawer-share-value { min-width: 48px; text-align: end; }

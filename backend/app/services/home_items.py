@@ -51,6 +51,8 @@ class Selection:
     status: str | None = None
     q: str = ""
     group: str = "none"
+    #: False for a contractor, whose own name is on every row.
+    by_owner: bool = True
 
 
 @dataclass(frozen=True)
@@ -105,11 +107,13 @@ def _row(item: PendingItem, queue: QueueDefinition, detail: details.ItemDetail,
         "label": detail.label,
         "site_id": detail.site_id,
         "village_name": detail.village_name,
+        "villages": detail.villages,
         "province": detail.province,
         "cra_region": detail.cra_region,
         "holder_name": _holder(item),
         "contractor": owner.name if owner and owner.type == "contractor" else detail.contractor,
         "status": status,
+        "due_soon_days": window.days,
         "age_days": _age(item, queue, now),
         "sla_days": _sla_days(item, queue, configured),
         "due_at": None if status == sla.NO_DATE else sla.due_at_for(item, queue.sla, configured),
@@ -122,8 +126,14 @@ def _build_rows(db: Session, user: User, queue: QueueDefinition) -> list[dict]:
     items = queue.fetch(ctx)
     configured = sla.sla_days_by_queue(db, [queue.key])[queue.key]
     described = details.describe(db, queue.entity, [i.entity_id for i in items])
-    window = sla.due_soon_window()
+    window = sla.window_for(sla.due_soon_window(), queue.sla, configured, user.role.name)
     return [_row(i, queue, described[i.entity_id], configured, ctx.now, window) for i in items]
+
+
+def due_soon_days(db: Session, user: User, queue: QueueDefinition) -> int:
+    """How far ahead "due soon" looks in this user's list of this queue."""
+    configured = sla.sla_days_by_queue(db, [queue.key])[queue.key]
+    return sla.window_for(sla.due_soon_window(), queue.sla, configured, user.role.name).days
 
 
 def queue_rows(db: Session, user: User, queue: QueueDefinition) -> list[dict]:
@@ -137,10 +147,12 @@ def queue_rows(db: Session, user: User, queue: QueueDefinition) -> list[dict]:
 # --------------------------------------------------------------------------
 _SEARCHED = ("label", "id", "site_id", "village_name", "province", "cra_region",
              "holder_name", "contractor")
+#: A contractor never searches by contractor: every row is theirs (UEP-38).
+_OWNER_KEYS = ("holder_name", "contractor")
 
 
-def _matches(row: dict, needle: str) -> bool:
-    return any(needle in str(row[k]).casefold() for k in _SEARCHED if row.get(k))
+def _matches(row: dict, needle: str, keys: tuple[str, ...]) -> bool:
+    return any(needle in str(row[k]).casefold() for k in keys if row.get(k))
 
 
 def order_key(row: dict) -> tuple:
@@ -164,7 +176,8 @@ def select_rows(rows: list[dict], sel: Selection) -> Selected:
     searched list narrowed to one status, ordered (by group first when
     grouped, largest group first)."""
     needle = sel.q.strip().casefold()
-    searched = [r for r in rows if _matches(r, needle)] if needle else list(rows)
+    keys = _SEARCHED if sel.by_owner else tuple(k for k in _SEARCHED if k not in _OWNER_KEYS)
+    searched = [r for r in rows if _matches(r, needle, keys)] if needle else list(rows)
     counts = Counter(r["status"] for r in searched)
     counts_by_status = {s: counts.get(s, 0) for s in sla.STATUS_ORDER}
     shown = [r for r in searched if not sel.status or r["status"] == sel.status]
