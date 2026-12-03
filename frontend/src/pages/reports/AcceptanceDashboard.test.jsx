@@ -512,3 +512,30 @@ describe('what the redesigns removed', () => {
     }
   })
 })
+
+describe('the contractor strip (UEP-38)', () => {
+  const OWN = { ...OVERVIEW, kpis: { ...OVERVIEW.kpis, in_acceptance: 4437 } }
+
+  it('is In acceptance, Fully accepted and Remaining, and drills in_acceptance', async () => {
+    signedInAs('Contractor')
+    serve({ overview: OWN, prog: progress({ internalVisible: false }) })
+    show()
+    await loaded()
+    expect([...strip().querySelectorAll('[data-kpi]')]).toHaveLength(3)
+    expect(strip()).toHaveTextContent('In acceptance')
+    expect(strip()).not.toHaveTextContent('Villages on air')
+    expect(strip()).not.toHaveTextContent('Drive test done')
+    expect(strip()).toHaveTextContent('% of in acceptance')
+    await userEvent.click(within(strip()).getByRole('button', { name: /^Villages in acceptance: 4437/ }))
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith('/acceptance/sites',
+      expect.objectContaining({ params: expect.objectContaining({ metric: 'in_acceptance' }) })))
+  })
+
+  it('leaves the staff strip as it was', async () => {
+    serve()
+    show()
+    await loaded()
+    expect([...strip().querySelectorAll('[data-kpi]')]).toHaveLength(4)
+    expect(strip()).toHaveTextContent('Villages on air')
+  })
+})

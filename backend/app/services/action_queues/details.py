@@ -17,13 +17,13 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models.acceptance import CpmChangeRequest
 from app.models.acceptance_case import AcceptanceCase
 from app.models.acceptance_workflow import AcceptanceSubmission
-from app.models.health_check import HcRemediation, HcTask
+from app.models.health_check import HcRemediation, HcTask, HcTaskVillage
 from app.models.monthly_plan import ContractorMonthlyPlan
 from app.models.reference import Contractor, Province, Region
 from app.models.submission import SubmissionItem
@@ -51,6 +51,8 @@ class ItemDetail:
     province: str | None = None
     cra_region: str | None = None
     contractor: str | None = None
+    #: How many villages the item covers; health checks only.
+    villages: int | None = None
 
 
 AnchorFn = Callable[[Session, list], dict[ItemId, Anchor]]
@@ -203,12 +205,23 @@ def _village_names(db: Session, village_ids: set[int]) -> dict[int, tuple[str | 
     return {vid: (code, name) for vid, code, name in rows}
 
 
+def _task_villages(db: Session, kind: str, ids: list) -> dict[int, int]:
+    if kind != "hc_task":
+        return {}
+    return dict(db.execute(
+        select(HcTaskVillage.hc_task_id, func.count(HcTaskVillage.village_id))
+        .where(HcTaskVillage.hc_task_id.in_(_int_ids(ids)))
+        .group_by(HcTaskVillage.hc_task_id)
+    ).all())
+
+
 def describe(db: Session, kind: str, ids: list[ItemId]) -> dict[ItemId, ItemDetail]:
     """Every id's :class:`ItemDetail`; an id the database no longer knows gets
     its own id as its label rather than disappearing from the list."""
     anchors = ANCHORS[kind](db, ids)
     sites = _sites(db, {a.work_item_id for a in anchors.values() if a.work_item_id})
     villages = _village_names(db, {a.village_id for a in anchors.values() if a.village_id})
+    counts = _task_villages(db, kind, ids)
     out: dict[ItemId, ItemDetail] = {}
     for item_id in ids:
         anchor = anchors.get(item_id, Anchor(None))
@@ -223,5 +236,6 @@ def describe(db: Session, kind: str, ids: list[ItemId]) -> dict[ItemId, ItemDeta
             province=site.province if site else None,
             cra_region=site.region if site else None,
             contractor=site.contractor if site else None,
+            villages=counts.get(item_id),
         )
     return out

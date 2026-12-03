@@ -26,6 +26,7 @@ from app.schemas import (
     AcceptancePlanPeriod,
     AcceptancePlanResponse,
     AcceptancePlanUpdate,
+    ContractorAcceptanceKpis,
     AcceptanceProgress,
     AcceptanceSiteList,
     AcceptanceSiteRow,
@@ -113,7 +114,9 @@ def acceptance_overview(
         db, user, province_ids=province_ids, contractor_id=contractor_id
     ).build()
     return AcceptanceOverview(
-        kpis=AcceptanceKpis(**data["kpis"]),
+        kpis=(
+            ContractorAcceptanceKpis if "in_acceptance" in data["kpis"] else AcceptanceKpis
+        )(**data["kpis"]),
         analysis=AcceptanceAnalysis(**data["analysis"]),
         provinces=[ProvinceAcceptanceRow(**row) for row in data["provinces"]],
     )

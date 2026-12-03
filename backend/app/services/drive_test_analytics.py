@@ -154,6 +154,19 @@ AGE_BAND_LABEL_BY_KEY: dict[str, str] = {
     key: label for label, key in AGE_BAND_KEY_BY_LABEL.items()
 }
 
+#: How long a contractor took from assignment to drive test (UEP-38): upper
+#: bound in days, key, label. Separate from :data:`AGE_BANDS`, which age work
+#: still open.
+DURATION_BANDS: tuple[tuple[int | None, str, str], ...] = (
+    (7, "d_1w", "1W"),
+    (14, "d_2w", "2W"),
+    (21, "d_3w", "3W"),
+    (30, "d_1m", "1M"),
+    (60, "d_2m", "2M"),
+    (90, "d_3m", "3M"),
+    (None, "d_gt3m", "> 3M"),
+)
+
 #: The key for an ongoing site with no live assignment, so no clock has
 #: started on it. Not a band \u2014 see :func:`age_band` \u2014 but the breakdown
 #: reports those sites beside the bands, so a drill-through needs a way to
@@ -335,6 +348,21 @@ def age_band(started: date | None, today: date) -> str | None:
         if bound is None or days <= bound:
             return label
     return AGE_BANDS[-1][1]
+
+
+def duration_band(wi: WorkItem) -> str | None:
+    """The band from assignment to DT date, or None when either is missing."""
+    started = assignment_date(wi)
+    if started is None or wi.dt_date_gregorian is None:
+        return None
+    days = (wi.dt_date_gregorian - started).days
+    return next(key for bound, key, _ in DURATION_BANDS if bound is None or days <= bound)
+
+
+def assignment_month(wi: WorkItem) -> tuple[int, int] | None:
+    """Which Shamsi (year, month) the live assignment was made in."""
+    assigned = assignment_date(wi)
+    return None if assigned is None else jalali.to_shamsi(assigned)
 
 
 def problem_events(wi: WorkItem) -> list[tuple[date, int, bool]]:
@@ -654,7 +682,7 @@ class DriveTestAnalytics:
     _onair_month = staticmethod(onair_month)
     _dt_done_month = staticmethod(dt_done_month)
 
-    def monthly_flow(self) -> dict:
+    def monthly_flow(self, *, assigned: bool = False) -> dict:
         """On-air and DT-done counts by Shamsi month, from Farvardin 1404 to
         the current month, plus a pre-1404 opening balance and a not-placed
         bucket for whatever carries no usable date.
@@ -665,6 +693,10 @@ class DriveTestAnalytics:
         reconciles to ``total_onair`` and ``total_dt_done`` for the same
         caller -- that reconciliation is asserted in
         ``tests/test_dt_flow.py``.
+
+        With ``assigned`` (a contractor's chart, UEP-38) the set is every
+        work item in scope, placed by its assignment month, so the buckets
+        reconcile to :meth:`assigned_figures`.
 
         A work item's on-air month and its DT-done month are placed
         independently: a site on air for months before its drive test lands
@@ -694,8 +726,10 @@ class DriveTestAnalytics:
                 return "opening"
             return "period"
 
-        for wi in self._onair_items():
-            period = self._onair_month(wi)
+        items = self._load() if assigned else self._onair_items()
+        month_of = assignment_month if assigned else self._onair_month
+        for wi in items:
+            period = month_of(wi)
             bucket = _place(period)
             if bucket == "opening":
                 opening_onair += 1
@@ -729,6 +763,47 @@ class DriveTestAnalytics:
             "opening": {"on_air": opening_onair, "dt_done": opening_done},
             "months": months,
             "not_placed": {"on_air": not_placed_onair, "dt_done": not_placed_done},
+        }
+
+    # ---------- a contractor's dashboard (UEP-38) ----------
+    def assigned_items(self) -> list[WorkItem]:
+        """A contractor's Assigned: every work item in their scope."""
+        return self._load()
+
+    def assigned_figures(self) -> dict:
+        """Total assigned, DT done, pending, and the two breakdowns."""
+        items = self._load()
+        done = [w for w in items if is_dt_done(w)]
+
+        by_province: dict[int | None, list[WorkItem]] = defaultdict(list)
+        for w in items:
+            by_province[w.site.province_id if w.site else None].append(w)
+        names = self._province_names(list(by_province))
+        provinces = [
+            {
+                "province_id": pid,
+                "name": names.get(pid, NO_LABEL),
+                "assigned": len(held),
+                "dt_done": sum(1 for w in held if is_dt_done(w)),
+                "pending": sum(1 for w in held if not is_dt_done(w)),
+            }
+            for pid, held in by_province.items()
+        ]
+        provinces.sort(key=lambda r: (-r["assigned"], r["name"]))
+
+        bands = Counter(duration_band(w) for w in done)
+        undated = sum(1 for w in done if assignment_date(w) is None)
+        return {
+            "total_assigned": len(items),
+            "total_dt_done": len(done),
+            "total_pending": len(items) - len(done),
+            "by_province": provinces,
+            "by_duration": [
+                {"key": key, "name": label, "value": bands[key]}
+                for _, key, label in DURATION_BANDS
+            ],
+            "no_assignment_date": undated,
+            "no_dt_date": bands[None] - undated,
         }
 
     # ---------- charts ----------

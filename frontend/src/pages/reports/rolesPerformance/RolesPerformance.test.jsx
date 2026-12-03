@@ -351,7 +351,13 @@ describe('Area', () => {
     await screen.findByRole('heading', { name: 'Fully approved by province' })
     const names = [...document.querySelectorAll('.rp-rank-row .rp-rank-name')].map((n) => n.textContent)
     expect(names).toEqual(['National average', 'Ilam', 'Qom', 'Fars', 'Yazd', 'Zanjan'])
-    expect(screen.getByText(/Not compared · fewer than 10 DT-done villages/)).toBeInTheDocument()
+    // A small sample keeps its counts and bar, with a tag in place of a gap.
+    const low = document.querySelector('.rp-rank-low')
+    expect(within(low).getByText('Small sample'))
+      .toHaveAttribute('title', 'Fewer than 10 DT-done villages, so not ranked against national')
+    expect(low.querySelectorAll('.rp-rank-count')).toHaveLength(2)
+    expect(low.querySelector('.rp-rank-gap')).toBeNull()
+    expect(screen.getByTestId('rp-rank-totals')).toHaveTextContent(/done.*pending/)
     expect(screen.getByRole('img', { name: 'Qom 40%, national 51%, 11 points behind' }))
       .toBeInTheDocument()
     expect(screen.getAllByText('−11 pts')).toHaveLength(2)
@@ -412,5 +418,16 @@ describe('Map', () => {
   it('embeds the coverage map unchanged', async () => {
     renderAt('/reports/kpi/map', 'Contractor')
     expect(await screen.findByText('coverage map')).toBeInTheDocument()
+  })
+})
+
+describe("a contractor's pipeline (UEP-38)", () => {
+  it('starts at Assigned and has no On air row', async () => {
+    renderAt('/reports/kpi/area?measure=onair', 'Contractor')
+    await screen.findByRole('heading', { name: 'Fully approved by province' })
+    const pipe = screen.getByRole('region', { name: 'Pipeline' })
+    expect(pipe).toHaveTextContent('Assigned')
+    expect(pipe).not.toHaveTextContent('Total villages')
+    expect(pipe).not.toHaveTextContent('On air')
   })
 })

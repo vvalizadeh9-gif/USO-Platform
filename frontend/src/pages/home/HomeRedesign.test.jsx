@@ -318,3 +318,47 @@ describe('all caught up', () => {
     expect(screen.getByText("You're all caught up")).toBeInTheDocument()
   })
 })
+
+describe("a contractor's list (UEP-38)", () => {
+  const OWN = {
+    ...ITEMS,
+    due_soon_days: 1,
+    counts_by_status: { late: 1, due_soon: 0, on_time: 1, no_date: 0 },
+    items: [{
+      id: '1', label: 'TEH-0101', site_id: 'TEH-0101', province: 'تهران', holder_name: 'Arya', contractor: 'Arya',
+      villages: 3, status: 'on_time', age_days: 0, sla_days: 2, due_at: null, url: '/explorer/sites/1',
+    }],
+    total: 1,
+  }
+
+  async function openList(role, body) {
+    api.get.mockImplementation(() => Promise.resolve({ data: body }))
+    as(role)
+    draw()
+    fireEvent.click(card('Drive test').querySelector('[data-queue="dt_assign"]'))
+    const dialog = screen.getByRole('dialog')
+    await within(dialog).findByText('TEH-0101')
+    return within(dialog)
+  }
+
+  it('has no grouping and no contractor name, and chips that follow the SLA', async () => {
+    const dialog = await openList('Contractor', OWN)
+    expect(dialog.queryByRole('group', { name: 'Group by' })).not.toBeInTheDocument()
+    expect(screen.getByRole('dialog')).not.toHaveTextContent('Arya')
+    expect(screen.getByRole('dialog')).toHaveTextContent('تهران · 3 villages')
+    expect(screen.getByRole('dialog')).toHaveTextContent('0 of 2 days')
+    expect(dialog.getByRole('searchbox', { name: 'Find in this list' }))
+      .toHaveAttribute('placeholder', 'Find a site or village')
+    expect(dialog.getByRole('button', { name: /^Due soon \(1 day or less left\)/ })).toBeInTheDocument()
+    expect(dialog.getByRole('button', { name: /^Late/ })).toBeInTheDocument()
+    expect(dialog.queryByRole('button', { name: /^Due in 1 week/ })).not.toBeInTheDocument()
+  })
+
+  it('leaves the staff list as it was', async () => {
+    const dialog = await openList('PM', ITEMS)
+    expect(dialog.getByRole('group', { name: 'Group by' })).toBeInTheDocument()
+    expect(dialog.getByRole('searchbox', { name: 'Find in this list' }))
+      .toHaveAttribute('placeholder', 'Find a site, village or contractor')
+    expect(dialog.getByRole('button', { name: /^Due in 1 week/ })).toBeInTheDocument()
+  })
+})

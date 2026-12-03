@@ -11,8 +11,8 @@ const LENSES = [
 ]
 
 const ROWS = [
-  { name: 'V. Hashemi', count: 205, share: 14.7, marks: 3, attribution: 'owned', sub: 'RM Allahyar' },
-  { name: 'Unknown province', count: 5, share: 0.4, marks: 0, attribution: 'unknown_province', note: 'No province' },
+  { name: 'V. Hashemi', count: 205, share: 14.7, attribution: 'owned', sub: 'RM Allahyar' },
+  { name: 'Unknown province', count: 5, share: 0.4, attribution: 'unknown_province', note: 'No province' },
 ]
 
 /** The drawer behind an opener, the way a page uses it. */
@@ -27,10 +27,9 @@ function Harness({ onLens = () => {}, ...props }) {
       <GapDrawer
         open={open}
         onClose={() => setOpen(false)}
-        eyebrow="Pending approval"
         authority="ICT"
         title="Pending ICT approval"
-        hero={{ figure: '1,391', filled: 31, line: '31.4% of 4,433 drive-tested' }}
+        hero={{ figure: '1,391' }}
         lens={lens}
         lensOptions={LENSES}
         onLens={(next) => {
@@ -39,8 +38,6 @@ function Harness({ onLens = () => {}, ...props }) {
         }}
         rows={ROWS}
         summary="2 coordinators hold these 210 villages"
-        shareNote="Share of gap = their pending ÷ 210"
-        check={{ ok: true, text: 'Adds up to 210' }}
         {...props}
       />
     </>
@@ -59,7 +56,7 @@ describe('GapDrawer', () => {
     const { dialog } = await openDrawer()
     expect(dialog).toHaveAttribute('aria-modal', 'true')
     expect(dialog).toHaveAccessibleName('ICT Pending ICT approval')
-    expect(within(dialog).getByText('Pending approval')).toBeInTheDocument()
+    expect(dialog).toHaveTextContent('1,391villages')
   })
 
   it('moves focus to Close on open and back to the opener on close', async () => {
@@ -108,30 +105,25 @@ describe('GapDrawer', () => {
     expect(screen.queryByRole('group', { name: 'Group by' })).not.toBeInTheDocument()
   })
 
-  it('lists every row with its mark, name, count, share and sub-line', async () => {
+  it('lists every row with its name, pending, share bar and sub-line', async () => {
     const { dialog } = await openDrawer()
     const rows = within(dialog).getAllByRole('row').slice(1)
     expect(rows).toHaveLength(2)
     expect(rows[0]).toHaveTextContent('V. HashemiRM Allahyar20514.7%')
-    expect(rows[0].querySelectorAll('.waffle-size-mark i')).toHaveLength(20)
-    expect(rows[0].querySelectorAll('.waffle-size-mark i.on')).toHaveLength(3)
+    expect(rows[0].querySelector('.gap-drawer-bar i')).toHaveStyle({ width: '14.7%' })
     expect(rows[1]).toHaveClass('is-unowned')
     expect(rows[1]).toHaveTextContent('No province')
+    expect(within(dialog).getAllByRole('columnheader').map((h) => h.textContent)).toEqual([
+      'Name', 'Pending', 'Share',
+    ])
   })
 
-  it('shows the tick when the rows add up', async () => {
-    await openDrawer()
-    const check = screen.getByTestId('gap-checksum')
-    expect(check).toHaveTextContent('Adds up to 210 ✓')
-    expect(check).not.toHaveClass('bad')
-  })
-
-  it('shows a warning, not a tick, when they do not', async () => {
-    await openDrawer({ check: { ok: false, text: 'The rows add up to 210, not 250' } })
-    const check = screen.getByTestId('gap-checksum')
-    expect(check).toHaveClass('bad')
-    expect(check).toHaveAttribute('role', 'alert')
-    expect(check).not.toHaveTextContent('✓')
+  it('has no waffle, checksum or share note', async () => {
+    const { dialog } = await openDrawer()
+    expect(dialog.querySelector('.waffle, [class*="waffle"]')).toBeNull()
+    expect(screen.queryByTestId('gap-checksum')).not.toBeInTheDocument()
+    expect(dialog).not.toHaveTextContent('Share of gap')
+    expect(dialog).not.toHaveTextContent('Adds up to')
   })
 
   it('replaces the list with an empty state, keeping Group by', async () => {
@@ -141,7 +133,6 @@ describe('GapDrawer', () => {
     expect(within(dialog).queryByRole('table')).not.toBeInTheDocument()
     expect(within(dialog).getByText('Nothing to compare yet.')).toBeInTheDocument()
     expect(within(dialog).getByRole('group', { name: 'Group by' })).toBeInTheDocument()
-    expect(screen.queryByTestId('gap-checksum')).not.toBeInTheDocument()
   })
 
   it('marks the list busy while a new lens loads', async () => {

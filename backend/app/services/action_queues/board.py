@@ -105,8 +105,15 @@ def queue_summaries(
 ) -> list[QueueSummary]:
     """Every queue summarised for this user, zero counts included."""
     days = sla.sla_days_by_queue(ctx.db, [q.key for q in queues])
+    role = ctx.user.role.name
+
+    def window(queue: QueueDefinition) -> timedelta | None:
+        if due_soon_window is None:
+            return None
+        return sla.window_for(due_soon_window, queue.sla, days[queue.key], role)
+
     return [
-        summarize(q, q.fetch(ctx), days[q.key], ctx.now, due_soon_window=due_soon_window)
+        summarize(q, q.fetch(ctx), days[q.key], ctx.now, due_soon_window=window(q))
         for q in queues
     ]
 

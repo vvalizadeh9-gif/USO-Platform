@@ -42,6 +42,8 @@ export default function FlowLedger({ flows, monthLabel }) {
   const arrived = flows.new_onair
   const completed = flows.dt_completed
   const moved = flows.moved_away ?? 0
+  // A contractor's ledger counts new assignments (UEP-37, UEP-38).
+  const own = flows.new_assignments != null
   const { floor, span, afterArrivals, afterCompletions } = flowScale(flows)
   const at = (v) => ((v - floor) / span) * 100
 
@@ -56,7 +58,7 @@ export default function FlowLedger({ flows, monthLabel }) {
    * (the "done" series, as everywhere on this page). Every figure is ink. */
   const bars = [
     { key: 'opening', label: 'Start of month', kind: 'balance', top: opening, bottom: floor, figure: count(opening) },
-    { key: 'arrived', label: 'New on air', kind: 'up', top: afterArrivals, bottom: opening, figure: `+${count(arrived)}` },
+    { key: 'arrived', label: own ? 'New assignments' : 'New on air', kind: 'up', top: afterArrivals, bottom: opening, figure: `+${count(arrived)}` },
     { key: 'completed', label: 'Drive tests done', kind: 'down', top: afterArrivals, bottom: moved ? afterCompletions : closing, figure: `−${count(completed)}` },
     ...(moved ? [{ key: 'moved', label: 'Moved to another contractor', kind: 'down', top: afterCompletions, bottom: closing, figure: `−${count(moved)}` }] : []),
     { key: 'closing', label: 'Today', kind: 'balance', top: closing, bottom: floor, figure: count(closing) },
@@ -69,7 +71,8 @@ export default function FlowLedger({ flows, monthLabel }) {
       className="dt-wf"
       role="img"
       aria-label={
-        `${monthLabel}: opened at ${opening} remaining, ${arrived} sites came on air, ` +
+        `${monthLabel}: opened at ${opening} remaining, ` +
+        `${arrived} sites ${own ? 'were newly assigned' : 'came on air'}, ` +
         `${completed} drive tests were completed, ` +
         `${moved ? `${moved} moved to another contractor, ` : ''}closed at ${closing} remaining.`
       }

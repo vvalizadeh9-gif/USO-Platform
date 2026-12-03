@@ -212,6 +212,7 @@ def _badges(tickets: list[dict]) -> dict[str, dict]:
 
 def _rail_row(queue, ctx: QueueContext, sla_days: int, window) -> _Row:
     items = queue.fetch(ctx)
+    window = sla.window_for(window, queue.sla, sla_days, ctx.user.role.name)
     summary = boards.summarize(queue, items, sla_days, ctx.now, due_soon_window=window)
     return _Row(summary, _owners(items, ctx.user), _owner_type(items),
                 oldest_days(summary.oldest_started_at, ctx.now))
@@ -229,7 +230,10 @@ def build(db: Session, user: User, now: datetime | None = None) -> dict:
     by_group: dict[HomeGroup, list[_Row]] = defaultdict(list)
     for queue in queues:
         items = queue.fetch(ctx)
-        summary = boards.summarize(queue, items, days[queue.key], ctx.now, due_soon_window=window)
+        summary = boards.summarize(
+            queue, items, days[queue.key], ctx.now,
+            due_soon_window=sla.window_for(window, queue.sla, days[queue.key], role),
+        )
         by_group[STAGE_GROUP[queue.stage]].append(
             _Row(
                 summary,

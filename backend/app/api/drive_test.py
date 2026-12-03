@@ -43,6 +43,8 @@ from app.schemas import (
     ReassignRequest,
     ChartPoint,
     ContractorAchievementRow,
+    ContractorDriveTestFlow,
+    ContractorDriveTestOverview,
     ContractorLoadRow,
     ContractorMonthFlows,
     ContractorScorecardRow,
@@ -79,11 +81,13 @@ from app.services.action_queues.context import QueueContext
 from app.services.drive_test_analytics import (
     AGE_BAND_KEYS,
     AGE_BAND_LABEL_BY_KEY,
+    DURATION_BANDS,
     NO_ASSIGNMENT_DATE,
     NO_PROBLEM_DATE,
     ONGOING_STAGE_ORDER,
     STAGE_OTHER,
     DriveTestAnalytics,
+    own_contractor_id,
 )
 from app.services.snapshots import get_month_over_month
 from app.services import dt_workflow
@@ -144,7 +148,11 @@ def _province_options(db: Session, user: User) -> list[ProvinceOption]:
     ]
 
 
-@router.get("/overview", response_model=DriveTestOverview, dependencies=[DASHBOARD_READER])
+@router.get(
+    "/overview",
+    response_model=ContractorDriveTestOverview | DriveTestOverview,
+    dependencies=[DASHBOARD_READER],
+)
 def drive_test_overview(
     province_id: int | None = Query(
         None, description="Narrow every figure to one province inside your scope"
@@ -212,7 +220,7 @@ def drive_test_overview(
     )
 
     year, month = jalali.current_shamsi_period()
-    return DriveTestOverview(
+    payload = DriveTestOverview(
         kpis=dt_kpis,
         ongoing_by_contractor=_points(analytics.chart_ongoing_by_contractor()),
         problematic_by_category=_points(analytics.chart_problematic_by_category()),
@@ -236,6 +244,11 @@ def drive_test_overview(
         provinces=_province_options(db, user),
         province_id=province_id,
     )
+    if own_contractor_id(user) is None:
+        return payload
+    figures = analytics.assigned_figures()
+    figures["by_duration"] = _points(figures["by_duration"])
+    return ContractorDriveTestOverview(**dict(payload), **figures)
 
 
 @router.get("/trend", response_model=DriveTestTrend, dependencies=[DASHBOARD_READER])
@@ -287,7 +300,11 @@ def drive_test_trend(
     )
 
 
-@router.get("/flow", response_model=DriveTestFlow, dependencies=[DASHBOARD_READER])
+@router.get(
+    "/flow",
+    response_model=ContractorDriveTestFlow | DriveTestFlow,
+    dependencies=[DASHBOARD_READER],
+)
 def drive_test_flow(
     province_id: int | None = Query(
         None, description="Narrow every figure to one province inside your scope"
@@ -304,8 +321,10 @@ def drive_test_flow(
     """
     province_id = _resolve_province(db, user, province_id)
     analytics = DriveTestAnalytics(db, user, province_id=province_id)
-    flow = analytics.monthly_flow()
-    return DriveTestFlow(
+    assigned = own_contractor_id(user) is not None
+    flow = analytics.monthly_flow(assigned=assigned)
+    model = ContractorDriveTestFlow if assigned else DriveTestFlow
+    return model(
         opening=FlowBalance(**flow["opening"]),
         months=[FlowMonth(**point) for point in flow["months"]],
         not_placed=FlowBalance(**flow["not_placed"]),
@@ -488,6 +507,10 @@ def _age_band_options(bucket: str) -> list[FilterOption]:
     bands cannot speak for — and putting it inside the ordered scale would
     read as an age.
     """
+    if bucket == "assigned_done":
+        return [
+            FilterOption(key=key, label=label) for _, key, label in DURATION_BANDS
+        ] + [FilterOption(key=NO_ASSIGNMENT_DATE, label="No assignment date")]
     no_clock = _NO_CLOCK_OPTION.get(bucket)
     if no_clock is None:
         return []

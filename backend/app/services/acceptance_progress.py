@@ -49,7 +49,9 @@ from app.core import jalali
 from app.core.deps import CONTRACTOR
 from app.models.monthly_plan import STREAM_ACCEPTANCE, STREAM_CRA, STREAM_ICT
 from app.models.reference import User
-from app.services import acceptance_plan
+from app.services import acceptance_plan, acceptance_universe
+from app.services.acceptance_cases import counts
+from app.services.acceptance_cases import scope as case_scope
 
 Period = tuple[int, int]
 
@@ -223,12 +225,7 @@ def progress(
     """
     today = today or jalali.tehran_today()
     scope = _resolve_scope(user, province_id, contractor_id)
-    villages = acceptance_plan.load_scoped_villages(
-        db,
-        user,
-        province_ids={province_id} if province_id is not None else None,
-        contractor_id=scope.contractor_id,
-    )
+    villages = _villages(db, user, province_id, scope.contractor_id)
     actuals = _bucket(villages)
     plans = {
         key: (
@@ -268,6 +265,28 @@ def progress(
         "years": _years(this_year, actuals, plans),
         "months": out_months,
     }
+
+
+def _villages(
+    db: Session, user: User, province_id: int | None, contractor_id: int | None
+) -> list:
+    """The DT-done villages the page counts. A contractor's are those with a
+    case (UEP-38), the same set its KPI tiles count."""
+    if user.role.name != CONTRACTOR:
+        return acceptance_plan.load_scoped_villages(
+            db,
+            user,
+            province_ids={province_id} if province_id is not None else None,
+            contractor_id=contractor_id,
+        )
+    counts.ensure_synced(db)
+    ids = case_scope.contractor_case_villages(db, user)
+    return [
+        village
+        for wi in acceptance_universe.load(db, user, ids)
+        if province_id is None or wi.province_id == province_id
+        for village in wi.villages
+    ]
 
 
 def _years(

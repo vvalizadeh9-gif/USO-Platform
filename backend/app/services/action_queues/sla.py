@@ -16,7 +16,7 @@ from app.core import jalali
 from app.core.config import get_settings
 from app.models.action_center import DEFAULT_SLA_DAYS, ActionQueueSla
 from app.services import sla_policy
-from app.services.action_queues.types import PendingItem, SlaKind
+from app.services.action_queues.types import CONTRACTOR, PendingItem, SlaKind
 
 TEHRAN = jalali.TEHRAN
 
@@ -30,6 +30,8 @@ TRACKING_EPOCH = datetime(
 #: The SLA an administrator may set, in days.
 MIN_SLA_DAYS = 1
 MAX_SLA_DAYS = 365
+#: The due-soon window of a contractor's short-SLA queue, in days.
+SHORT_WINDOW_DAYS = 1
 
 
 def as_datetime(value: datetime | date | None) -> datetime | None:
@@ -72,6 +74,18 @@ STATUS_ORDER: tuple[str, ...] = (LATE, DUE_SOON, ON_TIME, NO_DATE)
 def due_soon_window() -> timedelta:
     """How far ahead "due soon" looks: Home and the snapshot behind its trends."""
     return timedelta(days=get_settings().home_due_soon_days)
+
+
+def window_for(window: timedelta, kind: SlaKind, sla_days: int, role: str) -> timedelta:
+    """One queue's due-soon window for this role (UEP-38).
+
+    A contractor's queue whose SLA is shorter than Home's window would be due
+    soon from the first minute, so it is due soon with one day or less left.
+    Every other role keeps Home's window.
+    """
+    if role == CONTRACTOR and kind is SlaKind.CONFIGURED and sla_days < window.days:
+        return timedelta(days=SHORT_WINDOW_DAYS)
+    return window
 
 
 def due_at_for(item: PendingItem, kind: SlaKind, sla_days: int) -> datetime | None:

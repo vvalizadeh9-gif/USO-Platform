@@ -825,3 +825,11 @@ html[data-uep-motion='reduce'] .uep-select-menu { animation: none; }
 .uep-updates-head { display: flex; justify-content: space-between; gap: var(--uep-space-8); font-weight: var(--uep-weight-semibold); font-size: var(--uep-fs-small); }
 .uep-updates-head small { color: var(--uep-text-3); font-weight: var(--uep-weight-regular, 400); font-size: var(--uep-fs-caption); white-space: nowrap; }
 .uep-updates-text { font-size: var(--uep-fs-small); color: var(--uep-text-2); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+
+/* UEP-38: the rail is never squeezed or scrolled out of view. A page wider
+   than the window is clipped inside the main column, not slid across the rail. */
+/* Both axes: `clip` on one beside `hidden` on the other computes to `hidden`,
+   which focus can still scroll. */
+.uep-shell { overflow: clip; }
+.uep-shell-main { min-width: 0; }
+@media (min-width: 769px) { .uep-rail { flex: none; } }

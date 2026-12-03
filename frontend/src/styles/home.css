@@ -684,3 +684,5 @@ html[data-uep-motion='reduce'] :is(.uep-home, .uep-home *, .hd-root, .hd-root *)
 .uep-no-access .hw-empty { max-width: 420px; text-align: center; }
 .uep-no-access-link { color: var(--uep-accent); font-weight: var(--uep-weight-semibold); }
 .uep-no-access-link:focus-visible { outline: var(--uep-focus-outline-width) solid var(--uep-accent); outline-offset: var(--uep-focus-outline-offset); border-radius: var(--uep-radius-sm); }
+
+.hd-province { font-family: var(--uep-font-farsi); }

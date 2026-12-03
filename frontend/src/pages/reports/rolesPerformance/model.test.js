@@ -7,6 +7,7 @@ import {
   ownerColumn,
   parseMonthParam,
   parseScopeValue,
+  pendingOf,
   rankLabel,
   rankRows,
   scopeValue,
@@ -113,5 +114,15 @@ describe('months and scopes', () => {
     expect(parseScopeValue('rm:Pirayesh')).toEqual({ lens: 'rm', key: 'Pirayesh' })
     expect(parseScopeValue(scopeValue({ lens: 'contractor', key: 'A:B' })))
       .toEqual({ lens: 'contractor', key: 'A:B' })
+  })
+})
+
+describe('pending (UEP-38)', () => {
+  const measures = { onair: { count: 90 }, dt: { count: 80 }, full: { count: 50 }, ict: { count: 60 }, cra: { count: 55 } }
+
+  it.each([
+    ['onair', 10], ['dt', 20], ['ict', 20], ['cra', 25], ['full', 30],
+  ])('%s', (key, expected) => {
+    expect(pendingOf(measures, 100, key)).toBe(expected)
   })
 })

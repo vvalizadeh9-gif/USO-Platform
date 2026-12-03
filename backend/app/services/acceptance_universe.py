@@ -147,7 +147,7 @@ def dt_done_universe(db: Session) -> ColumnElement[bool]:
     )
 
 
-def load(db: Session, user: User) -> list[WorkItemRow]:
+def load(db: Session, user: User, village_ids: list[int] | None = None) -> list[WorkItemRow]:
     """Every live work item in this user's scope, with villages and acceptances.
 
     The same rows the ORM load returned: live work items under
@@ -165,9 +165,18 @@ def load(db: Session, user: User) -> list[WorkItemRow]:
     come in id order, so the result does not depend on how the database
     happens to return a collection.
     """
-    scoped = apply_work_item_scope(
-        select(WorkItem.id).where(WorkItem.deleted_at.is_(None)), user, db
-    )
+    scoped = select(WorkItem.id).where(WorkItem.deleted_at.is_(None))
+    wanted = [Village.deleted_at.is_(None)]
+    if village_ids is None:
+        scoped = apply_work_item_scope(scoped, user, db)
+    else:
+        # The caller has already decided who may see these villages (a
+        # contractor's cases, UEP-38): only they and their sites are read.
+        ids = village_ids or [-1]
+        scoped = scoped.where(
+            WorkItem.id.in_(select(Village.work_item_id).where(Village.id.in_(ids)))
+        )
+        wanted.append(Village.id.in_(ids))
     # Straight to the connection: these are column reads, and the session's
     # ORM result handling adds nothing to them but time.
     conn = db.connection()
@@ -201,9 +210,7 @@ def load(db: Session, user: User) -> list[WorkItemRow]:
             r.requested_technology,
         )
 
-    live_villages = select(Village.id).where(
-        Village.work_item_id.in_(scoped), Village.deleted_at.is_(None)
-    )
+    live_villages = select(Village.id).where(Village.work_item_id.in_(scoped), *wanted)
     villages: dict[int, VillageRow] = {}
     for r in conn.execute(
         select(

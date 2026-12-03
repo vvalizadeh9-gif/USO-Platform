@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from app.core import audit_actions
 from app.core.access import Feature as F, require_access
 from app.core.database import get_db
-from app.core.deps import get_current_user
+from app.core.deps import CONTRACTOR, get_current_user
 from app.models.reference import User
 from app.schemas.home import (
     DoneListOut,
@@ -81,8 +81,13 @@ def _queue(user: User, queue_key: str):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Not one of your Home queues") from None
 
 
-def _selection(status_: StatusParam, q: str, group: GroupParam) -> home_items.Selection:
-    return home_items.Selection(status=None if status_ == "all" else status_, q=q, group=group)
+def _selection(
+    user: User, status_: StatusParam, q: str, group: GroupParam
+) -> home_items.Selection:
+    return home_items.Selection(
+        status=None if status_ == "all" else status_, q=q, group=group,
+        by_owner=user.role.name != CONTRACTOR,
+    )
 
 
 @router.get("/me/queues/{queue_key}/items", response_model=QueueItemsOut)
@@ -100,12 +105,13 @@ def queue_items(
     scope: late first (oldest first), then due, on time and no date."""
     queue = _queue(user, queue_key)
     picked = home_items.select_rows(
-        home_items.queue_rows(db, user, queue), _selection(status_, q, group)
+        home_items.queue_rows(db, user, queue), _selection(user, status_, q, group)
     )
     start = (page - 1) * size
     return QueueItemsOut(
         queue_key=queue.key, label=queue.short_label, unit=queue.unit, url=queue.url,
         holder=queue.holder, total=len(picked.rows), counts_by_status=picked.counts_by_status,
+        due_soon_days=home_items.due_soon_days(db, user, queue),
         group=group, groups=picked.groups, page=page, size=size,
         items=picked.rows[start:start + size],
     )
@@ -161,7 +167,7 @@ def queue_export(
     """Every item of the list with the panel's filter, search and grouping
     (a sheet per group when grouped) -- not just the rows on screen."""
     queue = _queue(user, queue_key)
-    sel = _selection(status_, q, group)
+    sel = _selection(user, status_, q, group)
     picked = home_items.select_rows(home_items.queue_rows(db, user, queue), sel)
     rows = [home_export.item_cells(r) for r in picked.rows]
     if group == "none":
