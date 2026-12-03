@@ -358,6 +358,22 @@ describe('Area', () => {
     expect(document.querySelector('.rp-behind')).toHaveTextContent('2 of 4 provinces')
   })
 
+  it('shows a contractor no national rate (UEP-37)', async () => {
+    respond({ '/kpi/area': (p) => ({
+      ...areaPayload(p),
+      scope: { ...areaPayload({ lens: 'contractor', key: 'Alpha' }).scope, selectable: false },
+      national: { onair: null, dt: null, full: null, ict: null, cra: null },
+      breakdowns: ['province', 'region'],
+    }) })
+    renderAt('/reports/kpi/area', 'Contractor')
+    await screen.findByRole('heading', { name: 'Fully approved by province' })
+    expect(document.querySelector('.rp').textContent).not.toMatch(/national|NaN|pts/i)
+    const names = [...document.querySelectorAll('.rp-rank-row .rp-rank-name')].map((n) => n.textContent)
+    expect(names).toEqual(['Ilam', 'Qom', 'Fars', 'Yazd', 'Zanjan'])
+    expect(screen.getByRole('img', { name: 'Qom 40%' })).toBeInTheDocument()
+    expect(document.querySelector('.rp-rankbar-tick')).toBeNull()
+  })
+
   it('opens a row in Lifecycle Gaps; the national row is not a link', async () => {
     const user = userEvent.setup()
     renderAt('/reports/kpi/area', 'PM')

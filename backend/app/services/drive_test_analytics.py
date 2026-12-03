@@ -33,7 +33,7 @@ across site types.
 """
 from __future__ import annotations
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import date
 
 from sqlalchemy import select
@@ -89,7 +89,7 @@ ONGOING_STAGE_ORDER = (
 STAGE_OTHER = "Other"
 
 #: The label a contractor account sees in place of every other company's name.
-#: See :meth:`DriveTestAnalytics._label_ongoing_contractors`.
+#: See :meth:`DriveTestAnalytics._label_own_or_all`.
 OTHER_CONTRACTORS = "Other contractors"
 
 #: Stands in for a name that cannot be resolved — a work item whose site
@@ -455,6 +455,38 @@ def dt_done_month(wi: WorkItem) -> tuple[int, int] | None:
     return jalali.to_shamsi(wi.dt_date_gregorian)
 
 
+def _held_at(wi: WorkItem, contractor_id: int, day: date) -> bool:
+    """Whether the contractor held the site when ``day`` began. A site with no
+    assignment since has not changed hands: CPM's contractor has no date."""
+    dated = sorted(
+        (a for a in wi.assignments if a.assigned_at is not None), key=lambda a: a.assigned_at
+    )
+    before = [a for a in dated if a.assigned_at.date() < day]
+    if len(before) == len(dated):
+        return effective_contractor_id(wi) == contractor_id
+    return bool(before) and before[-1].contractor_id == contractor_id
+
+
+def _ledger_moves(wi: WorkItem, contractor_id: int | None, start: date) -> list[str]:
+    """The rows of :meth:`DriveTestAnalytics.assignment_ledger` one site is in."""
+    done = is_dt_done(wi)
+    done_on = wi.dt_date_gregorian
+    if contractor_id is None or (done and (done_on is None or done_on < start)):
+        return []
+    opening = _held_at(wi, contractor_id, start)
+    mine = effective_contractor_id(wi) == contractor_id
+    given = any(
+        a.contractor_id == contractor_id and a.assigned_at and a.assigned_at.date() >= start
+        for a in wi.assignments
+    )
+    if not (opening or mine or given):
+        return []
+    moves = ["opening"] if opening else ["new"]
+    if not mine:
+        return [*moves, "moved"]
+    return [*moves, "done" if done else "closing"]
+
+
 class DriveTestAnalytics:
     """Encapsulates all Drive Test dashboard computations for one user."""
 
@@ -717,7 +749,7 @@ class DriveTestAnalytics:
                 cid = self._effective_contractor_id(w)
                 if cid is not None:
                     counts[cid] += 1
-        return self._label_contractors(counts)
+        return self._label_own_or_all(counts)
 
     def chart_problematic_by_category(self) -> list[dict]:
         counts: dict[str, int] = defaultdict(int)
@@ -733,7 +765,7 @@ class DriveTestAnalytics:
                 cid = self._effective_contractor_id(w)
                 if cid is not None:
                     counts[cid] += 1
-        return self._label_contractors(counts)
+        return self._label_own_or_all(counts)
 
     def chart_dt_done_yearly(self) -> list[dict]:
         """DT Done grouped by Shamsi year (from dt_date_gregorian)."""
@@ -908,7 +940,7 @@ class DriveTestAnalytics:
             "ongoing": {
                 "total": ongoing_total,
                 "by_stage": self._stage_points(stage_counts),
-                "by_contractor": self._label_ongoing_contractors(ongoing_by_contractor),
+                "by_contractor": self._label_own_or_all(ongoing_by_contractor),
                 "without_contractor": ongoing_without_contractor,
                 "by_province": _province_points(ongoing_by_province, names),
                 "by_age": self._age_points(age_counts),
@@ -1039,8 +1071,8 @@ class DriveTestAnalytics:
             )
         return points
 
-    def _label_ongoing_contractors(self, counts: dict[int, int]) -> list[dict]:
-        """Ongoing-per-contractor rows, with other companies hidden from a
+    def _label_own_or_all(self, counts: dict[int, int]) -> list[dict]:
+        """Per-contractor rows, with other companies hidden from a
         contractor account.
 
         Staff get named rows, the same as everywhere else on this dashboard.
@@ -1053,7 +1085,7 @@ class DriveTestAnalytics:
         workload on their dashboard; dropping the site would break the one
         property this section is built to have. Folding it into an unnamed
         aggregate keeps the arithmetic and gives away nothing — the same
-        trade already made for ``programme_achievement_percent``.
+        trade this dashboard makes everywhere a name would leak.
         """
         own = self._own_contractor_id()
         if own is None:
@@ -1069,6 +1101,34 @@ class DriveTestAnalytics:
         if others:
             rows.append({"name": OTHER_CONTRACTORS, "value": others})
         return rows
+
+    # ---------- a contractor's month (UEP-37) ----------
+    def assignment_ledger(self) -> dict:
+        """A contractor's What moved for the current Shamsi month, live.
+
+        ``opening + new - done - moved == closing``: every site is counted at
+        the start and now, and what it did in between explains the change.
+        Dated by the rules the rest of the page uses: an assignment by
+        ``assigned_at``, a drive test by its DT date (set on approval).
+        """
+        year, month = jalali.current_shamsi_period()
+        start, _ = _shamsi_month_bounds(year, month)
+        own = self._own_contractor_id()
+        rows: Counter[str] = Counter()
+        for wi in self._onair_items():
+            rows.update(_ledger_moves(wi, own, start))
+        return {
+            "shamsi_year": year,
+            "shamsi_month": month,
+            "label": jalali.month_name(month),
+            "is_open": True,
+            "opening_remaining": rows["opening"],
+            "closing_remaining": rows["closing"],
+            "new_onair": rows["new"],
+            "new_assignments": rows["new"],
+            "dt_completed": rows["done"],
+            "moved_away": rows["moved"],
+        }
 
     # ---------- plan and delivery (PIP vs actual) ----------
     def _own_contractor_id(self) -> int | None:
@@ -1136,41 +1196,6 @@ class DriveTestAnalytics:
             for cid, name in self._db.execute(stmt).all()
             if not C.is_status_word(name)
         }
-
-    def _programme_achievement(self, year: int, month: int) -> float | None:
-        """Programme-wide achievement for the month, unscoped, as a percentage.
-
-        Returned to contractor accounts only. It is the single thing a
-        contractor is shown about anybody but themselves, and it is an
-        aggregate over every company with no name attached — a contractor can
-        see whether they are ahead of or behind the programme without seeing
-        who anyone else is. Staff get the per-contractor rows themselves, from
-        which any average is already visible, and a province-scoped staff
-        account has no business being handed a national figure it is scoped
-        away from — so for staff this is None.
-
-        The one query outside the cached pass, and deliberately narrow: the
-        done drive tests of a single month, not a second scan of everything.
-        The dating rule is then applied in Python exactly as everywhere else;
-        the date window is only how the rows are fetched.
-        """
-        pip = sum(approved_pip_in_force(self._db, year, month, STREAM_DT).values())
-        if not pip:
-            return None
-
-        start, end = _shamsi_month_bounds(year, month)
-        rows = self._db.execute(
-            select(WorkItem).where(
-                WorkItem.deleted_at.is_(None),
-                WorkItem.dt_status == "Done",
-                WorkItem.dt_date_gregorian >= start,
-                WorkItem.dt_date_gregorian < end,
-            )
-        ).scalars().all()
-        actual = sum(
-            1 for w in rows if self._is_onair(w) and self._dated_into(w, year, month)
-        )
-        return _percent(actual, pip)
 
     def plan_and_delivery(self, year: int, month: int) -> dict:
         """PIP, Assigned, Actual and Achievement for one Shamsi month.
@@ -1266,11 +1291,10 @@ class DriveTestAnalytics:
             "assigned": len(assigned_pairs),
             "actual": actual_total,
             "achievement_percent": _percent(actual_total, pip_total),
-            "committed_contractors": committed,
-            "uncommitted_contractors": len(universe) - committed,
-            "programme_achievement_percent": (
-                self._programme_achievement(year, month) if own is not None else None
-            ),
+            # A contractor's PIP is its own: no count of companies (UEP-37).
+            "committed_contractors": committed if own is None else None,
+            "uncommitted_contractors": len(universe) - committed if own is None else None,
+            "programme_achievement_percent": None,
             "rows": rows,
         }
 

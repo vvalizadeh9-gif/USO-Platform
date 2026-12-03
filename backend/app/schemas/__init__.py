@@ -1317,12 +1317,12 @@ class PlanAndDelivery(BaseModel):
     #: approved plan, and how many do not. The second number is why a PIP
     #: total can be lower than the programme really is, said out loud rather
     #: than left to be inferred from a total that looks complete.
-    committed_contractors: int
-    uncommitted_contractors: int
+    #: ``None`` for a contractor account: its PIP is its own (UEP-37).
+    committed_contractors: int | None
+    uncommitted_contractors: int | None
 
-    #: The programme-wide achievement, unnamed and unattributed. Present for
-    #: contractor accounts, for whom it is the only view past their own row,
-    #: and ``None`` for staff, who have the rows themselves.
+    #: Always ``None`` since UEP-37: a contractor is shown nothing about the
+    #: programme, and staff have the rows themselves.
     programme_achievement_percent: float | None = None
 
     rows: list[ContractorAchievementRow] = []
@@ -1630,11 +1630,32 @@ class MonthFlows(BaseModel):
     problematic_resolved: int
 
 
+class ContractorMonthFlows(BaseModel):
+    """A contractor's assignment ledger for the current month (UEP-37).
+
+    ``opening_remaining + new_assignments - dt_completed - moved_away ==
+    closing_remaining``. ``new_onair`` repeats ``new_assignments`` for the
+    screen's existing row.
+    """
+
+    shamsi_year: int
+    shamsi_month: int
+    label: str
+    is_open: bool
+
+    opening_remaining: int
+    closing_remaining: int
+    new_onair: int
+    new_assignments: int
+    dt_completed: int
+    moved_away: int
+
+
 class DriveTestTrend(BaseModel):
     """The trailing-month series plus the newest month that has a ledger."""
 
     months: list[TrendPoint]
-    latest_flows: MonthFlows | None = None
+    latest_flows: MonthFlows | ContractorMonthFlows | None = None
     province_id: int | None = None
 
 

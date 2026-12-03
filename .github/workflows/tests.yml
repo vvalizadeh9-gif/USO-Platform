@@ -254,6 +254,11 @@ jobs:
           done
           docker logs frontend
           docker run --rm --network uep curlimages/curl:8.10.1 -fsS http://frontend:8080/ | grep -qi '<html'
+          # UEP-37: the app's entry page is always revalidated, on every route.
+          for path in / /index.html /health-check; do
+            docker run --rm --network uep curlimages/curl:8.10.1 -fsSI "http://frontend:8080$path" \
+              | tr -d '\r' | grep -qix 'cache-control: no-cache'
+          done
 
       - name: nginx passes the Ingress's X-Forwarded-Proto through
         run: |

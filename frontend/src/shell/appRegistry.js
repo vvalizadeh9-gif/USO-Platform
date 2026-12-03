@@ -31,6 +31,7 @@ import { canFile, canOpenMonthlyPlan, isTeamBasketRole } from '../lib/roles'
  * @property {string} [description] One line, where a page is listed as an app (the region landing's Apps panel).
  * @property {string} [section] Rail group caption (UEP-14: Health check, Drive test, …).
  * @property {IconName} [icon]   The rail item's white Carbon icon.
+ * @property {string[]} [mutedQueues] Queues that are somebody else's work: their count is grey.
  * @property {string} [tile]     CSS custom property for the rail item's colour tile.
  * @property {boolean} [railCount] false: the rail shows no count (UEP-31: the
  *                               pipeline strip shows the same number). Home's
@@ -153,16 +154,16 @@ export const APPS = Object.freeze([
     need: F.ACCEPTANCE_CASES,
     pages: [
       // UEP-32: ICT filing and CRA filing are separate pages, each counting
-      // its authority's open villages (staff: Pending ICT/CRA; a contractor:
-      // waiting). Basket teams have no filing: they work My basket.
+      // its authority's open villages not in validation (UEP-37). Staff read
+      // Pending ICT/CRA, in grey: that is the contractors' work. Basket teams have no filing: they work My basket.
       {
         id: 'ict-filing', section: 'Filing', label: 'ICT filing', route: '/filing/ict', need: canFile,
-        queues: ['ict_pending', 'ict_case_waiting'], icon: 'edit', tile: '--uep-ict',
+        queues: ['ict_pending', 'ict_case_filing'], mutedQueues: ['ict_pending'], icon: 'edit', tile: '--uep-ict',
         also: ['/filing', '/filing/ict/letter', '/my-work'],
       },
       {
         id: 'cra-filing', section: 'Filing', label: 'CRA filing', route: '/filing/cra', need: canFile,
-        queues: ['cra_pending', 'cra_case_waiting'], icon: 'edit', tile: '--uep-cra',
+        queues: ['cra_pending', 'cra_case_filing'], mutedQueues: ['cra_pending'], icon: 'edit', tile: '--uep-cra',
         also: ['/filing/cra/letter'],
       },
       { id: 'my-basket', label: 'My basket', route: '/acceptance/basket', need: isTeamBasketRole, queues: ['case_team_basket'], icon: 'inventory-management', tile: '--uep-app-acceptance' },

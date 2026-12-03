@@ -31,6 +31,17 @@ describe('ErrorBoundary', () => {
     expect(api.post.mock.calls[0][0]).toBe('/client-errors')
   })
 
+  it('says a new version is ready when the page file is gone, and still reports it', () => {
+    function Gone() {
+      throw new TypeError('Failed to fetch dynamically imported module: /assets/HealthCheck-old.js')
+    }
+    render(<ErrorBoundary level="page"><Gone /></ErrorBoundary>)
+    expect(screen.getByText('A new version of UEP is ready')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Reload page/ })).toBeInTheDocument()
+    expect(screen.getByText(/UEP-[0-9A-F]{6}/)).toBeInTheDocument()
+    expect(api.post).toHaveBeenCalledTimes(1)
+  })
+
   it('resets when the route changes', () => {
     const { rerender } = render(
       <ErrorBoundary level="page" resetKey="/a">

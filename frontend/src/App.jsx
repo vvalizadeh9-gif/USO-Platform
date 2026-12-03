@@ -1,9 +1,10 @@
-import { lazy, Suspense, useState } from 'react'
+import { Suspense, useState } from 'react'
 import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import AppShell from './shell/AppShell'
 import { HomeDataProvider } from './shell/HomeData'
 import { useAuth } from './context/AuthContext'
 import { Loading } from './components/ui'
+import { lazyPage } from './lib/lazyPage'
 import { loginPathFor } from './lib/returnTo'
 import { AREA, FEATURE as F, meets } from './lib/access'
 import { HOME_ROLES, canFile, canOpenMonthlyPlan, homeFor, isTeamBasketRole } from './lib/roles'
@@ -13,35 +14,35 @@ import Login from './pages/Login'
 // Route pages are code-split so the initial load only ships the shell +
 // current page. Each page's JS (and its heavy deps like charts) is fetched on
 // demand, making first paint and navigation noticeably faster.
-const DriveTestProject = lazy(() => import('./pages/drivetest/DriveTestProject'))
-const DriveTestSiteList = lazy(() => import('./pages/drivetest/SiteList'))
-const DriveTest = lazy(() => import('./pages/DriveTest'))
-const HealthCheck = lazy(() => import('./pages/HealthCheck'))
-const MyHealthCheck = lazy(() => import('./pages/MyHealthCheck'))
-const MyDriveTests = lazy(() => import('./pages/MyDriveTests'))
-const MyFixQueue = lazy(() => import('./pages/MyFixQueue'))
-const ExplorerList = lazy(() => import('./pages/explorer/ExplorerList'))
-const SiteRecord = lazy(() => import('./pages/explorer/SiteRecord'))
-const Home = lazy(() => import('./pages/Home'))
-const FilingPage = lazy(() => import('./pages/filing/FilingPage'))
-const FillByLetterPage = lazy(() => import('./pages/filing/FillByLetterPage'))
-const BasketPage = lazy(() => import('./pages/filing/BasketPage'))
-const AcceptanceBaskets = lazy(() => import('./pages/reports/AcceptanceBaskets'))
-const ValidationPage = lazy(() => import('./pages/validation/ValidationPage'))
-const MonthlyPlan = lazy(() => import('./pages/monthlyplan/MonthlyPlan'))
-const AcceptanceDashboard = lazy(() => import('./pages/reports/AcceptanceDashboard'))
-const RolesPerformance = lazy(() => import('./pages/reports/rolesPerformance/RolesPerformance.jsx'))
-const LifecycleGaps = lazy(() => import('./pages/reports/LifecycleGaps.jsx'))
-const MojriImport = lazy(() => import('./pages/mojri/MojriImport'))
-const Submissions = lazy(() => import('./pages/submissions/Submissions'))
-const SubmissionBatch = lazy(() => import('./pages/submissions/BatchPage'))
-const KpiMapping = lazy(() => import('./pages/reports/KpiMapping'))
-const Admin = lazy(() => import('./pages/Admin'))
-const SlaPoliciesPage = lazy(() => import('./pages/admin/SlaPoliciesPage'))
-const ProvinceAssignmentsPage = lazy(() => import('./pages/admin/ProvinceAssignmentsPage'))
-const ContractorsPage = lazy(() => import('./pages/admin/ContractorsPage'))
-const SignInSettingsPage = lazy(() => import('./pages/admin/SignInSettingsPage'))
-const ChangePassword = lazy(() => import('./pages/ChangePassword'))
+const DriveTestProject = lazyPage(() => import('./pages/drivetest/DriveTestProject'))
+const DriveTestSiteList = lazyPage(() => import('./pages/drivetest/SiteList'))
+const DriveTest = lazyPage(() => import('./pages/DriveTest'))
+const HealthCheck = lazyPage(() => import('./pages/HealthCheck'))
+const MyHealthCheck = lazyPage(() => import('./pages/MyHealthCheck'))
+const MyDriveTests = lazyPage(() => import('./pages/MyDriveTests'))
+const MyFixQueue = lazyPage(() => import('./pages/MyFixQueue'))
+const ExplorerList = lazyPage(() => import('./pages/explorer/ExplorerList'))
+const SiteRecord = lazyPage(() => import('./pages/explorer/SiteRecord'))
+const Home = lazyPage(() => import('./pages/Home'))
+const FilingPage = lazyPage(() => import('./pages/filing/FilingPage'))
+const FillByLetterPage = lazyPage(() => import('./pages/filing/FillByLetterPage'))
+const BasketPage = lazyPage(() => import('./pages/filing/BasketPage'))
+const AcceptanceBaskets = lazyPage(() => import('./pages/reports/AcceptanceBaskets'))
+const ValidationPage = lazyPage(() => import('./pages/validation/ValidationPage'))
+const MonthlyPlan = lazyPage(() => import('./pages/monthlyplan/MonthlyPlan'))
+const AcceptanceDashboard = lazyPage(() => import('./pages/reports/AcceptanceDashboard'))
+const RolesPerformance = lazyPage(() => import('./pages/reports/rolesPerformance/RolesPerformance.jsx'))
+const LifecycleGaps = lazyPage(() => import('./pages/reports/LifecycleGaps.jsx'))
+const MojriImport = lazyPage(() => import('./pages/mojri/MojriImport'))
+const Submissions = lazyPage(() => import('./pages/submissions/Submissions'))
+const SubmissionBatch = lazyPage(() => import('./pages/submissions/BatchPage'))
+const KpiMapping = lazyPage(() => import('./pages/reports/KpiMapping'))
+const Admin = lazyPage(() => import('./pages/Admin'))
+const SlaPoliciesPage = lazyPage(() => import('./pages/admin/SlaPoliciesPage'))
+const ProvinceAssignmentsPage = lazyPage(() => import('./pages/admin/ProvinceAssignmentsPage'))
+const ContractorsPage = lazyPage(() => import('./pages/admin/ContractorsPage'))
+const SignInSettingsPage = lazyPage(() => import('./pages/admin/SignInSettingsPage'))
+const ChangePassword = lazyPage(() => import('./pages/ChangePassword'))
 
 // UEP-32: ICT filing and CRA filing are /filing/ict and /filing/cra; a basket
 // team's old Filing is /acceptance/basket. My Work's old addresses and

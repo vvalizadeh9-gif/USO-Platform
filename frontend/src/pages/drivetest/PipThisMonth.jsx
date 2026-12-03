@@ -38,9 +38,9 @@ import { deliveredLink } from './links'
  * Narrowing the delivered half alone would divide one province's delivery by
  * the whole programme's commitment and call it achievement.
  *
- * A contractor account receives its own figures here, and the unnamed
- * programme average as its only benchmark past its own row. That is enforced
- * by the endpoint; this component shows whatever it was given.
+ * A contractor account receives its own figures here and nothing about any
+ * other company (UEP-37): the contractor counts are null. The endpoint enforces
+ * it; this component shows whatever it was given.
  */
 export default function PipThisMonth({ state, onRetry, scoped, provinceName }) {
   return (
@@ -80,7 +80,6 @@ function PipTiles({ data, scoped, provinceName }) {
   const pct = data.achievement_percent
   const committed = pct != null
   const remaining = committed ? Math.max(0, data.pip - data.actual) : null
-  const expected = data.committed_contractors + data.uncommitted_contractors
   const pace = committed ? monthProgress(data.shamsi_year, data.shamsi_month) : null
 
   return (
@@ -142,8 +141,12 @@ function PipTiles({ data, scoped, provinceName }) {
       {/* Nothing committed is a state, not a note: no bar, and why. */}
       {!committed && (
         <p className="dt-pip-uncommitted">
-          {count(data.committed_contractors)} of {count(expected)} contractors have an approved
-          PIP, so nothing is committed and nothing is scored.
+          {data.committed_contractors == null
+            ? 'You have no approved PIP'
+            : `${count(data.committed_contractors)} of ${count(
+                data.committed_contractors + data.uncommitted_contractors,
+              )} contractors have an approved PIP`}
+          , so nothing is committed and nothing is scored.
         </p>
       )}
     </>

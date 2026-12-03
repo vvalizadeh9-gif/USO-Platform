@@ -212,6 +212,7 @@ export function rankRows(rows, measure, national) {
 
 /** "Qazvin 40%, national 51%, 11 points behind". */
 export function rankLabel(name, rate, national) {
+  if (national == null) return `${name} ${fmtRate(rate)}`
   const points = gapPoints(rate, national)
   let gap = 'level with national'
   if (points > 0) gap = `${points} points ahead`

@@ -107,6 +107,8 @@ QUEUE_STEP: dict[str, str] = {
     "cra_pending": "acceptance_basket",
     "ict_case_waiting": "acceptance_basket",
     "cra_case_waiting": "acceptance_basket",
+    "ict_case_filing": "acceptance_basket",
+    "cra_case_filing": "acceptance_basket",
     "case_rejected_contractor": "acceptance_basket",
     "case_team_basket": "acceptance_basket",
     # UEP-21 Submissions (Home's Acceptance card, owner and PM only).

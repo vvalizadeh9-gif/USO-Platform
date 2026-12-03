@@ -1,14 +1,15 @@
 // ICT / CRA validation (UEP-32 §4): the village inbox's grouping, selection
 // and review requests, as plain functions. The server decides every rule.
 
+/** The reason that says nothing by itself, so its note is required. */
+export const REASON_OTHER = 'Other'
+
 /** Return reasons offered in the select; the note adds detail per letter. */
 export const RETURN_REASONS = [
-  'Scan unreadable',
-  'Village not on the letter',
-  'Letter number or date wrong',
-  'Result differs from the letter',
-  'Wrong authority',
-  'Other',
+  'Letter missing',
+  'Attachment missing',
+  'Wrong attachment',
+  REASON_OTHER,
 ]
 
 /** Rows grouped under their letters, in the server's letter order. */

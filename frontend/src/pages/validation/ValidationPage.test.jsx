@@ -147,14 +147,35 @@ describe('confirm, return and undo', () => {
     expect(within(panel).getByText('2 villages go back to the contractor')).toBeInTheDocument()
     const send = within(panel).getByRole('button', { name: 'Return 2' })
     expect(send).toBeDisabled()
-    await user.selectOptions(within(panel).getByRole('combobox', { name: /Return reason/ }), 'Scan unreadable')
+    await user.selectOptions(within(panel).getByRole('combobox', { name: /Return reason/ }), 'Wrong attachment')
     await user.type(within(panel).getByRole('textbox', { name: 'Note' }), 'send a clearer copy')
     await user.click(send)
     await passTheHold()
     expect(api.reviewFilings).toHaveBeenCalledWith({
-      authority: 'ICT', decision: 'return', shared_reason: 'Scan unreadable · send a clearer copy',
+      authority: 'ICT', decision: 'return', shared_reason: 'Wrong attachment · send a clearer copy',
       items: [{ submission_id: 101, version: 2 }, { submission_id: 201, version: 2 }],
     })
+  })
+
+  it('offers four return reasons, and Other needs a note', async () => {
+    const user = await open()
+    await user.click(screen.getByRole('checkbox', { name: 'Select V-101' }))
+    await user.click(screen.getByRole('button', { name: 'Return 1' }))
+    const panel = screen.getByRole('form', { name: 'Return villages' })
+    expect(within(panel).getByText('1 village goes back to the contractor')).toBeInTheDocument()
+    const reason = within(panel).getByRole('combobox', { name: /Return reason/ })
+    expect([...reason.options].map((o) => o.value).filter(Boolean)).toEqual(
+      ['Letter missing', 'Attachment missing', 'Wrong attachment', 'Other'])
+    const send = within(panel).getByRole('button', { name: 'Return 1' })
+    await user.selectOptions(reason, 'Letter missing')
+    expect(send).toBeEnabled()
+    await user.selectOptions(reason, 'Other')
+    expect(send).toBeDisabled()
+    const note = within(panel).getByRole('textbox', { name: /Note/ })
+    await user.type(note, '   ')
+    expect(send).toBeDisabled()
+    await user.type(note, 'stamp is missing')
+    expect(send).toBeEnabled()
   })
 
   it('a 409 says who decided it and reloads', async () => {

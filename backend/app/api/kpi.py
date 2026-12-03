@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from datetime import date
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -24,7 +24,7 @@ from sqlalchemy.orm import Session
 from app.core import audit_actions
 from app.core.access import Feature as F, require_access
 from app.core.database import get_db
-from app.core.deps import COORDINATOR, REGIONAL, get_current_user
+from app.core.deps import CONTRACTOR, COORDINATOR, REGIONAL, get_current_user
 from app.models.reference import User
 from app.schemas import (
     KpiLinkableUser,
@@ -165,10 +165,20 @@ def kpi_lenses(
 # ----- The old single-scope page (deprecated) -----------------------------
 #
 # Served the KPI & Performance page that Roles Performance replaced. Kept for
-# one release so a cached frontend keeps working, then removed.
+# one release so a cached frontend keeps working, then removed. Every payload
+# carries the country benchmark, so a contractor is refused (UEP-37).
+
+def _not_contractor(user: User = Depends(get_current_user)) -> None:
+    if user.role.name == CONTRACTOR:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN, "This page was replaced by Roles performance."
+        )
 
 
-@router.get("/summary", deprecated=True)
+NOT_CONTRACTOR = Depends(_not_contractor)
+
+
+@router.get("/summary", deprecated=True, dependencies=[NOT_CONTRACTOR])
 def kpi_summary(
     lens_key: tuple[str | None, str | None] = Depends(_lens_key),
     db: Session = Depends(get_db),
@@ -197,7 +207,7 @@ def kpi_contractors(
     return kpi.contractors(db, user, key, mode)
 
 
-@router.get("/export.xlsx", deprecated=True, dependencies=[EXPORTER])
+@router.get("/export.xlsx", deprecated=True, dependencies=[EXPORTER, NOT_CONTRACTOR])
 def kpi_export_xlsx(
     lens_key: tuple[str | None, str | None] = Depends(_lens_key),
     mode: str = Query("ict", description="Which mode the contractors sheet uses"),
@@ -221,7 +231,7 @@ def kpi_export_xlsx(
     )
 
 
-@router.get("/export.pdf", deprecated=True, dependencies=[EXPORTER])
+@router.get("/export.pdf", deprecated=True, dependencies=[EXPORTER, NOT_CONTRACTOR])
 def kpi_export_pdf(
     lens_key: tuple[str | None, str | None] = Depends(_lens_key),
     mode: str = Query("ict", description="Which mode the contractors table uses"),

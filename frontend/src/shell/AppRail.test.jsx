@@ -20,3 +20,28 @@ describe('the Drive test rail', () => {
     expect(appCount(app, COUNTS)).toBe(48 + 12 + 38 + 7 + 3 + 9)
   })
 })
+
+// UEP-37: the Filing badge is the contractors' work, so staff see it grey.
+describe('the Acceptance rail', () => {
+  const badge = (role, counts) => {
+    const app = appsFor(userWithAccess({ role: { name: role } })).find((a) => a.id === 'acceptance')
+    render(<MemoryRouter><AppRail app={app} activePage={app.pages[0]} counts={counts}
+      late={counts} /></MemoryRouter>)
+    return (name) => screen.getByRole('link', { name }).querySelector('.uep-rail-count')
+  }
+
+  it.each(['PM', 'Coordinator'])('greys Filing but not Validation for %s', (role) => {
+    const count = badge(role, { ict_pending: 4, cra_pending: 6, ict_to_validate: 2 })
+    expect(count(/ICT filing/)).toHaveTextContent('4')
+    expect(count(/ICT filing/)).toHaveClass('is-muted')
+    expect(count(/ICT filing/)).not.toHaveClass('is-late')
+    expect(count(/CRA filing/)).toHaveClass('is-muted')
+    expect(count(/ICT validation/)).not.toHaveClass('is-muted')
+  })
+
+  it('keeps a contractor’s Filing badge normal', () => {
+    const count = badge('Contractor', { ict_case_filing: 3 })
+    expect(count(/ICT filing/)).toHaveTextContent('3')
+    expect(count(/ICT filing/)).not.toHaveClass('is-muted')
+  })
+})
