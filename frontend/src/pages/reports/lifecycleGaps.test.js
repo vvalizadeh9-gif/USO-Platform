@@ -70,12 +70,10 @@ describe('Mojri', () => {
 describe('the drawer rows', () => {
   const rows = [row('A', 290, 400), row('B', 240, 500), row('C', 0, 600)]
 
-  it('keeps every row, with its share of the gap and its 20-square mark', () => {
+  it('keeps every row, with its share of the gap', () => {
     const out = drawerRows(rows, 530)
     expect(out).toHaveLength(3)
     expect(out[0].share).toBeCloseTo(54.72, 2)
-    expect(out[0].marks).toBe(11)
-    expect(out[2].marks).toBe(0)
   })
 
   it('has no share when the gap is zero', () => {

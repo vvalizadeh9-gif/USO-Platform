@@ -373,11 +373,11 @@ def test_contractor_sees_exactly_one_row_and_it_is_their_own(client, actors):
     assert "Beta Surveys" not in payload
     assert "Gamma Networks" not in payload
     assert body["pip"] == 10, "the PIP total is this contractor's own, not the programme's"
-    assert body["committed_contractors"] == 1
-    assert body["uncommitted_contractors"] == 0
+    assert body["committed_contractors"] is None, "how many companies have a PIP is not theirs"
+    assert body["uncommitted_contractors"] is None
 
 
-def test_contractor_gets_the_programme_average_without_a_name_on_it(client, actors):
+def test_contractor_gets_nothing_about_the_programme(client, actors):
     year, month = _shift(-6)
     _approve(client, actors, "alfa", year, month, 10)
     _approve(client, actors, "beta", year, month, 10)
@@ -387,11 +387,9 @@ def test_contractor_gets_the_programme_average_without_a_name_on_it(client, acto
 
     alfa = _ask(client, actors["alfa"], year, month)
     assert alfa["achievement_percent"] == 10.0, "1 of 10"
-    assert alfa["programme_achievement_percent"] == 15.0, "3 of 20, across everyone"
+    assert alfa["programme_achievement_percent"] is None
     assert len(alfa["rows"]) == 1
 
-    # Staff have the rows themselves; the anonymous line would be a fourth way
-    # of saying what the page already shows them.
     pm = _ask(client, actors["pm"], year, month)
     assert pm["programme_achievement_percent"] is None
 
@@ -541,6 +539,18 @@ def test_an_approved_commitment_of_zero_is_a_commitment(client, actors):
 
     body = _ask(client, actors["alfa"], year, month)
     assert body["pip"] == 0
-    assert body["committed_contractors"] == 1
-    assert body["uncommitted_contractors"] == 0
+    pm = _ask(client, actors["pm"], year, month)
+    assert pm["committed_contractors"] == 1, "a zero that was approved counts as committed"
     assert body["achievement_percent"] is None, "still nothing to divide by"
+
+
+@pytest.fixture(autouse=True, scope="module")
+def _any_filing_period():
+    """These tests file plans for fixed past and future months as set-up.
+    UEP-24 F6 limits real filing to this month and the next; that rule has
+    its own tests (test_lab_fixes.py), so here every period is open."""
+    from app.services import monthly_plan as _plans
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(_plans, "is_filing_period", lambda year, month: True)
+        yield

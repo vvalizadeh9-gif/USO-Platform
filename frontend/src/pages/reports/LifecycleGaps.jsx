@@ -15,7 +15,6 @@ import {
   CARDS,
   GAPS,
   LENSES,
-  checksum,
   dataNotes,
   drawerRows,
   fmt,
@@ -23,12 +22,12 @@ import {
   holdersParts,
   lensNoun,
   mojriStamp,
-  onePct,
   shareSentence,
   waffleFilled,
   wholePct,
 } from './lifecycleGaps'
 import { formatNumber } from '../../lib/numbers'
+import { FEATURE, can } from '../../lib/access'
 
 /**
  * Performance → Lifecycle Gaps.
@@ -150,7 +149,7 @@ export default function LifecycleGaps() {
             data={data}
             lens={lens}
             isPm={isPm}
-            canImport={user?.role?.name === 'PM'}
+            canImport={can(user, FEATURE.MOJRI_UPLOAD, 'edit')}
             showMojri={canSeeMojri(user)}
             selected={selected}
             onSelect={setSelected}
@@ -309,7 +308,6 @@ function HoldersDrawer({ gapKey, data, lens, isPm, onLens, onClose }) {
   const meta = GAPS[gapKey]
   const gap = data.gaps[gapKey]
   const ready = hasData(gapKey, data)
-  const card = CARDS.find((item) => item.key === meta.card)
   // Until the new lens arrives, the rows on screen are the old lens's.
   const loading = data.lens !== lens
   const shownLens = data.lens
@@ -318,24 +316,21 @@ function HoldersDrawer({ gapKey, data, lens, isPm, onLens, onClose }) {
     note: ATTRIBUTION_NOTES[row.attribution],
     sub: row.managers?.length ? `RM ${row.managers.join(', ')}` : null,
   }))
-  const check = checksum(rows, gap.count)
   const holders = holdersParts(rows, shownLens, gap.count)
 
   return (
     <GapDrawer
       open
       onClose={onClose}
-      eyebrow={card.title}
       authority={meta.authority}
       title={meta.title}
       hero={{
-        empty: !ready,
-        filled: waffleFilled(gap.count, gap.base),
         figure: ready ? <GapFigure gap={gapKey} value={gap.count} /> : '—',
-        line: ready
-          ? `${onePct(gap.count, gap.base)} of ${fmt(gap.base)} ${meta.baseName}`
-          : 'No Mojri import yet',
-        note: meta.mojri && ready ? mojriStamp(data.last_mojri_import) : null,
+        note: !ready
+          ? 'No Mojri import yet'
+          : meta.mojri
+            ? mojriStamp(data.last_mojri_import)
+            : null,
       }}
       lens={isPm ? lens : shownLens}
       lensOptions={isPm ? LENSES : null}
@@ -349,8 +344,6 @@ function HoldersDrawer({ gapKey, data, lens, isPm, onLens, onClose }) {
           <strong>{formatNumber(holders.total)}</strong> {holders.villages} · most pending first
         </>
       }
-      shareNote={`Share of gap = their pending ÷ ${fmt(gap.count)}`}
-      check={check}
       empty={
         ready
           ? null

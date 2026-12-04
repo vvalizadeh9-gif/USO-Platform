@@ -72,10 +72,12 @@ def summary(rows: Iterable[CaseRow]) -> dict[str, int]:
 
 
 # --------------------------------------------------------------------------
-# Home's queues (§5.7): each a predicate over the same open cases
+# Home's queues (§5.7): each a predicate over the same open cases.
+# UEP-37: a filed village waits in ``{ict,cra}_to_validate``, so the filing
+# side leaves it out: Filing + Validation = the authority's open cases.
 # --------------------------------------------------------------------------
 def _waiting(authority: str) -> Callable[[CaseRow], bool]:
-    return lambda r: r.authority == authority and r.state == STATE_WAITING
+    return lambda r: r.authority == authority and r.state == STATE_WAITING and not r.in_validation
 
 
 def _contractor_rejection(r: CaseRow) -> bool:
@@ -83,7 +85,7 @@ def _contractor_rejection(r: CaseRow) -> bool:
 
 
 def _pending(authority: str) -> Callable[[CaseRow], bool]:
-    return lambda r: r.authority == authority
+    return lambda r: r.authority == authority and not r.in_validation
 
 
 #: Home queue key -> which open cases it holds.
@@ -92,6 +94,10 @@ HOME_QUEUES: dict[str, Callable[[CaseRow], bool]] = {
     "cra_pending": _pending("CRA"),
     "ict_case_waiting": _waiting("ICT"),
     "cra_case_waiting": _waiting("CRA"),
+    # A contractor's ICT/CRA filing rail badge: both of their baskets (waiting
+    # and Rejected · Contractor), not yet filed.
+    "ict_case_filing": _pending("ICT"),
+    "cra_case_filing": _pending("CRA"),
     "case_rejected_contractor": _contractor_rejection,
     # A team role reads only its own basket, so every open case is in it.
     "case_team_basket": lambda r: True,

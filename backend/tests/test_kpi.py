@@ -500,20 +500,20 @@ def test_regional_manager_cannot_see_contractor_comparison(client, actors):
 
 
 def test_contractor_sees_only_their_own_dt_sc_rows(client, actors):
-    payload = _summary(client, actors["contractor"])
-    assert payload["lens"] == "contractor"
-    assert payload["key"] == CONTRACTOR_A
+    # The deprecated page carries the country benchmark: refused (UEP-37).
+    for path in ("summary", "export.xlsx", "export.pdf"):
+        response = client.get(f"/api/v1/kpi/{path}", headers=actors["contractor"])
+        assert response.status_code == 403, path
 
+    area = client.get("/api/v1/kpi/area", headers=actors["contractor"]).json()
+    assert area["scope"]["lens"] == "contractor"
+    assert area["scope"]["key"] == CONTRACTOR_A
     # DT-Alpha holds Tehran, Ardabil and the province-less site: 12 + 10 + 2.
-    assert payload["villages"]["total"] == 24
-    provinces = {row["province"] for row in payload["provinces"]}
-    assert "Mazandaran" not in provinces, "that is DT-Beta's province"
-
-    # The benchmark is still the whole country, as the brief requires.
-    assert payload["country"]["villages"] == 38
+    assert area["totals"]["villages"] == 24
+    assert all(rate is None for rate in area["national"].values())
 
     assert client.get(
-        "/api/v1/kpi/summary",
+        "/api/v1/kpi/area",
         headers=actors["contractor"],
         params={"lens": "contractor", "key": CONTRACTOR_B},
     ).status_code == 403

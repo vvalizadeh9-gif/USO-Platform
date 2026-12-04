@@ -56,12 +56,12 @@ const withSign = (v) => (v > 0 ? `+${count(v)}` : v < 0 ? `−${count(-v)}` : '0
 const withMinus = (v) => (v < 0 ? `−${count(-v)}` : count(v))
 
 /** The chart's key: the two series and the gap between them. */
-function FlowLegend() {
+function FlowLegend({ names }) {
   return (
     <ul className="dt-flow-legend" aria-label="Chart key">
       <li className="dt-flow-legend-item">
         <i className="dt-flow-legend-line" style={{ background: SERIES_COLOR.onAir }} />
-        On air
+        {names.onAir}
       </li>
       <li className="dt-flow-legend-item">
         <i className="dt-flow-legend-line" style={{ background: SERIES_COLOR.dtDone }} />
@@ -69,7 +69,7 @@ function FlowLegend() {
       </li>
       <li className="dt-flow-legend-item">
         <i className="dt-flow-legend-swatch" />
-        Gap
+        {names.gap}
       </li>
     </ul>
   )
@@ -82,15 +82,20 @@ export function FlowKey({ view, index }) {
   const j = index ?? view.months.length - 1
   return (
     <div className="dt-flow-keyrow">
-      <FlowLegend />
-      <Readout month={view.months[j]} point={view.points[j + 1]} change={view.changes[j]} />
+      <FlowLegend names={view.names} />
+      <Readout
+        month={view.months[j]}
+        point={view.points[j + 1]}
+        change={view.changes[j]}
+        names={view.names}
+      />
     </div>
   )
 }
 
 /** One month's figures: its running totals and what it changed. A polite
  * live region, so a screen reader hears the month the arrow keys move to. */
-function Readout({ month, point, change }) {
+function Readout({ month, point, change, names }) {
   const gapTone = toneOf(change.gap)
   return (
     <div className="dt-flow-readout" data-testid="dt-flow-readout" role="status" aria-live="polite">
@@ -102,7 +107,7 @@ function Readout({ month, point, change }) {
       </span>
       <ReadoutFigure
         row="onair"
-        label="On air"
+        label={names.onAir}
         dot={SERIES_COLOR.onAir}
         value={point.onAir}
         change={change.onAir}
@@ -114,7 +119,7 @@ function Readout({ month, point, change }) {
         value={point.dtDone}
         change={change.dtDone}
       />
-      <ReadoutFigure row="gap" label="Gap" value={point.gap} change={change.gap} tone={gapTone}>
+      <ReadoutFigure row="gap" label={names.gap} value={point.gap} change={change.gap} tone={gapTone}>
         <span className="dt-sr-only"> ({GAP_WORD[gapTone]})</span>
       </ReadoutFigure>
     </div>
@@ -212,7 +217,7 @@ export default function FlowChart({ data }) {
             className="dt-flow-frame"
             tabIndex={0}
             role="group"
-            aria-label="On air vs DT done chart. Use the left and right arrow keys to read each month."
+            aria-label={`${view.names.onAir} vs DT done chart. Use the left and right arrow keys to read each month.`}
             onKeyDown={onKeyDown}
             onFocus={(e) => e.target === e.currentTarget && setActive(n - 1)}
             onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setActive(null)}
@@ -224,8 +229,8 @@ export default function FlowChart({ data }) {
               className="dt-flowchart"
               role="img"
               aria-label={
-                'On air vs drive tests done, running totals, every month since Farvardin 1404. ' +
-                `On air ${last.onAir}, DT done ${last.dtDone}, gap ${last.gap}.` +
+                `${view.names.onAir} vs drive tests done, running totals, every month since Farvardin 1404. ` +
+                `${view.names.onAir} ${last.onAir}, DT done ${last.dtDone}, ${view.names.gap.toLowerCase()} ${last.gap}.` +
                 (last.isOpen ? ' The latest month is still in progress.' : '')
               }
             >

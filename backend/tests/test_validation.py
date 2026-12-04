@@ -14,6 +14,7 @@ What is protected:
 
 Run with:  cd backend && pytest tests/test_validation.py -q
 """
+from datetime import date as _date
 import io
 import os
 import sys
@@ -123,6 +124,8 @@ def _seed(tag, *, techs="2G,4G", villages=1, contractor_id=None, province_id=Non
     work_item = WorkItem(
         site_id=site.id, site_type="Target", requested_technology=techs,
         dt_status="Done", dt_sc_contractor_id=contractor_id, current_stage="DT Done",
+        # A DT date before every letter these tests file (UEP-24 F4).
+        dt_date_gregorian=_date(2025, 1, 1),
         last_stage=ONAIR,
     )
     db.add(work_item)
@@ -481,3 +484,95 @@ def test_view_download_and_zip_are_audited(client, scene):
 
     assert len(_audits("EVIDENCE_VIEWED")) == viewed + 1
     assert len(_audits("EVIDENCE_DOWNLOADED")) == downloaded + 2
+
+
+# ---------------------------------------------------------------------------
+# UEP-32: one village inbox, grouped by letter; the Excel attachment's sheet
+# ---------------------------------------------------------------------------
+def _xlsx(rows) -> bytes:
+    import io
+
+    from openpyxl import Workbook
+
+    book = Workbook()
+    for r in rows:
+        book.active.append(list(r))
+    out = io.BytesIO()
+    book.save(out)
+    return out.getvalue()
+
+
+def _villages(client, headers, authority, **params):
+    r = client.get(f"{API}/my-work/validation/villages", headers=headers,
+                   params={"authority": authority, **params})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def test_uep32_village_inbox_groups_by_letter_with_techs_and_evidence(client, scene):
+    pm = _user(client, "PM", "val_pm32")
+    out = _villages(client, pm, "ICT")
+    (letter,) = [x for x in out["letters"] if x["number"] == "1405/3290"]
+    assert letter["villages"] == 4 and letter["contractor"]
+    assert {e["kind"] for e in letter["evidence"]} == {"scan"}
+    rows = {r["village_id"]: r for r in out["rows"] if r["letter_id"] == "1405/3290"}
+    assert set(rows) == set(scene["a"] + scene["b"])
+    rejected = rows[scene["a"][2]]
+    assert rejected["techs"] == [{"tech": "2G", "requested": True, "claimed_status": "approved"},
+                                 {"tech": "4G", "requested": True, "claimed_status": "rejected"}]
+    assert rows[scene["b"][0]]["techs"][1]["claimed_status"] is None     # not filed
+    assert out["counts"]["villages"] == len(out["rows"])
+    assert out["counts"]["letters"] == len(out["letters"])
+    # Filters: one letter, and a search by village name.
+    assert {r["letter_id"] for r in _villages(client, pm, "ICT", letter_id="1405/3290")["rows"]} == {"1405/3290"}
+    assert [r["village_code"] for r in _villages(client, pm, "ICT", q="روستا A 3")["rows"]] == ["A-V3"]
+
+
+def test_uep32_village_inbox_keeps_scope_and_contractors_out(client, scene):
+    _co, other_prov, _s, _ids = _seed("ELSE32")
+    elsewhere = _user(client, "Coordinator", "val_coord32", province_ids=[other_prov])
+    out = _villages(client, elsewhere, "ICT")
+    assert out["rows"] == [] and out["area"] == ["VProv-ELSE32"]
+    r = client.get(f"{API}/my-work/validation/villages", headers=scene["contractor"], params={"authority": "ICT"})
+    assert r.status_code == 403
+
+
+def test_uep32_one_letter_confirmed_in_two_batches_then_gone(client):
+    co, prov, _s, ids = _seed("BAT", villages=3)
+    contractor = _user(client, "Contractor", "val_co_bat", contractor_id=co)
+    _letter(client, contractor, "ICT", [{"village_id": i, "claims": _approve("2G", "4G")} for i in ids], number="BAT-1")
+    pm = _user(client, "PM", "val_pm_bat")
+    rows = [r for r in _villages(client, pm, "ICT", letter_id="BAT-1")["rows"]]
+    item = lambda r: {"submission_id": r["submission_id"], "version": r["version"]}  # noqa: E731
+    r = client.post(f"{API}/letters/review", headers=pm, json={
+        "authority": "ICT", "decision": "confirm", "items": [item(rows[0])]})
+    assert r.status_code == 200, r.text
+    left = _villages(client, pm, "ICT", letter_id="BAT-1")
+    assert len(left["rows"]) == 2 and left["letters"][0]["villages"] == 2
+    r = client.post(f"{API}/letters/review", headers=pm, json={
+        "authority": "ICT", "decision": "confirm", "items": [item(x) for x in rows[1:]]})
+    assert r.status_code == 200, r.text
+    after = _villages(client, pm, "ICT")
+    assert "BAT-1" not in {x["number"] for x in after["letters"]}
+    assert "BAT-1" not in {x["id"] for x in after["letter_options"]}
+
+
+def test_uep32_excel_attachment_sheet_rows_415_and_access(client):
+    co, prov, _s, ids = _seed("XLS", villages=1)
+    contractor = _user(client, "Contractor", "val_co_xls", contractor_id=co)
+    book = _xlsx([("Code", "Result")] + [(f"XLS-V{n}", "OK") for n in range(1, 1206)])
+    _letter(client, contractor, "ICT", [{"village_id": ids[0], "claims": _approve("2G", "4G")}], number="XLS-1",
+            scans=[_scan(client, contractor), _scan(client, contractor, "villages.xlsx", book)])
+    pm = _user(client, "PM", "val_pm_xls")
+    (letter,) = _villages(client, pm, "ICT", letter_id="XLS-1")["letters"]
+    kinds = {e["kind"]: e["id"] for e in letter["evidence"]}
+    assert set(kinds) == {"scan", "attachment"}
+    r = client.get(f"{API}/my-work/evidence/{kinds['attachment']}/sheet", headers=pm)
+    assert r.status_code == 200, r.text
+    sheet = r.json()
+    assert sheet["columns"] == ["A", "B"] and sheet["rows"][1] == ["XLS-V1", "OK"]
+    assert len(sheet["rows"]) == 1000 and sheet["truncated"] is True
+    assert client.get(f"{API}/my-work/evidence/{kinds['scan']}/sheet", headers=pm).status_code == 415
+    _co, other_prov, _s, _ids = _seed("ELSEXLS")
+    stranger = _user(client, "Coordinator", "val_coord_xls", province_ids=[other_prov])
+    assert client.get(f"{API}/my-work/evidence/{kinds['attachment']}/sheet", headers=stranger).status_code == 404

@@ -51,6 +51,8 @@ vi.mock('./pages/explorer/ExplorerList', () => located('explorer'))
 vi.mock('./pages/explorer/SiteRecord', () => located('site-record'))
 vi.mock('./pages/Home', () => page('home'))
 vi.mock('./pages/filing/FilingPage', () => located('filing'))
+vi.mock('./pages/filing/FillByLetterPage', () => located('fill-by-letter'))
+vi.mock('./pages/filing/BasketPage', () => located('my-basket'))
 vi.mock('./pages/reports/AcceptanceBaskets', () => page('baskets'))
 vi.mock('./pages/validation/ValidationPage', () => located('validation'))
 vi.mock('./pages/monthlyplan/MonthlyPlan', () => page('monthly-plan'))
@@ -63,10 +65,11 @@ vi.mock('./pages/drivetest/SiteList', () => page('dt-sites'))
 // The standard no-access screen, which every refused route now shows.
 vi.mock('./components/NoAccess', () => page('no-access'))
 vi.mock('./pages/ChangePassword', () => page('change-password'))
+vi.mock('./pages/admin/SignInSettingsPage', () => page('signin-settings'))
 
 const mockAuth = vi.hoisted(() => ({ current: null }))
 vi.mock('./context/AuthContext', () => ({
-  useAuth: () => mockAuth.current,
+  useAuth: () => globalThis.withSeededAccess(mockAuth.current),
 }))
 
 const App = (await import('./App')).default
@@ -139,9 +142,9 @@ describe('where "/" lands', () => {
     expect(await landOn('/')).toBe('home')
   })
 
-  it('sends a Viewer to the Drive Test dashboard', async () => {
+  it('sends a Viewer to Roles Performance', async () => {
     signedInAs('Viewer')
-    expect(await landOn('/')).toBe('dt-dashboard')
+    expect(await landOn('/')).toBe('kpi')
   })
 })
 
@@ -153,7 +156,7 @@ describe('the Home route', () => {
   })
 
   it.each([
-    ['Viewer', 'dt-dashboard'],
+    ['Viewer', 'kpi'],
     ['Admin', 'admin'],
   ])('sends %s to their own landing instead of a Home they do not have', async (role, home) => {
     signedInAs(role)
@@ -274,10 +277,23 @@ describe('role access matrix routes', () => {
     expect(await landOn(path)).toBe('no-access')
   })
 
-  // UEP-22: the team basket roles work Filing; Huawei cleanup has no basket.
-  it.each(FIVE)('gives %s Filing only when it holds an acceptance basket', async (role) => {
+  // UEP-32: the team basket roles work My basket, not ICT / CRA filing;
+  // Huawei cleanup has no basket.
+  it.each(FIVE)('gives %s My basket only when it holds an acceptance basket', async (role) => {
     signedInAs(role)
-    expect(await landOn('/filing')).toBe(role === 'HuaweiCleanup' ? 'no-access' : 'filing')
+    expect(await landOn('/filing')).toBe(role === 'HuaweiCleanup' ? 'no-access' : 'my-basket')
+    cleanup()
+    expect(await landOn('/filing/ict')).toBe('no-access')
+  })
+
+  it.each(['PM', 'Coordinator', 'Contractor'])('opens ICT filing, CRA filing and Fill by letter for %s', async (role) => {
+    signedInAs(role)
+    for (const [path, expected] of [['/filing/ict', 'filing'], ['/filing/cra', 'filing'], ['/filing/cra/letter', 'fill-by-letter']]) {
+      cleanup()
+      expect(await landOn(path)).toBe(expected)
+    }
+    cleanup()
+    expect(await landOn('/acceptance/basket')).toBe('no-access')
   })
 
   it.each(['PM', 'Coordinator', 'Viewer'])('opens Acceptance baskets for %s', async (role) => {
@@ -338,10 +354,13 @@ describe('acceptance validation routes', () => {
 
   it.each([
     ['/my-work?tab=filled', '/validation/ict'],
-    // UEP-22: My Work's addresses land on Filing, keeping the authority.
-    ['/my-work?tab=all', '/filing'],
-    ['/my-work?authority=CRA&tab=not_filed', '/filing?authority=CRA'],
-    ['/acceptance', '/filing'],
+    // UEP-32: old addresses land on ICT or CRA filing, keeping the authority.
+    ['/my-work?tab=all', '/filing/ict'],
+    ['/my-work?authority=CRA&tab=not_filed', '/filing/cra'],
+    ['/acceptance', '/filing/ict'],
+    ['/filing', '/filing/ict'],
+    ['/filing?authority=CRA', '/filing/cra'],
+    ['/filing?authority=ICT&village=7', '/filing/ict?village=7'],
     ['/validation', '/validation/ict'],
     ['/validation/xyz', '/validation/ict'],
     ['/validation/cra', '/validation/cra'],
@@ -444,5 +463,27 @@ describe('Explorer', () => {
 
   it('still opens the Drive Test dashboard at its own address', async () => {
     expect(await landOn('/reports/drive-test')).toBe('dt-dashboard')
+  })
+})
+
+describe('the sign-in page (UEP-26)', () => {
+  it.each(['/forgot-password', '/request-access'])('%s opens the help panel on the sign-in page', async (path) => {
+    expect(await landOn(path)).toBe('login')
+    expect(screen.getByTestId('page')).toHaveAttribute('data-search', '?help=1')
+  })
+
+  it.each(['/privacy', '/terms', '/help'])('%s goes to sign in', async (path) => {
+    expect(await landOn(path)).toBe('login')
+    expect(screen.getByTestId('page')).toHaveAttribute('data-search', '')
+  })
+
+  it('opens Admin › Sign-in page for an Admin', async () => {
+    signedInAs('Admin')
+    expect(await landOn('/admin/sign-in-page')).toBe('signin-settings')
+  })
+
+  it.each(['PM', 'Viewer', 'Coordinator', 'Contractor'])('shows %s the no-access screen there', async (role) => {
+    signedInAs(role)
+    expect(await landOn('/admin/sign-in-page')).toBe('no-access')
   })
 })

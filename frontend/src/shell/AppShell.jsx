@@ -58,7 +58,7 @@ function readLastApp() {
 export default function AppShell() {
   const { user, logout, mustChangePassword } = useAuth()
   const location = useLocation()
-  const { counts } = useHomeData()
+  const { counts, late } = useHomeData()
   const [pageMode, setPageMode] = useState(PAGE_MODE.scroll)
   const [pageCrumb, setPageCrumb] = useState(null)
   const pageModeValue = useMemo(() => ({ setMode: setPageMode }), [])
@@ -67,8 +67,8 @@ export default function AppShell() {
   // While an administrator-issued password is outstanding every app answers
   // 403, so none is offered.
   const apps = useMemo(
-    () => (mustChangePassword ? [] : appsFor(user?.role?.name)),
-    [mustChangePassword, user?.role?.name],
+    () => (mustChangePassword ? [] : appsFor(user)),
+    [mustChangePassword, user],
   )
   const isHome = location.pathname === '/home'
   // A page shared by two apps (a dashboard in its own app and in Insights)
@@ -96,7 +96,7 @@ export default function AppShell() {
         onSignOut={logout}
       />
       <div className="uep-shell-body">
-        {!isHome && <AppRail app={app} activePage={page} counts={counts} />}
+        {!isHome && <AppRail app={app} activePage={page} counts={counts} late={late} />}
         <main className={`main main-${pageMode} uep-shell-main ${isHome ? 'is-home' : ''}`.trim()}>
           <PageCrumbContext.Provider value={setPageCrumb}>
           <PageModeContext.Provider value={pageModeValue}>

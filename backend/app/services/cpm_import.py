@@ -47,6 +47,9 @@ from app.services import acceptance_tokens as tokens
 from app.services import evidence_store
 from app.services import cpm_columns as C
 from app.services.audit import record_audit
+from app.services.explorer_village_history import removed_code
+from app.services import lifecycle_stage  # noqa: F401 -- keeps the UEP-28 stage current
+from app.services.workflow import STAGE_DT_DONE, STAGE_NEW
 from app.services.performance import onair_history
 from app.services.submissions import sightings
 
@@ -65,6 +68,7 @@ class CpmImportService:
         self._province_cache: dict[str, Province] = {}
         self._region_cache: dict[str, Region] = {}
         self._contractor_cache: dict[str, Contractor] = {}
+        self._new_dt_shown = False  # set when the caches load (UEP-31)
 
         # ---- domain caches (loaded once, updated as we create) ----
         # site_code -> Site
@@ -212,6 +216,11 @@ class CpmImportService:
             self._region_cache[reg.name] = reg
         for con in self._db.query(Contractor).all():
             self._contractor_cache[" ".join(con.name.split()).lower()] = con
+        # UEP-31: a new drive-test name arrives hidden, unless no drive-test
+        # contractor is shown yet (the first import on an empty system).
+        self._new_dt_shown = not any(
+            c.type == "drive_test" and c.show_in_drive_test for c in self._contractor_cache.values()
+        )
 
     def _load_domain_caches(self) -> None:
         """Bulk-load existing sites, work items and villages for re-imports."""
@@ -425,7 +434,7 @@ class CpmImportService:
         }
 
     def _accumulate_village_change(
-        self, wi_key: tuple[str, str], *, added: dict | None, removed: str | None
+        self, wi_key: tuple[str, str], *, added: dict | None, removed: dict | None
     ) -> None:
         bucket = self._village_changes.setdefault(
             wi_key, {"added": [], "removed": []}
@@ -444,10 +453,13 @@ class CpmImportService:
             if wi_key not in self._seen_village_codes:
                 continue  # work item not touched this import — leave alone
             seen = self._seen_village_codes[wi_key]
-            for code, _village in existing.items():
+            for code, village in existing.items():
                 if code not in seen:
+                    # Code and name (UEP-28): applying the removal deletes the
+                    # village, and Explorer's village history still names it.
                     self._accumulate_village_change(
-                        wi_key, added=None, removed=code
+                        wi_key, added=None,
+                        removed={"village_code": code, "village_name": village.village_name},
                     )
 
     def _finalize_change_requests(self, batch: CpmImportBatch) -> None:
@@ -500,7 +512,9 @@ class CpmImportService:
                     "villages added: " + ", ".join(v["village_code"] or "?" for v in added)
                 )
             if removed:
-                parts.append("villages removed: " + ", ".join(c or "?" for c in removed))
+                parts.append(
+                    "villages removed: " + ", ".join(removed_code(c) or "?" for c in removed)
+                )
             detail = "Village quantity change — " + "; ".join(parts)
             batch.change_requests.append(
                 CpmChangeRequest(
@@ -558,8 +572,18 @@ class CpmImportService:
                 setattr(wi, attr, incoming.get(attr))
 
     def _apply_dt_seed(self, wi: WorkItem, raw: list) -> None:
-        """Populate app-owned Drive Test fields from CPM cols AV..AZ (once)."""
+        """Populate app-owned Drive Test fields from CPM cols AV..AZ (once).
+
+        CPM never overrides UEP data (UEP-24 F7): a status the app already
+        wrote -- Ongoing from an in-app assignment, Done from an approval --
+        is kept whatever an older CPM file says.
+        """
+        if C.normalize_dt_status(wi.dt_status) in (C.DT_STATUS_ONGOING, C.DT_STATUS_DONE):
+            return
         wi.dt_status = C.normalize_dt_status(self._get(raw, C.COL_HISTORY["dt_status"]))
+        if wi.dt_status == C.DT_STATUS_DONE and (wi.current_stage or STAGE_NEW) == STAGE_NEW:
+            # UEP-24 F8: a site CPM reports drive-tested is not "New".
+            wi.current_stage = STAGE_DT_DONE
         wi.dt_problem_category = C.clean(
             self._get(raw, C.COL_HISTORY["dt_problem_category"])
         )
@@ -728,7 +752,10 @@ class CpmImportService:
         normalized_key = " ".join(name.split()).lower()
         con = self._contractor_cache.get(normalized_key)
         if con is None:
-            con = Contractor(name=" ".join(name.split()), type=kind, active=True)
+            con = Contractor(
+                name=" ".join(name.split()), type=kind, active=True, source="cpm",
+                show_in_drive_test=kind != "drive_test" or self._new_dt_shown,
+            )
             self._db.add(con)
             self._contractor_cache[normalized_key] = con
         return con

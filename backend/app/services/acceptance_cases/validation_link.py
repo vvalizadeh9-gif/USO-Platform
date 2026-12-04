@@ -57,12 +57,12 @@ def _category(db: Session, category_id: int | None) -> AcceptanceRejectionCatego
 
 
 def _contractor_name(db: Session, village_id: int) -> str | None:
-    from .scope import site_contractor
+    from .scope import case_contractor
 
     return db.execute(
         select(Contractor.name)
         .select_from(Village).join(WorkItem, Village.work_item_id == WorkItem.id)
-        .join(Contractor, Contractor.id == site_contractor())
+        .join(Contractor, Contractor.id == case_contractor())
         .where(Village.id == village_id)
     ).scalar_one_or_none()
 
@@ -86,11 +86,16 @@ def on_filed(db: Session, user: User, authority: str, filed, *, decided: bool,
         request_id = ctx.request_id if ctx else None
         if decided:
             category = _category(db, ctx.category_id if ctx else None)
-            transitions.apply_verdict(
+            moved = transitions.apply_verdict(
                 db, case, user, _side(village, authority), category=category, letter=letter,
                 text=text, basket_owner=basket_owner(db, village.id, category),
                 request_id=request_id, meta={"submission_id": submission.id},
             )
+            if not moved and text:
+                # UEP-35: a partial letter leaves the village waiting; its
+                # comment and letter still go in the history.
+                transitions.comment(db, case, user, text, request_id=request_id,
+                                    meta={"submission_id": submission.id}, letter=letter)
             continue
         filing = {"submission_id": submission.id,
                   "choice": ctx.choice if ctx else _choice_of(submission),

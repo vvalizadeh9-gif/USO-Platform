@@ -65,6 +65,30 @@ EVIDENCE_DOWNLOADED = "EVIDENCE_DOWNLOADED"
 UNDONE = "UNDONE"
 DATA_WIPED = "DATA_WIPED"
 
+# UEP-25: feature access (Admin > Access) and System health. Spelled as the
+# brief names them, so History filters on the 'access.' prefix.
+ACCESS_ROLE_GRANT_CHANGED = "access.role_grant_changed"
+ACCESS_USER_OVERRIDE_CHANGED = "access.user_override_changed"
+ACCESS_ROLE_CREATED = "access.role_created"
+ACCESS_ROLE_DELETED = "access.role_deleted"
+ACCESS_OVERRIDE_EXPIRED = "access.user_override_expired"
+BACKUP_CONFIRMED = "BACKUP_CONFIRMED"
+
+# UEP-28: a spreadsheet downloaded (Explorer's village history).
+EXPORTED = "EXPORTED"
+
+# UEP-26: Admin > Sign-in page saved (support contact, planned-update notice).
+SIGNIN_SETTINGS_CHANGED = "signin_settings.changed"
+
+# UEP-29: Admin > Data import. One entry per record a batch created or
+# changed (applied), and one per batch for the preview and the undo.
+DATA_IMPORT_PREVIEWED = "data_import.previewed"
+DATA_IMPORT_APPLIED = "data_import.applied"
+DATA_IMPORT_UNDONE = "data_import.undone"
+
+# UEP-27: a list behind a Home number downloaded as Excel.
+HOME_EXPORT = "home.export"
+
 # ---------------------------------------------------------------------------
 # Result / status of the recorded attempt
 # ---------------------------------------------------------------------------
@@ -99,3 +123,8 @@ def status_change_action(new_status: str, previous_status: str | None = None) ->
             return USER_REACTIVATED
         return USER_ACTIVATED
     return USER_UPDATED
+
+# UEP-31: Admin > Contractors. A contractor added by hand, or shown in /
+# hidden from Drive test.
+CONTRACTOR_CREATED = "contractor.created"
+CONTRACTOR_VISIBILITY_CHANGED = "contractor.visibility_changed"

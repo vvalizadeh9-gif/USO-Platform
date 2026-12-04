@@ -15,7 +15,8 @@ CRA regions, and a contractor sees their own sites.
 
 The list on the left is the area's pipeline, in villages:
 
-1. **Total villages** (for reference; it is not a choice);
+1. **Total villages** (for reference; it is not a choice). A contractor sees
+   this as **Assigned** and has no On air row;
 2. **On air**, **DT done** and **Fully approved**, as a share of all villages;
 3. **ICT approved** and **CRA approved**, as a share of **DT-done** villages:
    a village is not eligible for approval until its drive test is done.
@@ -51,8 +52,12 @@ the gap, furthest behind first.
 A row counts only **your** villages in that province, region or person's
 patch.
 
-**Not compared.** A row with fewer than **10 DT-done villages** is listed last,
-in grey, with no bar and no gap. Three approvals out of three is not a 100%
-result. It is three villages.
+Every row also shows **done** and **pending** villages for the measure you
+picked: pending DT is villages minus DT done; pending ICT, CRA or Fully approved
+is DT done minus approved.
+
+**Small sample.** A row with fewer than **10 DT-done villages** is listed last,
+with its counts and bar, a grey "Small sample" tag and no gap to national. Three
+approvals out of three is not a 100% result. It is three villages.
 
 Click a row to open it in Lifecycle Gaps.

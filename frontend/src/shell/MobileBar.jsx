@@ -15,7 +15,7 @@ function openSearch() {
 export default function MobileBar({ apps, hasHome }) {
   const driveTest = apps.find((a) => a.id === 'drive-test')
   const acceptance = apps.find((a) => a.id === 'acceptance')
-  const filing = acceptance?.pages.find((p) => p.id === 'filing')
+  const filing = acceptance?.pages.find((p) => p.id === 'ict-filing' || p.id === 'my-basket')
   const items = [
     hasHome && { key: 'home', label: 'Home', icon: 'home', to: '/home' },
     driveTest && { key: 'dt', label: 'Drive test', icon: 'cell-tower', to: appRoute(driveTest), state: appState(driveTest) },

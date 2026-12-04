@@ -3,6 +3,14 @@
 You are responsible for getting ICT and CRA approval for your villages.
 Filing (**Acceptance › Filing**) shows what is in your basket.
 
+## When your villages appear
+
+Send the drive test from **Drive test › Drive tests**: pick the site and give
+the **drive test date** (type it, or use the calendar). No report is needed.
+The villages are not in Filing yet. Once the PM or coordinator approves the
+drive test, every village of the site that is on air appears in your ICT
+filing and CRA filing.
+
 ## What you see
 
 - **ICT | CRA** at the top switches the authority. Each village has one ICT

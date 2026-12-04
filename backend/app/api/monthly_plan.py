@@ -27,16 +27,15 @@ test that "fixes" a 403. Admin can read the queue, and cannot decide.
 from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core import audit_actions, jalali
-from app.core.access import Area, allowed_roles
+from app.core.access import Area, Feature as F, allows, require_access
 from app.core.database import get_db
 from app.core.deps import (
     CONTRACTOR,
-    PM,
     get_current_user,
-    require_roles,
 )
 from app.models.monthly_plan import (
     PLAN_STREAMS,
@@ -75,16 +74,16 @@ from app.services.drive_test_analytics import DriveTestAnalytics
 
 router = APIRouter(prefix="/pip", tags=["pip"])
 
-#: Who may read the PM's queue. Everyone with an oversight interest in whether
-#: the month's targets are in -- and deliberately not a contractor, for whom
-#: this screen is a list of every competitor's commitments. Read from the
-#: central permission map (``core/access_matrix.json``).
-QUEUE_READERS = allowed_roles(Area.MONTHLY_PLAN_QUEUE)
+#: UEP-25: every export also needs the "Export to Excel" feature.
+EXPORTER = Depends(require_access(F.EXPORTS))
 
+#: Who may read the PM's queue: the ``monthly_plan_queue`` feature (Admin >
+#: Access). Deliberately not a contractor by default, for whom this screen is
+#: a list of every competitor's commitments.
 #: Who may decide one. PM alone: the Coordinator may read the queue but the
 #: target is the PM's to set, and Admin does not perform operational acts.
-require_pm = require_roles(PM)
-require_queue_reader = require_roles(*QUEUE_READERS)
+require_pm = require_access(F.PLAN_APPROVALS, "edit")
+require_queue_reader = require_access(F.MONTHLY_PLAN_QUEUE, "view")
 
 #: What a .xlsx is, on the wire. Same string the health-check and work-item
 #: downloads use.
@@ -129,15 +128,16 @@ def my_plan(
     month: int = Query(..., ge=1, le=12, description="Shamsi month, 1-12"),
     stream: PlanStream = Query("DT", description="DT or ACCEPTANCE"),
     db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_access(F.CONTRACTOR_PLAN, "edit")),
 ) -> MonthlyPlanContext:
     """This contractor's current plan for the month, plus the context to fill it in.
 
     Three blocks, one request, because they are one screen: ``planning`` is
     the month being filed for, ``current_month`` is where the running month
-    stands, and ``history`` is the six months behind it. The numeric ones come
-    from ``DriveTestAnalytics.scorecard``, which is what the Drive Test
-    dashboard reads, so neither screen can report a figure the other does not.
+    stands, and ``history`` is the six months behind it, both for the stream
+    asked about. DT's figures come from ``DriveTestAnalytics.scorecard`` and
+    the village streams' from ``acceptance_progress``, which are what the two
+    dashboards read, so no screen can report a figure another does not.
 
     Returns ``plan: null`` rather than a 404 when nothing has been started.
     Not having filed yet is the normal state on day one of the month, and it is
@@ -150,17 +150,20 @@ def my_plan(
     in_force = plans.in_force_plan(db, contractor_id, year, month, stream)
     deadline = plans.deadline_for(year, month)
 
-    # The six months behind the planning month, the running one last. One
-    # scorecard call answers both this and ``current_month`` below — the
-    # figures come from the service the Drive Test dashboard reads, so the two
-    # screens cannot disagree about a contractor's month.
-    months = plans.recent_months(db, user, contractor_id)
+    # The six months behind the planning month, the running one last. One call
+    # answers both this and ``current_month`` below.
+    months = (
+        plans.recent_months(db, user, contractor_id)
+        if stream == STREAM_DT
+        else plans.recent_village_months(db, user, contractor_id, stream)
+    )
     running = months[-1]
 
     return MonthlyPlanContext(
         shamsi_year=year,
         shamsi_month=month,
         shamsi_month_name=jalali.month_name(month),
+        contractor_name=db.scalar(select(Contractor.name).where(Contractor.id == contractor_id)),
         plan=_as_out(plan) if plan is not None else None,
         previous_month_committed=plans.previous_approved_count(
             db, contractor_id, year, month, stream
@@ -224,7 +227,7 @@ def my_history(
     months: int = Query(6, ge=1, le=plans.MAX_HISTORY_MONTHS),
     stream: PlanStream = Query("DT", description="DT or ACCEPTANCE"),
     db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_access(F.CONTRACTOR_PLAN, "edit")),
 ) -> list[MonthlyPlanHistoryRow]:
     """This contractor's own last N Shamsi months, newest first.
 
@@ -255,7 +258,7 @@ def my_history(
 def save_my_plan(
     payload: MonthlyPlanWrite,
     db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_access(F.CONTRACTOR_PLAN, "edit")),
 ) -> MonthlyPlanOut:
     """Save this month's plan as a draft, or hand it in.
 
@@ -264,6 +267,9 @@ def save_my_plan(
     colleague started; nothing on this router can produce a competing one.
     """
     contractor_id = _own_contractor(user)
+    # UEP-24 F6: a plan is for the running Shamsi month or the next one.
+    if not plans.is_filing_period(payload.shamsi_year, payload.shamsi_month):
+        raise HTTPException(422, plans.FILING_PERIOD_MESSAGE)
     existing = plans.current_plan(
         db, contractor_id, payload.shamsi_year, payload.shamsi_month, payload.stream
     )
@@ -303,7 +309,7 @@ def save_my_plan(
 def request_revision(
     payload: MonthlyPlanRevisionRequest,
     db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_access(F.CONTRACTOR_PLAN, "edit")),
 ) -> MonthlyPlanOut:
     """Ask the PM to change this month's approved number.
 
@@ -427,12 +433,10 @@ def queue(
     )
 
 
-#: Who may read the overview: the staff roles the Monthly Plan page is open to
-#: (``MONTHLY_PLAN_ROLES`` less Contractor). Not Admin, whom the page does not
-#: serve, and never a contractor: the response carries MTN's internal target
-#: and every company's numbers. Read from the central permission map.
-OVERVIEW_READERS = allowed_roles(Area.INTERNAL_PIP)
-require_overview_reader = require_roles(*OVERVIEW_READERS)
+#: Who may read the overview: the ``internal_pip`` feature. Not Admin by
+#: default, whom the page does not serve, and never a contractor: the response
+#: carries MTN's internal target and every company's numbers.
+require_overview_reader = require_access(F.INTERNAL_PIP, "view")
 
 
 @router.get("/overview", response_model=PipOverviewOut)
@@ -705,7 +709,7 @@ def _plan_export(db: Session, user: User, period: str, year: int | None, month: 
     )
 
 
-@router.get("/scorecard.xlsx")
+@router.get("/scorecard.xlsx", dependencies=[EXPORTER])
 def scorecard_export(
     months: int = Query(12, ge=1, le=36),
     year: int | None = Query(None),
@@ -773,7 +777,7 @@ def revisions(
     if user.role.name == CONTRACTOR:
         contractor_id = _own_contractor(user)
     else:
-        if user.role.name not in QUEUE_READERS:
+        if not allows(user, Area.MONTHLY_PLAN_QUEUE):
             raise HTTPException(403, "You do not have permission to read plans")
         if contractor_id is None:
             raise HTTPException(400, "contractor_id is required")

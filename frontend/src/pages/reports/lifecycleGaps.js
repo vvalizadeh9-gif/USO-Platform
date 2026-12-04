@@ -142,7 +142,7 @@ export function waffleFilled(count, base, squares = 100) {
 export function drawerRows(rows, total) {
   return rows.map((row) => {
     const share = total ? (row.count * 100) / total : null
-    return { ...row, share, marks: waffleFilled(row.count, total, 20) }
+    return { ...row, share }
   })
 }
 

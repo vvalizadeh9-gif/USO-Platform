@@ -24,6 +24,23 @@ def visible_province_ids(user: User) -> list[int] | None:
     return [p.id for p in user.provinces]
 
 
+def selectable_province_ids(user: User, db: Session) -> list[int] | None:
+    """The provinces this user may narrow an Insights page to (``None``: all).
+
+    A contractor is scoped by their sites, not by province grants, so theirs
+    are the provinces those sites are in (UEP-37).
+    """
+    if user.role.name != CONTRACTOR:
+        return visible_province_ids(user)
+    stmt = (
+        select(Site.province_id)
+        .join(WorkItem, WorkItem.site_id == Site.id)
+        .where(WorkItem.id.in_(visible_work_item_ids(user, db)), Site.province_id.is_not(None))
+        .distinct()
+    )
+    return list(db.execute(stmt).scalars())
+
+
 def apply_work_item_scope(stmt: Select, user: User, db: Session) -> Select:
     """Apply row-level filtering to a WorkItem query.
 
@@ -97,6 +114,6 @@ def explorer_work_item_ids(user: User, db: Session) -> Select:
     they read every live site. Reading is all it grants -- every write route
     keeps its own role check, and none admits those roles.
     """
-    if allows(user.role.name, Area.EXPLORER_ALL_SITES):
+    if allows(user, Area.EXPLORER_ALL_SITES):
         return select(WorkItem.id).where(WorkItem.deleted_at.is_(None))
     return visible_work_item_ids(user, db)

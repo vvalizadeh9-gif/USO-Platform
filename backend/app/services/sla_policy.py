@@ -107,11 +107,15 @@ QUEUE_STEP: dict[str, str] = {
     "cra_pending": "acceptance_basket",
     "ict_case_waiting": "acceptance_basket",
     "cra_case_waiting": "acceptance_basket",
+    "ict_case_filing": "acceptance_basket",
+    "cra_case_filing": "acceptance_basket",
     "case_rejected_contractor": "acceptance_basket",
     "case_team_basket": "acceptance_basket",
     # UEP-21 Submissions (Home's Acceptance card, owner and PM only).
     "submit_to_ict": "submit_cycle",
     "ict_mojri_follow_up": "mojri_follow_up",
+    # UEP-24 F9: drive tests with contractors run on the DT test clock.
+    "dt_with_contractors": "dt_test",
 }
 
 

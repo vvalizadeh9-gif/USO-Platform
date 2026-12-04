@@ -15,7 +15,7 @@ from app.core.access import Area, require_access
 from app.core.database import get_db
 from app.models.acceptance_case import STATE_APPROVED, STATE_REJECTED, AcceptanceRejectionCategory
 from app.models.reference import User
-from app.services.acceptance_cases import baskets, counts, history, inbox, scope, update
+from app.services.acceptance_cases import baskets, counts, history, inbox, scope, update, updates
 from app.services.acceptance_cases.scope import CaseRow
 
 router = APIRouter(tags=["acceptance-cases"])
@@ -52,14 +52,18 @@ def get_inbox(
     q: str | None = Query(None, max_length=4000),
     basket: str | None = Query(None, max_length=80),
     bucket: str | None = Query(None, max_length=20),
+    view: str = inbox.VIEW_GROUPS,
+    contractor_id: int | None = None,
     db: Session = Depends(get_db),
     user: User = Depends(require_filing),
 ) -> dict:
-    """One authority's open cases: two groups, oldest in basket first."""
+    """One authority's open cases: two groups, oldest in basket first, or
+    (``view=villages``, UEP-32) one row per village with its status bucket."""
     _kind(user)
     counts.ensure_synced(db)
     try:
-        out = inbox.build(db, user, _authority(authority), tab, inbox.Filters(q, basket, bucket))
+        out = inbox.build(db, user, _authority(authority), tab,
+                          inbox.Filters(q, basket, bucket, contractor_id), view)
     except inbox.InboxError as exc:
         raise _error(400, "invalid_tab", str(exc)) from None
     out["can"] = _abilities(user)
@@ -74,6 +78,8 @@ def _abilities(user: User) -> dict:
         "comment": deciding or kind == scope.KIND_CONTRACTOR,
         "fix": deciding or kind in (scope.KIND_CONTRACTOR, scope.KIND_TEAM),
         "change_basket": deciding,
+        # UEP-24 F10: a basket owner marks its own cases fixed (one button).
+        "owner_fix": kind == scope.KIND_TEAM,
         "lands_directly": deciding,
         "read_only": not (deciding or kind in (scope.KIND_CONTRACTOR, scope.KIND_TEAM)),
     }
@@ -111,6 +117,13 @@ def _box(row: CaseRow, latest: dict | None, approved_on) -> dict:
         "in_validation": row.in_validation,
         "comment": None if row.state == STATE_APPROVED else _comment_line(row, latest),
     }
+
+
+@router.get("/acceptance/updates")
+def get_updates(db: Session = Depends(get_db), user: User = Depends(require_filing)) -> dict:
+    """UEP-37: what others did on my villages in the last 30 days (empty for staff)."""
+    _kind(user)
+    return {"items": updates.feed(db, user)}
 
 
 @router.get("/acceptance/cases/{village_id}")
@@ -160,10 +173,21 @@ def get_history(
     return history.build(db, row, c.today)
 
 
+class UpdateItemIn(BaseModel):
+    """UEP-32: one village's result per technology."""
+
+    village_id: int
+    techs: dict[str, str] = Field(..., max_length=5)
+    category: str | None = Field(None, max_length=40)
+
+
 class UpdateIn(BaseModel):
-    village_ids: list[int] = Field(..., min_length=1, max_length=update.MAX_VILLAGES)
+    """One choice for ``village_ids`` (UEP-22), or ``items`` (UEP-32)."""
+
+    village_ids: list[int] = Field(default_factory=list, max_length=update.MAX_VILLAGES)
     authority: str
-    choice: str
+    choice: str | None = None
+    items: list[UpdateItemIn] = Field(default_factory=list, max_length=update.MAX_VILLAGES)
     comment: str | None = Field(None, max_length=4000)
     category: str | None = None
     letter_no: str | None = Field(None, max_length=120)
@@ -181,6 +205,7 @@ def post_update(payload: UpdateIn, db: Session = Depends(get_db), user: User = D
         choice=payload.choice, comment=payload.comment, category=payload.category,
         letter_no=payload.letter_no, letter_date=payload.letter_date,
         scan_ids=tuple(payload.scan_ids), request_id=payload.request_id,
+        items=tuple(update.ItemInput(i.village_id, dict(i.techs), i.category) for i in payload.items),
     )
     try:
         outcome = update.save(db, user, req)
@@ -209,6 +234,28 @@ def post_basket(case_id: int, payload: BasketIn, db: Session = Depends(get_db),
         raise _error(exc.status, "refused", exc.message, exc.errors) from None
     db.commit()
     return {"case_id": case_id, "category_id": payload.category_id}
+
+
+class OwnerActionIn(BaseModel):
+    action: str = Field(..., max_length=20)
+    comment: str | None = Field(None, max_length=4000)
+    scan_ids: list[str] = Field(default_factory=list, max_length=10)
+    request_id: str | None = Field(None, max_length=64)
+
+
+@router.post("/acceptance/cases/{case_id}/owner")
+def post_owner_action(case_id: int, payload: OwnerActionIn, db: Session = Depends(get_db),
+                      user: User = Depends(require_filing)) -> dict:
+    """UEP-24 F10: the team that owns a basket comments on, or marks fixed, a
+    case in it. Fixed moves the case to the Contractor basket."""
+    try:
+        update.owner_action(db, user, case_id, payload.action, payload.comment,
+                            tuple(payload.scan_ids), payload.request_id)
+    except update.UpdateError as exc:
+        db.rollback()
+        raise _error(exc.status, "invalid" if exc.status == 400 else "refused", exc.message, exc.errors) from None
+    db.commit()
+    return {"case_id": case_id, "action": payload.action}
 
 
 @router.get("/acceptance/categories")

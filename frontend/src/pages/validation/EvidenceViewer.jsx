@@ -10,13 +10,15 @@ const ZOOM = { min: 50, max: 300, step: 25 }
 const clampZoom = (z) => Math.min(ZOOM.max, Math.max(ZOOM.min, z))
 
 /** A PDF in the browser's own viewer, framed from this site only (nginx
- * evidence-frame.conf). Page and zoom go to it as the open parameters. */
-function PdfView({ src, page, zoom, title }) {
-  return <iframe className="ev-pdf" title={title} src={`${src}#page=${page}&zoom=${zoom}`} />
+ * evidence-frame.conf). Page and zoom go to it as the open parameters;
+ * `zoom="fit"` opens it fitted to the width (UEP-32), scrolling only down. */
+export function PdfView({ src, page, zoom, title }) {
+  const view = zoom === 'fit' ? 'view=FitH' : `zoom=${zoom}`
+  return <iframe className="ev-pdf" title={title} src={`${src}#page=${page}&${view}`} />
 }
 
 /** An image with zoom; drag (or scroll) to pan. */
-function ImageView({ src, zoom, alt }) {
+export function ImageView({ src, zoom, alt }) {
   const box = useRef(null)
   const drag = useRef(null)
   const onPointerDown = (e) => {
@@ -45,7 +47,7 @@ function ImageView({ src, zoom, alt }) {
 
 /** The email as plain text: headers, body, attachments. Its HTML never
  * reaches the page -- the server sends text only, drawn here as text. */
-function EmailView({ file, letter }) {
+export function EmailView({ file, letter }) {
   const [mail, setMail] = useState(null)
   const [error, setError] = useState(null)
   const [opened, setOpened] = useState(null)

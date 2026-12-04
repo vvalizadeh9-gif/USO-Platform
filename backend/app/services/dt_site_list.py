@@ -62,6 +62,8 @@ from app.services.drive_test_analytics import (
     STAGE_OTHER,
     DriveTestAnalytics,
     age_band,
+    DURATION_BANDS,
+    duration_band,
     problematic_since,
     resolve_age_band,
     assignment_date,
@@ -89,7 +91,11 @@ from app.services.drive_test_analytics import (
 BUCKETS = (
     "onair", "done", "ongoing", "problematic", "not_started",
     "remaining", "assigned", "delivered",
+    "assigned_all", "assigned_done", "assigned_pending",
 )
+#: A contractor's own figures (UEP-38): every work item in their scope, on air
+#: or not, whoever holds it now.
+CONTRACTOR_BUCKETS = ("assigned_all", "assigned_done", "assigned_pending")
 DEFAULT_BUCKET = "onair"
 
 #: The categories filter accepts this for sites with no category of any kind,
@@ -166,6 +172,9 @@ DEFAULT_SORTS: dict[str, tuple[tuple[str, bool], ...]] = {
     # them more urgent than another.
     "not_started": (("days_since_launch", True),),
     "onair": (("site_code", False),),
+    "assigned_all": (("site_code", False),),
+    "assigned_done": (("dt_execution_date", True),),
+    "assigned_pending": (("days_since_assignment", True),),
 }
 
 
@@ -239,6 +248,9 @@ def parse_filters(
             f"bucket must be one of: {', '.join(BUCKETS)}"
         )
 
+    if bucket in CONTRACTOR_BUCKETS and own_contractor_id(user) is None:
+        raise SiteListError(f"{bucket} is a contractor's own list")
+
     applied: dict[str, str] = {"bucket": bucket}
 
     if category is not None:
@@ -250,7 +262,13 @@ def parse_filters(
         applied["category"] = category
 
     band_keys: tuple[str, ...] = ()
-    if age_band is not None:
+    if age_band is not None and bucket == "assigned_done":
+        allowed = [key for _, key, _ in DURATION_BANDS] + [NO_ASSIGNMENT_DATE]
+        if age_band not in allowed:
+            raise SiteListError(f"age_band must be one of: {', '.join(allowed)}")
+        band_keys = (age_band,)
+        applied["age_band"] = age_band
+    elif age_band is not None:
         # Two buckets age, on two different clocks -- see ``_age_clock``. The
         # rest do not: a band on a Done list would be asking how long a
         # finished thing has been unfinished.
@@ -416,7 +434,8 @@ def build_rows(db: Session, user, filters: Filters) -> list[dict]:
     is the ``total`` the screen shows and the figure the reader clicked.
     """
     analytics = DriveTestAnalytics(db, user, province_id=filters.province_id)
-    items = analytics.onair_items()
+    own_list = filters.bucket in CONTRACTOR_BUCKETS
+    items = analytics.assigned_items() if own_list else analytics.onair_items()
 
     items = [w for w in items if _in_bucket(w, filters)]
     if filters.province_id is not None:
@@ -428,14 +447,17 @@ def build_rows(db: Session, user, filters: Filters) -> list[dict]:
             w for w in items
             if w.site is not None and w.site.province_id == filters.province_id
         ]
-    items = [w for w in items if _matches_contractor(w, filters)]
+    if not own_list:
+        items = [w for w in items if _matches_contractor(w, filters)]
     if filters.category is not None:
         items = [
             w for w in items if effective_problem_category(w) == filters.category
         ]
 
     today = date.today()
-    if filters.age_band_keys:
+    if filters.age_band_keys and filters.bucket == "assigned_done":
+        items = [w for w in items if _in_duration_band(w, filters.age_band_keys[0])]
+    elif filters.age_band_keys:
         clock = _age_clock(filters.bucket)
         items = [
             w
@@ -472,6 +494,12 @@ def _in_bucket(wi: WorkItem, filters: Filters) -> bool:
     ongoing, for the same reason on the scorecard.
     """
     bucket = filters.bucket
+    if bucket == "assigned_all":
+        return True
+    if bucket == "assigned_done":
+        return is_dt_done(wi)
+    if bucket == "assigned_pending":
+        return not is_dt_done(wi)
     if bucket == "onair":
         return True
     if bucket == "done":
@@ -539,6 +567,12 @@ def _in_age_band(wi: WorkItem, keys: tuple[str, ...], today: date, clock) -> boo
         elif label == AGE_BAND_LABEL_BY_KEY[key]:
             return True
     return False
+
+
+def _in_duration_band(wi: WorkItem, key: str) -> bool:
+    if key == NO_ASSIGNMENT_DATE:
+        return assignment_date(wi) is None
+    return duration_band(wi) == key
 
 
 def _in_stage(wi: WorkItem, stage: str) -> bool:

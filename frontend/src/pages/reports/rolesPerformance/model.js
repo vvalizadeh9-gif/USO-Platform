@@ -172,6 +172,13 @@ export const BREAKDOWNS = {
   rm: { label: 'Regional managers', one: 'regional manager', many: 'regional managers' },
 }
 
+/** What a measure still waits for (UEP-38): On air and DT done out of the
+ * villages, the approvals out of the DT-done villages. */
+export function pendingOf(measures, villages, key) {
+  const base = key === 'onair' || key === 'dt' ? villages : measures.dt.count
+  return base - measures[key].count
+}
+
 /** The gap to national in whole points; null when either side is missing. */
 export function gapPoints(rate, national) {
   if (rate == null || national == null) return null
@@ -212,6 +219,7 @@ export function rankRows(rows, measure, national) {
 
 /** "Qazvin 40%, national 51%, 11 points behind". */
 export function rankLabel(name, rate, national) {
+  if (national == null) return `${name} ${fmtRate(rate)}`
   const points = gapPoints(rate, national)
   let gap = 'level with national'
   if (points > 0) gap = `${points} points ahead`

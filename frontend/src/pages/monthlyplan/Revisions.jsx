@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import api from '../../api/client'
 import { Loading, StatusPill } from '../../components/ui'
 import { streamMeta } from './streams'
+import { toPersianDigits } from '../../lib/persianDigits'
 
 /**
  * Every version of one contractor's plan for one month, oldest first.
@@ -53,7 +54,7 @@ export default function Revisions({ period, stream = 'DT', isContractor, onClose
         <b style={{ fontFamily: 'var(--uep-font-sans)', fontSize: 'var(--uep-fs-15)' }}>Revision history</b>
         {data && (
           <span className="dim text-data" style={{ fontSize: 13 }}>
-            {data.contractor_name} · {streamMeta(data.stream).short} · {data.shamsi_month_name} {data.shamsi_year}
+            {data.contractor_name} · {streamMeta(data.stream).short} · {data.shamsi_month_name} {isContractor ? toPersianDigits(data.shamsi_year) : data.shamsi_year}
           </span>
         )}
         <div className="spacer" />
@@ -72,7 +73,7 @@ export default function Revisions({ period, stream = 'DT', isContractor, onClose
         ) : (
           <div style={{ display: 'grid', gap: 0 }}>
             {data.revisions.map((r, i) => (
-              <Entry key={r.version} entry={r} last={i === data.revisions.length - 1} />
+              <Entry key={r.version} entry={r} last={i === data.revisions.length - 1} persian={isContractor} />
             ))}
           </div>
         )}
@@ -81,7 +82,8 @@ export default function Revisions({ period, stream = 'DT', isContractor, onClose
   )
 }
 
-function Entry({ entry, last }) {
+function Entry({ entry, last, persian }) {
+  const day = (text) => (persian ? toPersianDigits(text) : text)
   const tone =
     entry.status === 'Approved'
       ? 'var(--uep-status-success-ink)'
@@ -117,11 +119,11 @@ function Entry({ entry, last }) {
         </div>
 
         <div className="dim" style={{ fontSize: 'var(--uep-fs-caption)', marginTop: 3 }}>
-          {entry.submitted_shamsi && <>Handed in {entry.submitted_shamsi}</>}
+          {entry.submitted_shamsi && <>Handed in {day(entry.submitted_shamsi)}</>}
           {entry.decided_shamsi && (
             <>
               {entry.submitted_shamsi ? ' · ' : ''}
-              Decided {entry.decided_shamsi}
+              Decided {day(entry.decided_shamsi)}
               {entry.decided_by ? ` by ${entry.decided_by}` : ''}
             </>
           )}

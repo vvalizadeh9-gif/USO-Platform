@@ -78,6 +78,12 @@ export const assignedLink = (extra) => siteListLink({ ...extra, bucket: 'assigne
 /** The sites behind the on-air total. */
 export const onairLink = (extra) => siteListLink({ ...extra, bucket: 'onair' })
 
+/** A contractor's own figures (UEP-38): assigned, done and pending. */
+export const assignedAllLink = (extra) => siteListLink({ ...extra, bucket: 'assigned_all' })
+export const assignedDoneLink = (extra) => siteListLink({ ...extra, bucket: 'assigned_done' })
+export const assignedPendingLink = (extra) =>
+  siteListLink({ ...extra, bucket: 'assigned_pending' })
+
 /** The drive tests delivered in one Shamsi month. */
 export const deliveredLink = ({ year, month, contractorId, provinceId } = {}) =>
   siteListLink({ bucket: 'delivered', year, month, contractorId, provinceId })

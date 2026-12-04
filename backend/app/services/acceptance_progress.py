@@ -49,7 +49,9 @@ from app.core import jalali
 from app.core.deps import CONTRACTOR
 from app.models.monthly_plan import STREAM_ACCEPTANCE, STREAM_CRA, STREAM_ICT
 from app.models.reference import User
-from app.services import acceptance_plan
+from app.services import acceptance_plan, acceptance_universe
+from app.services.acceptance_cases import counts
+from app.services.acceptance_cases import scope as case_scope
 
 Period = tuple[int, int]
 
@@ -223,12 +225,7 @@ def progress(
     """
     today = today or jalali.tehran_today()
     scope = _resolve_scope(user, province_id, contractor_id)
-    villages = acceptance_plan.load_scoped_villages(
-        db,
-        user,
-        province_ids={province_id} if province_id is not None else None,
-        contractor_id=scope.contractor_id,
-    )
+    villages = _villages(db, user, province_id, scope.contractor_id)
     actuals = _bucket(villages)
     plans = {
         key: (
@@ -268,6 +265,59 @@ def progress(
         "years": _years(this_year, actuals, plans),
         "months": out_months,
     }
+
+
+def contractor_months(
+    db: Session, user: User, contractor_id: int, stream: str, periods: list[Period]
+) -> list[dict]:
+    """One contractor's months for one acceptance stream, in *periods* order.
+
+    ``delivered`` and ``pip`` are the dashboard's ``approved`` and
+    ``contractor_plan``. ``base`` is the villages in acceptance (UEP-38): for a
+    closed month, those whose drive test was done by its end. A case keeps no
+    entry date of its own, so a village with no drive-test date counts in every
+    month, as an undated approval counts in the opening balance.
+    """
+    scope = _resolve_scope(user, None, contractor_id)
+    villages = _villages(db, user, None, scope.contractor_id)
+    actuals = _bucket(villages)[next(k for k, s in STREAM_KEYS.items() if s == stream)]
+    plan = acceptance_plan.contractor_monthly_pips(db, scope.contractor_id, stream)
+    entered = [v.work_item.dt_date_gregorian for v in villages]
+
+    def base(period: Period) -> int:
+        return sum(d is None or jalali.to_shamsi(d) <= period for d in entered)
+
+    return [
+        {
+            "base": base(p),
+            "entered": base(p) - base(jalali.previous_period(*p)),
+            "pip": plan.get(p),
+            "delivered": actuals.monthly.get(p, 0),
+        }
+        for p in periods
+    ]
+
+
+def _villages(
+    db: Session, user: User, province_id: int | None, contractor_id: int | None
+) -> list:
+    """The DT-done villages the page counts. A contractor's are those with a
+    case (UEP-38), the same set its KPI tiles count."""
+    if user.role.name != CONTRACTOR:
+        return acceptance_plan.load_scoped_villages(
+            db,
+            user,
+            province_ids={province_id} if province_id is not None else None,
+            contractor_id=contractor_id,
+        )
+    counts.ensure_synced(db)
+    ids = case_scope.contractor_case_villages(db, user)
+    return [
+        village
+        for wi in acceptance_universe.load(db, user, ids)
+        if province_id is None or wi.province_id == province_id
+        for village in wi.villages
+    ]
 
 
 def _years(

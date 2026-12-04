@@ -17,6 +17,7 @@ went on air under Allahyar and finished its drive test under Karimi.
 
 Run with:  cd backend && pytest tests/test_roles_performance.py -q
 """
+import io
 import os
 import sys
 from datetime import date, datetime, time, timezone
@@ -32,6 +33,7 @@ from sqlalchemy import JSON  # noqa: E402
 _pg.JSONB = JSON
 
 from fastapi.testclient import TestClient  # noqa: E402
+from openpyxl import load_workbook  # noqa: E402
 
 from app.core import jalali  # noqa: E402
 from app.core.database import SessionLocal  # noqa: E402
@@ -688,3 +690,13 @@ def test_a_rolled_back_import_leaves_no_history(client, actors):
         assert db.query(LifecycleStatusHistory).count() == before
     finally:
         db.close()
+
+
+def test_area_export_has_a_pending_column_per_measure(client, actors):
+    response = client.get("/api/v1/kpi/area.xlsx", headers=actors["pm"],
+                          params={"breakdown": "province"})
+    book = load_workbook(io.BytesIO(response.content))
+    headers = [str(c) for sheet in book.worksheets for row in sheet.iter_rows(values_only=True)
+               for c in row if c is not None]
+    assert any(h.endswith(" pending") for h in headers)
+    assert "Pending" in headers

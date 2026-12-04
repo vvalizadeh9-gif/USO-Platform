@@ -332,7 +332,31 @@ two ask "what needs me", not "how much is there".
 
 A PM assigns a work item to a drive-test contractor. The contractor either
 submits a result or returns it to the coordinator with a reason. A submitted
-result is reviewed by a Coordinator.
+result is reviewed by a Coordinator or the PM.
+
+The lifecycle is **HC → DT → Acceptance** (UEP-34). A submission is the
+drive-test date and nothing else (typed or picked, Gregorian; not in the
+future in Asia/Tehran, not before on air). No report file is needed, to send
+or to approve; files already stored stay readable in site history.
+
+**Acceptance starts at approval, not at submission.** In the approval's own
+transaction, `services/drive_test_completion.complete_drive_test`:
+
+* marks the site DT Done with the drive test's date;
+* sets `work_items.dt_sc_contractor_id` to the contractor of the assignment
+  that was active when the drive test was submitted (old and new values in the
+  audit log). With no such assignment (the PM submitted, or the contractor had
+  handed the site back) the contractor is left as it was, never guessed;
+* creates every eligible village's missing ICT and CRA case with the case code
+  (§5k), and is safe to run twice.
+
+Sending a drive test back changes nothing in acceptance. **The drive-test
+contractor owns the Waiting cases** (§5k, "Whose basket"). A later CPM import
+never touches the drive-test fields of a site the app has written.
+
+Alembic `a6d3f1b8c724` repairs sites approved in the app before this
+(`services/drive_test_repair`): data only, reversible from the audit log, and
+it prints its counts.
 
 Work-item stages through this flow: `New` → `Ready for Assignment` → `Assigned`
 → `DT Submitted` → `Coordinator Approved`, with `Returned by Contractor` and
@@ -369,6 +393,25 @@ One consequence worth knowing: nothing in the platform writes `Ongoing`. The
 column is seeded by the CPM import and only ever written to `Done` again, by
 drive-test approval. So a site assigned to a contractor **inside the app**
 stays `Not started` until an import says otherwise.
+
+### Contractors never read snapshot aggregates (UEP-37)
+
+`MonthlySnapshot` has a province but no contractor, so any figure read from it
+counts every company's sites. For a contractor:
+
+* `GET /drive-test/trend` returns no `months`, and `latest_flows` is counted
+  live from their own sites (`DriveTestAnalytics.assignment_ledger`):
+  Start + New assignments - Drive tests done - Moved away = Today.
+* `GET /drive-test/overview` has no deltas and offers only the provinces their
+  sites are in. Other companies' names become one "Other contractors" row.
+* `GET /drive-test/plan-delivery` has no contractor counts and no programme
+  average; `GET /kpi/area` has no national rates.
+* The deprecated `/kpi/summary`, `/kpi/export.xlsx` and `/kpi/export.pdf` are
+  a 403.
+
+`tests/test_uep37_contractor_scope.py` reads every Insights endpoint and
+export, adds another contractor's sites, and requires that nothing changed. A
+new endpoint belongs in its list.
 
 ### Acceptance
 
@@ -1665,9 +1708,14 @@ is unchanged; a test pins its shape.
 
 - **`sla.item_status`** makes every item exactly one of late, due soon or
   on time. Late *is* `is_overdue`. Due soon is turning late within
-  `HOME_DUE_SOON_DAYS` (3, in `Settings`): for an SLA queue, `effective_start
-  + sla_days`; for fixes and the monthly plan, their own `due_at`. An item
-  with no due date is never due soon.
+  `HOME_DUE_SOON_DAYS` (7 since UEP-27, in `Settings`): for an SLA queue,
+  `effective_start + sla_days`; for fixes and the monthly plan, their own
+  `due_at`. An item with no due date is never due soon.
+- **`sla.home_status`** (UEP-27) is Home's four-way status: **no date** (no
+  start and no due date) before anything else, then `item_status`. Home's
+  late never counts an undated item; the board and digest keep `is_overdue`.
+  Each queue's `holder` (`self` / `others` / `reminder`) splits Home into To
+  do and Waiting on others; see `docs/design/uep-home.md` §00.
 - **`board.up_next`**: the most late items, then the oldest clock, then the
   most items, then registry order, so a tie never flips between reads. It is
   the one definition; the digest does not name a "next" today, and would
@@ -1898,13 +1946,19 @@ paths are declared before `/sites/{work_item_id}`.
 
 | Endpoint | Answers |
 |---|---|
-| `GET /explorer/sites` | `{items, total, next_cursor}`. Params: `q`; `province`, `type`, `tech`, `dt_contractor` (each repeatable); `sort` = `site` (default) · `province` · `type` · `tech` · `villages` · `dt_contractor`; `dir` = `asc` · `desc`; `cursor`, `limit` (default 50, max 100) |
+| `GET /explorer/sites` | `{items, total, next_cursor}`. Params: `q`; `province`, `type`, `tech`, `dt_contractor` (each repeatable); `sort` = `site` (default) · `province` · `type` · `tech` · `villages` · `dt_contractor` · `stage` (UEP-28); `dir` = `asc` · `desc`; `cursor`, `limit` (default 50, max 100) |
 | `GET /explorer/sites/{id}/villages` | `[{code, name}]`, the site's hadaf villages; 404 outside scope |
 | `GET /explorer/sites/filters` | `{provinces, types, technologies, dt_contractors}` the caller's own sites carry |
-| `GET /explorer/sites/export` | the list's rows as .xlsx, same params, plus `ids` to narrow to a selection (≤ 20,000 rows) |
+| `GET /explorer/sites/export` | the list's rows as .xlsx (with Stage and Days since UEP-28), same params, plus `ids` to narrow to a selection (≤ 20,000 rows) |
+| `GET /explorer/sites/{id}/villages/export` | UEP-28: the record's village history as .xlsx — "Current villages" and "History" sheets; scoped like the record (403/404), audited (`EXPORTED`), text never written as a formula; needs the Exports feature |
 
 An item: `{id, site_code, province, type, requested_technology: ["3G","4G"],
-hadaf_villages, dt_contractor: {id, name} | null, village_match: {code, name} | null}`.
+hadaf_villages, dt_contractor: {id, name} | null, village_match: {code, name, more} | null,
+stage, stage_days, stage_late}` — `more` counts the site's other matching
+villages; `stage` is the open journey step (`on_air` · `health_check` ·
+`assigned` · `dt_done` · `sent_to_ict` · `acceptance` · `done`), `stage_days`
+whole days in it (`null` when its start is unknown, and for `done`),
+`stage_late` true only over that step's SLA (see *Lifecycle stage* below).
 
 - **Scope** is `visible_work_item_ids`, the same rule as every list; filters
   and search are applied inside it, so they can only narrow it.
@@ -1919,9 +1973,14 @@ hadaf_villages, dt_contractor: {id, name} | null, village_match: {code, name} | 
   either direction), then site code and id ascending; the cursor is those
   values, base64 JSON, and is refused (400) for another sort. The page reads
   `limit + 1` rows to know there is more.
-- **Queries per request are fixed**: the هدف values, the total, the page, and
-  (when searching) the matched villages. A test holds 1 and 100 rows to the
-  same count.
+- **Queries per request are fixed**: the هدف values, the total, the page, the
+  SLA policy (once per request), and (when searching) the matched villages. A
+  test holds 1 and 100 rows to the same count.
+- **Stage sort** orders by the cached `lifecycle_stage` (in the chosen
+  direction, unstaged rows last), then by `lifecycle_stage_since` ascending
+  (oldest in its step first), then site code and id. The keyset cursor carries
+  the date as a tagged JSON value. On PostgreSQL 16 with 4,201 sites a page
+  sorted by stage measured p50 33 ms, p95 39 ms.
 
 ### `GET /explorer/sites/{work_item_id}`
 
@@ -1936,12 +1995,15 @@ the assignment screens rely on that.
   "status": {"step": "acceptance", "state": "in_progress"},
   "general": {"on_air_date": "2026-10-06", "dt_date": "2026-09-30",
               "site_contractor": "…", "dt_contractor": "…",
-              "requested_technology": ["3G", "4G"], "province": "…", "hadaf_villages": 3},
+              "requested_technology": ["3G", "4G"], "province": "…", "site_type": "New Site",
+              "hadaf_villages": 3},
   "journey": {
     "steps": [{"key": "on_air", "state": "done", "date": "2026-09-02", "gap_days": null}, "…"],
-    "aging": {"total_days": 42, "current_step_days": 14,
-              "longest_step": {"from": "assigned", "to": "dt_done", "days": 14},
-              "oldest_pending": {"authority": "CRA", "days": 14, "villages": 2}}
+    "aging": {"total_days": 35,
+              "oldest_pending": {"authority": "CRA", "days": 14, "villages": 2}},
+    "lanes": {"ict": {"approved": 2, "total": 3, "done_on": null},
+              "cra": {"approved": 3, "total": 3, "done_on": "2026-11-21"}},
+    "sent_to_ict": ["…"]
   },
   "acceptance_started": true,
   "villages": [{"id": 9, "code": "V10232", "name": "…",
@@ -1950,11 +2012,15 @@ the assignment screens rely on that.
                         "round": 1, "filed": true, "refiled": false},
                 "cra": {"…": "same shape"}}],
   "counts": {"ict": {"approved": 1, "pending": 1, "rejected": 1}, "cra": {"…": "…"}},
+  "village_history": [{"date": "2026-11-18", "kind": "removed",
+                       "villages": [{"code": "V20022", "name": "…"}],
+                       "status": "ignored", "decided_by": "…", "decided_at": "2026-11-19"}],
   "workflow": {"current_stage": "DT Done", "active_drive_test_id": 3, "dt_submission_date": "2026-09-30"}
 }
 ```
 
-- **Scope** is `apply_work_item_scope`; a site the caller may not see is 404.
+- **Scope** is `explorer_work_item_ids`; a live site the caller may not see is
+  403 (the no-access screen), an unknown one 404.
 - **Queries:** a fixed number however many villages: the work item with its
   graph (`selectinload`), the villages with their acceptance rows, and the
   site's rounds and request letters as plain columns. A test holds 1 and 20
@@ -1984,8 +2050,13 @@ site was assigned). Dates: on air as above; health check is the latest
 `health_checks` table; assigned is `relevant_assignment().assigned_at`; DT
 done is `dt_date_gregorian`; acceptance is the date the last village became
 fully approved (the latest ICT and CRA verdict date), when every village has
-one. Acceptance starts when the drive test is Done. Total aging runs from
-the on-air date only; without it, `total_days` is `null`.
+one. Acceptance starts when the drive test is Done. Since UEP-28 total aging
+runs from the **health check done date** to today (to the acceptance done date
+once done); without a health check date, `total_days` is `null`. `lanes` reuse
+`counts()`; a lane's `done_on` is its latest approval date once every village
+is approved for that authority (`authority_done_on`, which
+`acceptance_done_on` now builds on). The badge (`status`) is always the open
+step of these same steps.
 
 **A village side** is My Work's state (`villages.ict_status` / `cra_status`
 read through `my_work_status.display_status`), in three words with a phase:
@@ -2005,15 +2076,60 @@ means both sides approved, which is the existing `village_verdict`.
 
 ### The page
 
-`pages/explorer/`: `ExplorerList` (the list: `useSiteList`, `SiteRows`,
-`FilterPopover`, `BulkBar`, with its URL, words and back-navigation memory in
-`listModel.js`),
-`SiteRecord` (one request, `useSiteRecord`), `GeneralInfoCard`, `JourneyCard`
-(`AgingTiles`, `StepPath`, `VillageAcceptance`) and `TakeActionDrawer`.
-Labels, the row order and which workflow forms apply are in `explorerModel.js`.
-The old detail page's forms (assign, submit DT, return to coordinator, DT
-review) live in the drawer unchanged; assignment is offered only on sites
-awaiting one. Every link to a site goes through `lib/explorerLinks.js`.
+`pages/explorer/`: `ExplorerList` (the list: `useSiteList`, `SiteRows` with
+its `StageCell` and village-match line, `FilterPills`, `BulkBar`, with its URL,
+words and back-navigation memory in `listModel.js`), `SiteRecord` (one request,
+`useSiteRecord`): `RecordHeader`, `SitePassport` (`ProvinceMap` over
+`iranMini.json`, `VillageChip`), `JourneyCard` (`JourneyRibbon` drawing
+`ribbonModel.js`, `VillageAcceptance`), `VillageHistoryPanel` and
+`TakeActionDrawer`. Labels, the stage cell, the row order and which workflow
+forms apply are in `explorerModel.js`. The old detail page's forms (assign,
+submit DT, return to coordinator, DT review) live in the drawer unchanged;
+assignment is offered only on sites awaiting one. Every link to a site goes
+through `lib/explorerLinks.js`.
+
+### Lifecycle stage (UEP-28)
+
+The list sorts every site by its open journey step in SQL, but the step facts
+include a Shamsi on-air date only Python can parse, so the stage is cached on
+the work item rather than recomputed as a second SQL definition:
+
+- `work_items.lifecycle_stage` (smallint, index in
+  `explorer_journey.STAGES`, 6 = done) and `lifecycle_stage_since` (date the
+  open step's clock started), indexed together. Migration `a8c4e2f7b913`.
+- **One rule.** `services/lifecycle_stage.compute` builds the steps with
+  `explorer.journey_steps` — the record page's own `_step_facts` →
+  `build_steps` — and `explorer_journey.open_step`, in a fixed number of
+  queries per 500 sites. Neither value depends on today; the list derives
+  `stage_days` as today − since. A parity test compares every listed site
+  with its record.
+- **Kept in sync in one place.** A `SessionLocal` listener notes every work
+  item a flush touched through a fact (the work item, its villages, HC tasks,
+  legacy health checks, assignments, submission items and batches) and
+  refreshes exactly those in `before_commit`, inside a savepoint, so a fault in
+  the cache is logged and never blocks the business write. Safety nets: rows
+  still NULL are filled at start-up (`bootstrap.init_db`), and the hourly jobs
+  (`daily_jobs`) refresh all (≈2 s for 4,201 sites).
+- **Late** (`lifecycle_stage.stage_sla_days`, from Admin › SLA policies):
+  health check = `hc_assign` + `hc_check` + `hc_decide`; assigned =
+  `dt_assign`; dt_done = `dt_test` + `dt_review`; sent_to_ict = `submit_cycle`;
+  acceptance = max(`ict_file`, `cra_file`) + `validate` + max(`ict_reply`,
+  `cra_reply`); on air and done have none and are never late.
+
+### Village history (UEP-28)
+
+`services/explorer_village_history.py`: the site's `cpm_change_requests` of
+type `village_qty`, newest first by import batch date, one event per kind
+(a request may both add and remove). `status` maps Accepted → applied,
+Ignored → ignored, Pending → pending; `decided_by` is the PM's name. Two
+queries (requests joined to their batch, then the names). Removed villages
+were stored as bare codes until UEP-28; `cpm_import._detect_removed_villages`
+now stores `{"village_code", "village_name"}`, and `cpm_apply` and the
+Validate CPM tab read both shapes. An old code-only removal shows its name
+only when the village is still on the site. There is no "site created" event:
+a work item has no link to the import that created it. Applying a removal
+still hard-deletes the village and its acceptance rows (open decision: soft
+delete).
 
 ### Database
 
@@ -2107,7 +2223,7 @@ a rejection nobody knew who had to act. It is now a focus inbox of **cases**
 ```
 waiting  ──approved──▶ approved
    │  ▲
-rejected │  fixed (back to the site contractor, clock restarts)
+rejected │  fixed (back to the contractor, clock restarts)
    ▼  │
 rejected ──basket change (PM/coordinator, with a reason)──▶ rejected
 ```
@@ -2117,10 +2233,19 @@ rejected ──basket change (PM/coordinator, with a reason)──▶ rejected
   one village per site, site type and village code
   (`action_queues.sources.acceptance.one_per_village`). Lifecycle Gaps counts
   the same villages without the on-air rule; its figures do not change.
-* **Waiting** is always the village's **site contractor**'s basket
-  (`work_items.site_contractor_id`, else the CPM DT contractor until the next
-  import fills the master field). **Rejected** sits in the basket of its
-  category. **Approved** leaves every inbox.
+* **Waiting** is always a **contractor**'s basket. **Rejected** sits in the
+  basket of its category. **Approved** leaves every inbox.
+* **Whose basket** (`scope.case_contractor`, UEP-34), first that applies:
+  1. the contractor who did the site's drive test, when the drive test in
+     force was approved in the app under an assignment;
+  2. else `work_items.site_contractor_id` (CPM's site contractor);
+  3. else the CPM DT contractor.
+
+  A case stores no contractor, so the basket follows the site. A later
+  imported drive test supersedes the app's, and rule 1 no longer applies.
+  **Filing follows the basket** (`scope.fileable_villages`): a contractor files
+  a letter only for villages whose basket is theirs, so one who held the site
+  earlier cannot, and a site contractor can without any drive-test link.
 * `acceptance_cases` holds the state, `basket_role`, `category_id` and
   `state_since`; `acceptance_case_events` is the append-only history
   (created, approved, rejected, fixed, comment, basket_changed), written by
@@ -2133,7 +2258,7 @@ rejected ──basket change (PM/coordinator, with a reason)──▶ rejected
 
 `acceptance_rejection_categories` (code, label, basket_role, sort, active),
 seeded by the migration: Parked → PM, NWG R&D → NwgPlanning, Contractor → the
-site contractor, CPG PSO → **CpgPso** (a team role created for this; it owns
+case's contractor, CPG PSO → **CpgPso** (a team role created for this; it owns
 no health-check category), CPG PMO → CpgRolloutPM, CPG Power → CpgPower, MS →
 ManagedService. `core/deps.TEAM_BASKET_ROLES` names the team roles; a team
 role sees only rejections in its own basket, in every region, and can comment
@@ -2179,7 +2304,8 @@ Letter files go through `evidence_store` (§5, "Letters, evidence, and dates").
 `sync.ensure_cases` creates the cases a village is owed, mapping the cached
 side status: Approved → approved (with the letter of its latest validated
 round), Rejected → rejected without a category, anything else → waiting. It is
-idempotent, runs once at deploy (`python -m app.scripts.backfill_acceptance_cases`)
+idempotent, runs for one site when its drive test is approved (UEP-34), once at
+deploy (`python -m app.scripts.backfill_acceptance_cases`)
 and on every Filing, Baskets and Home read, so new universe villages get cases
 without a job.
 
@@ -2193,6 +2319,14 @@ without a job.
 `case_team_basket` for a team role, each with over-SLA and no-comment
 figures) and the Baskets grid all filter the same `scope.load_cases` rows.
 `tests/test_acceptance_cases.py` holds inbox = Home = Baskets.
+
+**Filing counts leave out villages in validation (UEP-37).** A contractor's
+filing keeps the case open until it is confirmed, so `_pending` and `_waiting`
+skip `in_validation` rows. Every open village of an authority is in one badge:
+Filing (`{ict,cra}_pending`; a contractor's rail badge is the rail-only
+`{ict,cra}_case_filing`) + Validation (`{ict,cra}_to_validate`) = open cases.
+For PM and coordinators Filing is the contractors' work, so the rail draws it
+in grey (`mutedQueues` in `appRegistry.js`).
 
 ### Who sees what
 
@@ -2209,6 +2343,52 @@ Viewer. Permission-map areas `acceptance_cases` and `acceptance_baskets`;
 the old `acceptance_workspace` area still guards the My Work API.
 
 Explorer's acceptance details show each side's case (state, basket, days).
+
+## 5l. Data import (UEP-29)
+
+Admin › Data import loads drive test and acceptance history that was collected
+outside UEP, for the first load and for big corrections. Code:
+`services/data_import/` (one job per module: `columns`, `template`, `reader`,
+`current`, `validate`, `diff`, `batches`, `confirm`, `apply_dt`,
+`apply_acceptance`, `undo`, `exports`) and `api/data_import.py`.
+
+**Merge only.** An empty cell changes nothing. A value where UEP is empty is
+New; the same value is No change; a different value is a Conflict that the
+PM decides (Keep UEP / Use file) before Confirm is allowed. Comments are never
+conflicts: a new one is added. A verdict with a letter date but no letter
+number is filed as `NO-LETTER` (agreed with the PM); the blank cell never
+replaces a letter number UEP already holds.
+
+**Keys.** Rows match on site code + site type + village code through
+`mojri_tracker.match_key`, never internal ids. Drive test columns are per
+work item: the one non-empty value of each column across its villages;
+disagreeing villages refuse that site's drive test.
+
+**Staging.** `import_batches` / `import_rows` / `import_changes` hold the
+preview, so Confirm never re-reads the file. Confirm refuses when a staged
+UEP value changed since the preview. On Confirm each record the batch creates
+or changes is written to `import_changes` as an `effect` row; Undo reads only
+those, newest first, and reverses a record only while it still holds what the
+batch wrote.
+
+**One status truth.** Confirm writes the records the app writes: an imported
+HC task (`source = import`, one `IMP-{n}` HC assignment per batch) so
+`assert_ready_for_dt` holds unchanged; a new official assignment and drive
+test (the previous active ones become inactive, never deleted);
+`work_items.dt_*`; a validated `AcceptanceSubmission` (source `Import`) for
+every requested technology, projected by `acceptance_workflow._project`,
+statuses rebuilt by `recompute_authority_statuses`, then the case moved by
+`acceptance_cases.transitions` (rejections go to the category's basket).
+`refresh_stage` runs per site. Nothing calls `notify` or the mailer.
+
+**Problematic.** DT result Problematic sets `dt_status` and
+`dt_problem_category`; with a DT date the drive test is recorded as Rejected
+(reviewed), so the site reads Assigned again rather than flooding the review
+queue.
+
+**Undo and the imported HC.** Drive tests and assignments are deactivated and
+submissions Withdrawn. The imported HC task is removed, since it records no
+real check; the audit log and change log keep its trace.
 
 ## 6. Roles and permissions
 
@@ -2268,19 +2448,32 @@ filing is unchanged: nobody may confirm a round they filed themselves.
 > probably wrong, not the permission. Several tests in this repository had that
 > exact defect for months.
 
-### Area access: the permission map
+### Feature access (UEP-25)
 
-Which *areas* a role may open — Roles Performance, Lifecycle Gaps and its
-Mojri card, the Insights dashboards, Explorer, Acceptance Filing, the monthly
-plan queue and Internal PIP — is one table, `app/core/access_matrix.json`
-(mirrored byte-for-byte at `frontend/src/lib/accessMatrix.json`). Endpoints
-use `core/access.require_access(Area.X)` or `access.check(user, Area.X)`; the
-frontend's registry, route guards and pages use `lib/access.js`. Each area
-lists `offered` roles (shown in navigation) and `direct` roles (may use it by
-URL and API but are never offered it — Admin, where it had API access before).
-The map's `landings` choose Home's variant: `region` for a Regional manager,
-`work` for the problem-category owners. The README's *Roles and permissions*
-has the matrix.
+Who may use what is data: `features` (the catalogue: app, label, levels
+`view` / `edit` / `view,edit`), `role_feature_grants` (a role's level per
+feature, with `hidden_in_menus` for URL-only access), and
+`user_feature_overrides` (one person's exception, with a reason and an
+optional expiry). `effective_level(user, feature)` is the live override,
+otherwise the role's grant, otherwise none. Endpoints use
+`core/access.require_access(Feature.X, "view" | "edit")`; writes need edit.
+`tests/test_feature_access.py` lists every route and fails if one has neither
+a feature check nor an allow-list entry with its reason.
+
+Each pod caches the grants in memory and re-reads them when the one-row
+`access_version` counter changes, checking at most every 30 seconds; the pod
+that made a change applies it at once. The browser reads `GET /me/access`.
+
+Safety rules no tick can break are in `services/access_admin.py`: Users and
+Access stay at Edit on the Admin role and on the last active Admin; Edit on
+acceptance outcome filing and approval only for data scopes all, provinces,
+CRA regions or contractor; "Explorer: every site" never for a scoped role;
+nothing is granted implicitly (Admin gets no workflow edit). Roles carry
+`landing` and `data_scope_type`; the latter decides which data-area field the
+user form asks for and requires.
+
+`app/core/access_matrix.json` (mirrored at `frontend/src/lib/accessMatrix.json`)
+is the day-one seed and the test fixture only.
 
 The map decides *whether*; row-level visibility below decides *which rows*.
 
@@ -2342,6 +2535,22 @@ account may call `/auth/me`, `/auth/me/password` and `/auth/logout`, and
 nothing else. The 403 carries a machine-readable `code` so the frontend routes
 to the change-password screen instead of showing a permission error.
 
+**The sign-in page's settings (UEP-26).** One row in `signin_settings`, seeded
+empty by migration `f9d3b7a2c614`, holds the support contact and an optional
+planned-update notice. Admin edits it in Admin › Sign-in page (feature
+`signin_settings`, Admin = Edit).
+
+| Route | Who | Returns / does |
+|---|---|---|
+| `GET /auth/signin-settings` | anyone, signed out | `{support: {name, hours, email, phone}, notice: {text} \| null}` only; the notice only while switched on and inside its window (either end may be empty). `Cache-Control: public, max-age=60` |
+| `GET /admin/signin-settings` | `signin_settings` View | the full row plus `updated_by_name` |
+| `PUT /admin/signin-settings` | `signin_settings` Edit | validates lengths (80 / 80 / 254 / 40 / 140), the email, the notice text when switched on, and from < to; 422 with the sentence to show. Audited as `signin_settings.changed`, before → after |
+
+The username step of the sign-in page calls nothing, so the page never says
+whether a username exists. The maths captcha is off unless
+`LOGIN_CAPTCHA_ENABLED` is set; `/auth/captcha` and `verify_captcha` remain.
+The lockout and its `429` + `Retry-After` are unchanged.
+
 **There is no outbound mail**, which is why "I forgot my password" is a request
 an administrator actions rather than a link. Building the usual flow would mean
 an SMTP server, a token table and an unauthenticated endpoint that mints
@@ -2400,6 +2609,14 @@ measured which clock the existing values were on rather than assuming — see
 ---
 
 ## 8. How the code is arranged
+
+**Pages load through `lazyPage` (UEP-37).** A deploy removes the old page
+files, so a tab opened before it gets a 404 for them. `lib/lazyPage.js` then
+reloads the tab once per build (a `sessionStorage` key, so it cannot loop);
+`main.jsx` does the same on `vite:preloadError`. If that reload was already
+used, the page error says "A new version of UEP is ready". Use `lazyPage`, not
+`lazy`, for every page in `App.jsx`. nginx sends `index.html` with
+`Cache-Control: no-cache` and keeps `/assets/` immutable.
 
 ```
 backend/app/
@@ -2544,3 +2761,94 @@ above:
 
 The backend tests cover all of these. If a change breaks one, the test is
 probably right.
+
+---
+
+## 10. Where it runs: Docker Compose and Kubernetes (UEP-23)
+
+UEP runs in two shapes from the same two images. **Docker Compose** on one
+machine (`docker-compose.yml`), with its own PostgreSQL container. **IT's
+shared Kubernetes cluster** (`mtn-local`, namespace `prd-uep`), against IT's
+PostgreSQL server; the manifests are in `deploy/k8s/` and the operator's guide
+is `KUBERNETES-RUNBOOK.md`.
+
+```
+VPN user -> Ingress (IT) -> Service frontend:8080 -> nginx pods -> Service backend:8000 -> backend pods -> IT's PostgreSQL :5444
+```
+
+The frontend nginx stays in the path on Kubernetes, rather than the Ingress
+routing `/api` to the backend directly: the security headers, CSP, upload
+limit and timeouts live in nginx and are tested, so both shapes behave the
+same and IT needs only one Ingress rule.
+
+### What the namespace forces, and the answer to each
+
+| Constraint in `prd-uep` | Answer |
+|---|---|
+| No storage (PVC quota 0, ephemeral-storage quota 0) | Files live in PostgreSQL (UEP-20). Both containers run with a read-only root filesystem; their only writable paths are memory-backed `emptyDir` volumes. |
+| No Jobs | Each backend pod migrates on start, under a PostgreSQL advisory lock (`app/scripts/migrate_with_lock.py`): the first pod migrates and seeds, the second waits, then finds nothing to do. A pod never serves until this succeeds. |
+| No live connection over the VPN (exec, log-follow) | The database pre-flight (`app/scripts/db_preflight.py`) runs at every start and writes `[preflight]` lines to the log, readable in Rancher. Manual commands run as one-off task pods (`deploy/k8s/optional/task-pod.example.yaml`). |
+| Quota and LimitRange | Every container sets explicit requests and limits (`deploy/k8s/sizing.yaml`); `scripts/check_k8s_manifests.py` checks the sums, including one rolling-update surge pod per Deployment, in CI. |
+| No cluster-wide objects, no NodePort/LoadBalancer | Only namespaced objects; Services are ClusterIP; users arrive through IT's Ingress. |
+
+### Database settings
+
+`app/core/config.py` builds the connection URL in one place
+(`DatabaseSettings.sqlalchemy_url`), used by the application, Alembic and the
+scripts. It comes from `DATABASE_URL` (Compose; wins if set) or from
+`DB_HOST`/`DB_PORT`/`DB_NAME`/`DB_USER`/`DB_PASSWORD` (Kubernetes), assembled
+by SQLAlchemy so that any character in the password is escaped. Alembic's
+configparser treats `%` as interpolation, so `alembic/env.py` doubles it. The
+password and URL are excluded from the settings' `repr`, and logs only ever
+show `user@host:port/database`.
+
+### Start-up, in order (`backend/entrypoint.sh`)
+
+1. `python -m app.scripts.db_preflight --startup` -- settings present, host
+   resolves, port reachable, login, server version, database name, CREATE
+   permission (a table created and rolled back), what is already there. Stops
+   at the first failure with one plain sentence saying what to ask IT for.
+2. `python -m app.scripts.migrate_with_lock` -- `alembic upgrade head` and
+   `init_db()` under `pg_advisory_lock`. The lock is held on its own
+   autocommit connection (no idle transaction) and is released if the pod
+   dies. Gives up after `MIGRATION_LOCK_TIMEOUT_SECONDS`.
+3. uvicorn.
+
+### Health
+
+`GET /api/health` is **liveness** and never touches the database: Kubernetes
+restarts a pod whose liveness fails, and a database outage must not restart
+every pod in a loop. `GET /api/health/ready` is **readiness**: `SELECT 1` with
+a 2-second limit, 200 `{"status":"ready"}` or 503
+`{"status":"database unavailable"}` and nothing more. Failing it only takes
+the pod out of the Service until it passes again.
+
+### Behind proxies: the client's address and HTTPS
+
+**Client address.** Each proxy appends the address it received the connection
+from to `X-Forwarded-For`. Whatever the client sent in that header itself sits
+to the left, so only the right-most entries can be trusted. `client_ip()`
+(`app/core/rate_limit.py`) takes the entry `TRUSTED_PROXY_HOPS` places from
+the right: 1 on Compose (nginx), 2 on Kubernetes (Ingress, then nginx). A
+header shorter than that means the request did not pass through all our
+proxies, and the connection's own address is used. It used to take the
+left-most entry, which let a client put every login guess on a fresh per-IP
+counter by sending its own header. The per-IP login limit and the audit log's
+IP both use this.
+
+**HTTPS.** On Kubernetes, TLS ends at the Ingress and nginx receives plain
+HTTP, so nginx's `$scheme` is `http`. nginx now forwards the Ingress's
+`X-Forwarded-Proto` when present (`$uep_forwarded_proto`, a `map` in
+`http.conf` and `tls.conf`), and its own `$scheme` otherwise. Without this,
+session cookies would lose the `Secure` flag for users on HTTPS. On Compose
+nothing sits in front of nginx and the behaviour is unchanged.
+
+### Images
+
+Built by GitHub Actions (`.github/workflows/images.yml`) on every push to
+`main`, tagged with the short commit SHA (never `latest`), and pushed to
+GitHub's registry; a second push job targets IT's registry when configured.
+The run also renders `deploy/k8s/` with that tag into one importable file, and
+saves both images as a tarball for carrying into a registry by hand. The four
+site values (registry, host name, Ingress class, database host) live only in
+`deploy/k8s/site.env`; kustomize copies them where they are needed.

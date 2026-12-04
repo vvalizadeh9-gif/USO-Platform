@@ -34,7 +34,10 @@ export default function KpiBand({ state, stream, thisMonth }) {
 
   const tiles = buildKpis(state.data, stream, { thisMonth })
   return (
-    <section className="hk-strip dt-kpi-band acc-kpis" aria-label="Acceptance totals">
+    <section
+      className={`hk-strip dt-kpi-band acc-kpis${tiles.length === 3 ? ' is-three' : ''}`}
+      aria-label="Acceptance totals"
+    >
       {tiles.map((tile, i) => (
         <Tile key={tile.key} tile={tile} index={i} />
       ))}

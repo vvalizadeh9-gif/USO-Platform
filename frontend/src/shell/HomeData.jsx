@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext'
 import { DATA_CHANGED_EVENT } from '../lib/dataChanged'
 import { hasHome } from '../lib/roles'
 import { BACKGROUND_HEADERS } from '../lib/session'
-import { queueCounts } from './appRegistry'
+import { queueCounts, queueLate } from './appRegistry'
 
 /**
  * GET /me/home, read once for the whole shell. Home, the Apps panel, the app
@@ -14,7 +14,7 @@ import { queueCounts } from './appRegistry'
  * per user for a few seconds and empties that cache on every commit.
  */
 const REFRESH_MS = 60000
-const HomeDataContext = createContext({ data: null, error: null, counts: {}, reload: () => {}, enabled: false })
+const HomeDataContext = createContext({ data: null, error: null, counts: {}, late: {}, reload: () => {}, enabled: false })
 
 export function HomeDataProvider({ children }) {
   const { user, mustChangePassword } = useAuth()
@@ -53,7 +53,7 @@ export function HomeDataProvider({ children }) {
   }, [enabled, reload])
 
   const value = useMemo(
-    () => ({ data, error, counts: queueCounts(data), reload, enabled }),
+    () => ({ data, error, counts: queueCounts(data), late: queueLate(data), reload, enabled }),
     [data, error, reload, enabled],
   )
   return <HomeDataContext.Provider value={value}>{children}</HomeDataContext.Provider>

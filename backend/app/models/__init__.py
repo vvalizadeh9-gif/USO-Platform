@@ -10,6 +10,15 @@ from app.models.acceptance import (
     SnapshotContractorCompletion,
     letter_villages,
 )
+from app.models.access import (
+    AccessVersion,
+    BackupConfirmation,
+    ErrorEvent,
+    Feature,
+    RoleFeatureGrant,
+    SystemSnapshot,
+    UserFeatureOverride,
+)
 from app.models.acceptance_case import (
     AcceptanceCase,
     AcceptanceCaseEvent,
@@ -31,11 +40,13 @@ from app.models.health_check import (
     HcTaskTechnology,
     HcTaskVillage,
 )
+from app.models.data_import import ImportBatch, ImportChange, ImportRow
 from app.models.kpi import ProvinceMapping
 from app.models.mojri import MojriImportRun, MojriTrackerStatus
 from app.models.performance import LifecycleStatusHistory
 from app.models.monthly_plan import ContractorMonthlyPlan
 from app.models.province_assignment import ProvinceAssignmentHistory
+from app.models.signin_settings import SignInSettings
 from app.models.sla_policy import SlaPolicy, SlaPolicyHistory
 from app.models.stored_file import StoredFile
 from app.models.submission import (
@@ -66,6 +77,16 @@ from app.models.workitem import (
 )
 
 __all__ = [
+    "ImportBatch",
+    "ImportChange",
+    "ImportRow",
+    "AccessVersion",
+    "BackupConfirmation",
+    "ErrorEvent",
+    "Feature",
+    "RoleFeatureGrant",
+    "SystemSnapshot",
+    "UserFeatureOverride",
     "AcceptanceCase",
     "AcceptanceCaseEvent",
     "AcceptanceRejectionCategory",
@@ -75,6 +96,7 @@ __all__ = [
     "SubmissionLetterFile",
     "SubmissionSettings",
     "ProvinceAssignmentHistory",
+    "SignInSettings",
     "SlaPolicy",
     "SlaPolicyHistory",
     "StoredFile",

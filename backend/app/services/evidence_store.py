@@ -33,6 +33,7 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.models.acceptance import CpmImportBatch
 from app.models.acceptance_workflow import AcceptanceEvidence
+from app.models.data_import import ImportBatch
 from app.models.stored_file import StoredFile
 from app.models.submission import SubmissionLetterFile
 from app.models.workitem import DriveTestEvidence
@@ -60,7 +61,19 @@ ALLOWED_TYPES: dict[str, tuple[str, tuple[bytes, ...]]] = {
     # magic number; its headers are parsed instead (see :func:`_check_eml`).
     "eml": ("Email message", ()),
     "msg": ("Outlook message", _OLE_MAGIC),
+    # UEP-35: a letter scan may be a phone photo or a scanner's TIFF, and an
+    # attachment may be an old Excel, a CSV or a ZIP of several files.
+    "heic": ("HEIC image", ()),
+    "heif": ("HEIF image", ()),
+    "tif": ("TIFF image", (b"II*\x00", b"MM\x00*")),
+    "tiff": ("TIFF image", (b"II*\x00", b"MM\x00*")),
+    "xls": ("Excel 97-2003 workbook", _OLE_MAGIC),
+    "csv": ("CSV file", ()),
+    "zip": ("ZIP archive", _ZIP_MAGIC),
 }
+
+#: HEIC/HEIF carry ``ftyp`` + a brand at byte 4, not a prefix.
+_HEIF_BRANDS = (b"heic", b"heix", b"hevc", b"hevx", b"heim", b"heis", b"mif1", b"msf1")
 
 # What the upload box tells the user it accepts.
 ACCEPTED_EXTENSIONS = sorted(ALLOWED_TYPES)
@@ -81,6 +94,8 @@ FILE_REFERENCES = (
     DriveTestEvidence.sha256,
     SubmissionLetterFile.sha256,
     CpmImportBatch.source_sha256,
+    # UEP-29: the uploaded Data import file, kept (retained) for History.
+    ImportBatch.file_sha256,
 )
 
 
@@ -175,6 +190,11 @@ def validate(filename: str, content: bytes) -> str:
     _label, magics = ALLOWED_TYPES[ext]
     if ext == "eml":
         _check_eml(content)
+    elif ext in ("heic", "heif"):
+        if content[4:8] != b"ftyp" or content[8:12] not in _HEIF_BRANDS:
+            raise EvidenceError(f"The file does not look like a real {ext.upper()} file")
+    elif ext == "csv":
+        _check_csv(content)
     elif not any(content.startswith(m) for m in magics):
         raise EvidenceError(f"The file does not look like a real {ext.upper()} file")
     # WebP is RIFF....WEBP; RIFF alone is also a WAV or an AVI.
@@ -182,6 +202,21 @@ def validate(filename: str, content: bytes) -> str:
         raise EvidenceError("The file does not look like a real WEBP file")
 
     return ext
+
+
+def _check_csv(content: bytes) -> None:
+    """A CSV is text: no NUL bytes, readable as UTF-8 (with or without BOM) or
+    Windows-1256, and not markup renamed .csv."""
+    head = content[:64 * 1024]
+    if b"\x00" in head or head.lstrip()[:1] == b"<":
+        raise EvidenceError("The file does not look like a real CSV file")
+    for encoding in ("utf-8-sig", "cp1256"):
+        try:
+            head.decode(encoding)
+            return
+        except UnicodeDecodeError:
+            continue
+    raise EvidenceError("The file does not look like a real CSV file")
 
 
 #: Headers at least one of which every real message carries.
@@ -309,7 +344,30 @@ _MEDIA_TYPES = {
     "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     "eml": "message/rfc822",
     "msg": "application/vnd.ms-outlook",
+    "heic": "image/heic",
+    "heif": "image/heif",
+    "tif": "image/tiff",
+    "tiff": "image/tiff",
+    "xls": "application/vnd.ms-excel",
+    "csv": "text/csv",
+    "zip": "application/zip",
 }
+
+#: UEP-35: what a letter's files may be. Scan = the letter itself (a PDF or a
+#: picture); attachment = data sent with it. Both optional; at most
+#: MAX_FILES_PER_SUBMISSION files on one letter.
+SCAN_EXTENSIONS = frozenset({"pdf", "jpg", "jpeg", "png", "webp", "heic", "heif", "tif", "tiff"})
+ATTACHMENT_EXTENSIONS = frozenset({"xls", "xlsx", "csv", "zip"})
+
+
+def letter_file_kind(stored_path: str) -> str | None:
+    """``scan``, ``attachment`` or None for a type a letter does not take."""
+    ext = _extension(stored_path)
+    if ext in SCAN_EXTENSIONS:
+        return "scan"
+    if ext in ATTACHMENT_EXTENSIONS:
+        return "attachment"
+    return None
 
 #: How the evidence viewer shows each type (UEP-16): its tag and its renderer.
 KIND_PDF = "pdf"

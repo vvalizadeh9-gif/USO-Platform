@@ -32,6 +32,7 @@ from app.core import count_cache
 from app.models.health_check import HcAssignment, HcRemediation, HcTask
 from app.models.reference import Contractor, User
 from app.models.workitem import Assignment, DriveTest, Site, Village, WorkItem
+from app.services import cpm_columns
 from app.services.health_check import build_assignment_stats, scoped_work_items
 from app.services.tech_parser import parse_technologies
 from app.services.visibility import visible_work_item_ids
@@ -469,6 +470,42 @@ def _own_active_assignment(wi: WorkItem, contractor_id: int) -> Assignment | Non
     return active
 
 
+def _site_facts(db: Session, work_items: list[WorkItem]) -> dict[int, dict]:
+    """What the contractor's panel says about each site (UEP-34): type, on-air
+    date, requested technologies and its target villages, as the Explorer
+    passport lists them, one per village code."""
+    from app.services.action_queues.sources.acceptance import one_per_village
+    from app.services.explorer import on_air_date
+
+    villages: dict[int, list[dict]] = {wi.id: [] for wi in work_items}
+    if villages:
+        rows = db.execute(
+            select(Village.id, Village.work_item_id, Village.village_code,
+                   Village.village_name, Village.target_classification)
+            .where(Village.work_item_id.in_(villages), Village.deleted_at.is_(None))
+        ).all()
+        targets = one_per_village([r for r in rows if cpm_columns.is_pure_target(r[4])])
+        for village_id, wi_id, code, name, _flag in sorted(targets, key=lambda r: (r[2] or "", r[0])):
+            villages[wi_id].append({"id": village_id, "code": code, "name": name})
+    return {
+        wi.id: {
+            "site_type": wi.site_type,
+            "on_air_date": on_air_date(wi),
+            "requested_technologies": parse_technologies(wi.requested_technology),
+            "villages": villages[wi.id],
+        }
+        for wi in work_items
+    }
+
+
+def _dt_test_sla_days(db: Session) -> int:
+    """The drive test's configured SLA (Admin > SLA), the Tests page's clock."""
+    from app.services import pipeline
+    from app.services.dt_workflow import DT_TEST_QUEUE
+
+    return pipeline.sla_days_for(db, [DT_TEST_QUEUE])[DT_TEST_QUEUE]
+
+
 def contractor_dt_todo(db: Session, user: User) -> list[dict]:
     """One contractor's To Do tab: their own rows of ``dt_in_progress``.
 
@@ -488,9 +525,13 @@ def contractor_dt_todo(db: Session, user: User) -> list[dict]:
     rows = dt_in_progress(db, user, work_items=work_items)
 
     latest_dt = _active_drive_test_by_work_item(db, user)
+    listed = {row["work_item_id"] for row in rows}
+    facts = _site_facts(db, [wi for wi in work_items if wi.id in listed])
+    sla_days = _dt_test_sla_days(db)
     for row in rows:
         dt = latest_dt.get(row["work_item_id"])
         row["active_drive_test_id"] = dt.id if dt else None
+        row.update(facts[row["work_item_id"]], sla_days=sla_days)
     return rows
 
 
@@ -528,11 +569,13 @@ def contractor_dt_submitted(db: Session, user: User) -> list[dict]:
         .all()
     )
 
+    facts = _site_facts(db, [wi for _dt, wi, _site in rows])
     out = []
     for dt, wi, site in rows:
         submitted_at = _aware(dt.submitted_at or dt.created_at)
         out.append(
             {
+                **facts[wi.id],
                 "work_item_id": wi.id,
                 "drive_test_id": dt.id,
                 "site_code": site.site_code,
@@ -616,24 +659,22 @@ def _counts(db: Session, user: User) -> dict[str, int]:
 
     # --- HC Pool: every on-air site whose drive test is not Done --------
     from app.services import cpm_columns as C
-    from app.services.health_check import work_item_ids_in_open_hc
+    from app.services.health_check import hc_block_reasons
 
-    busy = work_item_ids_in_open_hc(db)
-    pool = pool_assignable = 0
-    for wi_id, last_stage, dt_status in db.execute(
-        select(WorkItem.id, WorkItem.last_stage, WorkItem.dt_status).where(
-            WorkItem.id.in_(scoped)
+    pool_ids = [
+        wi_id
+        for wi_id, last_stage, dt_status in db.execute(
+            select(WorkItem.id, WorkItem.last_stage, WorkItem.dt_status).where(
+                WorkItem.id.in_(scoped)
+            )
         )
-    ):
-        if C.normalize_stage(last_stage) not in C.ONAIR_STAGES:
-            continue
-        if C.normalize_dt_status(dt_status) in C.DT_STATUS_EXCLUDED_FROM_HC:
-            continue
-        pool += 1
-        # Every pool state but "In health check" is assignable (see
-        # HC_ASSIGNABLE_STATES), and that state is exactly "in ``busy``".
-        if wi_id not in busy:
-            pool_assignable += 1
+        if C.normalize_stage(last_stage) in C.ONAIR_STAGES
+        and C.normalize_dt_status(dt_status) not in C.DT_STATUS_EXCLUDED_FROM_HC
+    ]
+    pool = len(pool_ids)
+    # UEP-24 F1: the assignable slice is New and Ready for re-check, never a
+    # site in drive test -- the rule the basket flag and the write both apply.
+    pool_assignable = pool - len(hc_block_reasons(db, pool_ids))
 
     # --- HC In Progress: pending sites of every assignment in scope -------
     # ``in_progress`` lists an assignment once any in-scope site of it is
@@ -851,10 +892,17 @@ def with_villages(db: Session, rows: list[dict], key: str = "work_item_id") -> l
             .order_by(Village.village_name.asc(), Village.id.asc())
         ):
             names.setdefault(wi_id, []).append(name)
+    # UEP-31: every village, for the count's list; new = added in CPM after
+    # the site's first drive test and not covered yet.
+    from app.services.dt_workflow import new_village_ids, villages_of
+
+    every = villages_of(db, ids)
+    fresh = {vid for vids in new_village_ids(db, ids).values() for vid in vids}
     for row in rows:
         mine = names.get(row[key], [])
         row["village"] = mine[0] if mine else None
         row["village_count"] = len(mine)
+        row["villages"] = [{**v, "is_new": v["id"] in fresh} for v in every.get(row[key], [])]
     return rows
 
 

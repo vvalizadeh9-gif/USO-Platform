@@ -84,21 +84,24 @@ function PipBody({ view }) {
         <PlanRow key={row.kind} row={row} />
       ))}
 
-      <dl className="acc-pip-todate" data-testid="pip-to-date">
-        <div>
-          <dt>Approved to date</dt>
-          <dd className="tnum">{fmt(view.toDate.approved)}</dd>
-        </div>
-        <div>
-          <dt>{view.toDate.planLabel}</dt>
-          <dd className="tnum">{fmt(view.toDate.plan)}</dd>
-        </div>
+      <div className="acc-pip-todate" data-testid="pip-to-date">
+        {/* A dl holds terms only: the gap sits beside it. */}
+        <dl>
+          <div>
+            <dt>Approved to date</dt>
+            <dd className="tnum">{fmt(view.toDate.approved)}</dd>
+          </div>
+          <div>
+            <dt>{view.toDate.planLabel}</dt>
+            <dd className="tnum">{fmt(view.toDate.plan)}</dd>
+          </div>
+        </dl>
         {view.toDate.gap && (
           <span className={`acc-pip-gap tnum${view.toDate.gap.tone ? ` acc-tone-${view.toDate.gap.tone}` : ''}`}>
             {view.toDate.gap.text}
           </span>
         )}
-      </dl>
+      </div>
     </div>
   )
 }

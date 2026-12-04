@@ -16,8 +16,13 @@ from app.core.digits import to_latin
 from app.models.acceptance_case import STATE_REJECTED, STATE_WAITING
 from app.models.reference import User
 
-from . import counts, rules
+from . import counts, filing_view, rules, scope
 from .scope import CaseRow
+
+VIEW_GROUPS = "groups"
+#: UEP-32: one row per village with its status bucket, techs and last comment.
+VIEW_VILLAGES = "villages"
+VIEWS = (VIEW_GROUPS, VIEW_VILLAGES)
 
 
 class InboxError(ValueError):
@@ -29,6 +34,7 @@ class Filters:
     q: str | None = None
     basket: str | None = None
     bucket: str | None = None
+    contractor_id: int | None = None
 
 
 def search_terms(q: str | None) -> list[str]:
@@ -84,12 +90,46 @@ def _ordered(rows: list[CaseRow]) -> list[CaseRow]:
     return sorted(rows, key=lambda r: (-r.days_in_basket, r.village_name or "", r.case_id))
 
 
-def build(db: Session, user: User, authority: str, tab: str, flt: Filters) -> dict:
+def _visible(db: Session, user: User, c: rules.Clock, authority: str) -> tuple[list[CaseRow], list[CaseRow]]:
+    """(the inbox's own cases, every case the village view shows). They differ
+    only for a contractor, who also reads their villages in other baskets."""
+    if scope.viewer_kind(user) != scope.KIND_CONTRACTOR:
+        rows = counts.open_cases(db, user, c, authority)
+        return rows, rows
+    wide = scope.load_cases(db, user, c, authority=authority, open_only=True,
+                            kind=scope.KIND_CONTRACTOR_READ)
+    return [r for r in wide if scope.contractor_acts_on(r)], wide
+
+
+def _villages(db: Session, authority: str, own: list[CaseRow], wide: list[CaseRow],
+              flt: Filters, terms: list[str], c: rules.Clock) -> dict:
+    mine = {r.case_id for r in own}
+    read_only = {r.case_id for r in wide if r.case_id not in mine}
+    by_contractor = [r for r in wide if flt.contractor_id is None or r.contractor_id == flt.contractor_id]
+    keyed = [(r, filing_view.bucket_of(r, r.case_id in read_only)) for r in by_contractor]
+    shown = [(r, k) for r, k in keyed if matches_search(r, terms)]
+    return {
+        "buckets": filing_view.bucket_counts(keyed),
+        "rows": filing_view.build_rows(db, authority, shown, read_only, c),
+        "contractors": filing_view.contractor_options(wide),
+    }
+
+
+def build(db: Session, user: User, authority: str, tab: str, flt: Filters,
+          view: str = VIEW_GROUPS) -> dict:
     if tab not in counts.TABS:
         raise InboxError(f"tab must be one of {', '.join(counts.TABS)}")
+    if view not in VIEWS:
+        raise InboxError(f"view must be one of {', '.join(VIEWS)}")
     c = counts.clock(db)
-    everything = counts.open_cases(db, user, c, authority)
+    everything, wide = _visible(db, user, c, authority)
     terms = search_terms(flt.q)
+    if view == VIEW_VILLAGES:
+        return {
+            "authority": authority, "view": view, "counts": counts.tab_counts(everything),
+            "groups": [], "sla_days": c.sla_days, "fresh_days": c.fresh_days,
+            **_villages(db, authority, everything, wide, flt, terms, c),
+        }
     shown = [r for r in everything if counts.in_tab(r, tab) and matches_filters(r, flt, terms)]
     waiting = _ordered([r for r in shown if r.state == STATE_WAITING])
     rejected = _ordered([r for r in shown if r.state == STATE_REJECTED])

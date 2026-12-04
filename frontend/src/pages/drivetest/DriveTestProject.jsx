@@ -1,17 +1,19 @@
 import Icon from '../../components/Icon'
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import api from '../../api/client'
 import { describeBlobError, filenameFrom, saveBlob } from '../../lib/download'
 import PageFrame from '../../components/PageFrame'
 import { Banner, PageBar, Tabs } from '../../components/ui'
 import { useToast } from '../../context/ToastContext'
+import { useAuth } from '../../context/AuthContext'
 import { CardBoundary } from '../../components/ErrorBoundary'
 import BreakdownCard, { BreakdownTabs } from './BreakdownCard'
 import { DrillProvider } from './DrillPanel'
 import ContractorScorecard from './ContractorScorecard'
 import InfoTip from './InfoTip'
-import KpiBand, { KpiSkeleton } from './KpiBand'
+import KpiBand, { ContractorKpiBand, KpiSkeleton } from './KpiBand'
+import { DurationBars, ProvinceSplit } from './ContractorBreakdowns'
 import MonthLabel from '../../components/MonthLabel'
 import PipThisMonth from './PipThisMonth'
 import ProvinceList, { ProvinceSearch, matchProvinces } from './ProvinceList'
@@ -47,7 +49,8 @@ const VIEW_TABS = [
   { key: BREAKDOWNS, label: 'Breakdowns' },
   { key: RANKINGS, label: 'Contractors & provinces' },
 ]
-const VIEW_KEYS = new Set(VIEW_TABS.map((t) => t.key))
+/** A contractor compares no companies or provinces: two views (UEP-38). */
+const OWN_TABS = VIEW_TABS.filter((t) => t.key !== RANKINGS)
 
 /** Every breakdown bar is the accent, on the track: the bars are a share, and
  * the card's title names the state. Folded and uncategorized rows take the
@@ -85,6 +88,9 @@ export default function DriveTestProject() {
   const [provinceSearch, setProvinceSearch] = useState('')
   const [exporting, setExporting] = useState(false)
   const toast = useToast()
+  const { user } = useAuth()
+  const own = user?.role?.name === 'Contractor'
+  const tabs = own ? OWN_TABS : VIEW_TABS
 
   const data = overview.data
   const provinces = useMemo(() => data?.provinces ?? [], [data])
@@ -115,7 +121,14 @@ export default function DriveTestProject() {
 
   const [searchParams, setSearchParams] = useSearchParams()
   const requested = searchParams.get('tab')
-  const view = VIEW_KEYS.has(requested) ? requested : OVERVIEW
+  const view = tabs.some((t) => t.key === requested) ? requested : OVERVIEW
+  // A contractor's old link to the third view lands on Overview (UEP-38).
+  useEffect(() => {
+    if (!own || requested !== RANKINGS) return
+    const params = new URLSearchParams(searchParams)
+    params.delete('tab')
+    setSearchParams(params, { replace: true })
+  }, [own, requested, searchParams, setSearchParams])
   const setView = useCallback(
     (next) => {
       const params = new URLSearchParams(searchParams)
@@ -255,7 +268,7 @@ export default function DriveTestProject() {
                 exporting={exporting}
               />
             }
-            tabs={<Tabs label="Dashboard view" tabs={VIEW_TABS} value={view} onChange={setView} />}
+            tabs={<Tabs label="Dashboard view" tabs={tabs} value={view} onChange={setView} />}
           />
         }
       >
@@ -273,8 +286,9 @@ export default function DriveTestProject() {
             </Banner>
           )}
 
-          {provinceId != null && data?.kpis.total_onair.value === 0 ? (
-            <EmptyProvince name={provinceName} onShowAll={() => setProvince(null)} />
+          {provinceId != null &&
+          (own ? data?.total_assigned : data?.kpis.total_onair.value) === 0 ? (
+            <EmptyProvince own={own} name={provinceName} onShowAll={() => setProvince(null)} />
           ) : view === OVERVIEW ? (
             <div className="dt-view" role="tabpanel" aria-label="Overview">
               {overview.loading && !data ? (
@@ -282,7 +296,11 @@ export default function DriveTestProject() {
               ) : (
                 data && (
                   <CardBoundary title="Totals" tile="cell-tower">
-                    <KpiBand kpis={data.kpis} provinceId={provinceId} series={sparkSeries} />
+                    {own ? (
+                      <ContractorKpiBand data={data} provinceId={provinceId} />
+                    ) : (
+                      <KpiBand kpis={data.kpis} provinceId={provinceId} series={sparkSeries} />
+                    )}
                   </CardBoundary>
                 )
               )}
@@ -300,7 +318,7 @@ export default function DriveTestProject() {
                     as they did would jump under the reader. No subtitle: the chart
                     is always every month, cumulatively, and the info note says so. */}
                 <Section
-                  title="On air vs DT done"
+                  title={own ? 'Assigned vs DT done' : 'On air vs DT done'}
                   inline
                   state={flow}
                   onRetry={refresh}
@@ -344,8 +362,10 @@ export default function DriveTestProject() {
                       )
                     ) : (
                       <div className="dt-empty">
-                        No on-air or drive-test activity has been recorded yet. The chart fills in
-                        as sites go on air and are drive-tested.
+                        {own
+                          ? 'Nothing has been assigned or drive-tested yet.'
+                          : 'No on-air or drive-test activity has been recorded yet. The chart ' +
+                            'fills in as sites go on air and are drive-tested.'}
                       </div>
                     )
                   }
@@ -355,6 +375,7 @@ export default function DriveTestProject() {
                     month in progress, then what the last month did. */}
                 <div className="dt-stack">
                   <PipThisMonth
+                    own={own}
                     state={plan}
                     onRetry={refresh}
                     scoped={provinceId != null}
@@ -378,10 +399,14 @@ export default function DriveTestProject() {
                       actions={<NetChange value={flowNet(trend.data.latest_flows)} />}
                       info={
                         <InfoTip label="How What moved is counted">
-                          Completions are counted directly. Arrivals are derived from the balances.
-                          Problem flags and resolutions are counted where the platform dates the
-                          change and reconciled against the balances where it does not. The scale
-                          starts at {count(flowScale(trend.data.latest_flows).floor)}, not zero.
+                          {own
+                            ? 'Your sites, counted at the start of the month and today. '
+                            : 'Completions are counted directly. Arrivals are derived from the ' +
+                              'balances. Problem flags and resolutions are counted where the ' +
+                              'platform dates the change and reconciled against the balances ' +
+                              'where it does not. '}
+                          The scale starts at {count(flowScale(trend.data.latest_flows).floor)}, not
+                          zero.
                         </InfoTip>
                       }
                       className="dt-flow-section"
@@ -390,6 +415,36 @@ export default function DriveTestProject() {
                     </Section>
                   )}
                 </div>
+              </div>
+            </div>
+          ) : view === BREAKDOWNS && own ? (
+            <div className="dt-view" role="tabpanel" aria-label="Breakdowns">
+              <div className="dt-pair">
+                <Section
+                  title="By province"
+                  inline
+                  className="dt-breakdown-section"
+                  state={overview}
+                  onRetry={refresh}
+                >
+                  {(d) => <ProvinceSplit rows={d.by_province} provinceId={provinceId} />}
+                </Section>
+                <Section
+                  title="Assignment → DT done"
+                  inline
+                  className="dt-breakdown-section"
+                  state={overview}
+                  onRetry={refresh}
+                >
+                  {(d) => (
+                    <DurationBars
+                      points={d.by_duration}
+                      noAssignmentDate={d.no_assignment_date}
+                      noDtDate={d.no_dt_date}
+                      provinceId={provinceId}
+                    />
+                  )}
+                </Section>
               </div>
             </div>
           ) : view === BREAKDOWNS ? (
@@ -583,16 +638,20 @@ function SectionTotal({ value, label }) {
 
 /** A province with nothing on air: one centred card in place of the tab's
  * content, with the way back to the whole programme. */
-function EmptyProvince({ name, onShowAll }) {
+function EmptyProvince({ own, name, onShowAll }) {
   return (
     <div className="dt-empty-province" role="status">
       <span className="ui-card-chip dt-card-tile" aria-hidden="true">
         <Icon name="cell-tower" size={16} />
       </span>
       <h2>
-        No on-air sites in <span className="dt-farsi">{name ?? 'this province'}</span> yet
+        No {own ? 'assigned' : 'on-air'} sites in{' '}
+        <span className="dt-farsi">{name ?? 'this province'}</span> yet
       </h2>
-      <p>Drive test figures appear here once a site in this province goes on air.</p>
+      <p>
+        Drive test figures appear here once a site in this province{' '}
+        {own ? 'is assigned to you' : 'goes on air'}.
+      </p>
       <button type="button" className="btn" onClick={onShowAll}>
         Show all provinces
       </button>

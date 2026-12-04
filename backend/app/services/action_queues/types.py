@@ -66,6 +66,8 @@ HOME_QUEUES: dict[HomeGroup, tuple[str, ...] | None] = {
         "ict_pending", "cra_pending", "ict_to_validate", "cra_to_validate",
         # UEP-22: a contractor's and a team's baskets.
         "ict_case_waiting", "cra_case_waiting", "case_rejected_contractor", "case_team_basket",
+        # UEP-24 F9: the PM's and coordinators' view of work stuck elsewhere.
+        "acceptance_team_baskets", "mojri_tracker",
     ),
     HomeGroup.PLANS: None,
 }
@@ -78,7 +80,8 @@ HOME_ONLY: tuple[str, ...] = ("submit_to_ict", "ict_mojri_follow_up")
 #: Queues Home counts for an app rail badge and a page header but shows on no
 #: card: the Filing page's own number (UEP-16), which overlaps the headline
 #: Pending ICT / Pending CRA rows.
-RAIL_QUEUES: tuple[str, ...] = ("acceptance_filing",)
+#: UEP-37: a contractor's ICT/CRA filing badges, which overlap their Home rows.
+RAIL_QUEUES: tuple[str, ...] = ("acceptance_filing", "ict_case_filing", "cra_case_filing")
 
 #: Cards that show their queues even at zero. None since UEP-02: an empty
 #: queue's row is hidden, and a card with no rows is hidden.
@@ -123,7 +126,24 @@ class SlaKind(str, Enum):
 DateKind = Literal["since", "due"]
 
 #: What one item of a queue is, as Home words its count ("9 sites").
-Unit = Literal["sites", "villages", "fixes", "plans", "changes"]
+#: ``days`` is the Mojri tracker row (UEP-24 F9): one item, worded by age.
+Unit = Literal["sites", "villages", "fixes", "plans", "changes", "days"]
+
+#: Who acts next on a queue's items (UEP-27 §5.1):
+#:
+#: * ``self``     -- the viewer: Home's **To do**;
+#: * ``others``   -- someone else holds them (ICT, CRA, a contractor, a team)
+#:   and the viewer chases: **Waiting on others**;
+#: * ``reminder`` -- a nudge, never counted in either (the Mojri tracker).
+Holder = Literal["self", "others", "reminder"]
+HOLDERS: tuple[str, ...] = ("self", "others", "reminder")
+
+#: What a queue's ``PendingItem.entity_id`` points at, so Home's list panel can
+#: say which site, village and province each item is (``details.py``).
+EntityKind = Literal[
+    "work_item", "hc_task", "remediation", "drive_test", "village",
+    "submission_item", "case", "plan", "cpm_change", "none",
+]
 
 
 @dataclass(frozen=True)
@@ -164,6 +184,11 @@ class QueueDefinition:
     sla: SlaKind
     date_kind: DateKind
     fetch: Callable[[QueueContext], list[PendingItem]]
+    #: Who acts next (UEP-27). Required: a queue cannot be added without
+    #: saying whether it is the viewer's to do or someone else's to chase.
+    holder: Holder
+    #: What its items' ids are (UEP-27 list panel).
+    entity: EntityKind
     unit: Unit = "sites"
     #: False for a queue only Home shows (and the snapshot records): it
     #: overlaps queues already on the board, which would count it twice.

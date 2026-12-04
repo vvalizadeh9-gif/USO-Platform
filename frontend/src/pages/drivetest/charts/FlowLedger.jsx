@@ -41,7 +41,10 @@ export default function FlowLedger({ flows, monthLabel }) {
   const { opening_remaining: opening, closing_remaining: closing } = flows
   const arrived = flows.new_onair
   const completed = flows.dt_completed
-  const { floor, span, afterArrivals } = flowScale(flows)
+  const moved = flows.moved_away ?? 0
+  // A contractor's ledger counts new assignments (UEP-37, UEP-38).
+  const own = flows.new_assignments != null
+  const { floor, span, afterArrivals, afterCompletions } = flowScale(flows)
   const at = (v) => ((v - floor) / span) * 100
 
   /** The four bars, each one spanning the two levels it sits between.
@@ -55,20 +58,23 @@ export default function FlowLedger({ flows, monthLabel }) {
    * (the "done" series, as everywhere on this page). Every figure is ink. */
   const bars = [
     { key: 'opening', label: 'Start of month', kind: 'balance', top: opening, bottom: floor, figure: count(opening) },
-    { key: 'arrived', label: 'New on air', kind: 'up', top: afterArrivals, bottom: opening, figure: `+${count(arrived)}` },
-    { key: 'completed', label: 'Drive tests done', kind: 'down', top: afterArrivals, bottom: closing, figure: `−${count(completed)}` },
+    { key: 'arrived', label: own ? 'New assignments' : 'New on air', kind: 'up', top: afterArrivals, bottom: opening, figure: `+${count(arrived)}` },
+    { key: 'completed', label: 'Drive tests done', kind: 'down', top: afterArrivals, bottom: moved ? afterCompletions : closing, figure: `−${count(completed)}` },
+    ...(moved ? [{ key: 'moved', label: 'Moved to another contractor', kind: 'down', top: afterCompletions, bottom: closing, figure: `−${count(moved)}` }] : []),
     { key: 'closing', label: 'Today', kind: 'balance', top: closing, bottom: floor, figure: count(closing) },
   ]
   // The level each connector runs at: from the top of the bar before it.
-  const linkLevel = [null, opening, afterArrivals, closing]
+  const linkLevel = [null, opening, afterArrivals, ...(moved ? [afterCompletions] : []), closing]
 
   return (
     <div
       className="dt-wf"
       role="img"
       aria-label={
-        `${monthLabel}: opened at ${opening} remaining, ${arrived} sites came on air, ` +
-        `${completed} drive tests were completed, closed at ${closing} remaining.`
+        `${monthLabel}: opened at ${opening} remaining, ` +
+        `${arrived} sites ${own ? 'were newly assigned' : 'came on air'}, ` +
+        `${completed} drive tests were completed, ` +
+        `${moved ? `${moved} moved to another contractor, ` : ''}closed at ${closing} remaining.`
       }
     >
       {/* Four rows (UEP-04): label, the bar on its track, the figure. The

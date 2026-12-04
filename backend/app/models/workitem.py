@@ -10,10 +10,13 @@ from sqlalchemy import (
     DateTime,
     Float,
     ForeignKey,
+    Index,
     Integer,
+    SmallInteger,
     String,
     Text,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -54,7 +57,10 @@ class WorkItem(Base):
     """Aggregate root. Unique per (site, site_type)."""
 
     __tablename__ = "work_items"
-    __table_args__ = (UniqueConstraint("site_id", "site_type", name="uq_site_type"),)
+    __table_args__ = (
+        UniqueConstraint("site_id", "site_type", name="uq_site_type"),
+        Index("ix_work_items_lifecycle_stage", "lifecycle_stage", "lifecycle_stage_since"),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     site_id: Mapped[int] = mapped_column(ForeignKey("sites.id"), nullable=False, index=True)
@@ -103,6 +109,13 @@ class WorkItem(Base):
     site_contractor_id: Mapped[int | None] = mapped_column(
         ForeignKey("contractors.id"), index=True
     )
+
+    # UEP-28: the open journey step (index in explorer_journey.STEP_ORDER,
+    # 6 = acceptance done) and the day its clock started. A cache of the
+    # record page's step facts, kept by services.lifecycle_stage so the
+    # Explorer list can sort every site by stage in SQL.
+    lifecycle_stage: Mapped[int | None] = mapped_column(SmallInteger)
+    lifecycle_stage_since: Mapped[date | None] = mapped_column(Date)
 
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
@@ -233,6 +246,13 @@ class Assignment(Base):
     # implicitly whenever a new assignment supersedes this one.
     returned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     return_reason: Mapped[str | None] = mapped_column(Text)
+    # UEP-29: written by Admin > Data import ("import") or in the app ("app").
+    source: Mapped[str] = mapped_column(
+        String(10), server_default="app", nullable=False
+    )
+    import_batch_id: Mapped[int | None] = mapped_column(
+        ForeignKey("import_batches.id"), index=True
+    )
 
     work_item: Mapped[WorkItem] = relationship(back_populates="assignments")
     contractor = relationship("Contractor")
@@ -250,6 +270,16 @@ class AssignmentVillage(Base):
 
 class DriveTest(Base):
     __tablename__ = "drive_tests"
+    __table_args__ = (
+        # One drive test waiting for review per site (UEP-24 F2).
+        Index(
+            "uq_drive_tests_one_submitted",
+            "work_item_id",
+            unique=True,
+            postgresql_where=text("status = 'Submitted'"),
+            sqlite_where=text("status = 'Submitted'"),
+        ),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     work_item_id: Mapped[int] = mapped_column(
@@ -268,7 +298,10 @@ class DriveTest(Base):
     report_link: Mapped[str | None] = mapped_column(String(500))
     status: Mapped[str] = mapped_column(
         String(20), default="Submitted", nullable=False
-    )  # Submitted|Approved|Rejected|Returned
+    )  # Submitted|Approved|Rejected|Returned|Superseded
+    # Superseded (UEP-24 F2): a duplicate submission replaced by a later one.
+    # Counted nowhere, shown in history. At most one Submitted row per work
+    # item, held by the partial unique index ``uq_drive_tests_one_submitted``.
 
     coordinator_reviewed_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     coordinator_reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -279,6 +312,13 @@ class DriveTest(Base):
     pm_comment: Mapped[str | None] = mapped_column(Text)
 
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    # UEP-29: written by Admin > Data import ("import") or in the app ("app").
+    source: Mapped[str] = mapped_column(
+        String(10), server_default="app", nullable=False
+    )
+    import_batch_id: Mapped[int | None] = mapped_column(
+        ForeignKey("import_batches.id"), index=True
+    )
 
     work_item: Mapped[WorkItem] = relationship(back_populates="drive_tests")
     evidence: Mapped[list[DriveTestEvidence]] = relationship(

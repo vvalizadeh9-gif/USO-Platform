@@ -408,8 +408,10 @@ def _home(client, h) -> dict:
 def test_counts_agree_across_inbox_home_and_baskets(client, who):
     ict, cra = _inbox(client, who["pm"], "ICT"), _inbox(client, who["pm"], "CRA")
     home = _home(client, who["pm"])
-    assert home["ict_pending"]["count"] == ict["counts"]["all"]
-    assert home["cra_pending"]["count"] == cra["counts"]["all"]
+    # UEP-37: a village in validation is in the validation count, not here.
+    waiting_filing = [r for r in _rows(ict).values() if not r["in_validation"]]
+    assert home["ict_pending"]["count"] == len(waiting_filing)
+    assert home["cra_pending"]["count"] == sum(not r["in_validation"] for r in _rows(cra).values())
     assert home["ict_pending"]["acceptance"]["no_comment"] == ict["counts"]["no_comment"]
     grid = client.get(INSIGHTS, headers=who["pm"]).json()
     assert grid["open"] == ict["counts"]["all"] + cra["counts"]["all"]
@@ -419,7 +421,8 @@ def test_counts_agree_across_inbox_home_and_baskets(client, who):
 
     co = _home(client, who["co_a"])
     mine = _inbox(client, who["co_a"], "ICT")
-    assert co["ict_case_waiting"]["count"] == mine["counts"]["waiting"]
+    assert co["ict_case_waiting"]["count"] == sum(
+        r["state"] == "waiting" and not r["in_validation"] for r in _rows(mine).values())
 
 
 def test_basket_cell_lists_its_villages(client, who):
@@ -439,3 +442,390 @@ def test_explorer_side_carries_the_case(client, who):
     village = r.json()["villages"][0]
     assert village["ict"]["case"]["state"] == "waiting"
     assert village["ict"]["case"]["basket"] == "Contractor A"
+
+
+# ---------------------------------------------------------------------------
+# UEP-24 F5: ICT and CRA are separate tasks -- either may be approved first
+# ---------------------------------------------------------------------------
+def _box(client, h, village, authority, side):
+    boxes = client.get(f"{API}/cases/{village}", headers=h, params={"authority": authority}).json()["boxes"]
+    return next(b for b in boxes if b["authority"] == side)
+
+
+def test_f5_cra_may_be_approved_while_ict_is_still_waiting(client, who):
+    r = _save(client, who["pm"], [V["b1"]], "approved", authority="CRA",
+              comment="CRA letter received", **_letter(client, who["pm"]))
+    assert r.status_code == 200, r.text
+    # Filing's CRA side still says ICT is waiting.
+    assert _box(client, who["pm"], V["b1"], "CRA", "ICT")["label"] == "Waiting for ICT"
+    assert _box(client, who["pm"], V["b1"], "CRA", "CRA")["state"] == "approved"
+    r = _save(client, who["pm"], [V["b1"]], "approved", comment="ICT letter received",
+              **_letter(client, who["pm"]))
+    assert r.status_code == 200, r.text
+
+
+def test_f5_ict_first_then_cra_also_works(client, who):
+    r = _save(client, who["pm"], [V["sent"]], "approved", comment="ICT letter received",
+              **_letter(client, who["pm"]))
+    assert r.status_code == 200, r.text
+    r = _save(client, who["pm"], [V["sent"]], "approved", authority="cra",
+              comment="CRA letter received", **_letter(client, who["pm"]))
+    assert r.status_code == 200, r.text
+
+
+# ---------------------------------------------------------------------------
+# UEP-24 F10: a rejection owner comments on, and marks fixed, its own cases
+# ---------------------------------------------------------------------------
+def test_f10_cpg_power_comments_and_marks_fixed_its_own_case(client, who):
+    r = _save(client, who["pm"], [V["a1"]], "rejected", comment="No mains power",
+              category="cpg_power", **_letter(client, who["pm"]))
+    assert r.status_code == 200, r.text
+    case_id = _box(client, who["pm"], V["a1"], "ICT", "ICT")["case_id"]
+    assert _inbox(client, who["power"])["can"]["owner_fix"] is True
+
+    # Another team's case is not there for them; neither is a move or a verdict.
+    assert client.post(f"{API}/cases/{case_id}/owner", headers=who["pso"],
+                       json={"action": "fixed", "comment": "x"}).status_code == 404
+    assert client.post(f"{API}/cases/{case_id}/basket", headers=who["power"],
+                       json={"category_id": 1, "reason": "not ours"}).status_code == 403
+    assert client.post(f"{API}/cases/{case_id}/owner", headers=who["power"],
+                       json={"action": "fixed", "comment": "  "}).status_code == 400
+
+    r = client.post(f"{API}/cases/{case_id}/owner", headers=who["power"],
+                    json={"action": "comment", "comment": "Generator ordered"})
+    assert r.status_code == 200, r.text
+    assert V["a1"] in _rows(_inbox(client, who["power"]))
+
+    r = client.post(f"{API}/cases/{case_id}/owner", headers=who["power"], json={
+        "action": "fixed", "comment": "Grid connected", "scan_ids": [_scan(client, who["power"])]})
+    assert r.status_code == 200, r.text
+    assert V["a1"] not in _rows(_inbox(client, who["power"]))
+    assert _rows(_inbox(client, who["co_a"]))[V["a1"]]["state"] == "waiting"
+    steps = client.get(f"{API}/cases/{V['a1']}/history", headers=who["pm"],
+                       params={"authority": "ICT"}).json()["steps"]
+    assert [s["kind"] for s in steps][-4:] == ["rejected", "comment", "fixed", "now"]
+
+    from app.models.acceptance import AuditLog
+
+    db = SessionLocal()
+    try:
+        logged = db.query(AuditLog).filter(AuditLog.entity_type == "AcceptanceCase",
+                                           AuditLog.entity_id == case_id).all()
+        assert {(e.new_value or {}).get("owner_action") for e in logged} >= {"comment", "fixed"}
+    finally:
+        db.close()
+
+
+# ---------------------------------------------------------------------------
+# UEP-32: Filing's village view and a result per technology
+# ---------------------------------------------------------------------------
+def _xlsx_bytes(rows=(("Code", "Result"), ("C-m1", "OK"))) -> bytes:
+    import io
+
+    from openpyxl import Workbook
+
+    book = Workbook()
+    for r in rows:
+        book.active.append(list(r))
+    out = io.BytesIO()
+    book.save(out)
+    return out.getvalue()
+
+
+def _upload(client, h, name, body) -> str:
+    r = client.post(f"{API}/scans", headers=h, files={"file": (name, body)})
+    assert r.status_code == 201, r.text
+    return r.json()["scan_id"]
+
+
+def _add_village(label, tech, *, province="p1", contractor="ca") -> int:
+    """A fresh on-air village after the seed (its case is made on the next inbox read)."""
+    from app.models.workitem import Site, Village, WorkItem
+
+    db = SessionLocal()
+    try:
+        site = Site(site_code=f"CS-{label}", province_id=IDS[province])
+        db.add(site)
+        db.flush()
+        wi = WorkItem(site_id=site.id, site_type="Target", requested_technology=tech, dt_status="Done",
+                      dt_sc_contractor_id=IDS[contractor], dt_date_gregorian=date(2015, 1, 1),
+                      current_stage="DT Done", last_stage=ONAIR)
+        db.add(wi)
+        db.flush()
+        v = Village(work_item_id=wi.id, village_code=f"C-{label}", village_name=f"روستا {label}",
+                    target_classification="هدف", ict_status="NotFiled")
+        db.add(v)
+        db.commit()
+        V[label] = v.id
+        return v.id
+    finally:
+        db.close()
+
+
+def _villages(client, h, authority="ICT", **params) -> dict:
+    return _inbox(client, h, authority, view="villages", **params)
+
+
+def _items(client, h, items, comment="Letter received", authority="ICT", scans=None):
+    return client.post(f"{API}/cases/update", headers=h, json={
+        "authority": authority, "comment": comment, "letter_no": "9941", "letter_date": "1405/08/21",
+        "scan_ids": scans if scans is not None else [_scan(client, h)], "items": items,
+    })
+
+
+def _claims_of(village_id) -> dict[str, str]:
+    from app.models.acceptance_workflow import AcceptanceSubmission
+
+    db = SessionLocal()
+    try:
+        sub = (db.query(AcceptanceSubmission).filter_by(village_id=village_id, authority="ICT")
+               .order_by(AcceptanceSubmission.id.desc()).first())
+        return {t.technology: t.claimed_status for t in sub.technologies}
+    finally:
+        db.close()
+
+
+def test_uep32_village_view_rows_carry_province_contractor_techs_and_bucket(client, who):
+    _add_village("m1", "2G3G4G")
+    payload = _villages(client, who["pm"])
+    rows = {r["village_id"]: r for r in payload["rows"]}
+    m1 = rows[V["m1"]]
+    assert m1["province"] == "CaseProv1" and m1["contractor"] == "Contractor A"
+    assert [t["tech"] for t in m1["techs"]] == ["2G", "3G", "4G"]
+    assert {t["state"] for t in m1["techs"]} == {"waiting"}
+    assert m1["status_bucket"] == "not_filled" and m1["read_only"] is False
+    assert sum(payload["buckets"].values()) == len(payload["rows"])
+    # Not filled first, then rejected, then the rest.
+    order = [r["status_bucket"] for r in payload["rows"]]
+    assert order == sorted(order, key=["not_filled", "rejected", "waiting", "rejected_teams", "in_validation"].index)
+    # A commented village has a last comment and is no longer "not filled".
+    a2 = rows[V["a2"]]
+    assert a2["last_comment"]["text"] and a2["last_comment"]["age_days"] == 0
+    # The groups view is untouched.
+    assert _inbox(client, who["pm"])["groups"]
+
+
+def test_uep36_contractor_acts_on_team_basket_villages(client, who):
+    # ``rej`` (contractor A) sits in the PM's Parked basket since the basket test.
+    payload = _villages(client, who["co_a"])
+    rows = {r["village_id"]: r for r in payload["rows"]}
+    assert rows[V["rej"]]["with_others"] is True and rows[V["rej"]]["read_only"] is False
+    assert rows[V["rej"]]["status_bucket"] == "rejected_teams"
+    assert payload["buckets"]["rejected_teams"] >= 1
+    # The inbox's own scope and counts stay narrow (To do is only their own move) ...
+    assert V["rej"] not in _rows(_inbox(client, who["co_a"]))
+    assert payload["counts"] == _inbox(client, who["co_a"])["counts"]
+    # ... but they can file the result of a negotiation: a claim for validation.
+    r = _items(client, who["co_a"], [{"village_id": V["rej"], "techs": {"2G": "approved"}}])
+    assert r.status_code == 200, r.text
+    assert r.json()["in_validation"] == [V["rej"]] and r.json()["applied"] == []
+
+
+def test_uep36_another_contractor_still_cannot_act_on_it(client, who):
+    r = _items(client, who["co_b"], [{"village_id": V["rej"], "techs": {"2G": "approved"}}])
+    assert r.status_code == 404
+
+
+def test_uep36_a_returned_round_carries_who_why_and_what_was_filed(client, who):
+    vid = _add_village("m6", "2G3G4G")
+    _villages(client, who["co_a"])
+    r = _items(client, who["co_a"], [{"village_id": vid, "category": "contractor",
+                                      "techs": {"2G": "approved", "3G": "approved", "4G": "rejected"}}])
+    assert r.status_code == 200, r.text
+    from app.models.acceptance_workflow import AcceptanceSubmission
+    db = SessionLocal()
+    try:
+        sub = db.query(AcceptanceSubmission).filter_by(village_id=vid, review_status="Pending").one()
+        sid, version = sub.id, sub.version
+    finally:
+        db.close()
+    r = client.post(f"{API}/letters/review", headers=who["coord"], json={
+        "authority": "ICT", "decision": "return", "reason": "Scan is unreadable",
+        "items": [{"submission_id": sid, "version": version}],
+    })
+    assert r.status_code == 200, r.text
+    row = {x["village_id"]: x for x in _villages(client, who["co_a"])["rows"]}[vid]
+    ret = row["returned"]
+    assert ret["reason"] == "Scan is unreadable" and ret["role"] == "Coordinator"
+    assert ret["techs"] == {"2G": "approved", "3G": "approved", "4G": "rejected"}
+    assert ret["category"] == "contractor" and ret["letter_no"] == "9941"
+
+
+def test_uep37_updates_feed_shows_what_others_did_on_my_villages(client, who):
+    # The PM comments on a village that sits in a team basket; contractor A hears of it.
+    r = _save(client, who["pm"], [V["rej"]], "comment", comment="Power confirmed the date")
+    assert r.status_code == 200, r.text
+    items = client.get(f"{API}/updates", headers=who["co_a"]).json()["items"]
+    mine = [i for i in items if i["village_id"] == V["rej"] and i["text"] == "Power confirmed the date"]
+    assert len(mine) == 1 and mine[0]["kind"] == "comment" and mine[0]["authority"] == "ICT"
+    assert mine[0]["by"] and mine[0]["village_code"] == "C-rej"
+    # My own comment is not news to me.
+    r = _save(client, who["co_a"], [V["rej"]], "comment", comment="Called Power twice")
+    assert r.status_code == 200, r.text
+    items = client.get(f"{API}/updates", headers=who["co_a"]).json()["items"]
+    assert "Called Power twice" not in [i["text"] for i in items]
+    # Another contractor sees nothing of it; staff have no feed.
+    assert not [i for i in client.get(f"{API}/updates", headers=who["co_b"]).json()["items"]
+                if i["village_id"] == V["rej"]]
+    assert client.get(f"{API}/updates", headers=who["pm"]).json()["items"] == []
+
+
+def test_uep32_one_rejected_tech_rejects_the_village_with_per_tech_claims(client, who):
+    r = _items(client, who["pm"], [{"village_id": V["m1"], "category": "cpg_power",
+                                    "techs": {"2G": "approved", "3G": "approved", "4G": "rejected"}}])
+    assert r.status_code == 200, r.text
+    assert r.json()["applied"] == [V["m1"]] and r.json()["choice"] == "rejected"
+    assert _claims_of(V["m1"]) == {"2G": "Approved", "3G": "Approved", "4G": "Rejected"}
+    assert set(_rows(_inbox(client, who["power"]))) == {V["m1"]}
+
+
+def test_uep32_items_need_a_category_and_only_open_techs(client, who):
+    vid = _add_village("m2", "2G3G")
+    _villages(client, who["pm"])
+    r = _items(client, who["pm"], [{"village_id": vid, "techs": {"2G": "approved", "3G": "rejected"}}])
+    assert r.status_code == 400
+    assert {"field": "category", "code": "missing", "village_id": vid} in r.json()["detail"]["errors"]
+    r = _items(client, who["pm"], [{"village_id": vid, "techs": {"2G": "approved", "3G": "approved", "4G": "approved"}}])
+    assert r.status_code == 400
+    assert any(e["code"] == "unknown" and e.get("tech") == "4G" for e in r.json()["detail"]["errors"])
+    r = _items(client, who["pm"], [{"village_id": vid, "techs": {"2G": "waiting", "3G": "approved"}}])
+    assert r.status_code == 400
+    r = _items(client, who["pm"], [{"village_id": vid, "techs": {}}])
+    assert r.status_code == 400
+
+
+def test_uep35_partial_letter_approves_some_techs_and_keeps_the_village_waiting(client, who):
+    vid = _add_village("p1", "2G3G")
+    _villages(client, who["pm"])
+    r = _items(client, who["pm"], [{"village_id": vid, "techs": {"2G": "approved"}}], comment="2G only so far")
+    assert r.status_code == 200, r.text
+    assert _claims_of(vid) == {"2G": "Approved"}
+    row = {x["village_id"]: x for x in _villages(client, who["pm"])["rows"]}[vid]
+    assert row["state"] == "waiting"
+    assert {t["tech"]: t["state"] for t in row["techs"]}["2G"] == "approved"
+    assert row["last_comment"]["text"] == "2G only so far"
+    r = _items(client, who["pm"], [{"village_id": vid, "techs": {"3G": "approved"}}], comment="3G now")
+    assert r.status_code == 200, r.text
+    assert vid not in {x["village_id"] for x in _villages(client, who["pm"])["rows"]}
+
+
+def test_uep35_files_are_optional_scans_and_attachments(client, who):
+    vid = V["m2"]
+    body = [{"village_id": vid, "techs": {"2G": "approved", "3G": "approved"}}]
+    docx = _upload(client, who["pm"], "notes.docx", _xlsx_bytes())
+    r = _items(client, who["pm"], body, scans=[docx])
+    assert r.status_code == 400 and r.json()["detail"]["errors"][0]["field"] == "attachment"
+    png = _upload(client, who["pm"], "photo.png", b"\x89PNG\r\n\x1a\n" + b"0" * 64)
+    csv = _upload(client, who["pm"], "villages.csv", "code,name\nC-m2,روستا\n".encode())
+    xlsx = _upload(client, who["pm"], "villages.xlsx", _xlsx_bytes())
+    r = _items(client, who["pm"], body, scans=[png, _scan(client, who["pm"]), csv, xlsx, xlsx])
+    assert r.status_code == 200, r.text
+    assert r.json()["choice"] == "approved" and r.json()["applied"] == [vid]
+
+
+def test_uep35_no_files_and_a_gregorian_date_are_accepted(client, who):
+    vid = _add_village("p2", "2G")
+    late = _add_village("p3", "2G")
+    _villages(client, who["pm"])
+    r = client.post(f"{API}/cases/update", headers=who["pm"], json={
+        "authority": "ICT", "comment": "ok", "letter_no": "9942", "letter_date": "2026-11-20",
+        "scan_ids": [], "items": [{"village_id": vid, "techs": {"2G": "approved"}}]})
+    assert r.status_code == 200, r.text
+    r = client.post(f"{API}/cases/update", headers=who["pm"], json={
+        "authority": "ICT", "comment": "ok", "letter_no": "9943", "letter_date": "2099-01-01",
+        "scan_ids": [], "items": [{"village_id": late, "techs": {"2G": "approved"}}]})
+    assert r.status_code == 400 and r.json()["detail"]["errors"][0]["field"] == "letter_date"
+
+
+def test_uep32_contractor_items_go_to_validation_and_old_body_still_works(client, who):
+    vid = _add_village("m3", "2G3G")
+    _villages(client, who["co_a"])
+    r = _items(client, who["co_a"], [{"village_id": vid, "category": "contractor",
+                                      "techs": {"2G": "rejected", "3G": "approved"}}])
+    assert r.status_code == 200, r.text
+    assert r.json()["in_validation"] == [vid] and r.json()["applied"] == []
+    row = {x["village_id"]: x for x in _villages(client, who["pm"])["rows"]}[vid]
+    assert row["status_bucket"] == "in_validation"
+    assert {t["state"] for t in row["techs"]} == {"in_validation"}
+    # The UEP-22 single-choice body is unchanged.
+    other = _add_village("m4", "2G")
+    _villages(client, who["pm"])
+    r = _save(client, who["pm"], [other], "approved", comment="ok", **_letter(client, who["pm"]))
+    assert r.status_code == 200, r.text
+    assert r.json()["choice"] == "approved"
+
+
+def test_uep32_save_comment_keeps_a_rejected_village_where_it_is(client, who):
+    # ``m1`` is rejected into CPG Power (above); a comment alone does not fix it.
+    r = _save(client, who["pm"], [V["m1"]], "comment", comment="Asked CPG Power for a date")
+    assert r.status_code == 200, r.text
+    assert set(_rows(_inbox(client, who["power"]))) == {V["m1"]}
+    row = {x["village_id"]: x for x in _villages(client, who["pm"])["rows"]}[V["m1"]]
+    assert row["last_comment"]["text"] == "Asked CPG Power for a date" and row["state"] == "rejected"
+
+
+# ---------------------------------------------------------------------------
+# UEP-37: an open village is in exactly one badge, Filing or Validation
+# ---------------------------------------------------------------------------
+def _badge(client, h, key) -> int:
+    body = client.get("/api/v1/home/summary", headers=h).json()
+    tickets = [t for g in body["groups"] for t in g["tickets"]] + body["rail_tickets"]
+    return next((t["count"] for t in tickets if t["queue_key"] == key), 0)
+
+
+def _staff_badges(client, h, prefix="ict") -> tuple[int, int]:
+    return _badge(client, h, f"{prefix}_pending"), _badge(client, h, f"{prefix}_to_validate")
+
+
+def _pending_submission(village_id) -> dict:
+    from app.models.acceptance_workflow import AcceptanceSubmission
+
+    db = SessionLocal()
+    try:
+        sub = db.query(AcceptanceSubmission).filter_by(village_id=village_id, review_status="Pending").one()
+        return {"submission_id": sub.id, "version": sub.version}
+    finally:
+        db.close()
+
+
+def _decide(client, h, village_id, decision, **extra) -> None:
+    r = client.post(f"{API}/letters/review", headers=h, json={
+        "authority": "ICT", "decision": decision, "items": [_pending_submission(village_id)], **extra})
+    assert r.status_code == 200, r.text
+
+
+def _assert_badges_add_up(client, who) -> None:
+    for name in ("pm", "coord"):
+        for authority in ("ICT", "CRA"):
+            cases = list(_rows(_inbox(client, who[name], authority)).values())
+            filing, validation = _staff_badges(client, who[name], authority.lower())
+            assert validation == sum(c["in_validation"] for c in cases), (name, authority)
+            assert filing + validation == len(cases), (name, authority)
+    mine = list(_rows(_inbox(client, who["co_a"])).values())
+    filed = sum(c["in_validation"] for c in mine)
+    assert _badge(client, who["co_a"], "ict_case_filing") + filed == len(mine)
+
+
+def test_uep37_a_filed_village_moves_from_filing_to_validation(client, who):
+    vid, other = _add_village("u37a", "2G"), _add_village("u37b", "2G")
+    _villages(client, who["pm"])
+    _assert_badges_add_up(client, who)
+    filing, validation = _staff_badges(client, who["pm"])
+    mine = _badge(client, who["co_a"], "ict_case_filing")
+
+    for village in (vid, other):
+        r = _items(client, who["co_a"], [{"village_id": village, "techs": {"2G": "approved"}}])
+        assert r.status_code == 200, r.text
+        filing, validation, mine = filing - 1, validation + 1, mine - 1
+        assert _staff_badges(client, who["pm"]) == (filing, validation)
+        assert _badge(client, who["co_a"], "ict_case_filing") == mine
+        _assert_badges_add_up(client, who)
+
+    _decide(client, who["pm"], vid, "confirm")
+    assert _staff_badges(client, who["pm"]) == (filing, validation - 1)
+    _decide(client, who["pm"], other, "return", shared_reason="Letter missing")
+    assert _staff_badges(client, who["pm"]) == (filing + 1, validation - 2)
+    assert _badge(client, who["co_a"], "ict_case_filing") == mine + 1
+    _assert_badges_add_up(client, who)
+    row = {x["village_id"]: x for x in _villages(client, who["co_a"])["rows"]}[other]
+    assert row["returned"]["reason"] == "Letter missing"

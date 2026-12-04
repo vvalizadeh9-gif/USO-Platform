@@ -83,6 +83,8 @@ def _village(db, site, contractor_id, code, *, ict=None, cra=None):
         site_id=site.id, site_type=code, dt_status="Done",
         requested_technology="2G", current_stage="New",
         dt_sc_contractor_id=contractor_id,
+        # On air: a contractor counts acceptance cases (UEP-38).
+        last_stage="راه_اندازی_دائم",
     )
     db.add(wi)
     db.flush()

@@ -9,10 +9,11 @@ const VIEWPORTS = [
   { width: 1280, height: 800 },
 ]
 
-// UEP-22: Filing (both authorities) and Insights › Acceptance baskets.
+// UEP-32: ICT filing, CRA filing, Fill by letter; Insights › Acceptance baskets.
 const CASE_PAGES = [
-  { name: 'Filing ICT', path: '/filing', ready: 'ICT inbox', fits: true },
-  { name: 'Filing CRA', path: '/filing?authority=CRA', ready: 'CRA inbox', fits: true },
+  { name: 'ICT filing', path: '/filing/ict', ready: 'ICT filing', fits: true },
+  { name: 'CRA filing', path: '/filing/cra', ready: 'CRA filing', fits: true },
+  { name: 'Fill by letter', path: '/filing/ict/letter', ready: 'Fill by letter', fits: true },
   { name: 'Acceptance baskets', path: '/insights/acceptance-baskets', ready: 'Acceptance baskets', fits: true },
 ]
 
@@ -154,4 +155,37 @@ test.describe('acceptance cases 1366×768', () => {
       expect(body[0]).toBeLessThanOrEqual(body[1])
     })
   }
+})
+
+// UEP-32 §2.4: the filling panel never scrolls -- a three-technology village
+// with a rejection, the category box and the letter row, at 1366×768.
+test.describe('filling panel 1366×768', () => {
+  test.use({ viewport: { width: 1366, height: 768 } })
+
+  test('a rejected three-technology village fits without scrolling', async ({ page }) => {
+    await signIn(page)
+    await page.goto('/filing/ict')
+    await expect(page.getByRole('heading', { name: 'ICT filing' })).toBeVisible()
+    const panel = page.getByRole('region', { name: 'Filling panel' })
+    await panel.getByRole('button', { name: 'All approved' }).click()
+    await panel.getByRole('group', { name: '4G result' }).getByRole('button', { name: /Rejected/ }).click()
+    await expect(panel.getByText('Letter number')).toBeVisible()
+    await page.waitForTimeout(300)
+    const body = await panel.locator('.fr-panel-body').evaluate((el) => [el.scrollHeight, el.clientHeight])
+    expect(body[0]).toBeLessThanOrEqual(body[1])
+    await expect(panel.getByRole('button', { name: /Save and next/ })).toBeInViewport()
+    await expect(panel.getByRole('textbox', { name: /Comment/ })).toBeInViewport()
+    const m = await pageScroll(page)
+    expect(m.scrollHeight).toBeLessThanOrEqual(m.innerHeight)
+    if (process.env.SCREENSHOTS) await page.screenshot({ path: `${process.env.SCREENSHOTS}/filing-panel-1366.png` })
+  })
+
+  test('reduced motion turns the motion off', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await signIn(page)
+    await page.goto('/filing/ict')
+    await expect(page.getByRole('heading', { name: 'ICT filing' })).toBeVisible()
+    const anim = await page.locator('.fr-bar-seg').first().evaluate((el) => getComputedStyle(el).animationName)
+    expect(anim).toBe('none')
+  })
 })

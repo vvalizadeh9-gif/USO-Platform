@@ -101,13 +101,17 @@ export function buildKpis(overview, streamKey, { thisMonth = null } = {}) {
     rejected = kpis[`total_${streamKey}_rejected`] ?? 0
     waiting = kpis[`total_${streamKey}_pending`] ?? 0
   }
+  // A contractor's strip (UEP-38): its villages in acceptance stand where On
+  // air and Drive test done stand for staff, which are the same number for it.
+  const own = kpis.in_acceptance != null
+  const base = own ? 'in acceptance' : 'DT done'
   const shareOfDt = pct1(approved, dtDone)
   const approvedLine = [
     thisMonth != null && `+${fmt(thisMonth)} this month`,
-    shareOfDt != null && `${shareOfDt} of DT done`,
+    shareOfDt != null && `${shareOfDt} of ${base}`,
   ].filter(Boolean)
 
-  return [
+  const tiles = [
     {
       key: 'onair',
       title: 'Villages on air',
@@ -168,6 +172,16 @@ export function buildKpis(overview, streamKey, { thisMonth = null } = {}) {
       },
     },
   ]
+  if (!own) return tiles
+  const inAcceptance = {
+    key: 'in_acceptance',
+    title: 'In acceptance',
+    figure: kpis.in_acceptance,
+    drill: { metric: 'in_acceptance', label: 'Villages in acceptance' },
+    line: [],
+    visual: null,
+  }
+  return [inAcceptance, ...tiles.slice(2)]
 }
 
 const share = (part, whole) => (whole ? Math.min(100, (100 * part) / whole) : 0)
