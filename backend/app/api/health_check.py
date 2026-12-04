@@ -3,6 +3,8 @@
 Coordinator: basket, create assignment, list assignments, results.
 Subcontractor: my assignments, submit per-site result, download/upload template.
 """
+from datetime import timedelta
+
 from fastapi import (
     APIRouter,
     Depends,
@@ -15,37 +17,51 @@ from fastapi import (
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
+from app.core import audit_actions
+from app.core.access import Feature as F, require_access
 from app.core.database import get_db
 from app.core.deps import (
     ADMIN,
     COORDINATOR,
-    CONTRACTOR,
     PM,
     get_current_user,
-    require_category_owner,
-    require_roles,
 )
 from app.models.health_check import HcAssignment, HcRemediation, HcTask
 from app.models.reference import Contractor, User
 from app.models.workitem import Site, WorkItem
 from app.schemas import (
+    ReassignRequest,
+    DtAssignmentRow,
+    DtInProgressRow,
+    DtReviewRow,
     HcAssignmentCreate,
     HcAssignmentListItem,
+    ContractorLoadRow,
     HcAssignmentOut,
+    HcBulkReviewRequest,
+    HcConfirmRequest,
     HcBasketItem,
     HcHistoryEvent,
+    HcInProgressRow,
+    HcQueueCounts,
     HcRemediationClose,
     HcRemediationOut,
+    HcRemediationRow,
     HcRerouteDecision,
+    HcRerouteRow,
     HcRerouteRequest,
     HcResultRow,
     HcReviewSubmit,
     HcTaskResultSubmit,
     HcTechnologyOut,
 )
+from app.services import hc_queues
 from app.services import health_check as hc
-from app.services import evidence_store
+from app.services import contractor_load, dt_workflow, evidence_store, pipeline, undo
+from app.services.action_queues import sla
+from app.services.action_queues.context import QueueContext
 from app.services.audit import record_audit
+from app.services.tech_parser import parse_technologies
 from app.services.visibility import visible_work_item_ids
 from app.services.hc_template import (
     build_assignment_feedback_export,
@@ -59,6 +75,9 @@ _XLSX_MEDIA_TYPE = (
 )
 
 router = APIRouter(prefix="/hc", tags=["health-check"])
+
+#: UEP-25: every export also needs the "Export to Excel" feature.
+EXPORTER = Depends(require_access(F.EXPORTS))
 
 
 # ---------------- Scoped loaders ----------------
@@ -95,17 +114,17 @@ def _load_task(db: Session, user: User, task_id: int) -> HcTask:
 @router.get("/basket", response_model=list[HcBasketItem])
 def hc_basket(
     db: Session = Depends(get_db),
-    user: User = Depends(require_roles(ADMIN, PM, COORDINATOR)),
+    user: User = Depends(require_access(F.HC_WORK, "view")),
 ):
     """On-air sites still needing a health check, in the user's provinces."""
-    return hc.get_basket(db, user)
+    return hc_queues.with_villages(db, hc.get_basket(db, user))
 
 
 @router.post("/assignments", response_model=HcAssignmentOut, status_code=201)
 def create_hc_assignment(
     payload: HcAssignmentCreate,
     db: Session = Depends(get_db),
-    user: User = Depends(require_roles(PM, COORDINATOR)),
+    user: User = Depends(require_access(F.HC_WORK, "edit")),
 ):
     """Assign one or many sites to a subcontractor for health check."""
     try:
@@ -117,8 +136,13 @@ def create_hc_assignment(
         )
     except hc.ScopeError as exc:
         raise HTTPException(404, str(exc)) from None
+    except hc.AlreadyInHealthCheck as exc:
+        # 409, not 400: the request was well formed and would have been valid
+        # a moment ago. The screen answers this by reloading the pool.
+        raise HTTPException(409, str(exc)) from None
     record_audit(
-        db, user_id=user.id, module="HealthCheck", entity_type="HcAssignment",
+        db, user_id=user.id, action=audit_actions.CREATED,
+        module="HealthCheck", entity_type="HcAssignment",
         entity_id=assignment.id,
         new_value={"code": assignment.code, "sites": len(payload.work_item_ids)},
     )
@@ -127,10 +151,39 @@ def create_hc_assignment(
     return hc.build_assignment_out(assignment)
 
 
+@router.post("/assignments/{assignment_id}/undo")
+def undo_hc_assignment(
+    assignment_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_access(F.HC_WORK, "edit")),
+):
+    """Withdraw an assignment you made in the last two minutes, before any of
+    its sites reported back. The sites return to the pool."""
+    assignment = _load_assignment(db, user, assignment_id)
+    try:
+        undo.undo_hc_assignment(db, user, assignment)
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from None
+    except undo.UndoRefused as exc:
+        db.rollback()
+        raise HTTPException(409, str(exc)) from None
+    db.commit()
+    return {"status": "ok"}
+
+
+@router.get("/contractors/load", response_model=list[ContractorLoadRow])
+def hc_contractor_load(
+    db: Session = Depends(get_db),
+    user: User = Depends(require_access(F.HC_WORK, "edit")),
+):
+    """Each contractor's health-check workload, for the assign panel."""
+    return contractor_load.contractor_load(QueueContext(db, user), "hc")
+
+
 @router.get("/assignments", response_model=list[HcAssignmentListItem])
 def list_hc_assignments(
     db: Session = Depends(get_db),
-    user: User = Depends(require_roles(ADMIN, PM, COORDINATOR)),
+    user: User = Depends(require_access(F.HC_WORK, "view")),
 ):
     # ``HcAssignment.tasks`` uses lazy="selectin", so reading a.tasks over the
     # 200 assignments issues a single extra IN-query for all their tasks (not
@@ -187,12 +240,26 @@ MAX_EXPORT_ROWS = 20000
 
 @router.get("/results", response_model=list[HcResultRow])
 def hc_results(
+    reviewed: bool | None = Query(
+        default=None,
+        description=(
+            "false for the review queue (results awaiting a decision), true "
+            "for the archive, omitted for both."
+        ),
+    ),
     limit: int = Query(default=200, ge=1, le=MAX_RESULTS_PAGE),
     offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
-    user: User = Depends(require_roles(ADMIN, PM, COORDINATOR)),
+    user: User = Depends(require_access(F.HC_WORK, "view")),
 ):
-    """Completed health check results (Ready / Not Ready) with site info."""
+    """Completed health check results (Ready / Not Ready) with site info.
+
+    ``reviewed`` is what separates the queue from the archive. This endpoint
+    returned every completed task ever recorded, so one table was both the
+    list of decisions a PM still owes and the record of every decision anyone
+    has ever made — and the queue never emptied, which is the one thing an
+    active queue has to be able to do.
+    """
     stmt = (
         select(HcTask, WorkItem, Site, HcAssignment, Contractor)
         .join(WorkItem, HcTask.work_item_id == WorkItem.id)
@@ -210,6 +277,10 @@ def hc_results(
         .offset(offset)
         .limit(limit)
     )
+    if reviewed is True:
+        stmt = stmt.where(HcTask.reviewed_at.isnot(None))
+    elif reviewed is False:
+        stmt = stmt.where(HcTask.reviewed_at.is_(None))
     rows = db.execute(stmt).all()
     return [
         HcResultRow(
@@ -222,6 +293,7 @@ def hc_results(
                 r.category.name for r in task.remediations if r.category is not None
             ],
             round_no=task.round_no,
+            requested_technologies=parse_technologies(wi.requested_technology),
             reviewed=task.reviewed_at is not None,
             task_id=task.id,
             assignment_code=assignment.code,
@@ -229,15 +301,17 @@ def hc_results(
             technologies=[
                 HcTechnologyOut.model_validate(t) for t in task.technologies
             ],
+            completed_at=task.completed_at,
+            days_waiting=hc_queues.days_since(task.completed_at),
         )
         for task, wi, site, assignment, contractor in rows
     ]
 
 
-@router.get("/results/export")
+@router.get("/results/export", dependencies=[EXPORTER])
 def hc_results_export(
     db: Session = Depends(get_db),
-    user: User = Depends(require_roles(ADMIN, PM, COORDINATOR)),
+    user: User = Depends(require_access(F.HC_WORK, "view")),
 ):
     """Download every completed health-check result as an Excel, all details."""
     stmt = (
@@ -292,6 +366,84 @@ def hc_results_export(
     )
 
 
+# ---------------- The active queues ----------------
+#
+# Each of these is a read over records that already exist. There is no queue
+# table, nothing is pushed and nothing is dismissed: an item is in a queue
+# exactly while its condition holds, which is why the pool has never gone
+# wrong and why the rest of the lifecycle is now modelled the same way.
+@router.get("/queues/counts", response_model=HcQueueCounts, deprecated=True)
+def queue_counts(
+    db: Session = Depends(get_db),
+    user: User = Depends(require_access(F.HC_WORK, "edit")),
+):
+    """How many items wait in each queue.
+
+    Deprecated: the Health check and Drive test pages read
+    ``GET /drive-test/pipeline/summary``, which counts through the queue
+    service Home shares. Kept working for any other caller.
+    """
+    return hc_queues.counts(db, user)
+
+
+@router.get("/queues/in-progress", response_model=list[HcInProgressRow])
+def queue_in_progress(
+    db: Session = Depends(get_db),
+    user: User = Depends(require_access(F.HC_WORK, "edit")),
+):
+    """Health checks out with a subcontractor, longest outstanding first."""
+    return hc_queues.in_progress(db, user)
+
+
+@router.get("/queues/remediations", response_model=list[HcRemediationRow])
+def queue_remediations(
+    db: Session = Depends(get_db),
+    user: User = Depends(require_access(F.HC_WORK, "edit")),
+):
+    """Every open fix in scope — the board the people who routed them lacked."""
+    return hc_queues.remediations(db, user)
+
+
+@router.get("/queues/reroutes", response_model=list[HcRerouteRow])
+def queue_reroutes(
+    db: Session = Depends(get_db),
+    user: User = Depends(require_access(F.HC_WORK, "edit")),
+):
+    """Fixes whose owner disputes the category, awaiting a decision."""
+    return hc_queues.reroutes(db, user)
+
+
+@router.get("/queues/dt-assignment", response_model=list[DtAssignmentRow])
+def queue_dt_assignment(
+    db: Session = Depends(get_db),
+    user: User = Depends(require_access(F.DT_ASSIGNMENT, "edit")),
+):
+    """Confirmed-Ready sites awaiting an official drive-test assignment."""
+    return hc_queues.with_villages(db, hc_queues.dt_assignment(db, user))
+
+
+@router.get("/queues/dt-in-progress", response_model=list[DtInProgressRow])
+def queue_dt_in_progress(
+    db: Session = Depends(get_db),
+    user: User = Depends(require_access(F.DT_ASSIGNMENT, "edit")),
+):
+    """Assigned sites the contractor still owes a drive test for.
+
+    The step between Assignment and Review, and read-only: every row is
+    waiting on the contractor, not on the person reading it.
+    """
+    return hc_queues.dt_in_progress(db, user)
+
+
+@router.get("/queues/dt-review", response_model=list[DtReviewRow])
+def queue_dt_review(
+    db: Session = Depends(get_db),
+    user: User = Depends(require_access(F.DT_REVIEW, "edit")),
+):
+    """Drive tests submitted and awaiting approval."""
+    return hc_queues.dt_review(db, user)
+
+
 # ---------------- Subcontractor ----------------
 @router.get("/my/assignments", response_model=list[HcAssignmentOut])
 def my_hc_assignments(
@@ -313,7 +465,15 @@ def my_hc_assignments(
     assignments = (
         db.execute(stmt.order_by(HcAssignment.id.desc()).limit(200)).scalars().all()
     )
-    return [hc.build_assignment_out(a) for a in assignments]
+    # The batch's due time, for "Due in 23 h" on the contractor's cards (UEP-31).
+    days = pipeline.sla_days_for(db, [dt_workflow.HC_CHECK_QUEUE])[dt_workflow.HC_CHECK_QUEUE]
+    out = []
+    for a in assignments:
+        row = hc.build_assignment_out(a)
+        assigned = sla.as_datetime(a.assigned_at)
+        row["due_at"] = assigned + timedelta(days=days) if assigned and days else None
+        out.append(row)
+    return out
 
 
 @router.post("/tasks/{task_id}/result")
@@ -321,10 +481,14 @@ def submit_hc_result(
     task_id: int,
     payload: HcTaskResultSubmit,
     db: Session = Depends(get_db),
-    user: User = Depends(require_roles(PM, CONTRACTOR)),
+    user: User = Depends(require_access(F.FIELD_RESULTS, "edit")),
 ):
     """Subcontractor submits per-technology results for one site (final)."""
     task = _load_task(db, user, task_id)
+    if task.overall_result is not None:
+        raise HTTPException(
+            409, "This result is already submitted. Ask the reviewer to mark it problematic."
+        )
 
     requested = set(hc.requested_techs_for_task(task))
     provided = {t.technology for t in payload.technology_results}
@@ -354,7 +518,8 @@ def submit_hc_result(
         technology_results=[tr.model_dump() for tr in payload.technology_results],
     )
     record_audit(
-        db, user_id=user.id, module="HealthCheck", entity_type="HcTask",
+        db, user_id=user.id, action=audit_actions.SUBMITTED,
+        module="HealthCheck", entity_type="HcTask",
         entity_id=task.id, new_value={"overall_result": task.overall_result},
     )
     db.commit()
@@ -366,7 +531,7 @@ def review_hc_result(
     task_id: int,
     payload: HcReviewSubmit,
     db: Session = Depends(get_db),
-    user: User = Depends(require_roles(PM, COORDINATOR)),
+    user: User = Depends(require_access(F.HC_WORK, "edit")),
 ):
     """Coordinator/PM validates a completed result.
 
@@ -384,7 +549,8 @@ def review_hc_result(
         raise HTTPException(400, str(exc)) from None
 
     record_audit(
-        db, user_id=user.id, module="HealthCheck", entity_type="HcTask",
+        db, user_id=user.id, action=audit_actions.REVIEWED,
+        module="HealthCheck", entity_type="HcTask",
         entity_id=task.id,
         new_value={"reviewed": True, "problem_category": task.problem_category},
     )
@@ -396,11 +562,91 @@ def review_hc_result(
     }
 
 
+@router.post("/results/confirm")
+def confirm_ready_results(
+    payload: HcConfirmRequest,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_access(F.HC_WORK, "edit")),
+):
+    """Confirm several Ready results at once (Confirm ready, Confirm all).
+
+    The same decision ``POST /tasks/{id}/review`` records with no categories,
+    taken for each task in one transaction, so a batch is confirmed whole or
+    not at all. ``batch_id`` names it for the undo below.
+    """
+    tasks = [_load_task(db, user, tid) for tid in dict.fromkeys(payload.task_ids)]
+    for task in tasks:
+        if task.completed_at is None or task.overall_result != "Ready":
+            raise HTTPException(400, "Only Ready results can be confirmed this way.")
+        if task.reviewed_at is not None:
+            raise HTTPException(409, "One of those results was already decided. Refresh and try again.")
+    for task in tasks:
+        hc.review_task(db, task=task, problem_categories=[], user=user)
+    entry = record_audit(
+        db, user_id=user.id, action=audit_actions.REVIEWED,
+        module="HealthCheck", entity_type=undo.HC_CONFIRM_BATCH, entity_id=None,
+        new_value={"task_ids": [t.id for t in tasks], "reviewed": True},
+    )
+    db.flush()
+    db.commit()
+    return {"status": "ok", "confirmed": len(tasks), "batch_id": entry.id}
+
+
+@router.post("/results/review-bulk")
+def review_problematic_results(
+    payload: HcBulkReviewRequest,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_access(F.HC_WORK, "edit")),
+):
+    """Send several results to remediation at once, with the categories the
+    reviewer picked (UEP-24 F13). One transaction: all or none."""
+    if not payload.problem_categories:
+        raise HTTPException(400, "Pick at least one owning team.")
+    tasks = [_load_task(db, user, tid) for tid in dict.fromkeys(payload.task_ids)]
+    for task in tasks:
+        if task.completed_at is None:
+            raise HTTPException(400, "One of those sites has no result yet. Refresh and try again.")
+        if task.reviewed_at is not None:
+            raise HTTPException(409, "One of those results was already decided. Refresh and try again.")
+    try:
+        for task in tasks:
+            hc.review_task(db, task=task, problem_categories=payload.problem_categories, user=user)
+    except ValueError as exc:
+        db.rollback()
+        raise HTTPException(400, str(exc)) from None
+    record_audit(
+        db, user_id=user.id, action=audit_actions.REVIEWED,
+        module="HealthCheck", entity_type="HcTask", entity_id=None,
+        new_value={"task_ids": [t.id for t in tasks], "problem_categories": payload.problem_categories},
+    )
+    db.commit()
+    return {"status": "ok", "reviewed": len(tasks)}
+
+
+@router.post("/results/confirm/{batch_id}/undo")
+def undo_confirm_ready(
+    batch_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_access(F.HC_WORK, "edit")),
+):
+    """Put a confirmed batch back in HC Review: same user, within two
+    minutes, and none of its sites sent for a drive test since."""
+    try:
+        undo.undo_hc_confirm(db, user, batch_id, lambda tid: _load_task(db, user, tid))
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from None
+    except undo.UndoRefused as exc:
+        db.rollback()
+        raise HTTPException(409, str(exc)) from None
+    db.commit()
+    return {"status": "ok"}
+
+
 # ---------------- Category owners: the fix queue ----------------
 @router.get("/my/fixes", response_model=list[HcRemediationOut])
 def my_fix_queue(
     db: Session = Depends(get_db),
-    user: User = Depends(require_category_owner),
+    user: User = Depends(require_access(F.FIX_QUEUE, "view")),
 ):
     """Every open fix routed to the signed-in owner's role."""
     return hc.owner_queue(db, user)
@@ -430,7 +676,8 @@ def close_fix(
 
     returned = hc.returns_to_basket(rem.task)
     record_audit(
-        db, user_id=user.id, module="HealthCheck", entity_type="HcRemediation",
+        db, user_id=user.id, action=audit_actions.UPDATED,
+        module="HealthCheck", entity_type="HcRemediation",
         entity_id=rem.id,
         new_value={"status": rem.status, "returned_to_basket": returned},
     )
@@ -463,7 +710,8 @@ def request_reroute(
         raise HTTPException(400, str(exc)) from None
 
     record_audit(
-        db, user_id=user.id, module="HealthCheck", entity_type="HcRemediation",
+        db, user_id=user.id, action=audit_actions.SUBMITTED,
+        module="HealthCheck", entity_type="HcRemediation",
         entity_id=rem.id, new_value={"reroute_to": payload.to_category},
     )
     db.commit()
@@ -475,9 +723,14 @@ def decide_reroute(
     remediation_id: int,
     payload: HcRerouteDecision,
     db: Session = Depends(get_db),
-    user: User = Depends(require_roles(ADMIN, PM)),
+    user: User = Depends(require_access(F.HC_WORK, "edit")),
 ):
-    """PM approves or rejects a proposed re-route."""
+    """PM or Coordinator approves or rejects a proposed re-route.
+
+    The Coordinator was excluded here while being trusted to choose the
+    category in the first place, which is the larger decision. Adjudicating a
+    team's objection to that choice belongs to the same authority.
+    """
     rem = db.get(HcRemediation, remediation_id)
     if rem is None:
         raise HTTPException(404, "Fix not found")
@@ -487,7 +740,9 @@ def decide_reroute(
         raise HTTPException(400, str(exc)) from None
 
     record_audit(
-        db, user_id=user.id, module="HealthCheck", entity_type="HcRemediation",
+        db, user_id=user.id,
+        action=audit_actions.APPROVED if payload.approve else audit_actions.REJECTED,
+        module="HealthCheck", entity_type="HcRemediation",
         entity_id=rem.id, new_value={"reroute_approved": payload.approve},
     )
     db.commit()
@@ -500,13 +755,35 @@ def site_history(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    """The full health-check timeline for one site, visible to every user."""
+    """The full health-check timeline for one site, within the caller's scope.
+
+    This used to be visible to every user, and said so. That reads as a
+    decision rather than an oversight, which is why it survived the access
+    control pass -- but the timeline names the subcontractor, the round count
+    and the problem categories for a site, so "visible to everyone" means a
+    contractor can read how a competitor is performing on work that is not
+    theirs, on any site in the country, by walking the ids.
+
+    Scoped like everything else now. Nobody who could legitimately see the site
+    loses anything.
+    """
+    if work_item_id not in set(
+        db.execute(visible_work_item_ids(user, db)).scalars()
+    ):
+        # Same answer for absent and out-of-scope, as everywhere else here.
+        raise HTTPException(404, "Site not found")
     return hc.site_history(db, work_item_id)
 
 
 def _assert_may_work_fix(user: User, rem: HcRemediation) -> None:
-    """Only the owning role (or Admin/PM acting on their behalf) may act."""
-    if user.role.name in (ADMIN, PM):
+    """Only the owning role, or a PM/Coordinator acting on their behalf.
+
+    Coordinator joins PM here for the same reason as everywhere else in this
+    module: the two roles are peers over this lifecycle, and a rule that lets
+    one of them close a fix on an owner's behalf but not the other is a
+    difference nobody chose.
+    """
+    if user.role.name in (ADMIN, PM, COORDINATOR):
         return
     if user.role.is_category_owner and rem.owner_role_id == user.role_id:
         return
@@ -535,7 +812,7 @@ def upload_template(
     assignment_id: int,
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
-    user: User = Depends(require_roles(PM, CONTRACTOR)),
+    user: User = Depends(require_access(F.FIELD_RESULTS, "edit")),
 ):
     """Apply a filled bulk template: computes every site's Ready/NotReady."""
     assignment = _load_assignment(db, user, assignment_id)
@@ -555,7 +832,8 @@ def upload_template(
     task_by_wi = {t.work_item_id: t for t in assignment.tasks}
     for entry in parsed:
         task = task_by_wi.get(entry["work_item_id"])
-        if task is None:
+        # Submitted results are locked (UEP-14 §3.4): a re-upload skips them.
+        if task is None or task.overall_result is not None:
             continue
         hc.submit_task_result(
             db, task=task, technology_results=entry["technology_results"]
@@ -563,18 +841,19 @@ def upload_template(
         applied += 1
 
     record_audit(
-        db, user_id=user.id, module="HealthCheck", entity_type="HcAssignment",
+        db, user_id=user.id, action=audit_actions.UPDATED,
+        module="HealthCheck", entity_type="HcAssignment",
         entity_id=assignment.id, new_value={"bulk_applied": applied},
     )
     db.commit()
     return {"status": "ok", "sites_applied": applied}
 
 
-@router.get("/assignments/{assignment_id}/export")
+@router.get("/assignments/{assignment_id}/export", dependencies=[EXPORTER])
 def export_assignment_feedback(
     assignment_id: int,
     db: Session = Depends(get_db),
-    user: User = Depends(require_roles(ADMIN, PM, COORDINATOR)),
+    user: User = Depends(require_access(F.HC_WORK, "view")),
 ):
     """Download one assignment's feedback (summary + per-site detail) as Excel.
 
@@ -596,3 +875,57 @@ def export_assignment_feedback(
         media_type=_XLSX_MEDIA_TYPE,
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
+
+
+# ---------------- Health check · Checks (UEP-14 §3.4) ----------------
+@router.get("/batches")
+def hc_batches(
+    status: str | None = None,
+    contractor_id: int | None = None,
+    q: str | None = None,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_access(F.HC_WORK, "edit")),
+):
+    """Assignment batches with their result counts, and each filter's count."""
+    if status and status not in dt_workflow.BATCH_STATUSES:
+        raise HTTPException(400, f"status must be one of {', '.join(dt_workflow.BATCH_STATUSES)}")
+    return dt_workflow.batches(db, user, status=status, contractor_id=contractor_id, q=q)
+
+
+@router.get("/batches/{assignment_id}")
+def hc_batch_detail(
+    assignment_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_access(F.HC_WORK, "edit")),
+):
+    """One batch's sites, villages, results and decisions."""
+    return dt_workflow.batch_detail(db, user, _load_assignment(db, user, assignment_id))
+
+
+@router.post("/tasks/{task_id}/reassign")
+def reassign_hc_task(
+    task_id: int,
+    payload: ReassignRequest,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_access(F.REASSIGN_WORK, "edit")),
+):
+    """Move a site still pending in its batch to another contractor."""
+    task = _load_task(db, user, task_id)
+    reason = payload.reason.strip()
+    if not reason:
+        raise HTTPException(422, "A reason is required.")
+    if db.get(Contractor, payload.contractor_id) is None:
+        raise HTTPException(404, "Contractor not found")
+    old = task.assignment.contractor_id
+    try:
+        target = dt_workflow.reassign_hc_task(db, task, payload.contractor_id, user)
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from None
+    record_audit(
+        db, user_id=user.id, action=audit_actions.ASSIGNED,
+        module="HealthCheck", entity_type="HcTask", entity_id=task.id,
+        old_value={"contractor_id": old},
+        new_value={"contractor_id": payload.contractor_id, "batch": target.code, "reason": reason, "reassigned": True},
+    )
+    db.commit()
+    return {"status": "ok", "batch": target.code}

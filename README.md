@@ -31,7 +31,8 @@ sites — is imported by an administrator. From that, UEP tracks each site throu
 
 Who can see and do what is tightly controlled: contractors see only their own
 work, most staff see only their assigned provinces, and the roles that fix
-problems see only the sites routed to them.
+problems work only the sites routed to them (they may read every site in
+Explorer, without acting on any). See [Roles and permissions](#roles-and-permissions).
 
 `ARCHITECTURE.md` explains the domain in full. Read it before changing anything —
 several rules that look arbitrary are deliberate.
@@ -200,11 +201,48 @@ Failing loudly turns a silent compromise into an obvious deployment error.
 
 Set `APP_ENV=development` to allow the example values on a local machine.
 
+**The database** is given either as one `DATABASE_URL` (Docker Compose) or as
+parts — `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` — in the
+shape IT hands them out (Kubernetes). `DATABASE_URL` wins if both are set; the
+backend stops at start-up, naming what is missing, if neither is complete.
+`python -m app.scripts.db_preflight` says in plain sentences whether UEP can
+use the database; every container start runs it first (UEP-23).
+
+`TRUSTED_PROXY_HOPS` is how many proxies we run in front of the backend: 1 for
+Compose (nginx), 2 on Kubernetes (Ingress + nginx). The client address used
+for the per-IP login limit is counted from the right of `X-Forwarded-For`, so
+a client cannot dodge the limit by sending its own header.
+
 Generate a real signing key with:
 
 ```bash
 openssl rand -hex 32
 ```
+
+### Sign-in
+
+| Setting | Default | What it does |
+|---|---|---|
+| `ACCESS_TOKEN_EXPIRE_MINUTES` | `30` | The idle timeout. Every request the person makes slides it forward (the page's own background refresh does not), so a session ends 30 minutes after they stop working. They are then sent to sign in with "Your session expired. Sign in again." and returned to the page they were on. |
+| `SESSION_ABSOLUTE_TIMEOUT_MINUTES` | `480` (8 hours) | The absolute timeout: a sign-in ends this long after it began, however busy. |
+| `LOGIN_MAX_ATTEMPTS_PER_USERNAME` | `5` | Failed attempts for one username, inside the window, that lock it. |
+| `LOGIN_ATTEMPT_WINDOW_SECONDS` | `900` (15 min) | The window those failures are counted in. |
+| `LOGIN_LOCKOUT_SECONDS` | `900` (15 min) | How long the lock lasts. The sign-in page shows "Too many attempts" with an m:ss countdown from `Retry-After`. |
+| `LOGIN_MAX_ATTEMPTS_PER_IP` | `20` | The same limit per source address, against one password tried across many usernames. |
+| `LOGIN_CAPTCHA_ENABLED` | `false` | Whether the login maths question is used at all (UEP-26). Off: never required, and one that is sent is ignored. `true` restores the server behaviour from before UEP-26; the new sign-in page does not show the question, so leave it off unless an older client needs it. |
+| `LOGIN_CAPTCHA_AFTER_FAILURES` | `2` | With `LOGIN_CAPTCHA_ENABLED=true`: failures after which the security check is asked for. |
+| `SESSION_COOKIE_SECURE` | unset (follow the request) | Mark the session cookies Secure. Set `true` once TLS is in place. |
+
+Only failures count, and a successful sign-in clears them. Every success and
+failure, including a refusal during a lockout, is written to the audit log
+(Admin → Audit log, module "Auth"); the password never is.
+
+The session is an **HttpOnly, SameSite=Strict cookie** (`uep_session`, path
+`/api`) that page scripts cannot read. Writes are protected against CSRF twice:
+a request whose `Origin` names another site is refused, and a write made with
+the cookie must echo the readable `uep_csrf` cookie in an `X-CSRF-Token`
+header. API clients may still send `Authorization: Bearer <token>`; those need
+no CSRF header. See `backend/app/core/session_cookies.py` and `csrf.py`.
 
 ---
 
@@ -221,6 +259,144 @@ migration fails the backend stops rather than serving against a half-changed
 database, so the site goes down instead of going wrong.
 
 **Take a backup first, every time.** `RUNBOOK.md` has the full procedure.
+
+### On IT's Kubernetes cluster
+
+UEP also runs on IT's shared cluster (namespace `prd-uep`, Rancher) against
+IT's PostgreSQL. The manifests are in [`deploy/k8s/`](deploy/k8s/README.md);
+the four site values live in `deploy/k8s/site.env`. Images and a
+ready-to-import Kubernetes file are built by the **Build images** workflow on
+every push to `main`, so no Docker is needed on a laptop. Step by step, for
+someone who is not a programmer: [KUBERNETES-RUNBOOK.md](KUBERNETES-RUNBOOK.md).
+
+### The Action Center digest
+
+Once a day a scheduled command snapshots every user's Action Center and, on
+digest days, emails each user a short version of their board. It runs **outside
+the API** (one API worker each would mean duplicate emails), and running it
+twice in a day is harmless: the snapshot is replaced and each user gets at most
+one email per day (see ARCHITECTURE.md, § 5e).
+
+1. **Mail settings** in `.env` (all in `backend/.env.example`):
+
+   | Setting | Meaning |
+   |---|---|
+   | `SMTP_HOST`, `SMTP_PORT` | The internal relay. Empty host means no email is sent; snapshots still are. |
+   | `SMTP_SECURITY` | `starttls` (default), `ssl` or `none` |
+   | `SMTP_USERNAME`, `SMTP_PASSWORD` | Only if the relay wants a login |
+   | `MAIL_FROM` | The sender, e.g. `UEP Action Center <uep-noreply@example.ir>` |
+   | `APP_BASE_URL` | Where UEP is opened; every link in the email starts here |
+   | `DIGEST_WEEKDAYS` | Days the email goes out, Tehran calendar. Default `sat,sun,mon,tue,wed` |
+
+2. **Schedule it daily at 07:30 Tehran time.** The command itself decides
+   whether today is a digest day, so run it every day (the snapshot is daily).
+   On the host, `crontab -e` (cronie honours `CRON_TZ`):
+
+   ```
+   CRON_TZ=Asia/Tehran
+   30 7 * * * cd /path/to/USO-Platform && docker compose exec -T backend python -m app.jobs.daily_digest >> backups/digest.log 2>&1
+   ```
+
+   Without `CRON_TZ`, a host clock on UTC needs `0 4 * * *` (Tehran is UTC+3:30
+   all year). On Kubernetes, a `CronJob` with `timeZone: Asia/Tehran`,
+   `schedule: "30 7 * * *"`, `concurrencyPolicy: Forbid`, running the same
+   command in the backend image.
+
+3. **Check a run** -- it prints one line, e.g.
+   `{"day": "2026-10-03", "snapshots": 41, "sent": 37, "skipped_empty": 4}`.
+   Failures are in the `digest_log` table with their error; the next run
+   retries them. `--no-email` writes the snapshot only, `--date YYYY-MM-DD`
+   runs for another day, `--force-email` sends on a non-digest day.
+
+Users who have no email address are skipped (and logged); each user can turn
+the email off from their account menu ("Daily email digest").
+
+### Changing an SLA
+
+Every SLA in UEP is set on **Admin → SLA policies** (`/admin/sla`), by a PM
+or an Admin: change the days, press Update. It applies on the next read
+everywhere (Home, rail counts, Health check / Drive test pages, remediation due
+dates, the digest); no deploy or restart. History lists every change and Revert
+undoes one. The API is `PUT /api/v1/admin/sla-policies` with
+`{"changes": [{"step_key": "dt_review", "days": 2, "expected_days": 1}]}`.
+The monthly plan keeps its day-3 deadline.
+
+### Changing a region's coordinator
+
+Coordinators are assigned per **CRA region** on **Admin → Province
+assignments** (`/admin/provinces`; PM reaches it from Data), by a PM or an
+Admin: click the coordinator's circle on the region's row, then Update. All
+the region's provinces follow, and the new coordinator sees the region's work
+on Home, Acceptance Validation, Lifecycle Gaps and Roles Performance at once,
+past months included; no restart. History lists every change and Revert
+undoes one. Viewers see the page read-only. A coordinator account created in
+Users & roles appears as a column at once and can be given any region; it
+reports under its full name. The API is
+`PUT /api/v1/admin/province-assignments` with
+`{"changes": [{"cra_region": "Central", "coordinator_user_id": 13, "expected_coordinator_user_id": 11}]}`.
+Regional managers and the province → region link are not edited there.
+
+---
+
+## Roles and permissions
+
+Since UEP-25 who may use what is **managed in Admin › Access**, with no
+deploy. A **feature** is an app or a sensitive action (Explorer, Health check
+work, Export to Excel, CPM import, Users, …) with the levels it supports —
+None · View · Edit. A **role** is a ready-made set of features; an Admin can
+duplicate one to make a new role (CPO from Viewer, say), and can give one
+person an **exception** on top of their role, with a reason and an optional
+expiry. Every change is in Access › History (the audit log's `access.*`
+actions).
+
+The server checks each route with `core/access.require_access(feature, level)`;
+the browser reads `GET /me/access` (on load and every 5 minutes) and builds the
+launcher, Apps panel, rails, route guards and buttons from it (`lib/access.js`).
+Each backend pod caches the grants and re-reads them when `access_version`
+changes, at most 30 seconds later. `backend/app/core/access_matrix.json` (and
+its copy `frontend/src/lib/accessMatrix.json`) is now only the day-one seed and
+the test fixture: `tests/test_feature_access.py` proves the migrated tables
+reproduce it, so nobody's access changed on the day UEP-25 shipped.
+
+Which *rows* a person sees inside a feature is a separate rule, unchanged: the
+data area on the user form (provinces, CRA regions, contractor, team basket),
+decided in `services/visibility.py` and `services/kpi.py`. A grant never
+widens rows; "Explorer: every site" cannot be given to a contractor, province
+or region role. The table below is the day-one default.
+
+| Area | PM | Coordinator | Viewer | Contractor | Regional manager | NWG planning · Managed service · Huawei cleanup · CPG power · CPG rollout PM |
+|---|---|---|---|---|---|---|
+| Insights in launcher / Apps panel | Dashboards, Roles performance, Lifecycle gaps, Exports | Dashboards, Roles performance, Lifecycle gaps | as Coordinator | as Coordinator | **Roles performance and Lifecycle gaps only** | **hidden** |
+| Roles performance | ✅ | own scope | ✅ (read-only) | own scope | own provinces | ❌ |
+| — Lifecycle gaps "ICT vs CRA vs Mojri tracker" card | ✅ | ✅ | ✅ (read-only) | ❌ | ❌ | ❌ |
+| Lifecycle gaps | ✅ | own scope | ✅ (read-only) | own scope | own provinces | ❌ |
+| Drive test and Acceptance dashboards | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ |
+| Acceptance (Filing) | ✅ | ✅ | read | ✅ | ❌ | ❌ |
+| Monthly plan | ✅ | read | read | own plan | ❌ | ❌ |
+| Drive test app | ✅ | ✅ | — | own work | ❌ | Fix queue only |
+| Explorer and header search | all sites | own provinces | all sites | own sites | own provinces | **all sites, read-only** |
+| Landing page | Home | Home | Drive test dashboard | Home | **Home — region variant** | **Home — work variant** |
+
+- ❌ means: not offered anywhere (launcher, Apps panel, rail, link or tile),
+  the URL shows the standard **no-access screen**, and the API answers **403**.
+  A site outside a person's scope opened by URL is also a 403 (an unknown site
+  is a 404).
+- The Mojri card's figures and exports are not sent to roles outside the card
+  at all; for them Lifecycle gaps shows the other two cards across the row.
+  The Mojri import itself stays PM-only, and Mojri never overrides UEP data.
+- Admin keeps the API access it had to the dashboards, Explorer and the plan
+  queue (`direct` in the map) but is offered none of them.
+- **Region variant:** the region today (On air, DT done, ICT approved, CRA
+  approved), read from Roles performance › My area (`GET /kpi/area`) — each
+  number opens that tab — and an Apps panel of Explorer, Roles performance and
+  Lifecycle gaps. No KPI strip and no work cards. **Work variant:** the
+  standard Home counting only the user's own items; with nothing waiting, the
+  KPI strip at zero and one line.
+- A Regional manager's provinces come from two places today: their province
+  grants (Explorer, search) and their name in `province_mapping` (Roles
+  performance, Lifecycle gaps, the region summary). Keep the two in step when
+  changing a regional manager — unlike coordinators, they are not yet written
+  together.
 
 ---
 

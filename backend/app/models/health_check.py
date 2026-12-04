@@ -16,6 +16,7 @@ from __future__ import annotations
 from datetime import datetime
 
 from sqlalchemy import (
+    Boolean,
     DateTime,
     ForeignKey,
     Integer,
@@ -44,6 +45,13 @@ class HcAssignment(Base):
         String(20), default="Open", nullable=False
     )  # Open | Completed
     remarks: Mapped[str | None] = mapped_column(Text)
+    # UEP-29: written by Admin > Data import ("import") or in the app ("app").
+    source: Mapped[str] = mapped_column(
+        String(10), server_default="app", nullable=False
+    )
+    import_batch_id: Mapped[int | None] = mapped_column(
+        ForeignKey("import_batches.id"), index=True
+    )
 
     contractor = relationship("Contractor")
     tasks: Mapped[list[HcTask]] = relationship(
@@ -82,6 +90,13 @@ class HcTask(Base):
     # the four problem categories. reviewed_at marks that validation is done.
     reviewed_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # UEP-29: written by Admin > Data import ("import") or in the app ("app").
+    source: Mapped[str] = mapped_column(
+        String(10), server_default="app", nullable=False
+    )
+    import_batch_id: Mapped[int | None] = mapped_column(
+        ForeignKey("import_batches.id"), index=True
+    )
 
     assignment: Mapped[HcAssignment] = relationship(back_populates="tasks")
     work_item = relationship("WorkItem", back_populates="hc_tasks")
@@ -138,6 +153,10 @@ class HcRemediation(Base):
     due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     closed_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    # Recorded when the fix closes (UEP-15), so closed history and past
+    # reports never change when the category's SLA changes later.
+    sla_days_applied: Mapped[int | None] = mapped_column(Integer)
+    on_time: Mapped[bool | None] = mapped_column(Boolean)
     resolution_note: Mapped[str | None] = mapped_column(Text)
 
     # "Not my area": the owner proposes a different category and gives a
@@ -181,3 +200,12 @@ class HcTaskTechnology(Base):
     comment: Mapped[str | None] = mapped_column(Text)
 
     task: Mapped[HcTask] = relationship(back_populates="technologies")
+
+
+class HcTaskVillage(Base):
+    """The villages an HC task covered when it was assigned (UEP-14 §4)."""
+
+    __tablename__ = "hc_task_villages"
+
+    hc_task_id: Mapped[int] = mapped_column(ForeignKey("hc_tasks.id"), primary_key=True)
+    village_id: Mapped[int] = mapped_column(ForeignKey("villages.id"), primary_key=True)

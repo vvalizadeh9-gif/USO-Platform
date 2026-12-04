@@ -1,0 +1,122 @@
+/* The contractor's drive test (UEP-34): the date, typed or picked, and Send.
+   Used by the My drive tests panel and Explorer's Take action drawer.
+   Every colour, size and radius is a token from uep-tokens.css. */
+
+/* ---- Form: body scrolls, Send stays in view ---- */
+.dtf, .dtf-form { display: flex; flex-direction: column; min-height: 0; }
+.dtf-body { display: flex; flex-direction: column; gap: var(--uep-space-20); min-height: 0; }
+.dtf-send-row { display: flex; flex: none; flex-direction: column; gap: var(--uep-space-8); padding-top: var(--uep-space-16); }
+.dtf-send.uw-btn { width: 100%; height: 44px; font-size: var(--uep-fs-body); font-weight: var(--uep-weight-semibold); }
+.dtf-send.uw-btn:disabled { background: var(--uep-accent); border-color: var(--uep-accent); color: var(--uep-on-accent); opacity: 0.6; }
+.dtf-lock {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 0;
+  font-size: var(--uep-fs-small);
+  color: var(--uep-text-3);
+}
+.dtf-extra { display: flex; flex-direction: column; align-items: center; padding-top: var(--uep-space-8); }
+
+/* ---- The date field ---- */
+.dtd { position: relative; }
+.dtd-label { display: block; margin-bottom: 6px; font-size: var(--uep-fs-body); font-weight: var(--uep-weight-semibold); }
+.dtd-box {
+  display: flex;
+  align-items: center;
+  height: 44px;
+  padding: 0 var(--uep-space-4) 0 var(--uep-space-12);
+  border: var(--uep-border-width) solid var(--uep-home-edge);
+  border-radius: var(--uep-radius-control);
+  background: var(--uep-surface);
+  box-sizing: border-box;
+}
+.dtd-box:focus-within { border-color: var(--uep-accent); box-shadow: var(--uep-focus-ring); }
+.dtd-box.is-invalid { border-color: var(--uep-status-danger-ink); box-shadow: inset 0 0 0 1px var(--uep-status-danger-ink); }
+.dtd-input {
+  flex: 1;
+  min-width: 0;
+  height: 38px;
+  border: 0;
+  background: transparent;
+  color: var(--uep-text);
+  font: inherit;
+  font-size: var(--uep-fs-body);
+  font-variant-numeric: tabular-nums;
+}
+.dtd-input:focus, .uw-page .dtd-input:focus-visible { outline: none; }
+.dtd-rel { padding: 0 var(--uep-space-8); font-size: var(--uep-fs-small); color: var(--uep-text-3); white-space: nowrap; }
+.dtd-toggle, .dtc-icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: var(--uep-radius-option);
+  background: none;
+  color: var(--uep-text);
+  cursor: pointer;
+}
+.dtd-toggle:hover, .dtd-toggle[aria-expanded='true'], .dtc-icon:hover { background: var(--uep-hover); }
+.dtd-error { margin-top: 6px; font-size: var(--uep-fs-small); color: var(--uep-status-danger-ink); }
+.dtd-error:empty { margin-top: 0; }
+
+/* ---- The calendar ---- */
+.dtc {
+  position: fixed;
+  z-index: 400;
+  width: 308px;
+  padding: var(--uep-space-12);
+  border: var(--uep-border-width) solid var(--uep-border);
+  border-radius: var(--uep-radius-card);
+  background: var(--uep-surface);
+  box-shadow: var(--uep-shadow-3);
+  box-sizing: border-box;
+}
+.dtc-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--uep-space-8); font-size: var(--uep-fs-body); }
+.dtc-icon { width: 32px; height: 32px; }
+.dtc-icon[aria-disabled='true'] { color: var(--uep-border-strong); cursor: default; background: none; }
+.dtc-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
+.dtc-week { margin-bottom: var(--uep-space-4); text-align: center; font-size: var(--uep-fs-caption); color: var(--uep-text-3); }
+.dtc-day {
+  height: 36px;
+  border: var(--uep-border-width) solid transparent;
+  border-radius: var(--uep-radius-control);
+  background: none;
+  color: var(--uep-text);
+  font: inherit;
+  font-size: var(--uep-fs-body);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.dtc-day:hover:not(:disabled) { background: var(--uep-hover); }
+.dtc-day.is-today { border-color: var(--uep-text); }
+.dtc-day[aria-pressed='true'] { background: var(--uep-accent); border-color: var(--uep-accent); color: var(--uep-on-accent); }
+.dtc-day:disabled { color: var(--uep-border-strong); cursor: not-allowed; }
+.dtc-foot {
+  display: flex;
+  gap: var(--uep-space-8);
+  margin-top: var(--uep-space-8);
+  padding-top: var(--uep-space-8);
+  border-top: var(--uep-border-width) solid var(--uep-divider);
+}
+.dtc-quick {
+  height: 32px;
+  padding: 0 var(--uep-space-12);
+  border: var(--uep-border-width) solid var(--uep-border);
+  border-radius: var(--uep-radius-option);
+  background: var(--uep-surface);
+  color: var(--uep-text);
+  font: inherit;
+  font-size: var(--uep-fs-small);
+  font-weight: var(--uep-weight-medium);
+  cursor: pointer;
+}
+.dtc-quick:hover:not(:disabled) { background: var(--uep-hover); }
+.dtc-quick:disabled { color: var(--uep-border-strong); cursor: not-allowed; }
+.dtd-toggle:focus-visible, .dtc-icon:focus-visible, .dtc-day:focus-visible, .dtc-quick:focus-visible {
+  outline: var(--uep-focus-outline-width) solid var(--uep-accent);
+  outline-offset: var(--uep-focus-outline-offset);
+}

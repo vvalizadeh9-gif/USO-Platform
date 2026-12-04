@@ -31,6 +31,22 @@ PASSWORD = "Session-Test-Passw0rd"
 NEW_PASSWORD = "Session-Test-Passw0rd-2"
 
 
+def _reset_throttle() -> None:
+    """Clear the login-attempt table between tests.
+
+    The throttle is database-backed now, so resetting it needs a session
+    rather than clearing a dict.
+    """
+    from app.core.database import SessionLocal
+    from app.core.rate_limit import login_rate_limiter
+
+    db = SessionLocal()
+    try:
+        login_rate_limiter.reset(db)
+    finally:
+        db.close()
+
+
 @pytest.fixture(scope="module")
 def client():
     if os.path.exists("/tmp/uep_session_pytest.db"):
@@ -45,7 +61,7 @@ def client():
 def _admin(client) -> dict:
     r = client.post("/api/v1/auth/login", data=login_form(client))
     assert r.status_code == 200, r.text
-    return {"Authorization": f"Bearer {r.json()['access_token']}"}
+    return {"Authorization": f"Bearer {r.cookies['uep_session']}"}
 
 
 def _make_user(client, admin_h, username: str) -> int:
@@ -57,7 +73,7 @@ def _make_user(client, admin_h, username: str) -> int:
         json={
             "username": username,
             "password": PASSWORD,
-            "full_name": "Session Test",
+            "first_name": "Session", "family_name": "Test",
             "role_id": role_id,
             "sees_all_provinces": True,
             "province_ids": [],
@@ -70,11 +86,42 @@ def _make_user(client, admin_h, username: str) -> int:
 def _token_for(client, username: str, password: str = PASSWORD) -> dict:
     r = client.post("/api/v1/auth/login", data=login_form(client, username, password))
     assert r.status_code == 200, r.text
-    return {"Authorization": f"Bearer {r.json()['access_token']}"}
+    return {"Authorization": f"Bearer {r.cookies['uep_session']}"}
 
 
 def _still_works(client, headers) -> bool:
-    return client.get("/api/v1/action-center", headers=headers).status_code == 200
+    return client.get("/api/v1/me/notifications", headers=headers).status_code == 200
+
+
+def _admin_reset(client, admin_h, user_id: int, password: str | None = None):
+    """Reset someone's password the way an administrator does.
+
+    Setting a password moved off ``PATCH /admin/users/{id}`` onto a route of
+    its own, so that a credential reset and "fix the spelling of their surname"
+    are distinguishable in the audit log afterwards. These tests care about the
+    session consequences, which are unchanged.
+    """
+    return client.post(
+        f"/api/v1/admin/users/{user_id}/reset-password",
+        headers=admin_h,
+        json={"password": password} if password else {},
+    )
+
+
+def _finish_reset(client, user_id: int, username: str, temporary: str) -> dict:
+    """Sign in on a temporary password and replace it, as the user would.
+
+    An admin reset leaves ``must_change_password`` set, so the account can do
+    nothing but this until it is done. Returns a working token afterwards.
+    """
+    headers = _token_for(client, username, temporary)
+    r = client.post(
+        "/api/v1/auth/me/password",
+        headers=headers,
+        json={"current_password": temporary, "new_password": NEW_PASSWORD},
+    )
+    assert r.status_code == 200, r.text
+    return {"Authorization": f"Bearer {r.cookies['uep_session']}"}
 
 
 # ---------------------------------------------------------------------------
@@ -87,31 +134,35 @@ def test_changing_a_password_invalidates_tokens_already_issued(client):
     stolen = _token_for(client, "si_compromised")
     assert _still_works(client, stolen), "the token should work before the reset"
 
-    r = client.patch(
-        f"/api/v1/admin/users/{user_id}",
-        headers=admin_h,
-        json={"password": NEW_PASSWORD},
-    )
+    r = _admin_reset(client, admin_h, user_id, NEW_PASSWORD)
     assert r.status_code == 200, r.text
 
     assert not _still_works(client, stolen), (
         "the token issued before the password change must be refused"
     )
-    assert client.get("/api/v1/action-center", headers=stolen).status_code == 401
+    assert client.get("/api/v1/me/notifications", headers=stolen).status_code == 401
 
 
 def test_the_user_can_sign_in_again_with_the_new_password(client):
+    """And the reset password only gets them as far as replacing it.
+
+    The temporary credential is one two people know -- the administrator who
+    issued it and the person they gave it to -- so it buys exactly enough
+    access to replace itself. The account works normally once it has.
+    """
     admin_h = _admin(client)
     user_id = _make_user(client, admin_h, "si_reset_then_login")
     _token_for(client, "si_reset_then_login")
 
-    client.patch(
-        f"/api/v1/admin/users/{user_id}",
-        headers=admin_h,
-        json={"password": NEW_PASSWORD},
+    temporary = "Session-Test-Temporary-1"
+    assert _admin_reset(client, admin_h, user_id, temporary).status_code == 200
+
+    on_temporary = _token_for(client, "si_reset_then_login", temporary)
+    assert not _still_works(client, on_temporary), (
+        "a temporary password must not be usable as an ordinary session"
     )
 
-    fresh = _token_for(client, "si_reset_then_login", NEW_PASSWORD)
+    fresh = _finish_reset(client, user_id, "si_reset_then_login", temporary)
     assert _still_works(client, fresh)
 
 
@@ -121,11 +172,7 @@ def test_resetting_one_password_does_not_sign_anyone_else_out(client):
     _make_user(client, admin_h, "si_bystander")
 
     bystander = _token_for(client, "si_bystander")
-    client.patch(
-        f"/api/v1/admin/users/{target_id}",
-        headers=admin_h,
-        json={"password": NEW_PASSWORD},
-    )
+    _admin_reset(client, admin_h, target_id, NEW_PASSWORD)
     assert _still_works(client, bystander), (
         "rotating one account's sessions must not rotate everybody's -- that "
         "was the only tool available before token_version existed"
@@ -140,7 +187,7 @@ def test_an_unrelated_edit_does_not_sign_the_user_out(client):
     r = client.patch(
         f"/api/v1/admin/users/{user_id}",
         headers=admin_h,
-        json={"full_name": "Renamed Person"},
+        json={"first_name": "Renamed", "family_name": "Person"},
     )
     assert r.status_code == 200, r.text
     assert _still_works(client, token), "only a credential change ends sessions"
@@ -159,6 +206,7 @@ def test_deactivation_still_ends_the_session(client):
 # ---------------------------------------------------------------------------
 # M12 — a captcha challenge is good for one attempt
 # ---------------------------------------------------------------------------
+@pytest.mark.usefixtures("captcha_on")
 def test_a_captcha_challenge_cannot_be_reused(client):
     admin_h = _admin(client)
     _make_user(client, admin_h, "si_captcha")
@@ -177,6 +225,7 @@ def test_a_captcha_challenge_cannot_be_reused(client):
     assert "aptcha" in second.json()["detail"]
 
 
+@pytest.mark.usefixtures("captcha_on")
 def test_a_wrong_captcha_answer_does_not_spend_the_challenge(client):
     """A mistyped sum should not force a page reload to get a new challenge."""
     challenge = client.get("/api/v1/auth/captcha").json()
@@ -243,11 +292,7 @@ def test_auth_me_refuses_an_invalidated_token(client):
     user_id = _make_user(client, admin_h, "si_me_stale")
     token = _token_for(client, "si_me_stale")
 
-    client.patch(
-        f"/api/v1/admin/users/{user_id}",
-        headers=admin_h,
-        json={"password": NEW_PASSWORD},
-    )
+    _admin_reset(client, admin_h, user_id, NEW_PASSWORD)
     assert client.get("/api/v1/auth/me", headers=token).status_code == 401
 
 
@@ -267,7 +312,7 @@ def test_changing_your_own_password_works_and_rotates_the_token(client):
     assert client.get("/api/v1/auth/me", headers=old).status_code == 401
     # ...and the caller was handed a working one rather than signed out for
     # succeeding.
-    fresh = {"Authorization": f"Bearer {r.json()['access_token']}"}
+    fresh = {"Authorization": f"Bearer {r.cookies['uep_session']}"}
     assert client.get("/api/v1/auth/me", headers=fresh).status_code == 200
 
     # And the new password is the one that signs in.
@@ -321,12 +366,11 @@ def test_guessing_the_current_password_is_throttled(client):
     Someone holding a stolen token already has the session; confirming the
     password is what lets them try it on the user's other systems.
     """
-    from app.core.rate_limit import login_rate_limiter
 
     admin_h = _admin(client)
     _make_user(client, admin_h, "si_throttled")
     token = _token_for(client, "si_throttled")
-    login_rate_limiter.reset()
+    _reset_throttle()
 
     codes = []
     for _ in range(8):
@@ -338,4 +382,4 @@ def test_guessing_the_current_password_is_throttled(client):
         codes.append(r.status_code)
 
     assert 429 in codes, f"never throttled: {codes}"
-    login_rate_limiter.reset()
+    _reset_throttle()

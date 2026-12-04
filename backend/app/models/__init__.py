@@ -7,14 +7,55 @@ from app.models.acceptance import (
     Letter,
     MonthlySnapshot,
     Notification,
+    SnapshotContractorCompletion,
     letter_villages,
 )
+from app.models.access import (
+    AccessVersion,
+    BackupConfirmation,
+    ErrorEvent,
+    Feature,
+    RoleFeatureGrant,
+    SystemSnapshot,
+    UserFeatureOverride,
+)
+from app.models.acceptance_case import (
+    AcceptanceCase,
+    AcceptanceCaseEvent,
+    AcceptanceRejectionCategory,
+)
+from app.models.acceptance_plan import AcceptanceMonthlyTarget
 from app.models.acceptance_workflow import (
+    AcceptanceAuthorityRequest,
     AcceptanceEvidence,
     AcceptanceSubmission,
     AcceptanceSubmissionTech,
 )
-from app.models.health_check import HcAssignment, HcTask, HcTaskTechnology
+from app.models.action_center import ActionDailySnapshot, ActionQueueSla, DigestLog
+from app.models.auth import LoginAttempt, PasswordResetRequest, SpentCaptcha
+from app.models.health_check import (
+    HcAssignment,
+    HcRemediation,
+    HcTask,
+    HcTaskTechnology,
+    HcTaskVillage,
+)
+from app.models.data_import import ImportBatch, ImportChange, ImportRow
+from app.models.kpi import ProvinceMapping
+from app.models.mojri import MojriImportRun, MojriTrackerStatus
+from app.models.performance import LifecycleStatusHistory
+from app.models.monthly_plan import ContractorMonthlyPlan
+from app.models.province_assignment import ProvinceAssignmentHistory
+from app.models.signin_settings import SignInSettings
+from app.models.sla_policy import SlaPolicy, SlaPolicyHistory
+from app.models.stored_file import StoredFile
+from app.models.submission import (
+    CpmVillageSighting,
+    SubmissionBatch,
+    SubmissionItem,
+    SubmissionLetterFile,
+    SubmissionSettings,
+)
 from app.models.reference import (
     Contractor,
     ProblemCategory,
@@ -26,7 +67,9 @@ from app.models.reference import (
 )
 from app.models.workitem import (
     Assignment,
+    AssignmentVillage,
     DriveTest,
+    DriveTestEvidence,
     HealthCheck,
     Site,
     Village,
@@ -34,7 +77,35 @@ from app.models.workitem import (
 )
 
 __all__ = [
+    "ImportBatch",
+    "ImportChange",
+    "ImportRow",
+    "AccessVersion",
+    "BackupConfirmation",
+    "ErrorEvent",
+    "Feature",
+    "RoleFeatureGrant",
+    "SystemSnapshot",
+    "UserFeatureOverride",
+    "AcceptanceCase",
+    "AcceptanceCaseEvent",
+    "AcceptanceRejectionCategory",
+    "CpmVillageSighting",
+    "SubmissionBatch",
+    "SubmissionItem",
+    "SubmissionLetterFile",
+    "SubmissionSettings",
+    "ProvinceAssignmentHistory",
+    "SignInSettings",
+    "SlaPolicy",
+    "SlaPolicyHistory",
+    "StoredFile",
     "Acceptance",
+    "AcceptanceAuthorityRequest",
+    "ActionDailySnapshot",
+    "ActionQueueSla",
+    "DigestLog",
+    "AcceptanceMonthlyTarget",
     "AcceptanceEvidence",
     "AcceptanceSubmission",
     "AcceptanceSubmissionTech",
@@ -42,13 +113,24 @@ __all__ = [
     "CpmChangeRequest",
     "CpmImportBatch",
     "Letter",
+    "LifecycleStatusHistory",
     "MonthlySnapshot",
+    "SnapshotContractorCompletion",
     "HcAssignment",
+    "HcRemediation",
+    "LoginAttempt",
+    "PasswordResetRequest",
+    "SpentCaptcha",
     "HcTask",
     "HcTaskTechnology",
+    "HcTaskVillage",
     "Notification",
     "letter_villages",
     "Contractor",
+    "ContractorMonthlyPlan",
+    "MojriImportRun",
+    "MojriTrackerStatus",
+    "ProvinceMapping",
     "ProblemCategory",
     "Province",
     "Region",
@@ -56,7 +138,9 @@ __all__ = [
     "User",
     "user_province_access",
     "Assignment",
+    "AssignmentVillage",
     "DriveTest",
+    "DriveTestEvidence",
     "HealthCheck",
     "Site",
     "Village",

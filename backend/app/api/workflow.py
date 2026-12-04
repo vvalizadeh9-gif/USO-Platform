@@ -1,30 +1,52 @@
 """Workflow action endpoints: health check, assignment, DT, reviews, acceptance."""
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    Form,
+    HTTPException,
+    Response,
+    UploadFile,
+)
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core import audit_actions
+from app.core.access import Feature as F, require_access
 from app.core.database import get_db
 from app.core.deps import (
     COORDINATOR,
     CONTRACTOR,
     PM,
-    require_roles,
+    get_current_user,
 )
 from app.models.reference import User
-from app.models.workitem import Assignment, DriveTest, HealthCheck, Village, WorkItem
+from app.models.workitem import (
+    Assignment,
+    DriveTest,
+    DriveTestEvidence,
+    Village,
+    WorkItem,
+)
 from app.models.acceptance import Acceptance
 from app.schemas import (
     AcceptanceUpdate,
+    EvidenceOut,
     AssignmentCreate,
     BulkAssignmentCreate,
     DriveTestCreate,
-    HealthCheckCreate,
+    MyDtCounts,
     ReturnToCoordinatorRequest,
     ReviewRequest,
 )
 from app.services import acceptance_workflow as acceptance_flow
+from app.services import evidence_store
+from app.services import hc_queues
+from app.services import health_check as hc
+from app.services import drive_test_completion, dt_workflow, undo
 from app.services.audit import notify_roles, record_audit
 from app.services.visibility import apply_work_item_scope, visible_work_item_ids
 from app.services.workflow import refresh_stage
@@ -77,42 +99,69 @@ def _load_village(village_id: int, db: Session, user: User) -> Village:
     return village
 
 
+def _require_active_assignment(wi: WorkItem, user: User) -> None:
+    """A contractor may only record work on a site currently assigned to them.
+
+    ``apply_work_item_scope`` deliberately includes every assignment a
+    contractor has *ever* held, so a site moved to someone else does not vanish
+    from their history. That is right for reads and too wide for writes: it let
+    a contractor removed from a site keep submitting health checks and drive
+    tests against it, indefinitely.
+
+    Staff roles are unaffected -- a PM submitting on a contractor's behalf is a
+    normal part of the workflow. This narrows the contractor case only, the
+    same way ``return_to_coordinator`` on this router already did.
+    """
+    if user.role.name != CONTRACTOR:
+        return
+    active = next((a for a in wi.assignments if a.is_active), None)
+    if active is None or active.contractor_id != user.contractor_id:
+        raise HTTPException(
+            403, "This site is not currently assigned to your company."
+        )
+
+
+def _assert_assignable(
+    db: Session, wi: WorkItem, assignment_type: str
+) -> None:
+    """An official drive test may only be assigned to a site that passed HC.
+
+    This is the lifecycle's central rule, and until now it was enforced by
+    which checkbox the interface chose to draw -- so the Work Items bulk bar
+    and this router's own single-site form would both accept a Problematic or
+    never-checked site. Enforced here, both endpoints get it, and so does
+    whatever calls them next.
+
+    Only ``official`` assignments are gated. ``first`` is the vestigial type
+    that predates ``hc_assignments`` and no longer means a drive test.
+    """
+    if assignment_type != "official":
+        return
+    label = wi.site.site_code if wi.site else f"Work item {wi.id}"
+    try:
+        hc.assert_ready_for_dt(db, wi.id, site_label=label)
+    except hc.NotReadyForDriveTest as exc:
+        raise HTTPException(400, str(exc)) from None
+
+
 def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
-@router.post("/work-items/{work_item_id}/health-check")
-def submit_health_check(
-    work_item_id: int,
-    payload: HealthCheckCreate,
-    db: Session = Depends(get_db),
-    user: User = Depends(require_roles(PM, CONTRACTOR)),
-):
-    """Contractor records the health check result."""
-    wi = _load_work_item(work_item_id, db, user)
-    if payload.status == "Problematic" and payload.problem_category_id is None:
-        raise HTTPException(400, "Problematic health check requires a category")
-
-    hc = HealthCheck(
-        work_item_id=wi.id,
-        status=payload.status,
-        problem_category_id=payload.problem_category_id,
-        comment=payload.comment,
-        checked_by=user.id,
-        checked_at=_now(),
-    )
-    db.add(hc)
-    db.flush()
-    refresh_stage(wi)
-    record_audit(
-        db, user_id=user.id, module="HealthCheck", entity_type="WorkItem",
-        entity_id=wi.id, new_value={"status": payload.status},
-    )
-    notify_roles(db, role_names=[PM], type="HealthCheckCompleted",
-                 message=f"Health check completed for work item {wi.id}",
-                 entity_type="WorkItem", entity_id=wi.id)
-    db.commit()
-    return {"status": "ok", "stage": wi.current_stage}
+# The single-flag health check endpoint that used to live here is gone.
+#
+# It wrote a ``health_checks`` row: a Ready/Problematic verdict with no round,
+# no per-technology detail, no remediation and no history -- which is every
+# part of the health check the lifecycle is made of. It survived the move to
+# ``hc_tasks`` as a second way to declare a site ready, reachable by PM and
+# Contractor, and ``derive_stage`` still honoured it. A site could therefore
+# reach an official drive test on a verdict that no subcontractor measured and
+# no coordinator reviewed.
+#
+# The table and the read-side fallback stay, so pre-migration rows still
+# resolve. Only the ability to write new ones is withdrawn. Health checks are
+# created through ``/hc/assignments`` and submitted through
+# ``/hc/tasks/{id}/result``.
 
 
 @router.post("/work-items/{work_item_id}/assignment")
@@ -120,10 +169,11 @@ def create_assignment(
     work_item_id: int,
     payload: AssignmentCreate,
     db: Session = Depends(get_db),
-    user: User = Depends(require_roles(PM)),
+    user: User = Depends(require_access(F.DT_ASSIGNMENT, "edit")),
 ):
-    """PM assigns the work item to a contractor. Deactivates prior assignment."""
+    """PM or Coordinator assigns the work item. Deactivates prior assignment."""
     wi = _load_work_item(work_item_id, db, user)
+    _assert_assignable(db, wi, payload.assignment_type)
     for prev in wi.assignments:
         if prev.is_active:
             prev.is_active = False
@@ -141,9 +191,12 @@ def create_assignment(
         )
     )
     db.flush()
+    if payload.assignment_type == "official":
+        _mark_ongoing(wi)
     refresh_stage(wi)
     record_audit(
-        db, user_id=user.id, module="Assignment", entity_type="WorkItem",
+        db, user_id=user.id, action=audit_actions.ASSIGNED,
+        module="Assignment", entity_type="WorkItem",
         entity_id=wi.id, new_value={"contractor_id": payload.contractor_id},
     )
     db.commit()
@@ -155,7 +208,7 @@ def return_to_coordinator(
     work_item_id: int,
     payload: ReturnToCoordinatorRequest,
     db: Session = Depends(get_db),
-    user: User = Depends(require_roles(CONTRACTOR)),
+    user: User = Depends(require_access(F.CONTRACTOR_WORK, "edit")),
 ):
     """Contractor hands the site back before a drive test can be attempted.
 
@@ -177,7 +230,8 @@ def return_to_coordinator(
     db.flush()
     refresh_stage(wi)
     record_audit(
-        db, user_id=user.id, module="Assignment", entity_type="WorkItem",
+        db, user_id=user.id, action=audit_actions.RETURNED,
+        module="Assignment", entity_type="WorkItem",
         entity_id=wi.id, new_value={"returned": True, "reason": payload.reason},
     )
     notify_roles(
@@ -189,13 +243,26 @@ def return_to_coordinator(
     return {"status": "ok", "stage": wi.current_stage}
 
 
+def _mark_ongoing(wi: WorkItem, before: dict[str, str | None] | None = None) -> None:
+    """In-app DT assignment puts the site's drive test under way (decided
+    October 2026, UEP-24 F7): ``dt_status = 'Ongoing'``, which is what the DT
+    dashboard's Ongoing card reads. A site whose drive test is already Done
+    (assigned again only for villages CPM added later) keeps Done."""
+    from app.services import cpm_columns as C
+
+    if before is not None:
+        before[str(wi.id)] = wi.dt_status
+    if C.normalize_dt_status(wi.dt_status) != C.DT_STATUS_DONE:
+        wi.dt_status = C.DT_STATUS_ONGOING
+
+
 @router.post("/work-items/assign")
 def bulk_assign(
     payload: BulkAssignmentCreate,
     db: Session = Depends(get_db),
-    user: User = Depends(require_roles(PM)),
+    user: User = Depends(require_access(F.DT_ASSIGNMENT, "edit")),
 ):
-    """PM assigns many work items to one contractor in one action.
+    """PM or Coordinator assigns many work items to one contractor at once.
 
     Backs both the "Ready for Assignment" queue and the HC Result screen.
     Per item: deactivate any prior active assignment (one active per item),
@@ -205,34 +272,81 @@ def bulk_assign(
         raise HTTPException(400, "assignment_type must be 'first' or 'official'")
 
     assigned = 0
-    for wid in dict.fromkeys(payload.work_item_ids):  # de-dupe, preserve order
+    # What this batch created and what it replaced, per site: the record an
+    # undo restores from (services/undo.py).
+    created: dict[str, int] = {}
+    replaced: dict[str, list[int]] = {}
+    # Each site's DT status before this batch, so an undo puts it back.
+    dt_status_before: dict[str, str | None] = {}
+    ids = list(dict.fromkeys(payload.work_item_ids))  # de-dupe, preserve order
+    # A site back in Assign only for villages CPM added later is assigned for
+    # those villages alone, and keeps its DT done (UEP-14 §4).
+    new_villages = dt_workflow.new_village_ids(db, ids)
+    villages_recorded = 0
+    for wid in ids:
         wi = _load_work_item(wid, db, user)
+        if wid not in new_villages:
+            _assert_assignable(db, wi, payload.assignment_type)
+        replaced[str(wi.id)] = [prev.id for prev in wi.assignments if prev.is_active]
         for prev in wi.assignments:
             if prev.is_active:
                 prev.is_active = False
         # Associate through the relationship (not a raw db.add) so the loaded
         # collection stays consistent and refresh_stage sees the new row.
-        wi.assignments.append(
-            Assignment(
-                assignment_type=payload.assignment_type,
-                contractor_id=payload.contractor_id,
-                assigned_by=user.id,
-                assigned_at=_now(),
-                remarks=payload.remarks,
-                is_active=True,
-            )
+        new = Assignment(
+            assignment_type=payload.assignment_type,
+            contractor_id=payload.contractor_id,
+            assigned_by=user.id,
+            assigned_at=_now(),
+            remarks=payload.remarks,
+            is_active=True,
         )
+        wi.assignments.append(new)
         db.flush()
+        villages_recorded += dt_workflow.record_assignment_villages(db, new, only=new_villages.get(wid))
+        created[str(wi.id)] = new.id
+        _mark_ongoing(wi, dt_status_before)
         refresh_stage(wi)
         assigned += 1
 
-    record_audit(
-        db, user_id=user.id, module="Assignment", entity_type="WorkItemBulk",
+    entry = record_audit(
+        db, user_id=user.id, action=audit_actions.ASSIGNED,
+        module="Assignment", entity_type=undo.DT_ASSIGN_BATCH,
         entity_id=payload.contractor_id,
-        new_value={"contractor_id": payload.contractor_id, "count": assigned},
+        new_value={
+            "contractor_id": payload.contractor_id, "count": assigned,
+            "created": created, "replaced": replaced,
+            "dt_status_before": dt_status_before,
+        },
     )
+    db.flush()
     db.commit()
-    return {"status": "ok", "assigned": assigned}
+    # ``batch_id`` names this assignment for POST /work-items/assign/{id}/undo.
+    return {
+        "status": "ok", "assigned": assigned, "batch_id": entry.id,
+        "villages": villages_recorded, "batch_code": f"DT-{entry.id}",
+    }
+
+
+@router.post("/work-items/assign/{batch_id}/undo")
+def undo_bulk_assign(
+    batch_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_access(F.DT_ASSIGNMENT, "edit")),
+):
+    """Take back a bulk assignment: same user, within two minutes, nothing
+    filed since. Restores each site's previous assignment and stage."""
+    try:
+        undo.undo_dt_assignment(
+            db, user, batch_id, lambda wid: _load_work_item(wid, db, user)
+        )
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from None
+    except undo.UndoRefused as exc:
+        db.rollback()
+        raise HTTPException(409, str(exc)) from None
+    db.commit()
+    return {"status": "ok"}
 
 
 @router.post("/work-items/{work_item_id}/drive-test")
@@ -240,10 +354,91 @@ def submit_drive_test(
     work_item_id: int,
     payload: DriveTestCreate,
     db: Session = Depends(get_db),
-    user: User = Depends(require_roles(PM, CONTRACTOR)),
+    user: User = Depends(require_access(F.FIELD_RESULTS, "edit")),
 ):
-    """Contractor submits a drive test. Previous active DT is archived."""
+    """Contractor submits a drive test; the date is all it needs (UEP-34).
+    Previous active DT is archived. A submission carrying files uses
+    ``/drive-test/upload``."""
+    return _submit_drive_test(db, user, work_item_id, payload.execution_date,
+                              payload.report_link, [])
+
+
+@router.post("/work-items/{work_item_id}/drive-test/upload")
+def submit_drive_test_with_files(
+    work_item_id: int,
+    execution_date: date | None = Form(None),
+    report_link: str | None = Form(None, max_length=500),
+    files: list[UploadFile] = File(default=[]),
+    db: Session = Depends(get_db),
+    user: User = Depends(require_access(F.FIELD_RESULTS, "edit")),
+):
+    """The same submission with report files in the same request. No UEP
+    screen sends a file since UEP-34; the endpoint stays for old clients."""
+    return _submit_drive_test(db, user, work_item_id, execution_date, report_link, files)
+
+
+DT_ALREADY_WAITING = "A drive test for this site is already waiting for review."
+
+
+def _check_drive_test_submission(wi: WorkItem, execution_date) -> None:
+    """UEP-24 F2/F3: one open drive test per site, with a sensible date: 409
+    for the duplicate, 422 for the date. A drive test that was Returned or
+    Rejected may be submitted again."""
+    if any(d.status == "Submitted" for d in wi.drive_tests):
+        raise HTTPException(409, DT_ALREADY_WAITING)
+    if execution_date is None:
+        raise HTTPException(422, "Add the date the drive test was carried out.")
+    from app.core import jalali
+    from app.services.explorer import on_air_date
+
+    if execution_date > jalali.tehran_today():
+        raise HTTPException(
+            422, "The drive test date can't be in the future. Pick the day it was carried out."
+        )
+    on_air = on_air_date(wi)
+    if on_air is not None and execution_date < on_air:
+        raise HTTPException(
+            422,
+            "The drive test date must be on or after the site's on-air date "
+            f"({jalali.format_shamsi(on_air)}).",
+        )
+
+
+def _store_evidence(db: Session, dt: DriveTest, file: UploadFile, user: User) -> DriveTestEvidence:
+    """Keep one uploaded file against a drive test, through the evidence store."""
+    try:
+        content = evidence_store.read_capped(file.file)
+        stored = evidence_store.store(db, file.filename or "", content)
+    except evidence_store.EvidenceError as exc:
+        raise HTTPException(400, str(exc)) from None
+    record = DriveTestEvidence(
+        drive_test_id=dt.id,
+        sha256=stored["sha256"],
+        stored_path=stored["stored_path"],
+        original_filename=(file.filename or "")[:255],
+        content_type=file.content_type,
+        size_bytes=stored["size_bytes"],
+        uploaded_by=user.id,
+        uploaded_at=_now(),
+    )
+    db.add(record)
+    record_audit(
+        db, user_id=user.id, action=audit_actions.SUBMITTED,
+        module="DriveTest", entity_type="DriveTestEvidence",
+        entity_id=dt.id, new_value={"filename": record.original_filename},
+    )
+    return record
+
+
+def _submit_drive_test(db: Session, user: User, work_item_id: int, execution_date,
+                       report_link: str | None, files: list[UploadFile]) -> dict:
     wi = _load_work_item(work_item_id, db, user)
+    _require_active_assignment(wi, user)
+    if len(files) > evidence_store.MAX_FILES_PER_SUBMISSION:
+        raise HTTPException(
+            422, f"Attach at most {evidence_store.MAX_FILES_PER_SUBMISSION} files to one drive test.",
+        )
+    _check_drive_test_submission(wi, execution_date)
     for prev in wi.drive_tests:
         if prev.is_active:
             prev.is_active = False
@@ -252,37 +447,56 @@ def submit_drive_test(
     # collection stays consistent and refresh_stage below actually sees the
     # new drive test. With db.add() the stage silently stayed "Assigned".
     dt = DriveTest(
-        execution_date=payload.execution_date,
-        report_link=payload.report_link,
+        execution_date=execution_date,
+        report_link=(report_link or "").strip() or None,
         status="Submitted",
+        submitted_at=_now(),
         is_active=True,
     )
     wi.drive_tests.append(dt)
     db.flush()
+    for file in files:
+        _store_evidence(db, dt, file, user)
     refresh_stage(wi)
     record_audit(
-        db, user_id=user.id, module="DriveTest", entity_type="WorkItem",
+        db, user_id=user.id, action=audit_actions.SUBMITTED,
+        module="DriveTest", entity_type="WorkItem",
         entity_id=wi.id, new_value={"drive_test_id": dt.id},
     )
     notify_roles(db, role_names=[COORDINATOR], type="DTSubmitted",
                  message=f"Drive test submitted for work item {wi.id}",
                  entity_type="WorkItem", entity_id=wi.id)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        # Two submissions racing past the check: the partial unique index
+        # (one Submitted row per work item) refuses the second.
+        db.rollback()
+        raise HTTPException(409, DT_ALREADY_WAITING) from None
     return {"status": "ok", "drive_test_id": dt.id, "stage": wi.current_stage}
 
 
 @router.post("/drive-tests/{drive_test_id}/coordinator-review")
-def coordinator_review(
+def review_drive_test(
     drive_test_id: int,
     payload: ReviewRequest,
     db: Session = Depends(get_db),
-    user: User = Depends(require_roles(COORDINATOR)),
+    user: User = Depends(require_access(F.DT_REVIEW, "edit")),
 ):
-    """Coordinator validates a submitted drive test. Approval is terminal.
+    """PM or Coordinator validates a submitted drive test. Approval is terminal.
+
+    The path keeps the ``coordinator-review`` spelling because it is in
+    people's clients and bookmarks, but the Coordinator is no longer the only
+    role that may reach it: a PM could not approve a drive test at all, which
+    left the busiest role in the platform unable to finish the work it had
+    assigned.
+
+    Approval rests on the drive-test date; no report file is needed (UEP-34).
 
     Approving is what makes a drive test *count*: besides moving the work
     item to its final stage, it writes the outcome through to the work
-    item's ``dt_status`` / ``dt_date_gregorian``. Those two columns are what
+    item's ``dt_status`` / ``dt_date_gregorian`` and starts acceptance
+    (``services/drive_test_completion``). Those two columns are what
     the Drive Test dashboard's "DT Done" KPI reads. Without this write-back
     the CPM import remains the only thing that can ever mark a site Done,
     and in-app drive tests stay invisible to the dashboard that exists to
@@ -299,16 +513,24 @@ def coordinator_review(
     dt.coordinator_comment = payload.comment
     db.flush()
 
+    if payload.decision != "Approved":
+        # Send back opens Round N+1 with the same contractor and a new SLA
+        # clock; the old assignment stays in history (UEP-14 §3.5).
+        dt_workflow.open_next_round(db, wi, user)
     if payload.decision == "Approved":
         # Write-back: the in-app workflow becomes the source of truth for
-        # this site's drive-test outcome until the next CPM import.
-        wi.dt_status = "Done"
-        wi.dt_date_gregorian = dt.execution_date
-        wi.dt_problem_category = None
+        # this site's drive-test outcome, and acceptance starts (UEP-34).
+        drive_test_completion.complete_drive_test(db, wi, dt, user)
     refresh_stage(wi)
     record_audit(
-        db, user_id=user.id, module="DriveTest", entity_type="DriveTest",
-        entity_id=dt.id, new_value={"coordinator_decision": payload.decision},
+        db, user_id=user.id,
+        action=(
+            audit_actions.APPROVED if payload.decision == "Approved"
+            else audit_actions.REJECTED
+        ),
+        module="DriveTest", entity_type="DriveTest",
+        entity_id=dt.id,
+        new_value={"coordinator_decision": payload.decision},
     )
     if payload.decision != "Approved":
         notify_roles(
@@ -320,13 +542,127 @@ def coordinator_review(
     return {"status": "ok", "stage": wi.current_stage}
 
 
+# ---------------- My Drive Tests (contractor) ----------------
+#
+# One place for a contractor to work instead of knowing which sites to open on
+# Work Items. To Do is exactly the PM/Coordinator's dt_in_progress queue,
+# narrowed to this company's own active assignments -- see
+# ``hc_queues.contractor_dt_todo`` for why that reuses the predicate rather
+# than re-writing it. The Work Item page's own submit path is unchanged and
+# stays working; this is a second way to reach the same endpoints, not a
+# replacement for them.
+@router.get("/drive-tests/my/queue")
+def my_dt_queue(
+    tab: str,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_access(F.CONTRACTOR_WORK, "view")),
+):
+    """A contractor's own queue: sites still owed (``todo``) or already
+    submitted and awaiting review (``submitted``)."""
+    if tab == "todo":
+        return hc_queues.contractor_dt_todo(db, user)
+    if tab == "submitted":
+        return hc_queues.contractor_dt_submitted(db, user)
+    raise HTTPException(400, "tab must be 'todo' or 'submitted'")
+
+
+@router.get("/drive-tests/my/counts", response_model=MyDtCounts)
+def my_dt_counts(
+    db: Session = Depends(get_db),
+    user: User = Depends(require_access(F.CONTRACTOR_WORK, "view")),
+):
+    """Tab badge counts, computed with the same functions as the lists."""
+    return hc_queues.contractor_dt_counts(db, user)
+
+
+# ---------------- Drive-test evidence ----------------
+#
+# The same store as acceptance evidence, and deliberately so: capped read,
+# magic-byte validation, SHA-256, safe filename, files on disk with only their
+# metadata in the database, and a download that derives its media type from
+# what the bytes actually are rather than from what the uploader claimed.
+#
+# Since UEP-34 a report is optional and the UEP screens send none; files
+# already stored stay readable in site history.
+@router.post(
+    "/drive-tests/{drive_test_id}/evidence",
+    response_model=EvidenceOut,
+    status_code=201,
+)
+def upload_drive_test_evidence(
+    drive_test_id: int,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    user: User = Depends(require_access(F.DT_EVIDENCE, "edit")),
+):
+    """Attach a report or measurement file to a submitted drive test."""
+    dt = _load_drive_test(drive_test_id, db, user)
+    if dt.status != "Submitted":
+        raise HTTPException(
+            400, "Evidence can only be added while the drive test is awaiting review"
+        )
+    wi = _load_work_item(dt.work_item_id, db, user)
+    _require_active_assignment(wi, user)
+
+    if len(dt.evidence) >= evidence_store.MAX_FILES_PER_SUBMISSION:
+        raise HTTPException(
+            400,
+            f"At most {evidence_store.MAX_FILES_PER_SUBMISSION} files per "
+            "drive test",
+        )
+
+    record = _store_evidence(db, dt, file, user)
+    db.commit()
+    db.refresh(record)
+    return EvidenceOut.model_validate(record)
+
+
+@router.get("/drive-tests/evidence/{evidence_id}/download")
+def download_drive_test_evidence(
+    evidence_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """Download one drive-test evidence file, if the caller may see its site."""
+    record = db.get(DriveTestEvidence, evidence_id)
+    if record is None:
+        raise HTTPException(404, "Evidence not found")
+    dt = db.get(DriveTest, record.drive_test_id)
+    # Same answer for absent and out-of-scope, as everywhere else: the
+    # difference between "no" and "not yours" is a way to enumerate ids.
+    if dt is None or dt.work_item_id not in set(
+        db.execute(visible_work_item_ids(user, db)).scalars()
+    ):
+        raise HTTPException(404, "Evidence not found")
+
+    try:
+        content = evidence_store.read(db, record.stored_path)
+    except evidence_store.FileMissing:
+        raise HTTPException(404, "The stored file is missing") from None
+
+    return Response(
+        content=content,
+        # From the extension the magic bytes were checked against, never the
+        # Content-Type the uploader sent -- echoing that back is how a
+        # document becomes a script.
+        media_type=evidence_store.media_type_for(record.stored_path),
+        headers={
+            "Content-Disposition":
+                'attachment; filename="'
+                + record.original_filename.replace('"', "'")
+                + '"',
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
+
+
 @router.patch("/villages/{village_id}/acceptance/{technology}")
 def update_acceptance(
     village_id: int,
     technology: str,
     payload: AcceptanceUpdate,
     db: Session = Depends(get_db),
-    user: User = Depends(require_roles(PM, COORDINATOR)),
+    user: User = Depends(require_access(F.ACCEPTANCE_APPROVE, "edit")),
 ):
     """Coordinator updates ICT/CRA status for one technology of a village."""
     village = _load_village(village_id, db, user)
@@ -352,7 +688,8 @@ def update_acceptance(
     # — otherwise My Work would keep showing the village where it used to be.
     acceptance_flow.recompute_authority_statuses(db, [village])
     record_audit(
-        db, user_id=user.id, module="Acceptance", entity_type="Acceptance",
+        db, user_id=user.id, action=audit_actions.UPDATED,
+        module="Acceptance", entity_type="Acceptance",
         entity_id=acc.id, old_value=old,
         new_value={"ict": acc.ict_status, "cra": acc.cra_status},
     )

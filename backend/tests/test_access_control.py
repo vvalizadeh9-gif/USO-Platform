@@ -50,7 +50,7 @@ def client():
 # ---------------------------------------------------------------------------
 def _admin(client) -> dict:
     r = client.post("/api/v1/auth/login", data=login_form(client))
-    return {"Authorization": f"Bearer {r.json()['access_token']}"}
+    return {"Authorization": f"Bearer {r.cookies['uep_session']}"}
 
 
 def _seed(client, admin_h) -> None:
@@ -106,7 +106,7 @@ def _make_user(
             json={
                 "username": username,
                 "password": PASSWORD,
-                "full_name": f"Test {username}",
+                "first_name": "Test", "family_name": username,
                 "role_id": role_id,
                 "contractor_id": contractor_id,
                 "sees_all_provinces": sees_all,
@@ -119,7 +119,7 @@ def _make_user(
         "/api/v1/auth/login", data=login_form(client, username, PASSWORD)
     )
     assert r.status_code == 200, r.text
-    return {"Authorization": f"Bearer {r.json()['access_token']}"}
+    return {"Authorization": f"Bearer {r.cookies['uep_session']}"}
 
 
 @pytest.fixture(scope="module")
@@ -337,7 +337,7 @@ def test_out_of_province_coordinator_cannot_approve_a_drive_test(client, world):
     r = client.post(
         f"/api/v1/drive-tests/{drive_test_id}/coordinator-review",
         headers=world["foreign_coordinator"],
-        json={"decision": "Approved"},
+        json={"decision": "Approved", "report_checked_outside": True},
     )
     assert r.status_code == 404, r.text
 
@@ -357,7 +357,7 @@ def test_an_in_scope_coordinator_can_still_approve(client, world):
     r = client.post(
         f"/api/v1/drive-tests/{active['active_drive_test_id']}/coordinator-review",
         headers=coordinator,
-        json={"decision": "Approved"},
+        json={"decision": "Approved", "report_checked_outside": True},
     )
     assert r.status_code == 200, r.text
 
@@ -365,12 +365,21 @@ def test_an_in_scope_coordinator_can_still_approve(client, world):
 # ---------------------------------------------------------------------------
 # C6 — writing acceptance status for a village outside your scope
 # ---------------------------------------------------------------------------
+def _a_village_of(client, headers, work_item_id: int) -> int:
+    """One village id belonging to a work item, read the way a screen reads it.
+
+    The work-item detail no longer carries villages — acceptance is its own
+    process with its own workspace — so these tests ask the acceptance queue
+    for them, which is where a person would look too.
+    """
+    rows = client.get(
+        "/api/v1/acceptance/villages", headers=headers, params={"limit": 500}
+    ).json()["rows"]
+    return next(r["village_id"] for r in rows if r["work_item_id"] == work_item_id)
+
+
 def test_out_of_province_coordinator_cannot_write_acceptance(client, world):
-    pm_h = world["pm"]
-    detail = client.get(
-        f"/api/v1/work-items/{world['other_work_item_id']}", headers=pm_h
-    ).json()
-    village_id = detail["villages"][0]["id"]
+    village_id = _a_village_of(client, world["pm"], world["other_work_item_id"])
     technology = world["technologies"][0]
 
     r = client.patch(
@@ -393,10 +402,7 @@ def test_writing_acceptance_for_a_village_that_does_not_exist_is_a_404(client, w
 
 def test_an_in_scope_pm_can_still_write_acceptance(client, world):
     pm_h = world["pm"]
-    detail = client.get(
-        f"/api/v1/work-items/{world['other_work_item_id']}", headers=pm_h
-    ).json()
-    village_id = detail["villages"][0]["id"]
+    village_id = _a_village_of(client, pm_h, world["other_work_item_id"])
 
     r = client.patch(
         f"/api/v1/villages/{village_id}/acceptance/{world['technologies'][0]}",

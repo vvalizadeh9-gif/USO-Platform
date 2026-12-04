@@ -30,17 +30,30 @@ so a full monthly file imports in seconds rather than minutes.
 from __future__ import annotations
 
 import json
+import logging
+from datetime import date as _date_cls, datetime as _dt, timedelta, timezone
 
+import numpy as np
 import pandas as pd
 from sqlalchemy.orm import Session, selectinload
 
+from app.core import audit_actions
 from app.models.acceptance import Acceptance, CpmChangeRequest, CpmImportBatch
 from app.services import acceptance_workflow
 from app.services.acceptance_workflow import SOURCE_APP as _APP_SOURCE
 from app.models.reference import Contractor, Province, Region
 from app.models.workitem import Site, Village, WorkItem
+from app.services import acceptance_tokens as tokens
+from app.services import evidence_store
 from app.services import cpm_columns as C
 from app.services.audit import record_audit
+from app.services.explorer_village_history import removed_code
+from app.services import lifecycle_stage  # noqa: F401 -- keeps the UEP-28 stage current
+from app.services.workflow import STAGE_DT_DONE, STAGE_NEW
+from app.services.performance import onair_history
+from app.services.submissions import sightings
+
+logger = logging.getLogger(__name__)
 
 
 class CpmImportService:
@@ -55,6 +68,7 @@ class CpmImportService:
         self._province_cache: dict[str, Province] = {}
         self._region_cache: dict[str, Region] = {}
         self._contractor_cache: dict[str, Contractor] = {}
+        self._new_dt_shown = False  # set when the caches load (UEP-31)
 
         # ---- domain caches (loaded once, updated as we create) ----
         # site_code -> Site
@@ -87,15 +101,36 @@ class CpmImportService:
 
         # Running counters.
         self._skipped = 0        # rows skipped for not being exactly هدف
+        # The keys of those skipped rows (UEP-21 sightings): what later tells
+        # a village that "became هدف" from a brand-new one.
+        self._sightings: list[tuple] = []
         self._new_villages = 0   # village rows created this import
         # Villages whose ICT/CRA status a workbook cell actually moved, so
         # the cached queue status can be rebuilt for them at the end.
         self._acceptance_touched: set = set()
 
     # ---- public API ----
-    def import_file(self, path: str, filename: str) -> CpmImportBatch:
-        df = pd.read_excel(path, sheet_name=C.SHEET_NAME, header=C.HEADER_ROW)
+    def import_file(
+        self, source, filename: str, *, keep: bytes | None = None,
+    ) -> CpmImportBatch:
+        """Import one workbook. ``source`` is a path or a file-like object.
+
+        ``keep``: the workbook's original bytes, stored forever in
+        ``stored_files`` and linked as ``batch.source_sha256`` (UEP-20) -- in
+        the same transaction, so a rejected import keeps nothing.
+        """
+        df = pd.read_excel(source, sheet_name=C.SHEET_NAME, header=C.HEADER_ROW)
         rows = df.values.tolist()
+
+        mismatches = C.find_header_mismatches(list(df.columns))
+        if mismatches:
+            logger.warning(
+                "CPM import %r: header layout does not match the expected "
+                "column positions -- data may be landing in the wrong "
+                "fields:\n%s",
+                filename,
+                "\n".join(mismatches),
+            )
 
         is_first_import = self._db.query(WorkItem.id).first() is None
         self._seed_mode = is_first_import
@@ -145,9 +180,19 @@ class CpmImportService:
                 self._db, list(self._acceptance_touched)
             )
 
+        # The fallback on-air dates for Roles Performance: the first import
+        # that saw each site and village on air. Same transaction as the batch.
+        onair_history.record_on_air(self._db, batch.id, _dt.now(timezone.utc))
+        sightings.record(self._db, self._sightings, _dt.now(timezone.utc), batch.id)
+
+        if keep is not None:
+            ext = evidence_store.extension_of(filename) or "xlsx"
+            batch.source_sha256 = evidence_store.store_retained(self._db, ext, keep)
+
         record_audit(
             self._db,
             user_id=self._user_id,
+            action=audit_actions.IMPORTED,
             module="CPM",
             entity_type="CpmImportBatch",
             entity_id=batch.id,
@@ -156,6 +201,9 @@ class CpmImportService:
         )
         self._db.commit()
         self._db.refresh(batch)
+        # Transient -- not a mapped column, so it rides along on this one
+        # response only and is never written to the batch's own row.
+        batch.header_warnings = mismatches
         return batch
 
     # ---- cache loading ----
@@ -168,6 +216,11 @@ class CpmImportService:
             self._region_cache[reg.name] = reg
         for con in self._db.query(Contractor).all():
             self._contractor_cache[" ".join(con.name.split()).lower()] = con
+        # UEP-31: a new drive-test name arrives hidden, unless no drive-test
+        # contractor is shown yet (the first import on an empty system).
+        self._new_dt_shown = not any(
+            c.type == "drive_test" and c.show_in_drive_test for c in self._contractor_cache.values()
+        )
 
     def _load_domain_caches(self) -> None:
         """Bulk-load existing sites, work items and villages for re-imports."""
@@ -218,6 +271,11 @@ class CpmImportService:
             # "(Verbally)" / "(Removed Verbally)" هدف sub-flags — is never
             # stored, just counted.
             self._skipped += 1
+            self._sightings.append((
+                site_code, site_type,
+                self._get(raw, C.COL["village_code"]),
+                C.clean(self._get(raw, C.COL["target_flag"])),
+            ))
             return
 
         site = self._get_or_create_site(raw, site_code)
@@ -230,6 +288,8 @@ class CpmImportService:
             # Site-type change on an existing site: nothing persisted for this
             # (site, type) until an admin accepts. Skip village handling.
             return
+
+        self._apply_site_contractor(work_item, raw)
 
         if wi_created:
             self._created_wi_keys.add(wi_key)
@@ -317,6 +377,11 @@ class CpmImportService:
             village.target_classification = C.clean(
                 self._get(raw, C.COL["target_flag"])
             )
+            # The village's own county / district / rural district (UEP-21):
+            # not tracked changes, so refreshed silently like any master field.
+            village.county, village.district, village.rural_district = (
+                self._place(raw)
+            )
             # ICT/CRA approval columns are re-applied on every import (not just
             # first seed) so coordinators can update approvals via the CPM file.
             self._apply_acceptance(raw, village)
@@ -369,7 +434,7 @@ class CpmImportService:
         }
 
     def _accumulate_village_change(
-        self, wi_key: tuple[str, str], *, added: dict | None, removed: str | None
+        self, wi_key: tuple[str, str], *, added: dict | None, removed: dict | None
     ) -> None:
         bucket = self._village_changes.setdefault(
             wi_key, {"added": [], "removed": []}
@@ -388,10 +453,13 @@ class CpmImportService:
             if wi_key not in self._seen_village_codes:
                 continue  # work item not touched this import — leave alone
             seen = self._seen_village_codes[wi_key]
-            for code, _village in existing.items():
+            for code, village in existing.items():
                 if code not in seen:
+                    # Code and name (UEP-28): applying the removal deletes the
+                    # village, and Explorer's village history still names it.
                     self._accumulate_village_change(
-                        wi_key, added=None, removed=code
+                        wi_key, added=None,
+                        removed={"village_code": code, "village_name": village.village_name},
                     )
 
     def _finalize_change_requests(self, batch: CpmImportBatch) -> None:
@@ -444,7 +512,9 @@ class CpmImportService:
                     "villages added: " + ", ".join(v["village_code"] or "?" for v in added)
                 )
             if removed:
-                parts.append("villages removed: " + ", ".join(c or "?" for c in removed))
+                parts.append(
+                    "villages removed: " + ", ".join(removed_code(c) or "?" for c in removed)
+                )
             detail = "Village quantity change — " + "; ".join(parts)
             batch.change_requests.append(
                 CpmChangeRequest(
@@ -477,6 +547,7 @@ class CpmImportService:
             "referral_letter_number": C.clean(self._get(raw, C.COL["referral_letter"])),
             "referral_date_shamsi": C.clean(self._get(raw, C.COL["referral_date_shamsi"])),
             "launch_date_shamsi": C.clean(self._get(raw, C.COL["launch_date_shamsi"])),
+            "launch_date_gregorian": self._date(self._get(raw, C.COL["launch_date_greg"])),
         }
 
     _NON_TRACKED_FIELDS = (
@@ -492,6 +563,7 @@ class CpmImportService:
         "referral_letter_number",
         "referral_date_shamsi",
         "launch_date_shamsi",
+        "launch_date_gregorian",
     )
 
     def _apply_non_tracked_fields(self, wi: WorkItem, incoming: dict) -> None:
@@ -500,18 +572,51 @@ class CpmImportService:
                 setattr(wi, attr, incoming.get(attr))
 
     def _apply_dt_seed(self, wi: WorkItem, raw: list) -> None:
-        """Populate app-owned Drive Test fields from CPM cols AV..AZ (once)."""
+        """Populate app-owned Drive Test fields from CPM cols AV..AZ (once).
+
+        CPM never overrides UEP data (UEP-24 F7): a status the app already
+        wrote -- Ongoing from an in-app assignment, Done from an approval --
+        is kept whatever an older CPM file says.
+        """
+        if C.normalize_dt_status(wi.dt_status) in (C.DT_STATUS_ONGOING, C.DT_STATUS_DONE):
+            return
         wi.dt_status = C.normalize_dt_status(self._get(raw, C.COL_HISTORY["dt_status"]))
+        if wi.dt_status == C.DT_STATUS_DONE and (wi.current_stage or STAGE_NEW) == STAGE_NEW:
+            # UEP-24 F8: a site CPM reports drive-tested is not "New".
+            wi.current_stage = STAGE_DT_DONE
         wi.dt_problem_category = C.clean(
             self._get(raw, C.COL_HISTORY["dt_problem_category"])
         )
         wi.dt_date_gregorian = self._date(self._get(raw, C.COL_HISTORY["dt_date"]))
         dt_sc = C.clean(self._get(raw, C.COL_HISTORY["dt_sc"]))
-        if dt_sc is not None:
+        if not C.is_status_word(dt_sc):
             wi.dt_sc_contractor = self._contractor(dt_sc, kind="drive_test")
 
+    def _apply_site_contractor(self, wi: WorkItem, raw: list) -> None:
+        """Set the site (execution) contractor from CPM column 31.
+
+        A master field, so it is applied on every import -- unlike the DT
+        contractor in column AV, which is seeded once and then app-owned. Name
+        matching is the same as the DT contractor's (:meth:`_contractor`). A
+        blank cell leaves the stored value alone: a site's rows repeat once per
+        village, and one blank row must not clear what another row set.
+        """
+        name = C.clean(self._get(raw, C.COL["site_contractor"]))
+        if not C.is_status_word(name):
+            wi.site_contractor = self._contractor(name, kind="site")
+
+    def _place(self, raw: list) -> tuple[str | None, str | None, str | None]:
+        return tuple(  # type: ignore[return-value]
+            C.clean(self._get(raw, C.COL[name]))
+            for name in ("county", "district", "rural_district")
+        )
+
     def _village_data(self, raw: list, code: str | None) -> dict:
+        county, district, rural_district = self._place(raw)
         return {
+            "county": county,
+            "district": district,
+            "rural_district": rural_district,
             "village_code": code,
             "village_name": C.clean(self._get(raw, C.COL["village_name"])),
             "target_classification": C.clean(self._get(raw, C.COL["target_flag"])),
@@ -574,15 +679,14 @@ class CpmImportService:
     # Values (case-insensitive) that a field team may type to mean approved or
     # rejected. Anything unrecognised falls through to Pending. Kept permissive
     # because these come straight from hand-edited Excel cells.
-    _APPROVED_TOKENS = frozenset({
-        "approved", "approve", "approval", "accepted", "accept", "ok", "okay",
-        "yes", "y", "done", "true", "1", "✓", "✔", "√",
-        "تایید", "تأیید", "تاييد", "تایید شده", "تأیید شده", "موافقت", "بله",
-    })
-    _REJECTED_TOKENS = frozenset({
-        "rejected", "reject", "rej", "no", "n", "false", "0", "✗", "x", "×",
-        "رد", "مردود", "عدم تایید", "عدم تأیید",
-    })
+    #
+    # They live in services/acceptance_tokens.py because the Mojri tracker
+    # importer reads the same kind of hand-typed cell and must read the same
+    # vocabulary. Two copies would not fail, they would drift: one importer
+    # would learn a spelling the other never did. The yes side, including the
+    # tech-name convention, is ``tokens.is_positive``; the no side is kept
+    # under its old name so the call site below reads as it always did.
+    _REJECTED_TOKENS = tokens.REJECTED_TOKENS
 
     @classmethod
     def _approval(cls, cell: str | None, tech: str) -> str:
@@ -590,14 +694,13 @@ class CpmImportService:
 
         Accepts the technology name itself ("2G" in the 2G column) as approved —
         the original CPM convention — plus a broad set of natural English/Persian
-        approval and rejection tokens.
+        approval and rejection tokens. The approved side is
+        ``acceptance_tokens.is_positive``, shared with the Mojri importer.
         """
         if cell is None:
             return "Pending"
         low = str(cell).strip().lower()
-        if low == tech.lower():
-            return "Approved"
-        if low in cls._APPROVED_TOKENS:
+        if tokens.is_positive(low, tech):
             return "Approved"
         if low in cls._REJECTED_TOKENS:
             return "Rejected"
@@ -649,7 +752,10 @@ class CpmImportService:
         normalized_key = " ".join(name.split()).lower()
         con = self._contractor_cache.get(normalized_key)
         if con is None:
-            con = Contractor(name=" ".join(name.split()), type=kind, active=True)
+            con = Contractor(
+                name=" ".join(name.split()), type=kind, active=True, source="cpm",
+                show_in_drive_test=kind != "drive_test" or self._new_dt_shown,
+            )
             self._db.add(con)
             self._contractor_cache[normalized_key] = con
         return con
@@ -674,21 +780,58 @@ class CpmImportService:
 
     @staticmethod
     def _date(value: object):
+        """Coerce one cell of a date column to a ``date``, whatever shape
+        ``pandas.read_excel`` handed back for it.
+
+        A column of real Excel dates does not come back as one consistent
+        Python type: a clean column becomes ``pandas.Timestamp`` (has
+        ``.date()``); a blank cell becomes ``float('nan')`` or ``pandas.NaT``;
+        a column pandas could not infer as all-dates keeps raw
+        ``numpy.datetime64`` scalars (no ``.date()``); and a cell whose Excel
+        number format was never set to a date at all -- the exact bug behind
+        the SOA/on-air chart reading zero -- comes back as a bare
+        ``float``/``int`` day-count with no date-like methods whatsoever.
+        Every one of these has to resolve to the same date or a mistyped
+        cell silently drops out of the import again.
+        """
         if value is None:
             return None
-        if hasattr(value, "date") and not isinstance(value, str):
+        try:
+            if pd.isna(value):
+                return None
+        except (TypeError, ValueError):
+            pass  # not something pandas can call isna on a scalar -- fine
+        if isinstance(value, str):
+            text = C.clean(value)
+            if text is None:
+                return None
+            for fmt in ("%Y-%m-%d", "%Y/%m/%d", "%d-%m-%Y", "%m/%d/%Y"):
+                try:
+                    return _dt.strptime(text[:10], fmt).date()
+                except ValueError:
+                    continue
+            return None
+        if isinstance(value, np.datetime64):
+            # No `.date()` on a bare numpy scalar; pandas already knows how
+            # to convert its unit and how to recognise its own NaT.
+            ts = pd.Timestamp(value)
+            return None if pd.isna(ts) else ts.date()
+        if hasattr(value, "date"):
             try:
                 return value.date()
             except Exception:
                 return None
-        text = C.clean(value)
-        if text is None:
+        if isinstance(value, _date_cls):
+            return value
+        if isinstance(value, (int, float)):
+            # A cell whose Excel number format is "General" rather than a
+            # date: openpyxl/pandas has no way to tell it apart from an
+            # ordinary number, so it comes back as the raw day-count Excel
+            # stores underneath every date. 100000 days past the 1899-12-30
+            # epoch is year ~2173 -- generous enough to admit any real launch
+            # date while still rejecting a village population or similar
+            # count that happened to land in this column.
+            if 1 < value < 100000:
+                return _date_cls(1899, 12, 30) + timedelta(days=int(value))
             return None
-        from datetime import datetime as _dt
-
-        for fmt in ("%Y-%m-%d", "%Y/%m/%d", "%d-%m-%Y", "%m/%d/%Y"):
-            try:
-                return _dt.strptime(text[:10], fmt).date()
-            except ValueError:
-                continue
         return None

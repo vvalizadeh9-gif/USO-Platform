@@ -333,3 +333,161 @@ def test_baseline_refuses_to_drop_the_database(engine):
             command.downgrade(cfg, "base")
 
     assert "users" in sa.inspect(engine).get_table_names()
+
+
+def _downgrade(engine, revision: str) -> None:
+    from alembic import command
+    from alembic.config import Config
+
+    from tests.conftest import BACKEND_DIR
+
+    cfg = Config(str(BACKEND_DIR / "alembic.ini"))
+    cfg.set_main_option("script_location", str(BACKEND_DIR / "alembic"))
+    with engine.begin() as conn:
+        cfg.attributes["connection"] = conn
+        command.downgrade(cfg, revision)
+
+
+def test_internal_target_converts_to_monthly_and_round_trips(engine):
+    """c4f9a2e7d318: existing targets become ACCEPTANCE and monthly amounts,
+    with the original cumulative kept in the note; the downgrade refuses
+    while a DT target exists, and otherwise restores every number exactly."""
+    _wipe(engine)
+    _upgrade(engine, "b3e8d1f5a927")
+    # (year, month, version, is_current, cumulative, note)
+    seed = [
+        (1405, 6, 1, False, 1000, None),
+        (1405, 6, 2, True, 1100, "raised"),
+        (1405, 7, 1, True, 1250, None),
+        (1405, 8, 1, True, 1200, None),   # lower than the month before
+    ]
+    with engine.begin() as conn:
+        for year, month, version, current, count, note in seed:
+            conn.execute(
+                sa.text(
+                    "INSERT INTO acceptance_monthly_targets "
+                    "(shamsi_year, shamsi_month, version, is_current, target_count, note) "
+                    "VALUES (:y, :m, :v, :c, :n, :note)"
+                ),
+                {"y": year, "m": month, "v": version, "c": current, "n": count, "note": note},
+            )
+
+    def _all():
+        with engine.begin() as conn:
+            return [
+                tuple(r)
+                for r in conn.execute(sa.text(
+                    "SELECT stream, shamsi_year, shamsi_month, version, target_count, note "
+                    "FROM acceptance_monthly_targets ORDER BY id"
+                ))
+            ]
+
+    _upgrade(engine)
+    rows = _all()
+    assert [r[0] for r in rows] == ["ACCEPTANCE"] * 4
+    assert [r[4] for r in rows] == [1000, 1100, 150, 0]
+    assert "no earlier month" in rows[0][5]
+    assert rows[1][5].startswith("raised [Converted from cumulative target 1100")
+    assert rows[2][5] == "[Converted from cumulative target 1250]"
+    assert "was higher (1250), set to 0" in rows[3][5]
+
+    # A target set after the upgrade is monthly already.
+    with engine.begin() as conn:
+        conn.execute(sa.text(
+            "INSERT INTO acceptance_monthly_targets "
+            "(stream, shamsi_year, shamsi_month, version, is_current, target_count) "
+            "VALUES ('ACCEPTANCE', 1405, 9, 1, true, 40), ('DT', 1405, 7, 1, true, 140)"
+        ))
+    with pytest.raises(RuntimeError, match="Refusing to downgrade"):
+        _downgrade(engine, "b3e8d1f5a927")
+    assert len(_all()) == 6 and _all()[2][4] == 150   # untouched
+
+    with engine.begin() as conn:
+        conn.execute(sa.text("DELETE FROM acceptance_monthly_targets WHERE stream = 'DT'"))
+    _downgrade(engine, "b3e8d1f5a927")
+    columns = {c["name"] for c in sa.inspect(engine).get_columns("acceptance_monthly_targets")}
+    assert "stream" not in columns
+    with engine.begin() as conn:
+        restored = [
+            tuple(r)
+            for r in conn.execute(sa.text(
+                "SELECT shamsi_year, shamsi_month, version, target_count, note "
+                "FROM acceptance_monthly_targets ORDER BY id"
+            ))
+        ]
+    assert restored == [
+        (1405, 6, 1, 1000, None),
+        (1405, 6, 2, 1100, "raised"),
+        (1405, 7, 1, 1250, None),
+        (1405, 8, 1, 1200, None),
+        (1405, 9, 1, 1240, None),   # 1200 before it + 40
+    ]
+
+    _upgrade(engine)
+    assert [r[4] for r in _all()] == [1000, 1100, 150, 0, 40]
+
+
+def test_mojri_cleanup_empties_statuses_and_keeps_the_runs(engine):
+    """e9a4c7b2d153: every Mojri status was matched on the primary key and is
+    deleted; the import runs are audit history and stay. The downgrade is a
+    no-op."""
+    _wipe(engine)
+    _upgrade(engine, "c4f9a2e7d318")
+    with engine.begin() as conn:
+        # Only the two Mojri tables matter here; the village rows the statuses
+        # point at are beside the point, so foreign keys are not enforced for
+        # this seed.
+        conn.execute(sa.text("SET LOCAL session_replication_role = replica"))
+        conn.execute(sa.text(
+            "INSERT INTO mojri_import_runs (id, filename) VALUES (1, 'mojri.xlsx')"
+        ))
+        conn.execute(sa.text(
+            "INSERT INTO mojri_tracker_status (village_id, ict_status, cra_status, source_import_id) "
+            "VALUES (101, 'in_tracker', 'not_in_tracker', 1), (102, 'needs_look', 'in_tracker', 1)"
+        ))
+
+    def _counts():
+        with engine.begin() as conn:
+            return tuple(
+                conn.execute(sa.text(f"SELECT count(*) FROM {table}")).scalar()
+                for table in ("mojri_tracker_status", "mojri_import_runs")
+            )
+
+    assert _counts() == (2, 1)
+    _upgrade(engine)
+    assert _counts() == (0, 1)
+    _downgrade(engine, "c4f9a2e7d318")
+    assert _counts() == (0, 1)
+
+
+def _submission_indexes(engine) -> dict[str, list[str]]:
+    inspector = sa.inspect(engine)
+    return {
+        i["name"]: i["column_names"]
+        for i in inspector.get_indexes("acceptance_submissions")
+    }
+
+
+def test_round_index_replaces_the_village_authority_index(engine):
+    """b7d3e5a1c826: (village_id, authority, round_no) replaces the index on
+    its own prefix, is not unique (withdrawn duplicates share a round), and
+    the downgrade puts the old one back."""
+    _wipe(engine)
+    _upgrade(engine, "e9a4c7b2d153")
+    before = _submission_indexes(engine)
+    assert before["ix_acc_sub_village_authority"] == ["village_id", "authority"]
+
+    _upgrade(engine)
+    after = _submission_indexes(engine)
+    assert "ix_acc_sub_village_authority" not in after
+    assert after["ix_acc_sub_village_authority_round"] == [
+        "village_id", "authority", "round_no",
+    ]
+    unique = {
+        i["name"]: i["unique"]
+        for i in sa.inspect(engine).get_indexes("acceptance_submissions")
+    }
+    assert not unique["ix_acc_sub_village_authority_round"]
+
+    _downgrade(engine, "e9a4c7b2d153")
+    assert _submission_indexes(engine) == before

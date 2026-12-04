@@ -1,15 +1,25 @@
 """Alembic migration environment."""
+import sys
 from logging.config import fileConfig
 
 from alembic import context
 from sqlalchemy import engine_from_config, pool
 
 from app.core.config import get_settings
+from app.core.db_permissions import is_permission_error, permission_message
 from app.core.database import Base
 import app.models  # noqa: F401  (register all models on metadata)
 
 config = context.config
-config.set_main_option("sqlalchemy.url", get_settings().database_url)
+# The same URL builder the application uses (DATABASE_URL, or the DB_* parts --
+# UEP-23). Alembic stores the option in a configparser, which treats "%" as the
+# start of an interpolation; the rendered URL percent-encodes special
+# characters in the password ("@" becomes "%40"), so every "%" is doubled here
+# or a password with any of "@ : / % #" breaks migrations.
+_url = get_settings().sqlalchemy_url
+config.set_main_option(
+    "sqlalchemy.url", _url.render_as_string(hide_password=False).replace("%", "%%")
+)
 
 if config.config_file_name is not None:
     # disable_existing_loggers=False matters. The default is True, which
@@ -66,8 +76,17 @@ def run_migrations_online() -> None:
         prefix="sqlalchemy.",
         poolclass=pool.NullPool,
     )
-    with connectable.connect() as connection:
-        _configure_and_run(connection)
+    try:
+        with connectable.connect() as connection:
+            _configure_and_run(connection)
+    except Exception as exc:
+        # A login without CREATE on the schema (UEP-20): one readable line
+        # instead of a stack trace, and a non-zero exit so entrypoint.sh stops
+        # before the application starts on a half-built schema.
+        if not is_permission_error(exc):
+            raise
+        print(permission_message(_url), file=sys.stderr, flush=True)
+        raise SystemExit(1) from None
 
 
 if context.is_offline_mode():

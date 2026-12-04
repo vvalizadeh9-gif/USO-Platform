@@ -11,33 +11,435 @@ its buckets, and the submit / correct / review / evidence endpoints. All of it
 goes through services/acceptance_workflow.py — this module resolves and
 authorises, and holds no rules of its own.
 """
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy.orm import Session
 
+from app.core import audit_actions, jalali
+from app.core.access import Area, Feature as F, require_access
 from app.core.database import get_db
-from app.core.deps import get_current_user
-from app.models.reference import User
+from app.core.deps import PM, get_current_user
+from app.models.reference import Province, User
 from app.schemas import (
     AcceptanceAnalysis,
     AcceptanceKpis,
     AcceptanceOverview,
+    AcceptancePlanPeriod,
+    AcceptancePlanResponse,
+    AcceptancePlanUpdate,
+    ContractorAcceptanceKpis,
+    AcceptanceProgress,
+    AcceptanceSiteList,
+    AcceptanceSiteRow,
+    AcceptanceTrendMonth,
+    AcceptanceTrendsResponse,
     ProvinceAcceptanceRow,
 )
-from app.services.acceptance_analytics import AcceptanceAnalytics
+from app.services import (
+    acceptance_plan,
+    acceptance_progress,
+    acceptance_progress_export,
+    acceptance_site_export,
+)
+from app.services.acceptance_analytics import SITE_METRICS, AcceptanceAnalytics
 
 router = APIRouter(prefix="/acceptance", tags=["acceptance"])
 
+#: UEP-25: every export also needs the "Export to Excel" feature.
+EXPORTER = Depends(require_access(F.EXPORTS))
 
-@router.get("/overview", response_model=AcceptanceOverview)
+#: Insights dashboard reads: who may use them is the central permission map's
+#: (``Area.INSIGHTS_DASHBOARDS``), so a role outside it is a 403 here.
+DASHBOARD_READER = Depends(require_access(Area.INSIGHTS_DASHBOARDS))
+
+#: The target is a PM's to set, mirroring ``api/monthly_plan.py``'s own local
+#: alias of the same guard -- re-declared here rather than imported from that
+#: sibling module, which is this codebase's existing convention for a
+#: one-line role alias.
+require_pm = require_access(F.ACCEPTANCE_TARGET, "edit")
+
+
+def _resolve_province_filter(
+    db: Session,
+    coordinator_id: int | None,
+    regional_manager_id: int | None,
+    province_id: int | None = None,
+) -> set[int] | None:
+    """Turn a coordinator/regional-manager pick into the provinces Admin
+    assigned them, intersecting when both are given, and with *province_id*
+    (the dashboard's scope picker) when that is given too.
+
+    Returns ``None`` — no province narrowing — when no filter is set, so an
+    unfiltered dashboard never pays for this resolution.
+    """
+    province_ids: set[int] | None = None if province_id is None else {province_id}
+    if coordinator_id is not None:
+        matched = {
+            p.id
+            for p in db.query(Province.id).filter(
+                Province.coordinator_user_id == coordinator_id
+            )
+        }
+        province_ids = matched if province_ids is None else province_ids & matched
+    if regional_manager_id is not None:
+        matched = {
+            p.id
+            for p in db.query(Province.id).filter(
+                Province.regional_manager_user_id == regional_manager_id
+            )
+        }
+        province_ids = matched if province_ids is None else province_ids & matched
+    return province_ids
+
+
+@router.get("/overview", response_model=AcceptanceOverview, dependencies=[DASHBOARD_READER])
 def acceptance_overview(
-    db: Session = Depends(get_db), user: User = Depends(get_current_user)
+    coordinator_id: int | None = Query(default=None),
+    regional_manager_id: int | None = Query(default=None),
+    contractor_id: int | None = Query(default=None),
+    province_id: int | None = Query(default=None),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
 ) -> AcceptanceOverview:
-    """Return the full Acceptance dashboard payload for this user's scope."""
-    data = AcceptanceAnalytics(db, user).build()
+    """Return the Acceptance dashboard payload for this user's scope.
+
+    The three filters narrow that scope further; they never widen it. See
+    ``_resolve_province_filter`` and ``AcceptanceAnalytics`` for how a
+    coordinator/RM pick becomes a set of provinces and how contractor scopes
+    directly on the work item, respectively.
+    """
+    province_ids = _resolve_province_filter(
+        db, coordinator_id, regional_manager_id, province_id
+    )
+    data = AcceptanceAnalytics(
+        db, user, province_ids=province_ids, contractor_id=contractor_id
+    ).build()
     return AcceptanceOverview(
-        kpis=AcceptanceKpis(**data["kpis"]),
+        kpis=(
+            ContractorAcceptanceKpis if "in_acceptance" in data["kpis"] else AcceptanceKpis
+        )(**data["kpis"]),
         analysis=AcceptanceAnalysis(**data["analysis"]),
         provinces=[ProvinceAcceptanceRow(**row) for row in data["provinces"]],
+    )
+
+
+# ---------------------------------------------------------------------------
+# The sites behind a figure: what every quantity on the dashboard opens.
+# ---------------------------------------------------------------------------
+_XLSX_MEDIA_TYPE = (
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+)
+
+
+def _site_rows(
+    db: Session,
+    user: User,
+    metric: str,
+    coordinator_id: int | None,
+    regional_manager_id: int | None,
+    contractor_id: int | None,
+    province_id: int | None = None,
+    authority: str | None = None,
+) -> dict:
+    """One figure's sites, through the same analytics the figure came from.
+
+    An unknown metric is a 422, not an empty list: a list that silently
+    answers a different question from the one asked is the failure this whole
+    drill-through exists to prevent.
+    """
+    province_ids = _resolve_province_filter(
+        db, coordinator_id, regional_manager_id, province_id
+    )
+    analytics = AcceptanceAnalytics(
+        db, user, province_ids=province_ids, contractor_id=contractor_id
+    )
+    try:
+        return analytics.site_rows(
+            metric, authority.upper().strip() if authority else None
+        )
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@router.get("/sites", response_model=AcceptanceSiteList, dependencies=[DASHBOARD_READER])
+def acceptance_sites(
+    metric: str = Query(
+        description=f"Which figure to open. One of: {', '.join(SITE_METRICS)}"
+    ),
+    limit: int = Query(100, ge=1, le=500, description="Rows per page, at most 500"),
+    offset: int = Query(0, ge=0),
+    coordinator_id: int | None = Query(default=None),
+    regional_manager_id: int | None = Query(default=None),
+    contractor_id: int | None = Query(default=None),
+    province_id: int | None = Query(default=None),
+    authority: str | None = Query(
+        default=None, description="ICT|CRA: that authority's reading of the figure"
+    ),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> AcceptanceSiteList:
+    """The sites behind one quantity on the Acceptance dashboard.
+
+    ``total`` is the figure that was clicked — village rows, counted before
+    the page is cut, through the dashboard's own universe. The rows are the
+    sites those villages sit on, so a reader can go straight from a number to
+    the site ids it is about.
+
+    Open to every signed-in role because the answer is already scoped to the
+    caller: ``apply_work_item_scope`` inside the analytics decides which work
+    items exist for them, and the three filters here can only narrow that.
+    """
+    data = _site_rows(
+        db, user, metric, coordinator_id, regional_manager_id, contractor_id,
+        province_id, authority,
+    )
+    page = data["rows"][offset : offset + limit]
+    return AcceptanceSiteList(
+        metric=data["metric"],
+        label=data["label"],
+        total=data["total"],
+        site_count=data["site_count"],
+        rows=[AcceptanceSiteRow(**row) for row in page],
+    )
+
+
+@router.get("/sites/export", dependencies=[DASHBOARD_READER, EXPORTER])
+def export_acceptance_sites(
+    metric: str = Query(
+        description=f"Which figure to open. One of: {', '.join(SITE_METRICS)}"
+    ),
+    coordinator_id: int | None = Query(default=None),
+    regional_manager_id: int | None = Query(default=None),
+    contractor_id: int | None = Query(default=None),
+    province_id: int | None = Query(default=None),
+    authority: str | None = Query(
+        default=None, description="ICT|CRA: that authority's reading of the figure"
+    ),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> Response:
+    """The same list as an Excel file: same figure, same scope, same rows.
+
+    Built from the same call the screen makes, so the file cannot hold a site
+    the panel would not have shown. It is not paginated — the panel shows a
+    screenful and this is how a reader gets the rest.
+    """
+    data = _site_rows(
+        db, user, metric, coordinator_id, regional_manager_id, contractor_id,
+        province_id, authority,
+    )
+    content = acceptance_site_export.build_site_list_export(
+        data["rows"], label=data["label"], total=data["total"]
+    )
+    return Response(
+        content=content,
+        media_type=_XLSX_MEDIA_TYPE,
+        headers={
+            "Content-Disposition": (
+                'attachment; filename="'
+                f'{acceptance_site_export.filename(metric, authority=authority)}"'
+            )
+        },
+    )
+
+
+# ---------------------------------------------------------------------------
+# Acceptance plan: the PM's monthly target, and the trend it is measured
+# against.
+# ---------------------------------------------------------------------------
+def _plan_names(db: Session, targets: list) -> dict[int, str]:
+    ids = {t.set_by for t in targets if t.set_by is not None}
+    if not ids:
+        return {}
+    from sqlalchemy import select as _select
+
+    return dict(
+        db.execute(_select(User.id, User.full_name).where(User.id.in_(ids))).all()
+    )
+
+
+def _plan_period(target, names: dict[int, str]) -> AcceptancePlanPeriod:
+    return AcceptancePlanPeriod(
+        shamsi_year=target.shamsi_year,
+        shamsi_month=target.shamsi_month,
+        label=jalali.month_name(target.shamsi_month),
+        target_count=target.target_count,
+        set_by=names.get(target.set_by),
+        set_at=target.set_at,
+        note=target.note,
+    )
+
+
+@router.get("/plan", response_model=AcceptancePlanResponse, dependencies=[DASHBOARD_READER])
+def acceptance_plan_view(
+    months: int = Query(12, ge=1, le=acceptance_plan.MAX_HISTORY_MONTHS),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> AcceptancePlanResponse:
+    """MTN's internal acceptance target: this month's, last month's, history.
+
+    A monthly amount (villages to be fully accepted in that month). Staff
+    only: this is MTN's own number, and a contractor sees only its own data --
+    its plan line on the dashboard is its own approved PIP (``/trends``).
+    Only a PM may change it (see ``PUT /plan``).
+    """
+    if user.role.name == CONTRACTOR:
+        raise HTTPException(403, "The internal target is not available to contractors")
+    year, month = jalali.current_shamsi_period()
+    current = acceptance_plan.get_current_target(db, year, month)
+
+    # The period to look "previous" up against is the current target's own
+    # period when one is set, or the running month otherwise -- so a
+    # programme with no target yet still gets a sensible (empty) previous
+    # rather than one computed off an arbitrary period.
+    base_year, base_month = (
+        (current.shamsi_year, current.shamsi_month) if current is not None
+        else (year, month)
+    )
+    prev_year, prev_month = jalali.previous_period(base_year, base_month)
+    previous = acceptance_plan.get_current_target(db, prev_year, prev_month)
+
+    history = acceptance_plan.recent_targets(
+        db, upto_year=year, upto_month=month, months=months
+    )
+    names = _plan_names(db, [t for t in (current, previous) if t] + history)
+
+    return AcceptancePlanResponse(
+        current=_plan_period(current, names) if current is not None else None,
+        previous=_plan_period(previous, names) if previous is not None else None,
+        history=[_plan_period(t, names) for t in history],
+    )
+
+
+@router.put("/plan", response_model=AcceptancePlanPeriod)
+def set_acceptance_plan(
+    payload: AcceptancePlanUpdate,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_pm),
+) -> AcceptancePlanPeriod:
+    """Set MTN's internal acceptance target (a monthly amount) for one month.
+
+    PM only. Always appends a new version -- see
+    ``services/acceptance_plan.set_target`` and the module docstring on
+    ``models/acceptance_plan.py`` for why there is no in-place edit.
+    """
+    before = acceptance_plan.get_current_target(
+        db, payload.shamsi_year, payload.shamsi_month
+    )
+    before_snapshot = (
+        {"target_count": before.target_count, "version": before.version}
+        if before is not None else None
+    )
+    try:
+        target = acceptance_plan.set_target(
+            db,
+            year=payload.shamsi_year,
+            month=payload.shamsi_month,
+            target_count=payload.target_count,
+            user=user,
+            note=payload.note,
+        )
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from None
+
+    record_audit(
+        db, user_id=user.id, action=audit_actions.CREATED,
+        module="Acceptance",
+        entity_type="AcceptanceMonthlyTarget", entity_id=target.id,
+        old_value=before_snapshot,
+        new_value={
+            "shamsi_year": target.shamsi_year,
+            "shamsi_month": target.shamsi_month,
+            "target_count": target.target_count,
+            "version": target.version,
+        },
+        reason=target.note,
+    )
+    db.commit()
+    db.refresh(target)
+    names = _plan_names(db, [target])
+    return _plan_period(target, names)
+
+
+@router.get("/trends", response_model=AcceptanceTrendsResponse, deprecated=True, dependencies=[DASHBOARD_READER])
+def acceptance_trends(
+    coordinator_id: int | None = Query(default=None),
+    regional_manager_id: int | None = Query(default=None),
+    contractor_id: int | None = Query(default=None),
+    months: int = Query(9, ge=1, le=acceptance_plan.MAX_HISTORY_MONTHS),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> AcceptanceTrendsResponse:
+    """Monthly pace of ICT/CRA/full acceptance, for this user's scope.
+
+    Same scope resolution as ``/overview``, and the same read permission.
+
+    **Deprecated**: the Acceptance Dashboard reads ``/progress`` instead.
+    Kept for any external reader; nothing in this codebase calls it.
+    """
+    province_ids = _resolve_province_filter(db, coordinator_id, regional_manager_id)
+    months_data = acceptance_plan.monthly_approval_trend(
+        db, user, province_ids=province_ids, contractor_id=contractor_id, months=months
+    )
+    return AcceptanceTrendsResponse(
+        months=[AcceptanceTrendMonth(**m) for m in months_data]
+    )
+
+
+@router.get("/progress", response_model=AcceptanceProgress, dependencies=[DASHBOARD_READER])
+def acceptance_progress_view(
+    months: int = Query(
+        acceptance_progress.DEFAULT_MONTHS, ge=1, le=acceptance_progress.MAX_MONTHS
+    ),
+    year: int | None = Query(default=None, ge=1300, le=1500),
+    province_id: int | None = Query(default=None),
+    contractor_id: int | None = Query(default=None),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> AcceptanceProgress:
+    """Approvals against the Internal PIP and the Contractor PIP, per month,
+    for the village, ICT and CRA streams at once.
+
+    Open to every signed-in role, like ``/overview``: the villages are the
+    caller's own scope, a contractor's ``contractor_id`` is always its own
+    company, and the Internal PIP is withheld (``null``) wherever the caller
+    may not see it. With ``year``, that Shamsi year's twelve months, months
+    after the running one carrying plans only (``is_future``). See
+    ``services/acceptance_progress.py``.
+    """
+    return AcceptanceProgress(
+        **acceptance_progress.progress(
+            db,
+            user,
+            months=months,
+            year=year,
+            province_id=province_id,
+            contractor_id=contractor_id,
+        )
+    )
+
+
+@router.get("/progress/export", dependencies=[DASHBOARD_READER, EXPORTER])
+def export_acceptance_progress(
+    months: int = Query(
+        acceptance_progress.DEFAULT_MONTHS, ge=1, le=acceptance_progress.MAX_MONTHS
+    ),
+    province_id: int | None = Query(default=None),
+    contractor_id: int | None = Query(default=None),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> Response:
+    """The same payload as ``/progress``, as a workbook: one sheet per stream."""
+    data = acceptance_progress.progress(
+        db, user, months=months, province_id=province_id, contractor_id=contractor_id
+    )
+    return Response(
+        content=acceptance_progress_export.build_progress_export(data),
+        media_type=_XLSX_MEDIA_TYPE,
+        headers={
+            "Content-Disposition": (
+                f'attachment; filename="{acceptance_progress_export.filename()}"'
+            )
+        },
     )
 
 
@@ -46,13 +448,17 @@ def acceptance_overview(
 # ---------------------------------------------------------------------------
 from datetime import datetime, timedelta, timezone  # noqa: E402
 
-from fastapi import File, Form, HTTPException, Query, Response, UploadFile  # noqa: E402
-from sqlalchemy import and_, func, or_, select  # noqa: E402
+# HTTPException, Query and Response are already imported at the top of the
+# module, which the drill-through endpoints above need; only the
+# submission workflow's own names are added here.
+from fastapi import File, Form, UploadFile  # noqa: E402
+from sqlalchemy import and_, exists, func, or_, select  # noqa: E402
 from sqlalchemy.orm import selectinload  # noqa: E402
 
-from app.core.deps import CONTRACTOR, COORDINATOR, PM, require_roles  # noqa: E402
+from app.core.deps import CONTRACTOR, COORDINATOR  # noqa: E402
 from app.core.jalali import format_shamsi, parse_shamsi  # noqa: E402
 from app.models.acceptance_workflow import (  # noqa: E402
+    AUTHORITIES,
     REVIEW_PENDING,
     REVIEW_RETURNED,
     REVIEW_VALIDATED,
@@ -62,6 +468,7 @@ from app.models.acceptance_workflow import (  # noqa: E402
     AcceptanceSubmission,
 )
 from app.models.reference import User as UserModel  # noqa: E402
+from app.models.acceptance import Acceptance  # noqa: E402
 from app.models.workitem import Site, Village, WorkItem  # noqa: E402
 from app.schemas import (  # noqa: E402
     AcceptanceBucketCounts,
@@ -80,7 +487,10 @@ from app.schemas import (  # noqa: E402
     TechnologyClaimOut,
 )
 from app.services import acceptance_workflow as flow  # noqa: E402
+from app.services.acceptance_cases.scope import fileable_villages, may_file_village  # noqa: E402
 from app.services import evidence_store  # noqa: E402
+from app.api import my_work  # noqa: E402
+from app.services import acceptance_rounds  # noqa: E402
 from app.services.audit import notify_roles, record_audit  # noqa: E402
 
 # Who may put a claim in, and who may turn it into a fact. Admin is absent from
@@ -115,6 +525,12 @@ def _load_village(db: Session, user: UserModel, village_id: int) -> Village:
     return village
 
 
+def _require_filing_access(db: Session, user: UserModel, village_id: int) -> None:
+    """Filing follows the case basket (UEP-34); the same 404 as an unseen village."""
+    if not may_file_village(db, user, village_id):
+        raise HTTPException(404, "Village not found")
+
+
 def _submission_states(db: Session, village_ids: list[int]) -> dict:
     """Per village, which authorities are awaiting review or were returned."""
     if not village_ids:
@@ -139,56 +555,15 @@ def _submission_states(db: Session, village_ids: list[int]) -> dict:
     return states
 
 
-def _last_activity(db: Session, village_ids: list[int]) -> dict:
-    """Per village, when its acceptance last moved.
-
-    The most recent of any submission's review or submission time — so a
-    village that bounced four times reads "waiting 6 days" against its current
-    round, not three hundred days against its first.
-    """
-    if not village_ids:
-        return {}
-    rows = db.execute(
-        select(
-            AcceptanceSubmission.village_id,
-            func.max(
-                func.coalesce(
-                    AcceptanceSubmission.reviewed_at, AcceptanceSubmission.submitted_at
-                )
-            ),
-        )
-        .where(AcceptanceSubmission.village_id.in_(village_ids))
-        .group_by(AcceptanceSubmission.village_id)
-    ).all()
-    return {village_id: moment for village_id, moment in rows if moment}
-
-
-def _days_since(moment) -> int | None:
-    if moment is None:
-        return None
-    # SQLite hands back naive datetimes; treat those as UTC rather than
-    # letting the subtraction raise.
-    if moment.tzinfo is None:
-        moment = moment.replace(tzinfo=timezone.utc)
-    return max((datetime.now(timezone.utc) - moment).days, 0)
-
-
 def _row_bucket(village: Village) -> str:
     """Which queue bucket this village falls in.
 
-    The Python twin of :func:`_bucket_clause`, so a row can say which group it
-    belongs to without the browser re-deriving the rule. The two are asserted
-    to agree in tests/test_my_work_endpoint.py — if you change one, change
-    both.
+    The Python twin of :func:`_bucket_clause`. The rule itself lives in
+    ``acceptance_workflow.queue_bucket`` because the Acceptance dashboard
+    counts the same four groups; the two implementations here are asserted to
+    agree in tests/test_my_work_endpoint.py.
     """
-    ict, cra = village.ict_status, village.cra_status
-    if ict == flow.STATUS_APPROVED and cra == flow.STATUS_APPROVED:
-        return BUCKET_CLOSED
-    if ict in _NEEDS_ATTENTION or cra in _NEEDS_ATTENTION:
-        return BUCKET_NEEDS_ATTENTION
-    if flow.STATUS_PENDING in (ict, cra):
-        return BUCKET_AWAITING_REVIEW
-    return BUCKET_READY
+    return flow.queue_bucket(village.ict_status, village.cra_status)
 
 
 def _row(village: Village, states: dict, activity: dict | None = None) -> AcceptanceVillageRow:
@@ -227,7 +602,7 @@ def _row(village: Village, states: dict, activity: dict | None = None) -> Accept
         village_status=flow.village_status(village.ict_status, village.cra_status),
         bucket=_row_bucket(village),
         site_status=flow.site_status(work_item) if work_item else flow.SITE_OPEN,
-        waiting_days=_days_since((activity or {}).get(village.id)),
+        waiting_days=flow.days_since((activity or {}).get(village.id)),
         pending_authorities=pending,
         returned_authorities=sorted(state.get("returned", ())),
         can_submit=can_submit,
@@ -288,6 +663,22 @@ def _letter_date(raw: str | None):
         raise HTTPException(400, str(exc)) from None
 
 
+_REVIEW_AUDIT_ACTION = {
+    acceptance_rounds.RESULT_APPROVED: audit_actions.APPROVED,
+    acceptance_rounds.RESULT_REJECTED: audit_actions.REJECTED,
+    acceptance_rounds.RESULT_RETURNED: audit_actions.RETURNED,
+}
+
+
+def _retiring(response: Response) -> None:
+    """Mark a response from an endpoint My Work's redesign retires.
+
+    Kept for one release so a stale browser tab keeps working; nothing in
+    this codebase calls them any more (docs/design/my-work-api.md §8).
+    """
+    response.headers["Deprecation"] = "true"
+
+
 @router.get("/limits", response_model=AcceptanceUploadLimits)
 def upload_limits(user: User = Depends(get_current_user)) -> AcceptanceUploadLimits:
     """What the evidence upload box should tell the user it accepts."""
@@ -310,21 +701,16 @@ def upload_limits(user: User = Depends(get_current_user)) -> AcceptanceUploadLim
 # sorting and counting four hundred villages do not require loading four
 # hundred acceptance graphs first.
 # ---------------------------------------------------------------------------
-BUCKET_NEEDS_ATTENTION = "needs_attention"
-BUCKET_READY = "ready"
-BUCKET_AWAITING_REVIEW = "awaiting_review"
-BUCKET_CLOSED = "closed"
+BUCKET_NEEDS_ATTENTION = flow.BUCKET_NEEDS_ATTENTION
+BUCKET_READY = flow.BUCKET_READY
+BUCKET_AWAITING_REVIEW = flow.BUCKET_AWAITING_REVIEW
+BUCKET_CLOSED = flow.BUCKET_CLOSED
 BUCKET_RECENTLY_VALIDATED = "recently_validated"
 
 # The four that partition the list. Order matters: a village is placed in the
 # first one it matches, so a village whose ICT was returned while CRA is
 # awaiting review is the contractor's move, not the reviewer's.
-_PARTITION = (
-    BUCKET_CLOSED,
-    BUCKET_NEEDS_ATTENTION,
-    BUCKET_AWAITING_REVIEW,
-    BUCKET_READY,
-)
+_PARTITION = flow.QUEUE_BUCKETS
 BUCKETS = _PARTITION + (BUCKET_RECENTLY_VALIDATED,)
 
 # How recent "recently validated" is, for the reviewer's third bucket.
@@ -332,7 +718,7 @@ _RECENT_DAYS = 30
 
 SORTS = ("oldest_first", "newest_first", "village_name", "site_code")
 
-_NEEDS_ATTENTION = (flow.STATUS_RETURNED, flow.STATUS_REJECTED)
+_NEEDS_ATTENTION = flow.NEEDS_ATTENTION_STATUSES
 
 
 def _last_activity_column():
@@ -394,6 +780,87 @@ def _bucket_clause(bucket: str):
     raise HTTPException(400, f"bucket must be one of {', '.join(BUCKETS)}")
 
 
+def _authority_status_clause(authority: str | None, status: str | None):
+    """`this authority has that status` — one Acceptance dashboard figure.
+
+    Both halves are required: a status with no authority would have to mean
+    "either authority", which double counts a village that holds the status on
+    both sides, and that is exactly the arithmetic the dashboard exists to
+    stop people doing by hand.
+    """
+    if authority is None or status is None:
+        raise HTTPException(400, "authority and status must be given together")
+    authority = authority.upper().strip()
+    if authority not in AUTHORITIES:
+        raise HTTPException(400, f"authority must be {' or '.join(AUTHORITIES)}")
+    status = status.strip().title() if status.strip().lower() != "notfiled" else "NotFiled"
+    if status not in flow.AUTHORITY_STATUSES:
+        raise HTTPException(
+            400, f"status must be one of {', '.join(flow.AUTHORITY_STATUSES)}"
+        )
+    column = Village.ict_status if authority == "ICT" else Village.cra_status
+    return column == status
+
+
+VERDICTS = (flow.APPROVED, flow.REJECTED, flow.PENDING, "NotApproved")
+
+
+def _verdict_clause(authority: str, verdict: str):
+    """`this authority's verdict on the village is that` — as SQL.
+
+    A *verdict* is not a queue *status*, and the Acceptance dashboard counts
+    verdicts. The difference is what is in flight: a village ICT refused and
+    the contractor has already re-filed has verdict Rejected and status
+    Pending, because the queue answers "whose move is it" and the dashboard
+    answers "where does this stand". Linking the dashboard's Rejected figure
+    to ``status=Rejected`` therefore opened a list that was missing exactly
+    the villages someone had already acted on — a number that could not be
+    examined, which is the one thing this page promises.
+
+    Expressed against the same two facts ``acceptance_workflow`` derives from:
+
+    * Approved — the cached status, which is Approved for one reason only,
+      that every requested technology is approved;
+    * Rejected — any requested technology refused, which is the rule
+      ``authority_verdict`` applies and the reason one refusal refuses the
+      village;
+    * Pending — neither of the above; nobody has finished deciding.
+
+    ``NotApproved`` is Rejected or Pending together — the "not the other one"
+    half of the ICT-versus-CRA cross tabs.
+    """
+    authority = authority.upper().strip()
+    if authority not in AUTHORITIES:
+        raise HTTPException(400, f"authority must be {' or '.join(AUTHORITIES)}")
+    verdict = verdict.strip()
+    verdict = "NotApproved" if verdict.lower() == "notapproved" else verdict.title()
+    if verdict not in VERDICTS:
+        raise HTTPException(400, f"verdict must be one of {', '.join(VERDICTS)}")
+
+    status_column = Village.ict_status if authority == "ICT" else Village.cra_status
+    tech_column = (
+        Acceptance.ict_status if authority == "ICT" else Acceptance.cra_status
+    )
+    approved = status_column == flow.STATUS_APPROVED
+    # A technology is only "requested" if the work item asked for it; an
+    # acceptance row for anything else is not the village's verdict. The names
+    # are 2G/3G/4G, none a substring of another, so containment is exact.
+    refused = exists().where(
+        and_(
+            Acceptance.village_id == Village.id,
+            tech_column == flow.REJECTED,
+            WorkItem.requested_technology.icontains(Acceptance.technology),
+        )
+    )
+    if verdict == flow.APPROVED:
+        return approved
+    if verdict == flow.REJECTED:
+        return refused
+    if verdict == "NotApproved":
+        return ~approved
+    return and_(~approved, ~refused)
+
+
 def _queue_query(
     user: UserModel,
     db: Session,
@@ -401,11 +868,31 @@ def _queue_query(
     province_id: int | None = None,
     site_id: int | None = None,
     search: str | None = None,
+    awaiting: str | None = None,
+    authority: str | None = None,
+    status: str | None = None,
+    ict_verdict: str | None = None,
+    cra_verdict: str | None = None,
 ):
     """Villages this user may see that acceptance applies to, before bucketing.
 
     Acceptance is the approval of finished drive-test work, so only DT-Done
     sites appear here at all.
+
+    ``awaiting`` narrows to one authority's outstanding reviews — what the
+    Action Center's "Awaiting ICT" and "Awaiting CRA" counters link into, so
+    that clicking a number lands on exactly the villages it counted rather
+    than on a queue the reader has to re-filter by hand.
+
+    ``authority`` + ``status`` is the general form of the same idea, and is
+    what every figure on the Acceptance dashboard's authority cards links to:
+    authority=ICT&status=Rejected is the 103 the ICT card shows. Passing
+    ``authority`` alone is not a filter — an authority is not a subset of
+    villages — so it is refused rather than silently ignored.
+
+    ``ict_verdict`` / ``cra_verdict`` filter on the *verdict* instead, which
+    is what the Acceptance dashboard counts. See :func:`_verdict_clause` for
+    why the two vocabularies are not interchangeable.
     """
     stmt = (
         _village_query(user, db)
@@ -417,6 +904,20 @@ def _queue_query(
         stmt = stmt.where(Site.province_id == province_id)
     if site_id is not None:
         stmt = stmt.where(Site.id == site_id)
+    # `awaiting=ICT` is the older, narrower spelling of
+    # `authority=ICT&status=Pending`. Kept because the Action Center counters
+    # are already built on it.
+    if awaiting is not None:
+        authority, status = awaiting, flow.STATUS_PENDING
+    if authority is not None or status is not None:
+        stmt = stmt.where(_authority_status_clause(authority, status))
+    # The dashboard's own vocabulary. Independent of each other, so
+    # ict_verdict=Approved&cra_verdict=NotApproved is the cross tab "approved
+    # by one authority, not the other" without a second endpoint.
+    if ict_verdict is not None:
+        stmt = stmt.where(_verdict_clause("ICT", ict_verdict))
+    if cra_verdict is not None:
+        stmt = stmt.where(_verdict_clause("CRA", cra_verdict))
     if search:
         pattern = f"%{search.strip()}%"
         stmt = stmt.where(
@@ -454,11 +955,16 @@ def _ordering(sort: str | None, bucket: str | None):
     return (activity.desc().nulls_last(), Village.id.desc())
 
 
-@router.get("/villages/bucket-counts", response_model=AcceptanceBucketCounts)
+@router.get("/villages/bucket-counts", response_model=AcceptanceBucketCounts, deprecated=True, dependencies=[Depends(_retiring)])
 def bucket_counts(
     province_id: int | None = None,
     site_id: int | None = None,
     search: str | None = None,
+    awaiting: str | None = Query(None, description="ICT|CRA"),
+    authority: str | None = Query(None, description="ICT|CRA, with status"),
+    status: str | None = Query(None, description="Approved|Rejected|Pending|Returned|NotFiled"),
+    ict_verdict: str | None = Query(None, description="Approved|Rejected|Pending|NotApproved"),
+    cra_verdict: str | None = Query(None, description="Approved|Rejected|Pending|NotApproved"),
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> AcceptanceBucketCounts:
@@ -468,7 +974,9 @@ def bucket_counts(
     four buckets partition the list, so they sum to the total.
     """
     base = _queue_query(
-        user, db, province_id=province_id, site_id=site_id, search=search
+        user, db, province_id=province_id, site_id=site_id, search=search,
+        awaiting=awaiting, authority=authority, status=status,
+        ict_verdict=ict_verdict, cra_verdict=cra_verdict,
     ).with_only_columns(Village.id)
 
     counts = {
@@ -488,7 +996,7 @@ def bucket_counts(
     )
 
 
-@router.get("/villages", response_model=AcceptanceVillageList)
+@router.get("/villages", response_model=AcceptanceVillageList, deprecated=True, dependencies=[Depends(_retiring)])
 def list_villages(
     bucket: str | None = Query(
         None, description="needs_attention|ready|awaiting_review|closed|recently_validated"
@@ -499,6 +1007,11 @@ def list_villages(
     province_id: int | None = None,
     site_id: int | None = None,
     search: str | None = None,
+    awaiting: str | None = Query(None, description="ICT|CRA"),
+    authority: str | None = Query(None, description="ICT|CRA, with status"),
+    status: str | None = Query(None, description="Approved|Rejected|Pending|Returned|NotFiled"),
+    ict_verdict: str | None = Query(None, description="Approved|Rejected|Pending|NotApproved"),
+    cra_verdict: str | None = Query(None, description="Approved|Rejected|Pending|NotApproved"),
     limit: int = Query(50, le=500),
     offset: int = 0,
     db: Session = Depends(get_db),
@@ -506,7 +1019,9 @@ def list_villages(
 ) -> AcceptanceVillageList:
     """The village-by-village acceptance list, scoped to this user."""
     stmt = _queue_query(
-        user, db, province_id=province_id, site_id=site_id, search=search
+        user, db, province_id=province_id, site_id=site_id, search=search,
+        awaiting=awaiting, authority=authority, status=status,
+        ict_verdict=ict_verdict, cra_verdict=cra_verdict,
     )
 
     if bucket:
@@ -526,7 +1041,7 @@ def list_villages(
     )
     village_ids = [v.id for v in villages]
     states = _submission_states(db, village_ids)
-    activity = _last_activity(db, village_ids)
+    activity = flow.last_activity(db, village_ids)
     return AcceptanceVillageList(
         total=total, rows=[_row(v, states, activity) for v in villages]
     )
@@ -536,12 +1051,13 @@ def list_villages(
 def village_detail(
     village_id: int,
     db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
+    user: User = Depends(my_work.require_worker),
 ) -> AcceptanceVillageDetail:
-    """One village: its current verdicts and every submission ever made for it.
+    """One village: its CPM facts and both sides with every round ever filed.
 
     The full history, both authorities, every round — this is what makes an
-    argument about a rejection settleable.
+    argument about a rejection settleable. ``village`` / ``dt_status`` /
+    ``submissions`` are the old workspace's shape, kept for one release.
     """
     village = _load_village(db, user, village_id)
     submissions = db.execute(
@@ -560,21 +1076,23 @@ def village_detail(
     )
     states = _submission_states(db, [village_id])
     return AcceptanceVillageDetail(
-        village=_row(village, states, _last_activity(db, [village_id])),
+        **my_work.village_fields(db, user, village),
+        village=_row(village, states, flow.last_activity(db, [village_id])),
         dt_status=village.work_item.dt_status if village.work_item else None,
         submissions=[_submission_out(s, names, village) for s in submissions],
     )
 
 
-@router.post("/villages/{village_id}/submissions", response_model=AcceptanceSubmissionOut, status_code=201)
+@router.post("/villages/{village_id}/submissions", response_model=AcceptanceSubmissionOut, status_code=201, deprecated=True, dependencies=[Depends(_retiring)])
 def create_submission(
     village_id: int,
     payload: AcceptanceSubmissionCreate,
     db: Session = Depends(get_db),
-    user: User = Depends(require_roles(*_SUBMIT_ROLES)),
+    user: User = Depends(require_access(F.ACCEPTANCE_FILING, "edit")),
 ) -> AcceptanceSubmissionOut:
     """Record a claimed ICT or CRA verdict for one village."""
     village = _load_village(db, user, village_id)
+    _require_filing_access(db, user, village_id)
     source = (
         SOURCE_CONTRACTOR if user.role.name == CONTRACTOR else SOURCE_COORDINATOR
     )
@@ -594,7 +1112,8 @@ def create_submission(
 
     db.flush()
     record_audit(
-        db, user_id=user.id, module="Acceptance",
+        db, user_id=user.id, action=audit_actions.SUBMITTED,
+        module="Acceptance",
         entity_type="AcceptanceSubmission", entity_id=submission.id,
         new_value={
             "village_id": village_id,
@@ -617,14 +1136,14 @@ def create_submission(
     return _submission_out(submission, _names(db, {user.id}), village)
 
 
-@router.post("/submissions/bulk", response_model=BulkSubmissionResult, status_code=201)
+@router.post("/submissions/bulk", response_model=BulkSubmissionResult, status_code=201, deprecated=True, dependencies=[Depends(_retiring)])
 def create_bulk_submissions(
     payload: str = Form(
         ..., description="A JSON BulkSubmissionCreate, sent alongside the scan"
     ),
     file: UploadFile | None = File(None),
     db: Session = Depends(get_db),
-    user: User = Depends(require_roles(*_SUBMIT_ROLES)),
+    user: User = Depends(require_access(F.ACCEPTANCE_FILING, "edit")),
 ) -> BulkSubmissionResult:
     """File one letter against many villages at once.
 
@@ -655,7 +1174,10 @@ def create_bulk_submissions(
     villages = {
         v.id: v
         for v in db.execute(
-            _village_query(user, db).where(Village.id.in_(village_ids))
+            _village_query(user, db).where(
+                Village.id.in_(village_ids),
+                Village.id.in_(fileable_villages(user, db).with_only_columns(Village.id)),
+            )
         ).unique().scalars().all()
     }
 
@@ -716,7 +1238,7 @@ def create_bulk_submissions(
     if file is not None:
         try:
             stored = evidence_store.store(
-                file.filename or "", evidence_store.read_capped(file.file)
+                db, file.filename or "", evidence_store.read_capped(file.file)
             )
         except evidence_store.EvidenceError as exc:
             raise HTTPException(400, str(exc)) from None
@@ -738,7 +1260,8 @@ def create_bulk_submissions(
             )
 
     record_audit(
-        db, user_id=user.id, module="Acceptance",
+        db, user_id=user.id, action=audit_actions.SUBMITTED,
+        module="Acceptance",
         entity_type="AcceptanceSubmission", entity_id=None,
         new_value={
             "authority": request.authority,
@@ -775,7 +1298,7 @@ def create_bulk_submissions(
 def _editable(db: Session, user: UserModel, submission_id: int) -> AcceptanceSubmission:
     """Load a submission the caller is allowed to change, or refuse."""
     submission = db.get(AcceptanceSubmission, submission_id)
-    if submission is None or not flow.may_see_village(db, user, submission.village_id):
+    if submission is None or not may_file_village(db, user, submission.village_id):
         raise HTTPException(404, "Submission not found")
     # The submitter fixes their own mistakes; staff may correct anyone's.
     if submission.submitted_by != user.id and user.role.name not in _REVIEW_ROLES:
@@ -783,12 +1306,12 @@ def _editable(db: Session, user: UserModel, submission_id: int) -> AcceptanceSub
     return submission
 
 
-@router.put("/submissions/{submission_id}", response_model=AcceptanceSubmissionOut)
+@router.put("/submissions/{submission_id}", response_model=AcceptanceSubmissionOut, deprecated=True, dependencies=[Depends(_retiring)])
 def update_submission(
     submission_id: int,
     payload: AcceptanceSubmissionUpdate,
     db: Session = Depends(get_db),
-    user: User = Depends(require_roles(*_SUBMIT_ROLES)),
+    user: User = Depends(require_access(F.ACCEPTANCE_FILING, "edit")),
 ) -> AcceptanceSubmissionOut:
     """Correct a submission that has not been reviewed yet."""
     submission = _editable(db, user, submission_id)
@@ -806,7 +1329,8 @@ def update_submission(
 
     db.flush()
     record_audit(
-        db, user_id=user.id, module="Acceptance",
+        db, user_id=user.id, action=audit_actions.UPDATED,
+        module="Acceptance",
         entity_type="AcceptanceSubmission", entity_id=submission.id,
         old_value={"claims": before},
         new_value={
@@ -819,11 +1343,11 @@ def update_submission(
     return _submission_out(submission, _names(db, {submission.submitted_by}))
 
 
-@router.post("/submissions/{submission_id}/withdraw", response_model=AcceptanceSubmissionOut)
+@router.post("/submissions/{submission_id}/withdraw", response_model=AcceptanceSubmissionOut, deprecated=True, dependencies=[Depends(_retiring)])
 def withdraw_submission(
     submission_id: int,
     db: Session = Depends(get_db),
-    user: User = Depends(require_roles(*_SUBMIT_ROLES)),
+    user: User = Depends(require_access(F.ACCEPTANCE_FILING, "edit")),
 ) -> AcceptanceSubmissionOut:
     """Take back a submission before anyone has reviewed it."""
     submission = _editable(db, user, submission_id)
@@ -833,7 +1357,8 @@ def withdraw_submission(
         raise HTTPException(400, str(exc)) from None
 
     record_audit(
-        db, user_id=user.id, module="Acceptance",
+        db, user_id=user.id, action=audit_actions.UPDATED,
+        module="Acceptance",
         entity_type="AcceptanceSubmission", entity_id=submission.id,
         new_value={"review_status": submission.review_status},
     )
@@ -842,12 +1367,12 @@ def withdraw_submission(
     return _submission_out(submission, _names(db, {submission.submitted_by}))
 
 
-@router.post("/submissions/{submission_id}/review", response_model=AcceptanceSubmissionOut)
+@router.post("/submissions/{submission_id}/review", response_model=AcceptanceSubmissionOut, deprecated=True, dependencies=[Depends(_retiring)])
 def review_submission(
     submission_id: int,
     payload: AcceptanceReviewRequest,
     db: Session = Depends(get_db),
-    user: User = Depends(require_roles(*_REVIEW_ROLES)),
+    user: User = Depends(require_access(F.ACCEPTANCE_APPROVE, "edit")),
 ) -> AcceptanceSubmissionOut:
     """Validate a submission into the record, or return it to the submitter.
 
@@ -871,7 +1396,13 @@ def review_submission(
 
     village = submission.village
     record_audit(
-        db, user_id=user.id, module="Acceptance",
+        db, user_id=user.id,
+        # By outcome: a validated round is approved or rejected by its claims,
+        # a returned one is a return. ``review_status`` is never "Approved"
+        # (it is Validated or Returned), so comparing it to that recorded
+        # every decision as REJECTED.
+        action=_REVIEW_AUDIT_ACTION[acceptance_rounds.round_result(submission)],
+        module="Acceptance",
         entity_type="AcceptanceSubmission", entity_id=submission.id,
         new_value={
             "review_status": submission.review_status,
@@ -899,12 +1430,12 @@ def review_submission(
 # ---------------------------------------------------------------------------
 # Evidence
 # ---------------------------------------------------------------------------
-@router.post("/submissions/{submission_id}/evidence", response_model=EvidenceOut, status_code=201)
+@router.post("/submissions/{submission_id}/evidence", response_model=EvidenceOut, status_code=201, deprecated=True, dependencies=[Depends(_retiring)])
 def upload_evidence(
     submission_id: int,
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
-    user: User = Depends(require_roles(*_SUBMIT_ROLES)),
+    user: User = Depends(require_access(F.ACCEPTANCE_FILING, "edit")),
 ) -> EvidenceOut:
     """Attach a scanned letter or supporting document to a pending submission."""
     submission = _editable(db, user, submission_id)
@@ -918,7 +1449,7 @@ def upload_evidence(
 
     try:
         content = evidence_store.read_capped(file.file)
-        stored = evidence_store.store(file.filename or "", content)
+        stored = evidence_store.store(db, file.filename or "", content)
     except evidence_store.EvidenceError as exc:
         raise HTTPException(400, str(exc)) from None
 
@@ -952,12 +1483,13 @@ def download_evidence(
     if submission is None or not flow.may_see_village(db, user, submission.village_id):
         raise HTTPException(404, "Evidence not found")
 
-    path = evidence_store.absolute_path(record.stored_path)
-    if not path.exists():
-        raise HTTPException(404, "The stored file is missing")
+    try:
+        content = evidence_store.read(db, record.stored_path)
+    except evidence_store.FileMissing:
+        raise HTTPException(404, "The stored file is missing") from None
 
     return Response(
-        content=path.read_bytes(),
+        content=content,
         # Derived from the extension the magic bytes were checked against, not
         # from the Content-Type the uploader sent. The stored value is a claim
         # by whoever uploaded the file, and echoing a claim back as the type
@@ -976,11 +1508,11 @@ def download_evidence(
     )
 
 
-@router.delete("/evidence/{evidence_id}", status_code=204)
+@router.delete("/evidence/{evidence_id}", status_code=204, deprecated=True, dependencies=[Depends(_retiring)])
 def delete_evidence(
     evidence_id: int,
     db: Session = Depends(get_db),
-    user: User = Depends(require_roles(*_SUBMIT_ROLES)),
+    user: User = Depends(require_access(F.ACCEPTANCE_FILING, "edit")),
 ) -> Response:
     """Remove an attachment from a submission that is still awaiting review.
 

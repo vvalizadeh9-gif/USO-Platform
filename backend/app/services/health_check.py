@@ -16,6 +16,7 @@ from sqlalchemy import Select, false, func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.deps import CONTRACTOR
+from app.core.jalali import parse_shamsi
 from app.models.health_check import (
     HcAssignment,
     HcRemediation,
@@ -23,15 +24,12 @@ from app.models.health_check import (
     HcTaskTechnology,
 )
 from app.models.reference import ProblemCategory, User
-from app.models.workitem import Site, WorkItem
+from app.models.workitem import Assignment, DriveTest, Site, WorkItem
 from app.services import cpm_columns as C
 from app.services.tech_parser import parse_technologies
+from app.services.action_queues.sla import category_sla_days
 from app.services.visibility import apply_work_item_scope, visible_work_item_ids
 from app.services.workflow import refresh_stage
-
-# A site that has been round-tripped this many times is no longer a routine
-# fix — it is surfaced to the PM as an exception rather than quietly looping.
-EXCEPTION_ROUND = 3
 
 
 class ScopeError(ValueError):
@@ -41,6 +39,28 @@ class ScopeError(ValueError):
     all-or-nothing operations: quietly dropping the sites a caller may not
     touch would create an assignment that silently differs from the one they
     asked for.
+    """
+
+
+class ResultLocked(ValueError):
+    """A second submission for a task whose result is already in."""
+
+
+class AlreadyInHealthCheck(ValueError):
+    """One or more sites already sit inside a health check that is still open.
+
+    Separate from :class:`ScopeError` because it means something different to
+    the person on the other end: not "you may not touch this", but "somebody
+    already did". The screen answers it by refreshing.
+    """
+
+
+class NotAssignable(AlreadyInHealthCheck):
+    """One or more sites are past the point a health check can be raised for
+    them (UEP-24 F1): in a check, in drive test, or with fixes still open.
+
+    A subclass of :class:`AlreadyInHealthCheck` so every caller that answers
+    that one with a 409 answers this one the same way.
     """
 
 
@@ -119,6 +139,11 @@ def _as_aware(dt: datetime | None) -> datetime | None:
     if dt.tzinfo is None:
         return dt.replace(tzinfo=timezone.utc)
     return dt
+
+
+def _days_since(dt: datetime | None) -> int | None:
+    dt = _as_aware(dt)
+    return max((_now() - dt).days, 0) if dt else None
 
 
 def build_assignment_stats(assignment: HcAssignment) -> dict:
@@ -228,6 +253,71 @@ def completed_hc_work_item_ids(db: Session) -> set[int]:
     return {r[0] for r in rows}
 
 
+def latest_completed_task(db: Session, work_item_id: int) -> HcTask | None:
+    """The most recent completed health check for one site, or None.
+
+    "Most recent" is by completion time, not by id: a bulk template upload
+    writes several tasks in one transaction, and ordering those by id would
+    pick whichever row the database happened to insert last rather than the
+    check that actually finished last.
+    """
+    tasks = (
+        db.query(HcTask)
+        .filter(
+            HcTask.work_item_id == work_item_id,
+            HcTask.completed_at.isnot(None),
+        )
+        .all()
+    )
+    if not tasks:
+        return None
+    return max(tasks, key=lambda t: _as_aware(t.completed_at))
+
+
+class NotReadyForDriveTest(ValueError):
+    """A site was sent for official drive test before it passed a health check.
+
+    Carried as a named exception so the API can answer 400 with the reason,
+    and so the rule reads the same from every caller. The check lives here
+    rather than in the endpoints because there are two of them (single and
+    bulk) and a third would otherwise be written without it -- which is how
+    the rule came to be enforced only by which checkbox the interface drew.
+    """
+
+
+def assert_ready_for_dt(db: Session, work_item_id: int, *, site_label: str) -> None:
+    """Refuse an official drive-test assignment unless the site passed HC.
+
+    Two conditions, both required:
+
+    * the latest completed health check says ``Ready`` -- every requested
+      technology reported Normal, and
+    * a PM or Coordinator has reviewed it.
+
+    The review half matters as much as the result. A contractor's ``Ready``
+    is a measurement; the review is the business decision that the site may
+    proceed, and the lifecycle puts that decision before the drive test.
+    Without it a site could reach an official drive test with nobody having
+    agreed it should.
+    """
+    task = latest_completed_task(db, work_item_id)
+    if task is None:
+        raise NotReadyForDriveTest(
+            f"{site_label} has no completed health check yet."
+        )
+    if task.overall_result != "Ready":
+        raise NotReadyForDriveTest(
+            f"{site_label} did not pass its last health check "
+            f"(round {task.round_no}). It must be remediated and re-checked "
+            "before an official drive test."
+        )
+    if task.reviewed_at is None:
+        raise NotReadyForDriveTest(
+            f"{site_label} passed its health check but has not been confirmed "
+            "yet. Confirm it in HC Review first."
+        )
+
+
 def latest_completed_tasks(db: Session) -> dict[int, HcTask]:
     """The most recent completed HC task per work item."""
     tasks = (
@@ -254,54 +344,232 @@ def _returning_summary(task: HcTask) -> str | None:
     return f"{len(names)} fixes closed"
 
 
-def get_basket(db: Session, user) -> list[dict]:
-    """On-air sites that still need a health check, scoped to the user.
+def _pool_waiting_since(wi: WorkItem, task: HcTask | None) -> datetime | None:
+    """When this basket site became eligible for the round it is in now.
 
-    A site is eligible when it is on-air, is not already inside an open HC
-    task, and is not currently *being worked on*. Concretely it appears when:
+    A returning site (round 2+, ``task`` present) waits from the moment its
+    last fix closed -- ``HcRemediation.closed_at``, already recorded by the
+    fix loop. A round-1 site (``task`` is None -- never health-checked) waits
+    from when it went on-air, which the work item carries nowhere as a real
+    date: ``launch_date_gregorian`` is defined but never populated by the CPM
+    import, so the only candidate is ``launch_date_shamsi``, the raw text CPM
+    column 22 actually writes on every import.
 
-    * it has never been health-checked (round 1), or
-    * its last check failed, a PM triaged it, and **every** resulting fix has
-      since been closed — so it is genuinely ready to be re-checked.
+    That text is hand-entered and not always present or well-formed, so a
+    blank or unparseable value produces no waiting_since at all -- never a
+    substitute like ``created_at`` or the import date, which would silently
+    misreport how long the site has actually been on-air.
+    """
+    if task is not None:
+        closed = [
+            _as_aware(r.closed_at) for r in task.remediations if r.closed_at is not None
+        ]
+        return max(closed) if closed else None
 
-    It is deliberately withheld while it is still Not Ready and untriaged (the
-    PM owes a decision, visible in HC Results) or while any fix is still open
-    (an owner owes the work, visible in their Fix Queue). That is what makes
-    the loop close by itself: nobody re-adds a site by hand.
+    if not wi.launch_date_shamsi:
+        return None
+    try:
+        launch = parse_shamsi(wi.launch_date_shamsi)
+    except ValueError:
+        return None
+    if launch is None:
+        return None
+    return datetime(launch.year, launch.month, launch.day, tzinfo=timezone.utc)
+
+
+def scoped_work_items(db: Session, user) -> list[WorkItem]:
+    """Every live work item this user may see, with the graph the queues need.
+
+    Loaded once and passed around rather than re-queried per queue. The pool
+    and the drive-test assignment queue both walk the same set, and the
+    Action Center polls their counts on a timer for every signed-in staff
+    user -- so re-reading it per queue turns one scan into several, on a table
+    that grows with the whole country.
     """
     stmt = select(WorkItem).where(WorkItem.deleted_at.is_(None))
     stmt = apply_work_item_scope(stmt, user, db)
-    stmt = stmt.options(selectinload(WorkItem.site).selectinload(Site.province))
-    work_items = db.execute(stmt).scalars().all()
+    stmt = stmt.options(
+        selectinload(WorkItem.site).selectinload(Site.province),
+        selectinload(WorkItem.hc_tasks).selectinload(HcTask.assignment),
+        selectinload(WorkItem.assignments),
+    )
+    return list(db.execute(stmt).scalars().all())
+
+
+HC_STATE_NEW = "New"
+HC_STATE_IN_PROGRESS = "In health check"
+HC_STATE_AWAITING_TRIAGE = "Awaiting triage"
+HC_STATE_FIXING = "Fix in progress"
+HC_STATE_READY_FOR_RECHECK = "Ready for re-check"
+HC_STATE_PASSED = "Health check passed"
+
+#: The pool's "Ready to assign" filter: sites nobody has checked yet, and
+#: sites whose fixes are all closed and are due a re-check. The HC Pool tab's
+#: state filter (HcBasketTab.jsx, ``ready``) matches the same two.
+HC_READY_TO_ASSIGN_STATES = frozenset({HC_STATE_NEW, HC_STATE_READY_FOR_RECHECK})
+
+#: The states a pool site can be assigned a fresh health check from (UEP-24
+#: F1): the same two. A site that passed, is awaiting triage or has a fix
+#: still open is past the check, not before it -- and so is any site already
+#: in drive test, whatever its last check said (:func:`hc_block_reasons`).
+#: The basket flag, the ``pool_assignable`` count and ``create_assignment``
+#: all apply this one rule.
+HC_ASSIGNABLE_STATES = HC_READY_TO_ASSIGN_STATES
+
+#: Why a site cannot get a health check now, as the 409 names it.
+REASON_IN_CHECK = "already in an open health check"
+REASON_IN_DT = "in drive test"
+REASON_DT_DONE = "drive test done"
+_STATE_REASON = {
+    HC_STATE_IN_PROGRESS: REASON_IN_CHECK,
+    HC_STATE_AWAITING_TRIAGE: "awaiting triage",
+    HC_STATE_FIXING: "fix open",
+    HC_STATE_PASSED: "health check passed",
+}
+
+
+def work_item_ids_in_drive_test(db: Session, work_item_ids=None) -> set[int]:
+    """Sites with a drive test under way: an active DT assignment, or a drive
+    test handed in and waiting for review."""
+    assigned = select(Assignment.work_item_id).where(Assignment.is_active.is_(True))
+    submitted = select(DriveTest.work_item_id).where(
+        DriveTest.is_active.is_(True), DriveTest.status == "Submitted"
+    )
+    if work_item_ids is not None:
+        assigned = assigned.where(Assignment.work_item_id.in_(work_item_ids))
+        submitted = submitted.where(DriveTest.work_item_id.in_(work_item_ids))
+    return set(db.execute(assigned).scalars()) | set(db.execute(submitted).scalars())
+
+
+def _state_of(task: HcTask | None) -> str:
+    """:func:`_hc_state` for a site in no open check, without the round."""
+    if task is None:
+        return HC_STATE_NEW
+    if task.overall_result != "NotReady":
+        return HC_STATE_PASSED
+    if not task.remediations:
+        return HC_STATE_AWAITING_TRIAGE
+    if any(r.is_open for r in task.remediations):
+        return HC_STATE_FIXING
+    return HC_STATE_READY_FOR_RECHECK
+
+
+def hc_block_reasons(db: Session, work_item_ids) -> dict[int, str]:
+    """Each given site that cannot get a health check now, with the reason.
+
+    A site is assignable only when it is New or waiting for a re-check, and
+    not in drive test (UEP-24 F1). Sites missing from the answer are
+    assignable.
+    """
+    ids = list(dict.fromkeys(work_item_ids))
+    if not ids:
+        return {}
+    busy = set(
+        db.execute(
+            select(HcTask.work_item_id).where(
+                HcTask.work_item_id.in_(ids), HcTask.completed_at.is_(None)
+            )
+        ).scalars()
+    )
+    in_dt = work_item_ids_in_drive_test(db, ids)
+    done = {
+        wi_id
+        for wi_id, status in db.execute(
+            select(WorkItem.id, WorkItem.dt_status).where(WorkItem.id.in_(ids))
+        )
+        if C.normalize_dt_status(status) in C.DT_STATUS_EXCLUDED_FROM_HC
+    }
+    latest: dict[int, HcTask] = {}
+    for task in db.execute(
+        select(HcTask)
+        .where(HcTask.work_item_id.in_(ids), HcTask.completed_at.isnot(None))
+        .order_by(HcTask.completed_at.asc())
+        .options(selectinload(HcTask.remediations))
+    ).scalars():
+        latest[task.work_item_id] = task  # ascending: the last one wins
+
+    reasons: dict[int, str] = {}
+    for wi_id in ids:
+        if wi_id in busy:
+            reasons[wi_id] = REASON_IN_CHECK
+        elif wi_id in in_dt:
+            reasons[wi_id] = REASON_IN_DT
+        elif wi_id in done:
+            reasons[wi_id] = REASON_DT_DONE
+        else:
+            state = _state_of(latest.get(wi_id))
+            if state not in HC_ASSIGNABLE_STATES:
+                reasons[wi_id] = _STATE_REASON[state]
+    return reasons
+
+
+def _hc_state(wi: WorkItem, task: HcTask | None, busy: set[int]) -> tuple[str, int, str | None]:
+    """Where this on-air site currently stands in the health-check loop.
+
+    Returns ``(state, round_no, returning_reason)``. ``round_no`` is the round
+    the site is in *now* while a check is open or its result is still being
+    worked, and the round it would be assigned next once that round is
+    finished -- which is what the screen has always shown for a returning
+    site.
+    """
+    if wi.id in busy:
+        # Mid-round: the open task carries the round, not the last completed
+        # one, so a site on its second check reads "2" rather than "1".
+        open_round = max(
+            (t.round_no for t in wi.hc_tasks if t.completed_at is None),
+            default=(task.round_no + 1 if task is not None else 1),
+        )
+        return HC_STATE_IN_PROGRESS, open_round, None
+    if task is None:
+        return HC_STATE_NEW, 1, None
+    if task.overall_result != "NotReady":
+        return HC_STATE_PASSED, task.round_no, None
+    if not task.remediations:
+        return HC_STATE_AWAITING_TRIAGE, task.round_no, None
+    if any(r.is_open for r in task.remediations):
+        return HC_STATE_FIXING, task.round_no, None
+    return HC_STATE_READY_FOR_RECHECK, task.round_no + 1, _returning_summary(task)
+
+
+def get_basket(db: Session, user, work_items: list[WorkItem] | None = None) -> list[dict]:
+    """Every on-air site whose drive test is not Done, scoped to the user.
+
+    That sentence is the whole definition, and the pool quantity is the
+    length of this list. It used to be narrower in four further ways, each
+    defensible on its own and none of them visible in the number: sites whose
+    CPM drive-test status read ``Ongoing`` were dropped, and so were sites
+    inside an open check, sites whose failed check a PM had not triaged yet,
+    and sites with a fix still open. A Coordinator reading "112 in the pool"
+    was being told how many sites they could assign *this minute*, not how
+    many on-air sites still owe a health check -- and the second is the
+    figure the programme is actually managed against.
+
+    So every one of those sites is now in the list, and the state it is in
+    travels on the row (``hc_state``) instead of deciding whether the row
+    exists. ``assignable`` says whether a fresh check can be raised for it
+    right now: only a New site or one waiting for a re-check, never one in
+    drive test -- the rule ``create_assignment`` enforces (UEP-24 F1).
+    """
+    if work_items is None:
+        work_items = scoped_work_items(db, user)
 
     busy = work_item_ids_in_open_hc(db)
     latest = latest_completed_tasks(db)
+    in_dt = work_item_ids_in_drive_test(db)
 
     basket = []
     for wi in work_items:
         if C.normalize_stage(wi.last_stage) not in C.ONAIR_STAGES:
             continue
-        # Exclude sites whose drive test is already Done or Ongoing — they do
-        # not belong in the health-check basket (only sites still awaiting DT,
-        # i.e. blank or Problematic DT status, are eligible).
+        # A finished drive test is the one outcome that ends a site's need
+        # for a health check. Ongoing, Problematic and blank all stay.
         if C.normalize_dt_status(wi.dt_status) in C.DT_STATUS_EXCLUDED_FROM_HC:
-            continue
-        if wi.id in busy:
             continue
 
         task = latest.get(wi.id)
-        round_no = 1
-        returning = None
-        if task is not None:
-            if task.overall_result != "NotReady":
-                continue  # passed — it has left the loop for good
-            if not task.remediations:
-                continue  # failed but not triaged yet: the PM owes a decision
-            if any(r.is_open for r in task.remediations):
-                continue  # an owner is still working on it
-            round_no = task.round_no + 1
-            returning = _returning_summary(task)
+        state, round_no, returning = _hc_state(wi, task, busy)
 
+        waiting_since = _pool_waiting_since(wi, task)
         basket.append(
             {
                 "work_item_id": wi.id,
@@ -311,8 +579,26 @@ def get_basket(db: Session, user) -> list[dict]:
                 "requested_technologies": parse_technologies(wi.requested_technology),
                 "round_no": round_no,
                 "returning_reason": returning,
+                "hc_state": state,
+                "assignable": state in HC_ASSIGNABLE_STATES and wi.id not in in_dt,
+                "dt_status": C.normalize_dt_status(wi.dt_status),
+                "waiting_since": waiting_since,
+                "days_waiting": _days_since(waiting_since),
+                # A re-check goes back to whoever checked it last (UEP-14 §3.3).
+                "previous_contractor_id": (
+                    task.assignment.contractor_id if task is not None and task.assignment else None
+                ),
+                "previous_contractor": (
+                    task.assignment.contractor.name
+                    if task is not None and task.assignment and task.assignment.contractor
+                    else None
+                ),
             }
         )
+    # Oldest first, same as every other queue. A site with no known
+    # waiting_since (see _pool_waiting_since) sorts last rather than being
+    # guessed into first place.
+    basket.sort(key=lambda b: (b["days_waiting"] is None, -(b["days_waiting"] or 0)))
     return basket
 
 
@@ -339,6 +625,25 @@ def create_assignment(
         # the response must not become a way to probe for site ids.
         raise ScopeError("One or more of those sites could not be found")
 
+    # UEP-24 F1: only a New site, or one whose fixes are all closed and is
+    # waiting for a re-check, may be given a health check -- never one in a
+    # check already, in drive test, or with a fix open. Two coordinators on
+    # stale pool pages, or a retried request, land here too. The whole
+    # request is refused, naming every site, so nothing is half-assigned.
+    blocked = hc_block_reasons(db, work_item_ids)
+    if blocked:
+        codes = dict(
+            db.execute(
+                select(WorkItem.id, Site.site_code)
+                .join(Site, WorkItem.site_id == Site.id)
+                .where(WorkItem.id.in_(list(blocked)))
+            ).all()
+        )
+        listed = ", ".join(
+            f"{codes.get(wi_id) or wi_id} ({reason})" for wi_id, reason in blocked.items()
+        )
+        raise NotAssignable(f"These sites can't get a health check now: {listed}.")
+
     assignment = HcAssignment(
         code=generate_assignment_code(db),
         contractor_id=contractor_id,
@@ -361,6 +666,7 @@ def create_assignment(
         .all()
     )
 
+    tasks = []
     for wi_id in work_item_ids:
         task = HcTask(
             hc_assignment_id=assignment.id,
@@ -368,9 +674,40 @@ def create_assignment(
             round_no=prior_counts.get(wi_id, 0) + 1,
         )
         db.add(task)
+        tasks.append(task)
 
     db.flush()
+    # Assignment is by site; the villages it covered are recorded (UEP-14 §4).
+    from app.services.dt_workflow import record_hc_villages
+
+    record_hc_villages(db, tasks)
+    # The site is now being checked, and its stage has to say so. Without this
+    # a site between assignment and submission kept whatever stage it carried
+    # before -- the previous round's Problematic, or New -- so it appeared in a
+    # queue where nothing could be done about it.
+    _refresh_stages(db, work_item_ids)
     return assignment
+
+
+def _refresh_stages(db: Session, work_item_ids: list[int]) -> None:
+    """Recompute the derived stage for several sites at once."""
+    items = (
+        db.execute(
+            select(WorkItem)
+            .where(WorkItem.id.in_(work_item_ids))
+            .options(
+                selectinload(WorkItem.hc_tasks),
+                selectinload(WorkItem.health_checks),
+                selectinload(WorkItem.assignments),
+                selectinload(WorkItem.drive_tests),
+            )
+        )
+        .scalars()
+        .all()
+    )
+    for wi in items:
+        refresh_stage(wi)
+    db.flush()
 
 
 def submit_task_result(
@@ -390,7 +727,12 @@ def submit_task_result(
         re-submitting) a result therefore clears any prior category and
         resets the review state.
     """
-    # Replace any existing technology rows for idempotent re-submission.
+    # Results are locked once submitted (UEP-14 §3.4): a wrong result is
+    # corrected by the reviewer marking it problematic, never by an edit.
+    if task.overall_result is not None:
+        raise ResultLocked(
+            "This result is already submitted. Ask the reviewer to mark it problematic."
+        )
     task.technologies.clear()
     db.flush()
 
@@ -408,7 +750,12 @@ def submit_task_result(
             HcTaskTechnology(
                 technology=tech,
                 result=result,
-                reason_category=None,  # category is coordinator-owned now
+                # The contractor's suggested category (UEP-24 F13): kept so the
+                # reviewer starts from it. The decision stays the reviewer's.
+                reason_category=(
+                    (entry.get("reason_category") or "").strip()[:120] or None
+                    if result == "NotNormal" else None
+                ),
                 comment=comment if result == "NotNormal" else None,
             )
         )
@@ -456,9 +803,12 @@ def review_task(
 
     names = [n.strip() for n in (problem_categories or []) if n and n.strip()]
 
+    if task.overall_result != "NotReady" and names:
+        # The reviewer overrules a Ready result: results are locked for the
+        # contractor, so marking it problematic is how a wrong one is
+        # corrected (UEP-14 §3.4). The submission stays in the audit log.
+        task.overall_result = "NotReady"
     if task.overall_result != "NotReady":
-        if names:
-            raise ValueError("A Ready site cannot be given a problem category.")
         task.problem_category = None
         _clear_open_remediations(db, task)
     else:
@@ -475,6 +825,11 @@ def review_task(
     task.reviewed_by = user.id
     task.reviewed_at = _now()
     db.flush()
+    # Reviewing is what moves the site out of HC Review and into Ready for
+    # Assignment or Problematic, so the stage has to be recomputed here too.
+    if task.work_item is not None:
+        refresh_stage(task.work_item)
+        db.flush()
     return task
 
 
@@ -519,7 +874,7 @@ def _sync_remediations(
     for cat_id, cat in wanted.items():
         if cat_id in existing:
             continue
-        sla = cat.sla_days or 7
+        sla = category_sla_days(cat)
         task.remediations.append(
             HcRemediation(
                 work_item_id=task.work_item_id,
@@ -547,6 +902,10 @@ def close_remediation(
 
     remediation.status = HcRemediation.STATUS_FIXED
     remediation.closed_at = _now()
+    # Frozen at close so a later SLA change never rewrites closed history.
+    remediation.sla_days_applied = category_sla_days(remediation.category)
+    due = _as_aware(remediation.due_at)
+    remediation.on_time = due is None or remediation.closed_at <= due
     remediation.closed_by = user.id
     remediation.resolution_note = (note or "").strip() or None
     # A closed fix supersedes any pending "not my area" proposal on it.
@@ -634,7 +993,7 @@ def decide_reroute(
         remediation.problem_category_id = target.id
         remediation.owner_role_id = target.owner_role_id
         remediation.opened_at = now
-        remediation.due_at = now + timedelta(days=target.sla_days or 7)
+        remediation.due_at = now + timedelta(days=category_sla_days(target))
 
     remediation.reroute_to_category_id = None
     remediation.reroute_reason = None
@@ -694,6 +1053,7 @@ def owner_queue(db: Session, user: User) -> list[dict]:
                 "issue": failed[0].comment if failed else None,
                 "days_open": days_open,
                 "days_late": days_late,
+                "opened_at": _as_aware(rem.opened_at),
                 "due_at": due,
                 "also_waiting_on": blocking,
                 "reroute_pending": rem.reroute_to_category_id is not None,
@@ -702,6 +1062,19 @@ def owner_queue(db: Session, user: User) -> list[dict]:
 
     out.sort(key=lambda r: (-r["days_late"], -r["days_open"]))
     return out
+
+
+def imported_actor(db: Session, record, actor: str | None) -> str | None:
+    """The actor shown for a record: "Imported · batch #n · by {user}" when
+    Admin > Data import wrote it (UEP-29), else the person as before."""
+    batch_id = getattr(record, "import_batch_id", None)
+    if not batch_id:
+        return actor
+    from app.models.data_import import ImportBatch
+
+    batch = db.get(ImportBatch, batch_id)
+    label = f"Imported · batch #{batch.number}" if batch else "Imported"
+    return f"{label} · by {actor}" if actor else label
 
 
 def site_history(db: Session, work_item_id: int) -> list[dict]:
@@ -725,6 +1098,9 @@ def site_history(db: Session, work_item_id: int) -> list[dict]:
 
     users = {u.id: u.full_name for u in db.query(User).all()}
     events: list[dict] = []
+    # Drive-test events hang off the round that cleared the site for them, so
+    # the drawer groups them under it rather than opening a round of their own.
+    last_round = max((t.round_no for t in tasks), default=1)
 
     for task in tasks:
         rnd = task.round_no
@@ -736,7 +1112,8 @@ def site_history(db: Session, work_item_id: int) -> list[dict]:
                 "kind": "assigned",
                 "title": f"Assigned for health check — round {rnd}",
                 "detail": assignment.code if assignment else None,
-                "actor": users.get(assignment.assigned_by) if assignment else None,
+                "actor": imported_actor(db, assignment, users.get(assignment.assigned_by))
+                if assignment else None,
             }
         )
 
@@ -760,18 +1137,58 @@ def site_history(db: Session, work_item_id: int) -> list[dict]:
                 }
             )
 
-        if task.reviewed_at is not None and task.remediations:
-            names = ", ".join(
-                r.category.name for r in task.remediations if r.category is not None
+        if task.reviewed_at is not None:
+            if task.remediations:
+                names = ", ".join(
+                    r.category.name
+                    for r in task.remediations
+                    if r.category is not None
+                )
+                events.append(
+                    {
+                        "at": _as_aware(task.reviewed_at),
+                        "round_no": rnd,
+                        "kind": "routed",
+                        "title": f"Routed to {names}",
+                        "detail": None,
+                        "actor": imported_actor(db, task, users.get(task.reviewed_by)),
+                    }
+                )
+            elif task.overall_result == "Ready":
+                # The moment a passing round becomes a business decision, and
+                # the point the drive test may be assigned from. It was absent
+                # from the timeline, so a site appeared to go from "health
+                # check passed" straight to "assigned" with nobody deciding.
+                events.append(
+                    {
+                        "at": _as_aware(task.reviewed_at),
+                        "round_no": rnd,
+                        "kind": "confirmed",
+                        "title": "Confirmed ready for drive test",
+                        "detail": None,
+                        "actor": imported_actor(db, task, users.get(task.reviewed_by)),
+                    }
+                )
+
+        for rem in task.remediations:
+            if rem.reroute_at is None:
+                continue
+            target = (
+                rem.reroute_to_category.name
+                if rem.reroute_to_category is not None
+                else "another team"
             )
             events.append(
                 {
-                    "at": _as_aware(task.reviewed_at),
+                    "at": _as_aware(rem.reroute_at),
                     "round_no": rnd,
-                    "kind": "routed",
-                    "title": f"Routed to {names}",
-                    "detail": None,
-                    "actor": users.get(task.reviewed_by),
+                    "kind": "reroute",
+                    "title": (
+                        f"{rem.category.name if rem.category else 'A team'} "
+                        f"says this belongs to {target}"
+                    ),
+                    "detail": rem.reroute_reason,
+                    "actor": users.get(rem.reroute_by),
                 }
             )
 
@@ -796,7 +1213,139 @@ def site_history(db: Session, work_item_id: int) -> list[dict]:
                 }
             )
 
-    events.sort(key=lambda e: (e["at"] is None, e["at"] or _now()), reverse=True)
+    events.extend(_drive_test_events(db, work_item_id, users, last_round))
+
+    # Newest first, with the round number and the lifecycle order of the event
+    # itself as tiebreakers.
+    #
+    # The tiebreakers are not cosmetic. Timestamps do not all come from the
+    # same place: most are set explicitly and carry microseconds, while a
+    # drive test's submission time is its ``created_at`` server default, which
+    # PostgreSQL and SQLite both truncate. Two events a fraction of a second
+    # apart can therefore compare equal, and a timeline that reads "approved,
+    # assigned, submitted" is worse than useless -- history is the one screen
+    # whose entire job is saying what happened in what order.
+    events.sort(
+        key=lambda e: (
+            e["at"] is None,
+            e["at"] or _now(),
+            e["round_no"],
+            _LIFECYCLE_ORDER.get(e["kind"], 0),
+        ),
+        reverse=True,
+    )
+    return events
+
+
+#: Where each kind of event falls in one pass through the lifecycle. Used only
+#: to order events that share a timestamp; the timestamps themselves decide
+#: everything else.
+_LIFECYCLE_ORDER = {
+    "assigned": 0,
+    "passed": 1,
+    "failed": 1,
+    "routed": 2,
+    "confirmed": 2,
+    "reroute": 3,
+    "fixed": 4,
+    "dt_assigned": 5,
+    "dt_returned": 6,
+    "dt_submitted": 7,
+    "dt_rejected": 8,
+    "dt_approved": 9,
+}
+
+
+def _drive_test_events(
+    db: Session, work_item_id: int, users: dict[int, str], round_no: int
+) -> list[dict]:
+    """The drive-test half of a site's timeline.
+
+    The timeline used to stop at the health check, so the chain the business
+    actually cares about -- HC #1, problem, category, remediation, resolved,
+    HC #2, ready, official DT, submitted, approved, DT Done -- was only ever
+    readable up to "ready". Everything after it lived in the work item's stage,
+    which shows where a site *is* and not how it got there.
+
+    Assembled from ``assignments`` and ``drive_tests`` the same way the rest of
+    this function is assembled from the health-check tables: read from the
+    records, never from an event log, so it cannot drift out of step with them.
+
+    Drive-test events carry the site's last health-check round number so the
+    drawer can group them under the round that cleared the site for it, rather
+    than opening a round of their own.
+    """
+    wi = db.get(WorkItem, work_item_id)
+    if wi is None:
+        return []
+
+    events: list[dict] = []
+
+    for assignment in wi.assignments:
+        if assignment.assignment_type != "official":
+            continue
+        contractor = assignment.contractor.name if assignment.contractor else None
+        events.append(
+            {
+                "at": _as_aware(assignment.assigned_at),
+                "round_no": round_no,
+                "kind": "dt_assigned",
+                "title": "Assigned for official drive test"
+                + (f" — {contractor}" if contractor else ""),
+                "detail": assignment.remarks,
+                "actor": imported_actor(db, assignment, users.get(assignment.assigned_by)),
+            }
+        )
+        if assignment.returned_at is not None:
+            events.append(
+                {
+                    "at": _as_aware(assignment.returned_at),
+                    "round_no": round_no,
+                    "kind": "dt_returned",
+                    "title": "Handed back by the contractor",
+                    "detail": assignment.return_reason,
+                    "actor": contractor,
+                }
+            )
+
+    for dt in wi.drive_tests:
+        # created_at is the fallback for rows written before submitted_at
+        # existed; the migration backfills it, so this only covers a row
+        # inserted by something other than the endpoint.
+        submitted_at = _as_aware(dt.submitted_at or dt.created_at)
+        events.append(
+            {
+                "at": submitted_at,
+                "round_no": round_no,
+                "kind": "dt_submitted",
+                "title": "Drive test submitted",
+                "detail": (
+                    f"Executed {dt.execution_date}"
+                    if dt.execution_date
+                    else None
+                ),
+                "actor": imported_actor(db, dt, None),
+            }
+        )
+        if dt.coordinator_reviewed_at is None:
+            continue
+        approved = dt.status == "Approved"
+        events.append(
+            {
+                "at": _as_aware(dt.coordinator_reviewed_at),
+                "round_no": round_no,
+                # Approval is the end of the lifecycle, so it gets its own kind
+                # rather than sharing one with a rejection — the drawer marks
+                # it differently, and it is the event people scan for.
+                "kind": "dt_approved" if approved else "dt_rejected",
+                "title": "Drive test approved — DT Done"
+                if approved
+                else f"Drive test {dt.status.lower()}",
+                "detail": dt.coordinator_comment,
+                "actor": imported_actor(db, dt, users.get(dt.coordinator_reviewed_by)),
+            }
+        )
+
     return events
 
 

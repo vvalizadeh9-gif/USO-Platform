@@ -1,193 +1,233 @@
-import { motion } from 'framer-motion'
-import { Eye, EyeOff, LifeBuoy, RefreshCw } from 'lucide-react'
+// The UEP sign-in page (UEP-26). Layout and motion: src/styles/signin.css.
+//
+// One centred card on a deep cobalt band. Username first (Continue, which
+// never calls the server), then the password. "Forgot password?" and "Need
+// access?" open a help panel inside the card with the contact set by Admin.
+// A lockout (429) shows a countdown from Retry-After instead of an error.
+// Every sign-in lands on the landing page.
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import api from '../api/client'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
+import { reducedMotion } from '../lib/motionPreference'
+import { forgetUsername, readRememberedUsername, rememberUsername } from '../lib/rememberedUsername'
+import { sessionExpiredFrom } from '../lib/returnTo'
+import { SIGN_IN_MESSAGES, mapSignInError, validatePassword, validateUsername } from '../lib/signInErrors'
+import AuthFrame, { SignedInCurtain } from './auth/AuthFrame'
+import HelpPanel from './auth/HelpPanel'
+import PasswordStep from './auth/PasswordStep'
+import SignInNotice from './auth/SignInNotice'
+import { shake } from './auth/signInModel'
+import UsernameStep from './auth/UsernameStep'
+import { useLockout } from './auth/useLockout'
+import { useSignInSettings } from './auth/useSignInSettings'
 
-const SUPPORT_EMAIL = 'vahid.val@mtnirancell.ir'
+/** How long the "Opening Home" curtain shows before navigating (at most 900 ms). */
+const ARRIVAL_MS = 900
 
-export default function Login() {
+const STEP = Object.freeze({ USERNAME: 'username', PASSWORD: 'password', HELP: 'help' })
+
+function initialStep(remembered, search) {
+  if (new URLSearchParams(search).get('help') === '1') return STEP.HELP
+  return remembered ? STEP.PASSWORD : STEP.USERNAME
+}
+
+/**
+ * @param {{ onArriving?: (arriving: boolean) => void }} props
+ *   onArriving: told when a sign-in succeeded and the curtain is showing, so
+ *   the route can hold off its own redirect until the page navigates.
+ */
+export default function Login({ onArriving = () => {} }) {
   const { login } = useAuth()
   const navigate = useNavigate()
-  const [username, setUsername] = useState('')
+  const location = useLocation()
+  const settings = useSignInSettings()
+  const sessionExpired = sessionExpiredFrom(location.search)
+
+  // Read once: the box starts ticked exactly when a name was remembered.
+  const [remembered] = useState(readRememberedUsername)
+  const [step, setStep] = useState(() => initialStep(remembered, location.search))
+  // Where the help panel's Back returns to.
+  const [helpFrom, setHelpFrom] = useState(remembered ? STEP.PASSWORD : STEP.USERNAME)
+  // 'first' on load (the staggered entrance), then the slide direction.
+  const [entry, setEntry] = useState('first')
+  const [username, setUsername] = useState(remembered)
+  const [rememberMe, setRememberMe] = useState(Boolean(remembered))
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [capsLockOn, setCapsLockOn] = useState(false)
-  const [captcha, setCaptcha] = useState(null)
-  const [captchaAnswer, setCaptchaAnswer] = useState('')
+  const [usernameError, setUsernameError] = useState('')
+  const [passwordError, setPasswordError] = useState('')
   const [busy, setBusy] = useState(false)
-  const [formError, setFormError] = useState('')
-  const [captchaError, setCaptchaError] = useState('')
-  const captchaInputRef = useRef(null)
+  const [arrived, setArrived] = useState(false)
+  const lockout = useLockout()
 
+  const usernameRef = useRef(null)
+  const usernameWrapRef = useRef(null)
+  const passwordRef = useRef(null)
+  const passwordWrapRef = useRef(null)
+  const helpBackRef = useRef(null)
+  // Set when going back to step 1, so the name is selected for retyping.
+  const selectUsername = useRef(false)
+  // The pending "go to the landing page" after a sign-in. Cancelled if the
+  // page goes away first, so a stale navigation never fires later.
+  const arrivalTimer = useRef(null)
+  useEffect(() => () => clearTimeout(arrivalTimer.current), [])
+
+  // Focus follows the step. On load too: the first thing to type is focused.
   useEffect(() => {
-    refreshCaptcha()
-  }, [])
-
-  async function refreshCaptcha() {
-    setCaptchaAnswer('')
-    setCaptchaError('')
-    const { data } = await api.get('/auth/captcha')
-    setCaptcha(data)
-  }
-
-  function handlePasswordKeyEvent(e) {
-    if (typeof e.getModifierState === 'function') {
-      setCapsLockOn(e.getModifierState('CapsLock'))
+    if (step === STEP.USERNAME) {
+      usernameRef.current?.focus()
+      if (selectUsername.current) usernameRef.current?.select()
+      selectUsername.current = false
+    } else if (step === STEP.PASSWORD) {
+      passwordRef.current?.focus()
+    } else {
+      helpBackRef.current?.focus()
     }
+  }, [step])
+
+  // When a lockout ends, the field is usable again: put the caret back in it.
+  useEffect(() => {
+    if (!lockout.locked && step === STEP.PASSWORD && !busy) passwordRef.current?.focus()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lockout.locked])
+
+  function go(next, direction) {
+    setEntry(direction)
+    setStep(next)
   }
 
-  async function onSubmit(e) {
-    e.preventDefault()
-    setFormError('')
-    setCaptchaError('')
+  function openHelp() {
+    setHelpFrom(step === STEP.HELP ? helpFrom : step)
+    go(STEP.HELP, 'fwd')
+  }
 
-    if (!/^-?\d+$/.test(captchaAnswer.trim())) {
-      setCaptchaError('Enter the captcha answer as a number.')
-      captchaInputRef.current?.focus()
+  function onContinue(e) {
+    e.preventDefault()
+    const problem = validateUsername(username)
+    if (problem) {
+      setUsernameError(problem)
+      shake(usernameWrapRef.current)
+      usernameRef.current?.focus()
       return
     }
+    setUsername(username.trim())
+    go(STEP.PASSWORD, 'fwd')
+  }
 
+  function onNotYou() {
+    setPassword('')
+    setPasswordError('')
+    selectUsername.current = true
+    go(STEP.USERNAME, 'bwd')
+  }
+
+  function handleCapsLock(e) {
+    if (typeof e.getModifierState === 'function') setCapsLockOn(e.getModifierState('CapsLock'))
+  }
+
+  function refusePassword(message) {
+    setPasswordError(message)
+    shake(passwordWrapRef.current)
+    passwordRef.current?.focus()
+  }
+
+  function arrive() {
+    setArrived(true)
+    const delay = reducedMotion() ? 0 : ARRIVAL_MS
+    // Every sign-in lands on the landing page ("/" resolves to the role's home).
+    arrivalTimer.current = setTimeout(() => navigate('/', { replace: true }), delay)
+  }
+
+  async function onSignIn(e) {
+    e.preventDefault()
+    if (busy || arrived || lockout.locked) return
+    const problem = validatePassword(password)
+    if (problem) {
+      refusePassword(problem)
+      return
+    }
     setBusy(true)
+    // Told before the request, so the route never redirects on the user
+    // appearing before the curtain has had its moment.
+    onArriving(true)
     try {
-      await login(username, password, captcha.token, captchaAnswer.trim())
-      navigate('/')
-    } catch (err) {
-      if (err.response?.status === 400) {
-        setCaptchaError('Captcha answer is incorrect. Try again.')
-      } else {
-        setFormError('Check your username and password and try again.')
-      }
-      refreshCaptcha()
-    } finally {
+      await login(username, password)
+      if (rememberMe) rememberUsername(username)
+      else forgetUsername()
       setBusy(false)
+      arrive()
+    } catch (err) {
+      onArriving(false)
+      setBusy(false)
+      setPassword('')
+      const refusal = mapSignInError(err)
+      if (refusal.kind === 'lockout') {
+        setPasswordError('')
+        lockout.start(refusal.retryAfter)
+        return
+      }
+      refusePassword(refusal.message)
     }
   }
 
+  const notices = step !== STEP.HELP && (settings.notice || sessionExpired) && (
+    <>
+      {settings.notice && <SignInNotice>{settings.notice.text}</SignInNotice>}
+      {sessionExpired && <SignInNotice>{SIGN_IN_MESSAGES.sessionExpired}</SignInNotice>}
+    </>
+  )
+
   return (
-    <div className="login-wrap">
-      <motion.div
-        className="login-card"
-        initial={{ opacity: 0, y: 20, scale: 0.98 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
-      >
-        <div className="brand">
-          <div className="brand-mark"><span>U</span></div>
-          <div className="brand-text">
-            <b>USO Platform</b>
-            <small>Enterprise Operations</small>
-          </div>
-        </div>
-
-        <div style={{ textAlign: 'center', marginBottom: 24 }}>
-          <h2 style={{ fontSize: 20 }}>Sign in to continue</h2>
-          <p className="muted" style={{ marginTop: 4, fontSize: 13 }}>
-            Enter your credentials to access the platform
-          </p>
-        </div>
-
-        {formError && (
-          <div className="form-banner form-banner-error" role="alert">
-            {formError}
-          </div>
-        )}
-
-        <form onSubmit={onSubmit} noValidate>
-          <div className="field">
-            <label htmlFor="login-username">Username</label>
-            <input
-              id="login-username"
-              className="input"
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              placeholder="your.username"
-              autoComplete="username"
-              autoFocus
-              required
-            />
-          </div>
-          <div className="field">
-            <label htmlFor="login-password">Password</label>
-            <div className="input-with-action">
-              <input
-                id="login-password"
-                className="input"
-                type={showPassword ? 'text' : 'password'}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                onKeyDown={handlePasswordKeyEvent}
-                onKeyUp={handlePasswordKeyEvent}
-                placeholder="••••••••"
-                autoComplete="current-password"
-                required
+    <AuthFrame overlay={arrived && !reducedMotion() ? <SignedInCurtain /> : null}>
+      <div key={step} className={`uep-signin-step is-${entry}`}>
+        {step === STEP.HELP ? (
+          <HelpPanel ref={helpBackRef} support={settings.support} onBack={() => go(helpFrom, 'bwd')} />
+        ) : (
+          <>
+            <h1 className="uep-signin-heading uep-signin-stg" style={{ '--k': -1 }}>Sign in</h1>
+            {notices}
+            {step === STEP.USERNAME ? (
+              <UsernameStep
+                username={username}
+                onUsernameChange={(v) => {
+                  setUsername(v)
+                  setUsernameError('')
+                }}
+                error={usernameError}
+                rememberMe={rememberMe}
+                onRememberChange={setRememberMe}
+                onContinue={onContinue}
+                onNeedAccess={openHelp}
+                inputRef={usernameRef}
+                wrapRef={usernameWrapRef}
               />
-              <button
-                type="button"
-                className="input-action-btn"
-                onClick={() => setShowPassword((v) => !v)}
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
-                aria-pressed={showPassword}
-                tabIndex={-1}
-              >
-                {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-              </button>
-            </div>
-            {capsLockOn && (
-              <div className="field-warning" role="status">
-                Caps Lock is on
-              </div>
+            ) : (
+              <PasswordStep
+                username={username}
+                onNotYou={onNotYou}
+                password={password}
+                onPasswordChange={(v) => {
+                  setPassword(v)
+                  setPasswordError('')
+                }}
+                showPassword={showPassword}
+                onToggleShow={() => setShowPassword((v) => !v)}
+                capsLockOn={capsLockOn}
+                onCapsKey={handleCapsLock}
+                error={passwordError}
+                lockout={lockout}
+                busy={busy}
+                arrived={arrived}
+                onSubmit={onSignIn}
+                onForgot={openHelp}
+                inputRef={passwordRef}
+                wrapRef={passwordWrapRef}
+              />
             )}
-          </div>
-          <div className="field">
-            <div className="captcha-label-row">
-              <label htmlFor="login-captcha">
-                {captcha ? `What is ${captcha.num1} + ${captcha.num2}?` : 'Loading captcha…'}
-              </label>
-              <button
-                type="button"
-                className="input-action-btn"
-                onClick={refreshCaptcha}
-                disabled={busy}
-                aria-label="Get a new captcha question"
-              >
-                <RefreshCw size={14} />
-              </button>
-            </div>
-            <input
-              id="login-captcha"
-              className={`input${captchaError ? ' input-error' : ''}`}
-              type="text"
-              inputMode="numeric"
-              value={captchaAnswer}
-              onChange={(e) => setCaptchaAnswer(e.target.value)}
-              placeholder="Your answer"
-              required
-              disabled={!captcha}
-              aria-invalid={!!captchaError}
-              aria-describedby={captchaError ? 'login-captcha-error' : undefined}
-              ref={captchaInputRef}
-            />
-            {captchaError && (
-              <div className="field-error" id="login-captcha-error" role="alert">
-                {captchaError}
-              </div>
-            )}
-          </div>
-          <button className="btn btn-primary" style={{ width: '100%', justifyContent: 'center', marginTop: 6 }} disabled={busy || !captcha}>
-            {busy ? <div className="spinner" /> : 'Sign in'}
-          </button>
-        </form>
-
-        <div className="login-footer">
-          <LifeBuoy size={13} />
-          <span>
-            Trouble signing in? Contact{' '}
-            <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>
-          </span>
-        </div>
-      </motion.div>
-    </div>
+          </>
+        )}
+      </div>
+    </AuthFrame>
   )
 }

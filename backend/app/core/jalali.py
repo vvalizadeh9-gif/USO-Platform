@@ -5,9 +5,17 @@ never depends directly on the calendar library (easy to swap later).
 """
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime
+from functools import lru_cache
+from zoneinfo import ZoneInfo
 
 import jdatetime
+
+from app.core.digits import to_latin
+
+#: The programme's clock. Day boundaries that carry a rule -- "revisions close
+#: at the end of day 15" -- are Tehran's, whatever timezone the server runs in.
+TEHRAN = ZoneInfo("Asia/Tehran")
 
 # Shamsi month names in order (index 1..12).
 SHAMSI_MONTHS = [
@@ -28,7 +36,15 @@ SHAMSI_MONTHS = [
 
 def to_shamsi(gregorian: date) -> tuple[int, int]:
     """Convert a Gregorian date to a (shamsi_year, shamsi_month) tuple."""
-    j = jdatetime.date.fromgregorian(date=gregorian)
+    day = gregorian.date() if isinstance(gregorian, datetime) else gregorian
+    return _shamsi_period_of(day)
+
+
+@lru_cache(maxsize=8192)
+def _shamsi_period_of(day: date) -> tuple[int, int]:
+    # Cached: the dashboards convert tens of thousands of dates per request,
+    # nearly all of them the same few hundred days, and jdatetime is slow.
+    j = jdatetime.date.fromgregorian(date=day)
     return j.year, j.month
 
 
@@ -43,6 +59,37 @@ def previous_period(year: int, month: int) -> tuple[int, int]:
     if month == 1:
         return year - 1, 12
     return year, month - 1
+
+
+def next_period(year: int, month: int) -> tuple[int, int]:
+    """Return the (year, month) immediately after the given Shamsi period."""
+    if month == 12:
+        return year + 1, 1
+    return year, month + 1
+
+
+def days_in_month(year: int, month: int) -> int:
+    """How many days that Shamsi month has: 29, 30 or 31.
+
+    Derived from the calendar rather than from a table, so اسفند in a leap
+    year is right without anybody remembering the leap rule. It is here and
+    not in a caller because the length of a Shamsi month is a fact about the
+    calendar, and this module is the one place allowed to know those.
+    """
+    start = from_shamsi_date(year, month, 1)
+    next_year, next_month = next_period(year, month)
+    return (from_shamsi_date(next_year, next_month, 1) - start).days
+
+
+def tehran_today() -> date:
+    """Today's (Gregorian) date on the Tehran wall clock.
+
+    Distinct from ``date.today()``, which is the server's: a container on UTC
+    is still on the previous day for the first three and a half hours of
+    every Tehran day, and a cutoff "at the end of day 15" has to mean the end
+    of the day the people it binds are living in.
+    """
+    return datetime.now(TEHRAN).date()
 
 
 def month_name(month: int) -> str:
@@ -85,7 +132,7 @@ def parse_shamsi(text: str | None) -> date | None:
     """
     if text is None:
         return None
-    cleaned = str(text).strip().translate(_DIGIT_MAP)
+    cleaned = to_latin(str(text)).strip()
     if not cleaned:
         return None
     parts = cleaned.replace("-", "/").replace(".", "/").split("/")
@@ -98,8 +145,13 @@ def parse_shamsi(text: str | None) -> date | None:
     return from_shamsi_date(year, month, day)
 
 
-# Persian (\u06f0..) and Arabic-Indic (\u0660..) digits mapped to ASCII.
-_DIGIT_MAP = {
-    **{0x06F0 + i: ord(str(i)) for i in range(10)},
-    **{0x0660 + i: ord(str(i)) for i in range(10)},
-}
+def parse_day(text: str | None) -> date | None:
+    """A day typed either as ISO Gregorian (``2026-11-19``) or as Shamsi
+    (``1405/08/28``, any digits). The year tells them apart: an ISO year is
+    four digits starting 19/20, a Shamsi one 13/14. Raises ``ValueError``."""
+    if text is None or not str(text).strip():
+        return None
+    cleaned = to_latin(str(text)).strip()
+    if cleaned[:2] in ("19", "20"):
+        return date.fromisoformat(cleaned)
+    return parse_shamsi(cleaned)
