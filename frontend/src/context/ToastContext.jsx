@@ -1,6 +1,6 @@
 // Lightweight toast system for success/error feedback.
 import { AnimatePresence, motion } from 'framer-motion'
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 
 const ToastContext = createContext(null)
 
@@ -30,11 +30,13 @@ export function ToastProvider({ children }) {
     timers.current.add(timer)
   }, [])
 
-  const api = {
+  // One object for the provider's life: a new one per toast would re-run every
+  // effect that depends on it, reloading the page the toast is about.
+  const api = useMemo(() => ({
     success: (title, body) => push({ kind: 'success', title, body }),
     error: (title, body) => push({ kind: 'error', title, body }),
     info: (title, body) => push({ kind: 'info', title, body }),
-  }
+  }), [push])
 
   return (
     <ToastContext.Provider value={api}>

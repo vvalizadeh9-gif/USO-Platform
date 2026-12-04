@@ -27,6 +27,7 @@ test that "fixes" a 403. Admin can read the queue, and cannot decide.
 from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core import audit_actions, jalali
@@ -133,9 +134,10 @@ def my_plan(
 
     Three blocks, one request, because they are one screen: ``planning`` is
     the month being filed for, ``current_month`` is where the running month
-    stands, and ``history`` is the six months behind it. The numeric ones come
-    from ``DriveTestAnalytics.scorecard``, which is what the Drive Test
-    dashboard reads, so neither screen can report a figure the other does not.
+    stands, and ``history`` is the six months behind it, both for the stream
+    asked about. DT's figures come from ``DriveTestAnalytics.scorecard`` and
+    the village streams' from ``acceptance_progress``, which are what the two
+    dashboards read, so no screen can report a figure another does not.
 
     Returns ``plan: null`` rather than a 404 when nothing has been started.
     Not having filed yet is the normal state on day one of the month, and it is
@@ -148,17 +150,20 @@ def my_plan(
     in_force = plans.in_force_plan(db, contractor_id, year, month, stream)
     deadline = plans.deadline_for(year, month)
 
-    # The six months behind the planning month, the running one last. One
-    # scorecard call answers both this and ``current_month`` below — the
-    # figures come from the service the Drive Test dashboard reads, so the two
-    # screens cannot disagree about a contractor's month.
-    months = plans.recent_months(db, user, contractor_id)
+    # The six months behind the planning month, the running one last. One call
+    # answers both this and ``current_month`` below.
+    months = (
+        plans.recent_months(db, user, contractor_id)
+        if stream == STREAM_DT
+        else plans.recent_village_months(db, user, contractor_id, stream)
+    )
     running = months[-1]
 
     return MonthlyPlanContext(
         shamsi_year=year,
         shamsi_month=month,
         shamsi_month_name=jalali.month_name(month),
+        contractor_name=db.scalar(select(Contractor.name).where(Contractor.id == contractor_id)),
         plan=_as_out(plan) if plan is not None else None,
         previous_month_committed=plans.previous_approved_count(
             db, contractor_id, year, month, stream

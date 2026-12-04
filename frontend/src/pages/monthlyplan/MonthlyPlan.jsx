@@ -1,12 +1,15 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { EmptyState, PageHead } from '../../components/ui'
+import PageFrame from '../../components/PageFrame'
+import PageHeader from '../../components/PageHeader'
+import { EmptyState } from '../../components/ui'
 import { useAuth } from '../../context/AuthContext'
 import { canDecidePlans, canSeeInternalPip, canSetAcceptancePlan } from '../../lib/roles'
 import { planningPeriod } from '../../lib/shamsi'
 import ContractorPlan from './ContractorPlan'
-import PeriodPicker from './PeriodPicker'
+import MonthStepper from './MonthStepper'
 import PmPlan from './PmPlan'
+import '../../styles/monthly-plan.css'
 
 /**
  * The monthly plan (PIP), which is two screens wearing one name.
@@ -46,19 +49,26 @@ function ContractorMonthlyPlan() {
     const month = Number(params.get('month'))
     return year && month >= 1 && month <= 12 ? { year, month } : planningPeriod()
   })
-  const complete = Boolean(period?.year && period?.month)
+  const [company, setCompany] = useState(null)
 
   return (
-    <>
-      <PageHead title="Monthly plan" actions={<PeriodPicker period={period} onChange={setPeriod} />} />
-      {complete ? (
-        <ContractorPlan period={period} />
+    <PageFrame
+      className="cp-page"
+      bar={
+        <PageHeader
+          title="Monthly plan"
+          count={company && <bdi dir="auto">{company}</bdi>}
+          actions={<MonthStepper period={period} onChange={setPeriod} />}
+        />
+      }
+    >
+      {period ? (
+        <ContractorPlan period={period} onCompany={setCompany} />
       ) : (
         // Reached when the browser could not name today's Shamsi month (see
-        // lib/shamsi), or when someone clears one of the selects. Asking is
-        // better than opening on a month nobody chose.
+        // lib/shamsi). Asking is better than opening on a month nobody chose.
         <EmptyState title="Pick a month" hint="Choose the Shamsi year and month above." />
       )}
-    </>
+    </PageFrame>
   )
 }

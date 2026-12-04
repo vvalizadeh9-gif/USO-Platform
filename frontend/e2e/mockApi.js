@@ -7,6 +7,7 @@ import * as W from './workFixtures.js'
 import { villagesXlsx } from './xlsx.js'
 import { myWorkList, myWorkSuggestions, myWorkVillage } from './myWorkFixtures.js'
 import { validationEmail, validationGroup, validationList, validationSheet, validationVillages } from './validationFixtures.js'
+import { pipMy, pipRevisions } from './planFixtures.js'
 import { rpArea, rpMonth } from './rolesFixtures.js'
 import { explorerSite, explorerSites } from './explorerFixtures.js'
 import * as SB from './submissionsFixtures.js'
@@ -113,6 +114,8 @@ const PATTERNS = [
   [/^\/explorer\/sites\/\d+$/, explorerSite],
   [/^\/submissions\/batches\/\d+$/, (url) => SB.batch(Number(url.split('/').pop()))],
   [/^\/hc\/batches\/\d+$/, (url) => W.hcBatchDetail(Number(url.split('/').pop()))],
+  [/^\/pip\/revisions$/, (url) => pipRevisions(url)],
+  [/^\/pip\/my$/, (url) => pipMy(url)],
   [/^\/me\/queues\/[^/]+\/items$/, (url) => F.queueItems(url)],
 ]
 

@@ -28,6 +28,21 @@ picked and change it if it is wrong; the case goes to the basket you confirm.
 Returning a filing keeps the case with the contractor, and your reason is
 written into its history.
 
+### The validation list
+
+Each row shows the full village name, then its code, site and province, what
+the contractor filed for each technology (✓ approved, ✕ rejected), the category
+of a rejection, and **Confirm** and **Return**. Villages are grouped by letter;
+the yellow or red label says how many days are left or late. **Late** and
+**With a rejection** narrow the list.
+
+Tick villages, or a letter, to confirm or return them together from the bar
+under the list. You have six seconds to **Undo**.
+
+**Hide letter** gives the list the whole width. **Show letter**, or a click on
+a letter number, brings the letter back. Your choice is remembered on this
+browser.
+
 ## Changing a basket
 
 On a rejected case, **Change basket** moves it to another category's basket.

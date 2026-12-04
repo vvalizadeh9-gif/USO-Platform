@@ -10,14 +10,15 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 import { PM } from './fixtures.js'
 import { signIn } from './mockApi.js'
+import { LONGEST_NAME } from './validationFixtures.js'
 
 const COORDINATOR = { ...PM, username: 'coordinator', role: { ...PM.role, name: 'Coordinator' } }
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
 
-async function open(page) {
+async function open(page, authority = 'ICT') {
   await signIn(page, COORDINATOR)
-  await page.goto('/validation/ict')
-  await expect(page.getByRole('heading', { level: 1, name: 'ICT validation' })).toBeVisible()
+  await page.goto(`/validation/${authority.toLowerCase()}`)
+  await expect(page.getByRole('heading', { level: 1, name: `${authority} validation` })).toBeVisible()
   await expect(page.getByRole('checkbox', { name: 'Select letter 9870' })).toBeVisible()
 }
 
@@ -42,7 +43,8 @@ test('a coordinator confirms a letter, returns a village and undoes one', async 
   await expect(page.locator('.vx-scope')).toContainText('کرمان · یزد')
 
   await page.getByRole('checkbox', { name: 'Select letter 9870' }).check()
-  await expect(page.getByRole('button', { name: /Confirm 14/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Confirm selected/ })).toBeVisible()
+  await expect(page.locator('.vx-foot')).toContainText('14 selected')
   await page.keyboard.press('c')
   await page.clock.runFor(6500)
   await expect.poll(() => sent.length).toBe(1)
@@ -67,10 +69,10 @@ test('the letter and its Excel attachment read on the right; full screen closes 
   await open(page)
   const viewer = page.getByRole('region', { name: 'Letter 9870' })
   await expect(viewer.locator('iframe')).toHaveAttribute('src', /#page=1&view=FitH$/)
-  await viewer.getByRole('tab', { name: /Excel/ }).click()
+  await viewer.getByRole('tab', { name: /xlsx/ }).click()
   await expect(viewer.getByRole('columnheader', { name: 'A' })).toBeVisible()
   await page.getByRole('button', { name: 'Letter ۹۹۴۱' }).click()
-  await expect(page.getByRole('region', { name: 'Letter 9941' }).getByRole('tab', { name: /Excel/ })).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Letter 9941' }).getByRole('tab', { name: /xlsx/ })).toHaveCount(0)
   const full = page.getByRole('button', { name: 'Full screen' })
   await full.click()
   await expect(page.getByRole('dialog', { name: /full screen/ })).toBeVisible()
@@ -80,11 +82,11 @@ test('the letter and its Excel attachment read on the right; full screen closes 
   await expect(full).toBeFocused()
 })
 
-test('no WCAG 2.2 AA violations in the inbox and the return panel', async ({ page }) => {
-  await open(page)
+for (const authority of ['ICT', 'CRA']) test(`no WCAG 2.2 AA violations in the ${authority} inbox and the return panel`, async ({ page }) => {
+  await open(page, authority)
   expect(await axe(page)).toEqual([])
   await page.getByRole('checkbox', { name: 'Select letter 9941' }).check()
-  await page.getByRole('button', { name: 'Return 12' }).click()
+  await page.getByRole('button', { name: 'Return selected' }).click()
   await expect(page.getByRole('form', { name: 'Return villages' })).toBeVisible()
   expect(await axe(page)).toEqual([])
 })
@@ -109,3 +111,44 @@ for (const viewport of [
     if (process.env.SCREENSHOTS) await page.screenshot({ path: `${process.env.SCREENSHOTS}/validation-${viewport.width}.png` })
   })
 }
+
+for (const width of [1440, 1366]) {
+  test(`every village name shows in full at ${width} with the letter shown`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 768 })
+    await open(page)
+    const name = page.getByText(LONGEST_NAME)
+    await expect(name).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Letter 9870' })).toBeVisible()
+    const cut = await page.locator('.vx-name').evaluateAll((els) => els.filter((el) => {
+      const cell = el.closest('td').getBoundingClientRect()
+      const text = document.createRange()
+      text.selectNodeContents(el)
+      const box = text.getBoundingClientRect()
+      return box.left < cell.left - 1 || box.right > cell.right + 1 || getComputedStyle(el).textOverflow === 'ellipsis'
+    }).length)
+    expect(cut).toBe(0)
+    const scroll = await page.locator('.vx-scroll').evaluate((el) => el.scrollWidth - el.clientWidth)
+    expect(scroll).toBeLessThanOrEqual(0)
+    // Every control on the row is at least 32px high.
+    const small = await page.locator('.vx-row').first().locator('button, select').evaluateAll((els) => els.filter((el) => el.getBoundingClientRect().height < 32).map((el) => el.className))
+    expect(small).toEqual([])
+  })
+}
+
+test('Hide letter gives the list the width, and is remembered after a reload', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 })
+  await open(page)
+  const list = page.getByRole('region', { name: 'Villages' })
+  const before = (await list.boundingBox()).width
+  await page.getByRole('button', { name: 'Hide letter' }).click()
+  expect((await list.boundingBox()).width).toBeGreaterThan(before * 1.5)
+  if (process.env.SCREENSHOTS) await page.screenshot({ path: `${process.env.SCREENSHOTS}/validation-hidden.png` })
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Show letter' })).toBeVisible()
+  await page.getByRole('button', { name: 'Show letter' }).click()
+  await expect(page.getByRole('region', { name: 'Letter 9870' })).toBeVisible()
+  await page.getByRole('checkbox', { name: 'Select letter 9941' }).check()
+  await page.getByRole('tab', { name: /xlsx/ }).first().click()
+  await page.waitForTimeout(400)
+  if (process.env.SCREENSHOTS) await page.screenshot({ path: `${process.env.SCREENSHOTS}/validation-selected.png` })
+})

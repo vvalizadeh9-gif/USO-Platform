@@ -267,6 +267,37 @@ def progress(
     }
 
 
+def contractor_months(
+    db: Session, user: User, contractor_id: int, stream: str, periods: list[Period]
+) -> list[dict]:
+    """One contractor's months for one acceptance stream, in *periods* order.
+
+    ``delivered`` and ``pip`` are the dashboard's ``approved`` and
+    ``contractor_plan``. ``base`` is the villages in acceptance (UEP-38): for a
+    closed month, those whose drive test was done by its end. A case keeps no
+    entry date of its own, so a village with no drive-test date counts in every
+    month, as an undated approval counts in the opening balance.
+    """
+    scope = _resolve_scope(user, None, contractor_id)
+    villages = _villages(db, user, None, scope.contractor_id)
+    actuals = _bucket(villages)[next(k for k, s in STREAM_KEYS.items() if s == stream)]
+    plan = acceptance_plan.contractor_monthly_pips(db, scope.contractor_id, stream)
+    entered = [v.work_item.dt_date_gregorian for v in villages]
+
+    def base(period: Period) -> int:
+        return sum(d is None or jalali.to_shamsi(d) <= period for d in entered)
+
+    return [
+        {
+            "base": base(p),
+            "entered": base(p) - base(jalali.previous_period(*p)),
+            "pip": plan.get(p),
+            "delivered": actuals.monthly.get(p, 0),
+        }
+        for p in periods
+    ]
+
+
 def _villages(
     db: Session, user: User, province_id: int | None, contractor_id: int | None
 ) -> list:

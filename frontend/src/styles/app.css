@@ -2550,30 +2550,15 @@ a.dt-contractor-name:hover { text-decoration: underline; text-decoration-color: 
 
 
 /* ===================================================================
-   Monthly plan (PIP) — the contractor's screen
-   Card, pill, button and stat patterns are the platform's own; what is
-   here is only what this screen needs and nothing else has: a track
-   with a calendar marker on it, and the marks of the six-month chart.
+   Monthly plan (PIP) — the contractor's revision panel. The rest of the
+   contractor's screen is in monthly-plan.css (prefix cp-).
    =================================================================== */
-.pip-title {
-  font-family: var(--uep-font-sans);
-  font-size: var(--uep-fs-queue-count);
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
-
 .pip-lbl {
   font-size: var(--uep-fs-caption);
   text-transform: uppercase;
   letter-spacing: 0.07em;
   color: var(--uep-text-3);
   font-weight: 600;
-}
-
-.pip-sep {
-  border-top: 1px solid var(--uep-border);
-  margin-top: 24px;
-  padding-top: 20px;
 }
 
 /* The PM's comment. Amber, and directly above the field that answers it. */
@@ -2589,82 +2574,7 @@ a.dt-contractor-name:hover { text-decoration: underline; text-decoration-color: 
 }
 .pip-note-msg { font-size: var(--uep-fs-body); color: var(--uep-status-pending-ink); opacity: 0.94; margin-top: 2px; }
 
-/* The entry row: the number, the one thing to do with it, and where it stands. */
-.pip-entry {
-  display: flex; align-items: flex-end; flex-wrap: wrap;
-  gap: 16px; margin-top: 18px;
-}
 .pip-entry-field { display: flex; flex-direction: column; gap: 8px; }
-.pip-num {
-  width: 124px; height: 52px; text-align: center;
-  border: 2px solid var(--uep-accent);
-  font-family: var(--uep-font-sans); font-size: var(--uep-fs-page-title); font-weight: 700;
-}
-.pip-locked {
-  font-family: var(--uep-font-sans); font-size: var(--uep-fs-kpi); font-weight: 700;
-  line-height: 1.1;
-}
-.pip-meta { font-size: var(--uep-fs-small); color: var(--uep-text-3); padding-bottom: 12px; }
-.pip-late { color: var(--uep-status-pending-ink); font-weight: 600; }
-
-.pip-trio {
-  display: grid; grid-template-columns: repeat(3, 1fr);
-  gap: 10px; margin-top: 12px;
-}
-.pip-stat-hl { background: var(--uep-accent-tint); }
-
-/* Delivered against PIP, with the calendar marked on it. */
-.pip-standing { margin-top: 18px; }
-.pip-standtop {
-  display: flex; justify-content: space-between; align-items: baseline;
-  font-size: var(--uep-fs-small); color: var(--uep-text-2); margin-bottom: 8px;
-}
-.pip-standtop b { font-family: var(--uep-font-sans); font-size: var(--uep-fs-card-title); color: var(--uep-text); }
-.pip-trackwrap { position: relative; }
-.pip-track {
-  position: relative; height: 14px; overflow: hidden;
-  background: var(--uep-track); border-radius: var(--uep-radius-pill);
-}
-.pip-track > i {
-  position: absolute; left: 0; top: 0; bottom: 0;
-  background: var(--uep-accent); border-radius: var(--uep-radius-pill);
-}
-.pip-pace {
-  position: absolute; top: -5px; bottom: -5px; width: 2px;
-  background: var(--uep-text-2); border-radius: var(--uep-radius-sm);
-}
-.pip-pacelbl { font-size: var(--uep-fs-caption); color: var(--uep-text-2); margin-top: 7px; }
-
-/* The six-month chart. */
-.pip-legend {
-  display: flex; flex-wrap: wrap; gap: 6px 16px;
-  font-size: var(--uep-fs-small); color: var(--uep-text-2);
-}
-.pip-legend span { display: flex; align-items: center; gap: 6px; }
-.pip-key { width: 12px; height: 12px; border-radius: var(--uep-radius-sm); flex: 0 0 auto; }
-.pip-key-band { background: var(--uep-track); box-shadow: inset 0 0 0 1px var(--uep-border); }
-.pip-key-bar { background: var(--uep-accent); }
-.pip-key-target { background: var(--uep-text); height: 3px; border-radius: var(--uep-radius-sm); width: 14px; }
-
-.pip-chart { width: 100%; height: auto; display: block; margin-top: 10px; }
-.pip-grid { stroke: var(--uep-border); stroke-width: 1; }
-.pip-axis { fill: var(--uep-text-3); font-size: var(--uep-fs-caption); font-variant-numeric: tabular-nums; }
-.pip-mlab { fill: var(--uep-text-2); font-size: var(--uep-fs-caption); }
-.pip-plab { font-family: var(--uep-font-sans); font-size: var(--uep-fs-small); font-weight: 600; }
-.pip-band { fill: var(--uep-track); }
-.pip-bar { fill: var(--uep-accent); }
-.pip-target { stroke: var(--uep-text); stroke-width: 3; stroke-linecap: round; }
-
-@keyframes pipGrow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
-
-@media (max-width: 720px) {
-  .pip-trio { grid-template-columns: 1fr; }
-  .pip-meta { padding-bottom: 0; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .pip-bar { animation: none !important; }
-}
 
 /* ---------- Acceptance dashboard ----------
    The Overview tab used to be small bordered cards inside bordered cards

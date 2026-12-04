@@ -1,21 +1,15 @@
-// The two bits of arithmetic the contractor's screen does for itself.
+// The bits of arithmetic the contractor's screen does for itself.
 //
-// Both are ways of drawing numbers the server already sent, which is why they
+// All are ways of drawing numbers the server already sent, which is why they
 // are here and not in the payload: a percentage computed on both sides of the
 // wire is two answers to one question, free to disagree the moment one of them
 // is rounded differently.
 
 import { formatNumber } from '../../lib/numbers'
 
-// The y-axis ends on a multiple of four so that five gridlines land on whole
-// numbers of drive tests. A tick at 7.5 sites is not a thing anybody counts.
-const STEPS = [1, 2, 5, 10, 20, 25, 50, 100, 200, 500, 1000, 2500]
-
-/** The top of the chart's scale, and the gap between its gridlines. */
-export function axisScale(highest) {
-  const need = Math.max(1, highest)
-  const step = STEPS.find((s) => s * 4 >= need) ?? Math.ceil(need / 4)
-  return { max: step * 4, step }
+/** The top of the chart's scale: the next multiple of 10, so half of it is whole. */
+export function chartMax(highest) {
+  return Math.max(10, Math.ceil(highest / 10) * 10)
 }
 
 /** Delivered as a share of PIP, or null when there is no PIP to be a share of.
@@ -31,4 +25,13 @@ export function sharePercent(delivered, pip) {
 /** A dash, not a zero: nothing approved is not the same as approved nothing. */
 export function figure(value) {
   return formatNumber(value)
+}
+
+/** How far off the calendar's pace a running month is, or null when there is
+ * no PIP to pace or the month is over. Display only: pace decides nothing. */
+export function paceText({ pip, delivered, pace_pct: pace }) {
+  if (pip == null || pace >= 100) return null
+  const gap = delivered - Math.round((pip * pace) / 100)
+  if (gap === 0) return 'on pace'
+  return `${Math.abs(gap)} ${gap > 0 ? 'ahead of' : 'behind'} pace`
 }
