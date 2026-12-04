@@ -1,0 +1,641 @@
+# Changelog
+
+## Unreleased
+
+- **Validation and the contractor Monthly plan (UEP-39).** User note: "UEP-39: ICT and CRA validation show full village names, labelled Confirm and Return buttons and a letter panel you can hide; the contractor Monthly plan is one screen with a month stepper, four plan cards and where you stand for DT, Acceptance, ICT and CRA."
+  - **API (additive).** `GET /pip/my` returns `current_month` and `history` for the stream asked: drive tests as before, villages for Acceptance, ICT and CRA. It adds `contractor_name`.
+  - **Fix.** A toast no longer makes a page that is showing it reload; on the Monthly plan this erased the numbers just typed.
+  - **Deploy:** one image tag. No migration, no environment change.
+
+- **Contractor dashboards and UI clean-ups (UEP-38).** User note: "UEP-38: contractors see their own Drive test dashboard (Total assigned, DT done, Pending DT, assigned-basis chart, province and duration breakdowns) and Acceptance dashboard (In acceptance); Roles performance shows real counts and Pending for every province and region; Map switch is ICT | CRA; simpler Health checks drawer for contractors; cleaner Lifecycle gaps drawer; the Insights menu is never cut off."
+  - **API (contractor only, additive).** `/drive-test/overview` adds `total_assigned`, `total_dt_done`, `total_pending`, `by_province`, `by_duration`, `no_assignment_date`, `no_dt_date`; `/drive-test/flow` places sites by assignment month and returns `basis: "assigned"`; `/drive-test/sites` accepts buckets `assigned_all`, `assigned_done`, `assigned_pending`; `/acceptance/overview` adds `kpis.in_acceptance` and `/acceptance/sites` the metric `in_acceptance`. Staff responses are unchanged.
+  - **Figures that change for contractors.** Acceptance dashboard figures, drill lists and the progress chart now count the villages that have an acceptance case (drive test approved and on air, the basket contractor), as Filing does. In a queue whose SLA is shorter than a week, "due soon" is one day or less left, on Home's bar, rail, rows, trend and export.
+  - **Export.** The area export has a Pending column beside each measure.
+  - **Deploy:** one image tag. No migration, no environment change.
+
+- **Safety and data fixes (UEP-37).** User note: "UEP-37: pages no longer crash after a new version goes live; Filing and Validation badges never count a village twice (Filing shows grey for PM and coordinators); return reasons are Letter missing, Attachment missing, Wrong attachment, Other; contractors' Insights show only their own sites."
+  - **API.** For a contractor only: `/drive-test/trend` returns no `months` and a live `latest_flows` (adds `new_assignments`, `moved_away`); `/drive-test/overview` has no deltas and only their provinces; `/drive-test/plan-delivery` contractor counts are null; `/kpi/area` `national` rates are null; the deprecated `/kpi/summary`, `/kpi/export.xlsx` and `/kpi/export.pdf` are a 403. Everyone else's responses are unchanged.
+  - **Home.** Pending ICT/CRA and a contractor's waiting rows drop villages that are in validation.
+  - **Deploy:** one image tag. The nginx config changes ship inside the frontend image. No migration, no environment change.
+
+- **Updates on my villages (UEP-37).** A contractor, or a team that owns a basket, hears what others did on their villages without opening each one.
+  - **Feed.** `GET /acceptance/updates`: the last 30 days of comments, approvals, rejections, fixes and basket moves written by somebody else on the cases the caller may see (a contractor: every open case on their sites, in any basket; a team: its own basket). A return reads "Returned: reason". Staff get an empty feed. Nothing is stored and there is no migration.
+  - **Bell.** A bell in the header shows the unread count (newer than the last time this browser opened it, kept per user) and a list that links to the village in ICT/CRA filing. A role with no updates sees no bell.
+  - **Follow-up.** A contractor's comment on a village held by another team (UEP-36) reaches that team's feed; the village list shows the holder under the status pill, and "no update" in red when its last comment is stale.
+  - **Deploy:** one image tag. No migration, no environment change. In-app only, no email.
+
+- **The contractor acts on every village of theirs; returned villages say so (UEP-36).** A contractor is accountable for all their villages, also those held by another team's basket, and must see why a village came back.
+  - **Acts everywhere.** A contractor can comment and file a result (a claim for validation) on villages held by another team; `POST /acceptance/cases/update` now loads all open cases on their own sites. Those villages are still not in To do, Home or the rail. Another contractor's village stays out of reach (404). Rows carry `with_others` (`read_only` is now always false); the panel says the letter goes to validation and moves the village only when confirmed.
+  - **Returned.** Rows carry `returned` (who, role, when, reason, the filed per-technology results, category, letter number and date, comment). The panel shows "Returned by the PM/coordinator on ..." with the reason and starts from those values; leaving without edits does not ask "Leave this village?".
+  - **ICT/CRA validation.** The viewer is the wider side (list 0.62fr, viewer 1fr); the letter header is a thin section row and reads "1 village".
+  - **Deploy:** one image tag. No migration, no environment change.
+
+- **ICT / CRA filing refined (UEP-35).** User note: "UEP-35: the letter starts empty with a Gregorian date picker; Scan (PDF or pictures) and Attachments (Excel, CSV, ZIP) are optional drop boxes with preview and remove; a letter may answer only some technologies after a confirmation; Save says what is missing next to each field; moving away from unsaved work asks first."
+  - **Letter.** Letter number starts empty (grey hint "Number on the letter", never a sample number); letters, digits, spaces, `/ - .`, at least one digit, 30 characters max. Letter date uses the shared Gregorian field (`28 Nov 2026`, `2026-11-28`, `28/11/2026`, or a Saturday-first calendar; no future days). The server accepts ISO Gregorian `letter_date` beside Shamsi; validation pages still show letter dates in Shamsi.
+  - **Files.** Scan: PDF, JPG, PNG, WEBP, HEIC/HEIF, TIFF. Attachments: XLS, XLSX, CSV, ZIP. Several files per box, both optional, up to 10 per letter, 20 MB each; type, size and count are checked in the browser before upload and again on the server (magic bytes; CSV parsed as text). PDF and JPG/PNG/WEBP preview in a new tab; HEIC and TIFF download (browsers cannot show them). No RAR.
+  - **Partial letters.** `POST /acceptance/cases/update` `items` may name only some open technologies; those are decided, the rest stay waiting, and the comment and letter still go in the history. The panel asks "Save a partial result?" first. Any rejected technology still rejects the village with one category.
+  - **Panel.** Save is never silently disabled: it lists what is missing beside each field ("Fix 3 things to save"); the per-technology rows show state only when it matters (Approved, Rejected before); leaving a village or the page with unsaved work asks first. The list's technologies are quiet dots (read-only, nothing looks clickable); an empty chip group's caption is hidden; tablets (768–1279px) drop the site and contractor columns and narrow the panel to 380px.
+  - **Tokens.** `--uep-placeholder` (#6B7280), `--uep-field-border` (#8792A2, 3.15:1), `--uep-kbd-on-accent`. `DriveTestDateField` takes `label`, `placeholder`, `required`.
+  - **Deploy:** one image tag. No migration, no environment change, no new secrets.
+- **Acceptance starts when the drive test is approved (UEP-34).** User note: "UEP-34: approved drive tests start acceptance in the drive-test contractor's basket; contractors send the drive test with the date only (type or pick, Gregorian), no report file needed."
+  - **Acceptance.** Approving a drive test (PM or coordinator) creates every eligible village's ICT and CRA case in the same transaction and records the contractor of the assignment it was submitted under as the site's drive-test contractor. For these sites that contractor's basket comes before the CPM site contractor; every other site keeps site contractor, then CPM drive-test contractor. Eligible still means on air: a site that is not gets its cases once CPM shows it on air.
+  - **Filing follows the basket.** A contractor files ICT and CRA letters only for villages whose basket is theirs. This also fixes a site contractor who saw a case but got "not found" when filing a letter.
+  - **Contractor screen.** My drive tests asks for the date only: it starts empty, accepts `28 Nov 2026`, `2026-11-28` or `28/11/2026`, or a Saturday-first Gregorian calendar; late sites come first; a sent drive test is locked. "Today" is Tehran's.
+  - **No report rule.** Sending and approving need no report. The "no report" 422, the approval check, its `report_checked_outside` field, the "I checked the report outside UEP" box and the "No report" label are gone (PM decision, 1 Dec 2026). The upload endpoints and stored files stay.
+  - **API.** `execution_date` is required on `POST /work-items/{id}/drive-test`. `GET /drive-tests/my/queue` rows add `villages`, `requested_technologies`, `site_type` and `on_air_date`; To do also adds `sla_days`.
+  - **Deploy:** one image tag. Migration `a6d3f1b8c724` (data only, reversible) repairs sites already approved in the app. **Check the counts it prints** (`sites`, `fixed`, `created`, `moved`, `no_contractor`, `no_eligible_village`). Contractor figures on the acceptance dashboard and the monthly plan may change for repaired sites.
+- **Acceptance refined (UEP-32).** User note: "Acceptance refined (UEP-32): ICT filing and CRA filing as separate pages with a status bar and a village list, an always-open filling panel per technology (one rejected tech rejects the village, one category per village), Fill by letter by village code or site ID with an optional Excel attachment; ICT/CRA validation as one village inbox with single or batch Confirm / Return and the letter plus its Excel attachment on the right; team roles move to My basket."
+  - **Pages.** `/filing/ict`, `/filing/cra`, `/filing/{ict|cra}/letter`, `/acceptance/basket`. `/filing`, `/filing?authority=`, `/my-work`, `/acceptance`, `/my-acceptance` redirect (authority and village kept; basket teams land on My basket). The ICT | CRA switch, the By letter / By site switch, the letters column, the checklist and the deadline bar are gone.
+  - **Who sees what.** ICT / CRA filing: PM, coordinators, contractors (Viewer no longer). Basket teams (NWG RND, CPG PSO, CPG PMO, CPG Power, MS) see only My basket, the UEP-22 Filing page moved as is. Validation stays PM and coordinators.
+  - **API (additive).** `GET /acceptance/inbox?view=villages[&contractor_id=]` returns one row per village (`status_bucket`, `province`, `contractor`, `techs`, `last_comment`, `read_only`), `buckets` and `contractors`; a contractor also reads their villages in other baskets, read-only (inbox counts, saves, Home and the rail keep the narrow scope). `POST /acceptance/cases/update` takes optional `items` (a result per technology per village; any rejected tech → Rejected with one required category; every open tech needs a result; one PDF scan, at most one xlsx) and a `comment` choice (comment only). New `GET /acceptance/my-work/validation/villages` and `GET /acceptance/my-work/evidence/{id}/sheet` (first sheet, ≤1,000 rows × 26 columns, 415 for non-xlsx, same access as the download). Letter evidence gains `role: scan | attachment`.
+  - **Deploy:** one image tag. No migration, no environment change, no new secrets.
+- **Drive test pages refined (UEP-31).** User note: "Drive test pages refined (UEP-31): quiet flow strip with late counts, no repeated numbers, contractors as a narrow button column with basket counts, villages as a count with names on click, site type instead of requested tech, Checks as an inbox with status colours and reasons, Tests report column, Remediation team tiles, contractor page locked results; new Admin · Contractors page to show or hide contractors and add them by hand."
+  - **API.** `GET /hc/basket` and `GET /hc/queues/dt-assignment` rows add `villages: [{id, name, code, is_new}]` (`village`, `village_count`, `new_villages` stay). `GET /hc/batches/{id}` site rows add `not_normal: [{technology, comment}]`. `GET /hc/my/assignments` adds `due_at`. New `GET/POST /admin/contractors` and `PATCH /admin/contractors/{id}` (audited as `contractor.created` / `contractor.visibility_changed`).
+  - **Contractor visibility.** Both Assign columns list only contractors with `show_in_drive_test`; hiding one keeps their open sites, history and login. A new drive-test name from the CPM import arrives hidden, except on an empty system; existing names are never changed by the import.
+  - **Access.** New feature `contractors` (View, Edit): PM and Admin edit, Viewer views.
+  - **Deploy:** one image tag. Migration `d2b8f4a6c1e3` adds `contractors.show_in_drive_test` (default true) and `contractors.source` (default `cpm`; `created_at` already existed), hides drive-test contractors with no health check or drive test assigned in 180 days and no open work (their names are written to the migration log), and seeds the feature. **Check the list of contractors that stay shown with the PM before running it on production.** Idempotent and reversible. No environment change and no new secrets.
+- **Explorer site passport refined (UEP-30).** User note: "Explorer site passport refined: one text rule (bold titles, medium values), no visible Province label, plain site type, technology tiles showing only requested technologies, contractor rows with tower and car icons, History shows the number of changes in words, village IDs in Plex Sans." Frontend only: no API, database or environment change. Token `--uep-explorer-tech-bar` removed; `--uep-explorer-contractor-tile` and `--uep-explorer-contractor-icon` added.
+- **Admin › Data import: drive test and acceptance from Excel (UEP-29).** User note: "Admin → Data import: load drive test and acceptance data from Excel, review before saving, undo any upload."
+  - **Template.** Generated by UEP at download: one sheet, one row per live pure هدف village (keys Site ID, Site type, Village code written as text), drive test columns (per site, repeated on every village), ICT and CRA columns (per village), dropdowns from a hidden Lists sheet. "Fill in current UEP values" pre-fills what UEP holds today.
+  - **Upload → preview.** Headers matched by name; Gregorian or Shamsi dates; every §5.3 rule checked per row (a verdict with a letter date but no letter number is filed as `NO-LETTER`, counted as a warning, and never replaces a letter UEP already holds); drive test values grouped per work item (villages that disagree refuse that site's drive test). Each non-empty cell is New, No change or a Conflict with UEP's value and its source. Nothing outside the staging tables is written; a preview expires after 24 hours.
+  - **Confirm.** Blocked until every conflict is Keep UEP or Use file. One transaction, written through the app's own records: an imported HC (one `IMP-{n}` assignment per batch) so "HC before DT" holds with no bypass, a new official assignment and drive test (the previous ones made inactive, never deleted), a new validated acceptance round (source `Import`) projected by the workflow and moved through the acceptance cases (a rejection lands in its category's basket). No notifications. Every record is audited as `data_import.applied`; Explorer's site history shows "Imported · batch #n · by {user}".
+  - **Undo batch** reverses every record still holding the batch's value and lists the rows changed since. History offers the original file, the change log and the error file.
+  - **Access.** New feature `data_import` (View, Edit); PM = Edit on day one, grantable in Admin › Access. API under `/api/v1/data-import`.
+  - **Deploy:** one image tag. Migration `c5e1a7d3b920` creates `import_batches`, `import_rows`, `import_changes`, adds `source` and `import_batch_id` to `assignments`, `drive_tests`, `hc_assignments`, `hc_tasks`, and seeds the feature; idempotent and reversible. Preview expiry runs in the hourly jobs. No environment change and no new secrets.
+- **Explorer redesigned (UEP-28).** User note: "Explorer redesigned. List: Stage column (step + days, red over SLA), village match under its row, filter pills, site type tag, no footer. Record: site passport (map, villages, site type, technology, contractors), a real-time journey timeline with ICT and CRA lanes, one village table without aging, and village history from CPM imports. Total aging now counts from the health check."
+  - **List.** `GET /explorer/sites` items add `stage`, `stage_days` and `stage_late`, and `village_match.more`; `sort=stage` orders by journey step, then the longest in its step. Export adds Stage and Days. Late uses Admin › SLA policies: health check = assign + check + decide; assignment = assign DT; drive test = DT test + review; Sent to ICT = submit cycle; acceptance = max(file ICT, file CRA) + validate + max(ICT, CRA decision).
+  - **Record.** `GET /explorer/sites/{id}` adds `general.site_type`, `journey.lanes` and `village_history`; `journey.aging` drops `longest_step` and `current_step_days`, and `total_days` now runs from the health check done date. New `GET /explorer/sites/{id}/villages/export` (Exports feature, audited as `EXPORTED`). Spreadsheet text is never written as a formula (every export using the shared sheet builder).
+  - **CPM import** now stores a removed village's name with its code; applying a change reads both the old and the new shape. Removals still delete the village (open decision: soft delete).
+  - **Deploy:** one image tag. Migration `a8c4e2f7b913` adds `work_items.lifecycle_stage` and `lifecycle_stage_since` with an index; idempotent. Start-up fills them (about 2 s for 4,201 sites); a commit listener keeps them current and the hourly jobs refresh all. No environment change and no new secrets.
+- **Home: To do, Waiting on others, and a list behind every number (UEP-27).** User note: "Home now shows To do and Waiting on others; click any number to see the list and export it."
+  - **Overview.** One **To do** figure (items where you act next) with a bar split into Late, Due in 1 week, On time and No date, then **Waiting on others** (items ICT, CRA, contractors or teams hold and you chase) and **Done this week** against last week. The four KPI tiles, their sparklines, card totals and "SLA 14 days" are gone. Clicking a part of the bar, a legend item or Waiting on others filters the cards; Esc clears it.
+  - **Every number opens its list** in a right-side panel: To do, Done this week, every queue row, every app badge and Contractor PIP. A list has status chips, search, grouping by province or contractor, an age bar against the SLA per item, **Export to Excel** (the whole filtered list; needs the Exports feature; audited as `home.export`; formula cells escaped) and **Open in {app}**.
+  - **Due soon is now 1 week** (`HOME_DUE_SOON_DAYS` default 7, was 3); the digest and snapshot read the same setting.
+  - **Imported items with no date** are their own status, hatched grey, and never late on Home. The board and digest rules are unchanged. The DT pipeline strip's "late" now matches its Home row (undated sites are no longer counted late there either).
+  - Work cards: each row has a status strip and its unit; rows others hold sit under "Waiting on others". Apps: a three-column tile grid. Footer: "CPM data from {date}".
+  - New endpoints: `GET /me/queues/{key}/items`, `GET /me/queues/{key}/export.xlsx`, `GET /me/home/export.xlsx`, `GET /me/done`, `GET /me/pip/by-contractor`. `GET /me/home` gains fields only.
+  - **Deploy:** one image tag. No migration and no new table; the only setting change is the `HOME_DUE_SOON_DAYS` default.
+
+- **New sign-in page; Admin › Sign-in page (UEP-26).** User note: "New sign-in page. Admins can set the support contact and a planned-update notice in Admin → Sign-in page."
+  - **Sign-in.** One centred card on a deep cobalt band with the big title *USO Enterprise Platform*. Username first (Continue asks the server nothing, so the page never reveals whether a username exists), then the password. A remembered username opens on the password step with "Not you?". Five wrong passwords in 15 minutes still lock the username for 15 minutes; the page now shows a calm "Too many attempts" box with a countdown instead of an error. "Forgot password?" and "Need access?" open a help panel with the contact Admin sets. Privacy, Terms and Help links are gone until their texts exist; `/forgot-password` and `/request-access` open the help panel, `/privacy`, `/terms` and `/help` go to sign-in.
+  - **The maths question is gone.** New setting `LOGIN_CAPTCHA_ENABLED` (default `false`): the captcha is never required and a sent one is ignored. `/auth/captcha` stays; setting it to `true` restores the server behaviour from before.
+  - **Change password** uses the same frame, with a live checklist (12 characters; both match) instead of the helper paragraph. Rules and messages are unchanged.
+  - **Admin › Sign-in page** (`/admin/sign-in-page`, Admin only: new feature `signin_settings`): support contact (team, hours, email, phone) and a planned-update notice with a Tehran-time window, with a live preview. Saves are audited as `signin_settings.changed` with before → after. Public read: `GET /auth/signin-settings` (cached 60 s); Admin: `GET`/`PUT /admin/signin-settings`.
+  - **New UEP logo** (a corner with signal arcs) on the sign-in page, in the header and as the favicon.
+  - **Deploy:** one image tag. Migration `f9d3b7a2c614` creates `signin_settings` with one empty row and grants the new feature to Admin; idempotent, run by `migrate_with_lock` at start-up. No environment change and no new secrets.
+
+- **Access is managed in Admin › Access; System health page (UEP-25).** Nobody's access changed today.
+  - **Admin › Access.** Grant or remove any feature for a whole role or one person (None · View · Edit), with a reason and an optional expiry for a personal exception. Duplicate a role to make a new one (CPO from Viewer), set its landing and data area. "View as this user" previews someone's launcher and Home read-only. History lists every change with before → after. PM and Viewer read the page; only Admin changes it. Changes apply on every pod within 30 seconds; open browsers pick them up within 5 minutes or on reload.
+  - **Admin › System health.** App (version, pods, restarts), CPU and memory against the namespace limits (needs DevOps read access: `deploy/k8s/uep-reader-serviceaccount.yaml`), database size and 90-day growth, the five largest tables, stored files, the last confirmed backup (entered by Admin; red after 7 days), data freshness (CPM, Mojri — red after 30 days — and migrations), and usage. The Overview summary and the footer status read the same verdict.
+  - New tables: `features`, `role_feature_grants`, `user_feature_overrides`, `access_version`, `system_snapshots`, `backup_confirmations`, `error_events`. A daily job (inside the backend, one pod at a time) takes the snapshot and removes expired exceptions.
+- **Fixes from the 3-month lab (UEP-24).**
+  - **What changed for users.** Rejection owners (CPG Power, CPG PSO, CPG PMO, MS, NWG) can now add a comment and **Mark fixed** on cases in their own basket in Filing, with an optional file; a fixed case goes to the contractor's basket. The PM's and coordinators' Home has four new rows: **DT with contractors** and **Fixes open** on the Drive test card, **In team baskets** and **Mojri tracker** (days since the last upload, red when stale) on the Acceptance card. Their late counts are in the digest. A Viewer now lands on Roles Performance. A new regional manager sees a calm note instead of an error until provinces are linked.
+  - Health check can only be assigned to a site that is New or waiting for a re-check; sites in drive test, in a check, awaiting triage or with a fix open are refused with 409, naming each site. The pool flag, the `pool_assignable` count and Home's HC assignment row follow the same rule.
+  - One drive test waiting for review per site (409 on a second). A submission needs an execution date that is not in the future and not before the site's on-air date, and a report file or link (422 otherwise). Files now go with the submission (`POST /work-items/{id}/drive-test/upload`). Old duplicates are marked **Superseded**: kept in history, counted nowhere.
+  - Acceptance letter dates must be between the village's DT date (its import date when undated) and today.
+  - Monthly plans can be sent for this month or next month only.
+  - Assigning a drive test in UEP sets the site's DT status to Ongoing (undo puts the old value back); a CPM import never overwrites an in-app Ongoing or Done. Sites CPM imports as DT Done get the stage DT Done.
+  - Admin: a Contractor account needs its company, a Coordinator a region or province, a Regional Manager its provinces (it is then linked to them in the province mapping). Suspending or deactivating the ICT-submission owner clears the owner ("No owner"; the PM can still act).
+  - HC review pre-selects the category the contractor gave, and many problematic results are sent to remediation in one action (`POST /hc/results/review-bulk`).
+  - `ict`/`cra` and `ICT`/`CRA` are accepted everywhere.
+  - **Deploy:** one image tag. Migration `d2a7f4c9e815` marks duplicate drive tests Superseded, adds the partial unique index `uq_drive_tests_one_submitted`, and moves CPM-done sites from New to DT Done; each step logs how many rows it changed and is safe to re-run.
+
+- **UEP runs on IT's shared Kubernetes cluster (UEP-23).** No visible change.
+  - `deploy/k8s/`: kustomize manifests for namespace `prd-uep` (two Deployments, two ClusterIP Services, ConfigMap, Ingress applied last), shaped for its quota and LimitRange: explicit requests and limits on every container, read-only root filesystems, memory-backed `emptyDir` only, no storage, no Jobs, nothing cluster-wide. The four site values (registry, host name, Ingress class, database host) live only in `deploy/k8s/site.env`; replicas and resources only in `deploy/k8s/sizing.yaml`. The Secret is a template (`secret.example.yaml`, all `CHANGE_ME`), created by hand in Rancher.
+  - Database settings from parts: `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_SSLMODE`, `DB_CONNECT_TIMEOUT_SECONDS`. The URL is built by SQLAlchemy, so a password with `@ : / % #` works (and no longer breaks Alembic through configparser's `%`). `DATABASE_URL` still wins, so Compose is unchanged. Start-up stops, naming the missing settings, if neither is complete. The password and URL never reach a log.
+  - Database pre-flight: `python -m app.scripts.db_preflight` checks settings, name, port, login, version, database name, CREATE permission (rolled back) and contents, one plain sentence each, saying what to ask IT for on a failure. Every backend start runs it first (`[preflight]` lines at the top of the log).
+  - Migrations and seeding run under a PostgreSQL advisory lock (`app.scripts.migrate_with_lock`), so two backend pods starting together take turns. `MIGRATION_LOCK_TIMEOUT_SECONDS` (600).
+  - `GET /api/health/ready`: readiness (database `SELECT 1`, 2 s; 200 or 503). `GET /api/health` stays liveness and never touches the database.
+  - **Security fix (also Compose): the per-IP login limit could be dodged** by sending a forged `X-Forwarded-For` header; the left-most entry was trusted. The client address is now counted from the right, `TRUSTED_PROXY_HOPS` entries in (1 on Compose, 2 on Kubernetes).
+  - nginx passes the Ingress's `X-Forwarded-Proto` through (its own scheme when absent), so session cookies keep `Secure` behind an HTTPS Ingress.
+  - `.github/workflows/images.yml` (**Build images**): builds both images on every push to `main`, tagged with the short commit SHA, renders the ready-to-import `uep-k8s-<sha>.yaml` (and a `-no-ingress` variant), checks it, and uploads both images as a tarball artifact (30 days); pushes to `ghcr.io/<owner>/uep-backend|uep-frontend`, and to IT's registry when `UEP_REGISTRY` is configured.
+  - `scripts/check_k8s_manifests.py` fails CI on a forbidden kind or field, a missing or out-of-range request or limit, a quota overrun counting one surge pod per Deployment, a disk-backed `emptyDir` or a `latest` image. CI also validates the manifests for Kubernetes 1.30, smoke-tests both images read-only with a special-character database password and two backends starting together, and runs the runbook's kubectl steps on a kind cluster with prd-uep's quota and LimitRange.
+  - `python -m app.scripts.empty_database` empties UEP's tables before go-live (look-only without `--confirm <database>`; refuses while a backend is connected). `deploy/k8s/optional/task-pod.example.yaml` runs such commands from Rancher without `kubectl exec`.
+  - `KUBERNETES-RUNBOOK.md`: the whole path for a non-programmer, Rancher screens first.
+  - **Deploy (Compose):** nothing to do; `TRUSTED_PROXY_HOPS` defaults to 1. **Kubernetes:** follow KUBERNETES-RUNBOOK.md.
+
+- **Uploaded files are kept in PostgreSQL; the application is stateless (UEP-20).** No visible change.
+  - Every uploaded file -- ICT/CRA letters and evidence, drive-test evidence, MTN submission letters, My Work scans, CPM workbooks -- is stored in the new `stored_files` table (one row per distinct file, keyed by SHA-256, bytes in BYTEA) instead of the `upload_dir` folder. The same letter attached to a hundred villages is still stored once. Writes happen in the request's own transaction, so a rejected or rolled-back filing leaves no file behind.
+  - The backend mounts no volume and runs with a read-only root filesystem (`/tmp` excepted). The `uep_uploads` volume, the `UPLOAD_DIR` setting and the `/data/uploads` folder in the image are gone. `backup.sh` / `restore.sh` are database-only: the dump now contains the files.
+  - CPM import reads the workbook from memory and keeps it forever (`retain = true`, `cpm_import_batches.source_sha256`); a failed import keeps nothing. New `GET /admin/cpm/imports/{batch_id}/workbook` (Admin only; API, no button).
+  - **Fixed: the upload cleanup job would have deleted drive-test evidence and MTN submission letters.** All files shared one folder, but `reclaim_uploads` counted references from `acceptance_evidence` only. The rewritten job works on the database and counts references from every table in one registry (`evidence_store.FILE_REFERENCES`), kept complete by a test. It removes a file only when it is not retained, not referenced anywhere, and older than 7 days. It is a manual command (RUNBOOK.md); the monthly cron line is gone, and CPM workbooks are never removed.
+  - A database login without CREATE permission now stops the container at start-up with one readable line naming the user and database, instead of a stack trace.
+  - `seed_sightings` reads the CPM workbooks kept in the database.
+  - **Deploy:**
+    1. The login needs CREATE on schema `public` (or to own the database). Migration `c4e8a2f6b310` adds `stored_files` and `cpm_import_batches.source_sha256` (structure only; reversible, but a downgrade discards the stored files).
+    2. Only where an older installation has files in an uploads volume: `python -m app.scripts.migrate_uploads_to_db --upload-dir <folder> --dry-run`, then without `--dry-run`; check the report (it exits non-zero while any row points at a missing file), and only then retire the old folder. BACKUP-RUNBOOK.md has the commands. A new database needs nothing.
+    3. Expect the database to grow by about 10 GB a year from files; size disk and backup storage accordingly.
+  - Must be merged before UEP-23 (Kubernetes).
+
+- **Acceptance › Filing is a focus inbox of acceptance cases; Insights › Acceptance baskets (UEP-22).**
+  - Every village in the acceptance universe (live, pure هدف, DT done, on air; one per site, site type and village code) has one ICT case and one CRA case, each **Waiting** (always the site contractor's basket), **Rejected** (in the basket its rejection category names) or **Approved**. A comment is required on every save, and a case with no comment in 7 days is flagged everywhere. History is written by every save: who, when, letter, file, comment.
+  - Filing (`/filing`, replacing My Work at `/my-work`, which now redirects): an ICT | CRA switch; the inbox (All · Waiting · Rejected · No comment; waiting with the contractors and rejected in the team baskets, oldest in basket first; search or paste codes; tick many villages to record one letter for all); the village with both authorities' status boxes (the other box opens that authority); the Update card (Waiting · add comment / Fixed · back to contractor, Approved, Rejected with a category; letter number, Shamsi date and file for a verdict); the case history with +days between status steps. Keys: J/K move, W/A/R choose, Ctrl Enter save.
+  - Aging no longer starts at CPM's old DT date (the "4,341 d"): a case ages from the village's send to ICT HQ (Submissions), else the drive test's approval in the app, else the first CPM import.
+  - Rejection categories (`acceptance_rejection_categories`, master data): Parked → PM, NWG R&D → NwgPlanning, Contractor → the site contractor, CPG PSO → CpgPso (new role), CPG PMO → CpgRolloutPM, CPG Power → CpgPower, MS → ManagedService. A team role sees only its basket and can comment and mark Fixed; only a PM or coordinator changes a basket (logged with the reason).
+  - A contractor's Approved/Rejected still goes to ICT/CRA validation; the case moves only when a coordinator confirms, and the coordinator confirms or changes the rejection category there. A PM's or coordinator's save lands directly.
+  - Insights › Acceptance baskets (`/insights/acceptance-baskets`; PM, coordinators in their regions, Viewer): baskets against time in basket (under 3 months · 3–6 · 6–12 · over 1 year), No comment and Total; a cell lists its villages and opens Filing filtered to it.
+  - Home: a contractor's Acceptance card is Waiting for ICT, Waiting for CRA and Rejected · Contractor; a team role's is Your basket; the PM's and coordinators' Pending ICT / Pending CRA, and the Filing rail badge, read the cases. Each row says over SLA and no comment. Explorer's acceptance details show each side's basket and days.
+  - SLA policies: `acceptance_basket` (14 days) and `comment_freshness` (7 days), under Acceptance.
+  - API `api/acceptance_cases.py`; services `services/acceptance_cases/`; permission-map areas `acceptance_cases` (Filing, with the team roles) and `acceptance_baskets`.
+  - **Deploy:**
+    1. Back up, then run migration `a3c7e9b1d522` (three tables, the seven categories, the `CpgPso` role; reversible).
+    2. Backfill once: `docker compose exec backend python -m app.scripts.backfill_acceptance_cases` (approved → Approved, rejected → Rejected with **Needs category**, everything else → Waiting). Filing, Baskets and Home also create cases for new villages by themselves.
+    3. Coordinators set a category on every backfilled rejection (Filing › Rejected, "Needs category" rows: change basket).
+    4. An Admin creates or confirms users for the team roles: NWG planning, CPG PSO (new), CPG rollout PM (CPG PMO), CPG power, Managed service.
+  - Letter files go through the existing evidence store, which still writes to the upload volume until UEP-20 moves it to PostgreSQL. A letter file is required for a verdict, as for every acceptance letter.
+
+- **Submissions moved to the Drive test app; Change owner is a list (UEP-21 follow-up).**
+  - Submissions is now in the Drive test rail (section Drive test, after Tests), the step after the test. Home's "Submit to ICT" and "Follow up with ICT" rows move to the Drive test card, and SLA policies lists `submit_cycle` and `mojri_follow_up` under Drive test. The Acceptance rail is Filing and the two validation pages again.
+  - Change owner shows every active coordinator as a radio row with the CRA regions they hold and "Current owner", instead of a dropdown that opened clipped inside the dialog. With no coordinator account it says an Admin adds one in Admin › Users & roles. `GET /submissions/owner/candidates` adds `regions` and `is_owner`.
+  - No migration.
+
+- **Acceptance > Submissions: DT-done villages sent to ICT HQ, batch by batch (UEP-21).**
+  - New page `/submissions` (PM, Coordinator, Viewer; first in the Acceptance rail, the app still opens on Filing): three views as tiles, Ready, Batches, Follow up, and a batch page `/submissions/batches/:n`. Ready lists drive-tested villages not yet sent, by site, with one reason each (New DT site, Missed, Became هدف, Re-send), a "New since" filter and the two-week cycle bar. A draft locks its villages; the batch page downloads `MTN_Irancell_Drive_Test_{n}.xlsx` in the 18-column ICT format, records the MTN letter (scan through the evidence store) and, once sent, the two optional onward letters, which never age or warn. Follow up lists villages sent 30+ days before the latest Mojri file and still not in it: Mark raised (with a note), Send again, Export list for ICT. Coordinators other than the owner see their own regions, read-only.
+  - UEP's own record is the source of truth for "sent". Mojri only confirms: the Mojri import takes a file date, stamps confirmations, records villages in Mojri that UEP never sent as "sent outside UEP", and shows both counts in its preview. Lateness is measured against the Mojri file's date, so a stale file pauses the count (banner). Only `in_tracker` confirms; `needs_look` does not.
+  - Home: "Submit to ICT" and "Follow up with ICT" on the Acceptance card, for the PM and the owner. Explorer: a "Sent to ICT" journey step. SLA policies: `submit_cycle` (14) and `mojri_follow_up` (30).
+  - CPM: non-هدف village keys are remembered (`cpm_village_sightings`); villages carry their own county / district / rural district. An accepted CPM change that adds a brand-new هدف village to a DT-done site sends that site back to drive test (DT status cleared, no contractor chosen, audited); a village that was اقماری is listed as Became هدف instead.
+  - The Mojri template also lists drive-tested villages; the Lifecycle Gaps Mojri card still counts approved villages only (its figures do not change).
+  - API `api/submissions.py` (summary, ready, batches, follow-up, villages, owner, past-batch import); permission-map area `submissions`.
+  - **Deploy:** back up, then run the migration `e7b3c9d1a542` (five new tables, `mojri_import_runs.file_date`, three nullable `villages` columns; reversible). The owner is empty until the PM sets it (Submissions > Change owner). Then, once: `docker compose exec backend python -m app.scripts.seed_sightings --dry-run`, then without `--dry-run`; re-run the CPM import so villages get their county / district / rural district; the PM imports past batches #1-#39 (Batches > Import past batches); finally re-upload the current Mojri file with its date.
+  - Letter scans use the existing evidence store, which still writes to the upload volume until UEP-20 moves it to PostgreSQL.
+
+- **Role access and landing pages: one central permission map, Mojri internal, a Region and a Work landing.**
+  - One permission map (`backend/app/core/access_matrix.json`, mirrored at `frontend/src/lib/accessMatrix.json`; `tests/test_role_access.py` fails if they differ). The launcher, Apps panel, rails, route guards and API read it through `core/access.py` and `lib/access.js`. See README › Roles and permissions.
+  - The Lifecycle gaps "ICT vs CRA vs Mojri tracker" card is PM's, Coordinator's and Viewer's only. `/gaps/overview` no longer sends the two Mojri gaps, their bases or `last_mojri_import` to anyone else; the four Mojri export keys answer 403 and the Mojri column leaves their workbooks. The page closes the gap with two cards. (Roles performance never carried Mojri content.)
+  - Regional manager: Explorer, Roles performance and Lifecycle gaps only, inside their provinces. The Drive test and Acceptance dashboards, Acceptance Filing and the Monthly plan are gone from their navigation and 403 on the API. They land on Home's region variant: their region's On air, DT done, ICT approved and CRA approved (from `GET /kpi/area`), each opening Roles performance › My area, with "Your provinces: N" under the greeting.
+  - NWG planning, Managed service, Huawei cleanup, CPG power, CPG rollout PM: no Insights (403), Explorer and header search over every site, read-only. Home's work variant shows only their own items and, with nothing waiting, one quiet line.
+  - Refused pages show a standard no-access screen instead of redirecting to the start page; a live site outside a person's scope is a 403 on `GET /explorer/sites/{id}` (and its villages), shown as the same screen. An unknown site is still a 404. `/home` still takes Viewer and Admin to their own start page.
+  - "Open in My Work" on a site record is shown only to roles with Acceptance Filing.
+  - No migration, no new service, port or environment variable. Deploy: rebuild and restart the app containers, then sign in once with each role's test account.
+
+- **Monthly plan is three pages: Plans, History and Internal PIP, one family (UEP-18).**
+  - Plans (default; `?tab=approvals` opens it) replaces Approvals and the old Plans list: a KPI bar per stream (contractors submitted, asked, total after your decisions, Internal PIP still to cover), contractors grouped as Revision requests / Needs your decision / Not filed / Decided / Other streams (ICT, CRA), and two stacked bands for the selected contractor. The PM confirms the number as asked, or moves it with − / + (hold to repeat) and writes a comment; `Confirm all as asked` approves every waiting stream at once. A returned plan no longer counts as submitted. Revision requests and ICT/CRA plans open the existing decision drawer. Viewers read plain numbers.
+  - History: each contractor's PIP, actual delivery and assignment across one Shamsi year (dropdown), both streams stacked, as a Trend (PIP line, actual line, running-month capsule, Gap and % rows, red under 85%) or a Table (Assigned for DT only, pinned Total). The list is worst first.
+  - Internal PIP: planning and running month, both streams, last month beside each number, one Save and one Discard for the page.
+  - Backend, additive only: `contractor_monthly_plans.asked_count` and `decision_comment` (nullable); `POST /pip/{id}/approve-adjusted {committed_count, comment}` (PM only; 422 for the same number, a negative number, an empty comment or a row that is not `Submitted`); `asked_count` / `decision_comment` on `MonthlyPlanOut`, the `/pip/queue` rows and `/pip/my` (`planning`). `/approve`, `/return`, the day-15 revision cutoff and `in_force_plan` are unchanged; an adjusted plan is in force through the existing rule. The audit entry carries both numbers and the comment. The contractor's form shows one line when the PM changed the number.
+  - Migration `b8d4f2a6c913`: two nullable columns, no backfill. Back up first, then follow RUNBOOK.md; rollback leaves the columns in place and the previous release ignores them.
+  - Not built (defaults taken): the Remind button for contractors who have not filed (no notification mechanism exists); a due line on Not filed (SLA policies has no plan-filing step); returning a first submission from the UI. The Internal PIP is one number per stream and month on the server, so each band has one card, not one per coordinator.
+
+- **Admin › Province assignments replaces the Province Assignments tab: one coordinator per CRA region, given with one click (UEP-17).**
+  - Page `/admin/provinces` (PM and Admin edit, Viewer reads, others 403): the 9 CRA regions, each with its province count and every province as a tag, against one column per active coordinator (colour by account creation order, never green). One click moves a region's owner badge; edited rows are tinted with `A → B` and a dashed previous-owner circle, counts and load bars update at once. Discard, `Update N`, a toast with Revert, a History drawer, ←/→ and ↑/↓ keys. Loading, load-error, 409, no-coordinator and Viewer states. `?tab=provinces` redirects here; PM reaches it from Data.
+  - The old per-province coordinator and regional-manager selects are gone. Regional managers are no longer edited in the UI.
+  - Backend: `services/province_assignment.py` writes a region's coordinator to `provinces.coordinator_user_id`, the open `province_mapping` rows' `pso_coordinator` and the coordinators' province grants in one transaction, so Home, Acceptance Validation, Lifecycle Gaps and Roles Performance follow immediately. The change overwrites in place (no effective dates), so past months move to the new coordinator. API `GET/PUT /admin/province-assignments` (409 stale, 422 invalid), `/history`, `/revert/{change_id}`; audit-logged as `Admin` / `CraRegionCoordinator`.
+  - `PUT /admin/provinces/{id}/assignment`, `PUT /kpi/mapping/{id}` and `POST /kpi/mapping/{id}/reassign` refuse a coordinator other than the region's (422); regional managers are unchanged. Every active coordinator account is a column and can be given any region at once: an account with no `kpi_person_name` yet is recorded under its full name on its first region (audit-logged; 422 if another coordinator account already holds that name).
+  - Migration `a3c9e6f1d274`: `province_assignment_history`; a consistency check that makes both stores agree per region (majority across both, ties to `province_mapping`), grants the owner the region's provinces and prints every fix; one System history entry. Back up first and read the output.
+
+- **Acceptance is three pages: Filing, ICT validation and CRA validation (UEP-16).**
+  - Rail: Filing (`/my-work`) · ICT validation · CRA validation, each with its colour tile; no Dashboard (Insights keeps it) and no Letters. `/my-work?tab=filled` → `/validation/ict`, `/my-work?tab=all` → `/my-work`. The launcher opens Acceptance on Filing.
+  - Validation pages (PM, Coordinator): By letter (default) or By site (remembered per user), Late / Has rejection / Contractor filters (PM: Province, CRA region), a table per authority with Requested and Filed result (`2G not filed` in amber), bulk Confirm / Return with Undo, per-village return reasons, J/K/X/C/R shortcuts, and an evidence viewer for PDF, images and email (`.eml`/`.msg`, plain text only). By site shows the site's other authority in its own panel; each panel sends its own request. Letter dates in Shamsi with the Gregorian date on hover, here and on Filing.
+  - Fixes: the PM now has the `ict/cra_to_validate` queues (Home row, rail badge and header agree); the Filing rail badge reads the new rail-only `acceptance_filing` queue, the same number as the Filing header (each village once).
+  - Filing: `PageHeader`, `--uep-hover`, the standard selection; `filled` and `all` are no longer offered as buckets (still accepted as `tab=`).
+  - Backend: `GET /acceptance/my-work/validation`, `/validation/{group}/{key}`; `POST /letters/review` takes `items` (version, own reason), `shared_reason`, `evidence_checked_outside`, and answers 409 with who decided a stale item; letters carry up to 10 files (`scan_ids`); evidence view / download / zip / parsed email, each audited. SLA from SLA policies step `validate`.
+  - Migration `d6f2b8e4a915`: `acceptance_submissions.version`. nginx: only `/api/v1/acceptance/my-work/evidence/{id}` may be framed by the site.
+  - Not yet: pdf.js and `extract-msg` are not added (the build machine had no network). PDFs use the browser's own viewer in a frame; `.msg` is accepted and downloadable, and is parsed once `extract-msg` is installed.
+
+- **Admin › SLA policies replaces the Action SLA tab: every step's SLA in days on one page, applied across UEP on Update (UEP-15).**
+  - Page `/admin/sla` (PM and Admin edit, Viewer reads, others 403): five cards in lifecycle order, a −/+ stepper per step (typeable, arrow keys, Enter updates), changed rows tinted with the old value struck through, `Use 1–365 days`, Discard, `Update N`, a toast with Revert, and a History drawer. `?tab=action-sla` redirects here. Problem categories' SLA column is read-only, "Set in SLA policies".
+  - Admin rail grouped People / Workflow / Data with 24px `--uep-app-admin` tiles; SLA policies uses `timer`.
+  - Backend: `sla_policy` + `sla_policy_history`, `services/sla_policy.py`; every SLA read (queues, pipeline, contractor load, Home, digest, remediation due dates) goes through it. API `GET/PUT /admin/sla-policies` (409 stale, 422 out of range), `/history`, `/revert/{change_id}`; all writes audit-logged. `/admin/action-sla` is a deprecated alias. Open fixes move with their category's SLA; closed fixes store `sla_days_applied` and `on_time`.
+  - Migration `c5e1a9d7f342`: seeds `sla_policy` from `action_queue_sla` and category `sla_days`, then the defaults; one System history entry. Old columns stay read-only for one release. Back up first.
+
+- **Drive test work pages rebuilt around one flow: Health check 1 Assign → 2 Checks, Drive test 3 Assign → 4 Tests, Exceptions (Remediation), History (UEP-14).**
+  - Rail: grouped Health check / Drive test / Exceptions / History, each item with a 24px colour tile and a white Carbon icon; Drive test app icon `connection-signal`; "HC check" is now "Health check". Old `?tab=` links redirect (`pool`, `basket` → Assign; `running` → Checks; `review`, `results` → Checks › To decide; `assignment` → DT Assign; `in-progress`, `review`, `sent-back` → Tests).
+  - Pipeline: two bands plus an Exceptions box; tiles show an owner line, the count, "N to decide" and overdue only when > 0.
+  - Assign: contractor cards are a radio group; only `Assign N sites · M villages` assigns. A re-check pre-selects its previous contractor; otherwise coverage then remaining capacity. No `DT ongoing` tag.
+  - Checks: one row per batch (SLA pill, result bar, to decide), batch detail with the decision bar. Tests: site-based, To review / With contractors / Reviewed, sortable Aging, expandable rows.
+  - Backend: contractor load lists `drive_test` contractors only; the CPM import never makes a contractor from a status word; HC results are locked after submit (409); `GET /hc/batches`, `GET /hc/batches/{id}`, `GET /drive-test/tests` (the work list; `/drive-test/sites` stays the dashboard's), PM-only reassign with a reason; send back opens round N+1 with the same contractor and a new clock; villages stored per HC task and DT assignment; `villages.first_seen_at` puts a site back in DT Assign for villages CPM added later. No hard-coded remediation SLA.
+  - Migration `b8d2f6a4c019`: `hc_task_villages`, `assignment_villages` (backfilled), `villages.first_seen_at`, `assignments.round_no`; deactivates status-word contractors with no assignments and logs the rest. Back up first.
+  - Styles: `--uep-hover` / `--uep-hover-strong`; toolbar above the sticky header; entrance animations fill `backwards`; one box per dropdown.
+
+- **UX audit fixes: error screens, one count per queue, DT review safety, one design system (Plex, Carbon, one blue), one page header, rail-is-the-menu, a date rule, less red, one dropdown, full-height pages, Explorer as its own app, copy and polish, contractor pages on a phone (UEP-13).**
+  - Trust: card / page / app error screens with an Error ID posted to the new `POST /api/v1/client-errors` (logged, 30/min per user). Page headers lead with the `/me/home` count; plan approvals now count only what the Approvals page lists. DT review sorts longest waiting first, shows `N files` / a grey "No report", and Approve without a report needs "I checked the report outside UEP" — the API answers 422 otherwise and audits the flag. Meta lines never end on " · "; "0 rejected · 0 waiting"; the PIP "Today" label sits above the bar; the Mojri card has one compact empty state.
+  - Foundation: the Cobalt `:root` block, Inter and Lucide are gone; every value is a `--uep-*` token (missing ones moved into `uep-tokens.css`), radii 4/8/12/999, type on the `--uep-fs-*` steps; ESLint and stylelint guard it; `design-system-cobalt.md` deleted. Coverage map in six blues (`--uep-map-1…6`), ICT/CRA chips on Explorer, freshness dot never green.
+  - Consistency: `PageHeader` (64/104px) on every page; Acceptance rail Filing / Validation / Letters; Monthly plan, Admin and Data without duplicate tabs; `DateText` / `MonthText` and `lib/dateRule.js` (Gregorian day dates, Shamsi months in Persian digits, the other calendar on hover); waiting bars red only past the SLA; Area ranking red on three rows only; `Select` replaces every native `<select>`; Lifecycle gaps and Home fill the viewport.
+  - Structure, copy, polish, phone: Explorer app with the record breadcrumb in the header; Insights "Drive test dashboard"; Lifecycle gaps map tab → Roles performance › Map; sentence-case titles and the copy table; flat sparklines, quieter Explorer rows, one tile style, footer status icon; a bottom bar and card rows below 768px.
+  - Tests: unit tests for ErrorBoundary, joinMeta, PageHeader, Select, DateText use, map bands, flat sparklines, the review gate and the registry; e2e `designSystem.spec.js` (fonts, colours, icons, screenshots), `phone.spec.js`, and Home / Lifecycle gaps in `noPageScroll.spec.js`; backend `test_client_errors.py` and the DT approve gate.
+
+- **Header search refreshed: filled field that widens on focus, animated results with a sliding selection and a loading line. Home: the greeting spans the page and the Apps panel lines up with the KPI strip and the work cards (UEP-12).**
+  - Search: rests at 480px, filled and borderless; widens to 640px on focus with a cobalt border and ring, and the `Ctrl K` hint cross-fades to `Esc`. The results panel enters and leaves (it stays mounted, inert while hidden); rows carry a tinted group icon, the matched text in bold cobalt and Persian parts in `<bdi>`; one highlight slides to the active row; rows rise in only when the panel opens or a new group lands; loading is a 2px line with a hidden "Searching…" for screen readers; a footer lists the keys. **Esc** now clears the text first, then leaves the field. Results, routes, debounce and role scoping are unchanged.
+  - Home: the greeting is a full-width page header; under it the Apps panel (now 340px) spans the KPI and work rows, so its top is the KPI strip's and its bottom the work cards'. The panel never scrolls: when a role's apps reach lower than its work cards, the cards stretch down to the same bottom line. Its contents stay at the top. Below 1100px it drops under the cards.
+  - New tokens: `--uep-header-search-*`, `--uep-search-*` (fill, radius, tiles, rows, footer, motion), `--uep-dur-search-*`, `--uep-ease-exit`, `--uep-shadow-search`, `--uep-surface-sunken`, `--uep-home-apps-width`. Removed: `--uep-search-max`, `--uep-home-apps-basis`, `--uep-home-main-basis`. New Carbon icons: `enterprise`, `return`.
+  - Tests: `e2e/headerSearch.spec.js` (width, Esc, highlight, reduced motion, axe with the panel open); `e2e/home.spec.js` checks both edges per role at 1440×900 and 1366×768. The mock API answers `GET /search`, and `captureHome.spec.js` now serves each role's summary on `/me/home` (it was routing `/home/summary`, so every screenshot showed the PM).
+
+- **Explorer list redesigned: one card with search, filters and sortable column headers, rows that open the site record, inline villages, continuous scroll, keyboard navigation. Stage chips and numbered pages removed. Site journey now starts with On air (UEP-11a).**
+  - List: search (site ID, village ID, village name, province; Persian letter forms folded), a Filter popover (Province, Site type, Requested tech, DT contractor) with removable chips, sortable SITE · PROVINCE · TYPE · TECHNOLOGY · VILLAGES · DT CONTRACTOR headers, all kept in the URL (`?q=&province=&type=&tech=&dt_contractor=&sort=&dir=`). The whole row opens the record; the villages pill opens the site's hadaf villages under the row. Fifty rows a page, loaded as the end comes into view; coming back from a record restores the rows and the scroll offset. Selecting rows shows a bulk bar (Export, Copy IDs). ↑ ↓ move between rows, Enter opens, Esc clears the search.
+  - Removed from the list: the stage chips, the Stage, On air and assignment-contractor columns, the stage date columns, numbered pages and bulk assignment (assign from the Drive test page). The Contractor column is now the DT contractor (`dt_sc_contractor`). History stays beside Export. The header search's province and contractor results link with the new `province` / `dt_contractor` filters; old `?province_id=` / `?contractor_id=` links are read as those.
+  - The list's village count is the record page's hadaf count (live villages whose classification is هدف), and a test holds the two equal. The old list counted every named village, removed ones included.
+  - API: `GET /explorer/sites` (search, filters, sort, keyset `cursor`, `limit` ≤ 100; a fixed number of queries per request), `GET /explorer/sites/{id}/villages`, `GET /explorer/sites/filters` and `GET /explorer/sites/export` (same parameters, plus `ids` for a selection), in `api/explorer.py` → `services/explorer_list.py`. `GET /work-items` is unchanged. `work_item_export.build_sheet` is the shared spreadsheet builder.
+  - Journey: On air is the first step (the order was already right in code; this confirms it). **Total aging** now counts from the on-air date only ("since on air"); a site without one has no total rather than one from a later step. 569 of 4,201 live sites have a DT date earlier than their on-air date; their pill reads "—", never a negative number.
+  - Layout (Part A): in every full-height work page, fixed rows (title, tool bar, header row, footer) are `flex: none` and only the scroll region may shrink (`styles/work.css`), so a row can no longer collapse to its scrollbar's height as the stage-chip row did.
+  - Motion: rows rise in 6px (360ms, 24ms stagger, first 20 rows) on a new result; the record page's cards do the same, Journey 60ms after General information. Popovers, chips, the village strip and the bulk bar fade and slide 4px. Nothing animates under reduced motion.
+  - New tokens: `--uep-explorer-*` list sizes and motion, `--uep-row-hover-accent`, `--uep-row-selected`, `--uep-search-mark`. New Carbon icons: `filter`, `copy`, `arrow--up`, `arrow--down`. Field icons and hues are shared with the record page (`FIELD_ICONS` in `explorerModel.js`).
+
+- **Drive test rail: Dashboard removed (still under Insights › Dashboards). All sites is now Explorer: a site record page with general information, the journey with aging between steps, and ICT/CRA acceptance per village; header search opens it directly (UEP-11).**
+  - Part A: the Drive test app opens on its first queue for the role (staff: HC check; contractor: HC check; category owners: Fix queue). `/reports/drive-test` and every link to it still work; the Acceptance app keeps its own Dashboard.
+  - Routes: `/explorer` (the list), `/explorer/sites/:workItemId` and `?village=V10232` to highlight a village. `/work-items` redirects to `/explorer` keeping its query; `/work-items/:id` to `/explorer/sites/:id`. Header search opens a site's record, a village result opens its site with the village highlighted, and "Search all sites for …" opens `/explorer?q=…`. The DT dashboard's site list and My Work's village record link to the record page.
+  - List: titled Explorer, search also matches village ID (and village name, as before), a Villages column, and a row opens the record when the stage is not one sites are selected on.
+  - Record page: General information (seven rows with colour icon tiles), the step path in process order (On air → Health check → Assigned → DT done → Acceptance) with an aging pill between steps, four compact aging tiles, and Acceptance by village (two panels up to six villages, one table with a scrolling body above). Every date on Explorer is Gregorian, "6 Oct 2026" (`lib/dates.formatGregorian`).
+  - The old detail page's forms (assign, submit DT, return to coordinator, DT review) are kept, unchanged, in a **Take action** drawer shown only when the user has one of them. Assignment is now offered only on sites awaiting it (Ready for assignment, Returned by contractor), as on the list; the server refused it everywhere else.
+  - API: new read-only `GET /explorer/sites/{work_item_id}` (`api/explorer.py`, `services/explorer.py`, `services/explorer_journey.py`), a fixed number of queries per request. `GET /work-items?q=` also matches village codes and ignores removed villages. `GET /work-items/{id}` is unchanged.
+  - Database: `work_items.site_contractor_id` (nullable FK to `contractors`, indexed), filled by the CPM import from column 31 on every import with the DT contractor's name matching. Raw rows of earlier imports are not kept, so it fills on the next import.
+  - My Work reads `?q=` from its address (Explorer's "Open in My Work" and "File letter").
+  - Removed: `pages/WorkItemDetail.jsx`, `pages/WorkItems.jsx` (now `pages/explorer/ExplorerList.jsx`), the unused `queueLink` and the `.detail-grid` / `.detail-rail` / `.rail-row` CSS. New tokens: `--uep-field-*` and the `--uep-explorer-*` sizes and motion values. New Carbon icons: `car`, `portfolio`, `connection-signal`, `building`, `task--complete`, `hourglass`, `meter`, `pending`.
+
+- **Acceptance dashboard: moved into the Acceptance app, DT dashboard look, one Shamsi year per chart with planned months, PIP card replaces the rings (UEP-07).**
+  - Fixes the blank screen on `/reports/acceptance`: the view model had moved to the new shapes while the page still read the old ones, so the first render threw.
+  - API: `GET /acceptance/progress` gains `year` (that year's twelve months; future months carry plans, `approved: null` and `is_future: true`) and `years` for the dropdown. Without `year` the response is unchanged.
+  - Page: tabs Fully accepted · ICT · CRA; province and contractor scope buttons (the Drive test `ScopeMenu`); the dense four-tile KPI strip with Remaining split into rejected and waiting, each a drill-through; the year chart with a year plan track, readout, keyboard model and Table view; the PIP card with per-plan pace lines and the totals to date.
+  - Removed: the rings (`PlanRing`), the Monthly/Cumulative switch and `chartGeometry`, the month `<select>`, the `.acc-stream-*` colours and the old `.accd-*` CSS. `Section` and `MonthLabel` move to `components/`; the DT `KpiSkeleton` is shared.
+
+- **Roles Performance · Map: fits the window without scrolling; the detail panel shows sites and villages for delivery, ICT and CRA; the owner list and its switch are removed; CRA borders are white (UEP-10).**
+  - API: `GET /gaps/map` rows' `detail` is now `{delivery: {assigned, on_air, dt}, ict: {approved, pending}, cra: {approved, pending}}`, every leaf `{sites, villages}`; `ict`/`cra` gain `sites: {approved, reached}` for the tooltip. `detail.owners` and the `base`/`remained` counters are removed. New `_site_grid` (one site = one work item, approved when every village is).
+  - Removed: the List by switch, `DETAIL_LENSES`, `detailRows`, `REMAINED_NOTES`, the Pending / Remained tiles, the caption under the map and their CSS. New token `--uep-ease-standard`.
+
+- **Roles Performance: Month shows who each month's results belong to (contractors, regional managers, coordinators side by side); Area ranks provinces, CRA regions and owners against national; Performance and Compare tabs removed (UEP-09).**
+  - Tabs: PM and Viewer get Month · Area · Map; everyone else My area · Map. Old `/reports/kpi/performance` and `/compare` links land on the role's first tab with `?lens=&key=` kept. Map is unchanged.
+  - Month and Area share one layout: a measure list on the left (selection in `?measure=`) and a breakdown on the right. Month's title is a Shamsi month picker, it opens on the last closed month, and it shows no comparison with the previous month. Clicking an owner opens their Area.
+  - Area lists the pipeline (Total villages, On air, DT done, Fully approved, ICT, CRA) with rates and, when scoped, the gap to national. It ranks every breakdown member by gap to national on a deviation bar, with the national row pinned and rows under 10 DT-done villages "Not compared".
+  - API: `GET /kpi/month` gains `by=owners` (`owners_by` per row: three lists summing to the row total), `current_month` and `first_year`, and defaults to the last closed month (`default_month`). `GET /kpi/area` accepts `breakdown=coordinator|rm` (PM and Viewer only) and returns `totals`, `national` and per-row `measures`; `cards`, `open_work` and the per-row `dt_done`, `on_air_only`, `not_on_air`, `remaining`, `ict`, `cra` and `attributed` are gone, and the Area workbook follows the new shape. The default breakdown is now Provinces for every role.
+  - Removed: `/kpi/performance`, `/kpi/compare` and their `.xlsx`, `PerformancePayload`, `ComparePayload`, `services/performance/person.py`, `compare.py` and `activity.py` (the per-person trend and the UEP activity and response-time measures go with them), `PerformanceTab`, `CompareTab`, block rows, delta chips, the headline cards, the old breakdown table and Open work, with their CSS, tests and docs.
+  - The page now uses the UEP tokens, IBM Plex Sans and Carbon icons, and the shared `PageBar` (which gains an optional `subtitle`) and `Tabs`. New tokens: `--uep-rank-second`, `--uep-danger-stripe`, `--uep-danger-edge`, `--uep-weight-bold` (with the Plex 700 face) and a few Roles Performance sizes and motion values. Its old page-local dark mode is gone, like on the other UEP pages.
+
+- **Monthly plan: Approvals first (all waiting plans on one page), Plans, new History table, refined Internal PIP (UEP-08).**
+  - The staff page has four tabs: **Approvals** (default, `?tab=approvals`), **Plans** (`?tab=plans`), **History** (`?tab=history`) and **Internal PIP** (`?tab=internal`). Unknown keys, including the old `?tab=pip`, open Approvals. The rail pages match the tabs; Home's *Approve plans* links to Approvals.
+  - Approvals shows one card per contractor with a plan waiting, plus one per pending revision request. **Approve** decides every waiting plan on the card (one `POST /pip/{id}/approve` each, in parallel; a partial failure names the stream and keeps the card). **Return** asks for a required comment in a dialog. There is no Undo, because the API cannot reverse an approval.
+  - Plans lists who shared for the planning month (a segmented bar and a *Not shared yet* strip). Each stream column shows the plan's status and the running month's delivered against plan. It has one column per stream in `STREAM_LIST`.
+  - History is a new table of plan against delivered, month by month, for any year. It can be filtered by contractor and stream. The running month is shown but excluded from the totals. *Below 80%* is the only coloured result.
+  - Internal PIP sets each stream's target for the running or planning month with a stepper (Enter saves), against a coverage bar per contractor.
+  - API (additive): `GET /pip/overview?period=year` gains a per-stream `months[]` (12 entries: `plan`, `delivered`, `internal`, `is_running`, `is_future`, per-contractor figures). The `month` and `since_start` views return `months: null` and are otherwise unchanged.
+  - Removed: the PIP vs Achieved tab (`PipTab`), the old Plans board, `PlanQueue`, `Scorecard`, `AcceptanceTarget`/`AcceptanceTargetCard`, `SetTargetForm` and their CSS and tests. `Tabs` gains `panelId` (ids and `aria-controls`) and a `countLabel`.
+
+- **Drive test app: Health check and Drive test share one pipeline strip with volume bars; full-width site lists with Village and Province; contractor workload cards with a suggested contractor; persistent confirmations with Undo and a History view; DT review side panel; All sites restyled. WCAG 2.2 AA (UEP-06).**
+  - Both pages show the same strip: steps 1–6, DT done, and the Remediation, Re-routes and Sent back loops. The step is the URL's `?tab=`, so Back and Forward work. Legacy `basket`, `results`, `dt-assign` and `dt-review` links still work. The old tab rows, the HC Pool state filter, `AssignDock` and its CSS are removed. `ProcessStepper` stays for Monthly plan only, and `LifecycleStrip` for the contractor pages.
+  - Step 4 is the drive-test assignment queue. The pool's "Health check passed" state is no longer a tile: its rows are in steps 3, 5 and 6.
+  - Assigning is: select sites, then click a contractor card. The suggested contractor is the one whose last 90 days cover the most of the selected provinces. Undo is available for two minutes, from the panel or from History.
+  - Waiting is measured against each queue's configured SLA. Ready is cobalt, not green. Late is always written.
+  - Reassign on late rows is not shown, because there is no reassign endpoint (see ARCHITECTURE §5g).
+  - API (additive): `GET /drive-test/pipeline/summary`, `GET /hc/contractors/load`, `GET /drive-test/contractors/load`, `GET /work-items/counts`, `POST /hc/results/confirm` and three undo endpoints. `POST /work-items/assign` returns `batch_id`. List rows gain `village`, `village_count`, `pending`, `completed_at` / `days_waiting` and `launch_date_shamsi`, and `GET /work-items` gains `q`. `GET /hc/queues/counts` is deprecated. New audit action: `UNDONE`.
+
+- **Drive Test dashboard: equal KPI tiles, chart always cumulative over all months, readout in place of the hover card, simpler PIP card (UEP-04a).**
+  - The four KPI tiles are equal in width and lower (the dense dashboard variant). On air's line reads "+N this month". Home's KPI strip is unchanged.
+  - "On air vs DT done" always shows every month cumulatively. The period switch, its subtitle and the net-change row under the chart are removed.
+  - A readout beside the chart key shows the latest month, or the hovered or focused one, in place of the floating hover card.
+  - PIP this month drops the pace and approval note (and the Monthly plan link). The bar and its "Today" tick stay. The month is bold in the PIP this month and What moved headers.
+
+- **Removed the Action Center; Home shows each user's pending work. Fix queue moved to the Drive test app and restyled (UEP-05).**
+  - `/action-center` (with or without `?view=`) and `/notifications` redirect to `/home`. The header bell links to Home; the account menu's Action Center item is gone; Home's KPI tiles are static figures.
+  - The *My work* app is removed. Fix queue (`/my-fix-queue`) is in the Drive test app, and a category owner's Drive test rail shows only Fix queue.
+  - API: `GET /action-center`, `/action-center/summary`, `/action-center/board` and `/action-center/owners` are removed (404). `/admin/action-sla` and `/me/notifications` are unchanged and now live in `api/work_queues.py` (tag `work-queues`).
+  - The queue services still feed Home, the rail counts, the daily digest (which now links to Home) and the Admin SLA settings.
+  - `ACTION_CENTER_ROLES` / `hasActionCenter` are renamed `WORK_ROLES` / `hasWorkQueues`.
+
+- **Drive Test dashboard refresh (UEP-04):** the dashboard now matches Home, with the same figures, drill-throughs and API calls.
+  - Dashboard is the first page of the Drive test app.
+  - Cards have white headers with a 28px app tile.
+  - The KPI strip is shared with Home: three tiles with 12-month sparklines, the "% of on air" in the change line, and Pending by status as the fourth tile.
+  - "Where this is going" is renamed **"On air vs DT done"**. It gains keyboard reading (← → Home End), a tooltip that defaults to the latest month, and a "View as table" toggle.
+  - PIP this month reads Plan · Assigned · Achieved · Remaining. The pace tick is labelled "Today", and "N behind pace" replaces the green Ahead/Behind pill.
+  - What moved is four rows. Breakdown bars have column captions.
+  - The tables have sticky headers, and the province table says when no province matches the search.
+  - New empty-province state, and KPI skeletons at their final size.
+  - Nothing on the page is green, and no chart uses teal.
+
+## UEP Home: Microsoft 365 redesign
+
+Home restyled to Fluent 2 (light only), and its numbers made to reconcile.
+Design and rules: `docs/design/uep-home.md` §0.
+
+* **Totals are the cards.** Every headline figure and app badge is summed
+  from the tickets Home returns; badges carry their parts for a tooltip
+  ("HC assignment 224 + HC review 6").
+* **Acceptance is two rows for everyone:** Pending ICT and Pending CRA
+  villages (the acceptance universe, one per site, site type and village
+  code), scoped by role and labelled "All project", "Your regions" or "Your
+  sites". The detailed acceptance queues stay on the Action Center.
+* **Regional Managers get Home** from the sidebar (they still land on Roles
+  Performance), without "Done today".
+* **14-day trends** under each KPI, from the daily snapshot; missing days are
+  gaps. Change badges compare with last week (Done: with yesterday).
+* **No Up next**, and no status dots or bars: status is a red "late" or
+  orange "due soon" tag, and every card has the same neutral button.
+* **Look:** neutral page, white cards, gradient area tiles, two-tone icons,
+  sentence-case app labels, the Shamsi date in Persian digits. The Action
+  Center left the Apps list; the KPI figures open it, and Overdue opens
+  `/action-center?view=overdue`.
+* **Migration** `d4b6f8a1c357`: `action_daily_snapshot.due_soon` (nullable,
+  additive). The snapshot job now also covers Regional Managers and Home's
+  own queues; the email digest is unchanged.
+* `GET /home/summary` adds `shamsi_date`, `trends`,
+  `totals.due_soon_week_delta`, per-ticket `unit` and `owners_total`, and
+  per-group `scope_label`; `app_badges` becomes `{count, parts}`; `up_next`
+  is removed.
+
+## UEP Home
+
+A new landing page for PM, Coordinator, Contractor and problem owners
+(`/home`), replacing the Action Center as where `/` lands for them. Design
+and rules: `docs/design/uep-home.md`.
+
+* **One glance.** How much is waiting on you, how much is overdue or due
+  within 3 days, what you finished today against yesterday, and the change
+  since last week (from the daily snapshot; no chip when there is none).
+* **Three cards.** Drive test (health check and drive test queues),
+  Acceptance (ICT and CRA) and Plans. Each queue is a row with its count, a
+  late or due-soon tag in words, one dot per item (a bar above 30 items),
+  who holds the items, and how old the oldest is.
+* **One thing next.** The queue with the most late items (then the oldest,
+  then the most items) is marked Up next, and its card holds the page's only
+  primary button, "Start with …". The server decides, so every reader of
+  "next" agrees.
+* **The month's plan.** The running Shamsi month's drive-test plan as one
+  dot per planned site, filled as delivered.
+* **Apps.** Every screen this role can open, grouped as Rollout, Insights
+  and Programme office, with a count where something is waiting. The list
+  and its visibility are the sidebar's own (`lib/nav.js`).
+* **The Action Center stays** at `/action-center`, one link away. Regional
+  Manager, Viewer and Admin land where they did.
+* `GET /home/summary` serves the page in one request; `GET
+  /action-center/board` is unchanged. No migration.
+
+## Sign-in refinements
+
+The sign-in screen, brought closer to Microsoft, Okta and Google.
+
+* **Quieter look.** The brand panel is solid cobalt with the product's name
+  only (no rings, no tagline). The form opens with the mark and "Sign in to
+  UEP", with no helper sentence. Links stand on their own without underlines
+  (underlined on hover and focus). The footer keeps only Privacy and
+  Accessibility.
+* **One route to help.** "Can't sign in?" beside the Password label opens the
+  administrator request; it replaces "Forgot your password?", the footer
+  mail address and the captcha's separate unlock link. It is also the
+  security check's non-puzzle alternative (WCAG 3.3.8).
+* **Errors as one line.** A refusal shows one red line under the password
+  and focus moves to the field to fix (the first empty field, or the
+  cleared password) instead of a boxed summary. The line is a live region,
+  so screen readers still hear it.
+* **Compact security check.** One row: "4 + 7 =", the answer, and a refresh
+  icon. Still only after 2 failures or when the server asks.
+* **Back to where you were.** Anyone sent to sign-in from a page (a
+  signed-out link, or a session that expired mid-task) returns to that page
+  afterwards. The page travels as `?next=` and is followed only when it is a
+  path on this site (`lib/returnTo.js`).
+* **Remember my username.** An opt-in checkbox, off by default because
+  contractors share laptops. A remembered name is pre-filled and the cursor
+  starts on the password. Only the username is stored; sign-out leaves it.
+* **Left-to-right fields.** Username, password, security check and the help
+  form's identifier are `dir="ltr"`, so a Farsi keyboard cannot flip them.
+* The skip link is shown only on the sign-in view, where its target exists
+  (it failed axe on the help views). `--signin-ring` is gone.
+
+## Action Center → Task Board
+
+The ticket board is replaced by an open task board (approved design "Action
+Center Final").
+
+* **One sentence, not figures.** The PageBar says "N items waiting on you, M
+  overdue", with when it was last updated and a Refresh button. Tabs: All
+  tasks and Overdue ("M late"), which keeps only queues with something late.
+* **A step rail** pinned under the PageBar draws the lifecycle once: Health
+  Check → Drive Test → ICT acceptance → CRA acceptance → Accepted, with
+  Plans & Data alongside. Every role sees all five steps.
+* **Minimal cards:** the count, "N overdue" in words when something is late,
+  the action verb first, and the oldest item's age. Sorted most overdue,
+  then oldest. The whole card is one link.
+* **Verb-first queue names** in the registry ("Assign sites", "Review HC
+  results", "File villages", …); the digest and the SLA screen use them too.
+* **Keyboard:** arrow keys between cards, O for Overdue, and a "Skip to
+  tasks" link.
+* **Layout:** the board may scroll in the page body; no column scrolls by
+  itself. Loading keeps the final layout; the error and all-caught-up states
+  are Cobalt banners.
+* Cobalt gains amendments D–G (open columns, one summary sentence, card
+  hover, step rail). The ticket-only tokens (`--fs-board-total`,
+  `--fs-ticket-count`, `--shadow-ticket`, the stage tints and lines) are
+  gone.
+
+## Sign-in redesign
+
+The login screen is now a cobalt brand panel beside the form (the panel gives
+way to a small brand row below 900px), built to WCAG 2.2 AA and NIST SP
+800-63B.
+
+* **Security check only after repeated failures.** The server asks for the
+  captcha once a username or address has 2 recent failed sign-ins
+  (`login_captcha_after_failures`), answering 400 with `X-Captcha-Required`
+  until it is solved. It does this for usernames that don't exist too, so the
+  400 doesn't reveal which accounts are real. Lockout is unchanged. The check
+  accepts Persian and Arabic digits and links to an administrator for anyone
+  who can't complete it.
+* **Errors:** a focused error summary whose entries jump to the field, inline
+  messages above each input, and one generic "The username or password is
+  incorrect". Lockout and suspension messages come from the server.
+* **Forms:** visible labels, no placeholders, paste allowed, a text
+  Show/Hide button in the tab order, Caps Lock in a live status region, and
+  focus moved to each view's heading on every view change.
+* **Motion:** four rings expand once and stop by 4.9s. With reduced motion
+  they are hidden.
+* The privacy notice and accessibility statement links are placeholders
+  (`PRIVACY_NOTICE_URL`, `ACCESSIBILITY_STATEMENT_URL` in `Login.jsx`) until
+  those documents exist.
+
+## Performance → Roles Performance, rebuilt
+
+The KPI & Performance page is replaced by five tabs at `/reports/kpi/…`. The
+sidebar keeps its one item, and `/reports/kpi` (and any old bookmark) opens
+the role's own first tab.
+
+| Role | Tabs | Lands on |
+|---|---|---|
+| PM, Viewer | Month · Area · Performance · Compare · Map | Month |
+| Regional manager, coordinator, contractor | My area · My performance · Map | My area |
+
+* **Month:** this month so far against last month up to the same day, in four
+  cards (project delivery, acceptance, full config, problematic). Each row is
+  shown as blocks, or as a ranked line of owners per coordinator, contractor
+  or regional manager.
+* **Area:** today's standing, with six cards, a breakdown by province, CRA
+  region or contractor, and the open work, each linking to Lifecycle Gaps.
+* **Performance:** result tiles against the national rate and the role
+  average, delivered per month, activity in UEP and three median response
+  times.
+* **Compare:** owners of one kind, ranked. Low-sample owners are "Not
+  compared" and listed last. Speed ranks contractors and coordinators by
+  median days.
+* **Map:** the Lifecycle Gaps coverage map, unchanged.
+
+Rule changes:
+
+* **Viewer (general manager) is a read-only PM.** Viewer reads Roles
+  Performance and Lifecycle Gaps for any scope and may download Excel. Every
+  write route still refuses Viewer.
+* **The "never rank people" rule is retired.** PM and Viewer may rank owners;
+  everyone else still sees only their own scope.
+* **Credit follows ownership at the time**: a province handed over mid-month
+  credits each owner with their own days.
+* **Before Mehr 1405, approvals, full config and problematic flows read "Not
+  recorded"**, never 0.
+
+New endpoints: `GET /kpi/month`, `/kpi/area`, `/kpi/performance`,
+`/kpi/compare` and their `.xlsx` exports. `GET /kpi/lenses` gains provinces,
+past owners and province labels (docs/design/roles-performance-api.md). User
+guide: docs/user-guide/roles-performance/.
+
+**Deprecated, removed next release:** `GET /kpi/summary`, `/kpi/contractors`,
+`/kpi/export.xlsx`, `/kpi/export.pdf`.
+
+**Deploy note:** migration `c2e8f4a6b913` adds `lifecycle_status_history`
+(additive). The first CPM import after deploy fills it and marks those rows
+`backfilled`. It is the fallback on-air date where CPM carries no launch date.
+The brief's `performance_event` table is **not** created: activity is read
+from `acceptance_submissions`, which already is that log (ARCHITECTURE.md
+5b). The CPM data wipe now also empties `lifecycle_status_history`.
+
+## Action Center → Ticket Board
+
+The Action Center is one screen answering "what is pending for me, across the
+lifecycle, and how late is it?": one column per stage (Health Check, Drive
+Test, ICT, CRA, Plans & Data), one equal-size ticket per queue with its count,
+the oldest item's Shamsi date and how many are overdue. A ticket opens the
+queue screen holding exactly the items it counted.
+
+* **Who gets it:** PM, Coordinator, Contractor and problem owners, each
+  landing on it. Regional Manager lands on KPI & Performance and Viewer on the
+  Drive Test dashboard; the board answers them (and Admin) 403.
+* **One queue registry** (`services/action_queues`): every queue defined once,
+  each reading the list function behind its own screen. The board, the
+  per-owner breakdown, the daily snapshot and the digest all read it.
+* **SLA:** 14 days per queue by default, changed in Admin → Action SLA with no
+  deploy. Fixes follow their category's SLA; the monthly plan its deadline.
+  Undated items, and anything from before tracking began, start at 1 Mehr 1405.
+* **Daily email digest:** `python -m app.jobs.daily_digest`, run by cron.
+  Snapshots every board daily, emails Saturday to Wednesday, at most once per
+  user per day, failures logged and retried. Each user can turn it off from
+  their account menu. The platform's first outgoing mail.
+* **"Mark as sent to ICT / CRA"** in My Work records the request letter, and
+  a new staff tab, **With authority**, lists what is waiting on an answer —
+  the PM's "Follow up with ICT / CRA" ticket.
+* The HC Pool opens on a state from the URL (`?state=ready`) and My Drive
+  Tests on a row status (`?status=sent_back`), so the tickets can link to
+  exactly what they counted.
+
+New endpoints: `GET /action-center/board`, `GET /action-center/owners`,
+`GET`/`PUT /admin/action-sla`, `GET`/`PUT /me/notifications`,
+`POST /acceptance/authority-requests`. `GET /action-center/summary` is
+deprecated. Migration `a1c3e5f7b902` adds `action_queue_sla`,
+`action_daily_snapshot`, `digest_log`, `acceptance_authority_requests` and
+`users.email_digest_enabled`.
+
+## Acceptance → My Work, rebuilt
+
+My Work is a one-screen workspace (1440×900 and 1280×800, the page never
+scrolls): the village list on the left, what CPM requested for the focused
+village, then its ICT and CRA side by side, each filed, sent and checked on
+its own. Ticking two or more villages files one letter for all of them.
+
+* **Who is listed:** villages, never sites, that are DT done, on air, هدف and
+  not yet approved by both authorities. A dashboard figure opens the
+  dashboard's own universe instead (`scope=universe`).
+* **Tabs:** Your move · New letter needed · Returned · Not filed · With
+  coordinator for a contractor; To check · Not filed · New letter needed ·
+  Returned · All for a coordinator or PM. The counts, the totals in the page
+  header and the sidebar badge come from the same query as the list.
+* **Re-filing after a partial rejection** claims only the refused
+  technologies; the approved ones carry over with their original date.
+* **A coordinator's or PM's saved letter is recorded decided at once**,
+  reviewed by them, and audited as such. Confirming a contractor's filing is
+  unchanged, and nobody confirms their own.
+* **Confirm all on this letter** decides every filed village on the same
+  letter in one go. Return needs a reason.
+* **Undo** for six seconds after every send or decision: nothing is sent
+  until then.
+* Letter numbers and dates are shown in Persian digits and stored in Latin.
+
+New endpoints: `GET /acceptance/my-work`, `GET /acceptance/villages/{id}/suggestions`,
+`POST /acceptance/villages/resolve`, `POST /acceptance/scans`,
+`POST /acceptance/letters`, `POST /acceptance/letters/review`
+(docs/design/my-work-api.md). `GET /acceptance/villages/{id}` gains the new
+fields beside its old ones.
+
+**Deprecated, removed next release:** `GET /acceptance/villages`,
+`/villages/bucket-counts`, `POST /villages/{id}/submissions`,
+`/submissions/bulk`, and the per-submission update, withdraw, review and
+evidence routes. They answer with `Deprecation: true`.
+
+**Deploy note:** migration `b7d3e5a1c826` replaces the index on
+`acceptance_submissions (village_id, authority)` with one on
+`(village_id, authority, round_no)`. No data changes.
+
+## Mojri import matches on site and village codes; "2G" in the 2G column reads registered
+
+After a Mojri import, **Lifecycle Gaps** showed every approved village as "Not
+in Mojri". Two causes, either enough on its own:
+
+* the importer matched each row on the internal village id, which nobody
+  filling the file can know. The team's file holds CPM village codes, so rows
+  matched nothing — or matched an unrelated village whose id equalled the code.
+  Rows are now matched on **site_code, site_type and village_code**; the
+  template carries those three plus `village_name`, and no internal id. The old
+  `site_id` / `village_id` headers are still read, as codes, for one transition;
+* a technology marked by writing its own name ("2G" in the 2G column), the CPM
+  convention, read as "needs a look". The rule now lives in the shared token
+  vocabulary, so the CPM and Mojri importers read a cell the same way.
+
+The preview now says **"Matched X of Y rows"**, turns red below 90%, and
+Confirm is refused when nothing matched. Each Mojri tile on Lifecycle Gaps
+shows its split: in Mojri · needs a look · missing.
+
+**Deploy note:** migration `e9a4c7b2d153` deletes every Mojri tracker status
+(each was matched on the wrong key; the import-run history is kept). **The PM
+re-uploads the current Mojri file once after deploy.**
+
+## Erase CPM data after a Mojri import; the Mojri card compares every approved village
+
+**Admin → Erase all CPM data** failed ("Erase failed") on any database that had
+ever had a Mojri tracker import: `mojri_tracker_status` references `villages`
+and was never deleted, so the village delete failed its foreign-key check and
+the whole wipe rolled back. The wipe now also erases Mojri tracker statuses and
+import runs (and drive-test evidence, explicitly). Every wiped table is listed
+once in `data_wipe.WIPE_ORDER`, and a test walks the schema so a new table
+that references CPM data can no longer be forgotten.
+
+**Lifecycle Gaps → ICT vs CRA vs Mojri tracker** now compares **every** village
+ICT or CRA approved (CPM and in-app, on air or not, drive test done or not)
+with Mojri's tracker. It used to count on-air, drive-tested villages only,
+while the Mojri template lists every approved village, so approved villages
+off air were in the uploaded file but never counted on the page. The template
+and the card now share one definition, and a test holds them equal. The
+template now lists هدف villages only, like every other report. Cards 1 and 2
+are unchanged. The Mojri import still never writes acceptance data.
+
+## Acceptance Dashboard redesign; ICT and CRA plan streams
+
+**Acceptance → Dashboard** is rebuilt around one question per card: *am I on
+plan month by month, and what happened in a given month?* It now has one tab
+per stream (Village = fully accepted, ICT, CRA), each with a KPI band, a
+progress chart against the **Internal PIP** and the **Contractor PIP** (Monthly
+bars or Cumulative lines), and a month panel with the two plans as rings.
+It is one screen at 1440×900, and a new read, `GET /acceptance/progress`,
+feeds the chart and the panel for all three streams at once.
+
+**Monthly Plan** gains two plan streams, **ICT** and **CRA**, beside DT and
+Acceptance: the PM sets an Internal PIP for each, and contractors file, and
+revise, an ICT and a CRA PIP through the same flow. "MTN internal target" is
+now called **Internal PIP** everywhere on screen.
+
+### Removed, and why
+
+One question per card; per-owner and per-contractor detail lives in Roles
+Performance, not here. So the dashboard no longer has:
+
+- the approval-flow Sankey;
+- the monthly velocity chart;
+- the ICT and CRA mini approval charts;
+- the ICT vs CRA comparison;
+- the remaining-split strip, and any breakdown of Village *Remaining*;
+- the per-chart contractor filter (the page-wide scope picker replaces it);
+- the on-air permanent / temporary split;
+- "Not tested yet", and "ICT and CRA both approved, +N this month".
+
+`GET /acceptance/trends`, which only the old charts read, is kept but marked
+deprecated.

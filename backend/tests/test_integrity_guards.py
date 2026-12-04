@@ -40,7 +40,7 @@ def client():
 
 def _admin(client) -> dict:
     r = client.post("/api/v1/auth/login", data=login_form(client))
-    return {"Authorization": f"Bearer {r.json()['access_token']}"}
+    return {"Authorization": f"Bearer {r.cookies['uep_session']}"}
 
 
 def _role_id(client, admin_h, name: str) -> int:
@@ -55,7 +55,7 @@ def _make_user(client, admin_h, username: str, role: str) -> int:
         json={
             "username": username,
             "password": PASSWORD,
-            "full_name": f"Test {username}",
+            "first_name": "Test", "family_name": username,
             "role_id": _role_id(client, admin_h, role),
             "sees_all_provinces": True,
             "province_ids": [],
@@ -113,15 +113,15 @@ def test_changing_a_role_ends_that_users_sessions(client):
     r = client.post(
         "/api/v1/auth/login", data=login_form(client, "ig_role_change", PASSWORD)
     )
-    token = {"Authorization": f"Bearer {r.json()['access_token']}"}
-    assert client.get("/api/v1/action-center", headers=token).status_code == 200
+    token = {"Authorization": f"Bearer {r.cookies['uep_session']}"}
+    assert client.get("/api/v1/me/notifications", headers=token).status_code == 200
 
     client.patch(
         f"/api/v1/admin/users/{user_id}",
         headers=admin_h,
         json={"role_id": _role_id(client, admin_h, "PM")},
     )
-    assert client.get("/api/v1/action-center", headers=token).status_code == 401
+    assert client.get("/api/v1/me/notifications", headers=token).status_code == 401
 
 
 # ---------------------------------------------------------------------------
@@ -143,15 +143,19 @@ def test_audit_entries_record_the_source_address(client):
 
 
 def test_a_forwarded_address_is_what_gets_recorded(client):
-    """nginx sits in front, so the real client is in X-Forwarded-For."""
+    """nginx sits in front, so the real client is in X-Forwarded-For.
+
+    nginx appends the address it saw; anything to the left of it came from the
+    client and is ignored (TRUSTED_PROXY_HOPS = 1, UEP-23).
+    """
     admin_h = _admin(client)
     client.post(
         "/api/v1/admin/users",
-        headers={**admin_h, "X-Forwarded-For": "203.0.113.42, 10.0.0.1"},
+        headers={**admin_h, "X-Forwarded-For": "10.0.0.1, 203.0.113.42"},
         json={
             "username": "ig_forwarded",
             "password": PASSWORD,
-            "full_name": "Forwarded",
+            "first_name": "For", "family_name": "Warded",
             "role_id": _role_id(client, admin_h, "Viewer"),
             "sees_all_provinces": True,
             "province_ids": [],
@@ -161,7 +165,7 @@ def test_a_forwarded_address_is_what_gets_recorded(client):
         "/api/v1/admin/audit-logs?limit=5", headers=admin_h
     ).json()["items"]
     assert any(e["ip_address"] == "203.0.113.42" for e in logs), (
-        "the left-most forwarded address is the original client"
+        "the address nginx appended (right-most) is the original client"
     )
 
 

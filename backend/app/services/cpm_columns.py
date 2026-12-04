@@ -5,6 +5,8 @@ Keeping this in one constant means a future CPM layout change is a
 single-file edit (maintainability).
 """
 
+import functools
+
 # ----- Master block (A..AT) : refreshed monthly by import -----
 COL = {
     "village_code": 2,          # کد آبادی
@@ -126,8 +128,21 @@ def is_pure_target(value: object) -> bool:
     ``normalize_persian`` so a plain هدف still matches regardless of how it was
     typed, while any parenthetical suffix ("(Verbally)" etc.) fails the match.
     """
+    try:
+        return _is_pure_target_cached(value)
+    except TypeError:  # an unhashable cell value; never seen, but not an error
+        return _is_pure_target(value)
+
+
+def _is_pure_target(value: object) -> bool:
     norm = normalize_persian(clean(value))
     return norm is not None and norm == normalize_persian(TARGET_PURE)
+
+
+# The column holds a handful of distinct values, and the Acceptance dashboard
+# asks about every village on every load -- tens of thousands of times for the
+# same few strings. Remembering the answer per value skips the normalising.
+_is_pure_target_cached = functools.lru_cache(maxsize=1024)(_is_pure_target)
 
 
 # ----- On-air status (column X: آخرین مرحله انجام شده) -----
@@ -154,13 +169,20 @@ def is_onair_stage(value: object) -> bool:
 
 # ----- Drive Test status (column AW: DT Status) -----
 # The AW column carries Done / Problematic / Ongoing (or blank). These are
-# seeded once on the first import and then owned by the app. Health-check
-# basket eligibility excludes Done and Ongoing (see health_check service).
+# seeded once on the first import and then owned by the app.
 DT_STATUS_DONE = "Done"
 DT_STATUS_ONGOING = "Ongoing"
 DT_STATUS_PROBLEMATIC = "Problematic"
-# Statuses that mean the site should NOT appear in the health-check basket.
-DT_STATUS_EXCLUDED_FROM_HC = {DT_STATUS_DONE, DT_STATUS_ONGOING}
+# Statuses that mean the site should NOT appear in the health-check pool.
+#
+# Done only. A finished drive test is the one outcome that takes a site out
+# of the pool for good; everything else on-air still needs a health check at
+# some point and so is still counted there. ``Ongoing`` used to be excluded
+# as well, on the reading that a site already with a drive-test contractor
+# was somebody else's problem -- which made the pool quantity smaller than
+# the thing it claims to count, "on-air sites whose drive test is not done",
+# by however many sites the last import marked Ongoing.
+DT_STATUS_EXCLUDED_FROM_HC = {DT_STATUS_DONE}
 
 
 def normalize_dt_status(value: object) -> str | None:
@@ -178,7 +200,26 @@ def normalize_dt_status(value: object) -> str | None:
         return DT_STATUS_ONGOING
     if low == "problematic":
         return DT_STATUS_PROBLEMATIC
+    # "Problematical" is a misspelling that appears in real CPM issues (e.g.
+    # the June sheet, column AW) instead of "Problematic". Owner's decision:
+    # treat it the same, rather than let a typo sweep those sites into
+    # Not started.
+    if low == "problematical":
+        return DT_STATUS_PROBLEMATIC
     return text  # unknown — keep as-is rather than dropping data
+
+
+def is_status_word(value: object) -> bool:
+    """True for a contractor cell that names no company: blank, a DT status
+    (Done, Ongoing, Problematic and its misspelling) or "Site SC". The import
+    never creates a contractor from one (UEP-14 §5.1)."""
+    text = clean(value)
+    if text is None:
+        return True
+    low = " ".join(text.split()).lower()
+    if low == "site sc":
+        return True
+    return normalize_dt_status(text) in (DT_STATUS_DONE, DT_STATUS_ONGOING, DT_STATUS_PROBLEMATIC)
 
 
 # ----- Provinces (column D: استان) -----
@@ -258,3 +299,46 @@ def canonical_province(value: object) -> str | None:
     if norm is None:
         return None
     return CANONICAL_PROVINCE_BY_NORM.get(norm)
+
+
+# ----- Header sanity check -----
+# COL/COL_HISTORY are positional: a CPM file that has drifted from this
+# layout -- a column inserted or removed upstream of one of these -- is
+# imported anyway, silently reading the wrong cell into every field from
+# that point on. That is exactly the shape of bug that made the on-air chart
+# read zero for weeks with no error anywhere: the import "succeeded" every
+# month. This is not exhaustive -- just anchors spread across the columns
+# this bug touched, tolerant-matched so a harmless header reword doesn't
+# start crying wolf.
+HEADER_KEYWORDS = {
+    "site_code": "کد سایت",
+    "site_type": "نوع سایت",
+    "last_stage": "آخرین مرحله",
+    "launch_date_shamsi": "راه اندازی",
+    "launch_date_greg": "میلادی",
+    "project_name": "نام پروژه",
+    "pm_name": "مدیر پروژه",
+}
+
+
+def find_header_mismatches(header_row: list) -> list[str]:
+    """Compare the header cells pandas actually read against the keyword
+    each mapped column is expected to carry.
+
+    Returns one human-readable description per mismatch, or an empty list
+    when everything lines up. Never raises and never blocks an import on its
+    own -- a false positive here must not brick a file that would otherwise
+    import correctly; the caller logs whatever comes back so a real drift is
+    visible instead of silent.
+    """
+    mismatches = []
+    for field, keyword in HEADER_KEYWORDS.items():
+        idx = COL[field]
+        actual = header_row[idx] if idx < len(header_row) else None
+        norm = normalize_persian(clean(actual))
+        if norm is None or keyword not in norm:
+            mismatches.append(
+                f"{field} (expected at column index {idx}): header should contain "
+                f"{keyword!r}, actually reads {actual!r}"
+            )
+    return mismatches

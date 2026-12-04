@@ -2,69 +2,145 @@
 
 Deletes only CPM-derived operational data so an admin can start fresh with
 a new import. Deliberately preserves: users, roles, contractors, provinces,
-regions, problem categories, and the audit log itself (per the agreed scope
-— this is NOT a full factory reset).
+regions, problem categories, monthly plans, and the audit log itself (per the
+agreed scope -- this is NOT a full factory reset).
 
 Deletion order matters (children before parents) since we do explicit,
-auditable deletes rather than relying on database-level CASCADE — this
+auditable deletes rather than relying on database-level CASCADE -- this
 keeps the operation fully visible and reviewable in one place.
+
+Every wiped table is declared once, in order, in :data:`WIPE_ORDER`. Twice a
+new table referencing CPM data (acceptance submissions, then the Mojri
+tracker) was added without a line here, and each time the wipe failed its FK
+check on PostgreSQL and rolled back as "Erase failed". The tests in
+``tests/test_data_wipe.py`` now walk the schema and fail if any table hanging
+off ``sites``/``work_items``/``villages`` is missing from the list, or if a
+child is ordered after its parent.
 """
 from __future__ import annotations
 
+from sqlalchemy import Table
 from sqlalchemy.orm import Session
 
+from app.models.acceptance_case import AcceptanceCase, AcceptanceCaseEvent
+from app.models.data_import import ImportBatch, ImportChange, ImportRow
 from app.models.acceptance import (
     Acceptance,
     CpmChangeRequest,
     CpmImportBatch,
     Letter,
     MonthlySnapshot,
+    SnapshotContractorCompletion,
     letter_villages,
 )
-from app.models.health_check import HcAssignment, HcTask, HcTaskTechnology
-from app.models.workitem import Assignment, DriveTest, HealthCheck, Site, Village, WorkItem
+from app.models.acceptance_workflow import (
+    AcceptanceAuthorityRequest,
+    AcceptanceEvidence,
+    AcceptanceSubmission,
+    AcceptanceSubmissionTech,
+)
+from app.models.health_check import (
+    HcAssignment,
+    HcRemediation,
+    HcTask,
+    HcTaskTechnology,
+    HcTaskVillage,
+)
+from app.models.mojri import MojriImportRun, MojriTrackerStatus
+from app.models.performance import LifecycleStatusHistory
+from app.models.submission import (
+    CpmVillageSighting,
+    SubmissionBatch,
+    SubmissionItem,
+    SubmissionLetterFile,
+)
+from app.models.workitem import (
+    Assignment,
+    AssignmentVillage,
+    DriveTest,
+    DriveTestEvidence,
+    HealthCheck,
+    Site,
+    Village,
+    WorkItem,
+)
 
 # The exact confirmation phrase the caller must supply. Enforced both here
 # (defense in depth) and in the API layer, so a direct API call without the
 # UI can't trigger this by accident.
 REQUIRED_CONFIRMATION_PHRASE = "ERASE ALL CPM DATA"
 
+#: Every table the wipe empties, children before parents, as
+#: (label in the result, table). The labels are the API's ``deleted`` keys and
+#: are recorded in the audit log, so they never change once shipped.
+WIPE_ORDER: tuple[tuple[str, Table], ...] = (
+    # Data import (UEP-29): staged rows name work items and villages, and a
+    # batch means nothing once they are gone. Batches go after the lifecycle
+    # tables that point at them (assignments, drive tests, HC).
+    ("import_changes", ImportChange.__table__),
+    ("import_rows", ImportRow.__table__),
+    # Acceptance cases (UEP-22): keyed by village; their events reference
+    # acceptance_evidence, so both go first. The categories are master data
+    # and stay.
+    ("acceptance_case_events", AcceptanceCaseEvent.__table__),
+    ("acceptance_cases", AcceptanceCase.__table__),
+    # Letters and acceptance (the many-to-many join table first).
+    ("letter_villages", letter_villages),
+    ("letters", Letter.__table__),
+    ("acceptances", Acceptance.__table__),
+    # Acceptance submission workflow: what a contractor/coordinator files, so
+    # any village with acceptance history has these.
+    ("acceptance_evidence", AcceptanceEvidence.__table__),
+    ("acceptance_submission_techs", AcceptanceSubmissionTech.__table__),
+    ("acceptance_submissions", AcceptanceSubmission.__table__),
+    # Request letters sent to ICT / CRA, keyed by village.
+    ("acceptance_authority_requests", AcceptanceAuthorityRequest.__table__),
+    # Health-check workflow. hc_remediations references hc_tasks (and
+    # work_items) with no DB-level cascade, so it goes before hc_tasks.
+    ("hc_task_villages", HcTaskVillage.__table__),
+    ("assignment_villages", AssignmentVillage.__table__),
+    ("hc_task_technologies", HcTaskTechnology.__table__),
+    ("hc_remediations", HcRemediation.__table__),
+    ("hc_tasks", HcTask.__table__),
+    ("hc_assignments", HcAssignment.__table__),
+    ("health_checks", HealthCheck.__table__),
+    ("assignments", Assignment.__table__),
+    # Explicit even though its FK cascades: the wipe is reviewable here, not
+    # in a migration's ON DELETE clause.
+    ("drive_test_evidence", DriveTestEvidence.__table__),
+    ("drive_tests", DriveTest.__table__),
+    ("import_batches", ImportBatch.__table__),
+    # Mojri tracker. Village ids are regenerated by the next import, so a
+    # surviving status would attach to whichever new village reused the id.
+    ("mojri_tracker_status", MojriTrackerStatus.__table__),
+    ("mojri_import_runs", MojriImportRun.__table__),
+    # Submissions to ICT (UEP-21). Items are keyed by village; a batch means
+    # nothing once its villages are gone, nor its letters' metadata. The
+    # sightings reference cpm_import_batches. The owner setting stays.
+    ("submission_items", SubmissionItem.__table__),
+    ("submission_batches", SubmissionBatch.__table__),
+    ("submission_letter_files", SubmissionLetterFile.__table__),
+    ("cpm_village_sightings", CpmVillageSighting.__table__),
+    # Roles Performance's first-seen-on-air dates. Keyed by site and village
+    # id with no foreign key, so a surviving row would date whichever new
+    # entity reused the id; and it references cpm_import_batches.
+    ("lifecycle_status_history", LifecycleStatusHistory.__table__),
+    # The CPM hierarchy itself.
+    ("villages", Village.__table__),
+    ("cpm_change_requests", CpmChangeRequest.__table__),
+    ("work_items", WorkItem.__table__),
+    ("sites", Site.__table__),
+    ("cpm_import_batches", CpmImportBatch.__table__),
+    # The per-contractor movement rows hang off monthly_snapshots.
+    ("snapshot_contractor_completions", SnapshotContractorCompletion.__table__),
+    ("monthly_snapshots", MonthlySnapshot.__table__),
+)
+
 
 def wipe_cpm_data(db: Session) -> dict[str, int]:
     """Delete all CPM-imported data. Returns a dict of deleted row counts.
 
     Caller is responsible for checking the confirmation phrase before
-    invoking this — see the API endpoint for that check.
+    invoking this -- see the API endpoint for that check.
     """
-    counts: dict[str, int] = {}
-
-    # Many-to-many join table first (letters <-> villages).
-    counts["letter_villages"] = db.execute(letter_villages.delete()).rowcount
-
-    counts["letters"] = db.query(Letter).delete(synchronize_session=False)
-    counts["acceptances"] = db.query(Acceptance).delete(synchronize_session=False)
-    # New health-check workflow tables (children before parents).
-    counts["hc_task_technologies"] = db.query(HcTaskTechnology).delete(
-        synchronize_session=False
-    )
-    counts["hc_tasks"] = db.query(HcTask).delete(synchronize_session=False)
-    counts["hc_assignments"] = db.query(HcAssignment).delete(
-        synchronize_session=False
-    )
-    counts["health_checks"] = db.query(HealthCheck).delete(synchronize_session=False)
-    counts["assignments"] = db.query(Assignment).delete(synchronize_session=False)
-    counts["drive_tests"] = db.query(DriveTest).delete(synchronize_session=False)
-    counts["villages"] = db.query(Village).delete(synchronize_session=False)
-    counts["cpm_change_requests"] = db.query(CpmChangeRequest).delete(
-        synchronize_session=False
-    )
-    counts["work_items"] = db.query(WorkItem).delete(synchronize_session=False)
-    counts["sites"] = db.query(Site).delete(synchronize_session=False)
-    counts["cpm_import_batches"] = db.query(CpmImportBatch).delete(
-        synchronize_session=False
-    )
-    counts["monthly_snapshots"] = db.query(MonthlySnapshot).delete(
-        synchronize_session=False
-    )
-
-    return counts
+    return {label: db.execute(table.delete()).rowcount for label, table in WIPE_ORDER}

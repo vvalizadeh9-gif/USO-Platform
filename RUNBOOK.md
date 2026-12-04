@@ -9,6 +9,9 @@ unless a step says otherwise.
 
 **In an emergency, jump to [When the backend will not start](#when-the-backend-will-not-start).**
 
+**Running on IT's Kubernetes cluster instead of Docker Compose?** That has its
+own guide, written for Rancher screens: [KUBERNETES-RUNBOOK.md](KUBERNETES-RUNBOOK.md).
+
 ---
 
 ## Quick reference
@@ -232,13 +235,20 @@ page. Sign in again.
 
 ### If you can still sign in as another administrator
 
-Use the application: **Admin → Users → Edit → set a new password**. That is the
-whole procedure, and it leaves an audit entry.
+Use the application: **Admin → Users → the key button on their row → Reset
+password**. It generates a temporary password, shows it once, and signs that
+account out everywhere. Hand it over; they will be asked to choose their own
+before they can use anything else.
+
+That is the whole procedure, and it leaves an audit entry naming you.
+
+> The temporary password is shown once and cannot be looked up afterwards —
+> what is stored is a hash. If it is lost before you pass it on, reset again.
 
 ### If nobody can sign in as an administrator
 
-Set the password directly in the database. It has to be stored as a bcrypt hash,
-so it is generated first.
+Set the password directly in the database. It has to be stored as an Argon2id
+hash, so it is generated first.
 
 **1. Generate the hash:**
 
@@ -250,29 +260,40 @@ print(hash_password('YOUR-NEW-PASSWORD-HERE'))
 ```
 
 Replace `YOUR-NEW-PASSWORD-HERE` with the real password. It prints a string
-starting `$2b$12$…`. Copy the whole thing.
+starting `$argon2id$…`. Copy the whole thing, including the dollar signs.
+
+> Older installations hold `$2b$12$…` (bcrypt) hashes. Those still work and are
+> rewritten as Argon2id the next time their owner signs in, so a mixture is
+> expected and is not a fault.
 
 **2. Apply it:**
 
 ```bash
 docker compose exec db psql -U uep -d uep -c \
-  "UPDATE users SET password_hash = 'PASTE-THE-HASH-HERE' WHERE username = 'admin';"
+  "UPDATE users SET password_hash = 'PASTE-THE-HASH-HERE', must_change_password = false
+   WHERE username = 'admin';"
 ```
 
 You want `UPDATE 1`. If it says `UPDATE 0`, the username is different — list them:
 
 ```bash
 docker compose exec db psql -U uep -d uep -c \
-  "SELECT id, username, full_name, active FROM users ORDER BY id;"
+  "SELECT id, username, first_name, family_name, status FROM users ORDER BY id;"
 ```
 
-**3. If the account is deactivated**, switch it back on:
+**3. If the account is not `Active`**, switch it back on. `status` is
+`Active`, `Inactive` or `Suspended`; only `Active` can sign in:
 
 ```bash
 docker compose exec db psql -U uep -d uep -c \
-  "UPDATE users SET active = true, deactivated_at = NULL, deactivated_by = NULL
+  "UPDATE users SET status = 'Active', status_changed_at = NULL, status_changed_by = NULL
    WHERE username = 'admin';"
 ```
+
+**4. Sessions.** The two statements above do not end sessions anybody else is
+holding — the application does that by bumping `token_version`, and a hand-run
+`UPDATE` does not. If you are doing this because an account was compromised,
+add `token_version = token_version + 1` to step 2.
 
 Then sign in.
 
@@ -282,46 +303,44 @@ Then sign in.
 
 ---
 
-## Reclaiming disk space
+## Reclaiming database space from unused files
 
-Two things build up on the uploads volume and nothing removes them on its own:
-the CPM workbook from every import, and evidence files no submission points at
-any more (evidence is shared between submissions, so deleting a row correctly
-does not delete the file — but nothing ever counted the references either).
+Uploaded files are kept in the database (`stored_files`, UEP-20) and shared:
+the letter covering a hundred villages is stored once, so deleting an evidence
+or letter row correctly does not delete the file. `reclaim_uploads` removes a
+file once nothing points at it any more. It never removes:
 
-Neither grows fast. Both grow without limit, on a volume that is **not** part
-of the database backup, and the first symptom of a full disk is PostgreSQL
-failing to write.
+* a CPM workbook (stored with `retain = true`, kept forever);
+* anything referenced by acceptance evidence, drive-test evidence, an MTN
+  submission letter or a CPM import (the list is
+  `evidence_store.FILE_REFERENCES`);
+* anything stored or re-uploaded in the last 7 days (a scan is stored when it
+  is attached, before its letter is filed).
 
-Always look before you cut. `--dry-run` prints what would go and removes
-nothing:
+There is no scheduler, and the Kubernetes namespace allows **no Jobs and no
+CronJobs**, so this is a manual command, worth running every few months.
+Always look before you cut: `--dry-run` prints what would go and removes
+nothing.
+
+On a Docker Compose install:
 
 ```bash
 docker compose exec backend python -m app.scripts.reclaim_uploads --dry-run
-```
-
-If the list looks right:
-
-```bash
 docker compose exec backend python -m app.scripts.reclaim_uploads
 ```
 
-Workbooks are kept for 180 days by default. To keep them longer, pass
-`--keep-days 365`. The workbook is only a convenience copy — the import is
-recorded in the database and so is everything it loaded — so the question is
-how far back you want to be able to answer "what exactly was in the file we
-loaded that month".
+On Kubernetes, `kubectl exec` does not work over the VPN, so run it in a
+one-off task pod from Rancher, or with `kubectl exec` from the Admin server:
+[KUBERNETES-RUNBOOK.md, section 11](KUBERNETES-RUNBOOK.md#11-clean-up-unused-uploaded-files-uep-20).
 
-Worth running monthly. On the host, `crontab -e`:
+Freed space is reused by PostgreSQL for new rows; the database file itself
+does not shrink until a `VACUUM FULL`, which is the database team's call.
 
-```
-0 3 1 * * cd /path/to/USO-Platform && docker compose exec -T backend python -m app.scripts.reclaim_uploads
-```
+See how much the files take at any time:
 
-Check free space at any time with:
-
-```bash
-docker system df -v | grep uep_uploads
+```sql
+SELECT count(*), pg_size_pretty(sum(size_bytes)::bigint), count(*) FILTER (WHERE retain) AS kept_forever
+FROM stored_files;
 ```
 
 ---
@@ -398,7 +417,14 @@ Work through these in order.
 docker compose logs --tail 50 backend
 ```
 
-The reason is almost always in the last twenty lines.
+The reason is almost always in the last twenty lines. The first lines matter
+too: every start begins with `[preflight]` lines, one per database check, and
+a `✘` line says what is wrong with the database connection and what to ask
+for (UEP-23). The same check by hand:
+
+```bash
+docker compose run --rm --entrypoint python backend -m app.scripts.db_preflight
+```
 
 ### 2. "The application will not start with this configuration"
 
@@ -487,7 +513,7 @@ docker image prune -a          # unused images. Safe: it does not touch volumes.
 ```
 
 > **Never run `docker system prune --volumes` or `docker compose down -v`.**
-> Both delete named volumes, which means the database and every uploaded file.
+> Both delete named volumes, which means the database -- and with it every uploaded file.
 
 Old backups are the other culprit. The rotation keeps 14 daily and 3 months of
 weekly copies; if `backups/` is very large, check whether the rotation is

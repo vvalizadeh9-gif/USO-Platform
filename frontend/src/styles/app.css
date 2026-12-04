@@ -1,9 +1,8 @@
 /* ===================================================================
-   USO Enterprise Platform — Design System (Light)
-   Direction: a bright operations control surface. Pale slate canvas,
-   crisp white panels, ink text, signal-teal primary (RF/coverage),
-   amber for pending, green for approved, red for problems. Geometric
-   display face + neutral body, tabular figures for dense data.
+   USO Enterprise Platform — shared component styles.
+   Every value here is a --uep-* token from uep-tokens.css (UEP-13: one
+   design system). IBM Plex Sans for Latin and figures, Vazirmatn for
+   Persian. Rules: docs/design-system.md.
    =================================================================== */
 
 /* Fonts are served from this application, not from Google. See fonts.css for
@@ -11,49 +10,7 @@
    them, and Vazirmatn is the Farsi face. */
 @import url('./fonts.css');
 
-:root {
-  /* Base surfaces */
-  --bg: #eef1f6;
-  --surface-1: #ffffff;
-  --surface-2: #f6f8fb;
-  --surface-3: #eef2f8;
-  --border: #dbe2 ec;
-  --border: #dbe2ec;
-  --border-soft: #e8edf4;
-
-  /* Text */
-  --text: #16202e;
-  --text-muted: #55637a;
-  --text-dim: #8b98af;
-
-  /* Signal accents */
-  --signal: #0ea394;          /* primary — coverage teal */
-  --signal-strong: #0b8477;
-  --signal-glow: rgba(14, 163, 148, 0.14);
-
-  --amber: #c77d00;           /* pending / waiting */
-  --amber-dim: rgba(199, 125, 0, 0.12);
-  --green: #17915a;           /* approved */
-  --green-dim: rgba(23, 145, 90, 0.12);
-  --red: #d94141;             /* rejected / problematic */
-  --red-dim: rgba(217, 65, 65, 0.11);
-  --violet: #6d5bd0;          /* assignment */
-  --violet-dim: rgba(109, 91, 208, 0.12);
-
-  /* Type */
-  --font-display: 'Space Grotesk', 'Vazirmatn', sans-serif;
-  --font-body: 'Inter', 'Vazirmatn', sans-serif;
-  --font-farsi: 'Vazirmatn', 'Inter', sans-serif;
-
-  /* Geometry */
-  --radius: 12px;
-  --radius-sm: 8px;
-  --radius-lg: 18px;
-
-  --shadow-1: 0 1px 2px rgba(20, 35, 60, 0.06);
-  --shadow-2: 0 12px 34px rgba(20, 35, 60, 0.12);
-  --shadow-glow: 0 0 0 1px var(--signal-glow), 0 10px 30px rgba(20, 35, 60, 0.1);
-}
+/* The colour, type, radius and shadow tokens live in uep-tokens.css (UEP-13). */
 
 * {
   box-sizing: border-box;
@@ -61,45 +18,34 @@
   padding: 0;
 }
 
+/* The browser page never scrolls: the shell is exactly one viewport high and
+   everything that scrolls does so inside it (see .page-outlet and the layout
+   contract in ARCHITECTURE.md). */
 html, body, #root {
   height: 100%;
+  overflow: hidden;
 }
 
 body {
-  font-family: var(--font-body);
-  background: var(--bg);
-  color: var(--text);
-  font-size: 14px;
-  line-height: 1.5;
+  font-family: var(--uep-font-sans);
+  background: var(--uep-page);
+  color: var(--uep-text);
+  font-size: var(--uep-fs-15);
+  line-height: 22px;
   -webkit-font-smoothing: antialiased;
   font-feature-settings: 'tnum' 1, 'cv01' 1;
 }
 
-/* Ambient grid texture on the app background */
-body::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  background-image:
-    linear-gradient(rgba(20, 35, 60, 0.035) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(20, 35, 60, 0.035) 1px, transparent 1px);
-  background-size: 44px 44px;
-  opacity: 1;
-  mask-image: radial-gradient(ellipse at 50% 0%, black, transparent 78%);
-  pointer-events: none;
-  z-index: 0;
-}
-
 h1, h2, h3, h4 {
-  font-family: var(--font-display);
+  font-family: var(--uep-font-sans);
   font-weight: 600;
   letter-spacing: -0.01em;
-  color: var(--text);
+  color: var(--uep-text);
 }
 
 a { color: inherit; text-decoration: none; }
 button { font-family: inherit; cursor: pointer; }
-input, select, textarea { font-family: inherit; font-size: 14px; }
+input, select, textarea { font-family: inherit; font-size: var(--uep-fs-body); }
 
 .tnum { font-variant-numeric: tabular-nums; }
 
@@ -107,155 +53,378 @@ input, select, textarea { font-family: inherit; font-size: 14px; }
    names) in Drive Test Project and User Management, where the default size
    read too small for Persian glyphs. */
 .text-data {
-  font-size: 14.5px;
-  font-family: var(--font-farsi);
-}
-.text-data-lg {
-  font-size: 15.5px;
-  font-family: var(--font-farsi);
-  font-weight: 500;
+  font-size: var(--uep-fs-15);
+  font-family: var(--uep-font-persian);
 }
 
-/* Recharts renders axis/legend/tooltip labels as SVG <text>, which doesn't
-   inherit font-family from CSS custom properties reliably across browsers.
-   Force Vazirmatn there too so contractor/category/province names in
-   charts render clearly instead of falling back to a generic sans-serif. */
-.recharts-text, .recharts-legend-item-text, .recharts-tooltip-wrapper {
-  font-family: var(--font-farsi) !important;
-}
-.recharts-cartesian-axis-tick text {
-  font-size: 12.5px !important;
-}
 
 /* Scrollbar */
 ::-webkit-scrollbar { width: 12px; height: 12px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb {
-  background: #cfd8e6;
-  border-radius: 20px;
-  border: 3px solid var(--bg);
+  background: var(--uep-border-strong);
+  border-radius: var(--uep-radius-pill);
+  border: 3px solid var(--uep-page);
 }
-::-webkit-scrollbar-thumb:hover { background: #b9c4d6; }
+::-webkit-scrollbar-thumb:hover { background: var(--uep-neutral-data); }
 
 /* ---------- Layout shell ---------- */
+/* Sidebar 216px (was 224, and 264 before that): the width its nav items
+   fill, with 12px side padding, so no strip of empty background is left
+   beside them. Measured at 216 (a 192px item box): every label fits on one
+   line, and with a two-digit badge too. The one that does not is the
+   Contractor's "My Drive Tests" with a three-digit badge (100+), which wraps
+   to two lines; at 224 it fitted. The user card's name truncates at both. */
 .app-shell {
   display: grid;
-  grid-template-columns: 248px 1fr;
-  min-height: 100vh;
+  /* minmax(0, 1fr), not 1fr: a 1fr track's minimum is its content's, so one
+     nowrap cell or title widened the column past the viewport and the page
+     scrolled sideways. */
+  grid-template-columns: 216px minmax(0, 1fr);
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
   position: relative;
   z-index: 1;
 }
 
+/* The sidebar is fixed chrome with its own palette (the --nav-* tokens), not
+   a themed surface. Logical properties throughout (`inset-inline-start`, not
+   `left`) because nothing here should need a second pass the day this app
+   grows an RTL layout -- there is no `dir="rtl"` anywhere in the app today,
+   so this could not be confirmed against a live mirrored render, only
+   reasoned through. */
 .sidebar {
-  background: var(--surface-1);
-  border-right: 1px solid var(--border);
-  padding: 22px 14px;
+  background: var(--uep-page);
+  padding: 20px 12px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  position: sticky;
-  top: 0;
-  height: 100vh;
+  gap: 2px;
+  height: 100%;
+  overflow-y: auto;
+  color: var(--uep-text);
 }
 
 .brand {
   display: flex;
   align-items: center;
-  gap: 11px;
-  padding: 6px 10px 20px;
+  gap: 12px;
+  padding: 4px 12px 20px;
 }
+/* The mark is an inline SVG (BrandMark.jsx) that paints its own tile. */
 .brand-mark {
+  display: block;
   width: 34px; height: 34px;
-  border-radius: 9px;
-  background: radial-gradient(circle at 30% 30%, var(--signal), var(--signal-strong));
-  display: grid; place-items: center;
-  box-shadow: 0 4px 14px var(--signal-glow);
   flex-shrink: 0;
 }
-.brand-mark span {
-  font-family: var(--font-display);
-  font-weight: 700;
-  color: #ffffff;
-  font-size: 15px;
-}
+.brand-text { line-height: 18px; }
 .brand-text b {
-  font-family: var(--font-display);
-  font-size: 15px;
+  font-family: var(--uep-font-sans);
+  font-size: var(--uep-fs-15);
+  font-weight: 700;
   display: block;
-  letter-spacing: -0.02em;
 }
-.brand-text small { color: var(--text-dim); font-size: 11px; letter-spacing: 0.04em; }
+.brand-text small { color: var(--uep-text-2); font-size: var(--uep-fs-caption); }
+/* `.brand` is shared with the login card, which keeps the app's own text
+   tokens; only the sidebar's copy takes the nav palette. */
+.sidebar .brand-text b { color: var(--uep-text); }
+.sidebar .brand-text small { color: var(--uep-text-2); }
+
+/* The nav scrolls on its own when a short window cannot fit it, so the brand
+   and the account button stay put. It reaches out over the sidebar's side
+   padding and pads it back, so the selection bar on the inline-start edge and
+   the focus ring are not clipped by the scroll box. */
+.sidebar-nav {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  margin-inline: -12px;
+  padding-inline: 12px;
+  padding-bottom: 8px;
+}
+.nav-section { display: flex; flex-direction: column; gap: 2px; }
 
 .nav-section-label {
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
-  color: var(--text-dim);
-  padding: 16px 12px 6px;
+  font-size: var(--uep-fs-caption);
+  line-height: 16px;
+  font-weight: 600;
+  color: var(--uep-text-3);
+  padding: 18px 12px 6px;
 }
 
 .nav-item {
   display: flex;
   align-items: center;
-  gap: 11px;
-  padding: 9px 12px;
-  border-radius: var(--radius-sm);
-  color: var(--text-muted);
-  font-weight: 500;
-  font-size: 13.5px;
+  gap: 12px;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: var(--uep-radius-tile);
+  color: var(--uep-text);
+  font-weight: 400;
+  font-size: var(--uep-fs-body);
+  line-height: 20px;
   transition: background 0.16s, color 0.16s;
   position: relative;
 }
-.nav-item:hover { background: var(--surface-2); color: var(--text); }
-.nav-item.active { background: var(--signal-glow); color: var(--signal-strong); }
+.nav-item svg { color: var(--uep-text-3); flex-shrink: 0; }
+/* Icons are neutral; Month-end keeps its amber. Cobalt is the selected item's
+   alone (below). */
+.nav-section[data-tone='monthend'] .nav-item svg { color: var(--uep-nav-tone-monthend); }
+.nav-section[data-tone='tertiary'] .nav-item svg { color: var(--uep-text-3); }
+.nav-item:hover { background: var(--uep-track); }
+.nav-item:focus-visible {
+  outline: 2px solid var(--uep-accent);
+  outline-offset: 1px;
+}
+/* Selected: four cues, so it never rests on colour alone -- the white tile
+   lifted off the canvas, the heavier label, the accent icon and the bar on
+   the inline-start edge. */
+.nav-item.active {
+  background: var(--uep-surface);
+  box-shadow: 0 1px 2px rgba(20, 27, 43, 0.08);
+}
+.nav-item.active .nav-label { color: var(--uep-accent-hover); font-weight: 600; }
+.nav-section .nav-item.active svg { color: var(--uep-accent); }
 .nav-item.active::before {
   content: '';
   position: absolute;
-  left: -14px; top: 50%;
+  inset-inline-start: 0; top: 50%;
   transform: translateY(-50%);
-  width: 3px; height: 20px;
-  background: var(--signal);
-  border-radius: 0 3px 3px 0;
+  width: 3px; height: 16px;
+  background: var(--uep-accent);
+  border-radius: var(--uep-radius-sm);
 }
-.nav-item .badge {
-  margin-left: auto;
-  background: var(--signal);
-  color: #fff;
-  font-size: 11px;
+/* The drive test lifecycle: numbered circles in place of icons, joined by a
+   line that runs behind them from the first circle's centre to the last's.
+   The 20px circle takes an 18px slot (-1px each side) so step labels line up
+   with the icon items' labels; its centre is 12px item padding + 9px. */
+.nav-steps {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.nav-steps-line {
+  position: absolute;
+  inset-inline-start: 20px;
+  top: 19px;
+  bottom: 19px;
+  width: 2px;
+  background: var(--uep-border-strong);
+  z-index: 1;
+  pointer-events: none;
+}
+.step-num {
+  position: relative;
+  z-index: 2;
+  box-sizing: border-box;
+  width: 20px;
+  height: 20px;
+  margin-inline: -1px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--uep-border);
+  border-radius: var(--uep-radius-pill);
+  background: var(--uep-surface);
+  color: var(--uep-text-2);
+  font-size: var(--uep-fs-caption);
   font-weight: 600;
-  padding: 1px 7px;
-  border-radius: 20px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.nav-item.active .step-num {
+  background: var(--uep-accent);
+  border-color: var(--uep-accent);
+  color: var(--uep-on-accent);
+}
+
+.nav-item .badge {
+  margin-inline-start: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  background: var(--uep-accent);
+  color: var(--uep-on-accent);
+  font-size: var(--uep-fs-caption);
+  font-weight: 600;
+  line-height: 1;
+  border-radius: var(--uep-radius-card);
   font-variant-numeric: tabular-nums;
 }
 
 .sidebar-footer {
   margin-top: auto;
-  padding: 12px;
-  border-top: 1px solid var(--border-soft);
+  padding-top: 12px;
 }
 .user-chip { display: flex; align-items: center; gap: 10px; }
+/* Initials in --uep-accent-hover on --uep-accent-tint: 7.8:1. */
 .user-avatar {
-  width: 32px; height: 32px; border-radius: 8px;
-  background: var(--signal-glow);
+  width: 32px; height: 32px; border-radius: var(--uep-radius-pill);
+  background: var(--uep-accent-tint);
   display: grid; place-items: center;
-  font-family: var(--font-display); font-weight: 600; font-size: 13px;
-  color: var(--signal-strong);
+  font-family: var(--uep-font-sans); font-weight: 700; font-size: var(--uep-fs-caption);
+  color: var(--uep-accent-hover);
 }
 .user-chip .who { flex: 1; min-width: 0; }
-.user-chip .who b { font-size: 13px; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.user-chip .who small { color: var(--text-dim); font-size: 11px; }
+.user-chip .who b { font-size: var(--uep-fs-body); font-weight: 600; line-height: 18px; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--uep-text); }
+.user-chip .who small { color: var(--uep-text-2); font-size: var(--uep-fs-caption); line-height: 18px; }
+/* The account card keeps name and role to a line each: a longer one ends in
+   an ellipsis, and the full text is in the element's title (Layout.jsx). */
+.account-button .who small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .logout-btn {
-  background: transparent; border: none; color: var(--text-dim);
-  padding: 6px; border-radius: 6px; display: grid; place-items: center;
+  background: transparent; border: none; color: var(--uep-text-3);
+  padding: 6px; border-radius: var(--uep-radius-tile); display: grid; place-items: center;
   transition: color 0.15s, background 0.15s;
 }
-.logout-btn:hover { color: var(--red); background: var(--red-dim); }
+.logout-btn:hover { color: var(--uep-status-danger-ink); background: var(--uep-track); }
+.logout-btn:focus-visible {
+  outline: 2px solid var(--uep-accent);
+  outline-offset: 1px;
+}
+
+/* The account button: the chip itself, made a real button that opens the
+   account menu above it. */
+.account { position: relative; }
+/* A white card at the foot of the sidebar. */
+.account-button {
+  width: 100%;
+  background: var(--uep-surface);
+  border: none;
+  border-radius: var(--uep-radius-tile);
+  padding: 10px 12px;
+  box-shadow: 0 1px 2px rgba(20, 27, 43, 0.06);
+  text-align: start;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.account-button:hover,
+.account-button[aria-expanded='true'] { background: var(--uep-surface-subtle); }
+.account-button:focus-visible {
+  outline: 2px solid var(--uep-accent);
+  outline-offset: 1px;
+}
+.account-button .user-avatar { flex-shrink: 0; }
+.account-button .who small { display: block; }
+.account-chevron { color: var(--uep-text-3); flex-shrink: 0; }
+
+.account-menu {
+  position: absolute;
+  inset-inline: 0;
+  bottom: calc(100% + 8px);
+  z-index: 50;
+  background: var(--uep-surface);
+  border: 1px solid var(--uep-border);
+  border-radius: var(--uep-radius-card);
+  box-shadow: var(--uep-shadow-popover);
+  padding: 4px;
+}
+.account-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: none;
+  border-radius: var(--uep-radius-tile);
+  background: transparent;
+  font: inherit;
+  font-size: var(--uep-fs-body);
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--uep-text);
+  text-align: start;
+  cursor: pointer;
+}
+.account-menu-item svg { color: var(--uep-text-3); flex-shrink: 0; }
+.account-menu-item:hover,
+.account-menu-item:focus-visible { background: var(--uep-track); }
+.account-menu-item:focus-visible {
+  outline: 2px solid var(--uep-accent);
+  outline-offset: -2px;
+}
+/* Log out: the danger ink on white is 6.6:1. */
+.account-menu-item.danger,
+.account-menu-item.danger svg { color: var(--uep-danger); }
+.account-menu-divider {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--uep-border);
+}
 
 /* ---------- Main content ---------- */
+/* The main column: a flex column exactly as high as the shell. It never
+   scrolls; .page-outlet inside it does, or -- for a fill page -- does not
+   and hands the height on to the page's own cards. */
 .main {
-  padding: 30px 38px 60px;
-  max-width: 1280px;
-  width: 100%;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.page-outlet {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+/* A scrolling page: the app's padding, and content capped at 1,280px wide,
+   left-aligned as it always was -- the growing end padding does the cap, so
+   no wrapper is needed around pages that render a fragment. */
+.main-scroll .page-outlet {
+  display: block;
+  overflow-y: auto;
+  padding: 30px max(38px, calc(100% - 1280px + 38px)) 60px 38px;
+}
+.main-fill .page-outlet { overflow: hidden; }
+
+/* ---------- A fill page (components/PageFrame.jsx) ----------
+   Header, body, dock. The body takes the height left over; a card in it that
+   holds a long list is .card-fill, and the list scrolls in .table-scroll
+   under a sticky header. A body whose content is taller than the space --
+   a long tab that is not a one-screen design, like HC Review -- scrolls
+   inside the frame rather than being clipped; the document never does. */
+.page-frame {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.page-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px 32px 24px;
+  overflow-y: auto;
+}
+.page-dock:empty { display: none; }
+.card-fill {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.table-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+.table-scroll th,
+.table-scroll thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--uep-surface);
 }
 .page-head {
   display: flex;
@@ -265,18 +434,18 @@ input, select, textarea { font-family: inherit; font-size: 14px; }
   gap: 20px;
 }
 .page-head .eyebrow {
-  font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase;
-  color: var(--signal-strong); font-weight: 600; margin-bottom: 6px;
+  font-size: var(--uep-fs-small); line-height: 18px; font-weight: 600;
+  color: var(--uep-accent); margin-bottom: 4px;
 }
-.page-head h1 { font-size: 27px; }
-.page-head p { color: var(--text-muted); margin-top: 5px; max-width: 60ch; }
+.page-head h1 { font-size: var(--uep-fs-signin-title); line-height: 36px; font-weight: 600; letter-spacing: -0.01em; }
+.page-head p { color: var(--uep-text-2); font-size: var(--uep-fs-body); line-height: 20px; margin-top: 4px; max-width: 60ch; }
 
 /* ---------- Cards ---------- */
 .card {
-  background: var(--surface-1);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow-1);
+  background: var(--uep-surface);
+  border: 1px solid var(--uep-border);
+  border-radius: var(--uep-radius-card);
+  box-shadow: var(--uep-shadow-1);
 }
 .card-pad { padding: 20px; }
 
@@ -285,132 +454,141 @@ input, select, textarea { font-family: inherit; font-size: 14px; }
 
 /* KPI stat card */
 .stat {
-  background: var(--surface-1);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  background: var(--uep-surface);
+  border: 1px solid var(--uep-border);
+  border-radius: var(--uep-radius-card);
   padding: 18px;
   position: relative;
   overflow: hidden;
-  box-shadow: var(--shadow-1);
-}
-.stat::after {
-  content: '';
-  position: absolute; right: -30px; top: -30px;
-  width: 90px; height: 90px; border-radius: 50%;
-  background: radial-gradient(circle, var(--accent-glow, var(--signal-glow)), transparent 70%);
+  box-shadow: var(--uep-shadow-1);
 }
 .stat .label {
-  font-size: 12px; color: var(--text-muted); font-weight: 500;
+  font-size: var(--uep-fs-caption); color: var(--uep-text-2); font-weight: 500;
   display: flex; align-items: center; gap: 7px;
 }
 .stat .value {
-  font-family: var(--font-display);
-  font-size: 34px; font-weight: 600;
+  font-family: var(--uep-font-sans);
+  font-size: var(--uep-fs-kpi); font-weight: 600;
   margin-top: 10px; letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
-  color: var(--text);
+  color: var(--uep-text);
 }
-.stat .sub { font-size: 12px; color: var(--text-dim); margin-top: 2px; }
+.stat .sub { font-size: var(--uep-fs-caption); color: var(--uep-text-3); margin-top: 2px; }
 
 /* ---------- Buttons ---------- */
+/* Primary (.btn-primary), secondary (.btn), subtle (.btn-ghost), danger
+   (.btn-danger). One primary per screen. */
 .btn {
-  display: inline-flex; align-items: center; gap: 8px;
-  padding: 9px 16px; border-radius: var(--radius-sm);
-  border: 1px solid var(--border);
-  background: var(--surface-1); color: var(--text);
-  font-weight: 500; font-size: 13.5px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 36px; padding: 0 16px; border-radius: var(--uep-radius-control);
+  border: 1px solid var(--uep-border);
+  background: var(--uep-surface); color: var(--uep-text);
+  font-weight: 600; font-size: var(--uep-fs-body); line-height: 20px;
   transition: transform 0.12s, background 0.15s, border-color 0.15s, box-shadow 0.15s;
 }
-.btn:hover { background: var(--surface-2); border-color: #c6d0de; }
+.btn:hover { background: var(--uep-surface-subtle); border-color: var(--uep-border-strong); }
+.btn:focus-visible { outline: 2px solid var(--uep-accent); outline-offset: 2px; }
 .btn:active { transform: translateY(1px); }
 .btn-primary {
-  background: linear-gradient(180deg, var(--signal), var(--signal-strong));
-  color: #ffffff; border: none; font-weight: 600;
+  background: var(--uep-accent);
+  color: var(--uep-on-accent); border: none; font-weight: 600;
 }
-.btn-primary:hover { box-shadow: 0 6px 18px var(--signal-glow); }
-.btn-ghost { background: transparent; border-color: transparent; color: var(--text-muted); }
-.btn-ghost:hover { background: var(--surface-2); color: var(--text); }
-.btn-sm { padding: 6px 11px; font-size: 12.5px; }
-.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn-primary:hover { background: var(--uep-accent-hover); }
+.btn-ghost { background: transparent; border-color: transparent; color: var(--uep-accent); padding: 0 12px; }
+.btn-ghost:hover { background: var(--uep-accent-wash); border-color: transparent; color: var(--uep-accent-hover); }
+/* White on --uep-status-danger-ink 6.2:1; on the hover shade 7.6:1. */
+.btn-danger { background: var(--uep-status-danger-ink); color: var(--uep-on-accent); border: none; }
+.btn-danger:hover { background: var(--uep-danger-hover); }
+.btn-sm { min-height: 30px; padding: 0 12px; font-size: var(--uep-fs-small); }
+.btn:disabled,
+.btn:disabled:hover {
+  background: var(--uep-track); border-color: transparent; color: var(--uep-text-3);
+  cursor: not-allowed;
+}
+.btn-ghost:disabled,
+.btn-ghost:disabled:hover { background: transparent; }
 
 /* ---------- Tables ---------- */
 .table-wrap {
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border: 1px solid var(--uep-border);
+  border-radius: var(--uep-radius-card);
   overflow: hidden;
-  background: var(--surface-1);
-  box-shadow: var(--shadow-1);
+  background: var(--uep-surface);
+  box-shadow: var(--uep-shadow-1);
 }
 table { width: 100%; border-collapse: collapse; }
 thead th {
   text-align: left;
-  font-size: 11px; text-transform: uppercase; letter-spacing: 0.07em;
-  color: var(--text-dim); font-weight: 600;
+  font-size: var(--uep-fs-caption); text-transform: uppercase; letter-spacing: 0.07em;
+  color: var(--uep-text-3); font-weight: 600;
   padding: 12px 16px;
-  background: var(--surface-2);
-  border-bottom: 1px solid var(--border);
+  background: var(--uep-surface-subtle);
+  border-bottom: 1px solid var(--uep-border);
   white-space: nowrap;
 }
-tbody td { padding: 13px 16px; border-bottom: 1px solid var(--border-soft); font-size: 13.5px; }
+tbody td { padding: 13px 16px; border-bottom: 1px solid var(--uep-divider); font-size: var(--uep-fs-body); }
 tbody tr { transition: background 0.13s; }
-tbody tr:hover { background: var(--surface-2); }
+tbody tr:hover { background: var(--uep-surface-subtle); }
 tbody tr:last-child td { border-bottom: none; }
 
+/* The breakdown card's own table-view toggle: a denser row than the
+   platform default, to match the rest of this page's density. */
+.dt-mini-table thead th { padding: 8px 10px; }
+.dt-mini-table tbody td { padding: 6px 10px; font-size: var(--uep-fs-small); }
+
 /* ---------- Status pills ---------- */
+/* An ink on its own soft fill, with a dot, and always the word. */
 .pill {
   display: inline-flex; align-items: center; gap: 6px;
-  padding: 3px 10px; border-radius: 20px;
-  font-size: 12px; font-weight: 500; white-space: nowrap;
+  min-height: 24px; padding: 0 10px; border-radius: var(--uep-radius-card);
+  font-size: var(--uep-fs-caption); line-height: 16px; font-weight: 600; white-space: nowrap;
 }
-.pill::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-.pill-green { background: var(--green-dim); color: var(--green); }
-.pill-amber { background: var(--amber-dim); color: var(--amber); }
-.pill-red { background: var(--red-dim); color: var(--red); }
-.pill-cyan { background: var(--signal-glow); color: var(--signal-strong); }
-.pill-violet { background: var(--violet-dim); color: var(--violet); }
-.pill-dim { background: var(--surface-3); color: var(--text-muted); }
+.pill::before { content: ''; width: 6px; height: 6px; border-radius: var(--uep-radius-pill); background: currentColor; }
+.pill-green { background: var(--uep-status-success-soft); color: var(--uep-status-success-ink); }
+.pill-amber { background: var(--uep-status-pending-soft); color: var(--uep-status-pending-ink); }
+.pill-red { background: var(--uep-status-danger-soft); color: var(--uep-status-danger-ink); }
+.pill-cyan { background: var(--uep-accent-tint); color: var(--uep-accent-hover); }
+.pill-violet { background: var(--uep-status-ongoing-soft); color: var(--uep-status-ongoing-ink); }
+.pill-dim { background: var(--uep-divider); color: var(--uep-text-3); }
 
 /* ---------- Forms ---------- */
 .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 15px; }
-.field label { font-size: 12.5px; color: var(--text-muted); font-weight: 500; }
+.field label { font-size: var(--uep-fs-small); color: var(--uep-text-2); font-weight: 500; }
 .input, select.input, textarea.input {
-  background: var(--surface-1);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
+  background: var(--uep-surface);
+  border: 1px solid var(--uep-border);
+  border-radius: var(--uep-radius-control);
   padding: 10px 12px;
-  color: var(--text);
+  color: var(--uep-text);
   transition: border-color 0.15s, box-shadow 0.15s;
   width: 100%;
 }
 .input:focus, select.input:focus, textarea.input:focus {
   outline: none;
-  border-color: var(--signal);
-  box-shadow: 0 0 0 3px var(--signal-glow);
+  border-color: var(--uep-accent);
+  box-shadow: 0 0 0 3px var(--uep-accent-tint);
 }
-.input::placeholder { color: var(--text-dim); }
-.input-error, .input-error:focus { border-color: var(--red); }
-.input-error:focus { box-shadow: 0 0 0 3px var(--red-dim); }
+.input::placeholder { color: var(--uep-text-3); }
+.input-error, .input-error:focus { border-color: var(--uep-status-danger-ink); }
+.input-error:focus { box-shadow: 0 0 0 3px var(--uep-status-danger-soft); }
 .field-error {
-  font-size: 12px; color: var(--red); font-weight: 500;
-}
-.field-warning {
-  font-size: 12px; color: var(--amber); font-weight: 500;
+  font-size: var(--uep-fs-caption); color: var(--uep-status-danger-ink); font-weight: 500;
 }
 
 /* Inputs with an inline trailing action (e.g. show/hide password) */
 .input-with-action { position: relative; display: flex; }
 .input-with-action .input { padding-right: 40px; }
 .input-action-btn {
-  background: transparent; border: none; color: var(--text-dim);
+  background: transparent; border: none; color: var(--uep-text-3);
   display: inline-flex; align-items: center; justify-content: center;
-  cursor: pointer; border-radius: var(--radius-sm);
+  cursor: pointer; border-radius: var(--uep-radius-control);
   transition: color 0.15s, background 0.15s;
 }
 .input-with-action .input-action-btn {
   position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
   width: 30px; height: 30px;
 }
-.input-action-btn:hover { color: var(--text); background: var(--surface-2); }
+.input-action-btn:hover { color: var(--uep-text); background: var(--uep-surface-subtle); }
 .input-action-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
 .captcha-label-row {
@@ -421,64 +599,317 @@ tbody tr:last-child td { border-bottom: none; }
 
 /* Persistent, top-level form error banner (in addition to field-level errors) */
 .form-banner {
-  border-radius: var(--radius-sm);
+  border-radius: var(--uep-radius-control);
   padding: 10px 12px;
-  font-size: 13px;
+  font-size: var(--uep-fs-small);
   font-weight: 500;
   margin-bottom: 16px;
 }
-.form-banner-error { background: var(--red-dim); color: var(--red); }
-
-/* ---------- Login ---------- */
-.login-wrap {
-  min-height: 100vh; display: grid; place-items: center; position: relative; z-index: 1;
-  padding: 20px;
-}
-.login-card {
-  width: 100%; max-width: 400px;
-  background: var(--surface-1);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  padding: 36px 32px;
-  box-shadow: var(--shadow-2);
-}
-.login-card .brand { justify-content: center; padding-bottom: 8px; }
-.login-footer {
-  display: flex; align-items: center; justify-content: center; gap: 6px;
-  margin-top: 22px; padding-top: 18px;
-  border-top: 1px solid var(--border-soft);
-  color: var(--text-dim); font-size: 12px; text-align: center;
-}
-.login-footer a { color: var(--signal-strong); font-weight: 500; }
-.login-footer a:hover { text-decoration: underline; }
+.form-banner-error { background: var(--uep-status-danger-soft); color: var(--uep-status-danger-ink); }
 
 /* ---------- Misc ---------- */
 .row { display: flex; align-items: center; gap: 12px; }
 .between { justify-content: space-between; }
 .wrap { flex-wrap: wrap; }
-.muted { color: var(--text-muted); }
-.dim { color: var(--text-dim); }
+.muted { color: var(--uep-text-2); }
+.dim { color: var(--uep-text-3); }
 .spacer { flex: 1; }
 .mt-8 { margin-top: 8px; } .mt-16 { margin-top: 16px; } .mt-24 { margin-top: 24px; }
 .mb-16 { margin-bottom: 16px; }
 
-.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin-bottom: 24px; }
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--uep-border); margin-bottom: 24px; }
 .tab {
-  padding: 11px 18px; color: var(--text-muted); font-weight: 500;
+  padding: 11px 18px; color: var(--uep-text-2); font-weight: 500;
   border-bottom: 2px solid transparent; margin-bottom: -1px;
   transition: color 0.15s, border-color 0.15s; background: none; border-top: none; border-left: none; border-right: none;
 }
-.tab:hover { color: var(--text); }
-.tab.active { color: var(--signal-strong); border-bottom-color: var(--signal); }
+.tab:hover { color: var(--uep-text); }
+.tab.active { color: var(--uep-accent-hover); border-bottom-color: var(--uep-accent); }
 
+/* ---------- Cobalt components (components/ui.jsx) ---------- */
+
+/* Tabs: quiet labels, the selected one heavier with a short accent bar. */
+.ui-tabs { display: flex; gap: 4px; flex-wrap: wrap; }
+.ui-tab {
+  position: relative;
+  height: 38px; padding: 0 14px;
+  border: none; border-radius: var(--uep-radius-control);
+  background: transparent; color: var(--uep-text-2);
+  font-size: var(--uep-fs-body); line-height: 20px; font-weight: 500;
+}
+.ui-tab:hover { color: var(--uep-text); background: rgba(20, 27, 43, 0.04); }
+.ui-tab[aria-selected='true'] { color: var(--uep-text); font-weight: 600; }
+.ui-tab[aria-selected='true']::after {
+  content: '';
+  position: absolute;
+  inset-inline-start: 50%; bottom: 2px;
+  width: 20px; height: 3px; margin-inline-start: -10px;
+  border-radius: var(--uep-radius-sm);
+  background: var(--uep-accent);
+}
+.ui-tab:focus-visible { outline: 2px solid var(--uep-accent); outline-offset: -2px; }
+.ui-tab { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; flex: none; }
+.ui-tab svg { flex: none; }
+/* A tab's count: neutral, and accent on the selected tab. The alert chip
+   ("4 late") is the one place a tab carries a status colour. */
+.ui-tab-count,
+.ui-tab-alert {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 22px; height: 20px; padding: 0 7px; border-radius: var(--uep-radius-card);
+  font-size: var(--uep-fs-caption); line-height: var(--uep-lh-caption); font-weight: 600;
+}
+.ui-tab-count { background: var(--uep-divider); color: var(--uep-text-3); }
+.ui-tab[aria-selected='true'] .ui-tab-count { background: var(--uep-accent-tint); color: var(--uep-accent-hover); }
+.ui-tab-alert { background: var(--uep-status-danger-soft); color: var(--uep-status-danger-ink); }
+.ui-tab-sep { color: var(--uep-text-3); flex: none; align-self: center; }
+/* Tabs that are one thing with several queues (the fix loop): a track wash
+   around them, under a label. No chevron inside it. */
+.ui-tab-group {
+  display: flex; align-items: center; gap: 2px;
+  padding: 0 4px 0 12px; border-radius: var(--uep-radius-tile);
+  background: var(--uep-divider);
+}
+.ui-tab-group-label {
+  display: inline-flex; align-items: center; gap: 6px; padding-inline-end: 4px;
+  font-size: var(--uep-fs-caption); line-height: var(--uep-lh-caption); font-weight: 600;
+  color: var(--uep-text-2); white-space: nowrap; cursor: help;
+}
+/* The archive: at the far end, behind a divider. */
+.ui-tab-end { display: flex; align-items: center; gap: 4px; margin-inline-start: auto; }
+.ui-tab-end::before {
+  content: ''; align-self: stretch; width: 1px; margin: 8px 8px 8px 0; background: var(--uep-border);
+}
+
+/* ---------- PageBar (ui.jsx) ----------
+   The one-screen pages' header: 131px in all. Row 1 (min 60px): eyebrow over
+   the title, the context after a divider, the actions at the far end. Row 2
+   (50px): the tabs, and their view controls at the far end. */
+.page-bar {
+  flex: none;
+  padding: 20px 32px 0;
+  background: var(--uep-page);
+  border-bottom: 1px solid var(--uep-border);
+}
+.page-bar-row { display: flex; align-items: center; gap: 20px; min-height: 60px; min-width: 0; }
+.page-bar-titles { flex: none; }
+.page-bar-eyebrow {
+  font-size: var(--uep-fs-small); line-height: var(--uep-lh-meta); font-weight: 600; color: var(--uep-accent);
+}
+.page-bar-title {
+  font-size: var(--uep-fs-page-title); line-height: var(--uep-lh-display); font-weight: 600;
+  letter-spacing: -0.01em; white-space: nowrap;
+}
+.page-bar-subtitle {
+  margin: 2px 0 0; font-size: var(--uep-fs-small); line-height: var(--uep-lh-meta); color: var(--uep-text-2);
+}
+.page-bar-context {
+  display: flex; align-items: center; min-width: 0;
+  padding-inline-start: 20px; border-inline-start: 1px solid var(--uep-border);
+  align-self: stretch; margin-block: 8px;
+}
+.page-bar-actions {
+  display: flex; align-items: center; gap: 8px; margin-inline-start: auto; flex: none;
+}
+.page-bar-tabs {
+  display: flex; align-items: center; gap: 12px;
+  height: 50px; min-width: 0;
+}
+.page-bar-tabs > .ui-tabs { flex-wrap: nowrap; flex: 1 1 auto; min-width: 0; align-items: center; }
+.page-bar-tabs-right { display: flex; align-items: center; gap: 8px; margin-inline-start: auto; flex: none; }
+.page-bar .ui-tab { height: 38px; }
+.page-bar .ui-seg-option { height: 30px; }
+
+/* ---------- ProcessStepper ----------
+   1 › 2 › 3 in the PageBar's context slot. The current step is the accent
+   wash with a filled number; the others are links (or plain text for a
+   screen this person cannot open). */
+.stepper ol { display: flex; align-items: center; gap: 4px; list-style: none; }
+.stepper li { display: flex; align-items: center; gap: 4px; }
+.stepper-sep { color: var(--uep-text-3); flex: none; }
+.stepper-step {
+  display: inline-flex; align-items: center; gap: 8px;
+  height: 32px; padding: 0 10px 0 6px; border-radius: var(--uep-radius-pill);
+  font-size: var(--uep-fs-body); line-height: var(--uep-lh-control); font-weight: 500;
+  color: var(--uep-text-2); white-space: nowrap;
+}
+a.stepper-step:hover { background: var(--uep-track); color: var(--uep-text); }
+a.stepper-step:focus-visible { outline: 2px solid var(--uep-accent); outline-offset: 1px; }
+.stepper-step.is-muted { color: var(--uep-text-3); }
+.stepper-num {
+  display: grid; place-items: center; width: 22px; height: 22px; border-radius: var(--uep-radius-pill);
+  border: 1px solid var(--uep-border-strong); background: var(--uep-surface);
+  font-size: var(--uep-fs-caption); line-height: 1; font-weight: 600;
+}
+.stepper-step.is-current { background: var(--uep-accent-wash); color: var(--uep-accent-hover); font-weight: 600; box-shadow: inset 0 0 0 1px var(--uep-accent-on-tint); }
+.stepper-step.is-current .stepper-num { background: var(--uep-accent); border-color: var(--uep-accent); color: var(--uep-on-accent); }
+/* A narrower header: tabs drop their icons (the labels carry them), so a
+   process row of six tabs still fits at 1280. */
+@media (max-width: 1360px) {
+  .page-bar .ui-tab > svg { display: none; }
+  .page-bar .ui-tab { padding: 0 10px; }
+}
+/* A narrower header keeps the current step's name and numbers the rest. */
+@media (max-width: 1360px) {
+  .stepper-step:not(.is-current) .stepper-label { display: none; }
+  .stepper-step:not(.is-current) { padding: 0 5px; }
+}
+
+/* Segmented control: pressed buttons in a track. */
+.ui-seg {
+  display: inline-flex; flex-wrap: wrap; gap: 2px;
+  padding: 3px; border-radius: var(--uep-radius-tile);
+  background: var(--uep-page);
+}
+.ui-seg-option {
+  height: 32px; padding: 0 14px;
+  border: none; border-radius: var(--uep-radius-control);
+  background: transparent; color: var(--uep-text-2);
+  font-size: var(--uep-fs-body); line-height: 20px; font-weight: 500; white-space: nowrap;
+}
+.ui-seg-option:hover { color: var(--uep-text); }
+.ui-seg-option[aria-pressed='true'],
+.ui-seg-option[aria-selected='true'] {
+  background: var(--uep-surface); color: var(--uep-text); font-weight: 600;
+  box-shadow: 0 1px 2px rgba(20, 27, 43, 0.12);
+}
+.ui-seg-option:focus-visible { outline: 2px solid var(--uep-accent); outline-offset: 1px; }
+
+/* Card: border plus the faint shadow, 10px corners, optional header. */
+.ui-card {
+  background: var(--uep-surface);
+  border: 1px solid var(--uep-border);
+  border-radius: var(--uep-radius-card);
+  box-shadow: var(--uep-shadow-1);
+  padding: 20px 24px 24px;
+  display: flex; flex-direction: column; gap: 16px;
+}
+.ui-card-head { display: flex; align-items: flex-start; gap: 14px; }
+/* Icon chips are neutral: an icon is decoration, and cobalt means selected. */
+.ui-card-chip {
+  width: 36px; height: 36px; flex-shrink: 0;
+  border-radius: var(--uep-radius-tile);
+  display: grid; place-items: center;
+  background: var(--uep-divider); color: var(--uep-text-2);
+}
+.ui-card-titles { flex: 1; min-width: 0; }
+.ui-card-title { font-size: var(--uep-fs-section); line-height: 24px; font-weight: 600; letter-spacing: 0; }
+.ui-card-desc { margin-top: 2px; color: var(--uep-text-2); font-size: var(--uep-fs-body); line-height: 21px; max-width: 760px; }
+.ui-card-actions { display: flex; align-items: center; gap: 8px; margin-inline-start: auto; }
+
+/* KPI card (ui.jsx): a neutral 36px chip and a 15/22 title, then the 30/38
+   figure with a note at the end of its line, then the card's floor. */
+.kpi-card {
+  display: flex; flex-direction: column; gap: 12px; min-width: 0;
+  padding: 20px; background: var(--uep-surface);
+  border: 1px solid var(--uep-border); border-radius: var(--uep-radius-card); box-shadow: var(--uep-shadow-1);
+}
+.kpi-card-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.kpi-card-chip {
+  display: grid; place-items: center; width: 36px; height: 36px; flex: none;
+  border-radius: var(--uep-radius-tile); background: var(--uep-divider); color: var(--uep-text-2);
+}
+.kpi-card-title { font-size: var(--uep-fs-15); line-height: var(--uep-lh-title); font-weight: 600; color: var(--uep-text); white-space: nowrap; }
+.kpi-card-badge { margin-inline-start: auto; }
+.kpi-card-line { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.kpi-card-figure { font-size: var(--uep-fs-kpi); line-height: var(--uep-lh-figure); font-weight: 600; letter-spacing: -0.01em; color: var(--uep-text); }
+.kpi-card-aside {
+  margin-inline-start: auto; text-align: end;
+  font-size: var(--uep-fs-small); line-height: var(--uep-lh-meta); color: var(--uep-text-2);
+}
+.kpi-card-aside b { color: var(--uep-text); font-weight: 700; }
+
+/* Meter (ui.jsx): an accent share on the plain track, 8px, with an optional
+   2px ink tick for "expected by today". */
+.meter { position: relative; display: inline-block; height: 8px; border-radius: var(--uep-radius-sm); background: var(--uep-track); }
+.meter-fill { position: absolute; inset-block: 0; inset-inline-start: 0; border-radius: var(--uep-radius-sm); background: var(--uep-accent); }
+.meter-tick {
+  position: absolute; top: -3px; bottom: -3px; width: 2px; margin-inline-start: -1px;
+  border-radius: var(--uep-radius-sm); background: var(--uep-text);
+}
+
+/* Banner: a message about the page, tinted by tone, always in words too. */
+.banner {
+  display: flex; align-items: flex-start; gap: 12px;
+  padding: 12px 16px;
+  border: 1px solid; border-radius: var(--uep-radius-tile);
+  font-size: var(--uep-fs-body); line-height: 21px;
+}
+.banner-icon { flex-shrink: 0; margin-top: 1px; }
+.banner-body { flex: 1; min-width: 0; }
+.banner-title { font-weight: 600; }
+.banner-info { background: var(--uep-banner-info-bg); border-color: var(--uep-banner-info-border); color: var(--uep-banner-info-text); }
+.banner-info .banner-icon { color: var(--uep-banner-info-icon); }
+.banner-warning { background: var(--uep-banner-warning-bg); border-color: var(--uep-banner-warning-border); color: var(--uep-banner-warning-text); }
+.banner-warning .banner-icon { color: var(--uep-banner-warning-icon); }
+.banner-error { background: var(--uep-banner-error-bg); border-color: var(--uep-banner-error-border); color: var(--uep-banner-error-text); }
+.banner-error .banner-icon { color: var(--uep-banner-error-icon); }
+.banner-success { background: var(--uep-banner-success-bg); border-color: var(--uep-banner-success-border); color: var(--uep-banner-success-text); }
+.banner-success .banner-icon { color: var(--uep-banner-success-icon); }
+
+/* Tables: .table is comfortable (52px rows), .table-compact dense (40px).
+   Headers are sentence case, tertiary, 12/600; rows are divided by hairlines. */
+.table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.table th {
+  text-align: start;
+  font-size: var(--uep-fs-caption); line-height: 16px; font-weight: 600;
+  text-transform: none; letter-spacing: 0;
+  color: var(--uep-text-3);
+  background: transparent;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--uep-border);
+}
+.table td,
+.table tbody th {
+  height: 52px;
+  padding: 6px 12px;
+  font-size: var(--uep-fs-body); line-height: 20px;
+  color: var(--uep-text);
+  border-bottom: 1px solid var(--uep-divider);
+  vertical-align: middle;
+}
+.table tbody th { text-align: start; font-weight: 500; text-transform: none; letter-spacing: 0; background: transparent; }
+.table tbody tr:hover { background: var(--uep-surface-subtle); }
+.table tbody tr:last-child td,
+.table tbody tr:last-child th { border-bottom: none; }
+.table .num { text-align: end; }
+.table-compact td,
+.table-compact tbody th { height: 40px; padding-block: 4px; }
+
+/* A tab's own count. Grey by default; the active tab's count is a filled
+   pill (white on the accent) so it reads as "this is the one you're on and
+   here's how many are waiting", not just a number among several. */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: var(--uep-radius-pill);
+  background: var(--uep-track);
+  color: var(--uep-text-2);
+  font-size: var(--uep-fs-caption);
+  font-weight: 600;
+  line-height: 1;
+}
+/* The selected tab's count: the accent, as selection is everywhere. */
+.badge-active { background: var(--uep-accent); color: var(--uep-on-accent); }
+
+.text-farsi { font-family: var(--uep-font-persian); font-size: var(--uep-fs-15); line-height: var(--uep-lh-body); }
+.nowrap { white-space: nowrap; }
+/* Read by assistive technology, not drawn. */
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
 .empty {
-  text-align: center; padding: 54px 20px; color: var(--text-dim);
+  text-align: center; padding: 54px 20px; color: var(--uep-text-3);
 }
 .empty svg { margin-bottom: 12px; opacity: 0.5; }
 
 .spinner {
-  width: 18px; height: 18px; border-radius: 50%;
-  border: 2px solid var(--border); border-top-color: var(--signal);
+  width: 18px; height: 18px; border-radius: var(--uep-radius-pill);
+  border: 2px solid var(--uep-border); border-top-color: var(--uep-accent);
   animation: spin 0.7s linear infinite;
 }
 @keyframes spin { to { transform: rotate(360deg); } }
@@ -488,24 +919,25 @@ tbody tr:last-child td { border-bottom: none; }
   display: flex; flex-direction: column; gap: 10px;
 }
 .toast {
-  background: var(--surface-1); border: 1px solid var(--border);
-  border-left: 3px solid var(--signal);
-  padding: 12px 16px; border-radius: var(--radius-sm);
-  box-shadow: var(--shadow-2); min-width: 260px; max-width: 360px;
+  background: var(--uep-surface); border: 1px solid var(--uep-border);
+  border-left: 3px solid var(--uep-accent);
+  padding: 12px 16px; border-radius: var(--uep-radius-control);
+  box-shadow: var(--uep-shadow-popover); min-width: 260px; max-width: 360px;
 }
-.toast.error { border-left-color: var(--red); }
-.toast.success { border-left-color: var(--green); }
-.toast b { font-size: 13px; display: block; }
-.toast small { color: var(--text-muted); font-size: 12.5px; }
+.toast.error { border-left-color: var(--uep-status-danger-ink); }
+.toast.success { border-left-color: var(--uep-status-success-ink); }
+.toast b { font-size: var(--uep-fs-small); display: block; }
+.toast small { color: var(--uep-text-2); font-size: var(--uep-fs-small); }
 
 @media (max-width: 860px) {
   .app-shell { grid-template-columns: 1fr; }
   .sidebar {
-    position: fixed; z-index: 40; width: 248px;
+    position: fixed; z-index: 40; width: 224px;
     transform: translateX(-100%); transition: transform 0.25s;
   }
   .sidebar.open { transform: translateX(0); }
-  .main { padding: 20px; }
+  .main-scroll .page-outlet { padding: 20px; }
+  .page-body { padding: 16px 20px 20px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -525,17 +957,17 @@ tbody tr:last-child td { border-bottom: none; }
   gap: 12px;
   flex-wrap: wrap;
   padding: 14px 16px;
-  background: var(--surface-1);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  background: var(--uep-surface);
+  border: 1px solid var(--uep-border);
+  border-radius: var(--uep-radius-card);
 }
 
 /* Segmented filter. One control, so the eye reads it as a single choice
    rather than a row of unrelated buttons. */
 .seg {
   display: inline-flex;
-  background: var(--surface-3);
-  border-radius: 999px;
+  background: var(--uep-track);
+  border-radius: var(--uep-radius-pill);
   padding: 3px;
   gap: 2px;
 }
@@ -543,39 +975,39 @@ tbody tr:last-child td { border-bottom: none; }
 .seg button {
   border: 0;
   background: transparent;
-  color: var(--text-muted);
+  color: var(--uep-text-2);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--uep-fs-small);
   font-weight: 500;
   padding: 6px 14px;
-  border-radius: 999px;
+  border-radius: var(--uep-radius-pill);
   cursor: pointer;
   white-space: nowrap;
   transition: background .14s ease, color .14s ease;
 }
 
-.seg button:hover { color: var(--text); }
+.seg button:hover { color: var(--uep-text); }
 
 .seg button[aria-pressed="true"] {
-  background: var(--surface-1);
-  color: var(--text);
-  box-shadow: var(--shadow-1);
+  background: var(--uep-surface);
+  color: var(--uep-text);
+  box-shadow: var(--uep-shadow-1);
 }
 
 .seg .seg-count {
   font-variant-numeric: tabular-nums;
   opacity: .6;
   margin-left: 6px;
-  font-size: 12px;
+  font-size: var(--uep-fs-caption);
 }
 
 .acc-search {
   display: flex;
   align-items: center;
   gap: 8px;
-  background: var(--surface-2);
-  border: 1px solid var(--border-soft);
-  border-radius: 999px;
+  background: var(--uep-surface-subtle);
+  border: 1px solid var(--uep-divider);
+  border-radius: var(--uep-radius-pill);
   padding: 0 6px 0 12px;
   min-width: 230px;
 }
@@ -584,40 +1016,40 @@ tbody tr:last-child td { border-bottom: none; }
   border: 0;
   background: transparent;
   font: inherit;
-  font-size: 13.5px;
-  color: var(--text);
+  font-size: var(--uep-fs-body);
+  color: var(--uep-text);
   padding: 8px 0;
   width: 100%;
   outline: none;
 }
 
-.acc-search input::placeholder { color: var(--text-dim); }
+.acc-search input::placeholder { color: var(--uep-text-3); }
 
 /* ---- the list ---- */
 .acc-table { width: 100%; border-collapse: collapse; }
 
 .acc-table th {
   text-align: left;
-  font-size: 10.5px;
+  font-size: var(--uep-fs-caption);
   font-weight: 600;
   letter-spacing: .12em;
   text-transform: uppercase;
-  color: var(--text-dim);
+  color: var(--uep-text-3);
   padding: 0 14px 10px;
   white-space: nowrap;
 }
 
 .acc-table td {
   padding: 13px 14px;
-  border-top: 1px solid var(--border-soft);
+  border-top: 1px solid var(--uep-divider);
   vertical-align: middle;
 }
 
 .acc-table tbody tr { transition: background .12s ease; }
-.acc-table tbody tr:hover { background: var(--surface-2); }
+.acc-table tbody tr:hover { background: var(--uep-surface-subtle); }
 
-.acc-primary { font-weight: 600; color: var(--text); line-height: 1.3; }
-.acc-secondary { font-size: 11.5px; color: var(--text-dim); margin-top: 2px; }
+.acc-primary { font-weight: 600; color: var(--uep-text); line-height: 1.3; }
+.acc-secondary { font-size: var(--uep-fs-caption); color: var(--uep-text-3); margin-top: 2px; }
 .acc-num { font-variant-numeric: tabular-nums; }
 
 /* Site status rides under the site code rather than standing as its own
@@ -625,22 +1057,22 @@ tbody tr:last-child td { border-bottom: none; }
    Final it reads as a competing answer to the same question. */
 .acc-site-state {
   display: inline-block;
-  font-size: 10.5px;
+  font-size: var(--uep-fs-caption);
   font-weight: 600;
   letter-spacing: .02em;
   margin-top: 3px;
-  color: var(--text-dim);
+  color: var(--uep-text-3);
 }
-.acc-site-state.is-closed { color: var(--green); }
-.acc-site-state.is-partial { color: var(--amber); }
+.acc-site-state.is-closed { color: var(--uep-status-success-ink); }
+.acc-site-state.is-partial { color: var(--uep-status-pending-ink); }
 
 .tech-chip {
   display: inline-block;
-  font-size: 11px;
+  font-size: var(--uep-fs-caption);
   font-weight: 600;
-  color: var(--text-muted);
-  background: var(--surface-3);
-  border-radius: 5px;
+  color: var(--uep-text-2);
+  background: var(--uep-track);
+  border-radius: var(--uep-radius-sm);
   padding: 2px 6px;
   margin-right: 4px;
   font-variant-numeric: tabular-nums;
@@ -648,13 +1080,13 @@ tbody tr:last-child td { border-bottom: none; }
 
 .acc-flag {
   display: inline-block;
-  font-size: 11px;
+  font-size: var(--uep-fs-caption);
   font-weight: 600;
   padding: 2px 8px;
-  border-radius: 999px;
+  border-radius: var(--uep-radius-pill);
 }
-.acc-flag.is-review { color: var(--amber); background: var(--amber-dim); }
-.acc-flag.is-returned { color: var(--red); background: var(--red-dim); }
+.acc-flag.is-review { color: var(--uep-status-pending-ink); background: var(--uep-status-pending-soft); }
+.acc-flag.is-returned { color: var(--uep-status-danger-ink); background: var(--uep-status-danger-soft); }
 
 /* ---- the village screen: two authorities, side by side ---- */
 .auth-grid {
@@ -668,9 +1100,9 @@ tbody tr:last-child td { border-bottom: none; }
 }
 
 .auth-panel {
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface-1);
+  border: 1px solid var(--uep-border);
+  border-radius: var(--uep-radius-card);
+  background: var(--uep-surface);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -681,11 +1113,11 @@ tbody tr:last-child td { border-bottom: none; }
   align-items: center;
   gap: 8px;
   padding: 13px 15px;
-  border-bottom: 1px solid var(--border-soft);
+  border-bottom: 1px solid var(--uep-divider);
 }
 
-.auth-head .auth-name { font-weight: 600; font-size: 14px; }
-.auth-head .auth-where { font-size: 11.5px; color: var(--text-dim); }
+.auth-head .auth-name { font-weight: 600; font-size: var(--uep-fs-body); }
+.auth-head .auth-where { font-size: var(--uep-fs-caption); color: var(--uep-text-3); }
 
 .auth-body { padding: 15px; display: flex; flex-direction: column; gap: 13px; }
 
@@ -695,14 +1127,14 @@ tbody tr:last-child td { border-bottom: none; }
   align-items: center;
   gap: 10px;
   padding: 9px 11px;
-  border: 1px solid var(--border-soft);
-  border-radius: var(--radius-sm);
-  background: var(--surface-2);
+  border: 1px solid var(--uep-divider);
+  border-radius: var(--uep-radius-control);
+  background: var(--uep-surface-subtle);
 }
 
 .tech-row .tech-name {
   font-weight: 600;
-  font-size: 13px;
+  font-size: var(--uep-fs-small);
   min-width: 30px;
   font-variant-numeric: tabular-nums;
 }
@@ -710,339 +1142,86 @@ tbody tr:last-child td { border-bottom: none; }
 .choice { display: inline-flex; gap: 4px; margin-left: auto; }
 
 .choice button {
-  border: 1px solid var(--border);
-  background: var(--surface-1);
-  color: var(--text-muted);
+  border: 1px solid var(--uep-border);
+  background: var(--uep-surface);
+  color: var(--uep-text-2);
   font: inherit;
-  font-size: 12.5px;
+  font-size: var(--uep-fs-small);
   font-weight: 500;
   padding: 5px 12px;
-  border-radius: 999px;
+  border-radius: var(--uep-radius-pill);
   cursor: pointer;
   transition: all .13s ease;
 }
 
-.choice button:hover { border-color: var(--text-dim); color: var(--text); }
+.choice button:hover { border-color: var(--uep-text-3); color: var(--uep-text); }
 
 .choice button[aria-pressed="true"].is-yes {
-  background: var(--green); border-color: var(--green); color: #fff;
+  background: var(--uep-status-success-ink); border-color: var(--uep-status-success-ink); color: var(--uep-on-accent);
 }
 .choice button[aria-pressed="true"].is-no {
-  background: var(--red); border-color: var(--red); color: #fff;
+  background: var(--uep-status-danger-ink); border-color: var(--uep-status-danger-ink); color: var(--uep-on-accent);
 }
 
 .auth-empty {
-  font-size: 13px;
-  color: var(--text-dim);
+  font-size: var(--uep-fs-small);
+  color: var(--uep-text-3);
   text-align: center;
   padding: 18px 6px;
 }
 
 /* A returned submission states why, in the place the fix will happen. */
 .reason {
-  border-left: 3px solid var(--red);
-  background: var(--red-dim);
-  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  border-left: 3px solid var(--uep-status-danger-ink);
+  background: var(--uep-status-danger-soft);
+  border-radius: 0 var(--uep-radius-control) var(--uep-radius-control) 0;
   padding: 10px 13px;
-  font-size: 13px;
-  color: var(--text);
+  font-size: var(--uep-fs-small);
+  color: var(--uep-text);
 }
 
 .round-line {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 12.5px;
-  color: var(--text-muted);
+  font-size: var(--uep-fs-small);
+  color: var(--uep-text-2);
   padding: 9px 0;
-  border-top: 1px solid var(--border-soft);
+  border-top: 1px solid var(--uep-divider);
 }
 
 .link-btn {
   border: 0;
   background: transparent;
-  color: var(--signal-strong);
+  color: var(--uep-accent-hover);
   font: inherit;
-  font-size: 12.5px;
+  font-size: var(--uep-fs-small);
   font-weight: 500;
   cursor: pointer;
   padding: 0;
 }
 .link-btn:hover { text-decoration: underline; }
 
-/* ===================================================================
-   My Work — the acceptance workspace.
-
-   Two panes: a queue on the left that is read top-to-bottom, and one
-   village on the right that is worked front-to-back. The whole point of
-   the layout is that the pane on the right never changes shape — a
-   contractor filing a letter and a coordinator validating one are doing
-   the same job in the same place, so switching role must not mean
-   learning a second screen.
-   =================================================================== */
-
-.mywork {
-  display: grid;
-  grid-template-columns: 300px 1fr;
-  gap: 16px;
-  align-items: start;
+/* ---- Dialog and drawer shells ----
+   One backdrop value for every dialog and drawer, and a z-index scale:
+     --z-drawer (the scrim under it one below), --z-modal above that, so a
+     confirm step opened from a drawer lands on top of the drawer. */
+:root {
+  --z-scrim: 60;
+  --z-drawer: 61;
+  --z-modal-scrim: 70;
+  --z-modal: 71;
+  --scrim: rgba(20, 27, 43, 0.40);
 }
-
-/* ---- left: the queue ---- */
-.queue { padding: 14px; position: sticky; top: 24px; }
-
-.queue-search {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 36px;
-  padding: 0 10px;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-}
-.queue-search input {
-  border: 0;
-  background: transparent;
-  font: inherit;
-  font-size: 13px;
-  color: var(--text);
-  width: 100%;
-  outline: none;
-}
-.queue-search input::placeholder { color: var(--text-dim); }
-
-/* Wraps rather than overflowing: "Awaiting my review 12" does not fit a
-   third of a 300px column, and flex items refuse to shrink below their
-   content — so without this the chips spilled out of the queue and painted
-   over the village pane beside it. */
-.queue-filters { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-
-.queue-filter {
-  flex: 1 1 auto;
-  min-width: 0;
-  border: 1px solid var(--border);
-  background: var(--surface-1);
-  color: var(--text-muted);
-  font: inherit;
-  font-size: 12px;
-  font-weight: 500;
-  padding: 6px 4px;
-  border-radius: var(--radius-sm);
-  white-space: nowrap;
-  transition: background .14s ease, border-color .14s ease, color .14s ease;
-}
-.queue-filter:hover { background: var(--surface-2); color: var(--text); }
-.queue-filter[aria-pressed="true"] {
-  background: rgba(14, 163, 148, 0.08);
-  border-color: var(--signal);
-  color: var(--signal-strong);
-}
-.queue-filter .n { font-variant-numeric: tabular-nums; opacity: .75; margin-left: 4px; }
-
-.queue-list {
-  margin-top: 12px;
-  max-height: calc(100vh - 260px);
-  overflow-y: auto;
-  margin-right: -6px;
-  padding-right: 6px;
-}
-
-.queue-group {
-  font-size: 10.5px;
-  font-weight: 600;
-  letter-spacing: .12em;
-  text-transform: uppercase;
-  color: var(--text-dim);
-  padding: 14px 4px 6px;
-}
-.queue-group:first-child { padding-top: 2px; }
-
-.queue-item {
-  display: block;
-  width: 100%;
-  text-align: left;
-  border: 0;
-  border-left: 3px solid transparent;
-  background: transparent;
-  font: inherit;
-  padding: 12px 14px;
-  border-radius: 8px;
-  transition: background .12s ease;
-}
-.queue-item:hover { background: var(--surface-2); }
-.queue-item[aria-current="true"] {
-  background: rgba(14, 163, 148, 0.08);
-  border-left-color: var(--signal);
-  border-radius: 0 8px 8px 0;
-}
-
-.queue-item .line { display: flex; align-items: center; gap: 8px; }
-.queue-item .name {
-  font-family: var(--font-display);
-  font-weight: 500;
-  font-size: 13.5px;
-  color: var(--text);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.queue-item .why {
-  margin-top: 3px;
-  font-size: 11.5px;
-  color: var(--text-muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* A pill small enough to ride inside a queue row without setting the
-   row's height. */
-.pill-xs { font-size: 10.5px; padding: 2px 7px; }
-.pill-xs::before { width: 5px; height: 5px; }
-
-/* ---- right: the village ---- */
-.surface-soft {
-  background: var(--surface-2);
-  border: 1px solid var(--border-soft);
-  border-radius: var(--radius-sm);
-}
-
-.village-name {
-  font-family: var(--font-display);
-  font-size: 24px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  /* Roomier than a Latin display line would need: village names are Persian,
-     and Vazirmatn's descenders run into the line below at 1.15. */
-  line-height: 1.35;
-}
-
-.caps {
-  font-size: 10.5px;
-  font-weight: 600;
-  letter-spacing: .12em;
-  text-transform: uppercase;
-  color: var(--text-dim);
-}
-
-/* One authority: a border colour that says where it stands before the
-   pill is read. */
-.auth-card { padding: 13px 15px; border-left: 3px solid var(--text-dim); }
-.auth-card.is-approved { border-left-color: var(--signal); }
-.auth-card.is-blocked  { border-left-color: var(--red); }
-.auth-card.is-waiting  { border-left-color: var(--amber); }
-.auth-card.is-idle     { border-left-color: #c8d2e0; }
-
-.auth-card .who { display: flex; align-items: center; gap: 8px; }
-.auth-card .role { font-weight: 600; font-size: 13px; }
-.auth-card .where { font-size: 11.5px; color: var(--text-dim); }
-.auth-card .letter { margin-top: 8px; font-size: 12.5px; color: var(--text-muted); }
-
-/* ---- the form ---- */
-.form-head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 16px 20px;
-  border-bottom: 1px solid var(--border-soft);
-}
-.form-head h3 { font-family: var(--font-display); font-size: 16px; }
-
-.verdict-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 0;
-}
-.verdict-row .tech {
-  font-family: var(--font-display);
-  font-size: 13.5px;
-  font-weight: 500;
-  min-width: 34px;
-}
-
-.tiles { display: flex; gap: 8px; margin-left: auto; }
-
-.tile {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  border: 1px solid var(--border);
-  background: var(--surface-1);
-  color: var(--text-muted);
-  font: inherit;
-  font-size: 12.5px;
-  font-weight: 500;
-  padding: 7px 13px;
-  border-radius: var(--radius-sm);
-  transition: background .13s ease, border-color .13s ease, color .13s ease;
-}
-.tile:hover { border-color: #c6d0de; color: var(--text); }
-.tile[aria-pressed="true"].is-yes {
-  background: var(--green-dim);
-  border-color: var(--green);
-  color: var(--green);
-}
-.tile[aria-pressed="true"].is-no {
-  background: var(--red-dim);
-  border-color: var(--red);
-  color: var(--red);
-}
-.tile:disabled { opacity: .55; cursor: default; }
-
-.dropzone {
-  border: 1px dashed var(--border);
-  background: var(--surface-2);
-  border-radius: var(--radius-sm);
-  padding: 22px 16px;
-  text-align: center;
-  color: var(--text-muted);
-  font-size: 13px;
-  cursor: pointer;
-  transition: border-color .14s ease, background .14s ease;
-}
-.dropzone:hover, .dropzone.is-over {
-  border-color: var(--signal);
-  background: rgba(14, 163, 148, 0.05);
-}
-
-.file-card {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 14px;
-}
-.file-card .icon {
-  width: 38px; height: 38px;
-  display: grid; place-items: center;
-  border-radius: var(--radius-sm);
-  background: var(--signal-glow);
-  color: var(--signal-strong);
-  flex-shrink: 0;
-}
-.file-card .meta { font-size: 11.5px; color: var(--text-dim); margin-top: 2px; }
-
-.form-foot {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 14px 20px;
-  border-top: 1px solid var(--border-soft);
-  background: var(--surface-2);
-  border-radius: 0 0 var(--radius) var(--radius);
-}
-
-/* ---- drawer / modal shells shared by history and the bulk letter ---- */
 .drawer {
   position: fixed;
-  top: 0; right: 0;
+  top: 0; inset-inline-end: 0;
   height: 100vh;
   width: min(560px, 100vw);
-  background: var(--bg);
-  border-left: 1px solid var(--border);
-  box-shadow: var(--shadow-2);
-  z-index: 61;
+  background: var(--uep-page);
+  border-inline-start: 1px solid var(--uep-border);
+  box-shadow: var(--uep-shadow-popover);
+  z-index: var(--z-drawer);
   display: flex;
   flex-direction: column;
 }
@@ -1051,12 +1230,21 @@ tbody tr:last-child td { border-bottom: none; }
   align-items: center;
   gap: 12px;
   padding: 16px 20px;
-  background: var(--surface-1);
-  border-bottom: 1px solid var(--border);
+  background: var(--uep-surface);
+  border-bottom: 1px solid var(--uep-border);
 }
 .drawer .body, .modal .body { overflow-y: auto; padding: 20px; }
+.modal-title { font-size: var(--uep-fs-section); line-height: 24px; font-weight: 600; }
+.modal-foot {
+  display: flex; justify-content: flex-end; gap: 8px;
+  padding: 14px 20px;
+  background: var(--uep-surface);
+  border-top: 1px solid var(--uep-border);
+}
+.modal-message { color: var(--uep-text-2); font-size: var(--uep-fs-body); line-height: 21px; }
 
-.scrim { position: fixed; inset: 0; background: rgba(20, 35, 60, .34); z-index: 60; }
+.scrim { position: fixed; inset: 0; background: var(--scrim); z-index: var(--z-scrim); }
+.scrim.scrim-modal { z-index: var(--z-modal-scrim); }
 
 /* Centring lives on the wrapper, not the panel: framer-motion animates the
    panel's transform, which would overwrite a translate(-50%, -50%) and leave
@@ -1067,51 +1255,2470 @@ tbody tr:last-child td { border-bottom: none; }
   display: grid;
   place-items: center;
   padding: 16px;
-  z-index: 61;
+  z-index: var(--z-drawer);
   pointer-events: none;
 }
+.modal-wrap.modal-wrap-top { z-index: var(--z-modal); }
 
 .modal {
   pointer-events: auto;
   width: min(760px, calc(100vw - 32px));
   max-height: min(760px, calc(100vh - 48px));
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-2);
+  background: var(--uep-page);
+  border-radius: var(--uep-radius-card);
+  box-shadow: var(--uep-shadow-popover);
   display: flex;
   flex-direction: column;
   overflow: hidden;
 }
+.modal:focus { outline: none; }
+.modal.modal-sm { width: min(440px, calc(100vw - 32px)); background: var(--uep-surface); }
+.modal.modal-sm header { border-bottom: none; padding-bottom: 4px; }
+.modal.modal-sm .body { padding-top: 4px; }
+.modal.modal-sm .modal-foot { border-top: none; padding-top: 4px; }
 
 .check-row {
   display: flex;
   align-items: center;
   gap: 10px;
   padding: 9px 12px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--uep-radius-control);
 }
-.check-row:hover { background: var(--surface-2); }
-.check-row input { accent-color: var(--signal); width: 15px; height: 15px; }
-
-/* ---- narrow ---- */
-.queue-toggle { display: none; }
-
-@media (max-width: 900px) {
-  .mywork { grid-template-columns: 1fr; }
-  .queue { position: static; }
-  .queue-toggle { display: inline-flex; }
-  /* The queue becomes a drawer from the top: on a phone the village is the
-     work, and the list is how you get to the next one. */
-  .queue.is-collapsed .queue-search,
-  .queue.is-collapsed .queue-filters,
-  .queue.is-collapsed .queue-list { display: none; }
-  .queue-list { max-height: 46vh; }
-}
+.check-row:hover { background: var(--uep-surface-subtle); }
+.check-row input { accent-color: var(--uep-accent); width: 15px; height: 15px; }
 
 @media (max-width: 600px) {
-  .authority-grid { grid-template-columns: minmax(0, 1fr) !important; }
-  .village-head { flex-direction: column; align-items: flex-start !important; }
   .field-pair { grid-template-columns: minmax(0, 1fr) !important; }
-  .form-foot { flex-wrap: wrap; }
 }
+
+/* Two fields sharing a row, so a card fills its width instead of trailing
+   off into empty space. Collapses with everything else on a phone. */
+.field-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+@media (max-width: 600px) { .field-pair { grid-template-columns: minmax(0, 1fr); } }
+
+/* An action card's secondary escape hatch, below a hairline rather than in
+   a competing box of its own. */
+.card-foot { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--uep-divider); }
+.disclosure {
+  background: none; border: none; padding: 0;
+  display: inline-flex; align-items: center; gap: 7px;
+  color: var(--uep-text-2); font-size: var(--uep-fs-small); font-weight: 500;
+}
+.disclosure:hover { color: var(--uep-text); }
+
+/* ===================================================================
+   Drive Test dashboard.
+
+   ONE COLOUR RULE, AND EVERYTHING ELSE IS INK. Colour on this page means a
+   state and nothing else: green is a drive test that is finished, indigo is
+   work in flight, red is a problem. Those three hues appear nowhere except
+   where they mean that. Everything that is not a state — tracks, gridlines,
+   rules, labels, values — is a step of the neutral ramp.
+
+   That rule is the whole of the fix. The page this replaces drew ongoing in
+   the brand teal (the same teal as the nav-active state and the primary
+   button, so a neutral series read as "the selected thing"), plan in violet,
+   waiting in amber, and the achievement bands in a fourth scale; five hues
+   competed and none of them was reliably about anything. The teal is now
+   the application's colour and not the data's, and amber is gone: against
+   this red it is 3.4 ΔE apart under deutan, so a red-green reader could not
+   tell an ongoing site from a problematic one.
+
+   ONE CARD PER QUESTION. Sections used to be separated by a hairline rule and
+   whitespace, on the argument that nine identical boxes flatten the
+   hierarchy. True of nine boxes competing to be the headline; false here,
+   because after the hero nothing on this page outranks anything else, and
+   what the reader actually does is arrive for one section. A rule is a weak
+   boundary next to a table with its own borders — the province table read as
+   the province section's roof. So: the hero carries the weight, every other
+   section is the same quiet card, and the tables sit inside them.
+   =================================================================== */
+
+/* Visually hidden, but still in the accessibility tree.
+   `clip-path` rather than the deprecated `clip`, and note the positioned
+   ancestor this relies on: an absolutely positioned element whose containing
+   block is the viewport is NOT clipped by an intervening `overflow: auto`, so
+   one of these inside a horizontally scrolled table lands hundreds of pixels
+   to the right and drags the whole document with it. `.table-wrap` is
+   `position: relative` below so that cannot happen. */
+.dt-sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
+}
+
+.dt-farsi { font-family: var(--uep-font-persian); }
+.dt-good { color: var(--uep-status-success-ink); font-weight: 500; }
+.dt-label {
+  font-size: var(--uep-fs-caption); color: var(--uep-text-2); font-weight: 500;
+}
+
+/* ---------- the header's scope and actions (Toolbar.jsx) ----------
+   The province scope is a button in the PageBar's context slot; a narrowed
+   page shows the province's name and a clear button beside it. */
+.dt-scope { position: relative; display: flex; align-items: center; gap: 6px; }
+.dt-scope-btn {
+  display: inline-flex; align-items: center; gap: 8px;
+  height: 36px; padding: 0 10px 0 12px;
+  border: 1px solid var(--uep-border-strong); border-radius: var(--uep-radius-control);
+  background: var(--uep-surface); color: var(--uep-text);
+  font-size: var(--uep-fs-body); line-height: var(--uep-lh-control); font-weight: 500; white-space: nowrap;
+}
+.dt-scope-btn svg { color: var(--uep-text-2); flex: none; }
+.dt-scope-btn:hover { background: var(--uep-surface-subtle); }
+.dt-scope-btn:focus-visible { outline: 2px solid var(--uep-accent); outline-offset: 2px; }
+.dt-scope-btn.is-scoped { border-color: var(--uep-accent); background: var(--uep-accent-wash); color: var(--uep-accent-hover); }
+.dt-scope-btn .dt-farsi { font-size: var(--uep-fs-15); line-height: var(--uep-lh-body); }
+.dt-scope-menu {
+  position: absolute; z-index: 50; inset-block-start: calc(100% + 6px); inset-inline-start: 0;
+  min-width: 220px; max-height: 360px; overflow-y: auto; padding: 6px;
+  background: var(--uep-surface); border-radius: var(--uep-radius-tile); box-shadow: var(--uep-shadow-popover);
+}
+.dt-scope-option {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  width: 100%; min-height: 36px; padding: 0 10px; border: 0; border-radius: var(--uep-radius-control);
+  background: none; color: var(--uep-text); text-align: start;
+  font-size: var(--uep-fs-body); line-height: var(--uep-lh-control);
+}
+.dt-scope-option .dt-farsi { font-size: var(--uep-fs-15); line-height: var(--uep-lh-body); }
+.dt-scope-option:hover, .dt-scope-option:focus-visible { background: var(--uep-accent-wash); outline: none; }
+.dt-scope-option[aria-checked='true'] { color: var(--uep-accent-hover); font-weight: 600; }
+.dt-clear {
+  display: grid; place-items: center;
+  width: 28px; height: 28px; border: 0; border-radius: var(--uep-radius-pill);
+  background: var(--uep-track); color: var(--uep-text-2);
+}
+.dt-clear:hover { background: var(--uep-status-danger-soft); color: var(--uep-status-danger-ink); }
+.dt-clear:focus-visible { outline: 2px solid var(--uep-accent); outline-offset: 1px; }
+/* Why this card's figures did not narrow with the rest of the page. */
+.dt-scope-note {
+  margin: 0 0 12px; font-size: var(--uep-fs-small); line-height: var(--uep-lh-meta); color: var(--uep-text-2);
+}
+.dt-freshness {
+  display: inline-flex; align-items: center; gap: 8px; margin-inline-end: 4px;
+  font-size: var(--uep-fs-small); line-height: var(--uep-lh-meta); color: var(--uep-text-3); font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+/* Never green (green means approved): grey while fresh, amber once older than a day. */
+.dt-freshness-dot { width: 8px; height: 8px; border-radius: var(--uep-radius-pill); background: var(--uep-text-3); flex: none; }
+.dt-freshness[data-stale] .dt-freshness-dot { background: var(--uep-status-pending-dot); }
+.dt-spin { animation: spin 0.9s linear infinite; }
+
+/* ---------- the bench ---------- */
+.dt-bench { display: grid; gap: var(--uep-dt-gap); min-width: 0; }
+
+/* ---------- the hero ----------
+   Completion rate first, the counts it is made of underneath, the backlog as
+   an accent badge, and a segmented track for the split.
+
+   The band used to lead with geometry — a split bar, then a ring — and both
+   failed the same way at the rate this programme actually runs at: with ~95%
+   done, the other two states are slivers a couple of pixels (or degrees)
+   wide, and they are what a reader came to look at. Nothing here depends on a
+   small segment being legible. Every figure is text at a size that does not
+   move with its share; the track only carries the shape of the split.
+
+   Written in logical properties throughout so the band mirrors cleanly when a
+   Persian label puts a run of it in RTL. */
+/* ---------- the KPI band: four equal cards ----------
+   On-air, DT done, Pending, and Pending Status. Four equal columns give each
+   card the same weight, and every card is the same shape: a header row with a
+   tinted icon beside the label, the figure at the card's full width, an
+   optional bar, and one element pushed to the card's floor. That last rule is
+   what makes four cards of different content end up the same height with their
+   bottom lines agreeing, instead of three short cards beside a tall one.
+
+   EACH CARD IS THREE TONES OF ONE HUE: the 3px leading edge, the icon's
+   fill, and the gradient behind it. The hue itself is not chosen here — it is
+   the state token the rest of the page already uses for that thing, because
+   the rule on this dashboard is that a hue means a state and nothing else (see
+   constants.js, and the contrast and deuteranope measurements beside the
+   tokens in :root). On-air takes the neutral rather than a hue of its own: it
+   is the denominator, not a state something is in.
+
+   Written in logical properties throughout so the band mirrors cleanly when a
+   Persian label puts a run of it in RTL. */
+.dt-kpi-band {
+  display: grid;
+  gap: var(--uep-dt-gap);
+  grid-template-columns: repeat(4, 1fr);
+  align-items: stretch;
+}
+.dt-kpi-card {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--uep-border);
+  border-inline-start: 3px solid var(--kpi-accent);
+  border-radius: var(--uep-radius-card);
+  box-shadow: var(--uep-shadow-1);
+  background-image: linear-gradient(135deg, var(--kpi-tint) 0%, var(--uep-surface) 58%);
+  background-color: var(--uep-surface);
+  padding: 13px 15px;
+  min-width: 0;
+}
+.dt-kpi-card[data-kpi="onair"] {
+  --kpi-accent: var(--uep-text-3);
+  --kpi-tint: rgba(138, 149, 166, 0.07);
+  --kpi-ic: var(--uep-divider);
+}
+.dt-kpi-card[data-kpi="done"] {
+  --kpi-accent: var(--uep-status-success-ink);
+  --kpi-tint: rgba(30, 122, 85, 0.07);
+  --kpi-ic: var(--uep-status-success-soft);
+}
+.dt-kpi-card[data-kpi="pending"] {
+  --kpi-accent: var(--uep-status-danger-ink);
+  --kpi-tint: rgba(178, 58, 48, 0.06);
+  --kpi-ic: var(--uep-status-danger-soft);
+}
+.dt-kpi-card[data-kpi="status"] {
+  --kpi-accent: var(--uep-status-ongoing-ink);
+  --kpi-tint: rgba(63, 79, 176, 0.06);
+  --kpi-ic: var(--uep-status-ongoing-soft);
+}
+
+.dt-kpi-title {
+  font-size: var(--uep-fs-small); font-weight: 600; color: var(--uep-text-2);
+  min-width: 0;
+}
+
+.dt-kpi-figure {
+  font-family: var(--uep-font-sans); font-size: var(--uep-fs-greeting); font-weight: 700;
+  letter-spacing: -0.025em; line-height: 1.2; color: var(--uep-text);
+}
+/* Every figure in the band opens the sites behind it -- the page's core
+   feature -- so it has to look like it does, on a screen with no hover too.
+   A quiet dotted rule at rest, the card's own hue when pointed at, and a real
+   focus ring for the keyboard. The figure keeps its ink colour throughout:
+   On air's hue is the neutral, and greying a figure on hover reads as
+   disabled rather than as live. */
+a.dt-kpi-figure {
+  text-decoration: underline dotted var(--uep-border);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 5px;
+  border-radius: var(--uep-radius-sm);
+}
+a.dt-kpi-figure:hover {
+  text-decoration-style: solid;
+  text-decoration-color: var(--kpi-accent);
+}
+a.dt-kpi-figure:focus-visible,
+a.dt-status-row:focus-visible {
+  outline: 2px solid var(--kpi-accent);
+  outline-offset: 2px;
+}
+.dt-kpi-pct {
+  font-size: var(--uep-fs-body); font-weight: 600; color: var(--kpi-accent);
+}
+
+/* The split track. One rule for the two-part bar under DT done and Pending
+   and the three-part stack above the pending breakdown — they are the same
+   object, and a second rule would be a second set of rounding. */
+.dt-kpi-split {
+  display: flex; block-size: 6px; border-radius: var(--uep-radius-sm); overflow: hidden;
+  margin-block-start: 9px; background: var(--uep-track);
+}
+.dt-kpi-split > i { display: block; block-size: 100%; }
+
+
+/* The strip of outstanding tiles that used to sit under this band —
+   `.acc-remaining-strip` and its `.acc-tile-*` parts — is gone. It split
+   Remaining three ways (needs an answer / with an authority / never filed)
+   directly beneath a card that now splits the same number two ways, and one
+   figure divided two different ways on one screen is a screen people stop
+   trusting. My Work still holds the four queue buckets, which is where that
+   split is acted on. */
+
+/* The change chip, and the floor rule.
+   `margin-block-start: auto` on whichever element ends the card is what
+   pushes it to the card's base — the chip on the first three cards, the part
+   list on the fourth — so all four fill their shared height. */
+.dt-delta {
+  display: flex; align-items: center; gap: 5px;
+}
+.dt-kpi-card > .dt-delta {
+  margin-block-start: auto; padding-block-start: 9px;
+  font-size: var(--uep-fs-caption); color: var(--uep-text-2);
+}
+.dt-delta-pill b {
+  background: var(--uep-surface-subtle); border-radius: var(--uep-radius-sm);
+  padding: 1px 6px; font-weight: 600; font-size: var(--uep-fs-caption);
+}
+.dt-delta-pill b[data-tone="good"] { background: var(--uep-status-success-soft); }
+.dt-delta-pill b[data-tone="bad"] { background: var(--uep-status-danger-soft); }
+.dt-delta-since { color: var(--uep-text-3); font-size: var(--uep-fs-caption); }
+
+/* ---------- the pending breakdown: stack above, named parts below ----------
+   Each part carries a swatch AND a word AND a figure. Never the swatch alone:
+   green and brick are not separable under deuteranopia (see the note beside
+   the tokens in :root), so a reader who cannot tell two segments apart reads
+   the parts instead.
+
+   THREE COLUMNS, NOT THREE ROWS, wherever the card is wide enough. As rows the
+   parts made this the tallest card in the band by 30-45px, and a band of
+   equal cards takes the height of its tallest -- so the other three carried a
+   dead strip through their middles to make room for it. As columns it lands
+   within a few pixels of DT done and Pending, and every part is a larger
+   target for a finger. Below 240px of card the three labels no longer fit
+   side by side, and the container query drops them back to rows. It is the
+   card's own width that decides, not the viewport's: the band reflows to two
+   and then one column, so the same viewport can give this card either. */
+.dt-kpi-card[data-kpi="status"] { container: kpi-status / inline-size; }
+.dt-status-list {
+  list-style: none; margin: 0; padding: 0;
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px;
+  margin-block-start: auto; padding-block-start: 9px;
+}
+.dt-status-row {
+  display: flex; flex-direction: column; gap: 1px;
+  padding: 3px 4px;
+  border-radius: var(--uep-radius-control);
+  color: inherit;
+  transition: background 0.14s;
+}
+a.dt-status-row:hover { background: var(--uep-surface-subtle); }
+/* Wraps rather than truncates. A state name cut to "Proble..." is exactly
+   the text a reader who cannot separate the colours depends on, so the rule
+   is that it is never hidden -- a second line is the price if a card is ever
+   narrower than the threshold below expects. */
+.dt-status-name {
+  font-size: var(--uep-fs-caption); color: var(--uep-text-2); font-weight: 500;
+  line-height: 1.35; overflow-wrap: anywhere;
+}
+.dt-status-figs {
+  display: flex; align-items: center; gap: 6px;
+}
+.dt-status-num {
+  font-family: var(--uep-font-sans); font-size: var(--uep-fs-card-title); font-weight: 700;
+  color: var(--uep-text); line-height: 1.25;
+}
+.dt-status-pct {
+  font-size: var(--uep-fs-caption); color: var(--uep-text-3);
+}
+/* Rows again, swatch first, once the card is too narrow for three columns.
+   `display: contents` lifts the figures into the row's own grid so the swatch
+   can lead the line the way a legend does, without a second copy of it. */
+/* 271, not 239: at three columns under about 272px a column is narrower
+   than "Problematic", which then broke mid-word. */
+@container kpi-status (max-width: 271px) {
+  .dt-status-list {
+    grid-template-columns: minmax(0, 1fr); gap: 1px;
+  }
+  .dt-status-row {
+    display: grid; grid-template-columns: 8px minmax(0, 1fr) auto 4ch;
+    align-items: center; column-gap: 8px; padding: 2px 4px;
+  }
+  .dt-status-figs { display: contents; }
+  .dt-status-row .dt-kpi-part-dot { order: -1; }
+  .dt-status-name { font-size: var(--uep-fs-small); }
+  .dt-status-num { font-size: var(--uep-fs-body); font-weight: 600; justify-self: end; }
+  .dt-status-pct { text-align: end; }
+}
+.dt-kpi-part-dot {
+  inline-size: 8px; block-size: 8px; border-radius: var(--uep-radius-sm); flex: none;
+}
+
+/* Sparkline (still used elsewhere) */
+.dt-spark { display: block; overflow: visible; }
+
+.dt-kpi-skeleton .dt-skeleton-row { display: block; }
+.dt-kpi-skeleton .dt-skeleton-row:last-child { grid-column: span 1; }
+
+@media (max-width: 1100px) {
+  .dt-kpi-band { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 720px) {
+  .dt-kpi-band { grid-template-columns: 1fr; }
+}
+
+
+
+.dt-delta {
+  display: inline-flex; align-items: center; gap: 4px; font-weight: 500;
+  font-variant-numeric: tabular-nums; font-size: var(--uep-fs-body);
+}
+
+/* ---------- sections, as cards ----------
+   The Cobalt card (see .ui-card): white, a border and the faint shadow, 10px
+   corners, 20/24 padding, and a header of icon chip + 17px title. No rule
+   under the header -- the 16px gap is the separation. */
+.dt-section {
+  display: flex; flex-direction: column; gap: 16px;
+  background: var(--uep-surface);
+  border: 1px solid var(--uep-border);
+  border-radius: var(--uep-radius-card);
+  box-shadow: var(--uep-shadow-1);
+  padding: 20px 24px 24px;
+  min-width: 0;
+}
+.dt-section-head {
+  display: flex; align-items: center; gap: 14px;
+}
+/* Title and subtitle share one line -- the subtitle is a clause on the
+   heading, not a second row, so a card's chrome costs less height. */
+.dt-section-head > div {
+  display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; min-width: 0;
+}
+.dt-section-title {
+  font-size: var(--uep-fs-section); line-height: 24px; font-weight: 600; letter-spacing: 0;
+  white-space: nowrap;
+}
+.dt-section-sub {
+  font-size: var(--uep-fs-small); line-height: 18px; color: var(--uep-text-2); margin: 0; max-width: 56ch;
+}
+.dt-section-actions { margin-left: auto; }
+.dt-section-body { padding: 0; }
+/* The inline card header: mark, title, total, then the controls pushed
+   right. One line, because the control is part of the question the card
+   asks and a row of its own made it furniture to get past. */
+.dt-section-head-inline {
+  display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap;
+}
+.dt-section-head-inline .dt-section-title { margin: 0; }
+.dt-section-controls { margin-inline-start: auto; display: flex; align-items: center; gap: 8px; }
+.dt-section-dot {
+  width: 9px; height: 9px; border-radius: var(--uep-radius-sm); flex: none;
+  display: inline-block;
+}
+
+.dt-section-total {
+  display: inline-flex; align-items: baseline; gap: 8px;
+  font-size: var(--uep-fs-small); line-height: 18px; color: var(--uep-text-3);
+}
+.dt-section-total b {
+  font-size: var(--uep-fs-queue-count); line-height: 28px; font-weight: 600; color: var(--uep-text);
+  font-variant-numeric: tabular-nums;
+}
+.dt-section-total svg { align-self: center; }
+
+.dt-empty {
+  text-align: center; padding: 30px 20px; color: var(--uep-text-3); font-size: var(--uep-fs-small);
+}
+.dt-note { font-size: var(--uep-fs-small); color: var(--uep-text-3); margin: 10px 0 0; line-height: 1.5; }
+.dt-note-inline { font-size: var(--uep-fs-caption); color: var(--uep-text-3); margin-left: 10px; }
+
+.dt-failed {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  background: var(--uep-status-danger-soft); color: var(--uep-status-danger-ink);
+  border-radius: var(--uep-radius-control); padding: 13px 16px; font-size: var(--uep-fs-small);
+}
+.dt-failed b { font-weight: 600; }
+.dt-failed span { flex: 1; min-width: 200px; color: var(--uep-text); }
+/* A section's failure on the dashboard is the Cobalt error Banner; the
+   drill panels (this page's and the Acceptance Dashboard's) keep the rule
+   above until they move. */
+.banner.dt-failed {
+  align-items: center; gap: 12px; padding: 12px 16px;
+  border-radius: var(--uep-radius-tile); font-size: var(--uep-fs-body); line-height: 21px;
+  background: var(--uep-banner-error-bg); color: var(--uep-banner-error-text);
+}
+.banner.dt-failed span { color: inherit; }
+/* The page-level failure is the error Banner; its button sits under the
+   sentence rather than floating off to the side. */
+.dt-page-error p { margin: 2px 0 0; }
+.dt-page-error .btn { margin-top: 12px; }
+
+.dt-skeleton { display: grid; gap: 10px; }
+.dt-skeleton-row {
+  height: 14px; border-radius: var(--uep-radius-tile); width: 100%;
+  background: linear-gradient(90deg, var(--uep-surface-subtle), var(--uep-track), var(--uep-surface-subtle));
+  background-size: 200% 100%;
+  animation: dt-shimmer 1.3s ease-in-out infinite;
+}
+@keyframes dt-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+/* ---------- a chart's key ----------
+   Two or more marks on screen means a legend, always. It is the dependable
+   identity channel; colour-matching alone is not one. */
+.dt-key {
+  display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+  margin-bottom: 14px; font-size: var(--uep-fs-caption); color: var(--uep-text-2);
+}
+.dt-key-note { color: var(--uep-text-3); font-style: italic; }
+
+/* ---------- ranked bars ---------- */
+.dt-bars {
+  list-style: none; margin: 0; padding: 0; display: grid; gap: 2px;
+}
+.dt-bar-link {
+  display: grid; align-items: center; gap: 12px;
+  grid-template-columns: minmax(90px, 32%) minmax(0, 1fr) 44px 40px 16px;
+  padding: 6px 8px; border-radius: var(--uep-radius-control);
+  color: inherit; transition: background .13s;
+}
+a.dt-bar-link:hover { background: var(--uep-surface-subtle); }
+a.dt-bar-link:focus-visible { outline: 2px solid var(--uep-accent); outline-offset: -2px; }
+a.dt-bar-link:hover .dt-bar-go { opacity: 1; transform: translateX(2px); }
+.dt-bar-static { cursor: default; }
+.dt-bar-label {
+  font-size: var(--uep-fs-body); line-height: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.dt-bar-label.dt-farsi { font-size: var(--uep-fs-15); line-height: 22px; font-weight: 500; }
+.dt-muted .dt-bar-label { color: var(--uep-text-2); font-style: italic; font-weight: 400; }
+.dt-bar-value { font-size: var(--uep-fs-body); font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.dt-bar-share { font-size: var(--uep-fs-caption); color: var(--uep-text-3); text-align: right; font-variant-numeric: tabular-nums; }
+.dt-bar-go { opacity: 0; color: var(--uep-text-3); transition: opacity .15s, transform .15s; }
+
+/* The track is a visible object, not a two-per-cent tint. The old bars sat on
+   --uep-track over --uep-surface, so the unfilled remainder never read and the
+   bars floated with no scale behind them. Thin, because the mark is the data
+   and a 20px block of saturated colour is not more information. */
+.dt-track {
+  display: block; position: relative; height: 6px;
+  background: var(--uep-track);
+  border-radius: var(--uep-radius-sm); overflow: hidden;
+}
+.dt-track-fill { display: block; height: 100%; border-radius: var(--uep-radius-sm); }
+
+/* ---------- contractor scorecard: sortable table ----------
+   A rank column, then Contractor, Assignment, DT done, Ongoing and
+   Achievement as one pill -- the sortable-table pattern SiteList.jsx also
+   uses, rather than a bespoke layout. */
+.dt-col-rank { width: 30px; }
+.dt-rank-badge {
+  display: grid; place-items: center; width: 24px; height: 24px;
+  border-radius: var(--uep-radius-pill); flex: none;
+  font-size: var(--uep-fs-caption); font-weight: 600; font-variant-numeric: tabular-nums;
+  background: var(--uep-divider); color: var(--uep-text-2);
+}
+.dt-rank-badge-empty { background: none; }
+.dt-contractor-name {
+  font-size: var(--uep-fs-15); line-height: 22px; font-weight: 500; color: var(--uep-text); text-decoration: none;
+}
+a.dt-contractor-name:hover { text-decoration: underline; text-decoration-color: var(--uep-border); }
+/* The unattributed row is not a company: dimmed and italic rather than a
+   per-cell inline style, so the whole row reads apart at a glance. */
+.dt-row-unattributed { color: var(--uep-text-2); font-style: italic; }
+.dt-row-unattributed .dt-contractor-name { font-weight: 400; }
+
+/* Achievement, as one pill rather than a coloured percentage cell. Amber
+   sits back in this one place on the page: a pill's own shape and label
+   carry the reading, so this reads as a status chip rather than a data
+   series that has to stay colour-blind distinct from Ongoing. */
+.dt-pill {
+  display: inline-flex; align-items: center; justify-self: end;
+  min-height: 24px; padding: 0 10px; border-radius: var(--uep-radius-pill);
+  font-size: var(--uep-fs-caption); line-height: 16px; font-weight: 600; font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+/* Status inks on their own soft fills -- every pair clears 4.5:1. The mid
+   band was a dark amber on cream (about 4.0:1); it is the pending pair now. */
+.dt-pill-good { background: var(--uep-status-success-soft); color: var(--uep-status-success-ink); }
+.dt-pill-mid { background: var(--uep-status-pending-soft); color: var(--uep-status-pending-ink); }
+.dt-pill-bad { background: var(--uep-status-danger-soft); color: var(--uep-status-danger-ink); }
+.dt-pill-dim { background: var(--uep-divider); color: var(--uep-text-3); }
+
+/* ---------- province breakdown: sortable table ----------
+   All 31 provinces in one table, sortable on any column -- the same
+   sortable-table pattern the contractor scorecard and SiteList.jsx use.
+   Each row is still its own scope-the-dashboard control, which is why the
+   row keeps the name `.dt-province-card` carried over from the card layout
+   it replaces rather than a fresh `dt-province-row` -- see ProvinceList for
+   why a row can be that control and a table row does not usually signal it
+   can. */
+.dt-province-card[role='button'] { cursor: pointer; }
+.dt-province-card:focus-visible { outline: 2px solid var(--uep-accent); outline-offset: -2px; }
+.dt-province-name { font-size: var(--uep-fs-15); line-height: 22px; font-weight: 500; }
+.dt-province-rate { font-weight: 600; }
+.dt-rank { color: var(--uep-text-3); font-size: var(--uep-fs-caption); font-weight: 600; width: 32px; }
+
+/* Province search, in the card header. */
+.dt-province-search-wrap {
+  display: flex; align-items: center; gap: 8px;
+  padding: 0 12px; inline-size: 240px; min-height: 36px;
+  background: var(--uep-surface); border-radius: var(--uep-radius-control);
+  border: 1px solid var(--uep-dt-muted, var(--uep-border-strong));
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.dt-province-search-wrap:focus-within {
+  border-color: var(--uep-accent); box-shadow: 0 0 0 3px var(--uep-accent-tint);
+}
+.dt-province-search-wrap svg { color: var(--uep-text-3); flex: none; }
+.dt-province-search {
+  border: 0; background: transparent; outline: none;
+  font-family: var(--uep-font-sans); font-size: var(--uep-fs-body); line-height: 20px; color: var(--uep-text);
+  width: 100%; min-height: 34px;
+}
+.dt-province-search::placeholder { color: var(--uep-text-3); }
+
+/* Action column */
+.dt-th-action { width: 32px; }
+.dt-action-cell { text-align: center; width: 32px; }
+.dt-action-arrow { color: var(--uep-text-3); transition: color .14s; }
+.dt-province-card[role='button']:hover .dt-action-arrow { color: var(--uep-accent); }
+
+.dt-figures {
+  display: grid; gap: 12px; margin-bottom: 20px;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+}
+.dt-figure-tile {
+  background: var(--uep-surface-subtle);
+  border: 1px solid var(--uep-divider);
+  border-radius: var(--uep-radius-card);
+  padding: 13px 16px; display: flex; flex-direction: column; gap: 5px;
+}
+.dt-figure-emphasis { background: var(--uep-surface); border-color: var(--uep-border); }
+.dt-figure-label {
+  display: flex; align-items: center; gap: 6px;
+  font-size: var(--uep-fs-small); font-weight: 500; color: var(--uep-text-2);
+}
+.dt-figure {
+  font-family: var(--uep-font-sans); font-size: var(--uep-fs-greeting); font-weight: 600;
+  letter-spacing: -0.02em; font-variant-numeric: tabular-nums; line-height: 1.1;
+}
+.dt-figure-note { font-size: var(--uep-fs-caption); color: var(--uep-text-3); }
+
+/* ---------- breakdown chrome ---------- */
+/* The note on the left, the chart/table switch on the right, on one line. */
+.dt-breakdown-foot {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; margin-block-start: 8px;
+}
+.dt-breakdown-foot .dt-note { margin: 0; flex: 1 1 auto; }
+.dt-seg-sm { flex: none; flex-wrap: nowrap; }
+.dt-seg-sm .ui-seg-option { display: inline-flex; align-items: center; gap: 6px; }
+
+.dt-breakdown-controls {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 16px; flex-wrap: wrap; margin-bottom: 16px;
+}
+
+.dt-total-row td, .dt-total-row th {
+  border-top: 1px solid var(--uep-border); font-weight: 600; text-align: start;
+  font-size: var(--uep-fs-body);
+}
+
+/* ---------- tables ---------- */
+
+/* A table too wide for the screen scrolls inside its own container instead of
+   pushing the page sideways. Without this, .table-wrap's `overflow: hidden`
+   wins and the right-hand columns are simply unreachable on a narrow screen --
+   the province table loses Problematic and Progress with nothing to say they
+   are there. */
+.scroll-x { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+
+/* Containing block for absolutely positioned descendants (screen-reader-only
+   labels in the header row), so they cannot escape the scroll container. */
+.table-wrap { position: relative; }
+
+.dt-sort-btn {
+  display: inline-flex; align-items: center; gap: 4px;
+  background: none; border: 0; padding: 0; font: inherit;
+  color: inherit; text-transform: inherit; letter-spacing: inherit;
+}
+.dt-sort-btn:hover { color: var(--uep-text-2); }
+.dt-cell-link { color: var(--uep-text); font-weight: 500; text-decoration: underline;
+  text-decoration-color: var(--uep-border-strong); text-decoration-style: dotted;
+  text-underline-offset: 4px; }
+.dt-cell-link:hover { text-decoration-color: currentColor; text-decoration-style: solid; }
+.dt-cell-link:focus-visible { outline: 2px solid var(--uep-accent); outline-offset: 2px; border-radius: var(--uep-radius-sm); }
+/* A drill-through on a column that carries semantic colour keeps the colour:
+   "problematic" is red whether or not it is also a link. */
+.dt-cell-link-bad { color: var(--uep-status-danger-ink); }
+.dt-col-action { width: 40px; }
+.dt-expand { display: flex; align-items: center; padding-top: 12px; }
+
+/* ---------- trend ---------- */
+.dt-trend { position: relative; }
+.dt-trend-svg { width: 100%; height: auto; display: block; overflow: visible; }
+/* Hairline and solid. Dashed gridlines add noise and read as data. */
+.dt-gridline { stroke: var(--uep-divider); stroke-width: 1; }
+.dt-baseline { stroke: var(--uep-border); stroke-width: 1; }
+.dt-axis-label { fill: var(--uep-text-3); font-size: var(--uep-fs-caption); font-variant-numeric: tabular-nums; }
+.dt-axis-current { fill: var(--uep-text); font-weight: 600; }
+.dt-hover-rule { stroke: var(--uep-text-3); stroke-width: 1; }
+/* The trend window. A segmented pair in the card header -- small, quiet, and
+   legible at rest, because it has to sit beside a heading without competing
+   with it. */
+.dt-window {
+  display: inline-flex; padding: 2px;
+  background: var(--uep-surface-subtle); border: 1px solid var(--uep-divider);
+  border-radius: var(--uep-radius-pill);
+}
+.dt-window-btn {
+  border: 0; background: transparent; cursor: pointer;
+  padding: 3px 11px; border-radius: var(--uep-radius-pill);
+  font: inherit; font-size: var(--uep-fs-caption); font-variant-numeric: tabular-nums;
+  color: var(--uep-text-3);
+}
+.dt-window-btn:hover { color: var(--uep-text); }
+.dt-window-on, .dt-window-on:hover {
+  background: var(--uep-surface); color: var(--uep-text); font-weight: 600;
+  box-shadow: var(--uep-shadow-1);
+}
+
+/* Problematic, as a figure rather than a line. Sits directly under the plot
+   because it is a reading off the same window, not a note about the card. */
+.dt-trend-caption {
+  display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap;
+  margin: 10px 0 0; font-size: var(--uep-fs-small); color: var(--uep-text-2);
+}
+.dt-trend-caption i {
+  width: 9px; height: 9px; border-radius: var(--uep-radius-sm); align-self: center; flex: none;
+}
+.dt-trend-caption b { color: var(--uep-text); font-size: var(--uep-fs-body); }
+.dt-trend-move { display: inline-flex; align-items: baseline; gap: 4px; color: var(--uep-text-3); }
+/* Problematic is work you want to see fall, so a rise is the bad news. Same
+   rule as the KPI deltas -- see `format.deltaTone`, which exists because the
+   dashboard this replaces painted every rise green. */
+.dt-trend-up { color: var(--uep-status-danger-ink); }
+.dt-trend-down { color: var(--uep-status-success-ink); }
+.dt-trend-caption-note { color: var(--uep-text-3); font-size: var(--uep-fs-caption); }
+
+.dt-legend {
+  display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+  margin-top: 12px; font-size: var(--uep-fs-caption); color: var(--uep-text-2);
+}
+.dt-legend-item { display: inline-flex; align-items: center; gap: 7px; }
+.dt-legend-item i { width: 14px; height: 3px; border-radius: var(--uep-radius-sm); }
+.dt-legend-item em { color: var(--uep-text-3); font-size: var(--uep-fs-caption); }
+.dt-legend-hollow {
+  width: 9px !important; height: 9px !important; border-radius: var(--uep-radius-pill)!important;
+  background: var(--uep-surface) !important; border: 2px solid var(--uep-text-3);
+}
+.dt-legend-note { color: var(--uep-text-3); }
+
+/* ---------- What moved: the compact waterfall ----------
+   Four columns, each a plot of the same fixed height with its bar positioned
+   in percent of the month's scale -- so the bars scale with the column while
+   every figure and label stays at its true size. It lives in the column beside
+   the trend chart now, about a third of the page wide, where the SVG it
+   replaced would have drawn its 12px labels at about 6px.
+
+   A balance bar stands on the floor; a movement bar floats between the two
+   levels it moved the backlog between. Balances are the muted neutral (where
+   the backlog stood), arrivals the darker neutral, completions the accent --
+   the "done" series, as everywhere else on this page. Figures are ink. */
+.dt-wf {
+  --wf-gap: 8px;
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--wf-gap); padding-block-start: 18px;
+}
+.dt-wf-col { display: flex; flex-direction: column; align-items: stretch; min-width: 0; }
+.dt-wf-plot {
+  position: relative; block-size: 76px;
+  border-block-end: 1px solid var(--uep-border);
+}
+.dt-wf-bar {
+  position: absolute; inset-inline: 20%; min-block-size: 2px;
+  border-radius: var(--uep-radius-sm) var(--uep-radius-sm) 0 0;
+}
+.dt-wf-balance .dt-wf-bar { background: var(--uep-dt-muted); }
+.dt-wf-up .dt-wf-bar { background: var(--uep-dt-pending-bar); border-radius: var(--uep-radius-sm); }
+.dt-wf-down .dt-wf-bar { background: var(--uep-accent); border-radius: var(--uep-radius-sm); }
+/* Where the month ended is the figure the card is about: ink, not the
+   reference neutral the opening balance is drawn in. */
+.dt-wf-col[data-step='closing'] .dt-wf-bar { background: var(--uep-text); }
+/* The connector leaves the top of the previous bar and meets this one: it
+   starts at the previous bar's inline end (20% in from its column's edge,
+   plus the gap) and stops at this bar's start. A broken chain is a broken
+   ledger, which is the whole reason it is drawn. */
+.dt-wf-link {
+  position: absolute; block-size: 0;
+  inset-inline-start: calc(-20% - var(--wf-gap));
+  inline-size: calc(40% + var(--wf-gap));
+  border-block-start: 1px dashed var(--uep-text-3);
+  opacity: 0.6;
+}
+.dt-flow-figure-text {
+  position: absolute; inset-inline: 0; text-align: center;
+  font-size: var(--uep-fs-section); font-weight: 600; color: var(--uep-text);
+  line-height: 24px; font-variant-numeric: tabular-nums;
+}
+.dt-flow-step-label {
+  margin-block-start: 8px; text-align: center;
+  font-size: var(--uep-fs-caption); line-height: 16px; color: var(--uep-text-2);
+}
+
+/* ---------- the two tables ----------
+   STACKED, AND MEASURED TO BE. The agreed layout puts these side by side, and
+   at this page's width they do not fit: the content is capped at ~1204px (the
+   .main max-width), the scorecard needs ~790px and the province table ~743px,
+   and side by side they get ~590 and ~520 even on the 1920 office display.
+   Forced, the scorecard's PIP plan and Achieved columns and the province
+   table's Ongoing and Problematic went behind a horizontal scrollbar inside
+   the card -- worse than a little more page scroll. Side by side needs either
+   a wider content cap for this page or fewer columns, and both are a product
+   decision, not a layout detail. */
+.dt-tables {
+  display: grid; gap: var(--uep-dt-gap); align-items: start; min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.dt-tables-cell { min-width: 0; }
+/* Compact rows for these two tables only. The platform's table rules --
+   13px/16px cell padding, 12px/16px headers -- are shared by every table in
+   the app (Health Check, Work Items, ...), so the density is scoped here
+   rather than changed there. Rows go from ~42-48px to ~34px: tighter
+   padding, and the province completion bar beside its percentage instead of
+   under it, which was the one thing making those rows two lines tall. The
+   type is unchanged. */
+.dt-tables thead th { padding: 8px 12px; }
+.dt-tables tbody td { padding: 4px 12px; block-size: 40px; }
+/* A rate cell: an accent bar on the track, then the rate in 14/600 ink.
+   The province table marks the programme average on the bar with a 2px ink
+   tick; the scorecard's bar has none. */
+.dt-rate-cell { display: inline-flex; align-items: center; justify-content: flex-end; gap: 10px; }
+.dt-rate-bar {
+  position: relative; display: block; flex: none;
+  inline-size: 110px; block-size: 6px; border-radius: var(--uep-radius-sm); background: var(--uep-track);
+}
+.dt-province-rate-cell .dt-rate-bar { inline-size: 120px; }
+.dt-rate-fill {
+  display: block; block-size: 100%; border-radius: var(--uep-radius-sm); background: var(--uep-accent);
+  transition: width 0.35s ease;
+}
+.dt-rate-mark {
+  position: absolute; inset-block: -3px; inline-size: 2px; border-radius: var(--uep-radius-sm);
+  background: var(--uep-text); transform: translateX(-1px);
+}
+.dt-rate-value {
+  min-inline-size: 4ch; text-align: end;
+  font-size: var(--uep-fs-body); line-height: 20px; font-weight: 600; color: var(--uep-text);
+}
+/* The foot's key to that tick. */
+.dt-mark-key { display: inline-flex; align-items: center; gap: 6px; }
+.dt-mark-key-swatch {
+  display: inline-block; inline-size: 2px; block-size: 12px; border-radius: var(--uep-radius-sm); background: var(--uep-text);
+}
+/* Achieved: the delivered count in 600 ink, then the rate, small and quiet. */
+.dt-pip-achieved { font-weight: 600; color: var(--uep-text); }
+.dt-pip-rate-text {
+  margin-inline-start: 8px; font-size: var(--uep-fs-caption); font-weight: 400; color: var(--uep-text-3);
+}
+.dt-cell-link-bad { font-weight: 600; }
+/* Gap is the column the table is sorted by and read for. */
+.dt-gap-cell, .dt-gap-cell .dt-cell-link { font-weight: 600; }
+
+/* The count, the colour key and the fold, on one line under a table. */
+.dt-table-foot {
+  display: flex; align-items: baseline; gap: 8px 16px; flex-wrap: wrap;
+  margin-block-start: 12px; font-size: var(--uep-fs-small); line-height: 18px; color: var(--uep-text-3);
+}
+.dt-link-btn {
+  margin-inline-start: auto; padding: 0; border: 0; background: none;
+  font: inherit; font-size: var(--uep-fs-body); font-weight: 600; color: var(--uep-accent); cursor: pointer;
+}
+.dt-link-btn:hover { color: var(--uep-accent-hover); text-decoration: underline; }
+.dt-link-btn:focus-visible { outline: 2px solid var(--uep-accent); outline-offset: 2px; }
+
+/* ---------- the trend beside the month ----------
+   A container query on the bench, so the layout follows the page's width
+   rather than the window's: the content is capped, and a 1440 window and a
+   1920 window give nearly the same page. */
+.dt-bench { container: dt-bench / inline-size; }
+/* Both columns end on one line. The chart takes the remaining width and the
+   380px column beside it holds PIP this month over What moved; both of those
+   cards stretch, so whichever column is taller sets the height and the other
+   grows into it. The waterfall's plot takes What moved's spare height (a
+   bigger waterfall is more legible, not padding), and an empty chart card
+   centres its one sentence beside a taller column. */
+.dt-grid2 {
+  display: grid; gap: var(--uep-dt-gap); align-items: stretch; min-width: 0;
+  grid-template-columns: minmax(0, 1fr) 380px;
+}
+.dt-stack { display: flex; flex-direction: column; gap: var(--uep-dt-gap); min-width: 0; }
+.dt-stack > .dt-section { flex: 1 1 auto; }
+.dt-trend-section, .dt-flow-section { display: flex; flex-direction: column; }
+.dt-trend-section > .dt-section-body,
+.dt-flow-section > .dt-section-body {
+  flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0;
+}
+.dt-trend-section > .dt-section-body > .dt-empty { margin-block: auto; }
+.dt-flow-section .dt-wf { flex: 1 1 auto; }
+.dt-flow-section .dt-wf-plot { flex: 1 1 auto; min-block-size: 76px; block-size: auto; }
+/* Under 980px of page everything is one column: the chart, PIP, What moved. */
+@container dt-bench (max-width: 979px) {
+  .dt-grid2 { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* A clause on the heading, on its line: the month a compact card is about. */
+.dt-section-note { font-size: var(--uep-fs-small); line-height: 18px; color: var(--uep-text-2); min-width: 0; }
+.dt-section-head-inline .dt-section-actions { margin-inline-start: auto; }
+.dt-section-head-inline .dt-section-total b { font-size: var(--uep-fs-section); line-height: 24px; }
+
+/* ---------- the info toggletip ----------
+   The note anchors to the card header rather than to the icon (the wrapper
+   is deliberately not positioned), and spans it: a card in the narrow side
+   column then cannot push its note off the page. */
+.dt-section-head { position: relative; }
+.dt-info { display: inline-flex; align-self: center; }
+.dt-info-btn {
+  display: grid; place-items: center; inline-size: 20px; block-size: 20px;
+  padding: 0; border: 0; border-radius: var(--uep-radius-pill); background: none;
+  color: var(--uep-text-3); cursor: pointer;
+}
+.dt-info-btn:hover, .dt-info-btn[aria-expanded="true"] {
+  color: var(--uep-text); background: var(--uep-track);
+}
+.dt-info-btn:focus-visible { outline: 2px solid var(--uep-status-ongoing-ink); outline-offset: 1px; }
+.dt-info-tip {
+  position: absolute; z-index: 30;
+  inset-block-start: calc(100% + 6px); inset-inline-start: 0;
+  max-inline-size: min(100%, 420px);
+  padding: 9px 11px; border-radius: var(--uep-radius-control);
+  background: var(--uep-text); color: var(--uep-surface);
+  font-size: var(--uep-fs-small); line-height: 1.55; font-weight: 400;
+  box-shadow: var(--uep-shadow-popover);
+}
+.dt-info-tip[hidden] { display: none; }
+.dt-info-line { display: block; }
+.dt-info-line + .dt-info-line { margin-block-start: 6px; }
+
+/* ---------- PIP this month ---------- */
+/* Capped at the target, not at the widest bar on screen: this is a share of
+   a commitment, not a quantity competing with other quantities. */
+.dt-plan-progress {
+  position: relative; flex: 1; display: block; height: 6px;
+  border-radius: var(--uep-radius-sm); background: var(--uep-track); overflow: visible;
+}
+.dt-plan-progress-fill {
+  display: block; height: 100%; border-radius: var(--uep-radius-sm); overflow: hidden;
+  background: var(--uep-accent);
+}
+/* Where an even pace through the month would have the contractor pool
+   today -- placed on the bar rather than stated as a second number, so
+   "37.5%" reads against the point it is being measured against. */
+.dt-plan-pace {
+  position: absolute; top: -3px; bottom: -3px; width: 2px;
+  background: var(--uep-text); border-radius: var(--uep-radius-sm); transform: translateX(-1px);
+}
+
+.dt-pip-tiles {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px;
+  margin: 0;
+}
+.dt-pip-tile {
+  border: 1px solid var(--uep-track); border-radius: var(--uep-radius-tile);
+  background: var(--uep-surface-subtle); padding: 8px; text-align: center; min-width: 0;
+}
+.dt-pip-tile dt { font-size: var(--uep-fs-caption); line-height: 16px; color: var(--uep-text-2); margin-block-end: 2px; }
+.dt-pip-tile dd {
+  margin: 0; font-size: var(--uep-fs-queue-count); line-height: 28px; font-weight: 600;
+  font-variant-numeric: tabular-nums; color: var(--uep-text);
+}
+/* Remaining and Achieved are ink like the rest: figures are never a status
+   colour. `data-tone` still marks which way each one reads. */
+/* Nothing committed: every figure in the softest ink, so a zero reads as
+   "nothing was promised" rather than as a measured result. */
+.dt-pip-tiles.is-uncommitted dd,
+.dt-pip-tiles.is-uncommitted dd a { color: var(--uep-text-3); }
+.dt-pip-rate {
+  display: flex; align-items: center; gap: 12px; margin-block-start: 12px;
+}
+.dt-pip-rate-value {
+  font-size: var(--uep-fs-body); font-weight: 600; font-variant-numeric: tabular-nums; min-width: 5ch;
+  color: var(--uep-text);
+}
+.dt-pip-section .dt-scope-note { margin-block-end: 12px; }
+/* The scorecard's two PIP columns: a dash where nothing was committed, and
+   the delivered count followed by its rate where something was. */
+.dt-pip-none { color: var(--uep-text-3); }
+
+/* ---------- flow chart: on-aired vs DT done ---------- */
+.dt-flowcard { display: grid; gap: 10px; }
+
+/* The legend, on its own row directly under the card's title row: the
+   series named once in one place, so a reader never has to infer identity
+   from hue alone. */
+.dt-flow-legend {
+  list-style: none; margin: 0 0 8px; padding: 0;
+  display: flex; flex-wrap: wrap; gap: 4px 14px;
+  font-size: var(--uep-fs-small); line-height: 18px; color: var(--uep-text-2);
+}
+.dt-flow-legend-item { display: inline-flex; align-items: center; gap: 6px; }
+/* A series is a 3px line, as it is drawn; the gap is its fill. */
+.dt-flow-legend-line { width: 16px; height: 3px; border-radius: var(--uep-radius-sm); flex: none; }
+.dt-flow-legend-swatch {
+  width: 14px; height: 10px; border-radius: var(--uep-radius-sm); flex: none;
+  background: var(--uep-accent-tint);
+}
+
+/* The chart and the rows under it share one grid: a 56px gutter (the y-axis
+   labels) and one equal column per month, so each month's name and change
+   sit straight under its dots. Narrow columns stagger their names rather
+   than scroll; only on a phone-width page does the chart keep a 720px
+   minimum and scroll sideways inside its own box, never the page's. */
+.dt-flowcard { --dt-flow-gutter: 56px; }
+.dt-flow-scroll { overflow-x: auto; padding-block-start: 8px; }
+@container dt-bench (max-width: 559px) {
+  .dt-flow-scroll > * { min-width: 720px; }
+}
+.dt-flow-frame { position: relative; }
+.dt-flowchart { position: relative; display: grid; grid-template-columns: var(--dt-flow-gutter) minmax(0, 1fr); }
+.dt-flow-yaxis { position: relative; }
+.dt-flow-ytick {
+  position: absolute; inset-inline-end: 10px; transform: translateY(-50%);
+  font-size: var(--uep-fs-caption); line-height: 16px; color: var(--uep-text-3); white-space: nowrap;
+}
+.dt-flow-plot { position: relative; height: 260px; margin-block: 8px; }
+/* From 980px of page the plot's height is set by the chart itself, to fit
+   the Overview on one screen (180-440px); see useFitHeight in FlowChart. */
+.dt-flow-grid, .dt-flow-baseline {
+  position: absolute; inset-inline: 0; height: 0;
+  border-top: 1px solid var(--uep-divider);
+}
+.dt-flow-baseline { border-top-color: var(--uep-border); }
+/* The month still in progress: a light wash down its column. */
+.dt-flow-opencol { position: absolute; inset-block: -8px; background: var(--uep-surface-subtle); border-radius: var(--uep-radius-sm); }
+/* The hovered month: an accent wash down its column and a faint line. */
+.dt-flow-hovercol { position: absolute; inset-block: 0; background: var(--uep-accent-wash); }
+.dt-flow-cross {
+  position: absolute; inset-block: 0; width: 0;
+  border-inline-start: 1px solid var(--uep-dt-muted); opacity: 0.5;
+}
+.dt-flowchart-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+/* A dot at every month: filled, with a white ring; the open month hollow and
+   a little larger; the hovered month's pair larger still (r = 6). */
+.dt-flow-dot {
+  position: absolute; width: 7px; height: 7px; border-radius: var(--uep-radius-pill);
+  transform: translate(-50%, -50%);
+  background: var(--dt-dot); box-shadow: 0 0 0 1.5px var(--uep-surface);
+}
+.dt-flow-dot-open {
+  width: 10px; height: 10px; box-sizing: border-box;
+  background: var(--uep-surface); border: 2px solid var(--dt-dot); box-shadow: none;
+}
+.dt-flow-dot.is-active { width: 12px; height: 12px; }
+
+/* The cumulative view's year boundary, dashed, and each year's label at the
+   top of the plot, 6px right of its first month. */
+.dt-flow-yearline {
+  position: absolute; inset-block: 0; width: 0;
+  border-inline-start: 1px dashed var(--uep-border-strong);
+}
+.dt-flow-year {
+  position: absolute; top: 2px; z-index: 1;
+  font-size: var(--uep-fs-caption); line-height: 16px; font-weight: 600; color: var(--uep-text-3);
+}
+
+/* The rows under the plot: the same gutter, one column per month. */
+.dt-flow-row {
+  display: grid; grid-template-columns: repeat(var(--dt-flow-cols), minmax(0, 1fr));
+  margin-inline-start: var(--dt-flow-gutter); justify-items: center;
+}
+.dt-flow-month {
+  font-size: var(--uep-fs-small); line-height: 20px; font-weight: 500; color: var(--uep-text-2);
+  white-space: nowrap;
+}
+.dt-flow-month.is-open { font-weight: 600; color: var(--uep-accent-hover); }
+.dt-flow-month.is-active { font-weight: 700; color: var(--uep-text); }
+
+/* The hover targets: every column, full height, plot and rows together. */
+.dt-flow-hits {
+  position: absolute; inset-block: 0; inset-inline: var(--dt-flow-gutter) 0;
+  display: grid; grid-template-columns: repeat(var(--dt-flow-cols), minmax(0, 1fr));
+}
+.dt-flow-hit {
+  display: block; margin: 0; padding: 0; border: 0; border-radius: var(--uep-radius-sm);
+  background: transparent; cursor: default;
+}
+.dt-flow-hit:focus-visible { outline: 2px solid var(--uep-accent); outline-offset: -2px; }
+
+
+/* Two readings of the same figure, side by side. Also what keeps a five-row
+   bar chart from stretching its marks across a 1280px page. */
+.dt-pair {
+  display: grid; gap: var(--uep-dt-gap); align-items: stretch; min-width: 0;
+  /* auto-fit, not `1fr 1fr`: when one of the pair is absent — an older
+     backend that does not serve the breakdown, a month with no flow ledger —
+     a fixed two-track grid leaves the survivor at half width beside a hole.
+     This lets it fill the row instead. */
+  grid-template-columns: repeat(auto-fit, minmax(330px, 1fr));
+}
+.dt-pair > * { min-width: 0; }
+/* `stretch` alone only grows the card's box -- its content still stops at
+   its own natural height, which is exactly what leaves the shorter card of
+   a pair looking empty rather than short. Flexing the card itself is what
+   lets a card decide what to do with the extra room (a bigger chart, content
+   pinned to the foot) instead of just trailing white space. */
+.dt-pair > .dt-section { display: flex; flex-direction: column; }
+
+/* ---------- drill-through panel ----------
+   A right-side sheet, not a modal: the dashboard behind it stays readable
+   and usable, because the whole point is comparing what is in the panel
+   against the card that opened it. */
+.dt-drill {
+  position: fixed; inset-block: 0; inset-inline-end: 0; z-index: 60;
+  width: min(560px, 100vw);
+  display: grid; grid-template-rows: auto minmax(0, 1fr) auto;
+  background: var(--uep-surface);
+  border-inline-start: 1px solid var(--uep-border);
+  box-shadow: -12px 0 32px rgba(16, 24, 40, 0.12);
+}
+.dt-drill-head {
+  display: flex; align-items: flex-start; justify-content: space-between;
+  gap: 12px; padding: 16px 18px; border-block-end: 1px solid var(--uep-divider);
+}
+.dt-drill-title { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.dt-drill-count {
+  font-family: var(--uep-font-sans); font-size: var(--uep-fs-greeting); font-weight: 600;
+  letter-spacing: -0.02em; line-height: 1;
+}
+.dt-drill-noun { font-size: var(--uep-fs-small); color: var(--uep-text-2); }
+.dt-drill-scope {
+  font-size: var(--uep-fs-caption); color: var(--uep-text-3);
+  padding: 2px 8px; border-radius: var(--uep-radius-pill); background: var(--uep-surface-subtle);
+}
+.dt-drill-close { flex: none; }
+.dt-drill-body { overflow: auto; padding: 14px 18px; }
+.dt-drill-table { width: 100%; border-collapse: collapse; font-size: var(--uep-fs-caption); }
+.dt-drill-table th {
+  text-align: start; font-weight: 500; color: var(--uep-text-2);
+  padding: 0 10px 7px 0; border-block-end: 1px solid var(--uep-divider);
+  white-space: nowrap;
+}
+.dt-drill-table td {
+  padding: 7px 10px 7px 0; border-block-end: 1px solid var(--uep-divider);
+  vertical-align: top;
+}
+.dt-drill-foot {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  padding: 12px 18px; border-block-start: 1px solid var(--uep-divider);
+  background: var(--uep-surface-subtle);
+}
+
+@media (max-width: 620px) {
+  .dt-drill { width: 100vw; }
+}
+
+/* ---------- the three views ----------
+   Overview, Breakdowns, and Contractors & provinces, as tabs directly under
+   the title row. The tabs sit closer to the view they switch than to the
+   title or the gap alert above them. */
+.dt-view { display: grid; gap: var(--uep-dt-gap); min-width: 0; }
+
+/* ---------- Cobalt, scoped to this page ----------
+   The KPI card classes below are shared with the Acceptance Dashboard,
+   which moves to Cobalt in its own step.
+   Until then this page's look is scoped under `.dt-page` so those pages do
+   not change with it. */
+/* --uep-dt-muted and --uep-dt-pending-bar are global data tokens now (:root). */
+.dt-page { --uep-dt-gap: 16px; }
+/* A month's gap change, as a pill under the chart and in its hover card:
+   the backlog shrank (green) or grew (brick), ink on a soft fill.
+   Negative-is-green is the platform's rule. Page-scoped like --uep-dt-muted. */
+.dt-page {
+  --dt-gap-shrank: var(--uep-status-success-ink); --dt-gap-grew: var(--uep-status-danger-ink);
+  --dt-gap-shrank-soft: var(--uep-status-success-soft); --dt-gap-grew-soft: var(--uep-status-danger-soft);
+}
+.dt-icon-btn { width: 36px; height: 36px; padding: 0; }
+/* The two compact cards beside the trend take Cobalt's compact padding. */
+.dt-page .dt-stack > .dt-section { padding: 16px 20px; gap: 10px; }
+.dt-page .dt-wf { padding-block-start: 8px; }
+.dt-page .dt-pip-tile { padding-block: 6px; }
+.dt-page .dt-pip-rate { margin-block-start: 10px; }
+/* Tighter rows in the breakdown bars. */
+/* ---------- the Breakdowns tab ----------
+   Header: chip, title, then the total in ink beside it. The view switch is
+   the first row of the body, left-aligned. Rows are 40px, with a divider
+   between them. */
+.dt-page .dt-breakdown-section .dt-section-actions { margin-inline-start: 4px; }
+.dt-page .dt-breakdown-section .dt-section-total b { font-size: var(--uep-fs-queue-count); line-height: 28px; }
+.dt-page .dt-breakdown-views { margin-block-end: 12px; }
+.dt-page .dt-bars { gap: 0; }
+.dt-page .dt-bar-row + .dt-bar-row { border-block-start: 1px solid var(--uep-divider); }
+.dt-page .dt-bar-link { min-block-size: 40px; padding-block: 4px; }
+.dt-page .dt-bar-label { font-size: var(--uep-fs-body); line-height: 20px; font-weight: 500; }
+.dt-page .dt-bar-label.dt-farsi { font-size: var(--uep-fs-15); line-height: 22px; }
+.dt-page .dt-muted .dt-bar-label { font-weight: 400; }
+.dt-page .dt-breakdown-foot { margin-block-start: 12px; }
+.dt-page .dt-kpi-band { gap: 12px; }
+.dt-page .dt-kpi-card {
+  position: relative;
+  background: var(--uep-surface);
+  border: 1px solid var(--uep-border);
+  border-radius: var(--uep-radius-card);
+  box-shadow: var(--uep-shadow-1);
+  padding: 20px;
+  gap: 12px;
+  --kpi-accent: var(--uep-accent);
+}
+/* Icon chips are neutral -- never a status colour, never cobalt. */
+.dt-page .dt-kpi-hd { flex-wrap: wrap; gap: 4px 10px; margin-block-end: 0; min-width: 0; }
+.dt-page .dt-kpi-title { white-space: nowrap; }
+.dt-page .dt-kpi-ic {
+  inline-size: 36px; block-size: 36px; border-radius: var(--uep-radius-tile); flex: none;
+  color: var(--uep-text-2); background: var(--uep-divider);
+}
+.dt-page .dt-kpi-title { font-size: var(--uep-fs-15); line-height: var(--uep-lh-title); font-weight: 600; color: var(--uep-text); }
+.dt-page .dt-kpi-v { gap: 8px; }
+/* The On air sparkline takes the card's floor, where the others have a bar. */
+.dt-page .dt-kpi-spark { margin-block-start: auto; }
+/* "+64 vs last month" ends the figure's line: neutral, the number in ink. */
+.dt-page .dt-kpi-v > .dt-delta { margin-inline-start: auto; align-self: center; white-space: nowrap; }
+.dt-page .dt-kpi-figure {
+  font-family: inherit; font-size: var(--uep-fs-kpi); line-height: var(--uep-lh-figure); font-weight: 600;
+  letter-spacing: -0.01em; font-variant-numeric: tabular-nums; color: var(--uep-text);
+}
+.dt-page a.dt-kpi-figure { text-decoration-color: var(--uep-dt-muted); text-underline-offset: 6px; }
+.dt-page .dt-kpi-pct { font-size: var(--uep-fs-body); line-height: var(--uep-lh-control); font-weight: 600; color: var(--uep-text-2); }
+.dt-page .dt-kpi-split { block-size: 8px; border-radius: var(--uep-radius-sm); margin-block-start: 0; background: var(--uep-track); }
+/* A bar and its share, on the card's floor. */
+.dt-page .dt-kpi-meter { display: flex; align-items: center; gap: 10px; margin-block-start: auto; }
+.dt-page .dt-kpi-meter .dt-kpi-split { flex: 1 1 auto; }
+.dt-page .dt-kpi-card[data-kpi="status"] > .dt-kpi-split { margin-block-start: auto; }
+/* "+42 vs last month": in the label row, right-aligned, so the card loses a
+   line. Neutral, the number in bold ink. Its direction is in `data-tone` and
+   a visually hidden word, not in a colour. */
+.dt-page .dt-kpi-v > .dt-delta {
+  flex-direction: column; align-items: flex-end; gap: 0;
+  font-size: var(--uep-fs-small); line-height: var(--uep-lh-meta); color: var(--uep-text-2);
+}
+.dt-page .dt-delta-pill b {
+  padding: 0; background: none; border-radius: 0;
+  font-size: var(--uep-fs-small); font-weight: 700; color: var(--uep-text);
+}
+.dt-page .dt-delta-since { color: var(--uep-text-2); font-size: var(--uep-fs-small); }
+.dt-page .dt-status-list { gap: 8px; padding-block-start: 0; }
+.dt-page .dt-status-row { padding: 2px 4px; row-gap: 0; }
+.dt-page a.dt-status-row:hover { background: var(--uep-surface-subtle); }
+.dt-page .dt-status-name {
+  display: flex; align-items: center; gap: 6px;
+  font-size: var(--uep-fs-small); line-height: 16px; color: var(--uep-text-2); overflow-wrap: normal;
+}
+.dt-page .dt-status-num { font-family: inherit; font-size: var(--uep-fs-card-title); line-height: var(--uep-lh-heading); font-weight: 600; font-variant-numeric: tabular-nums; }
+.dt-page .dt-status-pct { font-size: var(--uep-fs-caption); color: var(--uep-text-3); font-variant-numeric: tabular-nums; }
+@container kpi-status (max-width: 271px) {
+  /* The swatch is inside the label here, so the row has three tracks, and
+     the rows are tight enough that the card stays the band's height. */
+  .dt-page .dt-status-list { gap: 0; }
+  .dt-page .dt-status-row { grid-template-columns: minmax(0, 1fr) auto 4ch; padding-block: 0; }
+  .dt-page .dt-status-name { font-size: var(--uep-fs-small); }
+  .dt-page .dt-status-num { font-size: var(--uep-fs-body); line-height: var(--uep-lh-control); }
+}
+
+/* The two tables and the breakdown table sit inside a card, so they drop
+   the table frame and use the Cobalt .table rows directly. Farsi names are
+   15px Vazirmatn, as everywhere Farsi data appears. */
+/* overflow-x: a table that ever outgrows its card scrolls rather than being
+   clipped. At the widths this page is read on, both tables fit. */
+.dt-page .dt-section .table-wrap {
+  border: 0; border-radius: 0; box-shadow: none; overflow-x: auto;
+}
+.dt-page .table td.dt-farsi { font-size: var(--uep-fs-15); line-height: 22px; }
+/* The info toggletip (InfoTip is shared with the Acceptance Dashboard): on
+   this page a raised white panel, like a menu, with 14px text. */
+.dt-page .dt-info-btn { inline-size: 24px; block-size: 24px; color: var(--uep-text-3); }
+.dt-page .dt-info-btn:hover,
+.dt-page .dt-info-btn[aria-expanded="true"] { color: var(--uep-text); background: var(--uep-track); }
+.dt-page .dt-info-btn:focus-visible { outline-color: var(--uep-accent); }
+.dt-page .dt-info-tip {
+  z-index: 40; inset-block-start: calc(100% + 8px);
+  padding: 12px 16px; border-radius: var(--uep-radius-tile);
+  background: var(--uep-surface); color: var(--uep-text-2);
+  font-size: var(--uep-fs-body); line-height: 20px;
+}
+.dt-page .dt-info-line + .dt-info-line { margin-block-start: 8px; }
+.dt-page .dt-empty { padding: 32px 24px; color: var(--uep-text-3); font-size: var(--uep-fs-body); line-height: 20px; }
+.dt-page .dt-note { font-size: var(--uep-fs-small); line-height: 18px; color: var(--uep-text-3); margin: 12px 0 0; }
+/* The dashboard is laid out to fit one screen at 1280x800 and up. If a
+   payload ever makes it taller, its body scrolls inside the frame rather than
+   being clipped -- the document itself still never scrolls. */
+/* A short office screen (1280x800): the same layout, with the padding and
+   gaps trimmed so the Overview still fits without its body scrolling. The
+   type does not change. */
+@media (max-height: 820px) {
+  .dt-page .page-body { padding-block: 14px; }
+  .dt-page .dt-kpi-card { padding: 14px 20px; gap: 8px; }
+  .dt-page .dt-kpi-ic { inline-size: 32px; block-size: 32px; }
+  .dt-page .dt-stack > .dt-section { padding: 12px 20px; gap: 8px; }
+  .dt-page .dt-wf-plot { block-size: 60px; min-block-size: 60px; }
+  .dt-page .dt-trend-section { padding-block: 16px; gap: 10px; }
+}
+.dt-trend-section .dt-flow-legend { gap: 4px 12px; }
+
+/* ---------- responsive ---------- */
+@media (max-width: 1080px) {
+  .dt-pair { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 760px) {
+  /* Stacked rather than shrunk: the figures keep their weight at every width,
+     and the band's own stacking is handled at its two breakpoints above. The
+     KPI cards used to tighten their padding here, from 20px to 16px. They
+     carry 13px/15px at every width now, which is already tighter than that
+     override was, so the override is gone rather than left to widen them. */
+  .dt-bar-link { grid-template-columns: 110px 1fr 42px; }
+  .dt-bar-share, .dt-bar-go { display: none; }
+  .dt-section { padding: 16px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dt-skeleton-row, .dt-skeleton-ring, .dt-spin { animation: none; }
+}
+
+
+/* ===================================================================
+   Monthly plan (PIP) — the contractor's revision panel. The rest of the
+   contractor's screen is in monthly-plan.css (prefix cp-).
+   =================================================================== */
+.pip-lbl {
+  font-size: var(--uep-fs-caption);
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--uep-text-3);
+  font-weight: 600;
+}
+
+/* The PM's comment. Amber, and directly above the field that answers it. */
+.pip-note {
+  background: var(--uep-status-pending-soft);
+  border-radius: var(--uep-radius-control);
+  padding: 12px 14px;
+  margin-top: 14px;
+}
+.pip-note-who {
+  display: flex; align-items: center; gap: 6px;
+  font-size: var(--uep-fs-small); font-weight: 600; color: var(--uep-status-pending-ink);
+}
+.pip-note-msg { font-size: var(--uep-fs-body); color: var(--uep-status-pending-ink); opacity: 0.94; margin-top: 2px; }
+
+.pip-entry-field { display: flex; flex-direction: column; gap: 8px; }
+
+/* ---------- Acceptance dashboard ----------
+   The Overview tab used to be small bordered cards inside bordered cards
+   inside a grid — three frames around every number, and the reader had to
+   decide which of the three mattered. What replaced them: one card per idea,
+   and the numbers inside it divided by a hairline rather than boxed. The
+   hierarchy is then carried by type size, which is what it is for. */
+
+/* A row of figures sharing one card, separated by a rule instead of a box. */
+.stat-row {
+  display: grid;
+  border-top: 1px solid var(--uep-divider);
+}
+.stat-row > * + * { border-left: 1px solid var(--uep-divider); }
+.stat-row .cell { padding: 14px 18px; }
+.stat-row .cell .k {
+  font-size: var(--uep-fs-caption); color: var(--uep-text-2);
+  display: flex; align-items: center; gap: 6px;
+  text-transform: uppercase; letter-spacing: 0.05em;
+}
+.stat-row .cell .v {
+  font-family: var(--uep-font-sans); font-weight: 600;
+  font-size: var(--uep-fs-page-title); margin-top: 3px; letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+.stat-row .cell .s { font-size: var(--uep-fs-caption); color: var(--uep-text-3); margin-top: 1px; }
+
+/* A figure that opens the list it counted. It has to look selectable without
+   becoming a wall of blue: the underline appears on hover, the number itself
+   keeps the colour that carries its meaning. */
+.drill {
+  background: none; border: 0; padding: 0; font: inherit; color: inherit;
+  cursor: pointer; border-bottom: 1px solid transparent;
+}
+.drill:hover, .drill:focus-visible { border-bottom-color: currentColor; }
+.drill:focus-visible { outline: 2px solid var(--uep-accent); outline-offset: 3px; }
+.cell .drill .v { transition: opacity 0.12s; }
+.cell .drill:hover .v { opacity: 0.75; }
+
+/* ---------------------------------------------------------------------------
+   The lifecycle strip, and the tab row read as ordered steps.
+
+   Both exist because the drive test became its own page. The strip says the
+   two pages are one process; the chevrons in the tab row say the tabs within
+   a page are an order rather than a set of filters.
+   --------------------------------------------------------------------------- */
+
+.lifecycle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 2px;
+  margin: -8px 0 22px;
+}
+.lifecycle-cell { display: flex; align-items: center; gap: 2px; }
+.lifecycle-sep { color: var(--uep-text-3); flex: none; }
+
+.lifecycle-step {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 7px 13px;
+  border: 1px solid transparent;
+  border-radius: var(--uep-radius-control);
+  text-decoration: none;
+  color: inherit;
+}
+/* A step that is not the current one is a plain white card -- same radius
+   and padding as the active step below, so the three read as one row of
+   equal-weight steps with only colour marking which one you're on. */
+.lifecycle-step:not(.is-current) {
+  background: var(--uep-surface);
+  border-color: var(--uep-border);
+}
+.lifecycle-label {
+  font-family: var(--uep-font-sans);
+  font-size: var(--uep-fs-small);
+  font-weight: 600;
+  color: var(--uep-text-2);
+}
+.lifecycle-hint { font-size: var(--uep-fs-caption); color: var(--uep-text-3); }
+
+a.lifecycle-step:hover { background: var(--uep-surface-subtle); }
+a.lifecycle-step:hover .lifecycle-label { color: var(--uep-text); }
+a.lifecycle-step:focus-visible { outline: 2px solid var(--uep-accent); outline-offset: 2px; }
+
+.lifecycle-step.is-current {
+  background: var(--uep-accent-tint);
+  border-color: var(--uep-accent);
+}
+.lifecycle-step.is-current .lifecycle-label { color: var(--uep-accent-hover); }
+
+/* A step this person cannot open. Still shown -- the process has three parts
+   whoever is reading -- but plainly not somewhere to click. */
+.lifecycle-step.is-muted { cursor: default; }
+.lifecycle-step.is-muted .lifecycle-label { color: var(--uep-text-3); }
+
+/* The tab row as steps. The chevron rides with the tab that follows it, so a
+   wrapped row never leaves a separator dangling at the end of a line. */
+.tabs-steps { align-items: stretch; }
+.tab-step { display: flex; align-items: center; }
+.tab-sep { color: var(--uep-text-3); flex: none; align-self: center; }
+
+
+
+/* ---------------------------------------------------------------------------
+   KPI & Performance
+   ---------------------------------------------------------------------------
+   Its own block because this page is English and left-to-right whatever the
+   rest of the interface is doing, and because two of its rules are visual
+   rather than structural: a cell's colour carries a comparison, and a
+   low-sample province must never take one.
+
+   The palette is the platform's own tokens where they exist. The four heatmap
+   shades and the four funnel steps are literals, because they encode a scale
+   -- five points better, better, worse, five points worse -- rather than a
+   role, and naming them as semantic tokens would invite reuse somewhere the
+   scale means nothing. The same four values are repeated in
+   services/kpi_export.py, which paints the same cells in the exports.
+   --------------------------------------------------------------------------- */
+.kpi { display: flex; flex-direction: column; gap: 16px; }
+
+.kpi-round { border-radius: var(--uep-radius-pill); }
+.kpi-hidden {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap;
+}
+
+.kpi-error {
+  background: var(--uep-status-danger-soft); color: var(--uep-status-danger-ink);
+  border-radius: var(--uep-radius-control); padding: 10px 14px;
+  font-size: var(--uep-fs-small); line-height: 1.5;
+}
+
+.kpi-banner {
+  display: flex; align-items: center; gap: 8px;
+  background: var(--uep-accent-tint); color: var(--uep-accent-hover);
+  border-radius: var(--uep-radius-card); padding: 12px 16px;
+  font-size: var(--uep-fs-body); line-height: 1.5; margin: 0;
+}
+.kpi-banner.warn { background: var(--uep-status-pending-soft); color: var(--uep-status-pending-ink); }
+.kpi-banner.danger { background: var(--uep-status-danger-soft); color: var(--uep-status-danger-ink); }
+
+/* ----- Lens row ----- */
+.kpi-lens {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+}
+
+.kpi-segmented {
+  display: inline-flex; background: var(--uep-track);
+  border-radius: var(--uep-radius-pill); padding: 4px; gap: 2px;
+}
+.kpi-seg {
+  /* 44px tall including the container's padding, so every control on this
+     page is comfortably tappable rather than only clickable. */
+  min-height: 36px; padding: 0 16px; border: 0; border-radius: var(--uep-radius-pill);
+  background: transparent; color: var(--uep-text-2); cursor: pointer;
+  font-family: var(--uep-font-sans); font-size: var(--uep-fs-small); font-weight: 600;
+}
+.kpi-seg:hover { color: var(--uep-text); }
+.kpi-seg.active { background: var(--uep-surface); color: var(--uep-text); box-shadow: var(--uep-shadow-1); }
+.kpi-segmented.small .kpi-seg { padding: 0 20px; }
+
+.kpi-person select.input { min-height: 44px; border-radius: var(--uep-radius-pill); min-width: 190px; }
+
+.kpi-chip {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 32px;
+  padding: 0 14px; border-radius: var(--uep-radius-pill);
+  background: var(--uep-track); color: var(--uep-text-2);
+  font-size: var(--uep-fs-small); font-weight: 600;
+}
+.kpi-chip.fixed { background: var(--uep-accent-tint); color: var(--uep-accent-hover); }
+
+.kpi-legend {
+  margin-left: auto; display: inline-flex; align-items: center; gap: 8px;
+  color: var(--uep-text-2); font-size: var(--uep-fs-small);
+}
+.kpi-tick { width: 2px; height: 14px; background: var(--uep-text); border-radius: var(--uep-radius-sm); }
+
+/* ----- Cards ----- */
+.kpi-card { border-radius: var(--uep-radius-card); }
+.kpi-card-title {
+  display: flex; align-items: center; gap: 8px;
+  font-family: var(--uep-font-sans); font-size: var(--uep-fs-15); margin: 0 0 14px;
+  color: var(--uep-text);
+}
+.kpi-note { color: var(--uep-text-2); font-size: var(--uep-fs-small); line-height: 1.55; margin: -6px 0 12px; }
+
+.kpi-funnels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+
+/* ----- Funnel bars ----- */
+.kpi-bars { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.kpi-bar-row { display: flex; align-items: center; gap: 12px; }
+
+.kpi-track {
+  position: relative; flex: 1 1 auto; min-width: 0;
+  height: 46px; border-radius: var(--uep-radius-card); background: var(--uep-track);
+  overflow: hidden;
+}
+.kpi-fill {
+  height: 100%; border-radius: var(--uep-radius-card); min-width: 120px;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 14px; gap: 10px;
+  /* Navy on every step of the scale, including the darkest teal: the steps
+     are close enough in luminance that switching to white part-way makes the
+     column read as two different tables. */
+  color: var(--uep-text);
+  transition: width 0.35s ease;
+}
+.kpi-bar-label { font-size: var(--uep-fs-small); font-weight: 600; white-space: nowrap; }
+.kpi-bar-figure {
+  display: flex; align-items: baseline; gap: 6px; white-space: nowrap;
+  font-family: var(--uep-font-sans); font-size: var(--uep-fs-15); font-weight: 600;
+}
+.kpi-bar-figure em { font-style: normal; font-size: var(--uep-fs-caption); opacity: 0.75; font-weight: 500; }
+
+.kpi-tick-mark {
+  position: absolute; top: 4px; bottom: 4px; width: 2px;
+  background: var(--uep-text); border-radius: var(--uep-radius-sm); opacity: 0.85;
+}
+
+.kpi-bar-side {
+  flex: 0 0 auto; display: flex; flex-direction: column; align-items: flex-end; gap: 3px;
+  min-width: 108px;
+}
+.kpi-remain { font-size: var(--uep-fs-caption); color: var(--uep-text-2); white-space: nowrap; }
+.kpi-pill {
+  padding: 3px 10px; border-radius: var(--uep-radius-pill); font-size: var(--uep-fs-caption); font-weight: 700;
+  white-space: nowrap;
+}
+.kpi-pill.up { background: var(--uep-kpi-better); color: var(--uep-kpi-up-ink); }
+.kpi-pill.down { background: var(--uep-kpi-worse); color: var(--uep-kpi-down-ink); }
+.kpi-pill.flat { background: var(--uep-track); color: var(--uep-text-2); }
+
+/* ----- Heatmap ----- */
+.kpi-heatmap-head {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 12px; padding: 18px 20px 10px;
+}
+.kpi-heatmap-head .kpi-card-title { margin: 0; }
+
+.kpi-scale { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; font-size: var(--uep-fs-caption); color: var(--uep-text-2); }
+.kpi-scale span { display: inline-flex; align-items: center; gap: 6px; }
+.kpi-scale i { width: 14px; height: 14px; border-radius: var(--uep-radius-sm); border: 1px solid var(--uep-divider); }
+.kpi-scale-note { font-style: italic; }
+
+.kpi-table-wrap { overflow-x: auto; }
+.kpi-table { width: 100%; border-collapse: collapse; font-size: var(--uep-fs-small); }
+.kpi-table thead th {
+  position: sticky; top: 0; background: var(--uep-surface-subtle); z-index: 1;
+  text-align: center; font-weight: 600; color: var(--uep-text-2);
+  padding: 10px 12px; border-bottom: 1px solid var(--uep-border);
+  white-space: nowrap;
+}
+.kpi-table thead th:first-child, .kpi-table tbody th { text-align: left; }
+.kpi-table tbody th {
+  padding: 8px 12px; font-weight: 600; color: var(--uep-text);
+  display: table-cell; white-space: nowrap;
+}
+.kpi-table tbody td {
+  padding: 6px 12px; text-align: center; border-bottom: 1px solid var(--uep-divider);
+  vertical-align: middle;
+}
+.kpi-table tbody th { border-bottom: 1px solid var(--uep-divider); }
+.kpi-table tbody tr.low th, .kpi-table tbody tr.low td { color: var(--uep-text-3); }
+.kpi-table tbody tr.country th, .kpi-table tbody tr.country td {
+  background: var(--uep-track); font-weight: 700; color: var(--uep-text-2);
+}
+
+.kpi-province { display: block; }
+.kpi-region { display: block; font-size: var(--uep-fs-caption); color: var(--uep-text-3); font-weight: 500; }
+.kpi-plain em { display: block; font-style: normal; font-size: var(--uep-fs-caption); color: var(--uep-text-3); }
+.kpi-cell-value { display: block; font-family: var(--uep-font-sans); font-weight: 600; }
+.kpi-cell-delta { display: block; font-style: normal; font-size: var(--uep-fs-caption); }
+.kpi-cell-delta.up { color: var(--uep-kpi-up-ink); }
+.kpi-cell-delta.down { color: var(--uep-kpi-down-ink); }
+.kpi-cell-delta.muted, .kpi-cell-delta.flat { color: var(--uep-text-3); }
+
+/* ----- Contractors ----- */
+.kpi-progress {
+  position: relative; height: 22px; border-radius: var(--uep-radius-pill);
+  background: var(--uep-track); overflow: hidden; min-width: 130px;
+  display: flex; align-items: center; justify-content: center;
+}
+.kpi-progress-fill {
+  position: absolute; left: 0; top: 0; bottom: 0;
+  background: var(--uep-kpi-bar); transition: width 0.35s ease;
+}
+.kpi-progress span { position: relative; font-size: var(--uep-fs-caption); font-weight: 700; color: var(--uep-text); }
+
+/* ----- Mapping screen ----- */
+.kpi-mapping { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(280px, 1fr); gap: 16px; align-items: start; }
+.kpi-side { display: flex; flex-direction: column; gap: 16px; }
+.kpi-actions { display: flex; gap: 4px; justify-content: flex-end; }
+
+.kpi-people, .kpi-links { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.kpi-people li { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; }
+.kpi-person-name { font-weight: 600; font-size: var(--uep-fs-small); }
+.kpi-person-count {
+  justify-self: end; background: var(--uep-track); border-radius: var(--uep-radius-pill);
+  padding: 1px 9px; font-size: var(--uep-fs-caption); color: var(--uep-text-2); font-weight: 700;
+}
+.kpi-person-list { grid-column: 1 / -1; font-size: var(--uep-fs-caption); color: var(--uep-text-3); line-height: 1.5; }
+.kpi-links li { display: grid; grid-template-columns: 1fr minmax(150px, 40%); gap: 8px; align-items: center; }
+.kpi-links select.input { min-height: 40px; }
+
+.kpi-backdrop {
+  position: fixed; inset: 0; background: rgba(0, 0, 0, 0.5);
+  display: grid; place-items: center; z-index: 1000; padding: 16px;
+}
+.kpi-dialog { max-width: 440px; width: 100%; }
+
+/* ----- Loading ----- */
+.kpi-skeleton { display: flex; flex-direction: column; gap: 10px; }
+.kpi-skeleton span {
+  display: block; height: 46px; border-radius: var(--uep-radius-card);
+  background: linear-gradient(90deg, var(--uep-track) 25%, var(--uep-surface-subtle) 37%, var(--uep-track) 63%);
+  background-size: 400% 100%;
+  animation: kpi-shimmer 1.4s ease infinite;
+}
+@keyframes kpi-shimmer {
+  0% { background-position: 100% 50%; }
+  100% { background-position: 0 50%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kpi-skeleton span { animation: none; }
+  .kpi-fill, .kpi-progress-fill { transition: none; }
+}
+
+@media (max-width: 1100px) {
+  .kpi-funnels { grid-template-columns: minmax(0, 1fr); }
+  .kpi-mapping { grid-template-columns: minmax(0, 1fr); }
+  .kpi-legend { margin-left: 0; }
+}
+
+/* ---------------------------------------------------------------------------
+   Lifecycle Gaps (Performance → /reports/gaps)
+
+   Built on the shared Cobalt components (PageFrame, PageBar, Tabs, Card,
+   Banner, SegmentedControl) and three of its own: WaffleTile, GapDrawer and
+   ExportNumber. Authority colours (--uep-ict, --uep-cra) are data only; cobalt marks
+   the tile whose drawer is open and nothing else. The page never scrolls:
+   the drawer is fixed over a scrim and only its list scrolls. See
+   docs/design-system.md.
+   --------------------------------------------------------------------------- */
+/* The page: PageBar over a PageFrame body, padded 20 32. */
+.gap-page .page-body { padding: 20px 32px; }
+
+/* The "1 data note" button: warning banner colours, 36 high. */
+.gap-note-btn {
+  display: inline-flex; align-items: center; gap: 8px;
+  height: 36px; padding: 0 12px; border-radius: var(--uep-radius-control);
+  background: var(--uep-banner-warning-bg); border: 1px solid var(--uep-banner-warning-border);
+  color: var(--uep-banner-warning-text); font-size: var(--uep-fs-body); line-height: var(--uep-lh-control); font-weight: 600;
+}
+.gap-note-btn svg { color: var(--uep-banner-warning-icon); }
+.gap-note-btn:focus-visible { outline: 2px solid var(--uep-accent); outline-offset: 2px; }
+
+/* The PageBar's total: "4,433 villages with drive test done". */
+.gap-total {
+  font-size: var(--uep-fs-body); line-height: var(--uep-lh-control); color: var(--uep-text-2); white-space: nowrap;
+}
+.gap-total strong { color: var(--uep-text); font-weight: 600; }
+
+/* ----- The Gaps tab: three cards in one row, two tiles in each ----- */
+.gap-tab { display: flex; flex-direction: column; gap: 12px; min-height: 0; flex: 1 1 auto; }
+/* Full height (UEP-13 §3.11): the three cards stretch to the bottom, the
+   legend is the footer row of the cards area. */
+.gap-cards { display: grid; grid-template-columns: repeat(var(--gap-cards, 3), minmax(0, 1fr)); gap: 12px; flex: 1 1 auto; min-height: 0; }
+.gap-card.ui-card { padding: 16px; gap: 14px; min-width: 0; }
+.gap-card .ui-card-desc { font-size: var(--uep-fs-small); line-height: var(--uep-lh-meta); }
+/* Bottom-aligned, so a card whose description wraps keeps its tiles level
+   with its neighbours' (every card stretches to the tallest). */
+.gap-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: auto; }
+.gap-mojri-empty {
+  flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: var(--uep-space-8); padding: var(--uep-space-24); text-align: center;
+}
+.gap-mojri-empty-tile {
+  display: grid; place-items: center; width: 40px; height: 40px;
+  border-radius: var(--uep-radius-tile); background: var(--uep-divider); color: var(--uep-text-3);
+}
+.gap-mojri-empty-title { margin: 0; font-size: var(--uep-fs-body); font-weight: var(--uep-weight-semibold); color: var(--uep-text); }
+.gap-mojri-empty-line { margin: 0 0 var(--uep-space-4); font-size: var(--uep-fs-small); color: var(--uep-text-3); }
+@media (max-width: 900px) { .gap-cards { grid-template-columns: minmax(0, 1fr); } }
+
+/* The authority chip (ui.jsx AuthorityChip): soft fill, authority ink. CRA
+   text is --uep-cra, never --uep-cra. */
+.auth-chip {
+  display: inline-flex; align-items: center; height: 24px; padding: 0 10px; flex: none;
+  border-radius: var(--uep-radius-pill); font-size: var(--uep-fs-caption); line-height: var(--uep-lh-caption); font-weight: 600;
+}
+.auth-chip[data-authority="ict"] { background: var(--uep-ict-soft); color: var(--uep-ict); }
+.auth-chip[data-authority="cra"] { background: var(--uep-cra-soft); color: var(--uep-cra); }
+
+/* ----- Waffle (components/Waffle.jsx): squares of a whole ----- */
+.waffle {
+  display: grid; grid-template-columns: repeat(var(--waffle-cols, 10), minmax(0, 1fr));
+  gap: 4px; flex: none;
+}
+.waffle[data-authority="ict"] { --auth: var(--uep-ict); --auth-base: var(--uep-ict-base); }
+.waffle[data-authority="cra"] { --auth: var(--uep-cra); --auth-base: var(--uep-cra-base); }
+.waffle i { display: block; aspect-ratio: 1; border-radius: var(--uep-radius-sm); background: var(--auth-base); }
+.waffle i.on { background: var(--auth); }
+.waffle[data-empty] i { background: transparent; border: 1px dotted var(--uep-border-strong); }
+/* Square cells that grow with the height: 14px cells at 1440×900, 8px at
+   1280×720 (10 cells + 9 gaps of 4px). */
+.waffle-tile-grid { width: 100%; max-width: clamp(116px, calc(116px + (100vh - 720px) / 3), 176px); }
+.waffle-size-hero { grid-template-columns: repeat(var(--waffle-cols, 10), 7px); gap: 2px; }
+.waffle-size-hero i { border-radius: var(--uep-radius-sm); }
+.waffle-size-mark { grid-template-columns: repeat(var(--waffle-cols, 20), 5px); gap: 1px; }
+.waffle-size-mark i { border-radius: var(--uep-radius-sm); }
+
+/* ----- WaffleTile (components/WaffleTile.jsx): a selectable tile ----- */
+.waffle-tile {
+  position: relative; min-width: 0;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 8px;
+  padding: 16px; background: var(--uep-surface-subtle);
+  border: 1px solid var(--uep-track); border-radius: var(--uep-radius-tile);
+  transition: box-shadow 0.15s ease;
+}
+.waffle-tile[data-authority="ict"] { --auth-ink: var(--uep-ict); }
+.waffle-tile[data-authority="cra"] { --auth-ink: var(--uep-cra); }
+.waffle-tile:hover { box-shadow: var(--uep-shadow-popover); }
+/* Selected: the wash and a 2px accent border; the padding gives back the
+   extra pixel so nothing inside moves. */
+.waffle-tile[data-selected] { background: var(--uep-accent-wash); border: 2px solid var(--uep-accent); padding: 15px; }
+/* The stretched button under everything opens the tile. Everything drawn on
+   top lets clicks through to it, except the figure and a live line, which
+   hold their own buttons. Never a button inside a button. */
+.waffle-tile > :not(.waffle-tile-hit) { position: relative; z-index: 1; pointer-events: none; }
+.waffle-tile-hit {
+  position: absolute; inset: 0; z-index: 0;
+  border: 0; border-radius: inherit; background: transparent; cursor: pointer;
+}
+.waffle-tile-hit:focus-visible { outline: 2px solid var(--uep-accent); outline-offset: 2px; }
+.waffle-tile-figure :is(button, a), .waffle-tile-live :is(button, a) { pointer-events: auto; }
+.waffle-tile-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.waffle-tile-label {
+  font-size: var(--uep-fs-15); line-height: var(--uep-lh-title); font-weight: 600; color: var(--uep-text);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.waffle-tile-grid { margin-top: 4px; }
+.waffle-tile-figure {
+  font-size: var(--uep-fs-kpi); line-height: var(--uep-lh-figure); font-weight: 600;
+  letter-spacing: -0.01em; color: var(--auth-ink);
+}
+.waffle-tile-none { color: var(--uep-text-3); }
+.waffle-tile-line {
+  font-size: var(--uep-fs-small); line-height: var(--uep-lh-meta); color: var(--uep-text-2);
+  font-variant-numeric: tabular-nums;
+}
+.waffle-tile-line strong { color: var(--uep-text); font-weight: 600; }
+.waffle-tile-scale { font-size: var(--uep-fs-caption); line-height: var(--uep-lh-caption); color: var(--uep-text-3); }
+
+/* The one legend line under the cards. */
+.gap-legend {
+  flex: none; padding-top: 10px; border-top: 1px solid var(--uep-border);
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px;
+  font-size: var(--uep-fs-small); line-height: var(--uep-lh-meta); color: var(--uep-text-3);
+}
+.gap-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.gap-legend-hint { margin-inline-start: auto; }
+.gap-swatch {
+  display: inline-block; width: 12px; height: 12px; border-radius: var(--uep-radius-sm);
+  background: linear-gradient(90deg, var(--uep-ict) 50%, var(--uep-cra) 50%);
+}
+.gap-swatch-base { background: linear-gradient(90deg, var(--uep-ict-base) 50%, var(--uep-cra-base) 50%); }
+
+/* ----- GapDrawer (components/GapDrawer.jsx): who is holding it ----- */
+.gap-drawer {
+  position: fixed; top: 0; bottom: 0; inset-inline-end: 0; z-index: var(--z-drawer);
+  width: min(620px, 100vw);
+  display: flex; flex-direction: column; gap: 16px;
+  padding: 20px 24px 16px;
+  background: var(--uep-surface); box-shadow: var(--uep-shadow-popover);
+  border-start-start-radius: var(--uep-radius-card); border-end-start-radius: var(--uep-radius-card);
+  overflow: hidden;
+}
+@media (max-width: 640px) { .gap-drawer { border-radius: 0; padding: 16px; } }
+.gap-drawer[data-authority="ict"] { --auth-ink: var(--uep-ict); }
+.gap-drawer[data-authority="cra"] { --auth-ink: var(--uep-cra); }
+.gap-drawer-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex: none; }
+.gap-drawer-titles { min-width: 0; }
+.gap-drawer-title {
+  display: flex; align-items: center; gap: 8px; margin-top: 2px;
+  font-size: var(--uep-fs-card-title); line-height: var(--uep-lh-heading); font-weight: 600;
+}
+.gap-drawer-close {
+  width: 32px; height: 32px; padding: 0; flex: none;
+  display: inline-grid; place-items: center; border-radius: var(--uep-radius-control);
+}
+.gap-drawer-figure {
+  font-size: var(--uep-fs-kpi); line-height: var(--uep-lh-figure); font-weight: 600; color: var(--auth-ink);
+}
+.gap-drawer-note { font-size: var(--uep-fs-caption); line-height: var(--uep-lh-caption); color: var(--uep-text-3); }
+.gap-drawer-lenses { align-self: flex-start; flex-wrap: nowrap; flex: none; max-width: 100%; }
+.gap-drawer-lenses .ui-seg-option { padding: 0 12px; }
+.gap-drawer-summary {
+  flex: none; font-size: var(--uep-fs-body); line-height: var(--uep-lh-control); color: var(--uep-text-2);
+  font-variant-numeric: tabular-nums;
+}
+.gap-drawer-summary strong { color: var(--uep-text); font-weight: 600; }
+.gap-drawer-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; transition: opacity 0.15s; }
+.gap-drawer-scroll[data-loading] { opacity: 0.55; }
+.gap-drawer-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.gap-drawer-table th, .gap-drawer-table td {
+  padding: 8px; text-align: start; vertical-align: middle;
+  border-bottom: 1px solid var(--uep-divider);
+  font-size: var(--uep-fs-body); line-height: var(--uep-lh-control);
+}
+.gap-drawer-table thead th {
+  position: sticky; top: 0; z-index: 1; background: var(--uep-surface);
+  font-size: var(--uep-fs-caption); line-height: var(--uep-lh-caption); font-weight: 600; color: var(--uep-text-3);
+  text-transform: none; letter-spacing: 0;
+  border-bottom: 1px solid var(--uep-border);
+}
+.gap-drawer-table .num { text-align: end; white-space: nowrap; }
+.gap-drawer-name { font-weight: 500; min-width: 0; }
+.gap-drawer-name > span:first-child { display: block; }
+.gap-drawer-name .text-farsi { font-weight: 500; }
+.gap-drawer-sub {
+  display: block; font-size: var(--uep-fs-caption); line-height: var(--uep-lh-caption); font-weight: 400; color: var(--uep-text-3);
+}
+.gap-drawer-table tr.is-unowned .gap-drawer-name > span:first-child { font-style: italic; color: var(--uep-text-2); }
+.gap-drawer-table td:nth-child(3) { font-weight: 600; }
+.gap-drawer-share { color: var(--uep-text-2); }
+.gap-drawer-empty { flex: 1 1 auto; min-height: 0; display: grid; place-items: center; }
+
+/* ----- ExportNumber (components/ExportNumber.jsx): a count that exports ----
+   At rest the number with a dotted underline; hover and focus give the
+   accent-soft fill, a solid underline and the download icon. The icon's
+   14px is always reserved, so showing it moves nothing. */
+.export-number {
+  display: inline-flex; align-items: center;
+  margin-inline: -4px; padding: 0 4px;
+  border: 0; border-radius: var(--uep-radius-control); background: transparent;
+  color: inherit; font: inherit; letter-spacing: inherit; cursor: pointer;
+}
+.export-number > .tnum {
+  text-decoration: underline dotted var(--uep-border-strong);
+  text-decoration-thickness: 2px; text-underline-offset: 0.16em;
+}
+.export-number:hover, .export-number:focus-visible, .export-number[aria-busy] { background: var(--uep-accent-tint); }
+.export-number:hover > .tnum, .export-number:focus-visible > .tnum {
+  text-decoration-style: solid; text-decoration-color: currentColor;
+}
+.export-number:focus-visible { outline: 2px solid var(--uep-accent); outline-offset: 1px; z-index: 1; }
+.export-number:disabled { cursor: progress; }
+/* The icon sits just past the number, over whatever follows, so it takes no
+   room at rest: showing it moves nothing, and an inline count ("285 of 403")
+   has no gap after it. */
+.export-number { position: relative; }
+.export-number-icon {
+  position: absolute; inset-block: 0; inset-inline-start: 100%;
+  display: grid; place-items: center; width: 20px;
+  border-start-end-radius: var(--uep-radius-control); border-end-end-radius: var(--uep-radius-control);
+  background: var(--uep-accent-tint); color: var(--uep-accent-hover); visibility: hidden;
+}
+.export-number:hover, .export-number:focus-visible, .export-number[aria-busy] {
+  border-start-end-radius: 0; border-end-end-radius: 0;
+}
+.export-number:hover .export-number-icon,
+.export-number:focus-visible .export-number-icon,
+.export-number[aria-busy] .export-number-icon { visibility: visible; }
+.export-number-icon .spinner { width: 12px; height: 12px; border-width: 2px; }
+
+/* The export results: Cobalt banners in a fixed corner, above the drawer,
+   outside the page's layout. */
+.export-feedback {
+  position: fixed; bottom: 24px; inset-inline-end: 24px; z-index: 80;
+  display: flex; flex-direction: column; gap: 8px;
+  width: min(380px, calc(100vw - 32px)); pointer-events: none;
+}
+.export-feedback .banner { pointer-events: auto; box-shadow: var(--uep-shadow-popover); }
+
+/* Kept for Mojri Import, which borrows this page's worked-example line. */
+.gap-example {
+  background: var(--uep-surface-subtle); border-radius: var(--uep-radius-control);
+  padding: 10px 14px; margin: 0 0 12px;
+  font-size: var(--uep-fs-small); line-height: 1.6; color: var(--uep-text-2);
+}
+
+/* ----- Coverage map: one map at a time, and a detail panel beside it -----
+   The map card takes what the panel leaves; both fill the height of their
+   bounded flex parent, and the map scales down to fit (the SVG keeps its
+   aspect), so the page never scrolls and nothing inside it does either.
+   Motion: one ease-out curve, 120-240ms, nothing decorative; all of it off
+   under prefers-reduced-motion. */
+.cov {
+  flex: 1 1 auto; min-height: 0;
+  display: grid; grid-template-columns: minmax(0, 1fr) clamp(360px, 24vw, 448px);
+  grid-template-rows: minmax(0, 1fr); gap: 16px;
+}
+.cov-map-card.ui-card, .cov-panel.ui-card { padding: 16px 20px; gap: 12px; min-height: 0; min-width: 0; overflow: hidden; }
+/* The switch on the left, the legend on the right, on one row. */
+.cov-map-head { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex: none; }
+
+.cov-scale {
+  display: grid; grid-template-columns: repeat(6, minmax(0, 1fr));
+  border-radius: var(--uep-radius-control); overflow: hidden; flex: 0 1 500px; min-width: 0;
+}
+.cov-scale-band {
+  text-align: center; font-size: var(--uep-fs-caption); line-height: var(--uep-lh-caption); font-weight: 600;
+  padding: 4px 2px; font-variant-numeric: tabular-nums; white-space: nowrap; cursor: default;
+}
+
+/* The SVG is taken out of flow so it never sizes the card: the figure takes
+   whatever height is left, and the map scales to fit it (aspect kept). */
+.cov-map { margin: 0; min-width: 0; flex: 1 1 auto; min-height: 0; position: relative; }
+.cov-map svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; overflow: visible; }
+.cov-layer { animation: cov-fade-in 240ms var(--uep-ease-standard); transition: opacity 160ms var(--uep-ease-standard); }
+.cov-map.is-leaving .cov-layer { opacity: 0; }
+@keyframes cov-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@media (max-width: 900px) {
+  .cov { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; }
+  .cov-map-head { flex-wrap: wrap; }
+  .cov-map { flex: none; aspect-ratio: 1000 / 904; }
+}
+
+.cov-shape { transition: opacity 200ms var(--uep-ease-standard); }
+.cov-shape path { stroke: var(--uep-surface); stroke-width: 1.2; stroke-linejoin: round; transition: filter 120ms var(--uep-ease-standard); }
+.cov-shape[role='button'][tabindex='0'] { cursor: pointer; }
+.cov-shape:focus { outline: none; }
+.cov-shape[tabindex='0']:hover path { filter: brightness(0.92); }
+.cov-shape:focus-visible path { stroke: var(--uep-text); stroke-width: 2.4; }
+/* A shape picked: the rest step back. A legend band hovered: only that band
+   stays. Labels follow their shapes. */
+.cov-svg.has-pick .cov-shape:not(.is-sel) { opacity: 0.55; }
+.cov-svg.has-pick .cov-label:not(.is-sel) { opacity: 0.6; }
+.cov-svg.is-dim .cov-shape:not(.is-hl) { opacity: 0.22; }
+.cov-svg.is-dim .cov-label:not(.is-hl) { opacity: 0.22; }
+/* The selected shape: a 3px ink outline, drawn after every shape so a
+   neighbour never paints over it. */
+.cov-outline {
+  fill: none; stroke: var(--uep-text); stroke-width: 3; stroke-linejoin: round; pointer-events: none;
+  animation: cov-fade-in 150ms var(--uep-ease-standard);
+}
+.cov-hatch-bg { fill: var(--uep-surface-subtle); }
+.cov-hatch-line { stroke: var(--uep-text-3); stroke-width: 2; }
+
+.cov-label {
+  text-anchor: middle; pointer-events: none; font-family: var(--uep-font-sans);
+  paint-order: stroke; stroke: rgba(255, 255, 255, 0.6); stroke-width: 1.8px; stroke-linejoin: round;
+  transition: opacity 200ms var(--uep-ease-standard);
+}
+.cov-label.on-dark { stroke: rgba(0, 0, 0, 0.35); }
+.cov-label-name { font-size: var(--uep-fs-section); font-weight: 500; }
+.cov-label-pct { font-size: var(--uep-fs-queue-count); font-weight: 700; }
+.cov-label.small .cov-label-name { font-size: var(--uep-fs-small); }
+.cov-label.small .cov-label-pct { font-size: var(--uep-fs-15); }
+
+/* The tooltip: replaces the native <title>; the shape keeps its aria-label. */
+.cov-tip {
+  position: absolute; z-index: 5; pointer-events: none; white-space: nowrap;
+  background: var(--uep-text); color: var(--uep-surface); border-radius: var(--uep-radius-control);
+  padding: 8px 12px; font-size: var(--uep-fs-small); line-height: var(--uep-lh-meta);
+  font-variant-numeric: tabular-nums; box-shadow: var(--uep-shadow-popover);
+  animation: cov-fade-in 120ms var(--uep-ease-standard);
+}
+.cov-tip-title { display: block; font-weight: 600; }
+.cov-tip-line { display: block; opacity: 0.82; }
+
+/* The panel: empty until a click, then the shape's detail. Nothing in it
+   scrolls. */
+.cov-panel-empty { flex: 1 1 auto; display: grid; place-items: center; }
+.cov-detail {
+  flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 12px;
+  animation: cov-fade-in 160ms var(--uep-ease-standard);
+}
+.cov-detail-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; flex: none; }
+.cov-detail-titles { min-width: 0; }
+.cov-detail-name { font-size: var(--uep-fs-card-title); line-height: var(--uep-lh-heading); font-weight: 600; }
+.cov-detail-sub { font-size: var(--uep-fs-small); line-height: var(--uep-lh-meta); color: var(--uep-text-2); }
+.cov-close {
+  width: 32px; height: 32px; padding: 0; flex: none;
+  display: inline-grid; place-items: center; border-radius: var(--uep-radius-control);
+}
+
+/* One group per stage: a title row with the two column heads, then rows of
+   two right-aligned numbers. Hairlines only -- not a spreadsheet. */
+.cov-group { border: 1px solid var(--uep-border); border-radius: var(--uep-radius-tile); padding: 4px 16px 8px; flex: none; }
+.cov-group-head, .cov-fig {
+  display: grid; grid-template-columns: minmax(0, 1fr) 88px 88px; align-items: center; gap: 8px;
+}
+.cov-group-head { min-height: 40px; border-bottom: 1px solid var(--uep-divider); }
+.cov-group-title { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.cov-group-title h4, .cov-col {
+  margin: 0; font-size: var(--uep-fs-caption); line-height: var(--uep-lh-caption); font-weight: 600;
+  letter-spacing: 0.08em; text-transform: uppercase; color: var(--uep-text-2);
+}
+.cov-col { text-align: end; }
+.cov-fig { height: 50px; font-variant-numeric: tabular-nums; }
+.cov-fig + .cov-fig { border-top: 1px solid var(--uep-divider); }
+.cov-fig-label { display: flex; align-items: center; gap: 8px; font-size: var(--uep-fs-body); line-height: var(--uep-lh-control); color: var(--uep-text-2); }
+.cov-dot { width: 9px; height: 9px; border-radius: var(--uep-radius-pill); flex: none; }
+.cov-dot.is-approved, .cov-split-approved { background: var(--uep-status-success-dot); }
+.cov-dot.is-pending, .cov-split-pending { background: var(--uep-status-pending-dot); }
+.cov-fig-num { text-align: end; font-size: var(--uep-fs-page-title); line-height: 30px; font-weight: 600; color: var(--uep-text); }
+.cov-fig-num .export-number { font: inherit; }
+.cov-split { display: flex; gap: 2px; height: 6px; margin: 2px 0 6px; border-radius: var(--uep-radius-sm); overflow: hidden; background: var(--uep-track); }
+.cov-split > span { display: block; height: 100%; }
+.cov-pill {
+  display: inline-block; min-width: 56px; text-align: center; white-space: nowrap;
+  padding: 2px 8px; border-radius: var(--uep-radius-control);
+  font-size: var(--uep-fs-caption); line-height: var(--uep-lh-caption); font-weight: 600;
+}
+.cov-pill.plain { color: var(--uep-text-2); font-weight: 500; background: var(--uep-divider); }
+
+@media (prefers-reduced-motion: reduce) {
+  .cov *, .cov *::before, .cov *::after { animation: none !important; transition: none !important; }
+}
+
+
+/* ---------- Monthly Plan: the decision and history drawers ----------
+   (DecisionDrawer, HistoryDrawer). The tabs are in monthly-plan.css. */
+.mp-kpi-label { font-size: var(--uep-fs-caption); line-height: var(--uep-lh-caption); color: var(--uep-text-3); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mp-kpi-value { font-family: var(--uep-font-sans); font-size: var(--uep-fs-queue-count); font-weight: 700; line-height: 1.2; }
+
+.mp-drawer-scrim { position: fixed; inset: 0; background: rgba(20, 26, 24, 0.18); z-index: 60; }
+.mp-drawer {
+  position: fixed; top: 0; right: 0; bottom: 0; width: min(440px, 100vw); z-index: 61;
+  background: var(--uep-surface); border-inline-start: 1px solid var(--uep-border);
+  box-shadow: -12px 0 32px rgba(20, 35, 60, 0.14); display: flex; flex-direction: column;
+}
+.mp-drawer-head { display: flex; justify-content: space-between; align-items: flex-start; padding: 16px 18px; border-bottom: 1px solid var(--uep-border); }
+.mp-drawer-title { font-family: var(--uep-font-sans); font-size: var(--uep-fs-section); font-weight: 600; }
+.mp-drawer-body { padding: 14px 18px; overflow-y: auto; flex: 1; }
+.mp-drawer-figs { display: flex; gap: 22px; }
+.mp-drawer-note { margin-top: 12px; font-size: var(--uep-fs-small); }
+.mp-drawer-quote { display: block; margin-top: 4px; padding: 6px 10px; background: var(--uep-surface-subtle); border-radius: var(--uep-radius-tile); font-family: var(--uep-font-persian); }
+.mp-drawer-decide { margin-top: 14px; display: flex; flex-direction: column; gap: 8px; }
+.mp-drawer-decide .field span { font-size: var(--uep-fs-caption); color: var(--uep-text-2); }
+
+
+/* ===================================================================
+   Acceptance → My Work (pages/mywork/). One screen at 1440×900 and
+   1280×800: the PageBar, then the village list (360px, the only thing
+   that scrolls, with the multi-village table) beside the Requested card
+   and the ICT and CRA cards, always equal width.
+
+   Status is an ink on its soft fill with its word (rule 1): every element
+   that shows one takes data-tone, and the tone sets --tone-ink and
+   --tone-soft. ICT and CRA colours appear only in AuthorityChips (rule 3).
+   =================================================================== */
+.mw-page [data-tone="pending"] { --tone-ink: var(--uep-status-pending-ink); --tone-soft: var(--uep-status-pending-soft); }
+.mw-page [data-tone="ongoing"] { --tone-ink: var(--uep-status-ongoing-ink); --tone-soft: var(--uep-status-ongoing-soft); }
+.mw-page [data-tone="success"] { --tone-ink: var(--uep-status-success-ink); --tone-soft: var(--uep-status-success-soft); }
+.mw-page [data-tone="danger"]  { --tone-ink: var(--uep-status-danger-ink);  --tone-soft: var(--uep-status-danger-soft); }
+.mw-page [data-tone="neutral"] { --tone-ink: var(--uep-text-3); --tone-soft: var(--uep-divider); }
+.mw-page :focus-visible { outline: 2px solid var(--uep-accent); outline-offset: 2px; }
+
+.mw-page .page-body { overflow: hidden; padding: 20px 32px; }
+.mw-body {
+  flex: 1 1 auto; min-height: 0;
+  display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: 16px;
+}
+.mw-grow { flex: 1 1 auto; min-width: 0; }
+.mw-strong { font-weight: 600; }
+.mw-muted { font-size: var(--uep-fs-small); line-height: var(--uep-lh-meta); color: var(--uep-text-3); }
+/* Letter numbers and Shamsi dates read left to right exactly as typed:
+   isolated from the sentence around them, and overridden inside, because
+   "۱۴۰۵/ص/۱۹۲۰" would otherwise be reordered around its Persian letter. */
+.mw-fa-ltr { font-family: var(--uep-font-persian); direction: ltr; unicode-bidi: isolate-override; white-space: nowrap; }
+.text-farsi-inline { font-family: var(--uep-font-persian); }
+.mw-card-title {
+  margin: 0; font-size: var(--uep-fs-card-title); line-height: var(--uep-lh-heading); font-weight: 600;
+  display: inline-flex; align-items: center;
+}
+.mw-link { color: var(--uep-accent); text-decoration: none; }
+.mw-link:hover { color: var(--uep-accent-hover); text-decoration: underline; }
+.mw-link-btn {
+  border: none; background: transparent; padding: 0; cursor: pointer;
+  font-size: var(--uep-fs-small); line-height: var(--uep-lh-meta); color: var(--uep-accent);
+}
+.mw-link-btn:hover { color: var(--uep-accent-hover); text-decoration: underline; }
+.mw-icon-btn {
+  flex: none; width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center;
+  border: none; border-radius: var(--uep-radius-control); background: transparent; color: var(--uep-text-2); cursor: pointer;
+}
+.mw-icon-btn:hover { background: var(--uep-hover-strong); color: var(--uep-text); }
+.mw-square { width: 32px; padding: 0; }
+.mw-pill {
+  flex: none; display: inline-flex; align-items: center; height: 24px; padding: 0 8px;
+  border-radius: var(--uep-radius-control); background: var(--tone-soft); color: var(--tone-ink);
+  font-size: var(--uep-fs-caption); line-height: var(--uep-lh-caption); font-weight: 600; white-space: nowrap;
+}
+
+/* ---- PageBar context: per-authority totals ---- */
+.mw-totals { display: flex; align-items: center; gap: 16px; white-space: nowrap;
+  font-size: var(--uep-fs-body); line-height: var(--uep-lh-control); color: var(--uep-text-2); }
+.mw-total { display: inline-flex; align-items: center; gap: 8px; }
+.mw-total strong { color: var(--uep-text); font-weight: 600; }
+
+/* ---- The traffic light ---- */
+.mw-seg {
+  display: block; height: 8px; border-radius: var(--uep-radius-sm);
+  background: var(--tone-soft);
+}
+.mw-seg[data-lit="true"] { background: var(--tone-ink); }
+.mw-seg[data-outline="true"] { background: var(--uep-surface); box-shadow: inset 0 0 0 1.5px var(--tone-ink); }
+.mw-bar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.mw-bar-part { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.mw-seg-label {
+  font-size: var(--uep-fs-caption); line-height: var(--uep-lh-caption); color: var(--uep-text-3);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.mw-seg-label[data-lit="true"] { color: var(--tone-ink); font-weight: 600; }
+.mw-mini { width: 62px; flex: none; display: flex; flex-direction: column; gap: 4px; }
+.mw-mini-segs { display: flex; gap: 2px; }
+.mw-seg-mini { width: 18px; height: 6px; border-radius: var(--uep-radius-sm); }
+.mw-mini-label { font-size: var(--uep-fs-caption); line-height: var(--uep-lh-caption); font-weight: 600; color: var(--tone-ink); }
+.mw-legend {
+  flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px;
+  padding: 10px 16px; border-top: 1px solid var(--uep-divider);
+  font-size: var(--uep-fs-caption); line-height: var(--uep-lh-caption); color: var(--uep-text-3);
+}
+.mw-legend-item { display: inline-flex; align-items: center; gap: 4px; }
+.mw-seg-key { width: 12px; height: 6px; border-radius: var(--uep-radius-sm); }
+
+/* ---- Left: the village list (a queue card) ---- */
+.mw-list.ui-card { padding: 0; gap: 0; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
+.mw-list-head {
+  flex: none; display: flex; flex-direction: column; gap: 12px;
+  padding: 16px 16px 12px; border-bottom: 1px solid var(--uep-divider);
+}
+.mw-list-title-row { display: flex; align-items: center; gap: 8px; }
+.mw-list-title-row .count-chip { margin-inline-start: 0; }
+.mw-select {
+  height: 32px; padding: 0 8px; border: 1px solid var(--uep-border-strong); border-radius: var(--uep-radius-control);
+  background: var(--uep-surface); color: var(--uep-text); font: inherit;
+  font-size: var(--uep-fs-small); line-height: var(--uep-lh-meta);
+}
+.mw-search {
+  height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 6px 0 10px;
+  border: 1px solid var(--uep-border-strong); border-radius: var(--uep-radius-control); color: var(--uep-text-3);
+}
+.mw-search:focus-within { border-color: var(--uep-accent); box-shadow: 0 0 0 1px var(--uep-accent); }
+.mw-search input {
+  flex: 1 1 auto; min-width: 0; border: none; background: transparent; outline: none; color: var(--uep-text);
+  font: inherit; font-size: var(--uep-fs-body); line-height: var(--uep-lh-control);
+}
+.mw-search input::placeholder { color: var(--uep-text-3); }
+.mw-paste {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 6px 6px 6px 10px; border-radius: var(--uep-radius-tile);
+  background: var(--uep-accent-wash); border: 1px solid var(--uep-accent-on-tint); color: var(--uep-accent-hover);
+  font-size: var(--uep-fs-small); line-height: var(--uep-lh-meta);
+}
+.mw-list-header {
+  flex: none; display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 16px;
+  background: var(--uep-surface-subtle); border-bottom: 1px solid var(--uep-divider);
+  font-size: var(--uep-fs-caption); line-height: var(--uep-lh-caption); font-weight: 600; color: var(--uep-text-3);
+}
+.mw-col-auth { width: 34px; flex: none; text-align: center; font-weight: 700; color: var(--uep-text); }
+.mw-check { width: 16px; height: 16px; margin: 0; flex: none; accent-color: var(--uep-accent); }
+.mw-list-scroll { scrollbar-width: thin; scrollbar-color: var(--uep-border-strong) transparent; }
+.mw-row {
+  display: flex; align-items: center; gap: 10px; height: 54px; padding: 0 16px;
+  border-bottom: 1px solid var(--uep-divider); background: var(--uep-surface);
+}
+.mw-row:hover { background: var(--uep-hover); }
+/* UEP-16 §3.1: the standard selection. A ticked row is --uep-row-selected,
+   the focused row keeps its 3px accent stripe, and hover on either is one
+   step darker. */
+.mw-row.is-ticked { background: var(--uep-row-selected); }
+.mw-row.is-focus { background: var(--uep-row-selected); box-shadow: inset 3px 0 0 var(--uep-accent); }
+.mw-row.is-ticked:hover, .mw-row.is-focus:hover { background: var(--uep-accent-tint); }
+.mw-row-main {
+  flex: 1 1 auto; min-width: 0; align-self: stretch; display: flex; align-items: center; gap: 10px;
+  padding: 0; border: none; background: transparent; color: inherit; text-align: left; cursor: pointer;
+}
+.mw-row-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.mw-row-name { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.mw-village-name {
+  font-family: var(--uep-font-persian); font-size: var(--uep-fs-15); line-height: var(--uep-lh-body); font-weight: 500;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.mw-round-tag {
+  flex: none; padding: 0 6px; border-radius: var(--uep-radius-control); background: var(--uep-divider); color: var(--uep-text-2);
+  font-size: var(--uep-fs-caption); line-height: var(--uep-lh-caption); font-weight: 600;
+}
+.mw-row-meta {
+  display: flex; min-width: 0; white-space: nowrap;
+  font-size: var(--uep-fs-small); line-height: var(--uep-lh-meta); color: var(--uep-text-3);
+}
+.mw-meta-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.mw-days { flex: none; }
+.mw-days.is-long { color: var(--uep-status-pending-ink); font-weight: 600; }
+.mw-list-empty {
+  padding: 40px 16px; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center;
+  font-size: var(--uep-fs-15); line-height: var(--uep-lh-body);
+}
+.mw-list-more { height: 1px; }
+
+/* ---- Right: Requested, then ICT and CRA ---- */
+.mw-work { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 16px; }
+.mw-requested.ui-card { flex: none; padding: 16px 24px 18px; gap: 12px; }
+.mw-requested-head { display: flex; align-items: center; gap: 8px; }
+.mw-requested-head .mw-card-title { flex: 1 1 auto; }
+.mw-facts {
+  margin: 0; display: grid; column-gap: 20px; justify-content: space-between;
+  grid-template-columns: repeat(3, max-content) minmax(0, max-content) repeat(2, max-content);
+}
+.mw-facts dt { font-size: var(--uep-fs-caption); line-height: var(--uep-lh-caption); font-weight: 600; color: var(--uep-text-3); }
+.mw-facts dd {
+  margin: 2px 0 0; font-size: var(--uep-fs-15); line-height: var(--uep-lh-body);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.mw-requested-many.ui-card { padding: 0; gap: 0; overflow: hidden; }
+.mw-requested-many .mw-requested-head { padding: 16px 24px 10px; }
+.mw-req-row {
+  display: grid; grid-template-columns: 76px minmax(0, 1fr) 76px minmax(0, 1.3fr) 92px 80px 28px;
+  gap: 12px; align-items: center;
+  height: 40px; padding: 0 24px; border-top: 1px solid var(--uep-divider);
+  font-size: var(--uep-fs-body); line-height: var(--uep-lh-control);
+}
+.mw-req-row > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mw-req-header {
+  height: auto; padding: 8px 24px; background: var(--uep-surface-subtle);
+  font-size: var(--uep-fs-caption); line-height: var(--uep-lh-caption); font-weight: 600; color: var(--uep-text-3);
+}
+.mw-req-body { max-height: 200px; overflow-y: auto; scrollbar-width: thin; }
+
+.mw-cards { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.mw-auth-card.ui-card {
+  min-width: 0; min-height: 0; padding: 16px 24px 20px; gap: 14px;
+  overflow-x: hidden; overflow-y: auto; scrollbar-width: thin;
+}
+.mw-auth-head { display: flex; align-items: center; gap: 10px; }
+.mw-auth-title { margin: 0; font-size: var(--uep-fs-card-title); line-height: var(--uep-lh-heading); font-weight: 600; }
+.mw-auth-body { display: flex; flex-direction: column; gap: 14px; }
+.mw-note {
+  padding: 8px 10px; border-radius: var(--uep-radius-tile); background: var(--tone-soft); color: var(--tone-ink);
+  font-size: var(--uep-fs-small); line-height: var(--uep-lh-meta);
+}
+
+/* ---- Filing ---- */
+.mw-form { display: flex; flex-direction: column; gap: 14px; }
+.mw-techs { display: flex; flex-direction: column; gap: 8px; }
+.mw-tech-block { display: flex; flex-direction: column; gap: 6px; }
+.mw-tech-row { display: flex; align-items: center; gap: 8px; min-height: 34px; }
+.mw-tech { width: 28px; flex: none; font-size: var(--uep-fs-body); line-height: var(--uep-lh-control); font-weight: 600; }
+.mw-tech-caption {
+  flex: 1 1 auto; min-width: 0; color: var(--tone-ink, var(--uep-text-3));
+  font-size: var(--uep-fs-caption); line-height: var(--uep-lh-caption); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.mw-verdict.ui-seg { flex: none; flex-wrap: nowrap; padding: 2px; }
+.mw-verdict .ui-seg-option { height: 28px; padding: 0 10px; font-size: var(--uep-fs-small); line-height: var(--uep-lh-meta); }
+.mw-input {
+  width: 100%; height: 36px; padding: 0 10px; border: 1px solid var(--uep-border-strong); border-radius: var(--uep-radius-control);
+  background: var(--uep-surface); color: var(--uep-text); font: inherit; font-size: var(--uep-fs-body); line-height: var(--uep-lh-control);
+}
+.mw-input:focus { outline: none; border-color: var(--uep-accent); box-shadow: 0 0 0 1px var(--uep-accent); }
+.mw-input::placeholder { color: var(--uep-placeholder); opacity: 1; }
+.mw-input.is-invalid, .mw-input.is-invalid:focus { border-color: var(--uep-status-danger-ink); }
+.mw-input.is-invalid::placeholder { color: var(--uep-status-danger-ink); }
+.mw-input-sm { height: 32px; padding: 0 8px; font-size: var(--uep-fs-small); line-height: var(--uep-lh-meta); }
+.mw-digits { font-family: var(--uep-font-persian); text-align: left; unicode-bidi: isolate-override; }
+.mw-letter-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding-top: 4px; }
+.mw-outlined { position: relative; display: block; }
+.mw-outlined .mw-input { height: 44px; padding: 0 12px; }
+.mw-outlined-label {
+  position: absolute; top: -8px; left: 9px; right: 9px; width: max-content; max-width: calc(100% - 18px);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  padding: 0 4px; background: var(--uep-surface);
+  font-size: var(--uep-fs-caption); line-height: var(--uep-lh-caption); font-weight: 600; color: var(--uep-text-2);
+}
+.mw-outlined.is-invalid .mw-outlined-label { color: var(--uep-status-danger-ink); }
+.mw-outlined .mw-date-icon { position: absolute; right: 12px; top: 13px; color: var(--uep-text-3); pointer-events: none; }
+.mw-outlined:has(.mw-date-icon) .mw-input { padding-right: 36px; }
+.mw-send-row { display: flex; align-items: center; gap: 10px; }
+.mw-drop {
+  flex: 1 1 auto; min-width: 0; height: 40px; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  border: 1px dashed var(--uep-border-strong); border-radius: var(--uep-radius-control); background: var(--uep-surface);
+  color: var(--uep-accent-hover); font: inherit; font-size: var(--uep-fs-body); line-height: var(--uep-lh-control); font-weight: 500; cursor: pointer;
+  white-space: nowrap; overflow: hidden;
+}
+.mw-drop:hover { background: var(--uep-accent-wash); border-color: var(--uep-accent); }
+.mw-drop.is-invalid { border-color: var(--uep-status-danger-ink); color: var(--uep-status-danger-ink); }
+.mw-scan-chip {
+  flex: 1 1 auto; min-width: 0; height: 40px; display: flex; align-items: center; gap: 8px; padding: 0 4px 0 10px;
+  border: 1px solid var(--uep-border); border-radius: var(--uep-radius-control); background: var(--uep-surface-subtle); color: var(--uep-text-2);
+}
+.mw-scan-name {
+  flex: 1 1 auto; min-width: 0; color: var(--uep-text); font-size: var(--uep-fs-body); line-height: var(--uep-lh-control); font-weight: 500;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.mw-send { flex: none; height: 40px; padding: 0 16px 0 12px; white-space: nowrap; }
+.mw-many { display: flex; flex-direction: column; gap: 8px; }
+.mw-many-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.mw-pick { border-style: dashed; font-weight: 400; }
+.mw-rejection { display: flex; align-items: center; gap: 6px; }
+.mw-rejection-name {
+  width: 72px; flex: none; font-size: var(--uep-fs-body); line-height: var(--uep-lh-control); font-weight: 500;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.mw-tech-toggle {
+  flex: none; height: 32px; padding: 0 8px; border: 1px solid var(--uep-border-strong); border-radius: var(--uep-radius-control);
+  background: var(--uep-surface); color: var(--uep-text-2); font: inherit;
+  font-size: var(--uep-fs-small); line-height: var(--uep-lh-meta); font-weight: 600; cursor: pointer;
+}
+.mw-tech-toggle[aria-pressed="true"] { border-color: var(--uep-status-danger-ink); background: var(--uep-status-danger-soft); color: var(--uep-status-danger-ink); }
+.mw-tech-toggle.is-invalid { border-color: var(--uep-status-danger-ink); }
+.mw-skipped { font-size: var(--uep-fs-caption); line-height: var(--uep-lh-caption); color: var(--uep-text-3); }
+
+/* ---- Review ---- */
+.mw-review { display: flex; flex-direction: column; gap: 12px; }
+.mw-filed {
+  display: flex; flex-direction: column; gap: 10px; padding: 12px;
+  border: 1px solid var(--uep-border); border-radius: var(--uep-radius-tile); background: var(--uep-surface-subtle);
+}
+.mw-filed-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: var(--uep-fs-body); line-height: var(--uep-lh-control); }
+.mw-filed-letter { font-weight: 600; }
+.mw-filed-date { color: var(--uep-text-2); }
+.mw-filed-by { flex: 1 1 auto; min-width: 0; color: var(--uep-text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mw-claims { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.mw-claim { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.mw-claim-reason {
+  min-width: 0; color: var(--uep-text-2); font-size: var(--uep-fs-small); line-height: var(--uep-lh-meta);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.mw-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; }
+.mw-actions .btn { white-space: nowrap; }
+.mw-confirm-all { flex: 1 0 100%; }
+.mw-actions .btn { min-height: 40px; }
+.mw-btn-danger-text { color: var(--uep-status-danger-ink); }
+.mw-btn-danger-outline { border-color: var(--uep-status-danger-ink); color: var(--uep-status-danger-ink); }
+.mw-btn-danger-outline:hover { border-color: var(--uep-status-danger-ink); background: var(--uep-status-danger-soft); }
+
+/* ---- History ---- */
+.mw-history {
+  margin-top: auto; display: flex; flex-direction: column; gap: 6px;
+  padding-top: 12px; border-top: 1px solid var(--uep-divider);
+}
+.mw-history-head { display: flex; align-items: center; justify-content: space-between; }
+.mw-history-title { font-size: var(--uep-fs-small); line-height: var(--uep-lh-meta); font-weight: 600; }
+.mw-history-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.mw-history-line {
+  display: flex; align-items: center; gap: 8px; min-width: 0;
+  font-size: var(--uep-fs-small); line-height: var(--uep-lh-meta);
+}
+.mw-history-mark {
+  width: 20px; height: 20px; flex: none; border-radius: var(--uep-radius-pill);
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--tone-soft); color: var(--tone-ink);
+}
+.mw-history-mark[data-outline="true"] { background: var(--uep-surface); box-shadow: inset 0 0 0 1.5px var(--tone-ink); }
+.mw-history-round { flex: none; font-weight: 600; }
+.mw-history-letter { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--uep-text-2); }
+.mw-history-short { flex: 1 0 56px; min-width: 0; color: var(--tone-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mw-history-date { flex: none; color: var(--uep-text-3); }
+/* A narrow card (1280px screens) drops the date from the line; the line's
+   hover text still carries it. */
+.mw-auth-card { container-type: inline-size; }
+@container (max-width: 300px) { .mw-history-date { display: none; } }
+
+/* ---- The toast: the one place --uep-shadow-popover appears on this page ---- */
+.mw-toast {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 5;
+  display: flex; align-items: center; gap: 12px; padding: 12px 16px;
+  border-radius: var(--uep-radius-tile); border: 1px solid var(--uep-banner-success-border);
+  background: var(--uep-banner-success-bg); color: var(--uep-banner-success-text); box-shadow: var(--uep-shadow-popover);
+  font-size: var(--uep-fs-body); line-height: var(--uep-lh-control); font-weight: 500;
+  animation: mw-toast-in 0.18s ease-out;
+}
+.mw-toast .mw-toast-undo { border-color: var(--uep-status-success-ink); color: var(--uep-banner-success-text); }
+.mw-toast .mw-icon-btn { color: var(--uep-banner-success-text); }
+@keyframes mw-toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .mw-toast { animation: none; }
+}
+
+
+/* My Work: "Mark as sent to ICT / CRA" under a side's filing form. */
+.mw-send-authority { display: flex; flex-direction: column; gap: 8px; padding: 0 16px 12px; }
+.mw-send-authority-field { display: flex; flex-direction: column; gap: 4px; font-size: var(--uep-fs-small); color: var(--uep-text-2); }
+
+/* ---- UEP-03: status dots (every dot carries its symbol, WCAG 1.4.1) ---- */
+.mw-dot-cell { width: 34px; flex: none; display: flex; justify-content: center; }
+.mw-dot {
+  width: 16px; height: 16px; flex: none; border-radius: var(--uep-radius-pill);
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--dot); color: var(--uep-on-accent);
+  font-size: var(--uep-fs-caption); line-height: 1; font-weight: 700;
+}
+.mw-dot-sm { width: 12px; height: 12px; font-size: var(--uep-fs-caption); }
+.mw-dot[data-status="waiting"]  { --dot: var(--uep-status-pending-dot); color: var(--uep-status-pending-on-dot); }
+.mw-dot[data-status="filled"]   { --dot: var(--uep-status-ongoing-dot); }
+.mw-dot[data-status="approved"] { --dot: var(--uep-status-success-dot); }
+.mw-dot[data-status="rejected"] { --dot: var(--uep-status-danger-dot); }
+.mw-dot[data-status="returned"] { --dot: var(--uep-surface); color: var(--uep-status-danger-ink); box-shadow: inset 0 0 0 1.5px var(--uep-status-danger-dot); }
+.mw-legend-item .mw-dot { margin-inline-end: 2px; }
+
+/* ---- UEP-03: the village record ---- */
+.mw-record.ui-card { flex: none; padding: 0; gap: 0; overflow: hidden; animation: mw-fade var(--uep-dur-record, 200ms) ease-out; }
+.mw-record-top { display: flex; align-items: center; gap: 12px; padding: 14px 20px; }
+.mw-record-label { font-size: var(--uep-fs-caption); font-weight: 500; color: var(--uep-text-3); }
+.mw-record-name { margin: 0; font-family: var(--uep-font-persian); font-size: var(--uep-fs-page-title); line-height: 1.3; font-weight: 600; color: var(--uep-text); }
+.mw-record .mw-facts {
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); column-gap: 0;
+  border-top: 1px solid var(--uep-border);
+}
+.mw-record .mw-facts > div { padding: 10px 20px; min-width: 0; }
+.mw-record .mw-facts > div + div { border-inline-start: 1px solid var(--uep-divider); }
+.mw-record .mw-facts dt { font-size: var(--uep-fs-caption); font-weight: 500; color: var(--uep-text-3); }
+.mw-record .mw-facts dd { font-size: var(--uep-fs-body); font-weight: 500; }
+.mw-tech-chip {
+  display: inline-flex; align-items: center; height: 22px; padding: 0 8px; margin-inline-end: 4px;
+  border-radius: var(--uep-radius-tile); background: var(--uep-divider); color: var(--uep-text-2); font-size: var(--uep-fs-caption); font-weight: 600;
+}
+.mw-record-many-title { margin: 0; flex: 1 1 auto; font-size: var(--uep-fs-card-title); font-weight: 600; }
+.mw-requested-many .mw-req-body { max-height: 160px; overflow: auto; }
+@keyframes mw-fade { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .mw-record.ui-card { animation: none; } }
+.cp-forced-note { margin: 0 0 var(--uep-space-16); font-size: var(--uep-fs-body); color: var(--uep-text-2); }
+
+/* Shamsi text (UEP-13 §3.7): Vazirmatn, isolated right-to-left. */
+.uep-shamsi { font-family: var(--uep-font-persian); unicode-bidi: isolate; }
+
+/* A Shamsi day typed in Persian digits (components/ShamsiDayInput). */
+.uep-shamsi-input {
+  height: var(--uep-control-height);
+  width: 100%;
+  max-width: 160px;
+  padding: 0 var(--uep-space-12);
+  border: var(--uep-border-width) solid var(--uep-border-strong);
+  border-radius: var(--uep-radius-control);
+  background: var(--uep-surface);
+  color: var(--uep-text);
+  font-family: var(--uep-font-persian);
+  font-size: var(--uep-fs-body);
+}
+.uep-shamsi-input:focus-visible { outline: var(--uep-focus-outline-width) solid var(--uep-accent); outline-offset: var(--uep-focus-outline-offset); }
+
+/* UEP-38: the ICT | CRA switch sits in one row beside the legend. */
+.cov-map-head .cov-switch { display: inline-flex; flex-direction: row; flex-wrap: nowrap; flex: none; }
+.cov-map-head .cov-by { margin-inline-end: auto; white-space: nowrap; font-size: var(--uep-fs-small); color: var(--uep-text-2); }
+.cov-scope { margin: 0; flex: none; font-size: var(--uep-fs-small); color: var(--uep-text-3); }
+
+/* UEP-38: a gap's owners: one thin solid bar for each share. */
+.gap-drawer-total { flex: none; margin: 0; font-size: var(--uep-fs-small); color: var(--uep-text-2); }
+.gap-drawer-total .gap-drawer-figure { display: inline-block; margin-inline-end: var(--uep-space-8); }
+.gap-drawer-share-cell { display: flex; align-items: center; justify-content: flex-end; gap: var(--uep-space-8); }
+.gap-drawer-bar { width: 96px; height: 4px; border-radius: var(--uep-radius-pill); background: var(--uep-divider); overflow: hidden; }
+.gap-drawer-bar i { display: block; height: 100%; background: var(--auth-ink); }
+.gap-drawer-share-value { min-width: 48px; text-align: end; }

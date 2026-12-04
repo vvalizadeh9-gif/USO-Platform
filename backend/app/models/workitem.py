@@ -1,7 +1,7 @@
 """Core domain models: Site, WorkItem, Village and workflow entities."""
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from typing import TYPE_CHECKING
 
 from sqlalchemy import (
@@ -10,10 +10,13 @@ from sqlalchemy import (
     DateTime,
     Float,
     ForeignKey,
+    Index,
     Integer,
+    SmallInteger,
     String,
     Text,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -54,7 +57,10 @@ class WorkItem(Base):
     """Aggregate root. Unique per (site, site_type)."""
 
     __tablename__ = "work_items"
-    __table_args__ = (UniqueConstraint("site_id", "site_type", name="uq_site_type"),)
+    __table_args__ = (
+        UniqueConstraint("site_id", "site_type", name="uq_site_type"),
+        Index("ix_work_items_lifecycle_stage", "lifecycle_stage", "lifecycle_stage_since"),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     site_id: Mapped[int] = mapped_column(ForeignKey("sites.id"), nullable=False, index=True)
@@ -98,16 +104,28 @@ class WorkItem(Base):
     dt_problem_category: Mapped[str | None] = mapped_column(String(120))
     dt_date_gregorian: Mapped[date | None] = mapped_column(Date)
 
+    # The site's execution contractor, CPM column 31 (پیمانکار اجرایی سایت).
+    # A master field: refreshed on every import, unlike the DT block above.
+    site_contractor_id: Mapped[int | None] = mapped_column(
+        ForeignKey("contractors.id"), index=True
+    )
+
+    # UEP-28: the open journey step (index in explorer_journey.STEP_ORDER,
+    # 6 = acceptance done) and the day its clock started. A cache of the
+    # record page's step facts, kept by services.lifecycle_stage so the
+    # Explorer list can sort every site by stage in SQL.
+    lifecycle_stage: Mapped[int | None] = mapped_column(SmallInteger)
+    lifecycle_stage_since: Mapped[date | None] = mapped_column(Date)
+
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     site: Mapped[Site] = relationship(back_populates="work_items")
     dt_sc_contractor = relationship("Contractor", foreign_keys=[dt_sc_contractor_id])
+    site_contractor = relationship("Contractor", foreign_keys=[site_contractor_id])
     # NOTE: no default eager loading here (deliberately). Loading the full
     # villages+acceptances graph is expensive and most endpoints (work item
-    # list, CPM admin, etc.) never touch it. Endpoints that DO need it
-    # (work item detail, dashboards, Drive Test analytics, Acceptance
-    # overview) request it explicitly via selectinload() query options —
-    # see services/eager_loading.py for the single shared helper.
+    # list, work item detail, CPM admin, etc.) never touch it. The acceptance
+    # screens that DO need it request it explicitly via selectinload().
     villages: Mapped[list[Village]] = relationship(back_populates="work_item")
     health_checks: Mapped[list[HealthCheck]] = relationship(back_populates="work_item")
     hc_tasks = relationship(
@@ -137,6 +155,13 @@ class Village(Base):
     target_classification: Mapped[str | None] = mapped_column(String(60))
     households: Mapped[int | None] = mapped_column(Integer)
     population: Mapped[int | None] = mapped_column(Integer)
+    # The village's own شهرستان / بخش / دهستان (UEP-21). Sites carry the first
+    # row's values, but one site's villages can sit in different counties, and
+    # the ICT submission list names each village's own. Refreshed by every CPM
+    # import; NULL until then, and readers fall back to the site's.
+    county: Mapped[str | None] = mapped_column(String(120))
+    district: Mapped[str | None] = mapped_column(String(120))
+    rural_district: Mapped[str | None] = mapped_column(String(120))
     latitude: Mapped[float | None] = mapped_column(Float)
     longitude: Mapped[float | None] = mapped_column(Float)
 
@@ -163,6 +188,13 @@ class Village(Base):
     )
 
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # When the CPM import first stored this village (UEP-14 §4). A village
+    # seen after its site was assigned or DT done is "new" to that site.
+    # Set on insert: the CPM import (and an accepted CPM village change) are
+    # what create villages.
+    first_seen_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
+    )
 
     work_item: Mapped[WorkItem] = relationship(back_populates="villages")
     # See note above — no default eager load; opt in explicitly per query.
@@ -203,6 +235,9 @@ class Assignment(Base):
     assigned_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     remarks: Mapped[str | None] = mapped_column(Text)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    # 1 for the first assignment of a site's drive test; a send back opens
+    # the next round with the same contractor and a new clock (UEP-14 §3.5).
+    round_no: Mapped[int] = mapped_column(Integer, default=1, server_default="1", nullable=False)
 
     # A contractor hands the site back before attempting DT (road blocked,
     # site down, access denied, etc). The assignment stays active/visible to
@@ -211,24 +246,62 @@ class Assignment(Base):
     # implicitly whenever a new assignment supersedes this one.
     returned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     return_reason: Mapped[str | None] = mapped_column(Text)
+    # UEP-29: written by Admin > Data import ("import") or in the app ("app").
+    source: Mapped[str] = mapped_column(
+        String(10), server_default="app", nullable=False
+    )
+    import_batch_id: Mapped[int | None] = mapped_column(
+        ForeignKey("import_batches.id"), index=True
+    )
 
     work_item: Mapped[WorkItem] = relationship(back_populates="assignments")
     contractor = relationship("Contractor")
 
 
+class AssignmentVillage(Base):
+    """The villages a DT assignment covered when it was made (UEP-14 §4)."""
+
+    __tablename__ = "assignment_villages"
+
+    assignment_id: Mapped[int] = mapped_column(ForeignKey("assignments.id"), primary_key=True)
+    village_id: Mapped[int] = mapped_column(ForeignKey("villages.id"), primary_key=True)
+
+
 
 class DriveTest(Base):
     __tablename__ = "drive_tests"
+    __table_args__ = (
+        # One drive test waiting for review per site (UEP-24 F2).
+        Index(
+            "uq_drive_tests_one_submitted",
+            "work_item_id",
+            unique=True,
+            postgresql_where=text("status = 'Submitted'"),
+            sqlite_where=text("status = 'Submitted'"),
+        ),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     work_item_id: Mapped[int] = mapped_column(
         ForeignKey("work_items.id"), nullable=False, index=True
     )
     execution_date: Mapped[date | None] = mapped_column(Date)
+    # When the contractor handed it in, which is not the same fact as
+    # ``execution_date`` -- a drive test driven three weeks ago can be
+    # submitted today, and the review queue ages on the submission.
+    #
+    # Set explicitly rather than read off ``created_at``: that column's server
+    # default is truncated to the second by both PostgreSQL and SQLite, so two
+    # events a fraction of a second apart could order backwards in the site
+    # timeline, which is the one place order is the whole point.
+    submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     report_link: Mapped[str | None] = mapped_column(String(500))
     status: Mapped[str] = mapped_column(
         String(20), default="Submitted", nullable=False
-    )  # Submitted|Approved|Rejected|Returned
+    )  # Submitted|Approved|Rejected|Returned|Superseded
+    # Superseded (UEP-24 F2): a duplicate submission replaced by a later one.
+    # Counted nowhere, shown in history. At most one Submitted row per work
+    # item, held by the partial unique index ``uq_drive_tests_one_submitted``.
 
     coordinator_reviewed_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     coordinator_reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -239,5 +312,47 @@ class DriveTest(Base):
     pm_comment: Mapped[str | None] = mapped_column(Text)
 
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    # UEP-29: written by Admin > Data import ("import") or in the app ("app").
+    source: Mapped[str] = mapped_column(
+        String(10), server_default="app", nullable=False
+    )
+    import_batch_id: Mapped[int | None] = mapped_column(
+        ForeignKey("import_batches.id"), index=True
+    )
 
     work_item: Mapped[WorkItem] = relationship(back_populates="drive_tests")
+    evidence: Mapped[list[DriveTestEvidence]] = relationship(
+        back_populates="drive_test", lazy="selectin",
+        cascade="all, delete-orphan",
+    )
+
+
+class DriveTestEvidence(Base):
+    """One file attached to a drive-test submission.
+
+    The same shape as ``acceptance_evidence`` and sharing its store, because it
+    is the same problem: a reviewer has to approve something, and a date on its
+    own is not something anyone can check. ``report_link`` -- a free-text URL
+    nobody ever filled in -- was all a drive test carried before this.
+
+    The bytes live in ``stored_files``; only metadata is here. ``sha256`` makes a
+    stored file checkable against what was received, and makes the same report
+    uploaded twice recognisable as one thing.
+    """
+
+    __tablename__ = "drive_test_evidence"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    drive_test_id: Mapped[int] = mapped_column(
+        ForeignKey("drive_tests.id", ondelete="CASCADE"),
+        nullable=False, index=True,
+    )
+    sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    stored_path: Mapped[str] = mapped_column(String(500), nullable=False)
+    original_filename: Mapped[str] = mapped_column(String(255), nullable=False)
+    content_type: Mapped[str | None] = mapped_column(String(100))
+    size_bytes: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    uploaded_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    uploaded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+    drive_test: Mapped[DriveTest] = relationship(back_populates="evidence")

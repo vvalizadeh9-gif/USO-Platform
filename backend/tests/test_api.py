@@ -39,7 +39,7 @@ def client():
 def _login(client, username="admin", password="Admin@12345"):
     r = client.post("/api/v1/auth/login", data=login_form(client, username, password))
     assert r.status_code == 200, r.text
-    return r.json()["access_token"]
+    return r.cookies["uep_session"]
 
 
 def _auth(token):
@@ -104,14 +104,14 @@ def test_rbac_contractor_cannot_assign(client):
         headers=_auth(token),
         json={
             "username": "coord1",
-            "password": "Passw0rd!",
-            "full_name": "Coord One",
+            "password": "Test-Fixture-Passphrase",
+            "first_name": "Coord", "family_name": "One",
             "role_id": coord_role["id"],
             "sees_all_provinces": True,
             "province_ids": [],
         },
     )
-    coord_token = _login(client, "coord1", "Passw0rd!")
+    coord_token = _login(client, "coord1", "Test-Fixture-Passphrase")
     # Coordinator listing users should be forbidden.
     r = client.get("/api/v1/admin/users", headers=_auth(coord_token))
     assert r.status_code == 403
