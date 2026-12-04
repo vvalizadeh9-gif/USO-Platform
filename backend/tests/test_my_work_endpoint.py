@@ -54,7 +54,7 @@ def client():
 def _login(client, username="admin", password="Admin@12345") -> str:
     r = client.post("/api/v1/auth/login", data=login_form(client, username, password))
     assert r.status_code == 200, r.text
-    return r.json()["access_token"]
+    return r.cookies["uep_session"]
 
 
 def _auth(token: str) -> dict:
@@ -74,8 +74,8 @@ def _user_token(client, role_name: str, username: str, contractor_id=None) -> st
             headers=headers,
             json={
                 "username": username,
-                "password": "Passw0rd!",
-                "full_name": f"Test {role_name}",
+                "password": "Test-Fixture-Passphrase",
+                "first_name": "Test", "family_name": role_name,
                 "role_id": role_id,
                 "contractor_id": contractor_id,
                 "sees_all_provinces": True,
@@ -84,7 +84,7 @@ def _user_token(client, role_name: str, username: str, contractor_id=None) -> st
         )
         assert created.status_code == 201, created.text
         _USERS[username] = True
-    return _login(client, username, "Passw0rd!")
+    return _login(client, username, "Test-Fixture-Passphrase")
 
 
 def _seed(tag: str, *, technologies="2G", villages=1, dt_status="Done"):
@@ -108,7 +108,7 @@ def _seed(tag: str, *, technologies="2G", villages=1, dt_status="Done"):
         requested_technology=technologies,
         dt_status=dt_status,
         dt_sc_contractor_id=contractor.id,
-        current_stage="Coordinator Approved",
+        current_stage="DT Done",
     )
     db.add(work_item)
     db.flush()
@@ -674,3 +674,197 @@ def test_bulk_admin_is_refused(client):
     _wi, ids, _co = _seed("BULKADMIN", villages=2)
     response = _bulk(client, _login(client), ids)
     assert response.status_code == 403
+
+
+# ---------------------------------------------------------------------------
+# ?awaiting=ICT|CRA — what the Action Center's counters link into.
+#
+# A counter that says "Awaiting CRA 12" and opens a queue of something else is
+# a number the reader then has to re-derive by hand, which is worse than not
+# having offered it.
+# ---------------------------------------------------------------------------
+def test_awaiting_narrows_the_queue_to_one_authority(client, buckets):
+    """The village filed with CRA appears under CRA and not under ICT.
+
+    Scoped to the fixture's own site: later tests in this module file their own
+    letters, and this is a claim about the filter, not about the database.
+    """
+    token = buckets["pm"]
+    site = buckets["site_id"]
+
+    cra = _bucket(client, token, "awaiting_review", awaiting="CRA", site_id=site)
+    assert [r["village_id"] for r in cra["rows"]] == [buckets["awaiting_review"]]
+
+    # Nothing on this site is sitting with ICT — its only ICT submission was
+    # returned, which is the contractor's move, not the authority's.
+    ict = _bucket(client, token, "awaiting_review", awaiting="ICT", site_id=site)
+    assert ict["rows"] == []
+
+
+def test_awaiting_is_case_insensitive_and_validated(client, buckets):
+    token = buckets["pm"]
+    assert _bucket(
+        client, token, "awaiting_review", awaiting="cra", site_id=buckets["site_id"]
+    )["total"] == 1
+
+    r = client.get(
+        "/api/v1/acceptance/villages",
+        headers=_auth(token),
+        params={"awaiting": "MoC"},
+    )
+    assert r.status_code == 400
+
+
+def test_awaiting_narrows_the_bucket_counts_too(client, buckets):
+    """The chips have to agree with the list they label, filter and all."""
+    counts = _counts(client, buckets["pm"], awaiting="CRA", site_id=buckets["site_id"])
+    assert counts["awaiting_review"] == 1
+    assert counts["total"] == 1
+    assert counts["needs_attention"] == 0
+    assert counts["ready"] == 0
+    assert counts["closed"] == 0
+
+
+# ---------------------------------------------------------------------------
+# authority + status — what every figure on the Acceptance dashboard's
+# authority cards links to. A number that opens a list of something else is
+# worse than a number that does not open at all.
+# ---------------------------------------------------------------------------
+def test_authority_and_status_select_one_dashboard_figure(client, buckets):
+    token, site = buckets["pm"], buckets["site_id"]
+
+    # The CRA submission that nobody has reviewed.
+    rows = _bucket(client, token, None, authority="CRA", status="Pending", site_id=site)
+    assert [r["village_id"] for r in rows["rows"]] == [buckets["awaiting_review"]]
+
+    # Both authorities validated on the closed village.
+    for name in ("ICT", "CRA"):
+        rows = _bucket(client, token, None, authority=name, status="Approved", site_id=site)
+        assert [r["village_id"] for r in rows["rows"]] == [buckets["closed"]]
+
+    # Returned to the submitter is its own status, not folded into Rejected.
+    rows = _bucket(client, token, None, authority="ICT", status="Returned", site_id=site)
+    assert [r["village_id"] for r in rows["rows"]] == [buckets["needs_attention"]]
+
+
+def test_status_without_an_authority_is_refused(client, buckets):
+    """"Pending with either authority" would double count, so it is not offered."""
+    for params in ({"status": "Pending"}, {"authority": "ICT"}):
+        r = client.get(
+            "/api/v1/acceptance/villages", headers=_auth(buckets["pm"]), params=params
+        )
+        assert r.status_code == 400, params
+
+    r = client.get(
+        "/api/v1/acceptance/villages",
+        headers=_auth(buckets["pm"]),
+        params={"authority": "MoC", "status": "Pending"},
+    )
+    assert r.status_code == 400
+
+
+def test_the_four_buckets_still_partition_after_the_rule_moved(client, buckets):
+    """queue_bucket() now lives in acceptance_workflow; both callers agree.
+
+    The SQL clause and the Python row body are separate implementations of one
+    paragraph, and the dashboard counts the same four groups off the Python
+    one. If they drift, a KPI and the list it links to disagree.
+    """
+    from app.models.workitem import Village
+    from app.services import acceptance_workflow as flow
+
+    db = SessionLocal()
+    try:
+        for name in flow.QUEUE_BUCKETS:
+            listed = _bucket(client, buckets["pm"], name, site_id=buckets["site_id"])
+            for row in listed["rows"]:
+                village = db.get(Village, row["village_id"])
+                assert row["bucket"] == name
+                assert flow.queue_bucket(village.ict_status, village.cra_status) == name
+    finally:
+        db.close()
+
+
+# ---------------------------------------------------------------------------
+# Verdict filters — what the Acceptance dashboard's figures link into
+# ---------------------------------------------------------------------------
+def _village_ids(client, token, **params):
+    r = client.get(
+        "/api/v1/acceptance/villages", headers=_auth(token), params=params
+    )
+    assert r.status_code == 200, r.text
+    return {row["village_id"] for row in r.json()["rows"]}
+
+
+def test_verdict_finds_a_refusal_the_status_filter_loses(client):
+    """A rejected village that has been re-filed is still rejected.
+
+    This is the whole reason ``ict_verdict`` exists. The queue status answers
+    "whose move is it" and moves to Pending the moment a corrected round is
+    sent; the verdict answers "where does this stand" and stays Rejected until
+    someone validates it otherwise. The dashboard counts verdicts, so linking
+    its Rejected figure at ``status=Rejected`` opened a list that had quietly
+    dropped every village anyone had already acted on.
+    """
+    pm = _user_token(client, "PM", "mw_pm")
+    coordinator = _user_token(client, "Coordinator", "mw_coord")
+    _wi, (village_id,), _co = _seed("VERDICT", technologies="2G", villages=1)
+
+    created = _submit(
+        client, pm, village_id, "ICT",
+        [{"technology": "2G", "claimed_status": "Rejected", "comment": "no mast"}],
+    )
+    assert _review(client, coordinator, created.json()["id"]).status_code == 200
+
+    # Refused, and nobody has re-filed yet: both vocabularies agree.
+    assert village_id in _village_ids(client, pm, ict_verdict="Rejected")
+    assert village_id in _village_ids(client, pm, authority="ICT", status="Rejected")
+
+    # Re-filed. The status moves; the verdict does not.
+    assert _submit(
+        client, pm, village_id, "ICT", _approve_all(["2G"]), letter="L-2"
+    ).status_code == 201
+    assert village_id in _village_ids(client, pm, ict_verdict="Rejected")
+    assert village_id not in _village_ids(client, pm, authority="ICT", status="Rejected")
+
+
+def test_verdicts_partition_the_list(client, buckets):
+    """Approved, Rejected and Pending are exclusive and exhaustive.
+
+    The three figures on an authority card sum to the villages it counts, so
+    the three lists behind them must too — no village in two of them, none in
+    none of them.
+    """
+    pm = buckets["pm"]
+    scope = {"site_id": buckets["site_id"]}
+    everything = _village_ids(client, pm, **scope)
+    seen = []
+    for verdict in ("Approved", "Rejected", "Pending"):
+        seen.append(_village_ids(client, pm, ict_verdict=verdict, **scope))
+
+    assert set().union(*seen) == everything
+    assert sum(len(s) for s in seen) == len(everything)
+    # NotApproved is the other two together — the half of a cross tab.
+    assert _village_ids(client, pm, ict_verdict="NotApproved", **scope) == seen[1] | seen[2]
+
+
+def test_both_verdicts_together_are_the_cross_tab(client, buckets):
+    """ict_verdict=Approved&cra_verdict=NotApproved is "ICT ✓ / CRA ✗"."""
+    pm = buckets["pm"]
+    scope = {"site_id": buckets["site_id"]}
+    rows = _village_ids(client, pm, ict_verdict="Approved", cra_verdict="NotApproved", **scope)
+    assert rows == (
+        _village_ids(client, pm, ict_verdict="Approved", **scope)
+        & _village_ids(client, pm, cra_verdict="NotApproved", **scope)
+    )
+    # The village validated on both sides is in neither half of the cross tab.
+    assert buckets["closed"] not in rows
+
+
+def test_an_unknown_verdict_is_refused(client, buckets):
+    r = client.get(
+        "/api/v1/acceptance/villages",
+        headers=_auth(buckets["pm"]),
+        params={"ict_verdict": "Returned"},
+    )
+    assert r.status_code == 400

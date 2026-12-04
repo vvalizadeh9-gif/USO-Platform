@@ -1,21 +1,37 @@
 """Admin module endpoints: CPM import, user management, CPM validation."""
+import io
 import logging
-import os
 from datetime import date as date_type, datetime, time, timedelta, timezone
 from pathlib import Path
 
 from alembic.script import ScriptDirectory
-from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
-from sqlalchemy import func, or_, select, text
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile
+from pydantic import BaseModel, Field
+from sqlalchemy import case, func, or_, select, text
 from sqlalchemy.orm import Session
 
-from app.core.config import get_settings
+from app.core import audit_actions, user_status
+from app.core import access
+from app.core.access import Feature as F, require_access
 from app.core.database import get_db
-from app.core.deps import ADMIN, COORDINATOR, PM, require_roles
-from app.core.security import hash_password
+from app.core.deps import ADMIN, REGIONAL
+from app.core.passwords import PasswordError, validate_password
+from app.core.security import generate_temporary_password, hash_password
+from app.models.access import BackupConfirmation
 from app.models.acceptance import AuditLog, CpmChangeRequest, CpmImportBatch
-from app.models.reference import Contractor, Province, Role, User, user_province_access
+from app.models.auth import PasswordResetRequest
+from app.models.health_check import HcRemediation
+from app.models.reference import (
+    Contractor,
+    ProblemCategory,
+    Province,
+    Role,
+    User,
+    user_province_access,
+)
 from app.schemas import (
+    AdminPasswordReset,
+    AdminPasswordResetResult,
     AdminStatsOut,
     AuditLogListOut,
     AuditLogOut,
@@ -25,20 +41,33 @@ from app.schemas import (
     CpmWipeRequest,
     CpmWipeResult,
     LastCpmImportOut,
+    PasswordResetRequestDecision,
+    PasswordResetRequestOut,
+    ProblemCategoryAdminOut,
+    ProblemCategoryWrite,
+    ProvinceAssignmentOut,
+    ProvinceAssignmentUpdate,
     SystemHealthOut,
     UserCreate,
     UserOut,
+    UserStatusChange,
     UserUpdate,
 )
+from app.services.action_queues.sla import category_sla_days
 from app.services.audit import record_audit
 from app.services.cpm_import import CpmImportService
-from app.services import evidence_store
+from app.services import (
+    evidence_store,
+    kpi_mapping,
+    province_assignment,
+    signin_settings,
+    system_health,
+)
 from app.services.data_wipe import REQUIRED_CONFIRMATION_PHRASE, wipe_cpm_data
 
 logger = logging.getLogger("uep.admin")
 
 router = APIRouter(prefix="/admin", tags=["admin"])
-settings = get_settings()
 
 _ALEMBIC_DIR = str(Path(__file__).resolve().parents[2] / "alembic")
 
@@ -48,15 +77,14 @@ _ALEMBIC_DIR = str(Path(__file__).resolve().parents[2] / "alembic")
 def import_cpm(
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
-    user: User = Depends(require_roles(ADMIN)),
+    user: User = Depends(require_access(F.CPM_IMPORT, "edit")),
 ):
     """Upload and process a monthly CPM Excel file."""
     if not (file.filename or "").lower().endswith((".xlsx", ".xls")):
         raise HTTPException(400, "Only Excel files are accepted")
 
-    # Read with a ceiling before anything touches the disk. The workbook was
-    # previously streamed straight to a file with no size limit at all, so the
-    # only bound on it was nginx's.
+    # Read with a ceiling. The workbook was once streamed straight to a file
+    # with no size limit at all, so the only bound on it was nginx's.
     try:
         content = evidence_store.read_capped(file.file)
     except evidence_store.EvidenceError as exc:
@@ -64,22 +92,12 @@ def import_cpm(
     if not content:
         raise HTTPException(400, "The file is empty")
 
-    os.makedirs(settings.upload_dir, exist_ok=True)
-    # safe_filename, because file.filename is supplied by the caller and lands
-    # in a path. "../../app/x.xlsx" escaped the uploads directory, and /app is
-    # owned by the user this container runs as -- so this was a route from an
-    # admin account to overwriting application code.
-    dest = os.path.join(
-        settings.upload_dir,
-        f"cpm_{datetime.now(timezone.utc):%Y%m%d%H%M%S}_"
-        f"{evidence_store.safe_filename(file.filename or '')}",
-    )
-    with open(dest, "wb") as buffer:
-        buffer.write(content)
-
+    # Parsed from memory: nothing touches the disk, so the application keeps no
+    # state of its own (UEP-20). The original bytes are kept in stored_files,
+    # forever, in the import's own transaction.
     service = CpmImportService(db, user_id=user.id)
     try:
-        batch = service.import_file(dest, file.filename)
+        batch = service.import_file(io.BytesIO(content), file.filename, keep=content)
     except Exception as exc:
         # A file that is not the workbook it claims to be reached pandas and
         # came back as an unhandled 500 with a stack trace -- BadZipFile for
@@ -88,7 +106,6 @@ def import_cpm(
         # are "that file is not the one we need", and the person who picked it
         # is the one who can fix it.
         db.rollback()
-        os.unlink(dest) if os.path.exists(dest) else None
         # "filename" is a reserved LogRecord attribute; using it raises inside
         # the logger itself, turning a handled 400 back into an unhandled 500.
         logger.warning(
@@ -107,7 +124,7 @@ def import_cpm(
 def cpm_import_history(
     limit: int = Query(default=50, ge=1, le=200),
     db: Session = Depends(get_db),
-    _: User = Depends(require_roles(ADMIN)),
+    _: User = Depends(require_access(F.CPM_IMPORT, "view")),
 ):
     """List past CPM import batches, most recent first, for the history panel."""
     return (
@@ -118,15 +135,42 @@ def cpm_import_history(
     )
 
 
+@router.get("/cpm/imports/{batch_id}/workbook")
+def cpm_import_workbook(
+    batch_id: int,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_access(F.CPM_IMPORT, "view")),
+) -> Response:
+    """The original workbook an import read, kept forever (UEP-20). API only."""
+    batch = db.get(CpmImportBatch, batch_id)
+    if batch is None or not batch.source_sha256:
+        raise HTTPException(404, "Workbook not found")
+    try:
+        content = evidence_store.read_digest(db, batch.source_sha256)
+    except evidence_store.FileMissing:
+        raise HTTPException(404, "The stored file is missing") from None
+    filename = evidence_store.safe_filename(batch.filename)
+    return Response(
+        content=content,
+        media_type=evidence_store.media_type_for(filename),
+        headers={
+            "Content-Disposition": 'attachment; filename="' + filename.replace('"', "'") + '"',
+            "X-Content-Type-Options": "nosniff",
+            "Content-Security-Policy": "default-src 'none'; sandbox",
+            "Cache-Control": "private, no-store",
+        },
+    )
+
+
 @router.post("/cpm/wipe-data", response_model=CpmWipeResult)
 def wipe_cpm_import_data(
     payload: CpmWipeRequest,
     db: Session = Depends(get_db),
-    user: User = Depends(require_roles(ADMIN)),
+    user: User = Depends(require_access(F.CPM_IMPORT, "edit")),
 ):
     """Erase all CPM-imported data (sites, work items, villages, acceptances,
-    letters, import history, monthly snapshots). Users, roles, contractors,
-    provinces, and problem categories are preserved.
+    letters, Mojri tracker statuses, import history, monthly snapshots).
+    Users, roles, contractors, provinces, and problem categories are preserved.
 
     Requires the exact confirmation phrase to guard against accidental calls,
     including direct API calls that bypass the UI's confirmation dialog.
@@ -144,6 +188,7 @@ def wipe_cpm_import_data(
     record_audit(
         db,
         user_id=user.id,
+        action=audit_actions.DATA_WIPED,
         module="Admin",
         entity_type="CpmDataWipe",
         entity_id=None,
@@ -159,7 +204,7 @@ def wipe_cpm_import_data(
 @router.get("/cpm/change-requests", response_model=list[CpmChangeRequestOut])
 def list_change_requests(
     db: Session = Depends(get_db),
-    _: User = Depends(require_roles(ADMIN, PM)),
+    _: User = Depends(require_access(F.CPM_CHANGE_REQUESTS, "edit")),
 ):
     """List pending CPM change requests awaiting a decision."""
     return (
@@ -173,7 +218,7 @@ def list_change_requests(
 @router.get("/cpm/change-requests/count")
 def pending_change_request_count(
     db: Session = Depends(get_db),
-    _: User = Depends(require_roles(ADMIN, PM, COORDINATOR)),
+    _: User = Depends(require_access(F.CPM_CHANGE_REQUESTS, "view")),
 ):
     """Count of pending CPM change requests, for the Validate CPM badge."""
     count = (
@@ -189,7 +234,7 @@ def decide_change_request(
     cr_id: int,
     payload: CpmDecisionRequest,
     db: Session = Depends(get_db),
-    user: User = Depends(require_roles(ADMIN, PM)),
+    user: User = Depends(require_access(F.CPM_CHANGE_REQUESTS, "edit")),
 ):
     """Accept / Ignore / Archive a CPM change request.
 
@@ -214,13 +259,18 @@ def decide_change_request(
     if payload.decision == "Accepted":
         from app.services.cpm_apply import apply_change_request
 
-        apply_change_request(db, cr)
+        apply_change_request(db, cr, user_id=user.id)
 
     cr.status = payload.decision
     cr.decided_by = user.id
     cr.decided_at = datetime.now(timezone.utc)
     record_audit(
-        db, user_id=user.id, module="CPM", entity_type="CpmChangeRequest",
+        db, user_id=user.id,
+        action=(
+            audit_actions.APPROVED if payload.decision == "Accepted"
+            else audit_actions.REJECTED
+        ),
+        module="CPM", entity_type="CpmChangeRequest",
         entity_id=cr.id, new_value={"decision": payload.decision},
     )
     db.commit()
@@ -228,36 +278,161 @@ def decide_change_request(
 
 
 # ---------------- Tab 2: User Management ----------------
+#
+# The whole of what an administrator can do to an account lives in this
+# section: create, read, search, edit, move between statuses, reset the
+# password, and read that person's history. Deliberately no more than that --
+# no public registration, no invitation flow, no self-service role changes.
+# This is an internal platform with a few dozen accounts, and every one of them
+# is created by someone who knows the person.
+#
+# What is here is arranged so that more can be added without a redesign. Roles
+# are already rows rather than an enum; province access is already a join
+# table; statuses come from one module and are validated at the schema edge.
+# A permissions table, when it is needed, hangs off Role without touching any
+# of this.
+
+def _user_snapshot(user: User) -> dict:
+    """The audit-log view of a user row.
+
+    Never includes ``password_hash``. The audit log is readable by every
+    administrator and is kept forever; a hash in it is a hash that outlives the
+    account, the password, and any reason anyone had to protect it.
+    """
+    return {
+        "username": user.username,
+        "first_name": user.first_name,
+        "family_name": user.family_name,
+        "email": user.email,
+        "role_id": user.role_id,
+        "contractor_id": user.contractor_id,
+        "sees_all_provinces": user.sees_all_provinces,
+        "status": user.status,
+        "province_ids": sorted(p.id for p in user.provinces),
+    }
+
+
+def _changed(before: dict, after: dict) -> dict:
+    """Only the keys that actually differ, as ``{key: [old, new]}``.
+
+    An audit entry that stores the whole row twice is technically complete and
+    practically unreadable: the reader has to diff two JSON blobs by eye to
+    find the one field that moved. Both full snapshots stay in ``old_value``
+    and ``new_value``; this is what the summary line is built from.
+    """
+    return {k: [before.get(k), after.get(k)] for k in after if before.get(k) != after.get(k)}
+
+
 @router.get("/users", response_model=list[UserOut])
 def list_users(
-    db: Session = Depends(get_db), _: User = Depends(require_roles(ADMIN))
+    search: str | None = Query(
+        default=None,
+        max_length=100,
+        description="Matches name, username or email, case-insensitively.",
+    ),
+    status_filter: str | None = Query(
+        default=None,
+        alias="status",
+        description="Active, Inactive or Suspended.",
+    ),
+    role_id: int | None = Query(default=None),
+    # Bounded, like every other list in this API. A deployment with a few dozen
+    # users will never reach the ceiling; a bug that would have selected the
+    # whole table now cannot.
+    limit: int = Query(default=200, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
+    db: Session = Depends(get_db),
+    _: User = Depends(require_access(F.USERS, "view")),
 ):
-    return db.query(User).order_by(User.id).all()
+    """List users, optionally searched and filtered.
+
+    Ordered by family name rather than by id, because this is a list a person
+    reads to find someone. Insertion order is meaningless to them.
+    """
+    query = db.query(User)
+
+    if search:
+        # ILIKE-equivalent that works on SQLite too: lower() both sides rather
+        # than relying on a dialect's case-insensitive operator.
+        needle = f"%{search.strip().lower()}%"
+        query = query.filter(
+            or_(
+                func.lower(User.first_name).like(needle),
+                func.lower(User.family_name).like(needle),
+                func.lower(User.username).like(needle),
+                func.lower(User.email).like(needle),
+            )
+        )
+    if status_filter:
+        if status_filter not in user_status.USER_STATUSES:
+            raise HTTPException(
+                400,
+                "Unknown status. Expected one of: "
+                + ", ".join(user_status.USER_STATUSES),
+            )
+        query = query.filter(User.status == status_filter)
+    if role_id is not None:
+        query = query.filter(User.role_id == role_id)
+
+    return (
+        query.order_by(User.family_name, User.first_name, User.id)
+        .offset(offset)
+        .limit(limit)
+        .all()
+    )
+
+
+@router.get("/users/{user_id}", response_model=UserOut)
+def get_user(
+    user_id: int,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_access(F.USERS, "view")),
+):
+    """One user, for the detail view."""
+    user = db.get(User, user_id)
+    if user is None:
+        raise HTTPException(404, "User not found")
+    return user
 
 
 @router.post("/users", response_model=UserOut, status_code=201)
 def create_user(
     payload: UserCreate,
     db: Session = Depends(get_db),
-    admin: User = Depends(require_roles(ADMIN)),
+    admin: User = Depends(require_access(F.USERS, "edit")),
 ):
     if db.query(User).filter(User.username == payload.username).first():
         raise HTTPException(400, "Username already exists")
+    if payload.email and db.query(User).filter(User.email == payload.email).first():
+        # Checked here as well as by the unique constraint, so the answer is a
+        # sentence naming the problem rather than an IntegrityError surfacing
+        # as a 500.
+        raise HTTPException(400, "Another account already uses that email address")
 
     user = User(
         username=payload.username,
         password_hash=hash_password(payload.password),
-        full_name=payload.full_name,
+        first_name=payload.first_name,
+        family_name=payload.family_name,
+        email=payload.email,
         role_id=payload.role_id,
         contractor_id=payload.contractor_id,
         sees_all_provinces=payload.sees_all_provinces,
+        status=payload.status,
     )
     _set_provinces(db, user, payload.province_ids)
     db.add(user)
     db.flush()
+    _check_account(db, user)
     record_audit(
-        db, user_id=admin.id, module="Admin", entity_type="User",
-        entity_id=user.id, new_value={"username": user.username},
+        db,
+        user_id=admin.id,
+        action=audit_actions.USER_CREATED,
+        module="Admin",
+        entity_type="User",
+        entity_id=user.id,
+        new_value=_user_snapshot(user),
+        reason=f"Created account '{user.username}' for {user.full_name}",
     )
     db.commit()
     db.refresh(user)
@@ -268,30 +443,42 @@ def _other_active_admins(db: Session, user: User) -> int:
     return (
         db.query(User)
         .join(User.role)
-        .filter(Role.name == ADMIN, User.id != user.id, User.active.is_(True))
+        .filter(Role.name == ADMIN, User.id != user.id, User.active)
         .count()
     )
 
 
-def _guard_deactivation(db: Session, user: User, admin: User) -> None:
-    """Refuse the two deactivations that would lock people out.
+def _guard_status_change(db: Session, user: User, admin: User, new_status: str) -> None:
+    """Refuse the status changes that would lock people out.
 
-    Shared by DELETE /users/{id} and by PATCH with ``active=false``, because
-    both now do exactly the same thing.
+    Both guards apply to any move away from Active, not only to deactivation:
+    suspending the last administrator locks the platform exactly as thoroughly
+    as deactivating them, and when this only checked one of the two states the
+    other was a way straight past it.
     """
+    if user_status.may_sign_in(new_status):
+        return
     if user.id == admin.id:
-        raise HTTPException(400, "You cannot deactivate your own account.")
+        raise HTTPException(
+            400,
+            "You cannot change your own account out of Active. Ask another "
+            "administrator to do it.",
+        )
     if user.role and user.role.name == ADMIN and _other_active_admins(db, user) == 0:
-        raise HTTPException(400, "Cannot deactivate the last administrator.")
+        raise HTTPException(
+            400,
+            "Cannot remove access from the last administrator. Give another "
+            "account the Admin role first.",
+        )
 
 
 def _guard_role_change(db: Session, user: User, new_role_id: int) -> None:
     """Refuse a role change that would leave the platform with no administrator.
 
-    The deactivation guard above was a lock on one door of two. Deactivating
-    the last admin was refused; changing that same account's role to Viewer was
-    not, and produced exactly the same outcome -- a platform nobody can
-    administer, recoverable only with database access.
+    The status guard above was a lock on one door of two. Deactivating the last
+    admin was refused; changing that same account's role to Viewer was not, and
+    produced exactly the same outcome -- a platform nobody can administer,
+    recoverable only with database access.
     """
     if not (user.role and user.role.name == ADMIN):
         return
@@ -306,25 +493,109 @@ def _guard_role_change(db: Session, user: User, new_role_id: int) -> None:
         )
 
 
+def _release_ict_submission_owner(db: Session, user: User, admin: User) -> None:
+    """UEP-24 F12: an account that can no longer sign in stops owning the ICT
+    submissions. The PM sees "No owner" and can still act, as today."""
+    from app.services.submissions import scope as submission_scope
+
+    row = submission_scope.settings(db)
+    if row is None or row.owner_user_id != user.id:
+        return
+    row.owner_user_id = None
+    record_audit(
+        db, user_id=admin.id, action=audit_actions.UPDATED, module="Submissions",
+        entity_type="SubmissionSettings", entity_id=row.id,
+        old_value={"owner_user_id": user.id}, new_value={"owner_user_id": None},
+        reason=f"Owner {user.username} no longer has access",
+    )
+
+
+def _apply_status(
+    db: Session, user: User, admin: User, new_status: str, reason: str | None
+) -> bool:
+    """Move a user between statuses, recording who did it. Returns False if unchanged.
+
+    Shared by the general update, the dedicated status route and the legacy
+    DELETE, because all three do exactly this and any difference between them
+    would be a difference in what the guards catch.
+    """
+    previous = user.status
+    if previous == new_status:
+        return False
+
+    _guard_status_change(db, user, admin, new_status)
+
+    user.status = new_status
+    if user_status.may_sign_in(new_status):
+        # A live account must not carry a stale "suspended by X on Y". The
+        # history of the moves lives in the audit log, which is the right place
+        # for it -- these two columns only ever answer "and now?".
+        user.status_changed_at = None
+        user.status_changed_by = None
+    else:
+        user.status_changed_at = datetime.now(timezone.utc)
+        user.status_changed_by = admin.id
+        _release_ict_submission_owner(db, user, admin)
+        # Losing the right to sign in should end the sessions already open, not
+        # take effect whenever the current token happens to expire. The
+        # get_current_user check catches this too, on the next request; bumping
+        # the version is what makes it unambiguous.
+        user.token_version += 1
+
+    record_audit(
+        db,
+        user_id=admin.id,
+        action=audit_actions.status_change_action(new_status, previous),
+        module="Admin",
+        entity_type="User",
+        entity_id=user.id,
+        old_value={"status": previous},
+        new_value={"status": new_status},
+        reason=reason or f"Status changed from {previous} to {new_status}",
+    )
+    return True
+
+
 @router.patch("/users/{user_id}", response_model=UserOut)
 def update_user(
     user_id: int,
     payload: UserUpdate,
     db: Session = Depends(get_db),
-    admin: User = Depends(require_roles(ADMIN)),
+    admin: User = Depends(require_access(F.USERS, "edit")),
 ):
+    """Edit a user's details, and optionally their status.
+
+    Passwords are not settable here any more -- see
+    ``POST /users/{id}/reset-password``. Folding a credential reset into the
+    same call as "correct the spelling of their surname" made the two
+    indistinguishable in the audit log afterwards, which is exactly the
+    distinction anyone reading it later needs.
+    """
     user = db.get(User, user_id)
     if user is None:
         raise HTTPException(404, "User not found")
 
-    if payload.full_name is not None:
-        user.full_name = payload.full_name
-    if payload.password is not None:
-        user.password_hash = hash_password(payload.password)
-        # Ends every session this account already has. Resetting a password is
-        # the standard response to a compromised account, and until this line
-        # existed it left the attacker's token working for another eight hours.
-        user.token_version += 1
+    before = _user_snapshot(user)
+
+    if payload.first_name is not None:
+        user.first_name = payload.first_name
+    if payload.family_name is not None:
+        user.family_name = payload.family_name
+    if "email" in payload.model_fields_set:
+        # None is a meaningful value here -- clearing an address someone no
+        # longer has -- so this checks whether the field was sent rather than
+        # whether it is set, the same way contractor_id does below.
+        if payload.email:
+            clash = (
+                db.query(User)
+                .filter(User.email == payload.email, User.id != user.id)
+                .first()
+            )
+            if clash is not None:
+                raise HTTPException(
+                    400, "Another account already uses that email address"
+                )
+        user.email = payload.email
     if payload.role_id is not None and payload.role_id != user.role_id:
         _guard_role_change(db, user, payload.role_id)
         user.role_id = payload.role_id
@@ -340,37 +611,187 @@ def update_user(
         user.contractor_id = payload.contractor_id
     if payload.sees_all_provinces is not None:
         user.sees_all_provinces = payload.sees_all_provinces
-    if payload.active is not None:
-        # Keep the deactivation record consistent with the flag, so an account
-        # that is active never carries a stale "deactivated by X on Y".
-        if payload.active and not user.active:
-            user.deactivated_at = None
-            user.deactivated_by = None
-        elif not payload.active and user.active:
-            # Setting active=false here does the same thing as DELETE, so it
-            # has to be protected the same way -- otherwise the guards are a
-            # lock on one door of two.
-            _guard_deactivation(db, user, admin)
-            user.deactivated_at = datetime.now(timezone.utc)
-            user.deactivated_by = admin.id
-        user.active = payload.active
     if payload.province_ids is not None:
         _set_provinces(db, user, payload.province_ids)
+    if {"role_id", "contractor_id", "province_ids", "sees_all_provinces"} & payload.model_fields_set:
+        db.flush()
+        _check_account(db, user)
 
-    record_audit(
-        db, user_id=admin.id, module="Admin", entity_type="User",
-        entity_id=user.id, reason="User updated",
-    )
+    # Applied last, and through the shared helper, so the guards that protect
+    # the last administrator run whichever route the change came in by.
+    status_moved = False
+    if payload.status is not None:
+        status_moved = _apply_status(
+            db, user, admin, payload.status, payload.status_reason
+        )
+
+    db.flush()
+    after = _user_snapshot(user)
+    changes = _changed(before, after)
+    # A status-only edit has already been recorded, with the verb that names
+    # what happened. A second "user updated" entry beside it would say less and
+    # take up the same space.
+    if changes and not (status_moved and set(changes) <= {"status"}):
+        record_audit(
+            db,
+            user_id=admin.id,
+            action=(
+                audit_actions.USER_ROLE_CHANGED
+                if "role_id" in changes
+                else audit_actions.USER_UPDATED
+            ),
+            module="Admin",
+            entity_type="User",
+            entity_id=user.id,
+            old_value=before,
+            new_value=after,
+            # The field names, so the log line says what was touched without
+            # anyone having to open the before/after values to find out.
+            reason=f"Updated {user.username}: " + ", ".join(sorted(changes)),
+        )
     db.commit()
     db.refresh(user)
     return user
+
+
+@router.post("/users/{user_id}/status", response_model=UserOut)
+def change_user_status(
+    user_id: int,
+    payload: UserStatusChange,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_access(F.USERS, "edit")),
+):
+    """Activate, deactivate or suspend an account.
+
+    A route of its own rather than a corner of the general update, because it
+    is the operation an administrator most often comes here to perform and the
+    one whose audit entry needs to be unmistakable. Nothing is deleted: see
+    ``core/user_status.py``.
+    """
+    user = db.get(User, user_id)
+    if user is None:
+        raise HTTPException(404, "User not found")
+
+    _apply_status(db, user, admin, payload.status, payload.reason)
+    db.commit()
+    db.refresh(user)
+    return user
+
+
+@router.post("/users/{user_id}/reset-password", response_model=AdminPasswordResetResult)
+def reset_user_password(
+    user_id: int,
+    payload: AdminPasswordReset,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_access(F.USERS, "edit")),
+):
+    """Set a temporary password on someone else's account.
+
+    The response carries the new password in clear text, once. That is not a
+    leak -- it is the only form in which it will ever exist, since what gets
+    stored is an Argon2id hash and nothing can reverse it. An administrator who
+    loses it before handing it over does another reset.
+
+    Three things happen alongside it, and each matters:
+
+    * ``must_change_password`` is set, so the account can do nothing but
+      replace the credential two people now know.
+    * ``token_version`` is bumped, which ends every session the account
+      currently has. Resetting a password is the standard response to a
+      compromised account, and until that line existed it left the attacker's
+      token working for another eight hours.
+    * Any pending reset request from this person is closed, so the queue in the
+      console reflects what has actually been dealt with.
+    """
+    user = db.get(User, user_id)
+    if user is None:
+        raise HTTPException(404, "User not found")
+
+    if payload.password is not None:
+        # The schema ran the shared policy; this adds the one check it could
+        # not, because the target's username is not in that payload.
+        try:
+            validate_password(payload.password, username=user.username)
+        except PasswordError as exc:
+            raise HTTPException(400, str(exc)) from None
+        new_password = payload.password
+    else:
+        new_password = generate_temporary_password()
+
+    user.password_hash = hash_password(new_password)
+    user.must_change_password = True
+    user.token_version += 1
+
+    pending = (
+        db.query(PasswordResetRequest)
+        .filter(
+            PasswordResetRequest.user_id == user.id,
+            PasswordResetRequest.status == "Pending",
+        )
+        .all()
+    )
+    for req in pending:
+        req.status = "Completed"
+        req.handled_at = datetime.now(timezone.utc)
+        req.handled_by = admin.id
+
+    record_audit(
+        db,
+        user_id=admin.id,
+        action=audit_actions.PASSWORD_RESET,
+        module="Admin",
+        entity_type="User",
+        entity_id=user.id,
+        # The fact of the reset, never the value. ``generated`` distinguishes
+        # the server's random password from one the administrator chose, which
+        # is the difference worth being able to see later.
+        new_value={
+            "username": user.username,
+            "generated": payload.password is None,
+            "closed_requests": len(pending),
+        },
+        reason=payload.reason or f"Password reset by {admin.username}",
+    )
+    db.commit()
+
+    return AdminPasswordResetResult(
+        username=user.username, temporary_password=new_password
+    )
+
+
+@router.get("/users/{user_id}/audit-logs", response_model=AuditLogListOut)
+def user_audit_history(
+    user_id: int,
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+    db: Session = Depends(get_db),
+    _: User = Depends(require_access(F.USERS, "view")),
+):
+    """Everything this person did, and everything done to their account.
+
+    Both halves, deliberately. ``user_id`` on an audit row is the actor, so
+    filtering on it alone would show what someone did and hide the fact that
+    an administrator suspended them -- which is the half a reviewer opening
+    this screen is most often looking for. The second clause picks up entries
+    where this account is the *subject* instead.
+    """
+    if db.get(User, user_id) is None:
+        raise HTTPException(404, "User not found")
+
+    query = db.query(AuditLog).filter(
+        or_(
+            AuditLog.user_id == user_id,
+            (AuditLog.entity_type == "User") & (AuditLog.entity_id == user_id),
+        )
+    )
+    return _audit_page(db, query, limit=limit, offset=offset)
 
 
 @router.delete("/users/{user_id}")
 def delete_user(
     user_id: int,
     db: Session = Depends(get_db),
-    admin: User = Depends(require_roles(ADMIN)),
+    admin: User = Depends(require_access(F.USERS, "edit")),
 ):
     """Deactivate a user. The row is kept.
 
@@ -382,47 +803,429 @@ def delete_user(
     went anonymous exactly where it mattered most. Over a ten-year platform,
     staff turnover guarantees that happens.
 
-    After deactivation the account cannot sign in and receives no new
-    notifications, but their name still resolves everywhere it already appears.
-    An Admin can reactivate the account later by setting ``active`` back to true.
+    Kept as an alias for ``POST /users/{id}/status`` with Inactive, which is
+    what it now does. The verb is the wrong one for what happens, and the route
+    that says what it means is the one to prefer; this exists so that an
+    older client, or anyone reaching for the obvious REST verb, gets the safe
+    behaviour rather than a 405.
 
     Province assignments are deliberately left in place, so reactivating
     restores the person's original access rather than silently giving them none.
-
-    Guards are unchanged: an admin cannot deactivate their own account, and the
-    last remaining active admin cannot be deactivated (which would lock everyone
-    out of the platform).
     """
     user = db.get(User, user_id)
     if user is None:
         raise HTTPException(404, "User not found")
-    _guard_deactivation(db, user, admin)
 
     username = user.username
-    if not user.active:
-        # Already deactivated. Return success without moving the timestamp, so
-        # the audit trail keeps pointing at whoever actually did it.
-        return {"status": "ok", "deactivated": username}
-
-    user.active = False
-    user.deactivated_at = datetime.now(timezone.utc)
-    user.deactivated_by = admin.id
-    record_audit(
-        db, user_id=admin.id, module="Admin", entity_type="User",
-        entity_id=user_id, reason=f"User '{username}' deactivated",
-    )
+    # ``_apply_status`` is a no-op when the status already matches, which keeps
+    # the audit trail pointing at whoever actually did the deactivation rather
+    # than moving the timestamp on every repeat call.
+    _apply_status(db, user, admin, user_status.INACTIVE, "Deactivated by administrator")
     db.commit()
     return {"status": "ok", "deactivated": username}
 
 
+# ---------------- Password reset requests ----------------
+@router.get("/password-reset-requests", response_model=list[PasswordResetRequestOut])
+def list_password_reset_requests(
+    status_filter: str = Query(default="Pending", alias="status"),
+    limit: int = Query(default=50, ge=1, le=200),
+    db: Session = Depends(get_db),
+    _: User = Depends(require_access(F.USERS, "view")),
+):
+    """People who said, from the sign-in page, that they cannot get in.
+
+    Defaults to Pending, because that is the only list anybody opens this for.
+    """
+    rows = (
+        db.query(PasswordResetRequest)
+        .filter(PasswordResetRequest.status == status_filter)
+        .order_by(PasswordResetRequest.requested_at.desc())
+        .limit(limit)
+        .all()
+    )
+    users = {
+        u.id: u
+        for u in db.query(User)
+        .filter(User.id.in_({r.user_id for r in rows if r.user_id}))
+        .all()
+    } if rows else {}
+
+    return [
+        PasswordResetRequestOut(
+            id=r.id,
+            submitted_identifier=r.submitted_identifier,
+            user_id=r.user_id,
+            user_full_name=users[r.user_id].full_name if r.user_id in users else None,
+            username=users[r.user_id].username if r.user_id in users else None,
+            requested_at=r.requested_at,
+            requested_ip=r.requested_ip,
+            status=r.status,
+            handled_at=r.handled_at,
+            handled_by=r.handled_by,
+        )
+        for r in rows
+    ]
+
+
+@router.post("/password-reset-requests/{request_id}/dismiss")
+def dismiss_password_reset_request(
+    request_id: int,
+    payload: PasswordResetRequestDecision,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_access(F.USERS, "edit")),
+):
+    """Close a request without resetting anything.
+
+    The right answer to a request naming an account nobody recognises, or one
+    the person has since resolved themselves. Actioning a request is the reset
+    route above, which closes it as a side effect.
+    """
+    req = db.get(PasswordResetRequest, request_id)
+    if req is None:
+        raise HTTPException(404, "Request not found")
+    if req.status != "Pending":
+        raise HTTPException(400, "That request has already been dealt with")
+
+    req.status = "Dismissed"
+    req.handled_at = datetime.now(timezone.utc)
+    req.handled_by = admin.id
+    record_audit(
+        db,
+        user_id=admin.id,
+        action=audit_actions.UPDATED,
+        module="Admin",
+        entity_type="PasswordResetRequest",
+        entity_id=req.id,
+        new_value={"status": "Dismissed"},
+        reason=payload.reason or "Password reset request dismissed",
+    )
+    db.commit()
+    return {"status": "ok"}
+
+
 # ---------------- Admin Dashboard ----------------
+# ---------------- Problem categories: the remediation routing table ----------
+#
+# A category is a row that says: this kind of failure belongs to that team, and
+# they have this many days. The remediation loop reads it to decide whose queue
+# a failed health check lands in, which makes it the one piece of workflow
+# configuration that genuinely changes with the business rather than with the
+# code.
+#
+# It was always meant to be editable -- ``owner_role_id`` and ``sla_days`` are
+# columns, permission checks ask ``Role.is_category_owner`` rather than
+# comparing against a list of names, and the seeding deliberately only fills in
+# what is missing so an administrator's choices survive a restart. The
+# documentation said an Admin could add a category and point it at a role. The
+# API to do it was never written, so the only way was a code change and a
+# deploy.
+def _category_row(category: ProblemCategory, counts: dict) -> dict:
+    open_count, total_count = counts.get(category.id, (0, 0))
+    return {
+        "id": category.id,
+        "name": category.name,
+        "active": category.active,
+        "owner_role_id": category.owner_role_id,
+        "owner_role_name": (
+            category.owner_role.name if category.owner_role else None
+        ),
+        # Read-only here: set on Admin > SLA policies (UEP-15).
+        "sla_days": category_sla_days(category),
+        "open_fixes": open_count,
+        "total_fixes": total_count,
+    }
+
+
+def _fix_counts(db: Session) -> dict[int, tuple[int, int]]:
+    """Open and lifetime fix counts per category, in one query.
+
+    Shown beside every row because re-pointing a category at another role, or
+    deactivating it, is a decision about work in flight -- and the number of
+    fixes riding on it is what makes that decision answerable.
+    """
+    rows = db.execute(
+        select(
+            HcRemediation.problem_category_id,
+            func.count(HcRemediation.id),
+            func.sum(
+                case((HcRemediation.closed_at.is_(None), 1), else_=0)
+            ),
+        ).group_by(HcRemediation.problem_category_id)
+    ).all()
+    return {
+        category_id: (int(open_count or 0), int(total or 0))
+        for category_id, total, open_count in rows
+    }
+
+
+def _load_category(db: Session, category_id: int) -> ProblemCategory:
+    category = db.get(ProblemCategory, category_id)
+    if category is None:
+        raise HTTPException(404, "Problem category not found")
+    return category
+
+
+def _assert_owner_role(db: Session, role_id: int | None) -> None:
+    """A category may only be owned by a role flagged as a category owner.
+
+    Pointing one at, say, Contractor would open fixes into a queue that role's
+    screens do not have and its permissions do not reach -- the work would
+    simply never be seen. Refusing here is the difference between a
+    configuration mistake and a silently lost site.
+    """
+    if role_id is None:
+        return
+    role = db.get(Role, role_id)
+    if role is None:
+        raise HTTPException(400, "That role does not exist")
+    if not role.is_category_owner:
+        raise HTTPException(
+            400,
+            f"{role.name} is not a problem-category owner role, so fixes "
+            "routed to it would appear in nobody's queue.",
+        )
+
+
+@router.get("/problem-categories", response_model=list[ProblemCategoryAdminOut])
+def list_problem_categories(
+    db: Session = Depends(get_db),
+    _: User = Depends(require_access(F.PROBLEM_CATEGORIES, "view")),
+):
+    """Every category, active or not, with its routing and current load."""
+    categories = (
+        db.query(ProblemCategory).order_by(ProblemCategory.name).all()
+    )
+    counts = _fix_counts(db)
+    return [_category_row(c, counts) for c in categories]
+
+
+@router.post(
+    "/problem-categories", response_model=ProblemCategoryAdminOut, status_code=201
+)
+def create_problem_category(
+    payload: ProblemCategoryWrite,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_access(F.PROBLEM_CATEGORIES, "edit")),
+):
+    """Add a category. Its owning role's Fix Queue appears with no release."""
+    name = (payload.name or "").strip()
+    if not name:
+        raise HTTPException(400, "A category needs a name")
+    if db.query(ProblemCategory).filter(ProblemCategory.name == name).first():
+        raise HTTPException(409, f'A category called "{name}" already exists')
+    _assert_owner_role(db, payload.owner_role_id)
+
+    category = ProblemCategory(
+        name=name,
+        owner_role_id=payload.owner_role_id,
+        # The starting value of its SLA policies row; changed there after.
+        sla_days=payload.sla_days or 7,
+        active=True if payload.active is None else payload.active,
+    )
+    db.add(category)
+    db.flush()
+    record_audit(
+        db, user_id=user.id, action=audit_actions.CREATED,
+        module="HealthCheck", entity_type="ProblemCategory",
+        entity_id=category.id,
+        new_value={
+            "name": category.name,
+            "owner_role_id": category.owner_role_id,
+            "sla_days": category.sla_days,
+        },
+    )
+    db.commit()
+    db.refresh(category)
+    return _category_row(category, _fix_counts(db))
+
+
+@router.patch(
+    "/problem-categories/{category_id}", response_model=ProblemCategoryAdminOut
+)
+def update_problem_category(
+    category_id: int,
+    payload: ProblemCategoryWrite,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_access(F.PROBLEM_CATEGORIES, "edit")),
+):
+    """Rename a category, re-point it at another role, or change its SLA.
+
+    Renaming is safe and is the intended way to change a category's wording:
+    the row keeps its id, so every open fix and every historical round that
+    points at it keeps pointing at it. Deleting is not offered at all, for the
+    same reason -- there is no version of removing a category that does not
+    also remove the record of the work done under it. Deactivating takes it out
+    of the pickers and leaves the history intact.
+
+    Re-pointing affects only fixes opened *afterwards*.
+    ``hc_remediations.owner_role_id`` is copied from the category when the fix
+    is created precisely so that a later change of ownership cannot silently
+    reassign work someone is already doing.
+    """
+    category = _load_category(db, category_id)
+    before = {
+        "name": category.name,
+        "owner_role_id": category.owner_role_id,
+        "sla_days": category.sla_days,
+        "active": category.active,
+    }
+
+    if payload.name is not None:
+        name = payload.name.strip()
+        if not name:
+            raise HTTPException(400, "A category needs a name")
+        clash = (
+            db.query(ProblemCategory)
+            .filter(ProblemCategory.name == name, ProblemCategory.id != category.id)
+            .first()
+        )
+        if clash is not None:
+            raise HTTPException(409, f'A category called "{name}" already exists')
+        category.name = name
+
+    if payload.owner_role_id is not None:
+        _assert_owner_role(db, payload.owner_role_id)
+        category.owner_role_id = payload.owner_role_id
+
+    if payload.sla_days is not None and payload.sla_days != category_sla_days(category):
+        raise HTTPException(422, "A category's SLA is set in SLA policies")
+
+    if payload.active is not None:
+        if not payload.active:
+            open_fixes = (
+                db.query(HcRemediation)
+                .filter(
+                    HcRemediation.problem_category_id == category.id,
+                    HcRemediation.closed_at.is_(None),
+                )
+                .count()
+            )
+            if open_fixes:
+                raise HTTPException(
+                    409,
+                    f"{open_fixes} fix(es) are still open against this "
+                    "category. Close or re-route them before deactivating it, "
+                    "or they will sit in a queue nobody is looking at.",
+                )
+        category.active = payload.active
+
+    db.flush()
+    record_audit(
+        db, user_id=user.id, action=audit_actions.UPDATED,
+        module="HealthCheck", entity_type="ProblemCategory",
+        entity_id=category.id, old_value=before,
+        new_value={
+            "name": category.name,
+            "owner_role_id": category.owner_role_id,
+            "sla_days": category.sla_days,
+            "active": category.active,
+        },
+    )
+    db.commit()
+    db.refresh(category)
+    return _category_row(category, _fix_counts(db))
+
+
+def _province_assignment_row(province: Province) -> dict:
+    return {
+        "id": province.id,
+        "name": province.name,
+        "coordinator_user_id": province.coordinator_user_id,
+        "coordinator_name": province.coordinator.full_name if province.coordinator else None,
+        "regional_manager_user_id": province.regional_manager_user_id,
+        "regional_manager_name": (
+            province.regional_manager.full_name if province.regional_manager else None
+        ),
+    }
+
+
+@router.get("/provinces", response_model=list[ProvinceAssignmentOut])
+def list_province_assignments(
+    db: Session = Depends(get_db),
+    _: User = Depends(require_access(F.PROVINCES, "view")),
+):
+    """Every canonical province, with its current coordinator/RM assignment.
+
+    Backs the Province Assignments screen — the one place these are set, and
+    the fact every coordinator/regional-manager filter elsewhere in the
+    platform reads back.
+    """
+    from app.services.cpm_columns import CANONICAL_PROVINCE_BY_NORM, normalize_persian
+
+    provinces = db.query(Province).order_by(Province.name).all()
+    return [
+        _province_assignment_row(p)
+        for p in provinces
+        if normalize_persian(p.name) in CANONICAL_PROVINCE_BY_NORM
+    ]
+
+
+@router.put(
+    "/provinces/{province_id}/assignment", response_model=ProvinceAssignmentOut
+)
+def set_province_assignment(
+    province_id: int,
+    payload: ProvinceAssignmentUpdate,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_access(F.PROVINCES, "edit")),
+):
+    """Assign (or clear) this province's regional manager.
+
+    Every filter that reads ``Province.regional_manager_user_id`` elsewhere
+    trusts that whoever is named here actually holds that role — so a
+    mismatched pick is refused here, once, rather than silently producing an
+    empty result on some report far from where the mistake was made.
+
+    The coordinator is no longer set here (UEP-17): it is assigned per CRA
+    region on Admin > Province assignments. The payload still carries it, and
+    any value other than the province's current coordinator is a 422.
+    """
+    province = db.get(Province, province_id)
+    if province is None:
+        raise HTTPException(404, "No such province")
+    if payload.coordinator_user_id != province.coordinator_user_id:
+        raise HTTPException(422, province_assignment.PER_REGION_ONLY)
+
+    before = {
+        "coordinator_user_id": province.coordinator_user_id,
+        "regional_manager_user_id": province.regional_manager_user_id,
+    }
+
+    def _resolve(user_id: int | None, role_name: str, label: str) -> int | None:
+        if user_id is None:
+            return None
+        candidate = db.get(User, user_id)
+        if candidate is None or candidate.role.name != role_name:
+            raise HTTPException(422, f"That user is not a {label}")
+        return user_id
+
+    province.regional_manager_user_id = _resolve(
+        payload.regional_manager_user_id, REGIONAL, "Regional Manager"
+    )
+
+    db.flush()
+    record_audit(
+        db, user_id=user.id, action=audit_actions.UPDATED,
+        module="Reference", entity_type="ProvinceAssignment",
+        entity_id=province.id, old_value=before,
+        new_value={
+            "coordinator_user_id": province.coordinator_user_id,
+            "regional_manager_user_id": province.regional_manager_user_id,
+        },
+    )
+    db.commit()
+    db.refresh(province)
+    return _province_assignment_row(province)
+
+
 @router.get("/stats", response_model=AdminStatsOut)
 def admin_stats(
     db: Session = Depends(get_db),
-    _: User = Depends(require_roles(ADMIN)),
+    _: User = Depends(require_access(F.ADMIN_OVERVIEW, "view")),
 ):
     """Headline user/contractor counts for the Admin console overview."""
-    active_users_count = db.query(User).filter(User.active.is_(True)).count()
+    active_users_count = db.query(User).filter(User.active).count()
     active_contractors_count = (
         db.query(Contractor).filter(Contractor.active.is_(True)).count()
     )
@@ -439,7 +1242,7 @@ def admin_stats(
     users_without_province_access = (
         db.query(User)
         .filter(
-            User.active.is_(True),
+            User.active,
             User.sees_all_provinces.is_(False),
             User.id.not_in(users_with_access),
         )
@@ -450,7 +1253,7 @@ def admin_stats(
     dormant_users = (
         db.query(User)
         .filter(
-            User.active.is_(True),
+            User.active,
             or_(User.last_login_at.is_(None), User.last_login_at < dormant_cutoff),
         )
         .count()
@@ -466,11 +1269,12 @@ def admin_stats(
 
 
 @router.get("/system-health", response_model=SystemHealthOut)
-def system_health(
+def system_health_view(
     db: Session = Depends(get_db),
-    _: User = Depends(require_roles(ADMIN)),
+    viewer: User = Depends(require_access(F.SYSTEM_HEALTH, "view")),
 ):
-    """DB reachability, Alembic migration state, and CPM import freshness."""
+    """DB reachability, migration state and CPM import freshness (the Overview
+    widget), plus the System health page's blocks (UEP-25)."""
     try:
         db.execute(select(1))
         db_status = "ok"
@@ -513,6 +1317,9 @@ def system_health(
         db.query(CpmChangeRequest).filter(CpmChangeRequest.status == "Pending").count()
     )
 
+    blocks = system_health.full(
+        db, include_usage=access.has(viewer, F.SYSTEM_HEALTH, "edit", db)
+    )
     return SystemHealthOut(
         db_status=db_status,
         alembic_current_revision=current_revision,
@@ -520,7 +1327,100 @@ def system_health(
         alembic_mismatch=current_revision != head_revision,
         last_cpm_import=last_cpm_import,
         pending_change_requests_count=pending_change_requests_count,
+        **blocks,
     )
+
+
+@router.get("/system-health/history")
+def system_health_history(
+    days: int = Query(90, ge=1, le=730),
+    db: Session = Depends(get_db),
+    viewer: User = Depends(require_access(F.SYSTEM_HEALTH, "view")),
+) -> list[dict]:
+    """The daily snapshots behind the 90-day charts. Usage figures are
+    Admin-only, as on the page."""
+    rows = system_health.history(db, days)
+    if not access.has(viewer, F.SYSTEM_HEALTH, "edit", db):
+        for r in rows:
+            r.pop("active_users"), r.pop("failed_logins"), r.pop("errors")
+    return rows
+
+
+class BackupConfirmationIn(BaseModel):
+    date: date_type
+    note: str | None = Field(default=None, max_length=500)
+
+
+@router.put("/system-health/backup-confirmation")
+def confirm_backup(
+    body: BackupConfirmationIn,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_access(F.SYSTEM_HEALTH, "edit")),
+) -> dict:
+    """Admin records the last backup the database team confirmed. UEP cannot
+    see their backups, so a person says when one was confirmed."""
+    if body.date > datetime.now(timezone.utc).date():
+        raise HTTPException(422, "The backup date can't be in the future.")
+    row = BackupConfirmation(confirmed_on=body.date, note=(body.note or "").strip() or None,
+                             entered_by=admin.id)
+    db.add(row)
+    db.flush()
+    record_audit(
+        db, user_id=admin.id, action=audit_actions.BACKUP_CONFIRMED, module="Admin",
+        entity_type="BackupConfirmation", entity_id=row.id,
+        new_value={"confirmed_on": body.date.isoformat(), "note": row.note},
+        reason=f"Last backup confirmed {body.date.isoformat()}",
+    )
+    db.commit()
+    system_health.clear_cache()
+    return system_health.backups_block(db)
+
+
+def _audit_page(
+    db: Session, query, *, limit: int, offset: int
+) -> AuditLogListOut:
+    """Count, page and resolve one filtered audit query.
+
+    Shared by the whole-log endpoint and the per-user history, so the two
+    cannot drift into presenting the same rows differently. The name lookup is
+    one query for the page rather than one per row -- an audit page is the
+    place where an N+1 is most likely to go unnoticed and least affordable,
+    since this is the fastest-growing table in the platform.
+    """
+    total_count = query.count()
+    rows = query.order_by(AuditLog.id.desc()).offset(offset).limit(limit).all()
+
+    user_ids = {r.user_id for r in rows if r.user_id is not None}
+    users_by_id = {}
+    if user_ids:
+        users_by_id = {
+            u.id: u for u in db.query(User).filter(User.id.in_(user_ids)).all()
+        }
+
+    items = [
+        AuditLogOut(
+            id=r.id,
+            user_id=r.user_id,
+            user_full_name=(
+                users_by_id[r.user_id].full_name if r.user_id in users_by_id else None
+            ),
+            username=(
+                users_by_id[r.user_id].username if r.user_id in users_by_id else None
+            ),
+            action=r.action,
+            module=r.module,
+            entity_type=r.entity_type,
+            entity_id=r.entity_id,
+            created_at=r.created_at,
+            old_value=r.old_value,
+            new_value=r.new_value,
+            reason=r.reason,
+            ip_address=r.ip_address,
+            result=r.result,
+        )
+        for r in rows
+    ]
+    return AuditLogListOut(total_count=total_count, items=items)
 
 
 @router.get("/audit-logs", response_model=AuditLogListOut)
@@ -530,22 +1430,42 @@ def list_audit_logs(
     # much of it as a single request asked for.
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
+    action: str | None = None,
     module: str | None = None,
     entity_type: str | None = None,
+    entity_id: int | None = None,
     user_id: int | None = None,
+    result: str | None = None,
+    search: str | None = Query(default=None, max_length=200),
     date_from: date_type | None = None,
     date_to: date_type | None = None,
     db: Session = Depends(get_db),
-    _: User = Depends(require_roles(ADMIN)),
+    _: User = Depends(require_access(F.AUDIT_LOG, "view")),
 ):
-    """Paginated, filterable view of the append-only audit log."""
+    """Paginated, filterable view of the append-only audit log.
+
+    Read-only, and there is no companion route that is not: nothing in this API
+    updates or deletes an audit row, for any role. A record that the platform
+    can revise on request is not evidence of anything.
+    """
     query = db.query(AuditLog)
+    if action is not None:
+        query = query.filter(AuditLog.action == action)
     if module is not None:
         query = query.filter(AuditLog.module == module)
     if entity_type is not None:
         query = query.filter(AuditLog.entity_type == entity_type)
+    if entity_id is not None:
+        query = query.filter(AuditLog.entity_id == entity_id)
     if user_id is not None:
         query = query.filter(AuditLog.user_id == user_id)
+    if result is not None:
+        query = query.filter(AuditLog.result == result)
+    if search:
+        # Over the free-text reason only. The before/after values are JSON and
+        # searching them portably would mean a different query per dialect --
+        # the structured filters above are the way to find those.
+        query = query.filter(func.lower(AuditLog.reason).like(f"%{search.strip().lower()}%"))
     if date_from is not None:
         query = query.filter(
             AuditLog.created_at >= datetime.combine(date_from, time.min, tzinfo=timezone.utc)
@@ -555,34 +1475,28 @@ def list_audit_logs(
             AuditLog.created_at <= datetime.combine(date_to, time.max, tzinfo=timezone.utc)
         )
 
-    total_count = query.count()
-    rows = query.order_by(AuditLog.id.desc()).offset(offset).limit(limit).all()
+    return _audit_page(db, query, limit=limit, offset=offset)
 
-    user_ids = {r.user_id for r in rows if r.user_id is not None}
-    names_by_id = {}
-    if user_ids:
-        names_by_id = {
-            u.id: u.full_name
-            for u in db.query(User).filter(User.id.in_(user_ids)).all()
-        }
 
-    items = [
-        AuditLogOut(
-            id=r.id,
-            user_id=r.user_id,
-            user_full_name=names_by_id.get(r.user_id),
-            module=r.module,
-            entity_type=r.entity_type,
-            entity_id=r.entity_id,
-            old_value=r.old_value,
-            new_value=r.new_value,
-            reason=r.reason,
-            ip_address=r.ip_address,
-            created_at=r.created_at,
-        )
-        for r in rows
-    ]
-    return AuditLogListOut(total_count=total_count, items=items)
+def _check_account(db: Session, user: User) -> None:
+    """UEP-24 F11/F12: no account that cannot work. A contractor needs its
+    company; a coordinator needs a region or province; a regional manager
+    needs its provinces, and is then linked to them in the province mapping."""
+    role = db.get(Role, user.role_id)
+    name = role.name if role else None
+    # UEP-25: the data-area field follows the role's data_scope_type, so a new
+    # role (CPO, say) asks for -- and requires -- the same field as the built-in
+    # role it was copied from.
+    scope = role.data_scope_type if role else "none"
+    if scope == "contractor" and user.contractor_id is None:
+        raise HTTPException(422, "Choose the contractor company for this account.")
+    if scope == "cra_regions" and not (user.provinces or user.sees_all_provinces):
+        raise HTTPException(422, "Give this account at least one CRA region or province.")
+    if scope == "provinces" and not (user.provinces or user.sees_all_provinces):
+        who = "regional manager" if name == REGIONAL else "account"
+        raise HTTPException(422, f"Choose the provinces this {who} covers.")
+    if name == REGIONAL and user.provinces:
+        kpi_mapping.link_regional_manager(db, user, user.provinces)
 
 
 def _set_provinces(db: Session, user: User, province_ids: list[int]) -> None:
@@ -593,3 +1507,59 @@ def _set_provinces(db: Session, user: User, province_ids: list[int]) -> None:
         else []
     )
     user.provinces = provinces
+
+
+# ---------------- Sign-in page (UEP-26) ----------------
+class SignInSettingsIn(BaseModel):
+    """What Admin > Sign-in page saves. Lengths, the email, the notice text and
+    its window are checked in services/signin_settings with the page's own
+    sentences; the caps here only bound the request."""
+
+    support_name: str | None = Field(None, max_length=1000)
+    support_hours: str | None = Field(None, max_length=1000)
+    support_email: str | None = Field(None, max_length=1000)
+    support_phone: str | None = Field(None, max_length=1000)
+    notice_enabled: bool = False
+    notice_text: str | None = Field(None, max_length=1000)
+    notice_from: datetime | None = None
+    notice_to: datetime | None = None
+
+
+@router.get("/signin-settings")
+def get_signin_settings_admin(
+    db: Session = Depends(get_db),
+    _: User = Depends(require_access(F.SIGNIN_SETTINGS, "view")),
+) -> dict:
+    """The full sign-in settings row, with who saved it last."""
+    row = signin_settings.get_row(db)
+    db.commit()
+    return signin_settings.admin_view(row)
+
+
+@router.put("/signin-settings")
+def put_signin_settings(
+    body: SignInSettingsIn,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_access(F.SIGNIN_SETTINGS, "edit")),
+) -> dict:
+    """Save the support contact and the notice; audited before -> after."""
+    try:
+        row, before, after = signin_settings.save(
+            db, signin_settings.SettingsInput(**body.model_dump()), admin.id
+        )
+    except signin_settings.InvalidSettings as exc:
+        db.rollback()
+        raise HTTPException(422, str(exc)) from exc
+    record_audit(
+        db,
+        user_id=admin.id,
+        action=audit_actions.SIGNIN_SETTINGS_CHANGED,
+        module="Admin",
+        entity_type="SignInSettings",
+        entity_id=row.id,
+        old_value=before,
+        new_value=after,
+    )
+    db.commit()
+    db.refresh(row)
+    return signin_settings.admin_view(row)

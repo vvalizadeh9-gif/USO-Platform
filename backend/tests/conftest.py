@@ -11,6 +11,8 @@ import os
 import tempfile
 from pathlib import Path
 
+import pytest
+
 # Mark this process as a development machine before anything imports the
 # settings. Production refuses to start on the default JWT secret, the default
 # admin password or a wildcard CORS list; the test suite deliberately uses all
@@ -18,18 +20,19 @@ from pathlib import Path
 # any test module, which is what makes setting it here early enough.
 os.environ.setdefault("APP_ENV", "development")
 
-# Uploads go to a temporary directory, not to the production default of
-# /data/uploads.
-#
-# The CPM import calls os.makedirs(settings.upload_dir), and creating /data
-# needs root. Anyone running the suite as an ordinary user -- which includes
-# every CI runner -- got a PermissionError, and because the import is what seeds
-# the test data, seventeen tests failed from that one cause. It passed only for
-# a root user, which is exactly the kind of "works on my machine" the suite is
-# supposed to be free of.
-os.environ.setdefault(
-    "UPLOAD_DIR", str(Path(tempfile.gettempdir()) / "uep-test-uploads")
-)
+# The hourly in-process jobs (UEP-25) stay off; tests call them directly.
+os.environ.setdefault("UEP_DAILY_JOBS", "off")
+
+# Session cookies are marked Secure, so the test client (on http://testserver)
+# keeps them in its jar but never sends them back. Tests authenticate with the
+# Bearer header built from the login response's cookie; the ones that exercise
+# the cookie session itself use an https:// client. See test_session_cookies.py.
+os.environ.setdefault("SESSION_COOKIE_SECURE", "true")
+
+# Uploaded files are kept in the database (UEP-20). UPLOAD_DIR is pointed at a
+# folder that does not exist, so any code path that still touched the disk
+# would fail the suite rather than quietly write somewhere (statelessness).
+os.environ["UPLOAD_DIR"] = str(Path(tempfile.gettempdir()) / "uep-no-uploads-dir-must-not-be-used")
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 
@@ -54,6 +57,46 @@ def sample_cpm_path() -> str | None:
     return None
 
 
+@pytest.fixture(autouse=True)
+def _fresh_count_cache():
+    """Start every test with no remembered queue counts.
+
+    The cache is emptied by commits made through a session, but a test module
+    rebuilding the schema, or writing through a bare connection, does neither
+    -- and user ids repeat from one module to the next, so a count remembered
+    from the previous test could otherwise answer for this one.
+    """
+    from app.core import count_cache
+
+    count_cache.clear()
+    yield
+
+
+@pytest.fixture(autouse=True)
+def _fresh_access_cache():
+    """Start every test with no cached feature grants (UEP-25).
+
+    Each module rebuilds the schema and user ids repeat, so grants cached by
+    the previous test must not answer for this one. Production re-reads them
+    when ``access_version`` changes; a fresh schema can repeat a version."""
+    from app.core import access
+
+    access.invalidate()
+    yield
+
+
+@pytest.fixture
+def captcha_on(monkeypatch):
+    """Switch the login captcha back on for one test (UEP-26 turned it off).
+
+    The captcha tests describe the behaviour that ``LOGIN_CAPTCHA_ENABLED=true``
+    restores, so they run with it set."""
+    from app.core.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "login_captcha_enabled", True)
+    yield
+
+
 def create_schema() -> None:
     """Drop everything and rebuild the schema by running the migrations.
 
@@ -67,7 +110,17 @@ def create_schema() -> None:
     from app.core.database import Base, engine
 
     # Start from nothing: previous modules in the same session share this engine.
-    Base.metadata.drop_all(bind=engine)
+    # Foreign-key enforcement is off for the wipe itself: a module that turned
+    # it on (test_data_wipe.py) would otherwise refuse to drop a parent table
+    # whose children SQLite still counts, and every later module would fail
+    # to start. Dropping everything needs no integrity check.
+    if engine.dialect.name == "sqlite":
+        with engine.connect() as conn:
+            conn.exec_driver_sql("PRAGMA foreign_keys=OFF")
+            Base.metadata.drop_all(bind=conn)
+            conn.commit()
+    else:
+        Base.metadata.drop_all(bind=engine)
     with engine.begin() as conn:
         conn.execute(text("DROP TABLE IF EXISTS alembic_version"))
 
@@ -107,7 +160,7 @@ def login_as_role(client, admin_token: str, role_name: str) -> dict:
             json={
                 "username": username,
                 "password": password,
-                "full_name": f"Test {role_name}",
+                "first_name": "Test", "family_name": role_name,
                 "role_id": role_id,
                 "sees_all_provinces": True,
                 "province_ids": [],
@@ -119,7 +172,7 @@ def login_as_role(client, admin_token: str, role_name: str) -> dict:
         "/api/v1/auth/login", data=login_form(client, username, password)
     )
     assert response.status_code == 200, response.text
-    return {"Authorization": f"Bearer {response.json()['access_token']}"}
+    return {"Authorization": f"Bearer {response.cookies['uep_session']}"}
 
 
 def login_form(client, username: str = "admin", password: str = "Admin@12345") -> dict:

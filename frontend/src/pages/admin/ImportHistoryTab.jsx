@@ -1,9 +1,10 @@
 import { motion } from 'framer-motion'
-import { History } from 'lucide-react'
+import { History } from '../../components/carbon'
 import { useEffect, useState } from 'react'
 import api from '../../api/client'
 import { EmptyState } from '../../components/ui'
 import { formatDateTime } from '../../lib/auditLog'
+import { formatNumber } from '../../lib/numbers'
 
 export default function ImportHistoryTab() {
   const [history, setHistory] = useState(null)
@@ -19,7 +20,7 @@ export default function ImportHistoryTab() {
     <div className="card">
       <div className="card-pad" style={{ paddingBottom: 12 }}>
         <div className="row" style={{ gap: 8 }}>
-          <History size={16} style={{ color: 'var(--text-muted)' }} />
+          <History size={16} style={{ color: 'var(--uep-text-2)' }} />
           <h3 style={{ fontSize: 15 }}>Import history</h3>
         </div>
       </div>
@@ -45,7 +46,7 @@ function HistoryList({ history }) {
           transition={{ delay: Math.min(i * 0.03, 0.3) }}
           style={{
             padding: '12px 0',
-            borderBottom: i < history.length - 1 ? '1px solid var(--border-soft)' : 'none',
+            borderBottom: i < history.length - 1 ? '1px solid var(--uep-divider)' : 'none',
           }}
         >
           <div className="row between">
@@ -55,13 +56,13 @@ function HistoryList({ history }) {
             {formatDateTime(h.created_at)}
           </div>
           <div className="row wrap" style={{ gap: 6, marginTop: 8 }}>
-            <span className="pill pill-green">{h.new_count} new</span>
-            {h.new_villages_count > 0 && <span className="pill pill-green">{h.new_villages_count} villages</span>}
-            {h.changed_count > 0 && <span className="pill pill-amber">{h.changed_count} changed</span>}
-            {h.changed_village_qty > 0 && <span className="pill pill-amber">{h.changed_village_qty} village qty</span>}
+            <span className="pill pill-green">{formatNumber(h.new_count)} new</span>
+            {h.new_villages_count > 0 && <span className="pill pill-green">{formatNumber(h.new_villages_count)} villages</span>}
+            {h.changed_count > 0 && <span className="pill pill-amber">{formatNumber(h.changed_count)} changed</span>}
+            {h.changed_village_qty > 0 && <span className="pill pill-amber">{formatNumber(h.changed_village_qty)} village qty</span>}
             {h.changed_site_type > 0 && <span className="pill pill-amber">{h.changed_site_type} site type</span>}
             {h.changed_requested_tech > 0 && <span className="pill pill-amber">{h.changed_requested_tech} tech</span>}
-            <span className="pill pill-dim">{h.unchanged_count} unchanged</span>
+            <span className="pill pill-dim">{formatNumber(h.unchanged_count)} unchanged</span>
             {h.skipped_satellite > 0 && <span className="pill pill-dim">{h.skipped_satellite} skipped</span>}
           </div>
         </motion.div>

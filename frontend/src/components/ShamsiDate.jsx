@@ -5,14 +5,16 @@
 // to Gregorian happens on the server (core/jalali.py). Two calendar
 // implementations that must agree is a bug waiting to happen, and letter dates
 // are the field where being one day out matters most.
-const MONTHS = [
-  'فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور',
-  'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند',
-]
 
-// Wide enough for historical letters and a few years ahead.
-const FIRST_YEAR = 1398
-const LAST_YEAR = 1415
+// The month names and the year bounds live in lib/shamsi.js, so that this
+// widget and the screens organised by Shamsi month offer the same twelve
+// names and the same range rather than each keeping a copy.
+import {
+  FIRST_SHAMSI_YEAR as FIRST_YEAR,
+  LAST_SHAMSI_YEAR as LAST_YEAR,
+  SHAMSI_MONTHS as MONTHS,
+} from '../lib/shamsi'
+import Select from './Select'
 
 const pad = (n) => String(n).padStart(2, '0')
 
@@ -42,7 +44,7 @@ export default function ShamsiDate({ value, onChange, disabled }) {
 
   return (
     <div className="row" style={{ gap: 6 }}>
-      <select
+      <Select
         className="input"
         style={{ flex: '0 0 86px' }}
         value={year}
@@ -54,8 +56,8 @@ export default function ShamsiDate({ value, onChange, disabled }) {
         {Array.from({ length: LAST_YEAR - FIRST_YEAR + 1 }, (_, i) => FIRST_YEAR + i).map((y) => (
           <option key={y} value={y}>{y}</option>
         ))}
-      </select>
-      <select
+      </Select>
+      <Select
         className="input"
         style={{ flex: 1, minWidth: 104 }}
         value={month}
@@ -67,8 +69,8 @@ export default function ShamsiDate({ value, onChange, disabled }) {
         {MONTHS.map((name, i) => (
           <option key={name} value={i + 1}>{pad(i + 1)} — {name}</option>
         ))}
-      </select>
-      <select
+      </Select>
+      <Select
         className="input"
         style={{ flex: '0 0 72px' }}
         value={day}
@@ -80,7 +82,7 @@ export default function ShamsiDate({ value, onChange, disabled }) {
         {days.map((d) => (
           <option key={d} value={d}>{pad(d)}</option>
         ))}
-      </select>
+      </Select>
     </div>
   )
 }

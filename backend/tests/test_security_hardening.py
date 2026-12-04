@@ -38,6 +38,21 @@ GOOD_CONFIG = dict(
 )
 
 
+def _reset_throttle() -> None:
+    """Clear the login-attempt table between tests.
+
+    The throttle is database-backed now, so resetting it needs a session
+    rather than clearing a dict.
+    """
+    from app.core.database import SessionLocal
+
+    db = SessionLocal()
+    try:
+        login_rate_limiter.reset(db)
+    finally:
+        db.close()
+
+
 @pytest.fixture(scope="module")
 def client():
     create_schema()
@@ -50,9 +65,9 @@ def client():
 @pytest.fixture(autouse=True)
 def _clear_rate_limiter():
     """Each test starts with no recorded failures, and leaves none behind."""
-    login_rate_limiter.reset()
+    _reset_throttle()
     yield
-    login_rate_limiter.reset()
+    _reset_throttle()
 
 
 # --------------------------------------------------------------------------
@@ -236,6 +251,7 @@ def test_normal_repeated_logins_are_never_throttled(client):
         assert _attempt(client, "Admin@12345").status_code == 200
 
 
+@pytest.mark.usefixtures("captcha_on")
 def test_a_wrong_captcha_does_not_count_towards_the_lockout(client):
     """A mistyped sum is a human slip, not an attack."""
     from app.core.config import get_settings
@@ -253,3 +269,134 @@ def test_a_wrong_captcha_does_not_count_towards_the_lockout(client):
         assert response.status_code == 400
 
     assert _attempt(client, "Admin@12345").status_code == 200
+
+
+def test_the_lockout_is_held_in_the_database_not_in_process_memory(client):
+    """The property the database-backed throttle exists for.
+
+    The counters used to live in a dict on the process, so any lockout in
+    progress was cleared by the next deploy -- and the moment you least want
+    that is the one where someone is working through a password list while a
+    colleague happens to restart the backend.
+
+    Constructing a second TestClient would *not* prove this: it makes a new
+    application instance inside the same Python process, where a module-level
+    dict survives just as happily as a table does. What distinguishes the two
+    is where the decision is read from -- so this deletes the rows and checks
+    the lockout lifts. Against the in-memory implementation it would not.
+    """
+    from app.core.config import get_settings
+    from app.core.database import SessionLocal
+    from app.models.auth import LoginAttempt
+
+    limit = get_settings().login_max_attempts_per_username
+    for _ in range(limit + 1):
+        client.post(
+            "/api/v1/auth/login", data=login_form(client, "admin", "wrong-password")
+        )
+
+    locked = client.post("/api/v1/auth/login", data=login_form(client, "admin"))
+    assert locked.status_code == 429, locked.text
+
+    db = SessionLocal()
+    try:
+        rows = db.query(LoginAttempt).filter(LoginAttempt.key == "user:admin").count()
+        # Five, not six: the sixth attempt met the limit and was refused before
+        # it could be counted, which is the throttle working as intended.
+        assert rows == limit, (
+            f"failures were not recorded in the database ({rows} rows)"
+        )
+        db.query(LoginAttempt).delete()
+        db.commit()
+    finally:
+        db.close()
+
+    lifted = client.post("/api/v1/auth/login", data=login_form(client, "admin"))
+    assert lifted.status_code == 200, (
+        "clearing the table did not lift the lockout, so the decision is still "
+        "being read from process memory"
+    )
+
+
+@pytest.mark.usefixtures("captcha_on")
+def test_a_spent_captcha_is_recorded_in_the_database(client):
+    """Same reasoning for the replay guard next door."""
+    from app.core.database import SessionLocal
+    from app.models.auth import SpentCaptcha
+
+    challenge = client.get("/api/v1/auth/captcha").json()
+    form = {
+        "username": "admin",
+        "password": "Admin@12345",
+        "captcha_token": challenge["token"],
+        "captcha_answer": challenge["num1"] + challenge["num2"],
+    }
+    assert client.post("/api/v1/auth/login", data=form).status_code == 200
+
+    db = SessionLocal()
+    try:
+        assert db.query(SpentCaptcha).count() >= 1, (
+            "the spent challenge was not recorded, so a restart would forget it"
+        )
+    finally:
+        db.close()
+
+    replayed = client.post("/api/v1/auth/login", data=form)
+    assert replayed.status_code == 400, replayed.text
+
+
+# ---------------------------------------------------------------------------
+# The captcha is asked for only after repeated failures
+# ---------------------------------------------------------------------------
+
+
+def _bare_attempt(client, password: str, username: str = "admin"):
+    """A sign-in with no captcha fields at all, as the form sends by default."""
+    return client.post(
+        "/api/v1/auth/login", data={"username": username, "password": password}
+    )
+
+
+def test_a_first_sign_in_needs_no_captcha(client):
+    assert _bare_attempt(client, "Admin@12345").status_code == 200
+
+
+@pytest.mark.usefixtures("captcha_on")
+def test_the_captcha_is_demanded_after_repeated_failures(client):
+    from app.core.config import get_settings
+
+    for _ in range(get_settings().login_captcha_after_failures):
+        assert _bare_attempt(client, "wrong").status_code == 401
+
+    refused = _bare_attempt(client, "Admin@12345")
+    assert refused.status_code == 400, refused.text
+    assert refused.headers.get("x-captcha-required") == "true"
+
+    # Solving it lets the right password through, and clears the counters.
+    assert _attempt(client, "Admin@12345").status_code == 200
+    assert _bare_attempt(client, "Admin@12345").status_code == 200
+
+
+@pytest.mark.usefixtures("captcha_on")
+def test_the_demand_is_the_same_for_a_username_that_does_not_exist(client):
+    """Otherwise the 400 would be a way to tell real accounts from made-up ones."""
+    from app.core.config import get_settings
+
+    for _ in range(get_settings().login_captcha_after_failures):
+        assert _bare_attempt(client, "wrong", "nobody-here").status_code == 401
+    assert _bare_attempt(client, "wrong", "nobody-here").status_code == 400
+
+
+@pytest.mark.usefixtures("captcha_on")
+def test_a_captcha_that_is_sent_is_checked_even_when_not_required(client):
+    challenge = client.get("/api/v1/auth/captcha").json()
+    response = client.post(
+        "/api/v1/auth/login",
+        data={
+            "username": "admin",
+            "password": "Admin@12345",
+            "captcha_token": challenge["token"],
+            "captcha_answer": challenge["num1"] + challenge["num2"] + 1,
+        },
+    )
+    assert response.status_code == 400

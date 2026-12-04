@@ -40,7 +40,7 @@ def client():
 
 def _login(client):
     r = client.post("/api/v1/auth/login", data=login_form(client))
-    return r.json()["access_token"]
+    return r.cookies["uep_session"]
 
 
 def _pm(client):
@@ -110,7 +110,7 @@ def test_basket_excludes_done_and_ongoing(client):
 
 def _assign_first(client, h):
     basket = client.get("/api/v1/hc/basket", headers=h).json()
-    site = basket[0]
+    site = next(b for b in basket if b["assignable"])
     cid = _contractor_id()
     r = client.post(
         "/api/v1/hc/assignments",
@@ -186,10 +186,10 @@ def test_coordinator_review_sets_category(client):
     r = client.post(
         f"/api/v1/hc/tasks/{task['id']}/review",
         headers=h,
-        json={"problem_category": "Temporary Power"},
+        json={"problem_category": "Temp Power"},
     )
     assert r.status_code == 200, r.text
-    assert r.json()["problem_category"] == "Temporary Power"
+    assert r.json()["problem_category"] == "Temp Power"
     assert r.json()["reviewed"] is True
 
 

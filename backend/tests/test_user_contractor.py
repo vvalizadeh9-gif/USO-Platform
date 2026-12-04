@@ -39,7 +39,7 @@ def client():
 
 def _login(client, username="admin", password="Admin@12345"):
     r = client.post("/api/v1/auth/login", data=login_form(client, username, password))
-    return r.json()["access_token"]
+    return r.cookies["uep_session"]
 
 
 def _role_id(client, h, name):
@@ -70,8 +70,8 @@ def test_create_user_returns_contractor_id(client):
         headers=h,
         json={
             "username": "sfo_user",
-            "password": "Passw0rd!",
-            "full_name": "SFO Field User",
+            "password": "Test-Fixture-Passphrase",
+            "first_name": "SFO Field", "family_name": "User",
             "role_id": contractor_role,
             "contractor_id": cid,
             "sees_all_provinces": False,
@@ -135,8 +135,8 @@ def test_contractor_user_only_sees_their_own_hc_assignments(client):
         headers=h,
         json={
             "username": "user_a",
-            "password": "Passw0rd!",
-            "full_name": "User A",
+            "password": "Test-Fixture-Passphrase",
+            "first_name": "User", "family_name": "A",
             "role_id": contractor_role,
             "contractor_id": cid_a,
             "sees_all_provinces": False,
@@ -160,7 +160,7 @@ def test_contractor_user_only_sees_their_own_hc_assignments(client):
         )
         assert created.status_code == 201, created.text
 
-    token_a = _login(client, "user_a", "Passw0rd!")
+    token_a = _login(client, "user_a", "Test-Fixture-Passphrase")
     h_a = {"Authorization": f"Bearer {token_a}"}
     r = client.get("/api/v1/hc/my/assignments", headers=h_a)
     assert r.status_code == 200
@@ -188,8 +188,8 @@ def test_deleting_a_regular_user_deactivates_them(client):
         headers=h,
         json={
             "username": "delete_me",
-            "password": "Passw0rd!",
-            "full_name": "Delete Me",
+            "password": "Test-Fixture-Passphrase",
+            "first_name": "Delete", "family_name": "Me",
             "role_id": contractor_role,
             "contractor_id": cid,
             "sees_all_provinces": False,
