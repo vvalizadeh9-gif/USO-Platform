@@ -126,7 +126,7 @@ jobs:
       KUBECONFORM_VERSION: v0.6.7
       KUBERNETES_VERSION: 1.30.4
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Render
         run: kubectl kustomize deploy/k8s/ > rendered.yaml
@@ -162,7 +162,7 @@ jobs:
       # Deliberately full of characters that break a hand-written URL.
       DB_PW: "Sm0ke@test:p/w%40#x"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Build both images
         run: |
@@ -301,7 +301,7 @@ jobs:
       KIND_VERSION: v0.24.0
       KIND_NODE_IMAGE: kindest/node:v1.30.4
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Build both images
         run: |
