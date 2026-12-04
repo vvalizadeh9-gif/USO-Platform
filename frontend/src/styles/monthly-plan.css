@@ -319,7 +319,7 @@
 .cp-fa { font-family: var(--uep-font-persian); }
 .cp-page :is(button, .cp-col-hit):focus-visible { outline: none; box-shadow: var(--uep-focus-ring); }
 
-.cp-stepper { position: relative; display: flex; align-items: center; gap: 4px; padding: 3px; border: var(--uep-border-width) solid var(--uep-border); border-radius: 10px; background: var(--uep-surface); }
+.cp-stepper { position: relative; display: flex; align-items: center; gap: 4px; padding: 3px; border: var(--uep-border-width) solid var(--uep-border); border-radius: var(--uep-radius-box); background: var(--uep-surface); }
 .cp-step, .cp-step-label { height: 36px; border: 0; border-radius: var(--uep-radius-control); background: none; color: var(--uep-text-2); font: inherit; cursor: pointer; }
 .cp-step { width: 36px; display: inline-grid; place-items: center; }
 .cp-step-label { min-width: 110px; padding: 0 var(--uep-space-8); color: var(--uep-text); font-size: var(--uep-fs-15); font-weight: var(--uep-weight-semibold); }
@@ -343,7 +343,7 @@
 .cp-card { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 14px 16px; border: var(--uep-border-width) solid var(--uep-border); border-radius: var(--uep-radius-card); }
 .cp-card-head { display: flex; align-items: center; gap: 6px; min-height: 32px; }
 .cp-card-head h3 { flex: 1; min-width: 0; margin: 0; font-size: var(--uep-fs-15); font-weight: var(--uep-weight-semibold); }
-.cp-dot { flex: none; width: 10px; height: 10px; border-radius: 3px; }
+.cp-dot { flex: none; width: 10px; height: 10px; border-radius: var(--uep-radius-sm); }
 .cp-icon-btn { flex: none; margin-inline: -6px; display: inline-grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: var(--uep-radius-control); background: none; color: var(--uep-text-2); cursor: pointer; }
 .cp-icon-btn:hover { background: var(--uep-hover-strong); }
 .cp-field, .cp-locked { display: flex; align-items: center; gap: var(--uep-space-8); height: 44px; margin: 0; flex: none; }
@@ -374,25 +374,25 @@
 
 .cp-standing { gap: 14px; padding-bottom: 14px; }
 .cp-standing > :not(.cp-panel-head) { margin-inline: 20px; }
-.cp-seg { display: flex; gap: 2px; padding: 3px; border-radius: 9px; background: var(--uep-track); }
-.cp-seg button { height: 32px; padding: 0 14px; border: 0; border-radius: 7px; background: none; color: var(--uep-text-2); font: inherit; font-size: var(--uep-fs-small); cursor: pointer; }
+.cp-seg { display: flex; gap: 2px; padding: 3px; border-radius: var(--uep-radius-box); background: var(--uep-track); }
+.cp-seg button { height: 32px; padding: 0 14px; border: 0; border-radius: var(--uep-radius-option); background: none; color: var(--uep-text-2); font: inherit; font-size: var(--uep-fs-small); cursor: pointer; }
 .cp-seg button:hover { color: var(--uep-text); }
 .cp-seg button[aria-pressed='true'] { background: var(--uep-surface); color: var(--uep-text); font-weight: var(--uep-weight-semibold); box-shadow: var(--uep-shadow-1); }
 .cp-tiles { flex: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-block: 0; }
-.cp-tile { min-width: 0; padding: 10px 14px; border: var(--uep-border-width) solid var(--uep-border); border-radius: 10px; }
+.cp-tile { min-width: 0; padding: 10px 14px; border: var(--uep-border-width) solid var(--uep-border); border-radius: var(--uep-radius-box); }
 .cp-tile.is-hl { border-color: var(--uep-accent-light); background: var(--uep-accent-tint); }
 .cp-tile dt { font-size: var(--uep-fs-small); color: var(--uep-text-2); }
 .cp-tile dd { margin: 0; font-size: var(--uep-fs-greeting); font-weight: var(--uep-weight-semibold); line-height: 34px; }
 .cp-tile dd.cp-tile-sub { font-size: var(--uep-fs-caption); font-weight: var(--uep-weight-regular); line-height: 16px; color: var(--uep-text-3); }
 .cp-progress { flex: none; display: flex; align-items: center; gap: 10px; font-size: var(--uep-fs-small); color: var(--uep-text-2); }
-.cp-progress-track { flex: 1; min-width: 60px; height: 8px; border-radius: 4px; background: var(--uep-border); overflow: hidden; }
-.cp-progress-track i { display: block; height: 100%; border-radius: 4px; background: var(--uep-accent); }
+.cp-progress-track { flex: 1; min-width: 60px; height: 8px; border-radius: var(--uep-radius-sm); background: var(--uep-border); overflow: hidden; }
+.cp-progress-track i { display: block; height: 100%; border-radius: var(--uep-radius-sm); background: var(--uep-accent); }
 
 .cp-chart { flex: 1; min-height: 200px; display: flex; flex-direction: column; }
 .cp-chart-head { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 16px; font-size: var(--uep-fs-small); color: var(--uep-text-2); }
 .cp-chart-head h3 { margin: 0 auto 0 0; font-size: var(--uep-fs-body); font-weight: var(--uep-weight-semibold); color: var(--uep-text); }
 .cp-chart-head span { display: inline-flex; align-items: center; gap: 6px; }
-.cp-key { width: 12px; height: 12px; border-radius: 3px; }
+.cp-key { width: 12px; height: 12px; border-radius: var(--uep-radius-sm); }
 .cp-key.is-base { background: var(--uep-border); }
 .cp-key.is-done { background: var(--uep-accent); }
 .cp-key.is-target { width: 14px; height: 3px; background: var(--uep-text); }
@@ -406,9 +406,9 @@
 .cp-col-hit { height: 100%; display: flex; flex-direction: column; border-radius: var(--uep-radius-sm); text-align: center; }
 .cp-plot { flex: 1; min-height: 0; position: relative; border-bottom: 1px solid var(--uep-border-strong); background: linear-gradient(var(--uep-track) 1px, transparent 1px) 0 0 / 100% 50%; }
 .cp-plot i { position: absolute; bottom: 0; }
-.cp-bar-base { left: 22%; right: 22%; border-radius: 6px 6px 0 0; background: var(--uep-border); }
-.cp-bar-done { left: 30%; right: 30%; border-radius: 6px 6px 0 0; background: var(--uep-accent); }
-.cp-plot i.cp-target { left: 14%; right: 14%; height: 3px; border-radius: 2px; background: var(--uep-text); }
+.cp-bar-base { left: 22%; right: 22%; border-radius: var(--uep-radius-option) var(--uep-radius-option) 0 0; background: var(--uep-border); }
+.cp-bar-done { left: 30%; right: 30%; border-radius: var(--uep-radius-option) var(--uep-radius-option) 0 0; background: var(--uep-accent); }
+.cp-plot i.cp-target { left: 14%; right: 14%; height: 3px; border-radius: var(--uep-radius-sm); background: var(--uep-text); }
 .cp-value { position: absolute; left: 0; right: 0; font-size: var(--uep-fs-caption); line-height: 14px; font-weight: var(--uep-weight-semibold); }
 .cp-col-name { flex: none; height: 24px; padding-top: 4px; font-size: var(--uep-fs-small); font-weight: var(--uep-weight-semibold); }
 .cp-col-note { flex: none; height: 20px; font-size: var(--uep-fs-caption); line-height: 18px; color: var(--uep-text-3); white-space: nowrap; }
