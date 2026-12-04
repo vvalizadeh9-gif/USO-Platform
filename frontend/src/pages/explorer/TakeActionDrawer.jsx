@@ -2,6 +2,7 @@ import { CheckCircle2, XCircle } from '../../components/carbon'
 import { useEffect, useState } from 'react'
 import api from '../../api/client'
 import DriveTestSubmitForm from '../../components/DriveTestSubmitForm'
+import { submitDriveTest } from '../../lib/driveTestSubmit'
 import ReturnToCoordinatorForm from '../../components/ReturnToCoordinatorForm'
 import { ConfirmDialog, Drawer } from '../../components/ui'
 import { useToast } from '../../context/ToastContext'
@@ -17,7 +18,7 @@ import Select from '../../components/Select'
  * `actions` (explorerModel.workflowActions) decides which forms show; the
  * server re-checks every one of them.
  */
-export default function TakeActionDrawer({ open, onClose, workItemId, workflow, actions, onDone }) {
+export default function TakeActionDrawer({ open, onClose, workItemId, workflow, onAirDate, actions, onDone }) {
   const toast = useToast()
   const [contractors, setContractors] = useState([])
 
@@ -53,16 +54,20 @@ export default function TakeActionDrawer({ open, onClose, workItemId, workflow, 
         )}
 
         {actions.submitDt && (
-          <DriveTestSubmitForm
-            onSubmit={(payload) =>
-              act(() => api.post(`/work-items/${workItemId}/drive-test`, payload), 'Drive test submitted for review')
-            }
-            footer={actions.returnToCoordinator && (
-              <ReturnToCoordinatorForm onSubmit={(payload) =>
-                act(() => api.post(`/work-items/${workItemId}/return-to-coordinator`, payload), 'Site returned to coordinator')
-              } />
-            )}
-          />
+          <div className="card card-pad">
+            <h3 style={{ fontSize: 15, marginBottom: 16 }}>Submit drive test</h3>
+            <DriveTestSubmitForm
+              onAirDate={onAirDate}
+              onSubmit={(payload) =>
+                act(() => submitDriveTest(workItemId, payload), 'Drive test submitted for review')
+              }
+              footer={actions.returnToCoordinator && (
+                <ReturnToCoordinatorForm onSubmit={(payload) =>
+                  act(() => api.post(`/work-items/${workItemId}/return-to-coordinator`, payload), 'Site returned to coordinator')
+                } />
+              )}
+            />
+          </div>
         )}
 
         {actions.review && (

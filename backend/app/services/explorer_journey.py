@@ -6,7 +6,7 @@ current, how many days sit between two steps, what a village's ICT or CRA side
 reads as -- is testable without a session.
 
 The step order is the process's, not a guess at it: a site goes on air (the
-first step: the journey and its total aging start there), the
+first step; total aging starts at the health check, UEP-28), the
 health check pool takes every on-air site whose drive test is not Done
 (``health_check.get_basket``), the drive test is assigned and done, and only
 then can its villages be accepted (``acceptance_universe.in_dt_done_universe``).
@@ -18,7 +18,6 @@ needs it is ``None``.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from itertools import pairwise
 from datetime import date
 
 from app.services import my_work_status as S
@@ -27,8 +26,13 @@ STEP_ON_AIR = "on_air"
 STEP_HEALTH_CHECK = "health_check"
 STEP_ASSIGNED = "assigned"
 STEP_DT_DONE = "dt_done"
+#: UEP-21: the DT-done letter to ICT HQ (Submissions), before acceptance.
+STEP_SENT_TO_ICT = "sent_to_ict"
 STEP_ACCEPTANCE = "acceptance"
-STEP_ORDER = (STEP_ON_AIR, STEP_HEALTH_CHECK, STEP_ASSIGNED, STEP_DT_DONE, STEP_ACCEPTANCE)
+STEP_ORDER = (
+    STEP_ON_AIR, STEP_HEALTH_CHECK, STEP_ASSIGNED, STEP_DT_DONE, STEP_SENT_TO_ICT,
+    STEP_ACCEPTANCE,
+)
 
 STATE_DONE = "done"
 STATE_IN_PROGRESS = "in_progress"
@@ -102,9 +106,20 @@ def build_steps(facts: list[StepFact], today: date) -> list[dict]:
             "key": fact.key,
             "state": state,
             "date": when,
-            "gap_days": _gap(steps[-1] if steps else None, state, when, today),
+            "gap_days": _gap(_measured_from(steps), state, when, today),
         })
     return steps
+
+
+def _measured_from(steps: list[dict]) -> dict | None:
+    """The step a gap is measured from: the one before, unless that is a
+    "Sent to ICT" proven only by acceptance (no letter in UEP, so no date) --
+    then the step before it, so acceptance still ages from DT done."""
+    for step in reversed(steps):
+        if step["key"] == STEP_SENT_TO_ICT and step["state"] == STATE_DONE and step["date"] is None:
+            continue
+        return step
+    return None
 
 
 def _gap(previous: dict | None, state: str, when: date | None, today: date) -> int | None:
@@ -125,35 +140,39 @@ def site_status(steps: list[dict]) -> dict:
     return {"step": current["key"], "state": STATE_IN_PROGRESS}
 
 
+#: The list's stage: the open step, or acceptance done. Its index is what
+#: ``work_items.lifecycle_stage`` stores (UEP-28).
+STAGE_DONE = "done"
+STAGES = (*STEP_ORDER, STAGE_DONE)
+
+
+def open_step(steps: list[dict]) -> tuple[str, date | None]:
+    """The open step and the day its clock started (the date its gap is
+    measured from), or (``done``, None) once acceptance is done.
+
+    The same rule as ``gap_days`` on the in-progress step, so the list's days
+    in step and the record's "so far" pill are one number.
+    """
+    for i, step in enumerate(steps):
+        if step["state"] == STATE_IN_PROGRESS:
+            previous = _measured_from(steps[:i])
+            done = previous is not None and previous["state"] == STATE_DONE
+            return step["key"], previous["date"] if done else None
+    return STAGE_DONE, None
+
+
 # --------------------------------------------------------------------------
 # Aging
 # --------------------------------------------------------------------------
 def total_days(steps: list[dict], today: date) -> int | None:
-    """From the on-air date to today, or to acceptance when it is done.
-
-    On air is where the journey starts; a site without an on-air date has no
-    total, rather than one measured from some later step.
-    """
-    on_air = next((s["date"] for s in steps if s["key"] == STEP_ON_AIR), None)
+    """From the health check done date to today, or to acceptance when it is
+    done (UEP-28). A site whose health check has no date has no total, rather
+    than one measured from some other step."""
+    checked = next((s["date"] for s in steps if s["key"] == STEP_HEALTH_CHECK), None)
     last = steps[-1]
     if last["state"] == STATE_DONE:
-        return days_between(on_air, last["date"])
-    return days_between(on_air, today)
-
-
-def current_step_days(steps: list[dict]) -> int | None:
-    current = next((s for s in steps if s["state"] == STATE_IN_PROGRESS), None)
-    return current["gap_days"] if current is not None else None
-
-
-def longest_step(steps: list[dict]) -> dict | None:
-    """The largest gap between two consecutive dated, finished steps."""
-    best: dict | None = None
-    for previous, step in pairwise(steps):
-        days = step["gap_days"] if step["state"] == STATE_DONE else None
-        if days is not None and (best is None or days > best["days"]):
-            best = {"from": previous["key"], "to": step["key"], "days": days}
-    return best
+        return days_between(checked, last["date"])
+    return days_between(checked, today)
 
 
 def oldest_pending(villages: list[dict]) -> dict | None:
@@ -178,8 +197,6 @@ def oldest_pending(villages: list[dict]) -> dict | None:
 def aging(steps: list[dict], villages: list[dict], today: date) -> dict:
     return {
         "total_days": total_days(steps, today),
-        "current_step_days": current_step_days(steps),
-        "longest_step": longest_step(steps),
         "oldest_pending": oldest_pending(villages),
     }
 
@@ -331,13 +348,33 @@ def counts(villages: list[dict]) -> dict:
     return out
 
 
-def acceptance_done_on(villages: list[dict]) -> date | None:
-    """When the last village became fully approved; None if any date is missing."""
+def authority_done_on(villages: list[dict], authority: str) -> date | None:
+    """When the last village was approved by ``authority`` (``ict`` | ``cra``);
+    None while any village is not approved or any date is missing."""
     dates = []
     for village in villages:
-        for authority in ("ict", "cra"):
-            decided = village[authority]["decided_date"]
-            if decided is None:
-                return None
-            dates.append(decided)
+        side = village[authority]
+        if side["status"] != SIDE_APPROVED or side["decided_date"] is None:
+            return None
+        dates.append(side["decided_date"])
     return max(dates) if dates else None
+
+
+def acceptance_done_on(villages: list[dict]) -> date | None:
+    """When the last village became fully approved; None if any date is missing."""
+    dates = [authority_done_on(villages, a) for a in ("ict", "cra")]
+    return None if None in dates else max(dates, default=None)
+
+
+def lanes(villages: list[dict]) -> dict:
+    """The ribbon's ICT and CRA lanes: approved villages of all, and the day
+    the lane completed (UEP-28)."""
+    tally = counts(villages)
+    return {
+        authority: {
+            "approved": tally[authority][SIDE_APPROVED],
+            "total": len(villages),
+            "done_on": authority_done_on(villages, authority),
+        }
+        for authority in ("ict", "cra")
+    }

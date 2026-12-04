@@ -6,7 +6,7 @@
 //   * clean first: nothing but the six numbers until a tile is clicked;
 //   * who is holding a gap in a drawer that closes on ✕, Esc or the scrim,
 //     with the tile selected while it is open;
-//   * the drawer's checksum on every open, loud when the rows do not add up;
+//   * the drawer's one total, with no checksum shown;
 //   * the Group-by control for PM only;
 //   * no Mojri figure until Mojri has been imported.
 import { render, screen, waitFor, within } from '@testing-library/react'
@@ -22,7 +22,7 @@ vi.mock('../../lib/download', async (importOriginal) => ({
 
 const authUser = vi.hoisted(() => ({ current: { role: { name: 'PM' } } }))
 vi.mock('../../context/AuthContext', () => ({
-  useAuth: () => ({ user: authUser.current }),
+  useAuth: () => globalThis.withSeededAccess({ user: authUser.current }),
 }))
 
 const api = (await import('../../api/client')).default
@@ -210,8 +210,7 @@ describe('the drawer', () => {
     const drawer = screen.getByRole('dialog', { name: 'ICT Pending ICT approval' })
     expect(hits[0]).toHaveAttribute('aria-expanded', 'true')
     expect(hits[0].closest('[data-testid="waffle-tile"]')).toHaveAttribute('data-selected', 'true')
-    expect(within(drawer).getByText('Pending approval')).toBeInTheDocument()
-    expect(drawer).toHaveTextContent('42.4% of 4,812 drive-tested')
+    expect(drawer.querySelector('.gap-drawer-total')).toHaveTextContent('2,042villages')
     expect(drawer).toHaveTextContent('3 coordinators hold these 2,042 villages · most pending first')
     expect(within(drawer).getAllByRole('row')).toHaveLength(4) // header + three rows
     expect(within(drawer).getByText('RM Allahyar')).toBeInTheDocument()
@@ -245,27 +244,15 @@ describe('the drawer', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
-  it('prints the checksum with a tick when the rows add up', async () => {
+  it('heads the drawer with one total and shows no checksum or share note', async () => {
     mock()
     draw()
     await userEvent.click((await tiles())[0])
-    const check = screen.getByTestId('gap-checksum')
-    expect(check).toHaveTextContent('Adds up to 2,042 ✓')
-    expect(check.className).not.toContain('bad')
-    expect(screen.getByText('Share of gap = their pending ÷ 2,042')).toBeInTheDocument()
-  })
-
-  it('says so loudly when the rows do not add up', async () => {
-    const broken = payload()
-    broken.gaps.pending_ict = { count: 2570, base: 4812 }
-    mock({ overview: broken })
-    draw()
-    await userEvent.click((await tiles())[0])
-    const check = screen.getByTestId('gap-checksum')
-    expect(check.className).toContain('bad')
-    expect(check).toHaveTextContent('not 2,570')
-    expect(check).toHaveTextContent('difference of 528')
-    expect(check).not.toHaveTextContent('✓')
+    const dialog = screen.getByRole('dialog')
+    expect(dialog.querySelector('.gap-drawer-total')).toHaveTextContent('2,042villages')
+    expect(screen.queryByTestId('gap-checksum')).not.toBeInTheDocument()
+    expect(dialog).not.toHaveTextContent('Share of gap')
+    expect(dialog).not.toHaveTextContent('Adds up to')
   })
 
   it('gives PM the five Group-by options, and re-asks the server for each', async () => {
@@ -307,7 +294,6 @@ describe('the drawer', () => {
     await userEvent.click((await tiles())[0])
     expect(screen.queryByRole('group', { name: 'Group by' })).not.toBeInTheDocument()
     expect(screen.getByRole('dialog')).toHaveTextContent('1 coordinator holds these 230 villages')
-    expect(screen.getByTestId('gap-checksum')).toHaveTextContent('Adds up to 230 ✓')
   })
 })
 
@@ -431,5 +417,37 @@ describe('around the tiles', () => {
       </MemoryRouter>
     )
     expect(await screen.findByText('the map')).toBeInTheDocument()
+  })
+})
+
+// UEP role access: the Mojri card is PM's, Coordinator's and Viewer's. For a
+// Contractor or a Regional Manager the server sends no Mojri figures, and the
+// page draws two cards that share the row -- no gap, no placeholder.
+describe('the Mojri card by role', () => {
+  const withoutMojri = () => {
+    const full = payload()
+    const { last_mojri_import: _last, ...rest } = full
+    const { ict_missing_in_mojri: _a, cra_missing_in_mojri: _b, ...gaps } = full.gaps
+    const { ict_missing_in_mojri: _c, cra_missing_in_mojri: _d, ...rows } = full.rows
+    return { ...rest, scoped: true, gaps, rows, totals: { eligible: 4812, ict_approved: 2770, cra_approved: 2555 } }
+  }
+
+  it.each(['Contractor', 'RegionalManager'])('draws no Mojri card for %s, and two cards fill the row', async (role) => {
+    authUser.current = { role: { name: role } }
+    mock({ lenses: { selectable: false, lens: 'rm', key: 'Allahyar', options: {} }, overview: withoutMojri() })
+    const { container } = draw()
+    expect(await tiles()).toHaveLength(4)
+    expect(screen.queryByRole('heading', { name: 'ICT vs CRA vs Mojri tracker' })).not.toBeInTheDocument()
+    expect(screen.queryByTestId('mojri-empty')).not.toBeInTheDocument()
+    expect(screen.queryByText(/Mojri/)).not.toBeInTheDocument()
+    expect(container.querySelector('.gap-cards').style.getPropertyValue('--gap-cards')).toBe('2')
+  })
+
+  it.each(['PM', 'Coordinator', 'Viewer'])('keeps the Mojri card for %s', async (role) => {
+    authUser.current = { role: { name: role } }
+    mock()
+    draw()
+    expect(await tiles()).toHaveLength(6)
+    expect(screen.getByRole('heading', { name: 'ICT vs CRA vs Mojri tracker' })).toBeInTheDocument()
   })
 })

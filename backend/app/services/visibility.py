@@ -7,6 +7,7 @@ its own filtering (DRY). Every list/dashboard/report query passes through
 from sqlalchemy import Select, or_, select
 from sqlalchemy.orm import Session
 
+from app.core.access import Area, allows
 from app.core.deps import CONTRACTOR
 from app.models.health_check import HcRemediation
 from app.models.reference import ProblemCategory, User
@@ -21,6 +22,23 @@ def visible_province_ids(user: User) -> list[int] | None:
     if user.sees_all_provinces:
         return None
     return [p.id for p in user.provinces]
+
+
+def selectable_province_ids(user: User, db: Session) -> list[int] | None:
+    """The provinces this user may narrow an Insights page to (``None``: all).
+
+    A contractor is scoped by their sites, not by province grants, so theirs
+    are the provinces those sites are in (UEP-37).
+    """
+    if user.role.name != CONTRACTOR:
+        return visible_province_ids(user)
+    stmt = (
+        select(Site.province_id)
+        .join(WorkItem, WorkItem.site_id == Site.id)
+        .where(WorkItem.id.in_(visible_work_item_ids(user, db)), Site.province_id.is_not(None))
+        .distinct()
+    )
+    return list(db.execute(stmt).scalars())
 
 
 def apply_work_item_scope(stmt: Select, user: User, db: Session) -> Select:
@@ -86,3 +104,16 @@ def visible_work_item_ids(user: User, db: Session) -> Select:
     """
     stmt = select(WorkItem.id).where(WorkItem.deleted_at.is_(None))
     return apply_work_item_scope(stmt, user, db)
+
+
+def explorer_work_item_ids(user: User, db: Session) -> Select:
+    """The work items Explorer and header search show this user.
+
+    The caller's usual row scope (:func:`visible_work_item_ids`), except for
+    the roles in ``Area.EXPLORER_ALL_SITES`` of the central permission map:
+    they read every live site. Reading is all it grants -- every write route
+    keeps its own role check, and none admits those roles.
+    """
+    if allows(user, Area.EXPLORER_ALL_SITES):
+        return select(WorkItem.id).where(WorkItem.deleted_at.is_(None))
+    return visible_work_item_ids(user, db)

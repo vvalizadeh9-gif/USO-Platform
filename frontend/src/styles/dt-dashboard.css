@@ -367,3 +367,24 @@
   .dt-page .dt-pip-section .dt-plan-progress-fill { animation: none; transition: none; }
 }
 html[data-uep-motion='reduce'] :is(.dt-page .dt-bench, .dt-skel, .dt-drill, .dt-page .dt-plan-progress-fill) { animation: none; }
+
+/* UEP-38: a contractor's three tiles and two breakdowns. */
+.dt-page .hk-strip.dt-kpi-band.is-three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.dt-split-key { display: flex; gap: 16px; margin: 0 0 8px; padding: 0; list-style: none; font-size: var(--uep-fs-caption); color: var(--uep-text-2); }
+.dt-split-key li { display: flex; align-items: center; gap: 6px; }
+.dt-split-key i { width: 10px; height: 10px; border-radius: var(--uep-radius-sm); }
+.dt-split-key .is-done, .dt-split-track .is-done { background: var(--uep-accent); }
+.dt-split-key .is-pending, .dt-split-track .is-pending { background: var(--uep-border-strong, var(--uep-border)); }
+.dt-split-rows { margin: 0; padding: 0; list-style: none; max-height: 420px; overflow-y: auto; }
+.dt-split-row { display: grid; grid-template-columns: minmax(0, 140px) minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 32px; padding: 0 4px; border-radius: var(--uep-radius-tile); color: var(--uep-text); text-decoration: none; }
+a.dt-split-row:hover { background: var(--uep-surface-subtle); }
+.dt-split-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: start; }
+.dt-split-track { display: flex; height: 10px; }
+.dt-split-figures { font-size: var(--uep-fs-small); color: var(--uep-text-2); white-space: nowrap; }
+.dt-duration { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.dt-duration-bar { display: flex; flex-direction: column; align-items: stretch; gap: 6px; color: var(--uep-text); text-decoration: none; border-radius: var(--uep-radius-tile); }
+.dt-duration-plot { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 220px; gap: 4px; }
+.dt-duration-plot b { font-size: var(--uep-fs-small); font-weight: var(--uep-weight-semibold); }
+.dt-duration-plot i { display: block; width: 100%; max-width: 48px; max-height: calc(100% - 24px); background: var(--uep-accent); border-radius: var(--uep-radius-sm) var(--uep-radius-sm) 0 0; }
+.dt-duration-label { text-align: center; font-size: var(--uep-fs-caption); color: var(--uep-text-2); border-top: 1px solid var(--uep-border); padding-top: 4px; }
+.dt-duration-note { margin: 8px 0 0; font-size: var(--uep-fs-caption); color: var(--uep-text-3); }

@@ -32,7 +32,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.core import audit_actions
 from app.core.digits import to_latin
-from app.core.jalali import parse_shamsi
+from app.core.jalali import TEHRAN, format_shamsi, parse_shamsi, tehran_today
 from app.models.acceptance_workflow import (
     AUTHORITIES,
     CLAIM_APPROVED,
@@ -51,6 +51,7 @@ from app.services import acceptance_rounds as rounds
 from app.services import acceptance_workflow as flow
 from app.services import my_work_status as S
 from app.services import evidence_store, scan_tokens
+from app.services.acceptance_cases.scope import fileable_villages
 from app.services.audit import notify, notify_roles, record_audit
 
 MAX_VILLAGES = 500
@@ -91,6 +92,8 @@ class LetterFiling:
     #: Every evidence file of the letter (UEP-16). ``scan_id`` alone is still
     #: accepted for one release.
     scan_ids: tuple[str, ...] = ()
+    #: UEP-35: items may answer only some of a village's open technologies.
+    partial: bool = False
 
 
 @dataclass(frozen=True)
@@ -102,6 +105,8 @@ class ReviewItem:
     version: int | None = None
     #: This village's own return reason, over the shared one.
     reason: str | None = None
+    #: UEP-22: the rejection category the reviewer confirmed or chose.
+    category_id: int | None = None
 
 
 @dataclass(frozen=True)
@@ -181,6 +186,8 @@ def _side_status(village: Village, authority: str) -> str:
 def _redeem_scans(filing: LetterFiling, user: User) -> tuple[list[ItemError], list[scan_tokens.Scan]]:
     """Every evidence file the letter names, once each by content."""
     if not filing.scan_ids:
+        if not filing.scan_id:
+            return [], []          # UEP-35: the letter's files are optional
         try:
             return [], [scan_tokens.redeem(filing.scan_id, user_id=user.id)]
         except scan_tokens.ScanError as exc:
@@ -210,12 +217,58 @@ def _letter_field_errors(filing: LetterFiling, user: User) -> tuple[list[ItemErr
         errors.append(ItemError("missing", field="letter_date"))
     else:
         try:
-            letter_date = parse_shamsi(filing.letter_date)
+            letter_date = parse_letter_date(filing.letter_date)
         except ValueError as exc:
             errors.append(ItemError("invalid_date", str(exc), field="letter_date"))
 
     scan_errors, scans = _redeem_scans(filing, user)
     return errors + scan_errors, letter_date, scans
+
+
+def _is_gregorian(text: str | None) -> bool:
+    """UEP-35: Filing's date picker sends ISO ``2026-12-01``; Shamsi years are
+    far below 1900, so the year alone tells the two apart."""
+    cleaned = to_latin(str(text or "")).strip()
+    return len(cleaned) == 10 and cleaned[4] == "-" and cleaned[:4].isdigit() and int(cleaned[:4]) >= 1900
+
+
+def parse_letter_date(text: str | None) -> date | None:
+    """A letter date, Gregorian ISO (UEP-35 picker) or Shamsi (every other caller)."""
+    if _is_gregorian(text):
+        try:
+            return date.fromisoformat(to_latin(str(text)).strip())
+        except ValueError:
+            raise ValueError("Letter date is not a real day") from None
+    return parse_shamsi(text)
+
+
+def _earliest_letter_day(village: Village) -> tuple[date | None, str]:
+    """The first day a letter for this village can carry: its DT date, or for
+    a village with no DT date the day the import first stored it."""
+    wi = village.work_item
+    if wi is not None and wi.dt_date_gregorian is not None:
+        return wi.dt_date_gregorian, "DT date"
+    seen = village.first_seen_at
+    if seen is not None:
+        if seen.tzinfo is None:
+            seen = seen.replace(tzinfo=timezone.utc)
+        return seen.astimezone(TEHRAN).date(), "import date"
+    return None, "DT date"
+
+
+def letter_date_error(village: Village, letter_date: date | None, *, gregorian: bool = False) -> str | None:
+    """UEP-24 F4: a letter dated later than today, or before the village's DT
+    date (its import date when undated), is refused with what to enter."""
+    if letter_date is None:
+        return None
+    today = tehran_today()
+    earliest, label = _earliest_letter_day(village)
+    if letter_date > today or (earliest is not None and letter_date < earliest):
+        if earliest is None or earliest > today:
+            return "Letter date can't be later than today."
+        shown = f"{earliest.day} {earliest:%b %Y}" if gregorian else format_shamsi(earliest)
+        return f"Letter date must be between the {label} ({shown}) and today."
+    return None
 
 
 def _duplicate_errors(items: tuple[LetterItem, ...]) -> list[ItemError]:
@@ -230,7 +283,7 @@ def _duplicate_errors(items: tuple[LetterItem, ...]) -> list[ItemError]:
 
 def _load_villages(db: Session, user: User, village_ids: list[int]) -> dict[int, Village]:
     flow.lock_villages(db, village_ids)
-    stmt = flow.visible_villages(user, db).where(Village.id.in_(village_ids)).options(
+    stmt = fileable_villages(user, db).where(Village.id.in_(village_ids)).options(
         selectinload(Village.acceptances),
         selectinload(Village.work_item).selectinload(WorkItem.site),
     )
@@ -250,12 +303,12 @@ def _claims(item: LetterItem) -> list[dict]:
 
 def _file_one(
     db: Session, user: User, village: Village, item: LetterItem, *,
-    authority: str, letter_number: str, letter_date: date | None,
+    authority: str, letter_number: str, letter_date: date | None, partial: bool = False,
 ) -> AcceptanceSubmission:
     """One village's round, pending or decided by who is filing. Raises WorkflowError."""
     common = dict(
         village=village, authority=authority, letter_number=letter_number,
-        letter_date=letter_date, claims=_claims(item), user=user,
+        letter_date=letter_date, claims=_claims(item), user=user, partial=partial,
     )
     if S.decides_directly(user.role.name):
         return flow.record_decided(db, source=SOURCE_COORDINATOR, **common)
@@ -287,8 +340,12 @@ def _failure_message(errors: list[ItemError], total: int) -> str:
     return f"{len(failed)} of {total} villages could not be filed, so none were"
 
 
-def file_letter(db: Session, user: User, filing: LetterFiling) -> LetterOutcome:
-    """File one letter for many villages. Caller commits, or rolls back on error."""
+def file_letter(db: Session, user: User, filing: LetterFiling, *, case_context=None) -> LetterOutcome:
+    """File one letter for many villages. Caller commits, or rolls back on error.
+
+    ``case_context`` (``acceptance_cases.validation_link.CaseContext``) is what
+    Filing adds -- the choice, category and comment -- for the cases (UEP-22).
+    """
     authority = _authority(filing.authority)
     if not 1 <= len(filing.items) <= MAX_VILLAGES:
         raise LetterError(
@@ -312,10 +369,15 @@ def file_letter(db: Session, user: User, filing: LetterFiling) -> LetterOutcome:
             # cannot be probed.
             errors.append(ItemError("not_found", village_id=item.village_id))
             continue
+        date_error = letter_date_error(village, letter_date, gregorian=_is_gregorian(filing.letter_date))
+        if date_error:
+            errors.append(ItemError("letter_date_out_of_range", date_error,
+                                    field="letter_date", village_id=village.id))
+            continue
         try:
             submission = _file_one(
                 db, user, village, item, authority=authority,
-                letter_number=letter_number, letter_date=letter_date,
+                letter_number=letter_number, letter_date=letter_date, partial=filing.partial,
             )
         except flow.WorkflowError as exc:
             errors.append(ItemError(exc.code, str(exc), village_id=village.id, tech=exc.tech))
@@ -328,6 +390,8 @@ def file_letter(db: Session, user: User, filing: LetterFiling) -> LetterOutcome:
     db.flush()
     _attach_scans(db, scans, [s for _v, s in filed], user)
     decided = S.decides_directly(user.role.name)
+    db.flush()
+    _link_cases_filed(db, user, authority, filed, decided, letter_number, letter_date, case_context)
     _record_filing(db, user, authority, letter_number, filed, decided=decided)
     return LetterOutcome(
         authority=authority,
@@ -338,6 +402,14 @@ def file_letter(db: Session, user: User, filing: LetterFiling) -> LetterOutcome:
             for v, s in filed
         ],
     )
+
+
+def _link_cases_filed(db, user, authority, filed, decided, letter_number, letter_date, ctx) -> None:
+    """UEP-22: a decided letter moves the cases; a contractor's is noted on them."""
+    from app.services.acceptance_cases import validation_link
+
+    validation_link.on_filed(db, user, authority, filed, decided=decided,
+                             letter_number=letter_number, letter_date=letter_date, ctx=ctx)
 
 
 def _record_filing(db: Session, user: User, authority: str, letter_number: str, filed, *, decided: bool) -> None:
@@ -526,6 +598,8 @@ def review_letter(
     if errors:
         raise LetterError("Nothing was decided", errors)
 
+    _link_cases_reviewed(db, user, authority, decided, returning, own, shared,
+                         {i.submission_id: i.category_id for i in items})
     _record_review(
         db, user, authority, decision, decided, shared,
         own_reasons={k: v for k, v in own.items() if v} if returning else None,
@@ -537,6 +611,16 @@ def review_letter(
             VillageOutcome(s.village_id, s.id, s.round_no, _side_status(s.village, authority))
             for s in decided
         ],
+    )
+
+
+def _link_cases_reviewed(db, user, authority, decided, returning, own, shared, categories) -> None:
+    """UEP-22: a confirmed round moves its case; a returned one notes why."""
+    from app.services.acceptance_cases import validation_link
+
+    validation_link.on_reviewed(
+        db, user, authority, decided, returned=returning,
+        reasons={s.id: own.get(s.id) or shared for s in decided}, categories=categories,
     )
 
 

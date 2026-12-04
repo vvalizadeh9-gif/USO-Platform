@@ -15,8 +15,9 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy.orm import Session
 
 from app.core import audit_actions, jalali
+from app.core.access import Area, Feature as F, require_access
 from app.core.database import get_db
-from app.core.deps import PM, get_current_user, require_roles
+from app.core.deps import PM, get_current_user
 from app.models.reference import Province, User
 from app.schemas import (
     AcceptanceAnalysis,
@@ -25,6 +26,7 @@ from app.schemas import (
     AcceptancePlanPeriod,
     AcceptancePlanResponse,
     AcceptancePlanUpdate,
+    ContractorAcceptanceKpis,
     AcceptanceProgress,
     AcceptanceSiteList,
     AcceptanceSiteRow,
@@ -42,11 +44,18 @@ from app.services.acceptance_analytics import SITE_METRICS, AcceptanceAnalytics
 
 router = APIRouter(prefix="/acceptance", tags=["acceptance"])
 
+#: UEP-25: every export also needs the "Export to Excel" feature.
+EXPORTER = Depends(require_access(F.EXPORTS))
+
+#: Insights dashboard reads: who may use them is the central permission map's
+#: (``Area.INSIGHTS_DASHBOARDS``), so a role outside it is a 403 here.
+DASHBOARD_READER = Depends(require_access(Area.INSIGHTS_DASHBOARDS))
+
 #: The target is a PM's to set, mirroring ``api/monthly_plan.py``'s own local
 #: alias of the same guard -- re-declared here rather than imported from that
 #: sibling module, which is this codebase's existing convention for a
 #: one-line role alias.
-require_pm = require_roles(PM)
+require_pm = require_access(F.ACCEPTANCE_TARGET, "edit")
 
 
 def _resolve_province_filter(
@@ -82,7 +91,7 @@ def _resolve_province_filter(
     return province_ids
 
 
-@router.get("/overview", response_model=AcceptanceOverview)
+@router.get("/overview", response_model=AcceptanceOverview, dependencies=[DASHBOARD_READER])
 def acceptance_overview(
     coordinator_id: int | None = Query(default=None),
     regional_manager_id: int | None = Query(default=None),
@@ -105,7 +114,9 @@ def acceptance_overview(
         db, user, province_ids=province_ids, contractor_id=contractor_id
     ).build()
     return AcceptanceOverview(
-        kpis=AcceptanceKpis(**data["kpis"]),
+        kpis=(
+            ContractorAcceptanceKpis if "in_acceptance" in data["kpis"] else AcceptanceKpis
+        )(**data["kpis"]),
         analysis=AcceptanceAnalysis(**data["analysis"]),
         provinces=[ProvinceAcceptanceRow(**row) for row in data["provinces"]],
     )
@@ -149,7 +160,7 @@ def _site_rows(
         raise HTTPException(422, str(exc)) from exc
 
 
-@router.get("/sites", response_model=AcceptanceSiteList)
+@router.get("/sites", response_model=AcceptanceSiteList, dependencies=[DASHBOARD_READER])
 def acceptance_sites(
     metric: str = Query(
         description=f"Which figure to open. One of: {', '.join(SITE_METRICS)}"
@@ -191,7 +202,7 @@ def acceptance_sites(
     )
 
 
-@router.get("/sites/export")
+@router.get("/sites/export", dependencies=[DASHBOARD_READER, EXPORTER])
 def export_acceptance_sites(
     metric: str = Query(
         description=f"Which figure to open. One of: {', '.join(SITE_METRICS)}"
@@ -258,7 +269,7 @@ def _plan_period(target, names: dict[int, str]) -> AcceptancePlanPeriod:
     )
 
 
-@router.get("/plan", response_model=AcceptancePlanResponse)
+@router.get("/plan", response_model=AcceptancePlanResponse, dependencies=[DASHBOARD_READER])
 def acceptance_plan_view(
     months: int = Query(12, ge=1, le=acceptance_plan.MAX_HISTORY_MONTHS),
     db: Session = Depends(get_db),
@@ -349,7 +360,7 @@ def set_acceptance_plan(
     return _plan_period(target, names)
 
 
-@router.get("/trends", response_model=AcceptanceTrendsResponse, deprecated=True)
+@router.get("/trends", response_model=AcceptanceTrendsResponse, deprecated=True, dependencies=[DASHBOARD_READER])
 def acceptance_trends(
     coordinator_id: int | None = Query(default=None),
     regional_manager_id: int | None = Query(default=None),
@@ -374,7 +385,7 @@ def acceptance_trends(
     )
 
 
-@router.get("/progress", response_model=AcceptanceProgress)
+@router.get("/progress", response_model=AcceptanceProgress, dependencies=[DASHBOARD_READER])
 def acceptance_progress_view(
     months: int = Query(
         acceptance_progress.DEFAULT_MONTHS, ge=1, le=acceptance_progress.MAX_MONTHS
@@ -407,7 +418,7 @@ def acceptance_progress_view(
     )
 
 
-@router.get("/progress/export")
+@router.get("/progress/export", dependencies=[DASHBOARD_READER, EXPORTER])
 def export_acceptance_progress(
     months: int = Query(
         acceptance_progress.DEFAULT_MONTHS, ge=1, le=acceptance_progress.MAX_MONTHS
@@ -444,7 +455,7 @@ from fastapi import File, Form, UploadFile  # noqa: E402
 from sqlalchemy import and_, exists, func, or_, select  # noqa: E402
 from sqlalchemy.orm import selectinload  # noqa: E402
 
-from app.core.deps import CONTRACTOR, COORDINATOR, PM, require_roles  # noqa: E402
+from app.core.deps import CONTRACTOR, COORDINATOR  # noqa: E402
 from app.core.jalali import format_shamsi, parse_shamsi  # noqa: E402
 from app.models.acceptance_workflow import (  # noqa: E402
     AUTHORITIES,
@@ -476,6 +487,7 @@ from app.schemas import (  # noqa: E402
     TechnologyClaimOut,
 )
 from app.services import acceptance_workflow as flow  # noqa: E402
+from app.services.acceptance_cases.scope import fileable_villages, may_file_village  # noqa: E402
 from app.services import evidence_store  # noqa: E402
 from app.api import my_work  # noqa: E402
 from app.services import acceptance_rounds  # noqa: E402
@@ -511,6 +523,12 @@ def _load_village(db: Session, user: UserModel, village_id: int) -> Village:
         # discover which site codes belong to someone else by probing ids.
         raise HTTPException(404, "Village not found")
     return village
+
+
+def _require_filing_access(db: Session, user: UserModel, village_id: int) -> None:
+    """Filing follows the case basket (UEP-34); the same 404 as an unseen village."""
+    if not may_file_village(db, user, village_id):
+        raise HTTPException(404, "Village not found")
 
 
 def _submission_states(db: Session, village_ids: list[int]) -> dict:
@@ -1070,10 +1088,11 @@ def create_submission(
     village_id: int,
     payload: AcceptanceSubmissionCreate,
     db: Session = Depends(get_db),
-    user: User = Depends(require_roles(*_SUBMIT_ROLES)),
+    user: User = Depends(require_access(F.ACCEPTANCE_FILING, "edit")),
 ) -> AcceptanceSubmissionOut:
     """Record a claimed ICT or CRA verdict for one village."""
     village = _load_village(db, user, village_id)
+    _require_filing_access(db, user, village_id)
     source = (
         SOURCE_CONTRACTOR if user.role.name == CONTRACTOR else SOURCE_COORDINATOR
     )
@@ -1124,7 +1143,7 @@ def create_bulk_submissions(
     ),
     file: UploadFile | None = File(None),
     db: Session = Depends(get_db),
-    user: User = Depends(require_roles(*_SUBMIT_ROLES)),
+    user: User = Depends(require_access(F.ACCEPTANCE_FILING, "edit")),
 ) -> BulkSubmissionResult:
     """File one letter against many villages at once.
 
@@ -1155,7 +1174,10 @@ def create_bulk_submissions(
     villages = {
         v.id: v
         for v in db.execute(
-            _village_query(user, db).where(Village.id.in_(village_ids))
+            _village_query(user, db).where(
+                Village.id.in_(village_ids),
+                Village.id.in_(fileable_villages(user, db).with_only_columns(Village.id)),
+            )
         ).unique().scalars().all()
     }
 
@@ -1216,7 +1238,7 @@ def create_bulk_submissions(
     if file is not None:
         try:
             stored = evidence_store.store(
-                file.filename or "", evidence_store.read_capped(file.file)
+                db, file.filename or "", evidence_store.read_capped(file.file)
             )
         except evidence_store.EvidenceError as exc:
             raise HTTPException(400, str(exc)) from None
@@ -1276,7 +1298,7 @@ def create_bulk_submissions(
 def _editable(db: Session, user: UserModel, submission_id: int) -> AcceptanceSubmission:
     """Load a submission the caller is allowed to change, or refuse."""
     submission = db.get(AcceptanceSubmission, submission_id)
-    if submission is None or not flow.may_see_village(db, user, submission.village_id):
+    if submission is None or not may_file_village(db, user, submission.village_id):
         raise HTTPException(404, "Submission not found")
     # The submitter fixes their own mistakes; staff may correct anyone's.
     if submission.submitted_by != user.id and user.role.name not in _REVIEW_ROLES:
@@ -1289,7 +1311,7 @@ def update_submission(
     submission_id: int,
     payload: AcceptanceSubmissionUpdate,
     db: Session = Depends(get_db),
-    user: User = Depends(require_roles(*_SUBMIT_ROLES)),
+    user: User = Depends(require_access(F.ACCEPTANCE_FILING, "edit")),
 ) -> AcceptanceSubmissionOut:
     """Correct a submission that has not been reviewed yet."""
     submission = _editable(db, user, submission_id)
@@ -1325,7 +1347,7 @@ def update_submission(
 def withdraw_submission(
     submission_id: int,
     db: Session = Depends(get_db),
-    user: User = Depends(require_roles(*_SUBMIT_ROLES)),
+    user: User = Depends(require_access(F.ACCEPTANCE_FILING, "edit")),
 ) -> AcceptanceSubmissionOut:
     """Take back a submission before anyone has reviewed it."""
     submission = _editable(db, user, submission_id)
@@ -1350,7 +1372,7 @@ def review_submission(
     submission_id: int,
     payload: AcceptanceReviewRequest,
     db: Session = Depends(get_db),
-    user: User = Depends(require_roles(*_REVIEW_ROLES)),
+    user: User = Depends(require_access(F.ACCEPTANCE_APPROVE, "edit")),
 ) -> AcceptanceSubmissionOut:
     """Validate a submission into the record, or return it to the submitter.
 
@@ -1413,7 +1435,7 @@ def upload_evidence(
     submission_id: int,
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
-    user: User = Depends(require_roles(*_SUBMIT_ROLES)),
+    user: User = Depends(require_access(F.ACCEPTANCE_FILING, "edit")),
 ) -> EvidenceOut:
     """Attach a scanned letter or supporting document to a pending submission."""
     submission = _editable(db, user, submission_id)
@@ -1427,7 +1449,7 @@ def upload_evidence(
 
     try:
         content = evidence_store.read_capped(file.file)
-        stored = evidence_store.store(file.filename or "", content)
+        stored = evidence_store.store(db, file.filename or "", content)
     except evidence_store.EvidenceError as exc:
         raise HTTPException(400, str(exc)) from None
 
@@ -1461,12 +1483,13 @@ def download_evidence(
     if submission is None or not flow.may_see_village(db, user, submission.village_id):
         raise HTTPException(404, "Evidence not found")
 
-    path = evidence_store.absolute_path(record.stored_path)
-    if not path.exists():
-        raise HTTPException(404, "The stored file is missing")
+    try:
+        content = evidence_store.read(db, record.stored_path)
+    except evidence_store.FileMissing:
+        raise HTTPException(404, "The stored file is missing") from None
 
     return Response(
-        content=path.read_bytes(),
+        content=content,
         # Derived from the extension the magic bytes were checked against, not
         # from the Content-Type the uploader sent. The stored value is a claim
         # by whoever uploaded the file, and echoing a claim back as the type
@@ -1489,7 +1512,7 @@ def download_evidence(
 def delete_evidence(
     evidence_id: int,
     db: Session = Depends(get_db),
-    user: User = Depends(require_roles(*_SUBMIT_ROLES)),
+    user: User = Depends(require_access(F.ACCEPTANCE_FILING, "edit")),
 ) -> Response:
     """Remove an attachment from a submission that is still awaiting review.
 

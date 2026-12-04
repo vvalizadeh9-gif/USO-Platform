@@ -445,3 +445,11 @@ a.rp-rank-row:hover { background: var(--uep-row-hover); }
 .rp-header-note { font-size: var(--uep-fs-small); color: var(--uep-text-3); white-space: nowrap; }
 /* Persian names start at the same edge as English ones (UEP-13 §3.14d). */
 .rp-owner-name, .rp-rank-name { text-align: start; unicode-bidi: plaintext; }
+
+/* UEP-38: every row shows done, pending and rate. */
+.rp-rank-list .rp-rank-row { grid-template-columns: minmax(130px, 200px) minmax(60px, 1fr) 76px 92px 44px 64px; column-gap: var(--uep-space-12); }
+.rp-rank-count { font-size: var(--uep-fs-small); text-align: end; white-space: nowrap; }
+.rp-rank-count small { color: var(--uep-text-3); }
+.rp-rank-who { display: flex; align-items: center; gap: var(--uep-space-8); min-width: 0; }
+.rp-rank-tag { flex: none; padding: 0 6px; border-radius: var(--uep-radius-sm); background: var(--uep-divider); color: var(--uep-text-2); font-size: var(--uep-fs-caption); }
+.rp-rank-totals { display: flex; gap: var(--uep-space-16); margin: 0; padding: var(--uep-space-8) 24px 0; font-size: var(--uep-fs-small); color: var(--uep-text-2); }

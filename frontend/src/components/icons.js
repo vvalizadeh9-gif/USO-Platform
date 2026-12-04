@@ -2,6 +2,12 @@
 // icon is fetched at run time. No other pack is mixed in on UEP-foundation
 // pages. Each icon has Carbon's 16px glyph and its 20px glyph; the Icon
 // component picks the one drawn for the size asked for.
+import dataTable16 from '@carbon/icons/es/data-table/16.js'
+import dataTable20 from '@carbon/icons/es/data-table/20.js'
+import maximize16 from '@carbon/icons/es/maximize/16.js'
+import maximize20 from '@carbon/icons/es/maximize/20.js'
+import minimize16 from '@carbon/icons/es/minimize/16.js'
+import minimize20 from '@carbon/icons/es/minimize/20.js'
 import car16 from '@carbon/icons/es/car/16.js'
 import car20 from '@carbon/icons/es/car/20.js'
 import portfolio16 from '@carbon/icons/es/portfolio/16.js'
@@ -18,6 +24,10 @@ import meter16 from '@carbon/icons/es/meter/16.js'
 import meter20 from '@carbon/icons/es/meter/20.js'
 import pending16 from '@carbon/icons/es/pending/16.js'
 import pending20 from '@carbon/icons/es/pending/20.js'
+import caretUp16 from '@carbon/icons/es/caret--up/16.js'
+import caretUp20 from '@carbon/icons/es/caret--up/20.js'
+import caretDown16 from '@carbon/icons/es/caret--down/16.js'
+import caretDown20 from '@carbon/icons/es/caret--down/20.js'
 import close16 from '@carbon/icons/es/close/16.js'
 import close20 from '@carbon/icons/es/close/20.js'
 import download16 from '@carbon/icons/es/download/16.js'
@@ -118,6 +128,10 @@ import enterprise16 from '@carbon/icons/es/enterprise/16.js'
 import enterprise20 from '@carbon/icons/es/enterprise/20.js'
 import return16 from '@carbon/icons/es/return/16.js'
 import return20 from '@carbon/icons/es/return/20.js'
+import phone16 from '@carbon/icons/es/phone/16.js'
+import phone20 from '@carbon/icons/es/phone/20.js'
+import save16 from '@carbon/icons/es/save/16.js'
+import save20 from '@carbon/icons/es/save/20.js'
 import warning16 from '@carbon/icons/es/warning/16.js'
 import warning20 from '@carbon/icons/es/warning/20.js'
 import activity16 from '@carbon/icons/es/activity/16.js'
@@ -196,6 +210,10 @@ import documentPdf16 from '@carbon/icons/es/document--pdf/16.js'
 import documentPdf20 from '@carbon/icons/es/document--pdf/20.js'
 import image16 from '@carbon/icons/es/image/16.js'
 import image20 from '@carbon/icons/es/image/20.js'
+import upgrade16 from '@carbon/icons/es/upgrade/16.js'
+import upgrade20 from '@carbon/icons/es/upgrade/20.js'
+import inventoryManagement16 from '@carbon/icons/es/inventory-management/16.js'
+import inventoryManagement20 from '@carbon/icons/es/inventory-management/20.js'
 import email16 from '@carbon/icons/es/email/16.js'
 import email20 from '@carbon/icons/es/email/20.js'
 
@@ -219,6 +237,9 @@ export const ICONS = Object.freeze({
   notification: { 16: notification16, 20: notification20 },
   'chevron--down': { 16: chevronDown16, 20: chevronDown20 },
   'chevron--right': { 16: chevronRight16, 20: chevronRight20 },
+  // UEP-27: Home's change against 7 days ago.
+  'caret--up': { 16: caretUp16, 20: caretUp20 },
+  'caret--down': { 16: caretDown16, 20: caretDown20 },
   'arrow--left': { 16: arrowLeft16, 20: arrowLeft20 },
   user: { 16: user16, 20: user20 },
   password: { 16: password16, 20: password20 },
@@ -308,6 +329,16 @@ export const ICONS = Object.freeze({
   'document--pdf': { 16: documentPdf16, 20: documentPdf20 },
   'image': { 16: image16, 20: image20 },
   'email': { 16: email16, 20: email20 },
+  'upgrade': { 16: upgrade16, 20: upgrade20 },
+  // UEP-22 Insights › Acceptance baskets.
+  'inventory-management': { 16: inventoryManagement16, 20: inventoryManagement20 },
+  // UEP-26 sign-in help panel and Admin › Sign-in page.
+  'phone': { 16: phone16, 20: phone20 },
+  'save': { 16: save16, 20: save20 },
+  // UEP-32 letter viewer: the Excel tab and full screen.
+  'data-table': { 16: dataTable16, 20: dataTable20 },
+  'maximize': { 16: maximize16, 20: maximize20 },
+  'minimize': { 16: minimize16, 20: minimize20 },
 })
 
 /** @typedef {keyof typeof ICONS} IconName */

@@ -16,6 +16,15 @@ export const PIP_STREAMS = {
 /** Every stream, in page order. */
 export const STREAM_LIST = Object.values(PIP_STREAMS)
 
+/** The contractor's four plans as their own page words them (UEP-39).
+ * `base` is what delivery is measured over; `done` ends "4 of 5 …". */
+export const PLAN_CARDS = [
+  { key: 'DT', short: 'DT', name: 'Drive tests', unit: 'sites', color: 'var(--uep-app-drive-test)', base: 'Assignment', delivered: 'Delivered', done: 'assigned sites done' },
+  { key: 'ACCEPTANCE', short: 'Acceptance', name: 'Fully accepted', unit: 'villages', color: 'var(--uep-app-acceptance)', base: 'In acceptance', delivered: 'Fully accepted', done: 'villages fully accepted this month' },
+  { key: 'ICT', short: 'ICT', name: 'ICT', unit: 'villages', color: 'var(--uep-ict)', base: 'In acceptance', delivered: 'ICT approved', done: 'villages ICT approved this month' },
+  { key: 'CRA', short: 'CRA', name: 'CRA', unit: 'villages', color: 'var(--uep-cra)', base: 'In acceptance', delivered: 'CRA approved', done: 'villages CRA approved this month' },
+]
+
 /** The server's stream codes, in page order: DT, ACCEPTANCE, ICT, CRA. */
 export const STREAMS = STREAM_LIST.map((s) => s.stream)
 

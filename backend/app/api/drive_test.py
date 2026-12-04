@@ -32,17 +32,21 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.work_items import MAX_EXPORT_ROWS
+from app.core.access import Area, Feature as F, require_access
 from app.core import jalali
 from app.core.database import get_db
 from app.core import audit_actions
-from app.core.deps import PM, get_current_user, require_review_authority, require_roles
+from app.core.deps import CONTRACTOR, get_current_user
 from app.models.reference import Contractor, Province, User
 from app.models.workitem import Assignment
 from app.schemas import (
     ReassignRequest,
     ChartPoint,
     ContractorAchievementRow,
+    ContractorDriveTestFlow,
+    ContractorDriveTestOverview,
     ContractorLoadRow,
+    ContractorMonthFlows,
     ContractorScorecardRow,
     DriveTestFlow,
     DriveTestKpis,
@@ -77,25 +81,38 @@ from app.services.action_queues.context import QueueContext
 from app.services.drive_test_analytics import (
     AGE_BAND_KEYS,
     AGE_BAND_LABEL_BY_KEY,
+    DURATION_BANDS,
     NO_ASSIGNMENT_DATE,
     NO_PROBLEM_DATE,
     ONGOING_STAGE_ORDER,
     STAGE_OTHER,
     DriveTestAnalytics,
+    own_contractor_id,
 )
 from app.services.snapshots import get_month_over_month
 from app.services import dt_workflow
 from app.services.audit import record_audit
-from app.services.visibility import visible_province_ids, visible_work_item_ids
+from app.services.visibility import (
+    selectable_province_ids,
+    visible_province_ids,
+    visible_work_item_ids,
+)
 
 router = APIRouter(prefix="/drive-test", tags=["drive-test"])
+
+#: UEP-25: every export also needs the "Export to Excel" feature.
+EXPORTER = Depends(require_access(F.EXPORTS))
+
+#: Insights dashboard reads: who may use them is the central permission map's
+#: (``Area.INSIGHTS_DASHBOARDS``), so a role outside it is a 403 here.
+DASHBOARD_READER = Depends(require_access(Area.INSIGHTS_DASHBOARDS))
 
 _XLSX_MEDIA_TYPE = (
     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 )
 
 
-def _resolve_province(user: User, province_id: int | None) -> int | None:
+def _resolve_province(db: Session, user: User, province_id: int | None) -> int | None:
     """Validate a requested province against the caller's own scope.
 
     Returns the id to filter on, or ``None`` for the caller's full scope. A
@@ -109,7 +126,7 @@ def _resolve_province(user: User, province_id: int | None) -> int | None:
     """
     if province_id is None:
         return None
-    allowed = visible_province_ids(user)
+    allowed = selectable_province_ids(user, db)
     if allowed is not None and province_id not in allowed:
         raise HTTPException(404, "Province not found in your scope")
     return province_id
@@ -118,14 +135,9 @@ def _resolve_province(user: User, province_id: int | None) -> int | None:
 def _province_options(db: Session, user: User) -> list[ProvinceOption]:
     """The provinces this caller may narrow to, alphabetically.
 
-    A contractor is scoped by what is assigned to them rather than by
-    geography, so ``visible_province_ids`` returns every province for them the
-    same as it does for an unrestricted staff account. Offering the full list
-    is still correct: the filter only ever removes rows from what the caller
-    could already see, so a province holding none of their sites narrows the
-    dashboard to zero rather than revealing anything.
+    A contractor is offered the provinces their sites are in (UEP-37).
     """
-    allowed = visible_province_ids(user)
+    allowed = selectable_province_ids(user, db)
     stmt = select(Province).order_by(Province.name)
     if allowed is not None:
         if not allowed:
@@ -136,7 +148,11 @@ def _province_options(db: Session, user: User) -> list[ProvinceOption]:
     ]
 
 
-@router.get("/overview", response_model=DriveTestOverview)
+@router.get(
+    "/overview",
+    response_model=ContractorDriveTestOverview | DriveTestOverview,
+    dependencies=[DASHBOARD_READER],
+)
 def drive_test_overview(
     province_id: int | None = Query(
         None, description="Narrow every figure to one province inside your scope"
@@ -145,7 +161,7 @@ def drive_test_overview(
     user: User = Depends(get_current_user),
 ) -> DriveTestOverview:
     """Return the full Drive Test Project dashboard payload for this user."""
-    province_id = _resolve_province(user, province_id)
+    province_id = _resolve_province(db, user, province_id)
     analytics = DriveTestAnalytics(db, user, province_id=province_id)
     kpis = analytics.compute_kpis()
     # Off the same cached work items the KPIs were counted from, so the
@@ -204,7 +220,7 @@ def drive_test_overview(
     )
 
     year, month = jalali.current_shamsi_period()
-    return DriveTestOverview(
+    payload = DriveTestOverview(
         kpis=dt_kpis,
         ongoing_by_contractor=_points(analytics.chart_ongoing_by_contractor()),
         problematic_by_category=_points(analytics.chart_problematic_by_category()),
@@ -228,9 +244,14 @@ def drive_test_overview(
         provinces=_province_options(db, user),
         province_id=province_id,
     )
+    if own_contractor_id(user) is None:
+        return payload
+    figures = analytics.assigned_figures()
+    figures["by_duration"] = _points(figures["by_duration"])
+    return ContractorDriveTestOverview(**dict(payload), **figures)
 
 
-@router.get("/trend", response_model=DriveTestTrend)
+@router.get("/trend", response_model=DriveTestTrend, dependencies=[DASHBOARD_READER])
 def drive_test_trend(
     months: int = Query(
         dt_trends.DEFAULT_MONTHS, ge=2, le=36, description="How many Shamsi months"
@@ -254,8 +275,17 @@ def drive_test_trend(
     ``months`` is capped at 36 rather than unbounded: past three years the
     axis stops being readable long before the query stops being cheap, so the
     limit is about the chart, not the database.
+
+    A **contractor** never reads the snapshots, which have no contractor
+    dimension: their ledger is counted live from their own sites, and they get
+    no month series, which no screen reads (UEP-37).
     """
-    province_id = _resolve_province(user, province_id)
+    province_id = _resolve_province(db, user, province_id)
+    if user.role.name == CONTRACTOR:
+        ledger = DriveTestAnalytics(db, user, province_id=province_id).assignment_ledger()
+        return DriveTestTrend(
+            months=[], latest_flows=ContractorMonthFlows(**ledger), province_id=province_id
+        )
     if province_id is not None:
         scope: list[int] | None = [province_id]
     else:
@@ -270,7 +300,11 @@ def drive_test_trend(
     )
 
 
-@router.get("/flow", response_model=DriveTestFlow)
+@router.get(
+    "/flow",
+    response_model=ContractorDriveTestFlow | DriveTestFlow,
+    dependencies=[DASHBOARD_READER],
+)
 def drive_test_flow(
     province_id: int | None = Query(
         None, description="Narrow every figure to one province inside your scope"
@@ -285,10 +319,12 @@ def drive_test_flow(
     items through :class:`DriveTestAnalytics` the way ``/overview`` does,
     rather than the monthly snapshot table. Read-only: nothing is written.
     """
-    province_id = _resolve_province(user, province_id)
+    province_id = _resolve_province(db, user, province_id)
     analytics = DriveTestAnalytics(db, user, province_id=province_id)
-    flow = analytics.monthly_flow()
-    return DriveTestFlow(
+    assigned = own_contractor_id(user) is not None
+    flow = analytics.monthly_flow(assigned=assigned)
+    model = ContractorDriveTestFlow if assigned else DriveTestFlow
+    return model(
         opening=FlowBalance(**flow["opening"]),
         months=[FlowMonth(**point) for point in flow["months"]],
         not_placed=FlowBalance(**flow["not_placed"]),
@@ -307,7 +343,7 @@ def _trend_payload(series: list[dict]) -> list[dict]:
     return [{k: v for k, v in point.items() if k != "flows"} for point in series]
 
 
-@router.get("/plan-delivery", response_model=PlanAndDelivery)
+@router.get("/plan-delivery", response_model=PlanAndDelivery, dependencies=[DASHBOARD_READER])
 def plan_delivery(
     year: int | None = Query(None, description="Shamsi year; defaults to the current one"),
     month: int | None = Query(None, ge=1, le=12, description="Shamsi month 1-12"),
@@ -318,7 +354,7 @@ def plan_delivery(
 
     Open to every signed-in role, because the answer is already scoped to the
     caller: staff see the contractors their work-item scope reaches, and a
-    contractor sees one row — their own — plus an unnamed programme average.
+    contractor sees one row — their own — and nothing about anyone else.
     That narrowing happens in the service's queries, not in this layer.
 
     The period defaults to the current Shamsi month, which is what the
@@ -411,7 +447,7 @@ def _filters(db: Session, user: User, params: dict) -> dt_site_list.Filters:
         raise HTTPException(422, str(exc)) from None
 
 
-@router.get("/sites", response_model=DriveTestSiteList)
+@router.get("/sites", response_model=DriveTestSiteList, dependencies=[DASHBOARD_READER])
 def drive_test_sites(
     params: dict = Depends(_site_params),
     limit: int = Query(100, ge=1, le=500, description="Rows per page, at most 500"),
@@ -471,6 +507,10 @@ def _age_band_options(bucket: str) -> list[FilterOption]:
     bands cannot speak for — and putting it inside the ordered scale would
     read as an age.
     """
+    if bucket == "assigned_done":
+        return [
+            FilterOption(key=key, label=label) for _, key, label in DURATION_BANDS
+        ] + [FilterOption(key=NO_ASSIGNMENT_DATE, label="No assignment date")]
     no_clock = _NO_CLOCK_OPTION.get(bucket)
     if no_clock is None:
         return []
@@ -494,7 +534,7 @@ def _ongoing_stage_options() -> list[FilterOption]:
     ]
 
 
-@router.get("/sites/export")
+@router.get("/sites/export", dependencies=[DASHBOARD_READER, EXPORTER])
 def export_drive_test_sites(
     params: dict = Depends(_site_params),
     db: Session = Depends(get_db),
@@ -527,7 +567,7 @@ def export_drive_test_sites(
     )
 
 
-@router.get("/export")
+@router.get("/export", dependencies=[DASHBOARD_READER, EXPORTER])
 def export_delivery_workbook(
     province_id: int | None = Query(
         None, description="Narrow the whole file to one province inside your scope"
@@ -554,7 +594,7 @@ def export_delivery_workbook(
     names the file and turns an over-cap workbook into a 400. Everything about
     what is in the file lives in ``services/dt_workbook.py``.
     """
-    allowed = visible_province_ids(user)
+    allowed = selectable_province_ids(user, db)
     in_scope = (
         province_id is None or allowed is None or province_id in allowed
     )
@@ -606,8 +646,11 @@ def _previous_totals(db: Session, user: User, province_id: int | None = None) ->
 
     Returning ``{}`` where there is no snapshot is deliberate: the caller reads
     ``key in prev`` and renders no delta at all, which is honest about not
-    knowing rather than showing a change of zero.
+    knowing rather than showing a change of zero. A contractor always gets
+    ``{}``: the snapshots count every company's sites (UEP-37).
     """
+    if user.role.name == CONTRACTOR:
+        return {}
     if province_id is not None:
         return get_month_over_month(db, province_id)
 
@@ -662,7 +705,7 @@ def _points(rows: list[dict]) -> list[ChartPoint]:
 @router.get("/pipeline/summary", response_model=PipelineSummary)
 def pipeline_summary(
     db: Session = Depends(get_db),
-    user: User = Depends(require_review_authority),
+    user: User = Depends(require_access(F.DT_ASSIGNMENT, "edit")),
 ):
     """The Health check → Drive test strip: each step's count, late count,
     oldest wait and SLA. Counted by the queue service Home and the rail read,
@@ -673,7 +716,7 @@ def pipeline_summary(
 @router.get("/contractors/load", response_model=list[ContractorLoadRow])
 def dt_contractor_load(
     db: Session = Depends(get_db),
-    user: User = Depends(require_review_authority),
+    user: User = Depends(require_access(F.DT_ASSIGNMENT, "edit")),
 ):
     """Each contractor's drive-test workload, for the assign panel."""
     return contractor_load.contractor_load(QueueContext(db, user), "dt")
@@ -690,7 +733,7 @@ def dt_tests(
     sort: str = Query("aging"),
     dir: str = Query("desc"),
     db: Session = Depends(get_db),
-    user: User = Depends(require_review_authority),
+    user: User = Depends(require_access(F.DT_REVIEW, "edit")),
 ):
     """Sites to review, with contractors, or reviewed, one row per site."""
     if tab not in dt_workflow.TEST_TABS:
@@ -708,7 +751,7 @@ def reassign_dt_assignment(
     assignment_id: int,
     payload: ReassignRequest,
     db: Session = Depends(get_db),
-    user: User = Depends(require_roles(PM)),
+    user: User = Depends(require_access(F.REASSIGN_WORK, "edit")),
 ):
     """Hand an open drive test to another contractor (PM only, reason required)."""
     reason = payload.reason.strip()

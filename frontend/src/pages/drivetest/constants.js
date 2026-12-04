@@ -108,6 +108,10 @@ export const BUCKET_LABEL = {
   not_started: 'sites with no drive test started',
   remaining: 'remaining sites',
   delivered: 'drive tests delivered',
+  // A contractor's own lists (UEP-38); not offered to staff.
+  assigned_all: 'assigned sites',
+  assigned_done: 'assigned sites with their drive test done',
+  assigned_pending: 'assigned sites pending drive test',
 }
 
 /** The value the endpoint uses for sites no contractor can be tied to. */

@@ -84,10 +84,10 @@ App identity (tiles: white icon on the colour; tint for card headers):
   digits) and village names (`--uep-font-persian`). Already self-hosted in
   `styles/fonts.css`.
 - Scale (`--uep-fs-*`): 12 caption · 13 small · **14 body** · 15 · 16 card
-  title · 18 section · 24 page title · 26 greeting · 28 sign-in title · 32 KPI
-  · 64 brand statement.
+  title · 18 section · 24 page title · 26 greeting · 28 (`--uep-fs-signin-title`, kept for page heads and figures) · 32 KPI. The sign-in
+  title is fluid (`--uep-fs-signin-display`, 32–54px).
 - Line height `--uep-lh-ui` 1.45. Headings of 22px and up track tighter:
-  `--uep-tracking-heading` −0.02em, `--uep-tracking-brand` −0.03em.
+  `--uep-tracking-heading` −0.02em, the sign-in title −0.025em.
 
 ## 4. Shape, spacing, elevation, focus
 
@@ -208,25 +208,43 @@ same blue), not a new colour.
 flag:** add `?motion=reduce` (or `?motion=full`) to any URL to force a mode;
 it is remembered in that browser until `?motion=system`.
 
-## 7. Sign-in
+## 7. Sign-in (UEP-26)
 
-Two equal halves (`flex: 1 1 520px`). The form is on white, with the logo at the
-top, a 380px column centred vertically, and the legal footer with `UEP
-{version}`. The brand half is deep cobalt and holds only *USO / Enterprise /
-Platform* (64px) and a 72×3 white rule. Four 1600px wave rings, centred on its
-bottom-right corner, cycle every 16s, 4s apart. Below 960px the brand half is
-hidden. Component tokens are `--uep-signin-*`.
+One centred card on a white page, resting on the edge of a deep cobalt band
+(`clamp(300px, 53vh, 490px)` high). The band carries the UEP mark and "UEP"
+top-left and the decorative title *USO Enterprise Platform*
+(`clamp(32px, 3.7vw, 54px)`) with a 56×3 white rule; the card's `<h1>` is the
+page heading. Two sets of wave rings, clipped to the band: four 1520px
+`--uep-brand-wave` rings from its bottom-right corner (16s, 4s apart) and three
+1800px `--uep-signin-wave-b` rings from its top-left (24s, 8s apart). The
+footer reads "© {year} USO" · "Authorised use only. Sign-ins are recorded." ·
+"UEP {version}". Component tokens are `--uep-signin-*`; the stylesheet is
+`styles/signin.css`, shared by Change password.
 
-The page keeps four things the approved design leaves out, by decision on
-2026-10-11: the security check after two failures, "Remember my username",
-the Caps Lock warning, and a skip link (visible only on keyboard focus).
-"Forgot password?", "Contact your UEP administrator", Privacy, Terms and
-Help go to placeholder pages for now.
+Steps (`pages/Login.jsx`, views in `pages/auth/`): **username** (Continue, no
+server call) → **password** (account chip with "Not you?", Caps Lock hint,
+show/hide). A remembered username opens on the password step. A 429 shows the
+neutral lockout box — a 30px ring that empties once a second and an m:ss
+countdown from `Retry-After` — and disables the field and button. "Forgot
+password?" and "Need access?" open the **help panel** inside the card, with the
+contact set in Admin › Sign-in page, rendered as text. `/login?help=1` opens
+it; `/forgot-password` and `/request-access` redirect there. Notices (planned
+update, session expired) use the neutral `--uep-page` box.
 
-> **Contrast note.** `--uep-border-strong` (#C9CFD9) is about 1.5:1 on white,
-> below the 3:1 that WCAG 1.4.11 asks of an input's boundary. The inputs are
-> still identifiable by their labels and icons, but if an audit flags it, the
-> fix is a darker input border token.
+Fits 1366×768 and up with no page scroll (`max-height: 780px` tightens the
+title and card); below 600px the card goes full width and the page may scroll.
+
+Motion, all transform/opacity and all off under reduced motion (waves hidden):
+band fade 600ms; the mark's three arcs draw in (1s, 140ms apart); the title's
+words rise from a mask (900ms, 120ms apart); the rule draws from its centre;
+the card rises 14px at 500ms and its fields arrive 60ms apart; a step slides in
+16px (260ms); an error shakes the field (340ms); a successful sign-in drops a
+cobalt curtain with "Opening Home" and navigates within 900ms.
+
+**The UEP mark** is a corner with three signal arcs: `assets/uep-mark.svg` (light
+backgrounds: the header at 26px, the favicon) and `assets/uep-mark-on-dark.svg`;
+`components/UepMark.jsx` draws it inline where the arcs animate. Inputs use
+`--uep-signin-input-edge` (#868F9F, 3:1 on white).
 
 ## 8. App shell and Home (UEP-02)
 
@@ -334,134 +352,197 @@ The 360px right panel of DT review: the Site ID (18px/600) with type, province a
 - **Error:** "Couldn't load {step}." with Retry inside the card; the rest of the page still renders.
 - **Saving:** the pressed control is disabled with `aria-busy`.
 
-## Explorer: the list (UEP-11a)
+## Drive test pages refined (UEP-31)
 
-The list of all sites (`pages/explorer/ExplorerList.jsx`, `styles/explorer.css`,
-`.exl-*`). Max width 1200px plus 24px gutters; one card fills the height:
+Supersedes the strip, AssignPanel and WaitingCell notes above for the six Drive test work pages.
 
-- **Title row:** "Explorer" and a neutral count pill (`.uw-count-pill`, 12px,
-  grey tint with a 1px inset border; `PageHeading` with `pill`), History and
-  Export on the right.
-- **Tool bar (56px):** a 380px search field whose focus is a cobalt border
-  plus `--uep-focus-ring`, with a clear button; active filter chips in
-  cobalt tint ("Province **کرمان** ×"); **Filter** on the right opening a 230px
-  popover: an uppercase 12px "FILTER BY" title, the fields, then one field's
-  values behind a back row. No Sort button: the headers sort.
-- **Header row (40px, sticky):** 12px, 600, uppercase, letter-spacing .06em,
-  muted, as the Roles Performance group titles. Each label is a button; the
-  sorted one is in ink with an arrow and carries `aria-sort`.
-- **Rows (48px):** one CSS grid template for header and rows, so no column
-  takes all the spare width. The site code is the row's link, its `::after`
-  stretched over the row; the checkbox and the villages pill sit above it
-  (`z-index: 1`). Hover: `--uep-row-hover-accent` with a 3px cobalt inset edge,
-  the code turns cobalt and a cobalt chevron slides in 4px. A focused row
-  (`:focus-visible` on its link) gets a 2px cobalt inset ring. Selected:
-  `--uep-row-selected` and a filled checkbox, which otherwise shows only on
-  hover or focus.
-- **Field icons** are the record page's General information hues
-  (`FIELD_ICONS`, `--uep-field-*`) as 16px line icons at 80% opacity, no tile:
-  pin for province, signal for technology, building for villages, briefcase
-  for DT contractor; grey when the value is missing. No other colour on the
-  list: cobalt is only for actions, links, selection and focus.
-- **Inline villages:** a strip under the row (page grey, 52px indent), a
-  chip per village (name 600, ID 12px muted); the one a search matched is
-  marked with `--uep-search-mark` and a cobalt border.
-- **Footer (44px):** "Showing **50** of 4,201 sites" ("matching sites" when
-  narrowed) and the keyboard hints.
-- **Bulk bar:** deep cobalt (`--uep-brand-deep`), white text, bottom centre
-  of the card: "{n} selected", Export, Copy IDs, ×.
-- **States:** 12 shimmering skeleton rows under the real header; "No sites
-  match" with **Clear search and filters**; "Couldn't load sites." with Retry.
+### Flow strip
 
-## Explorer: the record page (UEP-11)
+One white card (1px `--uep-border`, radius 12) in three groups split by 1px dividers: **Health check** (1 · Assign → 2 · Checks), **Drive test** (3 · Assign → 4 · Tests) and **Exceptions** (Remediation, DT done). Group caption 12/500 `--uep-text-3`; a grey Carbon `chevron--right` between steps. Each step is a tab: label 13/500 `--uep-text-2`, the number 24/600 tabular, `N to decide` (13/500 cobalt) and `N late` (13/500 `--uep-danger`, only when > 0). Always "late", never "overdue". DT done shows a green `checkmark--filled` and is not a tab. No band notes, owner lines, hatching or fills. The page heading has no meta line and the rail shows no count for the four steps (`railCount: false`); Remediation and Submissions keep theirs.
 
-A site's record (`pages/explorer/`, `styles/explorer.css`) on Home's frame
-(`.uep-home`), Home's card and header (`.hw-card`, `.hw-head`), Home's colour
-tiles (`.uep-app-tile`) and the work pages' buttons (`.uw-btn`). It fills the
-height under the shell: no page scroll at 1440×900 up to six villages; at
-1366×768 only the village lists scroll. Every date on Explorer is Gregorian,
-"6 Oct 2026" (`lib/dates.formatGregorian`, `Intl` en-GB), an exception to the
-Shamsi rule that holds on Explorer only.
+### Selected states (no blue fill)
 
-**Colour roles.** Cobalt `--uep-accent` is the journey and primary actions;
-deep cobalt `--uep-brand-deep` is the ICT and CRA labels. Green, yellow and red
-are approved, pending and rejected, and nothing else. Everything else is grey.
-Every status has an icon and a word.
+| Element | Selected look |
+|---|---|
+| Flow step | no fill; label `--uep-text` 600; a 3px line in the stage colour on the card's bottom edge (cobalt, `--uep-app-drive-test`, `--uep-app-monthly-plan`) |
+| Contractor button, team tile, assignment card | white, 1px `--uep-text` border + 1px inset ring; the contractor button adds an 18px dark circle with a white `checkmark` |
+| Batch row (Checks list) | `--uep-hover` + 3px inset left edge in `--uep-text` |
+| Ticked table row | `--uep-work-row-selected` (#F3F6FD) with the 3px cobalt edge |
 
-### Header
+Solid cobalt is only the one primary action on a screen. Green is only Ready / DT done / completed, red only late and not ready, yellow only pending and due soon.
 
-Breadcrumb "Explorer / {site ID}", then the site ID (24/600) and **one** badge
-for the current step ("Acceptance in progress" on `--uep-accent-tint`,
-"Acceptance done" on `--uep-status-success-soft`). Nothing under the title. On
-the right: Take action (secondary, only when the user has an action), Open in
-My Work (secondary) and File letter (primary, filing roles only).
+### VillageCount
 
-### General information list with colour icon tiles
+`components/work/parts.jsx`. The number of villages (14/500 cobalt, tabular) and a 14px `chevron--down`; `N new` (12/500, `--uep-accent-hover`) when CPM added villages. A click (Enter, Space) opens a fixed-position popover (white, 1px border, radius 8, popover shadow): `N villages` (12/500 `--uep-text-3`), then one row per village, name in Vazirmatn 13 and code 12 tabular, `· New in CPM` when new. Esc, an outside click or a second click closes it and focus stays on the button. `aria-expanded`, `aria-label="3 villages, show names"`. The click never toggles the row.
 
-A fixed 360px card. Rows are 62px: a 36px rounded tile in the field's colour
-with a 20px white Carbon icon, the label (14px `--uep-text`) and the value
-right-aligned (14/600), with hairline `--uep-divider` rules. One token per tile:
-`--uep-field-on-air`, `-dt-date`, `-site-contractor`, `-dt-contractor`,
-`-technology`, `-province`, `-villages`; each holds at least 4.5:1 against the
-white icon. A missing value is "—" in `--uep-text-3`. Persian values are
-wrapped in `<bdi dir="rtl" lang="fa">` in Vazirmatn (`Fa`).
+### Waiting cell
 
-### Compact aging tiles
+Days only (`19 d`, tabular), `--uep-danger` 600 past the step SLA, with a hidden " late". No bar.
 
-Four equal tiles in one row (1px border, radius 8, padding `7px 12px`): a 26px
-tinted icon tile, a 12px label, then the value (14/600) and a 12px muted
-context on one line. They stay smaller than the steps below. Oldest pending is
-the yellow one and is left out when nothing is pending. A value that cannot be
-computed is "—".
+### Assign: Contractors column
 
-### Step path with aging pills
+The list card on the left and a 232px column on the right (`--uep-assign-column`, gap 16). Header `Contractors` 16/600 and `Manage` (13/500 cobalt) for users with the `contractors` feature. One 44px button per contractor shown in Drive test, A to Z, 8px apart: the name (14/500) and one number, the basket (14/600 tabular). `role="radiogroup"` / `role="radio"`, `aria-label="Pars Rayan, 18 sites in basket"`. Footer: `N sites · M villages` and Clear (or `No sites selected`), and the 40px primary `Assign to <contractor>` (`Assign` while disabled). A click with no sites selected shows "Select sites first".
 
-Five steps on one line, in the process's order (On air, Health check,
-Assigned, DT done, Acceptance), as an ordered list whose items are named
-"{Step}: {state}, {date}". Each step is a 48px circle with its icon, the name
-(15/600) and the date (13px). Done: filled cobalt and a solid cobalt line in.
-Current: white with a 2px cobalt ring, a dashed `--uep-explorer-step-dash` line
-in, and "In progress" in cobalt. Between two steps a pill shows the days from
-the previous one ("+7 d"; "+8 d so far" on the open step, cobalt tint). A gap
-the server cannot measure is "—", never negative; a step without a date reads
-"No date". No "Day N", no "N of 5" counter.
+### Checks: inbox
 
-### Acceptance: the two-panel / table switch at six rows
+A 360px batch list (`--uep-inbox-list`, `role="listbox"`, Up / Down move, Enter opens) and the open batch on the right. A row: an 8px cobalt dot and a 600 code while results wait, the Round flag, the status pill (grey `Due in 23 h`, yellow under 12 h, red `Late 2 h`, green `Completed in 31 h`, red when completed after the SLA), a 6px bar of ready / not ready / pending, and `■ 6 ready ■ 1 not ready ■ 5 pending` with coloured squares. No contractor anywhere on the page.
 
-Title "Acceptance by village" with an **All n / Open n** filter
-(`role="tablist"`, ←/→, Home/End) that cross-fades the rows (160ms). Rows are
-ordered once for both authorities: any rejection, then more pending sides, then
-the longest wait, fully approved last.
+### Motion
 
-- **Up to six villages:** ICT and CRA as two panels. A light grey head with the
-  deep-cobalt label (32px, 14/700 white) and three large counts (24/600 in the
-  status ink, the word under each; zero is grey). Rows: name (14/600) and ID
-  (12px muted), then the status cell. 62px rows up to three villages, 50px for
-  four to six.
-- **Above six:** one table. A sticky light-grey header row "Village | ICT + its
-  counts | CRA + its counts", 52px rows, and a thin visible scrollbar; only the
-  body scrolls, inside a focusable, labelled region.
-- `?village=` tints the row (`--uep-accent-tint`), scrolls it into view and
-  focuses it.
+| What | Motion |
+|---|---|
+| Buttons, tiles, steps | press scale .98, `--uep-dur-press` (100 ms) |
+| Hover / selection | `--uep-dur-fast` (150 ms), standard ease |
+| Flow strip numbers | count up from 0 on the first open only, 700 ms ease-out |
+| Step line | grows from the centre, `--uep-dur-step-line` (240 ms), entrance ease |
+| Checks: another batch | fades in from 8px right, `--uep-dur-swap` (220 ms) |
+| Assign | rows slide out; the chosen contractor's number bumps (1 → 1.25 → 1, `--uep-dur-bump`) once the load reloads; check pops in, `--uep-dur-check-pop` |
+| Villages popover | fade + 4px rise, `--uep-dur-pop` (160 ms) |
+| Checks bars | fill from the left, `--uep-dur-fill`, on page open only |
 
-### The fixed status column and the status mark
+All of it stops under `prefers-reduced-motion` (and `data-uep-motion="reduce"`); none blocks input.
 
-The status cell is a fixed 250px, left-aligned, so the marks line up in one
-column. The mark is a 28px circle with a tinted fill and a coloured icon
-(approved: green tick; pending: amber clock; rejected: red cross), the word in
-the status ink (14/600) and a 12px muted line under it ("6 Oct 2026, took 4
-days", "Answer filed 7 Oct 2026, with coordinator", "Not filed yet"). A
-Re-filed or Returned chip sits beside a pending word. Data without dates shows
-the word only.
+## Explorer: type scale and colour roles (UEP-28)
 
-### Motion and states
+The list (`pages/explorer/ExplorerList.jsx`, `.exl-*`) and the record
+(`SiteRecord.jsx`, `.ex-*`, `.exp-*`, `.exj-*`, `.exr-*`, `.exa-*`, `.exh-*`)
+share one stylesheet (`styles/explorer.css`), its tokens (the Explorer block in
+`uep-tokens.css`) and its motion. No page scroll at 1440×900 or 1366×768:
+only the list body, the village table and the history panel scroll.
 
-The page fades in once (240ms); the two cards rise in, Journey 60ms after
-General information (see Motion); hover is 120ms; under reduced motion nothing
-animates. Loading draws skeletons at their final size;
-an error reads "Couldn't load {section}." with Retry inside each card. "No
-hadaf villages on this site." and "Acceptance starts when the site is on air
-and drive-tested." stand in for the village block.
+| Role | Size |
+|---|---|
+| Site ID on the record | 32/600 |
+| List title | 24/600 |
+| Card titles | 16/600 |
+| Section titles | 14/600 |
+| Data | 14 |
+| Labels and second lines | 13 |
+| Codes only (village IDs, list column headers) | 12 (village IDs: Plex Sans 12/500, tabular, .02em) |
+| Big numbers (journey numbers) | 20/600 |
+
+ICT/CRA chips are 13/700 everywhere on Explorer (`auth-chip ex-auth`). No size
+outside 12/13/14/16/20/24/32; `explorerTypeScale.test.js` resolves every
+`font-size` in the stylesheet and `e2e/explorer.spec.js` walks the computed
+styles. Colours: cobalt for the journey, actions, links, selection and focus;
+green approved only, yellow waiting, red rejected or late only; ICT plum and
+CRA blue, never green. Every colour is a token. Dates on Explorer are Gregorian
+("6 Oct 2026", `formatGregorian`).
+
+### Filter pills
+
+Province, Site type, Technology, DT contractor as 34px pills beside the search
+(`FilterPills.jsx`, `.exf-*`). Empty: a dashed outline and a chevron. One click
+opens a 240px menu of values (Province gets a search box); one click chooses.
+Chosen: solid, cobalt tint, "Province **کرمان**" with a × to remove it.
+"Clear filters" appears at the right while any filter is set. Escape or a
+click outside closes; focus returns to the pill.
+
+### Stage mini-bar
+
+The list's Stage cell (`StageCell` in `SiteRows.jsx`): a 72×6 bar (steps done
+out of six in cobalt, the open step as a striped light-cobalt segment), the
+open step's short name, then "· {n} d". Days turn red with a `warning--alt`
+mark only over that step's SLA. Done: a green check and "Accepted", no days.
+One accessible name per cell: "Drive test, 14 days, over SLA".
+
+### List rows and the village match
+
+44px rows: checkbox, site code (14/600) with its type tag ("New" / "Add tech",
+12px neutral outline), province (Vazirmatn), the villages pill ("—" when 0),
+technology chips, DT contractor ("Not assigned" muted), Stage, and the chevron
+that slides in on hover. No row icons. When the search matched a village, a
+38px line under the row shows it (connector mark, "Village", name and ID with
+the match marked, "+n" for more) and **Open record**, which lands on that
+village (`?village=`). The title row sits on the page background, aligned with
+the card: the Explorer app tile, "Explorer" and the count pill ("97 of 4,201
+sites" in cobalt tint while narrowed, a polite live region). No footer; the
+keyboard hints are the search box's tooltip, and `/` focuses the search.
+
+### Site passport
+
+One card in four cells (`SitePassport.jsx`): **Province** (a 112px map of Iran
+from `iranMini.json` — built by `scripts/build-iran-mini.py`: integer
+coordinates, points under 4 units apart dropped, centroids precomputed — with
+only this province filled in Explorer cobalt and a pin on its centre, then the
+name at 16/600 Vazirmatn on a soft cobalt wash; the "Province" heading is
+visually hidden); **Target villages** (grey count pill, "History · {n} changes"
+in words — "1 change", or just "History" — village chips on at most two lines
+then "+n more"; a chip highlights its table row and is disabled before
+acceptance starts); **Site type** (plain text) over **Technology** (44×30
+soft-blue tiles, requested technologies only, one line, the group named
+"Requested technology: 3G, 4G"); **Contractors** (two rows 10px apart: a 30×30
+grey icon tile — `cell-tower` for the site contractor, `car` for DT — then
+name over role; "Not assigned" muted). No CRA region. On air and DT dates are
+on the ribbon instead.
+
+One text rule (UEP-30): section titles 14/600 `--uep-text` in a 28px row so the
+four line up; values 14/500; second lines 13/400 muted; cells padded 14×18 and
+top-aligned (Province centred). Columns `.75fr / 1.95fr / .9fr / .9fr` (220px
+minimum for Province); the card stays about 140px at 1440×900 and 1366×768.
+
+### Village chip
+
+`VillageChip.jsx` (`.exv`), the same in the passport, the list's villages strip
+and the history panel: 30px high, 8px radius, name Vazirmatn 14/500, ID Plex
+Sans 12/500 with tabular figures and .02em tracking, centred. No numbers on
+chips. The acceptance table and the list match line use the same ID style.
+
+### Journey ribbon
+
+`JourneyRibbon.jsx` draws `ribbonModel.layoutRibbon` at its real pixel width
+(re-laid out by a `ResizeObserver`):
+
+- finished steps on a real time scale: a segment's length is its days, never
+  under 124px (164px for the first, whose label is left-aligned); the others
+  shrink proportionally; thin white cuts mark each step;
+- the open step is a light-cobalt segment up to a dashed **Today** marker;
+  days sit above the line ("8 d"; "16 d so far" in cobalt 13/600), names
+  (14/600) and dates (13) below; **On air** and **DT done** are the big pins
+  (filled dot, date 16/600 cobalt);
+- from DT done the line forks into an **ICT lane (plum)** and a **CRA lane
+  (blue)**, 6px tracks filled by approved ÷ villages, ending in the chip and
+  "**2** of 3 approved" or "All approved · 21 Nov 2026" in green; Sent to ICT is
+  a pin on the ICT lane;
+- steps still to come are a dashed grey tail with hollow dots ("Acceptance ·
+  ICT · CRA").
+
+The drawing is `aria-hidden`; the container is `role="img"` with every step's
+date or "in progress, N days so far" and both lanes in its name.
+
+### Acceptance by village: one table
+
+Village (27%) | ICT | CRA, for every site. A sticky 46px header: each
+authority cell has a 3px plum/blue top edge, the chip and "**2** approved ·
+**1** pending · **0** rejected" (13, coloured numbers, grey at zero). 58px rows
+(52px under 820px of height): name 14/600 Vazirmatn and ID Plex Sans 12/500, then each
+side's mark, word, Re-filed tag and one dated 13px line — dates only, never an
+age. Worst first (rejected, pending, approved), then village code. The box
+ends where its rows end; only its body scrolls. Before acceptance: a dashed
+box, "Acceptance starts when drive test is done."
+
+### Side panel with export
+
+The village history (`VillageHistoryPanel.jsx`): 460px from the right over a
+scrim, focus trapped (`useDialogFocus`), Esc closes and returns focus. Header:
+title, "{site} · {n} target villages", **Export to Excel** (with the Exports
+feature) and close. Body: current villages as chips, then a vertical timeline,
+newest first: "Village added" (plus) or "Village removed" (minus, name struck
+through once applied), "CPM import · {date}", the chips, and "Applied by {name}
+on {date}" or "Ignored by {name} on {date} · still on this site" in yellow.
+
+### Motion
+
+Off under `prefers-reduced-motion` and `data-uep-motion="reduce"`. List: rows
+rise (6px + fade, 360ms, 24ms stagger, first 20), stage bars grow (450ms),
+pills and menus pop (160ms), the match line and the villages strip open
+(220ms, grid rows 0fr → 1fr), the bulk bar rises (220ms). Record: the passport
+then the Journey card rise; the province fills (500ms) and the pin drops
+(420ms, expressive ease); chips cascade (50ms); the ribbon reveals left to
+right (clip-path, 950ms) with each label fading in as the line reaches it;
+the lanes fill; table rows rise (30ms stagger) after the ribbon. History
+panel: slides in (260ms), events rise in turn. Hover and focus 120–150ms. No
+count-ups, pulsing or loops.
 
 ## Roles Performance: measure list and deviation bar (UEP-09)
 
@@ -470,3 +551,62 @@ Month and Area share one layout: a **measure list** on the left (288px, 224px be
 - **Measure list** (`MeasureList.jsx`): groups under a 24px icon tile (`--uep-accent-tint`), an uppercase 12px title and the unit. A row is a button; the selected one is solid `--uep-accent` with `--uep-on-accent` text (muted parts on `--uep-accent-on-tint`), one at a time, `aria-pressed`. Headline rows: name 600, figure 20px `--uep-weight-bold`. Others: 34px, secondary ink. Area's five measures are equal 60px rows; Total villages is an information row on `--uep-page`, not a button.
 - **One accent.** Colour marks the exception only. Month's share strip (14px, `--uep-share-strip`): leader `--uep-accent`, second `--uep-rank-second`, the rest `--uep-border-strong`, Unattributed hatched grey and last. Where fewer is better, the top two are `--uep-text` / `--uep-text-3`, never red. No green on this page.
 - **Deviation bar** (`RankBar.jsx`, 10px, `--uep-rank-bar`): `--uep-track` with a 1px `--uep-border` inset; `--uep-neutral-data` up to the lower of rate and national; the difference solid `--uep-accent` when better, or `--uep-danger-stripe`/`--uep-danger-tint` stripes with a `--uep-danger-edge` inset when worse; a 2px `--uep-text` tick at national. The fill grows over `--uep-dur-grow` with `--uep-ease-grow`, the difference `--uep-grow-follow` later; off under reduced motion. Every bar has a spoken label ("Qazvin 40%, national 51%, 11 points behind"), and every gap is also signed text.
+
+## Acceptance refined: filing panel, rail late pill, motion (UEP-32)
+
+### Rail tiles and the late pill
+
+Rail items lead with a 24px tile (radius 6) in the page's colour (`--uep-ict`,
+`--uep-cra`, `--uep-app-acceptance`) and a white Carbon icon, label 14, count on
+the right. Pages may name a `section` (Filing, Validation): a 12/600 caption.
+The count is neutral (12/500 `--uep-text-2`) and turns into a red pill
+(`--uep-danger-tint` / `--uep-danger`, 12/600, radius 4, `title="N late"`)
+when the page has late items (Home's `late` per queue).
+
+### Filling panel
+
+Right column, `--uep-filing-panel` (440px), full height, **never scrolls**:
+header (village 18/600 Vazirmatn, meta 13), the Now line (status pill, days,
+last comment cut to one line), a bordered group with one row per requested
+technology and an `Approved | Rejected` segmented control (30px; pressed =
+green or red tint, never solid; a second click clears), the light-red rejection
+box with the seven category chips (26px, radius 999), the letter row (number,
+Shamsi date, two 64px upload squares: Scan *, Excel), the comment (52px; 44px
+under 820px height) and a sticky footer with the outcome text and the one
+primary button. Under 820px height the panel uses gap 10 and row padding 5.
+
+**UEP-35 letter block** (`LetterFields`, shared with Fill by letter): row 1 =
+Letter number (empty, hint in `--uep-placeholder`) and the shared Gregorian
+date field; row 2 = two equal drop boxes (`FileDrop`: Scan · optional,
+Attachments · optional), the label inside the box, dashed `--uep-field-border`,
+cobalt wash on hover and while a file is dragged over the block. Files are
+cards (thumb or icon, name, size, remove); a refused file keeps a red card with
+the reason. In the panel a box holding files shrinks to a 32px header with
+`+ Add`. Errors sit under their field with the Carbon `warning` icon; Save is
+never disabled for a missing field. Field borders use `--uep-field-border`
+(3:1, WCAG 1.4.11). The panel body scrolls only as a safety net (many files on
+a 768px screen); the usual rejected three-technology letter with one scan fits.
+
+### Buttons and shadows
+
+Buttons 34px (small 28), radius 8, 13/500. Secondary: white, 1px
+`--uep-border-strong`, `--uep-shadow-1`. Primary: cobalt with a 1px cobalt
+shadow and a faint inner top light. Press scale .98 (100ms); focus
+`--uep-focus-ring-32` (3px cobalt at 22%). `--uep-shadow-3` is for menus and
+full screen. Scroll bars are thin with a transparent track
+(`--uep-scrollbar-thumb`).
+
+### Motion
+
+| What | Motion |
+|---|---|
+| Hover, selection, toggles | 150ms `--uep-ease-standard` |
+| Press | scale .98 / .94 (mini toggles), 100ms |
+| Row selection edge | scaleY 0 → 1, 200ms |
+| Panel content on village change | fade + 6px rise, 220ms |
+| Rejection box and letter row appear | fade + 6px rise, 200ms |
+| Saved / confirmed rows leave | fade + 12px left, 200ms |
+| Status bar | grow from the left, 600ms, page open only |
+| Full screen | fade 200ms, content scale .97 → 1, 240ms |
+
+Everything stops under `prefers-reduced-motion`; no animation blocks input.

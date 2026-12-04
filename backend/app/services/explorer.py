@@ -1,4 +1,4 @@
-"""Explorer: one site's record -- general information, journey, acceptance.
+"""Explorer: one site's record -- passport, journey, acceptance, village history.
 
 Read-only. Loads one work item under the caller's scope and answers in a
 fixed number of queries however many villages the site has: the work item
@@ -28,17 +28,24 @@ from app.models.workitem import Site, Village, WorkItem
 from app.services import acceptance_workflow as flow
 from app.services import cpm_columns as C
 from app.services import explorer_journey as J
+from app.services import my_work_status as S
+from app.services.explorer_village_history import village_history
+from app.services.submissions import journey as submission_journey
 from app.services.drive_test_analytics import is_dt_done
 from app.services.performance.periods import tehran_day
 from app.services.tech_parser import parse_technologies
-from app.services.visibility import apply_work_item_scope
+from app.services.visibility import explorer_work_item_ids
 from app.services.work_item_rows import active_drive_test, relevant_assignment
 
 AUTHORITIES = ("ICT", "CRA")
 
 
 class SiteNotFound(LookupError):
-    """No such live work item, or not one this user may see."""
+    """No such live work item."""
+
+
+class SiteForbidden(PermissionError):
+    """A live work item outside this user's Explorer scope (answered 403)."""
 
 
 # --------------------------------------------------------------------------
@@ -46,9 +53,11 @@ class SiteNotFound(LookupError):
 # --------------------------------------------------------------------------
 def _work_item(db: Session, user: User, work_item_id: int) -> WorkItem:
     stmt = select(WorkItem).where(
-        WorkItem.id == work_item_id, WorkItem.deleted_at.is_(None)
+        WorkItem.id == work_item_id,
+        WorkItem.deleted_at.is_(None),
+        WorkItem.id.in_(explorer_work_item_ids(user, db)),
     )
-    stmt = apply_work_item_scope(stmt, user, db).options(
+    stmt = stmt.options(
         selectinload(WorkItem.site).selectinload(Site.province),
         selectinload(WorkItem.assignments),
         selectinload(WorkItem.drive_tests),
@@ -59,8 +68,22 @@ def _work_item(db: Session, user: User, work_item_id: int) -> WorkItem:
     )
     wi = db.execute(stmt).scalars().one_or_none()
     if wi is None:
-        raise SiteNotFound(work_item_id)
+        raise_missing(db, work_item_id)
     return wi
+
+
+def raise_missing(db: Session, work_item_id: int) -> None:
+    """Why a site could not be loaded: :class:`SiteForbidden` when it exists
+    but is outside the caller's scope (a 403, the no-access screen), else
+    :class:`SiteNotFound`."""
+    exists = db.execute(
+        select(WorkItem.id).where(
+            WorkItem.id == work_item_id, WorkItem.deleted_at.is_(None)
+        )
+    ).first()
+    if exists is not None:
+        raise SiteForbidden(work_item_id)
+    raise SiteNotFound(work_item_id)
 
 
 def _hadaf_villages(db: Session, wi: WorkItem) -> list[Village]:
@@ -130,6 +153,7 @@ def _general(wi: WorkItem, hadaf_count: int) -> dict:
         "dt_contractor": wi.dt_sc_contractor.name if wi.dt_sc_contractor else None,
         "requested_technology": parse_technologies(wi.requested_technology),
         "province": site.province.name if site is not None and site.province else None,
+        "site_type": wi.site_type,
         "hadaf_villages": hadaf_count,
     }
 
@@ -155,7 +179,37 @@ def health_check_date(wi: WorkItem) -> date | None:
     return max(tehran_day(moment) for moment in passed) if passed else None
 
 
-def _step_facts(wi: WorkItem, villages: list[dict], accepting: bool) -> list[J.StepFact]:
+def approval_sides(village) -> dict:
+    """A village as the step facts read it: whether each side is approved.
+
+    ``explorer_journey.side_status`` calls a side approved exactly when My
+    Work's cached column does, so this is the same answer without the rounds
+    and letters the record's full side needs (``services.lifecycle_stage``).
+    ``village`` is a Village or any row with its ``ict_status``/``cra_status``.
+    """
+    return {
+        authority.lower(): {
+            "status": (
+                J.SIDE_APPROVED
+                if S.display_status(getattr(village, f"{authority.lower()}_status")) == S.APPROVED
+                else J.SIDE_PENDING
+            ),
+            "decided_date": None,
+        }
+        for authority in AUTHORITIES
+    }
+
+
+def journey_steps(
+    wi: WorkItem, villages: list[dict], sent_on: date | None, today: date
+) -> list[dict]:
+    """The step path: one rule for the record page and the list's stage."""
+    return J.build_steps(_step_facts(wi, villages, is_dt_done(wi), sent_on), today)
+
+
+def _step_facts(
+    wi: WorkItem, villages: list[dict], accepting: bool, sent_on: date | None = None
+) -> list[J.StepFact]:
     assignment = relevant_assignment(wi)
     hc_date = health_check_date(wi)
     accepted = accepting and bool(villages) and all(J.is_fully_approved(v) for v in villages)
@@ -168,6 +222,7 @@ def _step_facts(wi: WorkItem, villages: list[dict], accepting: bool) -> list[J.S
             tehran_day(assignment.assigned_at) if assignment else None,
         ),
         J.StepFact(J.STEP_DT_DONE, is_dt_done(wi), wi.dt_date_gregorian),
+        J.StepFact(J.STEP_SENT_TO_ICT, sent_on is not None, sent_on),
         J.StepFact(
             J.STEP_ACCEPTANCE, accepted, J.acceptance_done_on(villages) if accepted else None
         ),
@@ -202,6 +257,16 @@ def _village(village: Village, wi: WorkItem, rounds, requests, today: date) -> d
     return out
 
 
+def _attach_cases(db: Session, user: User, villages: list[dict]) -> None:
+    """UEP-22: each side's acceptance case -- state, basket and days in it."""
+    from app.services.acceptance_cases.history import case_summaries
+
+    found = case_summaries(db, user, [v["id"] for v in villages])
+    for village in villages:
+        for authority in AUTHORITIES:
+            village[authority.lower()]["case"] = found.get((village["id"], authority))
+
+
 def _workflow(wi: WorkItem) -> dict:
     """What the Take action drawer needs: the same facts the old detail
     page gated its forms on."""
@@ -226,9 +291,11 @@ def site_record(
     ids = [v.id for v in hadaf]
     rounds, requests = _rounds(db, ids), _requests(db, ids)
     villages = [_village(v, wi, rounds, requests, today) for v in hadaf]
+    _attach_cases(db, user, villages)
 
     accepting = is_dt_done(wi)
-    steps = J.build_steps(_step_facts(wi, villages, accepting), today)
+    sends = submission_journey.site_sends(db, wi.id)
+    steps = journey_steps(wi, villages, submission_journey.first_sent(sends), today)
     return {
         "id": wi.id,
         "site_code": wi.site.site_code if wi.site else None,
@@ -237,9 +304,12 @@ def site_record(
         "journey": {
             "steps": steps,
             "aging": J.aging(steps, villages if accepting else [], today),
+            "lanes": J.lanes(villages),
+            "sent_to_ict": sends,
         },
         "acceptance_started": accepting,
         "villages": villages,
         "counts": J.counts(villages),
+        "village_history": village_history(db, wi.id, {v.village_code: v.village_name for v in hadaf}),
         "workflow": _workflow(wi),
     }

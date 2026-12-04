@@ -9,18 +9,18 @@ import { flowView } from './flowView'
  * UEP chart -- colour is never the only way to read the figures.
  */
 export default function FlowTable({ data }) {
-  const { points, months } = flowView(data)
+  const { points, months, names } = flowView(data)
   const rows = months.map((m, j) => ({ ...m, ...points[j + 1] })).reverse()
   return (
     <div className="dt-flow-table-wrap">
       <table className="dt-flow-table">
-        <caption className="dt-sr-only">On air vs DT done by month, newest first</caption>
+        <caption className="dt-sr-only">{names.onAir} vs DT done by month, newest first</caption>
         <thead>
           <tr>
             <th scope="col">Month</th>
-            <th scope="col">On air</th>
+            <th scope="col">{names.onAir}</th>
             <th scope="col">DT done</th>
-            <th scope="col">Gap</th>
+            <th scope="col">{names.gap}</th>
           </tr>
         </thead>
         <tbody>

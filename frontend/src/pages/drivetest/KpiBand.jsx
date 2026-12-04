@@ -4,6 +4,9 @@ import KpiSpark from '../../components/KpiSpark'
 import { KPI_DIRECTION } from './constants'
 import { count, deltaTone, kpiPercent, share, TONE_COLOR } from './format'
 import {
+  assignedAllLink,
+  assignedDoneLink,
+  assignedPendingLink,
   doneLink,
   notStartedLink,
   onairLink,
@@ -269,6 +272,32 @@ export default function KpiBand({ kpis, provinceId, series }) {
           }))}
         />
       </div>
+    </section>
+  )
+}
+
+/** A contractor's band (UEP-38): three equal tiles, each only a figure. */
+export function ContractorKpiBand({ data, provinceId }) {
+  const scope = provinceId == null ? undefined : { provinceId }
+  const tiles = [
+    ['assigned', 'Total assigned', data.total_assigned, assignedAllLink(scope)],
+    ['done', 'DT done', data.total_dt_done, assignedDoneLink(scope)],
+    ['pending', 'Pending DT', data.total_pending, assignedPendingLink(scope)],
+  ]
+  return (
+    <section className="hk-strip dt-kpi-band is-three" aria-label="Your totals">
+      {tiles.map(([key, title, value, href], i) => (
+        <div key={key} className="hk-tile dt-kpi-card" data-kpi={key} style={{ '--i': i }}>
+          <span className="hk-label dt-kpi-title">{title}</span>
+          <DrillLink
+            to={href}
+            className="hk-value dt-kpi-figure tnum"
+            aria-label={`${title}: ${value} sites`}
+          >
+            <AnimatedNumber value={value} />
+          </DrillLink>
+        </div>
+      ))}
     </section>
   )
 }

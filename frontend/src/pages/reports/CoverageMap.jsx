@@ -133,7 +133,14 @@ export default function CoverageMap() {
     <div className="cov">
       <Card className="cov-map-card">
         <div className="cov-map-head">
-          <SegmentedControl label="Map" options={MAPS} value={map} onChange={switchMap} />
+          <SegmentedControl
+            label="Map"
+            options={MAPS}
+            value={map}
+            onChange={switchMap}
+            className="cov-switch"
+          />
+          <span className="cov-by">{current.by}</span>
           <div
             className="cov-scale"
             role="list"
@@ -221,10 +228,10 @@ function Notes({ data }) {
   return (
     <>
       {data.scoped && (
-        <Banner tone="info">
-          Showing your own scope only — {data.lens_label} <strong>{data.key}</strong>. Grey shapes
-          are outside it.
-        </Banner>
+        <p className="cov-scope">
+          Your scope only — {data.lens_label} <strong dir="auto">{data.key}</strong> · grey shapes
+          are outside it
+        </p>
       )}
       {drift.length > 0 && (
         <Banner tone="warning" data-testid="cov-drift">

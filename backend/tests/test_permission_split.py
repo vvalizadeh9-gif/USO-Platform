@@ -68,10 +68,28 @@ def _make_user(client, admin_h, username, role_name, password="Test-Fixture-Pass
             "role_id": role_id,
             "sees_all_provinces": True,
             "province_ids": [],
+            # A contractor account needs its company (UEP-24 F12).
+            "contractor_id": _contractor_id() if role_name == "Contractor" else None,
         },
     )
     assert r.status_code == 201, r.text
     return _login(client, username, password)
+
+
+def _contractor_id() -> int:
+    from app.core.database import SessionLocal
+    from app.models.reference import Contractor
+
+    db = SessionLocal()
+    try:
+        co = db.query(Contractor).filter(Contractor.name == "Split Co").first()
+        if co is None:
+            co = Contractor(name="Split Co", type="drive_test")
+            db.add(co)
+            db.commit()
+        return co.id
+    finally:
+        db.close()
 
 
 @pytest.fixture(scope="module")
@@ -144,7 +162,7 @@ def test_pm_can_still_reach_drive_test_endpoint(client, tokens):
     r = client.post(
         "/api/v1/work-items/999999/drive-test",
         headers=_auth(tokens["PM"]),
-        json={},
+        json={"execution_date": "2026-01-01"},
     )
     assert r.status_code == 404, r.text
 
@@ -253,6 +271,8 @@ def test_new_admin_endpoints_ok_for_admin(client, tokens, url):
 )
 @pytest.mark.parametrize("role", ["PM", "Coordinator", "Contractor"])
 def test_new_admin_endpoints_forbidden_for_non_admin(client, tokens, url, role):
+    if role == "PM" and url.endswith("/system-health"):
+        pytest.skip("UEP-25: PM reads System health (the system_health feature, View)")
     r = client.get(url, headers=_auth(tokens[role]))
     assert r.status_code == 403, r.text
 

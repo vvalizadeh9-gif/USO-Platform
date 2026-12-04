@@ -31,7 +31,8 @@ function scoped(role, scope, keep, { done = true } = {}) {
     totals: {
       ...base.totals,
       pending: sum('count'), queues: tickets.length, overdue: sum('late'), due_soon: sum('due_soon'),
-      ...(done ? {} : { done_today: null, done_yesterday: null }),
+      ...F.workTotals(tickets),
+      ...(done ? {} : { done_today: null, done_yesterday: null, done_this_week: null, done_last_week: null }),
     },
     trends: { ...base.trends, done: done ? base.trends.done : null },
     app_badges: badges,
@@ -55,3 +56,24 @@ export function serveHome(page, summary) {
   const fulfill = (route) => route.fulfill({ status: 200, contentType: 'application/json', body })
   return Promise.all([page.route('**/api/v1/me/home', fulfill), page.route('**/api/v1/home/summary', fulfill)])
 }
+
+/** A problem-category owner's GET /me/home: their own fixes and nothing else. */
+export function problemOwnerHome(role, { fixes = 7, late = 2 } = {}) {
+  const tickets = fixes
+    ? [F.homeTicket('hc_fixes', 'Fixes', 'Open your fix queue', '/my-fix-queue', { on_time: fixes - late, late, age: 9 })]
+    : []
+  const groups = tickets.length ? [{ key: 'drive_test', label: 'Drive test', scope_label: null, tickets }] : []
+  return {
+    ...F.homeSummaryPm,
+    role,
+    scope_label: 'Your fixes',
+    groups,
+    rail_tickets: [],
+    totals: { ...F.homeSummaryPm.totals, pending: fixes, queues: tickets.length, overdue: tickets.length ? late : 0, due_soon: 0, done_today: 0, ...F.workTotals(tickets) },
+    app_badges: tickets.length ? { '/my-fix-queue': { count: fixes, parts: [{ label: 'Fixes', count: fixes }] } } : {},
+  }
+}
+
+export const REGIONAL_MANAGER = user('rm', 'Reza Ahmadi', 'RegionalManager')
+export const PROBLEM_OWNERS = ['NwgPlanning', 'ManagedService', 'HuaweiCleanup', 'CpgPower', 'CpgRolloutPM']
+  .map((role) => [role, user(role.toLowerCase(), 'Nima Rahimi', role)])

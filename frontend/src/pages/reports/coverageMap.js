@@ -84,8 +84,8 @@ export function regionDrift(provinces, asset) {
 
 /** The two maps, one at a time. */
 export const MAPS = [
-  { key: 'ict', label: 'ICT approval · by province', authority: 'ICT', shape: 'province' },
-  { key: 'cra', label: 'CRA approval · by region', authority: 'CRA', shape: 'region' },
+  { key: 'ict', label: 'ICT', by: 'by province', authority: 'ICT', shape: 'province' },
+  { key: 'cra', label: 'CRA', by: 'by region', authority: 'CRA', shape: 'region' },
 ]
 
 /** The export key behind each panel village count. Site counts are plain. */

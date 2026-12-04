@@ -22,7 +22,7 @@ vi.mock('../../api/client', () => ({
 
 const mockAuth = vi.hoisted(() => ({ current: null }))
 vi.mock('../../context/AuthContext', () => ({
-  useAuth: () => mockAuth.current,
+  useAuth: () => globalThis.withSeededAccess(mockAuth.current),
 }))
 
 const api = (await import('../../api/client')).default
@@ -3491,4 +3491,49 @@ describe('the three views', () => {
     expect(screen.getByRole('tab', { name: 'Breakdowns' })).toHaveAttribute('aria-selected', 'true')
   })
 
+})
+
+describe('a contractor (UEP-38)', () => {
+  const CONTRACTOR = { id: 3, username: 'co', role: { name: 'Contractor' } }
+  const own = {
+    ...overview,
+    total_assigned: 12,
+    total_dt_done: 5,
+    total_pending: 7,
+    by_province: [{ province_id: 7, name: 'Kerman', assigned: 12, dt_done: 5, pending: 7 }],
+    by_duration: [
+      ['d_1w', '1W'], ['d_2w', '2W'], ['d_3w', '3W'], ['d_1m', '1M'],
+      ['d_2m', '2M'], ['d_3m', '3M'], ['d_gt3m', '> 3M'],
+    ].map(([key, name], i) => ({ key, name, value: i })),
+    no_assignment_date: 0,
+    no_dt_date: 0,
+  }
+  const ownFlow = () => ({ ...flow(), basis: 'assigned' })
+  const ownTrend = () => trend({
+    latest_flows: { ...trend().latest_flows, new_assignments: 4, moved_away: 0 },
+  })
+
+  it('sees two tabs, three equal tiles and the assigned-basis chart', async () => {
+    serve(planDelivery(), own, ownTrend(), ownFlow())
+    draw('/reports/drive-test?tab=contractors-provinces', CONTRACTOR)
+    expect(await screen.findByText('Total assigned')).toBeInTheDocument()
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Overview', 'Breakdowns'])
+    expect(screen.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByText('Pending DT')).toBeInTheDocument()
+    expect(document.body).not.toHaveTextContent('of on air')
+    expect(await screen.findByText('Assigned vs DT done')).toBeInTheDocument()
+    expect(await screen.findByText('New assignments')).toBeInTheDocument()
+    expect(screen.getByText('Your PIP')).toBeInTheDocument()
+    expect(document.body).not.toHaveTextContent('Beta Surveys')
+  })
+
+  it('has two breakdowns: by province and assignment to DT done', async () => {
+    serve(planDelivery(), own, ownTrend(), ownFlow())
+    draw(BREAKDOWNS, CONTRACTOR)
+    expect(await screen.findByText('By province')).toBeInTheDocument()
+    expect(screen.getByText(/Assignment → DT done/)).toBeInTheDocument()
+    expect(document.querySelectorAll('.dt-duration li')).toHaveLength(7)
+    expect(document.body).not.toHaveTextContent('Problematic')
+    expect(document.body).not.toHaveTextContent('No assignment date')
+  })
 })

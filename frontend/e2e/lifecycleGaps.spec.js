@@ -82,7 +82,7 @@ for (const viewport of VIEWPORTS) {
       await page.getByRole('button', { name: /ICT Pending: 1,391 villages/ }).click()
       const drawer = page.getByRole('dialog', { name: 'ICT Pending ICT approval' })
       await expect(drawer).toBeVisible()
-      await expect(drawer.getByTestId('gap-checksum')).toHaveText('Adds up to 1,391 ✓')
+      await expect(drawer.locator('.gap-drawer-total')).toContainText('1,391')
       expect(await tile.boundingBox()).toEqual(before)
       await expectNoPageScroll(page)
 
@@ -107,7 +107,7 @@ for (const viewport of VIEWPORTS) {
       await expectNoPageScroll(page)
       await shoot(page, 'map-province', viewport)
 
-      await page.getByRole('button', { name: 'CRA approval · by region' }).click()
+      await page.getByRole('button', { name: 'CRA', exact: true }).click()
       await expect(page.getByText('Select a CRA region on the map')).toBeVisible()
       await page.locator('[data-shape="North"]').click({ force: true })
       await expect(page.getByRole('region', { name: 'North detail' })).toBeVisible()

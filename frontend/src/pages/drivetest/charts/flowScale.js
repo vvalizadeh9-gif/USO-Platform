@@ -15,11 +15,13 @@ export function flowScale(flows) {
   const opening = flows.opening_remaining
   const closing = flows.closing_remaining
   const afterArrivals = opening + flows.new_onair
+  // A contractor's ledger may also lose sites to another contractor (UEP-37).
+  const afterCompletions = afterArrivals - flows.dt_completed
   const levels = [opening, afterArrivals, closing]
   const lo = Math.min(...levels)
   const hi = Math.max(...levels)
   const pad = Math.max((hi - lo) * 0.35, 1)
   const floor = Math.max(0, Math.round(lo - pad))
   const ceiling = Math.round(hi + pad)
-  return { floor, ceiling, span: Math.max(ceiling - floor, 1), afterArrivals }
+  return { floor, ceiling, span: Math.max(ceiling - floor, 1), afterArrivals, afterCompletions }
 }

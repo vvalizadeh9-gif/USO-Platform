@@ -96,7 +96,6 @@ def payload(
     facts = F.load(db)
     ownership = Ownership.load(db)
     cells = facts.cells()
-    national = F.total(cells.values())
     in_scope = ownership.in_scope(scope, dated=False)
     mine = {k: c for k, c in cells.items() if in_scope(*k)}
     here = F.total(mine.values())
@@ -106,12 +105,21 @@ def payload(
         "as_of": kpi.last_cpm_import(db),
         "read_only": user.role.name == kpi.VIEWER,
         "totals": {"villages": here.villages, **_measures(here)},
-        "national": {k: rate_of(national, rate) for k, rate in MEASURES.items()},
+        "national": _national(user, cells),
         "breakdown": breakdown,
         "breakdowns": offered,
         "rows": _rows(mine, _key_fn(breakdown, ownership)),
         "low_sample_threshold": D.LOW_SAMPLE_DT_DONE,
     }
+
+
+def _national(user: User, cells: dict[F.CellKey, F.Cell]) -> dict:
+    """The national rates to compare with. None for a contractor, who is shown
+    no figure that counts another company's sites (UEP-37)."""
+    if user.role.name == CONTRACTOR:
+        return dict.fromkeys(MEASURES)
+    total = F.total(cells.values())
+    return {k: rate_of(total, rate) for k, rate in MEASURES.items()}
 
 
 def _measures(cell: F.Cell) -> dict:

@@ -1,3 +1,5 @@
+import { FEATURE, can, isOffered, landingFor } from './access'
+
 // Maps internal role names (as stored in the DB and used for authorization)
 // to human-friendly display labels. Keeping this in one place means the UI
 // can be relabelled without touching any permission logic.
@@ -15,6 +17,8 @@ const ROLE_LABELS = {
   ManagedService: 'Managed Service (MS)',
   NwgPlanning: 'NWG Planning',
   HuaweiCleanup: 'Huawei Cleanup',
+  // UEP-22: the CPG PSO acceptance basket (a team role, no HC category).
+  CpgPso: 'CPG PSO',
 }
 
 // The roles that own a health-check problem category. Used for route
@@ -28,6 +32,16 @@ export const CATEGORY_OWNER_ROLES = [
   'HuaweiCleanup',
 ]
 
+// UEP-32: the rejection-owner roles. They keep their own basket (Acceptance ›
+// My basket) and have no ICT / CRA filing. Mirrors core/deps.TEAM_BASKET_ROLES.
+export const TEAM_BASKET_ROLES = ['NwgPlanning', 'CpgPso', 'CpgRolloutPM', 'CpgPower', 'ManagedService']
+
+export const isTeamBasketRole = (user) => TEAM_BASKET_ROLES.includes(user?.role?.name)
+
+/** ICT / CRA filing: the PM, coordinators and contractors (UEP-32 §1.2). */
+const FILING_ROLES = ['PM', 'Coordinator', 'Contractor']
+export const canFile = (user) => can(user, FEATURE.ACCEPTANCE_CASES) && FILING_ROLES.includes(user?.role?.name)
+
 export function isCategoryOwner(roleName) {
   return CATEGORY_OWNER_ROLES.includes(roleName)
 }
@@ -36,79 +50,53 @@ export function roleLabel(name) {
   return ROLE_LABELS[name] || name
 }
 
-// The two roles that carry equal authority over the health check and drive
-// test lifecycle: assign an initial health check, review its result, decide
-// Ready or Problematic, route a problematic site, assign an official drive
-// test, pick or change the drive test contractor, and approve a drive test.
-//
-// One helper because the interface previously spelled this out five times and
-// spelled it differently each time -- HC Results offered an assign bar to
-// ['Admin','PM'] while the server allowed PM alone, so an Admin was shown a
-// control that answered 403 and a Coordinator was shown none at all.
-//
-// The server decides permissions; this only shapes what the UI offers, and it
-// must agree with app/core/deps.py:require_review_authority.
-export const REVIEW_AUTHORITY_ROLES = ['PM', 'Coordinator']
+// UEP-25: what a person may do comes from GET /me/access (lib/access.js),
+// managed in Admin › Access. Each helper below names the feature it reads, so
+// a tick in Admin changes the interface without a deploy. The server checks
+// the same feature on every request; this only shapes what is offered.
 
+// Assign, review and confirm health checks; route a problematic site; assign
+// and approve drive tests. PM and Coordinator on day one.
 export function canReview(user) {
-  return REVIEW_AUTHORITY_ROLES.includes(user?.role?.name)
+  return can(user, FEATURE.HC_WORK, 'edit')
 }
 
-// Who files ICT and CRA letters: the same three roles as
-// app/services/my_work_status.FILING_ROLES. Everyone else reads My Work only.
-export const ACCEPTANCE_FILING_ROLES = ['PM', 'Coordinator', 'Contractor']
-
-export function canFileAcceptance(roleName) {
-  return ACCEPTANCE_FILING_ROLES.includes(roleName)
+// Who files ICT and CRA letters (acceptance outcome filing).
+export function canFileAcceptance(user) {
+  return can(user, FEATURE.ACCEPTANCE_FILING, 'edit')
 }
 
-// The monthly plan (PIP) screen. Contractors fill one in; PM decides them;
-// Coordinator, Regional Manager and Viewer read the queue. Admin is absent on
-// purpose -- setting a contractor's monthly target is an operational act, and
-// Admin is a systems role (ARCHITECTURE.md, and api/monthly_plan.py, which
-// gives the decision to PM alone).
-//
-// Must agree with app/api/monthly_plan.py: the queue's readers plus the
-// contractor side. Backend-side Admin may read the queue; the interface does
-// not offer it, because there is nothing on that screen Admin acts on.
-export const MONTHLY_PLAN_ROLES = [
-  'Contractor',
-  'PM',
-  'Coordinator',
-  'RegionalManager',
-  'Viewer',
-]
+// The monthly plan screen: the contractor's own form, or the month's queue
+// (offered in menus; Admin keeps URL-only access to the queue's API and is
+// not offered the page).
+export function canOpenMonthlyPlan(user) {
+  return can(user, FEATURE.CONTRACTOR_PLAN, 'edit') || isOffered(user, FEATURE.MONTHLY_PLAN_QUEUE)
+}
 
-// Who decides a plan. PM alone, as on the server.
+// Who decides a plan.
 export function canDecidePlans(user) {
-  return user?.role?.name === 'PM'
+  return can(user, FEATURE.PLAN_APPROVALS, 'edit')
 }
 
-// MTN's internal PIP. Every staff role the Monthly Plan page serves reads it
-// today -- GET /pip/overview carries it to PM, Coordinator, RegionalManager
-// and Viewer -- and no contractor does. Must agree with OVERVIEW_READERS in
-// app/api/monthly_plan.py.
-export const INTERNAL_PIP_ROLES = ['PM', 'Coordinator', 'RegionalManager', 'Viewer']
-
+// MTN's internal PIP and plan history.
 export function canSeeInternalPip(user) {
-  return INTERNAL_PIP_ROLES.includes(user?.role?.name)
+  return can(user, FEATURE.INTERNAL_PIP)
 }
 
-// The Acceptance Dashboard's monthly target. Same decider as the PIP —
-// PM alone — and must agree with app/api/acceptance.py's own `require_pm`
-// alias over PUT /acceptance/plan.
+// The Acceptance Dashboard's monthly target.
 export function canSetAcceptancePlan(user) {
-  return user?.role?.name === 'PM'
+  return can(user, FEATURE.ACCEPTANCE_TARGET, 'edit')
 }
 
-// Roles Performance (and Lifecycle Gaps). Five roles see it and Admin sees
-// none of it -- the product owner's rule, and the same list
-// app/services/kpi.py enforces. This only shapes what the interface offers;
-// every KPI endpoint re-checks the role and re-derives the scope itself.
-export const KPI_ROLES = ['PM', 'Viewer', 'RegionalManager', 'Coordinator', 'Contractor']
-
+// Roles Performance.
 export function canSeeKpi(user) {
-  return KPI_ROLES.includes(user?.role?.name)
+  return can(user, FEATURE.ROLES_PERFORMANCE)
+}
+
+// The Mojri card on Lifecycle Gaps ("ICT vs CRA vs Mojri tracker"). For
+// everyone else the server sends no Mojri figures at all.
+export function canSeeMojri(user) {
+  return can(user, FEATURE.MOJRI_SECTION)
 }
 
 // PM and Viewer may choose any scope and see owners ranked side by side.
@@ -127,33 +115,39 @@ export function isReadOnlyKpi(user) {
 // The roles that own pending work (queues). Regional Manager, Viewer and
 // Admin own none. Must agree with board_role() in
 // app/services/action_queues/context.py.
-export const WORK_ROLES = ['PM', 'Coordinator', 'Contractor', ...CATEGORY_OWNER_ROLES]
+export const WORK_ROLES = ['PM', 'Coordinator', 'Contractor', ...CATEGORY_OWNER_ROLES, 'CpgPso']
 
 export function hasWorkQueues(roleName) {
   return WORK_ROLES.includes(roleName)
 }
 
-// UEP Home: the work roles, and Regional Managers (Home's headline
-// acceptance queues, inside their provinces). A Regional Manager still lands
-// on Roles Performance and opens Home from the navigation. Must agree with
-// home_role() in app/services/action_queues/context.py.
+// UEP Home: the work roles, and Regional Managers, who land on its region
+// variant (pages/home/RegionHome.jsx). Which variant a role sees is the
+// central permission map's `landings`; see landingFor in lib/access.js.
 export const HOME_ROLES = [...WORK_ROLES, 'RegionalManager']
 
 export function hasHome(roleName) {
   return HOME_ROLES.includes(roleName)
 }
 
-// Where "/" lands for each role. Everyone who works a queue lands on UEP Home
-// (what is waiting, what is late, what to do next -- each user's one view of
-// their pending work); Regional Manager on Roles Performance (My area), Viewer on
-// the Drive Test dashboard, Admin on the Admin Console. Home is served to
-// HOME_ROLES -- GET /home/summary refuses the rest.
+// Where "/" lands for each role -- every sign-in arrives here. Everyone who
+// works a queue, and Regional Managers, land on UEP Home (each on their own
+// variant); Viewer on Roles Performance (decided October 2026), Admin on the
+// Admin Console.
 const HOME_BY_ROLE = {
   Admin: '/admin',
-  RegionalManager: '/reports/kpi',
-  Viewer: '/reports/drive-test',
+  Viewer: '/reports/kpi',
 }
 
-export function homeFor(roleName) {
-  return HOME_BY_ROLE[roleName] || (hasWorkQueues(roleName) ? '/home' : '/reports/drive-test')
+// UEP-25: a role whose landing is an app route (a new role made in Admin ›
+// Access, say "CPO" landing on /explorer) starts there. Pass the user; a bare
+// role name still works for the built-in roles.
+export function homeFor(subject) {
+  const roleName = typeof subject === 'string' ? subject : subject?.role?.name
+  const landing = typeof subject === 'string' ? null : landingFor(subject)
+  if (landing && landing.startsWith('/')) return landing
+  if (HOME_BY_ROLE[roleName]) return HOME_BY_ROLE[roleName]
+  if (hasHome(roleName)) return '/home'
+  if (!can(subject, FEATURE.INSIGHTS_DASHBOARDS) && can(subject, FEATURE.EXPLORER)) return '/explorer'
+  return '/reports/drive-test'
 }

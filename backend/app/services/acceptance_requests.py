@@ -25,6 +25,7 @@ from app.models.acceptance_workflow import (
 from app.models.reference import User
 from app.models.workitem import Village
 from app.services import acceptance_workflow as flow
+from app.services.acceptance_cases.scope import fileable_villages
 from app.services.audit import record_audit
 
 #: A side may be sent to the authority while nothing is filed for it, or after
@@ -113,7 +114,7 @@ def record_requests(
     visible = {
         vid: (status, already_open)
         for vid, status, already_open in db.execute(
-            flow.visible_villages(user, db)
+            fileable_villages(user, db)
             .where(Village.id.in_(village_ids))
             .with_only_columns(
                 Village.id,

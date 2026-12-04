@@ -33,7 +33,10 @@ export function crumbsFor(pathname, app, pageCrumb = null, listSearch = '') {
   // On a record page the app crumb goes back to the list with its filters.
   const to = pageCrumb && app.id === 'explorer' ? `${appRoute(app)}${listSearch}` : appRoute(app)
   const crumbs = [{ label: app.name, to, state: appState(app) }]
-  if (pageCrumb) crumbs.push({ label: pageCrumb })
+  // A page names one crumb (a site ID), or a trail of them (UEP-21:
+  // Submissions / Batch #40), each { label, to? }.
+  if (Array.isArray(pageCrumb)) crumbs.push(...pageCrumb)
+  else if (pageCrumb) crumbs.push({ label: pageCrumb })
   return crumbs
 }
 
@@ -55,7 +58,7 @@ function readLastApp() {
 export default function AppShell() {
   const { user, logout, mustChangePassword } = useAuth()
   const location = useLocation()
-  const { counts } = useHomeData()
+  const { counts, late } = useHomeData()
   const [pageMode, setPageMode] = useState(PAGE_MODE.scroll)
   const [pageCrumb, setPageCrumb] = useState(null)
   const pageModeValue = useMemo(() => ({ setMode: setPageMode }), [])
@@ -64,8 +67,8 @@ export default function AppShell() {
   // While an administrator-issued password is outstanding every app answers
   // 403, so none is offered.
   const apps = useMemo(
-    () => (mustChangePassword ? [] : appsFor(user?.role?.name)),
-    [mustChangePassword, user?.role?.name],
+    () => (mustChangePassword ? [] : appsFor(user)),
+    [mustChangePassword, user],
   )
   const isHome = location.pathname === '/home'
   // A page shared by two apps (a dashboard in its own app and in Insights)
@@ -93,7 +96,7 @@ export default function AppShell() {
         onSignOut={logout}
       />
       <div className="uep-shell-body">
-        {!isHome && <AppRail app={app} activePage={page} counts={counts} />}
+        {!isHome && <AppRail app={app} activePage={page} counts={counts} late={late} />}
         <main className={`main main-${pageMode} uep-shell-main ${isHome ? 'is-home' : ''}`.trim()}>
           <PageCrumbContext.Provider value={setPageCrumb}>
           <PageModeContext.Provider value={pageModeValue}>

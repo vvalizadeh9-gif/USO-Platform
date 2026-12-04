@@ -46,6 +46,9 @@ const FILTERS_FOR_BUCKET = {
   problematic: ['province_id', 'contractor_id', 'category', 'age_band', 'overdue'],
   remaining: ['province_id', 'contractor_id'],
   delivered: ['province_id', 'contractor_id'],
+  assigned_all: ['province_id'],
+  assigned_done: ['province_id', 'age_band'],
+  assigned_pending: ['province_id'],
 }
 
 /** Every parameter this page carries in the URL, so one place knows them all. */
@@ -339,7 +342,9 @@ export default function SiteList() {
           label="Figure"
           value={bucket}
           onChange={setBucket}
-          options={Object.entries(BUCKET_LABEL).map(([key, label]) => ({ value: key, label }))}
+          options={Object.entries(BUCKET_LABEL)
+            .filter(([key]) => isContractor || !key.startsWith('assigned_'))
+            .map(([key, label]) => ({ value: key, label }))}
         />
         {options.has('province_id') && (
           <Select
@@ -380,7 +385,13 @@ export default function SiteList() {
                one it is measuring here: an ongoing site is waiting to be
                driven, a problematic one is stuck. Calling both "Waiting"
                would say a blocked site is queued. */
-            label={bucket === 'problematic' ? 'Stuck for' : 'Waiting'}
+            label={
+              bucket === 'problematic'
+                ? 'Stuck for'
+                : bucket === 'assigned_done'
+                  ? 'Assignment to DT done'
+                  : 'Waiting'
+            }
             value={searchParams.get('age_band') || ''}
             onChange={(v) => setFilter('age_band', v)}
             placeholder="Any age"

@@ -126,7 +126,9 @@ function YearChart({ progress, stream, year, selected, onSelect, isContractor, a
 function YearTrack({ track, label }) {
   return (
     <div className="acc-yeartrack" data-testid="year-track">
-      <span className="acc-yeartrack-label">Year plan</span>
+      <span className="acc-yeartrack-label">
+        Year plan{label === 'Your PIP' && ' · Your PIP'}
+      </span>
       <span
         className="acc-yeartrack-bar"
         role="img"

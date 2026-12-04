@@ -14,8 +14,8 @@ from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
+from app.core.access import Area, Feature as F, require_access
 from app.core.database import get_db
-from app.core.deps import ADMIN, get_current_user, require_roles
 from app.core.jalali import format_shamsi
 from app.models.reference import User
 from app.models.workitem import Site, Village, WorkItem
@@ -61,15 +61,17 @@ from app.services.my_work_scope import SCOPE_REMAINING, SCOPES
 
 router = APIRouter(prefix="/acceptance", tags=["my-work"])
 
-require_filer = require_roles(*S.FILING_ROLES)
-require_decider = require_roles(*S.DECIDING_ROLES)
+require_filer = require_access(F.ACCEPTANCE_FILING, "edit")
+require_decider = require_access(F.ACCEPTANCE_APPROVE, "edit")
+#: The scan upload is also how a basket owner attaches a file to "Mark fixed"
+#: (UEP-24 F10); the token is only redeemable by whoever uploaded it.
+require_scan_uploader = require_access(F.SCAN_UPLOAD, "edit")
 
 
-def require_worker(user: User = Depends(get_current_user)) -> User:
-    """Anyone but Admin: the systems role does no operational work."""
-    if user.role.name == ADMIN:
-        raise HTTPException(403, "You do not have permission to perform this action")
-    return user
+#: Acceptance > Filing: the roles in ``Area.ACCEPTANCE_WORKSPACE`` of the
+#: central permission map. Admin does no operational work; a Regional manager
+#: and the problem-category owners have no acceptance workspace.
+require_worker = require_access(Area.ACCEPTANCE_WORKSPACE)
 
 
 # --------------------------------------------------------------------------
@@ -290,14 +292,15 @@ def resolve_villages(
 def upload_scan(
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
-    user: User = Depends(require_filer),
+    user: User = Depends(require_scan_uploader),
 ) -> ScanUploaded:
     """Store one scanned letter and return the token a letter names it by."""
     try:
         content = evidence_store.read_capped(file.file)
-        scan_id, scan = scan_tokens.issue(file.filename or "", content, user_id=user.id)
+        scan_id, scan = scan_tokens.issue(db, file.filename or "", content, user_id=user.id)
     except evidence_store.EvidenceError as exc:
         raise _error(400, "scan_invalid", str(exc), [{"field": "file", "code": "scan_invalid"}]) from None
+    db.commit()
     return ScanUploaded(
         scan_id=scan_id, filename=scan.filename, content_type=scan.content_type,
         size_bytes=scan.size_bytes, expires_at=datetime.fromisoformat(scan.expires_at),
@@ -346,6 +349,20 @@ def file_letter(
     )
 
 
+def _category_id(db: Session, code: str | None) -> int | None:
+    """A rejection category code (UEP-22) as its id; an unknown code is a 400."""
+    if not code:
+        return None
+    from app.models.acceptance_case import AcceptanceRejectionCategory
+
+    found = db.scalar(select(AcceptanceRejectionCategory.id).where(
+        AcceptanceRejectionCategory.code == code, AcceptanceRejectionCategory.active.is_(True)))
+    if found is None:
+        raise _error(400, "invalid_category", "Unknown rejection category",
+                     [{"field": "category", "code": "invalid"}])
+    return found
+
+
 @router.post("/letters/review", response_model=LetterReviewed)
 def review_letter(
     payload: LetterReviewIn,
@@ -360,7 +377,8 @@ def review_letter(
             letter_number=payload.letter_number, submission_ids=payload.submission_ids,
             reason=payload.reason,
             items=[
-                letters.ReviewItem(i.submission_id, i.version, i.reason)
+                letters.ReviewItem(i.submission_id, i.version, i.reason,
+                                   _category_id(db, i.category))
                 for i in payload.items or ()
             ] or None,
             shared_reason=payload.shared_reason,

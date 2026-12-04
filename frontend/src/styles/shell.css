@@ -65,16 +65,11 @@
   color: var(--uep-text);
   text-decoration: none;
 }
-.uep-logo-tile {
+/* The UEP mark (UEP-26), the light version. */
+.uep-logo-mark {
+  display: block;
   width: var(--uep-logo-tile);
   height: var(--uep-logo-tile);
-  display: grid;
-  place-items: center;
-  border-radius: var(--uep-radius-control);
-  background: var(--uep-accent);
-  color: var(--uep-on-accent);
-  font-size: var(--uep-fs-small);
-  font-weight: var(--uep-weight-semibold);
 }
 .uep-logo-word { font-size: var(--uep-fs-15); font-weight: var(--uep-weight-semibold); }
 
@@ -512,6 +507,16 @@
   font-weight: var(--uep-weight-semibold);
 }
 .uep-rail-count { font-size: var(--uep-fs-caption); font-weight: var(--uep-weight-medium); }
+/* UEP-37: somebody else's work; stays grey when late or on the open page. */
+.uep-rail-count.is-muted { color: var(--uep-text-3); font-weight: var(--uep-weight-regular); }
+/* UEP-32: a page with late items. */
+.uep-rail-count.is-late {
+  padding: 0 6px;
+  border-radius: var(--uep-radius-sm);
+  background: var(--uep-danger-tint);
+  color: var(--uep-danger);
+  font-weight: var(--uep-weight-semibold);
+}
 
 /* Narrow screens: the rail collapses to its header; on mobile it stacks. */
 @media (max-width: 1100px) {
@@ -803,3 +808,28 @@ html[data-uep-motion='reduce'] .uep-select-menu { animation: none; }
 .uep-select-group { padding: var(--uep-space-8) var(--uep-space-8) var(--uep-space-4); font-size: var(--uep-fs-caption); color: var(--uep-text-3); }
 .uep-select-empty { padding: var(--uep-space-8); font-size: var(--uep-fs-small); color: var(--uep-text-3); }
 
+
+/* UEP-37: the Updates bell and its list. */
+.uep-bell { position: relative; }
+.uep-bell-dot {
+  position: absolute; top: 2px; right: 0; min-width: 16px; height: 16px; padding: 0 4px; border-radius: var(--uep-radius-pill);
+  background: var(--uep-danger); color: var(--uep-surface); font-size: 11px; line-height: 16px; font-weight: var(--uep-weight-semibold); text-align: center;
+}
+.uep-updates { right: var(--uep-space-12); width: 360px; max-height: 70vh; overflow-y: auto; transform-origin: top right; padding: var(--uep-space-8); }
+.uep-updates-title { display: block; padding: 4px var(--uep-space-8) var(--uep-space-8); font-size: var(--uep-fs-small); }
+.uep-updates-empty { margin: 0; padding: var(--uep-space-8); color: var(--uep-text-3); font-size: var(--uep-fs-small); }
+.uep-updates-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.uep-updates-list a { display: flex; flex-direction: column; gap: 2px; padding: 8px var(--uep-space-8); border-radius: var(--uep-radius-control); color: var(--uep-text); text-decoration: none; }
+.uep-updates-list a:hover { background: var(--uep-page); }
+.uep-updates-list .is-new a { box-shadow: inset 3px 0 0 var(--uep-accent); }
+.uep-updates-head { display: flex; justify-content: space-between; gap: var(--uep-space-8); font-weight: var(--uep-weight-semibold); font-size: var(--uep-fs-small); }
+.uep-updates-head small { color: var(--uep-text-3); font-weight: var(--uep-weight-regular, 400); font-size: var(--uep-fs-caption); white-space: nowrap; }
+.uep-updates-text { font-size: var(--uep-fs-small); color: var(--uep-text-2); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+
+/* UEP-38: the rail is never squeezed or scrolled out of view. A page wider
+   than the window is clipped inside the main column, not slid across the rail. */
+/* Both axes: `clip` on one beside `hidden` on the other computes to `hidden`,
+   which focus can still scroll. */
+.uep-shell { overflow: clip; }
+.uep-shell-main { min-width: 0; }
+@media (min-width: 769px) { .uep-rail { flex: none; } }

@@ -43,6 +43,9 @@ from collections import defaultdict
 
 from sqlalchemy.orm import Session
 
+from app.core.deps import CONTRACTOR
+from app.services.acceptance_cases import counts
+from app.services.acceptance_cases import scope as case_scope
 from app.models.reference import Province
 from app.services import acceptance_universe
 from app.services import acceptance_workflow as flow
@@ -212,7 +215,13 @@ class AcceptanceAnalytics:
             return self._rows
 
         # Plain columns, not ORM objects: see ``acceptance_universe`` for why.
-        work_items = acceptance_universe.load(self._db, self._user)
+        # A contractor's villages are those with a case (UEP-38), and their
+        # own company is already decided there.
+        case_ids = None
+        if self._user.role.name == CONTRACTOR:
+            counts.ensure_synced(self._db)
+            case_ids = case_scope.contractor_case_villages(self._db, self._user)
+        work_items = acceptance_universe.load(self._db, self._user, case_ids)
 
         rows: list[_Row] = []
         # Every هدف village, drive-tested or not. Acceptance cannot start until
@@ -226,7 +235,8 @@ class AcceptanceAnalytics:
             if self._province_ids is not None and province_id not in self._province_ids:
                 continue
             if (
-                self._contractor_id is not None
+                case_ids is None
+                and self._contractor_id is not None
                 and wi.dt_sc_contractor_id != self._contractor_id
             ):
                 continue
@@ -290,7 +300,11 @@ class AcceptanceAnalytics:
         ict = _verdict_counts(v.ict for v in units)
         cra = _verdict_counts(v.cra for v in units)
         onair = [r for r in self._load_rows() if r.onair]
+        own = (
+            {"in_acceptance": total} if self._user.role.name == CONTRACTOR else {}
+        )
         return {
+            **own,
             # The head of the funnel: every هدف village on a live site,
             # whether or not its drive test is finished. It is the only figure
             # in the band that is not a share of the DT-Done universe, and it
@@ -612,7 +626,9 @@ class AcceptanceAnalytics:
 #: list. They are not independent filters that could be combined: each is a
 #: figure the band already shows, and naming them one-for-one is what keeps
 #: the panel's count equal to the number that was clicked.
-SITE_METRICS = ("onair", "dt_done", "approved", "remaining", "rejected", "remained")
+SITE_METRICS = (
+    "onair", "dt_done", "approved", "remaining", "rejected", "remained", "in_acceptance",
+)
 
 #: What the panel calls each figure, in the words the card used.
 METRIC_LABEL = {
@@ -622,6 +638,7 @@ METRIC_LABEL = {
     "remaining": "remaining villages",
     "rejected": "rejected villages",
     "remained": "villages still waiting",
+    "in_acceptance": "villages in acceptance",
 }
 
 
@@ -634,6 +651,8 @@ def _is_remaining(row) -> bool:
 _METRIC_PREDICATE = {
     "onair": lambda r: r.onair,
     "dt_done": lambda r: r.dt_done,
+    # A contractor's rows are already their case villages (UEP-38).
+    "in_acceptance": lambda r: r.dt_done,
     "approved": lambda r: r.dt_done and r.unit.bucket == flow.BUCKET_CLOSED,
     "remaining": _is_remaining,
     "rejected": lambda r: _is_remaining(r) and REJECTED in (r.unit.ict, r.unit.cra),

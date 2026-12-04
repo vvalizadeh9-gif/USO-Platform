@@ -117,30 +117,44 @@ _AREA_MEASURES = (("onair", "On air"), ("dt", "DT done"), ("full", "Fully approv
                   ("ict", "ICT approved"), ("cra", "CRA approved"))
 
 
+def _pending(measures: dict, villages: int, key: str) -> int:
+    """What a measure still waits for: On air and DT done out of villages,
+    the approvals out of DT-done villages (the screen's rule, UEP-38)."""
+    base = villages if key in ("onair", "dt") else measures["dt"]["count"]
+    return base - measures[key]["count"]
+
+
 def area(payload: dict) -> BuiltWorkbook:
     """One row per breakdown member, then the scope and national on their
     own sheet. On air, DT done and Fully approved are % of villages; ICT and
     CRA are % of DT-done villages."""
-    measure_header = [h for _k, label in _AREA_MEASURES for h in (label, f"{label} %")]
+    measure_header = [
+        h for _k, label in _AREA_MEASURES for h in (label, f"{label} pending", f"{label} %")
+    ]
     header = ["Name", "Villages", *measure_header, "Compared"]
 
-    def figures(measures: dict) -> list:
-        return [v for k, _l in _AREA_MEASURES for v in (measures[k]["count"], measures[k]["rate"])]
+    def figures(measures: dict, villages: int) -> list:
+        return [
+            v
+            for k, _l in _AREA_MEASURES
+            for v in (measures[k]["count"], _pending(measures, villages, k), measures[k]["rate"])
+        ]
 
     rows = (
-        [r["name"], r["villages"], *figures(r["measures"]),
+        [r["name"], r["villages"], *figures(r["measures"], r["villages"]),
          "Not compared" if r["low_sample"] else "Yes"]
         for r in payload["rows"]
     )
     totals, national = payload["totals"], payload["national"]
     headline = (
-        [label, totals[k]["count"], totals[k]["rate"], national[k]]
+        [label, totals[k]["count"], _pending(totals, totals["villages"], k),
+         totals[k]["rate"], national[k]]
         for k, label in _AREA_MEASURES
     )
     return _write([
         ("Breakdown", header, rows),
-        ("Scope", ["Measure", "Count", "Rate %", "National %"],
-         [["Villages", totals["villages"], None, None], *headline]),
+        ("Scope", ["Measure", "Count", "Pending", "Rate %", "National %"],
+         [["Villages", totals["villages"], None, None, None], *headline]),
         _about([("Scope", payload["scope"]["label"]), ("Breakdown", payload["breakdown"]),
                 ("As of", "today")]),
     ])

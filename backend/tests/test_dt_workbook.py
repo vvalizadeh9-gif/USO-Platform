@@ -426,18 +426,10 @@ def test_a_contractors_ledger_holds_only_their_own_row(client, world):
     assert "Alfa Drive Tests" not in names
 
 
-def test_a_category_owner_gets_no_ledger_and_only_their_own_fixes(client, world):
-    wb = _workbook(client, world["owner"])
-
-    assert "Contractor ledger" not in wb.sheetnames
-    assert wb.sheetnames == ["Summary", "Sites", "Open fixes", "Provinces"]
-
-    # One of the two open fixes is routed to this role; the other is not
-    # theirs to see, and the scope is what keeps it out.
-    fixes = _rows(wb["Open fixes"])
-    assert len(fixes) == 1
-    owner_col = [c.value for c in wb["Open fixes"][1]].index("Owner role")
-    assert {r[owner_col] for r in fixes} == {world["ids"]["owner_role"]}
+def test_a_category_owner_is_refused_the_dashboard_workbook(client, world):
+    """UEP role access: the Drive test dashboard's export is not a
+    problem-category owner's -- they have no Insights at all."""
+    assert client.get(EXPORT, headers=world["owner"]).status_code == 403
 
 
 # ------------------------------------------------------- 3. scope and shape
@@ -465,9 +457,25 @@ def test_a_province_outside_the_scope_gives_an_empty_but_valid_file(client, worl
 
 def test_an_empty_scope_still_produces_every_sheet_and_header(client, world):
     """A file with no rows is still a file somebody can open and read."""
+    # A coordinator is created with an area (UEP-24 F12); an account from
+    # before that rule can still have none, so the grant is removed here.
+    from app.core.database import SessionLocal
+    from app.models.reference import Province, User
+
+    db = SessionLocal()
+    try:
+        some_province = db.query(Province.id).order_by(Province.id).first()[0]
+    finally:
+        db.close()
     empty = _make_user(
-        client, world["admin"], "wb_nowhere", "Coordinator", province_ids=[]
+        client, world["admin"], "wb_nowhere", "Coordinator", province_ids=[some_province]
     )
+    db = SessionLocal()
+    try:
+        db.query(User).filter(User.username == "wb_nowhere").one().provinces = []
+        db.commit()
+    finally:
+        db.close()
     wb = _workbook(client, empty)
 
     assert wb.sheetnames == [

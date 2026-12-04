@@ -574,9 +574,6 @@ tbody tr:last-child td { border-bottom: none; }
 .field-error {
   font-size: var(--uep-fs-caption); color: var(--uep-status-danger-ink); font-weight: 500;
 }
-.field-warning {
-  font-size: var(--uep-fs-caption); color: var(--uep-status-pending-ink); font-weight: 500;
-}
 
 /* Inputs with an inline trailing action (e.g. show/hide password) */
 .input-with-action { position: relative; display: flex; }
@@ -1299,29 +1296,6 @@ a.stepper-step:focus-visible { outline: 2px solid var(--uep-accent); outline-off
 .field-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 @media (max-width: 600px) { .field-pair { grid-template-columns: minmax(0, 1fr); } }
 
-/* ---------- My Drive Tests: table beside its own fill-in panel ----------
-   A fixed-width side column rather than a second equal one; the panel is
-   optional, not the fixed part of every row. Below the breakpoint
-   there is no room to show both, and stacking the panel under a long table
-   would bury it below a full scroll; a fixed overlay keeps it one tap away
-   from wherever the table is scrolled to. */
-.mydt-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 340px;
-  gap: 20px;
-  align-items: start;
-}
-@media (max-width: 900px) {
-  .mydt-grid { grid-template-columns: minmax(0, 1fr); }
-  .mydt-panel {
-    position: fixed;
-    inset: 72px 12px 12px;
-    z-index: 150;
-    overflow-y: auto;
-    box-shadow: var(--uep-shadow-popover);
-  }
-}
-
 /* An action card's secondary escape hatch, below a hairline rather than in
    a competing box of its own. */
 .card-foot { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--uep-divider); }
@@ -1331,81 +1305,6 @@ a.stepper-step:focus-visible { outline: 2px solid var(--uep-accent); outline-off
   color: var(--uep-text-2); font-size: var(--uep-fs-small); font-weight: 500;
 }
 .disclosure:hover { color: var(--uep-text); }
-
-/* ---------- Date field ---------- */
-.datefield { position: relative; display: flex; flex-direction: column; gap: 5px; max-width: 210px; }
-.datefield-control {
-  display: flex; align-items: center;
-  background: var(--uep-surface);
-  border: 1px solid var(--uep-border);
-  border-radius: var(--uep-radius-control);
-  transition: border-color 0.15s, box-shadow 0.15s;
-}
-.datefield-control:focus-within {
-  border-color: var(--uep-accent);
-  box-shadow: 0 0 0 3px var(--uep-accent-tint);
-}
-.datefield-input {
-  flex: 1; min-width: 0;
-  border: none; background: none; outline: none;
-  padding: 10px 0 10px 12px;
-  color: var(--uep-text);
-  letter-spacing: 0.02em;
-}
-.datefield-toggle {
-  display: inline-flex; align-items: center; justify-content: center;
-  width: 34px; height: 34px; margin-right: 3px;
-  border: none; background: none; border-radius: var(--uep-radius-control);
-  color: var(--uep-text-3); transition: color 0.15s, background 0.15s;
-}
-.datefield-toggle:hover { color: var(--uep-text); background: var(--uep-surface-subtle); }
-
-.datefield-pop {
-  position: absolute; top: calc(100% + 6px); left: 0; z-index: 30;
-  width: 268px; padding: 12px;
-  background: var(--uep-surface);
-  border: 1px solid var(--uep-border);
-  border-radius: var(--uep-radius-card);
-  box-shadow: var(--uep-shadow-popover);
-}
-.datefield-head {
-  display: flex; align-items: center; justify-content: space-between;
-  margin-bottom: 10px;
-}
-.datefield-head b { font-size: var(--uep-fs-body); font-family: var(--uep-font-sans); }
-.datefield-nav {
-  display: inline-flex; align-items: center; justify-content: center;
-  width: 26px; height: 26px; border-radius: var(--uep-radius-control);
-  border: none; background: none; color: var(--uep-text-2);
-}
-.datefield-nav:hover { background: var(--uep-surface-subtle); color: var(--uep-text); }
-.datefield-week, .datefield-grid {
-  display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px;
-}
-.datefield-week span {
-  text-align: center; font-size: var(--uep-fs-caption); font-weight: 600;
-  color: var(--uep-text-3); text-transform: uppercase; letter-spacing: 0.04em;
-  padding-bottom: 4px;
-}
-.datefield-grid { outline: none; }
-.datefield-grid:focus-visible { box-shadow: 0 0 0 3px var(--uep-accent-tint); border-radius: var(--uep-radius-control); }
-.datefield-day {
-  height: 32px; border: none; background: none; border-radius: var(--uep-radius-control);
-  font-size: var(--uep-fs-small); color: var(--uep-text); font-variant-numeric: tabular-nums;
-  transition: background 0.12s, color 0.12s;
-}
-.datefield-day:hover { background: var(--uep-surface-subtle); }
-.datefield-day.is-outside { color: var(--uep-text-3); opacity: 0.55; }
-.datefield-day.is-today { box-shadow: inset 0 0 0 1px var(--uep-accent); color: var(--uep-accent-hover); font-weight: 600; }
-.datefield-day.is-selected {
-  background: var(--uep-accent); color: var(--uep-on-accent); font-weight: 600;
-  box-shadow: none;
-}
-.datefield-foot {
-  display: flex; justify-content: flex-end;
-  margin-top: 10px; padding-top: 10px;
-  border-top: 1px solid var(--uep-divider);
-}
 
 /* ===================================================================
    Drive Test dashboard.
@@ -2651,30 +2550,15 @@ a.dt-contractor-name:hover { text-decoration: underline; text-decoration-color: 
 
 
 /* ===================================================================
-   Monthly plan (PIP) — the contractor's screen
-   Card, pill, button and stat patterns are the platform's own; what is
-   here is only what this screen needs and nothing else has: a track
-   with a calendar marker on it, and the marks of the six-month chart.
+   Monthly plan (PIP) — the contractor's revision panel. The rest of the
+   contractor's screen is in monthly-plan.css (prefix cp-).
    =================================================================== */
-.pip-title {
-  font-family: var(--uep-font-sans);
-  font-size: var(--uep-fs-queue-count);
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
-
 .pip-lbl {
   font-size: var(--uep-fs-caption);
   text-transform: uppercase;
   letter-spacing: 0.07em;
   color: var(--uep-text-3);
   font-weight: 600;
-}
-
-.pip-sep {
-  border-top: 1px solid var(--uep-border);
-  margin-top: 24px;
-  padding-top: 20px;
 }
 
 /* The PM's comment. Amber, and directly above the field that answers it. */
@@ -2690,82 +2574,7 @@ a.dt-contractor-name:hover { text-decoration: underline; text-decoration-color: 
 }
 .pip-note-msg { font-size: var(--uep-fs-body); color: var(--uep-status-pending-ink); opacity: 0.94; margin-top: 2px; }
 
-/* The entry row: the number, the one thing to do with it, and where it stands. */
-.pip-entry {
-  display: flex; align-items: flex-end; flex-wrap: wrap;
-  gap: 16px; margin-top: 18px;
-}
 .pip-entry-field { display: flex; flex-direction: column; gap: 8px; }
-.pip-num {
-  width: 124px; height: 52px; text-align: center;
-  border: 2px solid var(--uep-accent);
-  font-family: var(--uep-font-sans); font-size: var(--uep-fs-page-title); font-weight: 700;
-}
-.pip-locked {
-  font-family: var(--uep-font-sans); font-size: var(--uep-fs-kpi); font-weight: 700;
-  line-height: 1.1;
-}
-.pip-meta { font-size: var(--uep-fs-small); color: var(--uep-text-3); padding-bottom: 12px; }
-.pip-late { color: var(--uep-status-pending-ink); font-weight: 600; }
-
-.pip-trio {
-  display: grid; grid-template-columns: repeat(3, 1fr);
-  gap: 10px; margin-top: 12px;
-}
-.pip-stat-hl { background: var(--uep-accent-tint); }
-
-/* Delivered against PIP, with the calendar marked on it. */
-.pip-standing { margin-top: 18px; }
-.pip-standtop {
-  display: flex; justify-content: space-between; align-items: baseline;
-  font-size: var(--uep-fs-small); color: var(--uep-text-2); margin-bottom: 8px;
-}
-.pip-standtop b { font-family: var(--uep-font-sans); font-size: var(--uep-fs-card-title); color: var(--uep-text); }
-.pip-trackwrap { position: relative; }
-.pip-track {
-  position: relative; height: 14px; overflow: hidden;
-  background: var(--uep-track); border-radius: var(--uep-radius-pill);
-}
-.pip-track > i {
-  position: absolute; left: 0; top: 0; bottom: 0;
-  background: var(--uep-accent); border-radius: var(--uep-radius-pill);
-}
-.pip-pace {
-  position: absolute; top: -5px; bottom: -5px; width: 2px;
-  background: var(--uep-text-2); border-radius: var(--uep-radius-sm);
-}
-.pip-pacelbl { font-size: var(--uep-fs-caption); color: var(--uep-text-2); margin-top: 7px; }
-
-/* The six-month chart. */
-.pip-legend {
-  display: flex; flex-wrap: wrap; gap: 6px 16px;
-  font-size: var(--uep-fs-small); color: var(--uep-text-2);
-}
-.pip-legend span { display: flex; align-items: center; gap: 6px; }
-.pip-key { width: 12px; height: 12px; border-radius: var(--uep-radius-sm); flex: 0 0 auto; }
-.pip-key-band { background: var(--uep-track); box-shadow: inset 0 0 0 1px var(--uep-border); }
-.pip-key-bar { background: var(--uep-accent); }
-.pip-key-target { background: var(--uep-text); height: 3px; border-radius: var(--uep-radius-sm); width: 14px; }
-
-.pip-chart { width: 100%; height: auto; display: block; margin-top: 10px; }
-.pip-grid { stroke: var(--uep-border); stroke-width: 1; }
-.pip-axis { fill: var(--uep-text-3); font-size: var(--uep-fs-caption); font-variant-numeric: tabular-nums; }
-.pip-mlab { fill: var(--uep-text-2); font-size: var(--uep-fs-caption); }
-.pip-plab { font-family: var(--uep-font-sans); font-size: var(--uep-fs-small); font-weight: 600; }
-.pip-band { fill: var(--uep-track); }
-.pip-bar { fill: var(--uep-accent); }
-.pip-target { stroke: var(--uep-text); stroke-width: 3; stroke-linecap: round; }
-
-@keyframes pipGrow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
-
-@media (max-width: 720px) {
-  .pip-trio { grid-template-columns: 1fr; }
-  .pip-meta { padding-bottom: 0; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .pip-bar { animation: none !important; }
-}
 
 /* ---------- Acceptance dashboard ----------
    The Overview tab used to be small bordered cards inside bordered cards
@@ -3134,7 +2943,7 @@ a.lifecycle-step:focus-visible { outline: 2px solid var(--uep-accent); outline-o
 .gap-tab { display: flex; flex-direction: column; gap: 12px; min-height: 0; flex: 1 1 auto; }
 /* Full height (UEP-13 §3.11): the three cards stretch to the bottom, the
    legend is the footer row of the cards area. */
-.gap-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; flex: 1 1 auto; min-height: 0; }
+.gap-cards { display: grid; grid-template-columns: repeat(var(--gap-cards, 3), minmax(0, 1fr)); gap: 12px; flex: 1 1 auto; min-height: 0; }
 .gap-card.ui-card { padding: 16px; gap: 14px; min-width: 0; }
 .gap-card .ui-card-desc { font-size: var(--uep-fs-small); line-height: var(--uep-lh-meta); }
 /* Bottom-aligned, so a card whose description wraps keeps its tiles level
@@ -3250,7 +3059,6 @@ a.lifecycle-step:focus-visible { outline: 2px solid var(--uep-accent); outline-o
 .gap-drawer[data-authority="cra"] { --auth-ink: var(--uep-cra); }
 .gap-drawer-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex: none; }
 .gap-drawer-titles { min-width: 0; }
-.gap-drawer-eyebrow { font-size: var(--uep-fs-small); line-height: var(--uep-lh-meta); font-weight: 600; color: var(--uep-accent); }
 .gap-drawer-title {
   display: flex; align-items: center; gap: 8px; margin-top: 2px;
   font-size: var(--uep-fs-card-title); line-height: var(--uep-lh-heading); font-weight: 600;
@@ -3259,16 +3067,9 @@ a.lifecycle-step:focus-visible { outline: 2px solid var(--uep-accent); outline-o
   width: 32px; height: 32px; padding: 0; flex: none;
   display: inline-grid; place-items: center; border-radius: var(--uep-radius-control);
 }
-.gap-drawer-hero {
-  display: flex; align-items: center; gap: 16px; flex: none;
-  padding: 16px; background: var(--uep-surface-subtle);
-  border: 1px solid var(--uep-track); border-radius: var(--uep-radius-tile);
-}
-.gap-drawer-hero-text { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .gap-drawer-figure {
   font-size: var(--uep-fs-kpi); line-height: var(--uep-lh-figure); font-weight: 600; color: var(--auth-ink);
 }
-.gap-drawer-line { font-size: var(--uep-fs-small); line-height: var(--uep-lh-meta); color: var(--uep-text-2); font-variant-numeric: tabular-nums; }
 .gap-drawer-note { font-size: var(--uep-fs-caption); line-height: var(--uep-lh-caption); color: var(--uep-text-3); }
 .gap-drawer-lenses { align-self: flex-start; flex-wrap: nowrap; flex: none; max-width: 100%; }
 .gap-drawer-lenses .ui-seg-option { padding: 0 12px; }
@@ -3292,7 +3093,6 @@ a.lifecycle-step:focus-visible { outline: 2px solid var(--uep-accent); outline-o
   border-bottom: 1px solid var(--uep-border);
 }
 .gap-drawer-table .num { text-align: end; white-space: nowrap; }
-.gap-drawer-mark-col { width: 1%; padding-inline-start: 0; }
 .gap-drawer-name { font-weight: 500; min-width: 0; }
 .gap-drawer-name > span:first-child { display: block; }
 .gap-drawer-name .text-farsi { font-weight: 500; }
@@ -3302,18 +3102,6 @@ a.lifecycle-step:focus-visible { outline: 2px solid var(--uep-accent); outline-o
 .gap-drawer-table tr.is-unowned .gap-drawer-name > span:first-child { font-style: italic; color: var(--uep-text-2); }
 .gap-drawer-table td:nth-child(3) { font-weight: 600; }
 .gap-drawer-share { color: var(--uep-text-2); }
-.gap-drawer-foot {
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; flex: none;
-  padding-top: 12px; border-top: 1px solid var(--uep-divider);
-  font-size: var(--uep-fs-small); line-height: var(--uep-lh-meta); color: var(--uep-text-2);
-  font-variant-numeric: tabular-nums;
-}
-.gap-drawer-check { color: var(--uep-status-success-ink); font-weight: 600; }
-.gap-drawer-check.bad {
-  display: flex; align-items: flex-start; gap: 8px; flex-basis: 100%;
-  padding: 10px 14px; border-radius: var(--uep-radius-tile);
-  background: var(--uep-status-danger-soft); color: var(--uep-status-danger-ink);
-}
 .gap-drawer-empty { flex: 1 1 auto; min-height: 0; display: grid; place-items: center; }
 
 /* ----- ExportNumber (components/ExportNumber.jsx): a count that exports ----
@@ -3741,7 +3529,7 @@ a.lifecycle-step:focus-visible { outline: 2px solid var(--uep-accent); outline-o
   background: var(--uep-surface); color: var(--uep-text); font: inherit; font-size: var(--uep-fs-body); line-height: var(--uep-lh-control);
 }
 .mw-input:focus { outline: none; border-color: var(--uep-accent); box-shadow: 0 0 0 1px var(--uep-accent); }
-.mw-input::placeholder { color: var(--uep-text-3); }
+.mw-input::placeholder { color: var(--uep-placeholder); opacity: 1; }
 .mw-input.is-invalid, .mw-input.is-invalid:focus { border-color: var(--uep-status-danger-ink); }
 .mw-input.is-invalid::placeholder { color: var(--uep-status-danger-ink); }
 .mw-input-sm { height: 32px; padding: 0 8px; font-size: var(--uep-fs-small); line-height: var(--uep-lh-meta); }
@@ -3906,4 +3694,31 @@ a.lifecycle-step:focus-visible { outline: 2px solid var(--uep-accent); outline-o
 
 /* Shamsi text (UEP-13 §3.7): Vazirmatn, isolated right-to-left. */
 .uep-shamsi { font-family: var(--uep-font-persian); unicode-bidi: isolate; }
-.datefield-both { font-size: var(--uep-fs-caption); }
+
+/* A Shamsi day typed in Persian digits (components/ShamsiDayInput). */
+.uep-shamsi-input {
+  height: var(--uep-control-height);
+  width: 100%;
+  max-width: 160px;
+  padding: 0 var(--uep-space-12);
+  border: var(--uep-border-width) solid var(--uep-border-strong);
+  border-radius: var(--uep-radius-control);
+  background: var(--uep-surface);
+  color: var(--uep-text);
+  font-family: var(--uep-font-persian);
+  font-size: var(--uep-fs-body);
+}
+.uep-shamsi-input:focus-visible { outline: var(--uep-focus-outline-width) solid var(--uep-accent); outline-offset: var(--uep-focus-outline-offset); }
+
+/* UEP-38: the ICT | CRA switch sits in one row beside the legend. */
+.cov-map-head .cov-switch { display: inline-flex; flex-direction: row; flex-wrap: nowrap; flex: none; }
+.cov-map-head .cov-by { margin-inline-end: auto; white-space: nowrap; font-size: var(--uep-fs-small); color: var(--uep-text-2); }
+.cov-scope { margin: 0; flex: none; font-size: var(--uep-fs-small); color: var(--uep-text-3); }
+
+/* UEP-38: a gap's owners: one thin solid bar for each share. */
+.gap-drawer-total { flex: none; margin: 0; font-size: var(--uep-fs-small); color: var(--uep-text-2); }
+.gap-drawer-total .gap-drawer-figure { display: inline-block; margin-inline-end: var(--uep-space-8); }
+.gap-drawer-share-cell { display: flex; align-items: center; justify-content: flex-end; gap: var(--uep-space-8); }
+.gap-drawer-bar { width: 96px; height: 4px; border-radius: var(--uep-radius-pill); background: var(--uep-divider); overflow: hidden; }
+.gap-drawer-bar i { display: block; height: 100%; background: var(--auth-ink); }
+.gap-drawer-share-value { min-width: 48px; text-align: end; }

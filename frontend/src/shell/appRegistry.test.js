@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { appCount, appRoute, appsFor, locate, pageCount, queueCounts, queueLate } from './appRegistry'
+import { appCount, appGroupsFor as appGroupsForUser, appRoute, appsFor as appsForUser, locate, pageCount, queueCounts, queueLate } from './appRegistry'
+
+import { userWithAccess } from '../test/seededAccess'
+
+// UEP-25: navigation reads user.access; these tests name a role, so each gets
+// the access that role has on day one (the seed fixture).
+const appsFor = (role) => appsForUser(userWithAccess({ role: { name: role } }))
+const appGroupsFor = (role) => appGroupsForUser(userWithAccess({ role: { name: role } }))
 
 const ids = (apps) => apps.map((a) => a.id)
 
@@ -84,7 +91,7 @@ describe('counts come from the one /me/home response', () => {
   })
 
   it('ignores a preferred app that does not hold the page', () => {
-    expect(locate(appsFor('PM'), '/my-work', '', 'insights').app.id).toBe('acceptance')
+    expect(locate(appsFor('PM'), '/filing', '', 'insights').app.id).toBe('acceptance')
   })
 })
 
@@ -120,41 +127,59 @@ describe('Drive test rail without Dashboard', () => {
     expect(locate(apps, '/reports/drive-test', '', 'drive-test').app.id).toBe('insights')
   })
 
-  it('makes Explorer its own app, first in Rollout, for the Drive test roles only', () => {
-    for (const role of ['PM', 'Coordinator', 'Contractor', 'RegionalManager', 'Viewer']) {
+  it('makes Explorer its own app, first in Rollout, for every role the permission map offers it to', () => {
+    for (const role of ['PM', 'Coordinator', 'Contractor', 'RegionalManager', 'Viewer', 'CpgPower']) {
       const apps = appsFor(role)
       const rollout = apps.filter((a) => a.group === 'rollout')
       expect(rollout[0]).toMatchObject({ id: 'explorer', name: 'Explorer', icon: 'search--locate' })
       expect(rollout[0].pages).toEqual([expect.objectContaining({ label: 'Explorer', route: '/explorer' })])
       expect((apps.find((a) => a.id === 'drive-test')?.pages ?? []).map((p) => p.id)).not.toContain('explorer')
     }
-    expect(ids(appsFor('CpgPower'))).not.toContain('explorer')
+    expect(ids(appsFor('Admin'))).not.toContain('explorer')
     expect(locate(appsFor('PM'), '/explorer/sites/7', '').app.id).toBe('explorer')
   })
 
   it('labels and orders the Insights rail', () => {
     const insights = appsFor('PM').find((a) => a.id === 'insights')
     expect(insights.pages.map((p) => p.label)).toEqual([
-      'Drive test dashboard', 'Acceptance dashboard', 'Roles performance', 'Lifecycle gaps', 'Exports',
+      'Drive test dashboard', 'Acceptance dashboard', 'Roles performance', 'Lifecycle gaps', 'Acceptance baskets', 'Exports',
     ])
   })
 })
 
-// UEP-16: the Acceptance rail is Filing, ICT validation and CRA validation.
+// UEP-32: the Acceptance rail is ICT filing, CRA filing, ICT validation and
+// CRA validation; basket teams get My basket only.
 describe('Acceptance rail', () => {
   const pagesOf = (role) => appsFor(role).find((a) => a.id === 'acceptance')?.pages.map((p) => p.id)
 
-  it.each(['PM', 'Coordinator'])('gives %s Filing and both validation pages', (role) => {
-    expect(pagesOf(role)).toEqual(['filing', 'ict-validation', 'cra-validation'])
+  it.each(['PM', 'Coordinator'])('gives %s both filing and both validation pages', (role) => {
+    expect(pagesOf(role)).toEqual(['ict-filing', 'cra-filing', 'ict-validation', 'cra-validation'])
   })
 
-  it.each(['Contractor', 'RegionalManager', 'Viewer'])('gives %s Filing only', (role) => {
-    expect(pagesOf(role)).toEqual(['filing'])
+  it('gives a contractor both filing pages and no validation', () => {
+    expect(pagesOf('Contractor')).toEqual(['ict-filing', 'cra-filing'])
   })
 
-  it('opens on Filing and has no Dashboard or Letters', () => {
-    const app = appsFor('PM').find((a) => a.id === 'acceptance')
-    expect(appRoute(app)).toBe('/my-work')
+  it.each(['CpgPower', 'CpgPso', 'NwgPlanning'])('gives %s My basket only', (role) => {
+    expect(pagesOf(role)).toEqual(['my-basket'])
+  })
+
+  it('puts Submissions in the Drive test app, after Tests, counted by submit_to_ict (UEP-21)', () => {
+    const dt = appsFor('PM').find((a) => a.id === 'drive-test')
+    const ids = dt.pages.map((p) => p.id)
+    expect(ids.indexOf('submissions')).toBe(ids.indexOf('dt-tests') + 1)
+    expect(dt.pages.find((p) => p.id === 'submissions')).toMatchObject({ section: 'Drive test', route: '/submissions', queues: ['submit_to_ict'], icon: 'send' })
+    expect(locate(appsFor('PM'), '/submissions/batches/40', '').app.id).toBe('drive-test')
+    expect(appsFor('Contractor').find((a) => a.id === 'drive-test').pages.map((p) => p.id)).not.toContain('submissions')
+  })
+
+  it('gives a Regional Manager no Acceptance app', () => {
+    expect(pagesOf('RegionalManager')).toBeUndefined()
+  })
+
+  it.each(['PM', 'Coordinator', 'Contractor'])('opens on ICT filing for %s and has no Dashboard or Letters', (role) => {
+    const app = appsFor(role).find((a) => a.id === 'acceptance')
+    expect(appRoute(app)).toBe('/filing/ict')
     expect(app.pages.map((p) => p.route)).not.toContain('/reports/acceptance')
     expect(app.pages.map((p) => p.id)).not.toContain('letters')
   })
@@ -164,10 +189,12 @@ describe('Acceptance rail', () => {
     const ict = app.pages.find((p) => p.id === 'ict-validation')
     const cra = app.pages.find((p) => p.id === 'cra-validation')
     expect([ict.tile, cra.tile]).toEqual(['--uep-ict', '--uep-cra'])
-    const counts = { ict_to_validate: 12, cra_to_validate: 5, acceptance_filing: 30, ict_pending: 99 }
+    const counts = { ict_to_validate: 12, cra_to_validate: 5, acceptance_filing: 30, ict_pending: 99, cra_pending: 7 }
     expect(pageCount(ict, counts)).toBe(12)
     expect(pageCount(cra, counts)).toBe(5)
-    expect(pageCount(app.pages[0], counts)).toBe(30)
+    expect(pageCount(app.pages.find((p) => p.id === 'ict-filing'), counts)).toBe(99)
+    expect(pageCount(app.pages.find((p) => p.id === 'cra-filing'), counts)).toBe(7)
+    expect(locate(appsFor('Coordinator'), '/filing/cra/letter', '').page.id).toBe('cra-filing')
     expect(locate(appsFor('Coordinator'), '/validation/cra', '').page.id).toBe('cra-validation')
   })
 
@@ -178,5 +205,35 @@ describe('Acceptance rail', () => {
     }
     expect(queueCounts(home)).toEqual({ ict_to_validate: 3, acceptance_filing: 8 })
     expect(queueLate(home)).toEqual({ ict_to_validate: 1, acceptance_filing: 2 })
+  })
+})
+
+// UEP role access: what the launcher, Apps panel and rails offer each role.
+describe('role access matrix in the registry', () => {
+  const FIVE = ['NwgPlanning', 'ManagedService', 'HuaweiCleanup', 'CpgPower', 'CpgRolloutPM']
+  const pagesBy = (role) => Object.fromEntries(appsFor(role).map((a) => [a.id, a.pages.map((p) => p.id)]))
+
+  it('offers a Regional Manager exactly Explorer, Roles performance and Lifecycle gaps', () => {
+    expect(pagesBy('RegionalManager')).toEqual({ explorer: ['explorer'], insights: ['roles', 'gaps'] })
+  })
+
+  it.each(FIVE)('offers %s no Insights, Explorer, and only the Drive test pages it had', (role) => {
+    // UEP-32: the team basket roles work My basket, not Filing.
+    const filing = role === 'HuaweiCleanup' ? {} : { acceptance: ['my-basket'] }
+    expect(pagesBy(role)).toEqual({ explorer: ['explorer'], 'drive-test': ['fixes'], ...filing })
+    expect(appGroupsFor(role).map((g) => g.id)).not.toContain('insights')
+  })
+
+  it.each([
+    ['PM', ['dashboards', 'acceptance-dashboard', 'roles', 'gaps', 'acceptance-baskets', 'exports']],
+    ['Coordinator', ['dashboards', 'acceptance-dashboard', 'roles', 'gaps', 'acceptance-baskets']],
+    ['Viewer', ['dashboards', 'acceptance-dashboard', 'roles', 'gaps', 'acceptance-baskets']],
+    ['Contractor', ['dashboards', 'acceptance-dashboard', 'roles', 'gaps']],
+  ])('keeps %s Insights as it was', (role, pages) => {
+    expect(pagesBy(role).insights).toEqual(pages)
+  })
+
+  it('keeps Admin without Insights', () => {
+    expect(pagesBy('Admin').insights).toBeUndefined()
   })
 })

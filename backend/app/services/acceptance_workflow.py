@@ -519,7 +519,8 @@ def site_status(work_item: WorkItem) -> str:
 # Submitting
 # --------------------------------------------------------------------------
 def _validate_claims(
-    village: Village, claims: list[dict], *, expected: list[str] | None = None
+    village: Village, claims: list[dict], *, expected: list[str] | None = None,
+    partial: bool = False,
 ) -> list[dict]:
     """Check a set of per-technology claims against what CPM requested.
 
@@ -566,7 +567,9 @@ def _validate_claims(
             tech=carried[0],
         )
     missing = [t for t in expected if t not in given]
-    if missing:
+    # UEP-35: a letter may answer only some technologies (e.g. 2G now, 3G/4G
+    # on a later letter); the others stay waiting.
+    if missing and not (partial and given):
         raise WorkflowError(
             f"A status is required for {', '.join(missing)}",
             code="tech_missing",
@@ -648,6 +651,7 @@ def submit(
     user: User,
     source: str,
     carry_over: bool = False,
+    partial: bool = False,
 ) -> AcceptanceSubmission:
     """Record a claimed ICT or CRA verdict for one village. Caller commits.
 
@@ -689,7 +693,7 @@ def submit(
         )
 
     expected = techs_to_file(village, authority) if carry_over else None
-    validated = _validate_claims(village, claims, expected=expected)
+    validated = _validate_claims(village, claims, expected=expected, partial=partial)
 
     submission = AcceptanceSubmission(
         village_id=village.id,
@@ -851,6 +855,7 @@ def record_decided(
     claims: list[dict],
     user: User,
     source: str,
+    partial: bool = False,
 ) -> AcceptanceSubmission:
     """File a round that a coordinator or PM has already decided. Caller commits.
 
@@ -871,6 +876,7 @@ def record_decided(
         user=user,
         source=source,
         carry_over=True,
+        partial=partial,
     )
     db.flush()
     return _decide(

@@ -50,18 +50,26 @@ const located = async (name) => {
 vi.mock('./pages/explorer/ExplorerList', () => located('explorer'))
 vi.mock('./pages/explorer/SiteRecord', () => located('site-record'))
 vi.mock('./pages/Home', () => page('home'))
-vi.mock('./pages/mywork/MyWork', () => located('my-work'))
+vi.mock('./pages/filing/FilingPage', () => located('filing'))
+vi.mock('./pages/filing/FillByLetterPage', () => located('fill-by-letter'))
+vi.mock('./pages/filing/BasketPage', () => located('my-basket'))
+vi.mock('./pages/reports/AcceptanceBaskets', () => page('baskets'))
 vi.mock('./pages/validation/ValidationPage', () => located('validation'))
 vi.mock('./pages/monthlyplan/MonthlyPlan', () => page('monthly-plan'))
 vi.mock('./pages/reports/AcceptanceDashboard', () => page('acceptance'))
 vi.mock('./pages/reports/rolesPerformance/RolesPerformance.jsx', () => page('kpi'))
 vi.mock('./pages/mojri/MojriImport', () => page('mojri'))
 vi.mock('./pages/Admin', () => page('admin'))
+vi.mock('./pages/reports/LifecycleGaps.jsx', () => page('gaps'))
+vi.mock('./pages/drivetest/SiteList', () => page('dt-sites'))
+// The standard no-access screen, which every refused route now shows.
+vi.mock('./components/NoAccess', () => page('no-access'))
 vi.mock('./pages/ChangePassword', () => page('change-password'))
+vi.mock('./pages/admin/SignInSettingsPage', () => page('signin-settings'))
 
 const mockAuth = vi.hoisted(() => ({ current: null }))
 vi.mock('./context/AuthContext', () => ({
-  useAuth: () => mockAuth.current,
+  useAuth: () => globalThis.withSeededAccess(mockAuth.current),
 }))
 
 const App = (await import('./App')).default
@@ -129,27 +137,26 @@ describe('where "/" lands', () => {
   )
 
   // Neither owns queues of their own.
-  it('sends a Regional Manager to Roles Performance (My area)', async () => {
+  it('sends a Regional Manager to Home (its region variant)', async () => {
     signedInAs('RegionalManager')
-    expect(await landOn('/')).toBe('kpi')
+    expect(await landOn('/')).toBe('home')
   })
 
-  it('sends a Viewer to the Drive Test dashboard', async () => {
+  it('sends a Viewer to Roles Performance', async () => {
     signedInAs('Viewer')
-    expect(await landOn('/')).toBe('dt-dashboard')
+    expect(await landOn('/')).toBe('kpi')
   })
 })
 
 describe('the Home route', () => {
-  // A Regional Manager has a Home (the acceptance headline queues) but still
-  // lands on Roles Performance; Home is a link away.
+  // A Regional Manager lands on Home's region variant.
   it('opens Home for a Regional Manager who asks for it', async () => {
     signedInAs('RegionalManager')
     expect(await landOn('/home')).toBe('home')
   })
 
   it.each([
-    ['Viewer', 'dt-dashboard'],
+    ['Viewer', 'kpi'],
     ['Admin', 'admin'],
   ])('sends %s to their own landing instead of a Home they do not have', async (role, home) => {
     signedInAs(role)
@@ -171,8 +178,7 @@ describe('the removed Action Center', () => {
 describe('guarded routes', () => {
   it('keeps a non-owner out of the fix queue', async () => {
     signedInAs('Coordinator')
-    // Bounced to "/", which for a queue-working role is Home.
-    expect(await landOn('/my-fix-queue')).toBe('home')
+    expect(await landOn('/my-fix-queue')).toBe('no-access')
   })
 
   it('lets a category owner into the fix queue', async () => {
@@ -183,7 +189,7 @@ describe('guarded routes', () => {
   // The monthly plan is the one screen Admin is deliberately kept off. Not a
   // permission the interface invents -- deciding a contractor's monthly target
   // is an operational act, and Admin is a systems role (ARCHITECTURE.md).
-  it.each(['Contractor', 'PM', 'Coordinator', 'RegionalManager', 'Viewer'])(
+  it.each(['Contractor', 'PM', 'Coordinator', 'Viewer'])(
     'lets %s onto the monthly plan',
     async (role) => {
       signedInAs(role)
@@ -193,18 +199,17 @@ describe('guarded routes', () => {
 
   it('sends an admin away from the monthly plan', async () => {
     signedInAs('Admin')
-    // "/" for an admin is the console, which is where they belong.
-    expect(await landOn('/monthly-plan')).toBe('admin')
+    expect(await landOn('/monthly-plan')).toBe('no-access')
   })
 
   it('keeps a category owner off it too, as the server does', async () => {
     signedInAs('NwgPlanning')
-    expect(await landOn('/monthly-plan')).toBe('home')
+    expect(await landOn('/monthly-plan')).toBe('no-access')
   })
 
   it('keeps a contractor out of the admin console', async () => {
     signedInAs('Contractor')
-    expect(await landOn('/admin')).toBe('home')
+    expect(await landOn('/admin')).toBe('no-access')
   })
 
   it('lets a PM into the admin console, where the backend narrows what they see', async () => {
@@ -223,19 +228,90 @@ describe('guarded routes', () => {
 
   it('sends an admin away from the Mojri import', async () => {
     signedInAs('Admin')
-    expect(await landOn('/mojri-tracker')).toBe('admin')
+    expect(await landOn('/mojri-tracker')).toBe('no-access')
+  })
+
+  it.each(['Coordinator', 'Contractor', 'RegionalManager', 'Viewer'])(
+    'keeps %s off the Mojri import',
+    async (role) => {
+      signedInAs(role)
+      expect(await landOn('/mojri-tracker')).toBe('no-access')
+    },
+  )
+})
+
+// UEP role access: the matrix in the central permission map (lib/access.js).
+describe('role access matrix routes', () => {
+  const FIVE = ['NwgPlanning', 'ManagedService', 'HuaweiCleanup', 'CpgPower', 'CpgRolloutPM']
+
+  it.each([
+    ['/reports/kpi', 'kpi'],
+    ['/reports/gaps', 'gaps'],
+    ['/explorer', 'explorer'],
+    ['/explorer/sites/7', 'site-record'],
+  ])('lets a Regional Manager open %s', async (path, expected) => {
+    signedInAs('RegionalManager')
+    expect(await landOn(path)).toBe(expected)
   })
 
   it.each([
-    ['Coordinator', 'home'],
-    ['Contractor', 'home'],
-    ['RegionalManager', 'kpi'],
-    ['Viewer', 'dt-dashboard'],
-  ])(
-    'keeps %s off the Mojri import',
-    async (role, home) => {
+    '/reports/drive-test', '/reports/acceptance', '/drive-test/sites', '/my-work', '/filing',
+    '/insights/acceptance-baskets', '/monthly-plan', '/drive-test', '/health-check', '/validation/ict', '/reports/kpi/mapping',
+  ])('shows a Regional Manager no access at %s', async (path) => {
+    signedInAs('RegionalManager')
+    expect(await landOn(path)).toBe('no-access')
+  })
+
+  it.each(FIVE)('sends %s to its work Home and opens Explorer', async (role) => {
+    signedInAs(role)
+    expect(await landOn('/')).toBe('home')
+    cleanup()
+    expect(await landOn('/explorer/sites/7')).toBe('site-record')
+  })
+
+  it.each(FIVE.flatMap((role) => [
+    [role, '/reports/kpi'], [role, '/reports/gaps'], [role, '/reports/drive-test'],
+    [role, '/reports/acceptance'], [role, '/insights/acceptance-baskets'],
+  ]))('shows %s no access at %s', async (role, path) => {
+    signedInAs(role)
+    expect(await landOn(path)).toBe('no-access')
+  })
+
+  // UEP-32: the team basket roles work My basket, not ICT / CRA filing;
+  // Huawei cleanup has no basket.
+  it.each(FIVE)('gives %s My basket only when it holds an acceptance basket', async (role) => {
+    signedInAs(role)
+    expect(await landOn('/filing')).toBe(role === 'HuaweiCleanup' ? 'no-access' : 'my-basket')
+    cleanup()
+    expect(await landOn('/filing/ict')).toBe('no-access')
+  })
+
+  it.each(['PM', 'Coordinator', 'Contractor'])('opens ICT filing, CRA filing and Fill by letter for %s', async (role) => {
+    signedInAs(role)
+    for (const [path, expected] of [['/filing/ict', 'filing'], ['/filing/cra', 'filing'], ['/filing/cra/letter', 'fill-by-letter']]) {
+      cleanup()
+      expect(await landOn(path)).toBe(expected)
+    }
+    cleanup()
+    expect(await landOn('/acceptance/basket')).toBe('no-access')
+  })
+
+  it.each(['PM', 'Coordinator', 'Viewer'])('opens Acceptance baskets for %s', async (role) => {
+    signedInAs(role)
+    expect(await landOn('/insights/acceptance-baskets')).toBe('baskets')
+  })
+
+  it.each(['PM', 'Coordinator', 'Viewer', 'Contractor'])(
+    'keeps %s on the dashboards, Roles performance and Lifecycle gaps',
+    async (role) => {
       signedInAs(role)
-      expect(await landOn('/mojri-tracker')).toBe(home)
+      for (const [path, expected] of [
+        ['/reports/drive-test', 'dt-dashboard'], ['/reports/acceptance', 'acceptance'],
+        ['/reports/kpi', 'kpi'], ['/reports/gaps', 'gaps'], ['/explorer', 'explorer'],
+      ]) {
+        cleanup()
+        expect(await landOn(path)).toBe(expected)
+      }
     },
   )
 })
@@ -256,8 +332,8 @@ describe('the drive test paths', () => {
 
 describe('old paths people have bookmarked', () => {
   it.each([
-    ['/acceptance', 'my-work'],
-    ['/my-acceptance', 'my-work'],
+    ['/acceptance', 'filing'],
+    ['/my-acceptance', 'filing'],
   ])('%s still answers', async (path, expected) => {
     signedInAs('Coordinator')
     expect(await landOn(path)).toBe(expected)
@@ -278,9 +354,13 @@ describe('acceptance validation routes', () => {
 
   it.each([
     ['/my-work?tab=filled', '/validation/ict'],
-    ['/my-work?tab=all', '/my-work'],
-    ['/my-work?tab=all&q=W4318', '/my-work?q=W4318'],
-    ['/acceptance', '/my-work'],
+    // UEP-32: old addresses land on ICT or CRA filing, keeping the authority.
+    ['/my-work?tab=all', '/filing/ict'],
+    ['/my-work?authority=CRA&tab=not_filed', '/filing/cra'],
+    ['/acceptance', '/filing/ict'],
+    ['/filing', '/filing/ict'],
+    ['/filing?authority=CRA', '/filing/cra'],
+    ['/filing?authority=ICT&village=7', '/filing/ict?village=7'],
     ['/validation', '/validation/ict'],
     ['/validation/xyz', '/validation/ict'],
     ['/validation/cra', '/validation/cra'],
@@ -300,9 +380,9 @@ describe('the My Work splat route', () => {
   // pointing at the same component are still two routes to React Router, so
   // selecting a village unmounted and remounted the workspace, silently
   // resetting the chosen bucket and the search box on every click.
-  it.each(['/my-work', '/my-work/v/42'])('%s renders the workspace', async (path) => {
+  it.each(['/my-work', '/my-work/v/42'])('%s lands on Filing (UEP-22)', async (path) => {
     signedInAs('Contractor')
-    expect(await landOn(path)).toBe('my-work')
+    expect(await landOn(path)).toBe('filing')
   })
 
   // React Router 7 changed how a relative `to` resolves inside a splat route
@@ -383,5 +463,27 @@ describe('Explorer', () => {
 
   it('still opens the Drive Test dashboard at its own address', async () => {
     expect(await landOn('/reports/drive-test')).toBe('dt-dashboard')
+  })
+})
+
+describe('the sign-in page (UEP-26)', () => {
+  it.each(['/forgot-password', '/request-access'])('%s opens the help panel on the sign-in page', async (path) => {
+    expect(await landOn(path)).toBe('login')
+    expect(screen.getByTestId('page')).toHaveAttribute('data-search', '?help=1')
+  })
+
+  it.each(['/privacy', '/terms', '/help'])('%s goes to sign in', async (path) => {
+    expect(await landOn(path)).toBe('login')
+    expect(screen.getByTestId('page')).toHaveAttribute('data-search', '')
+  })
+
+  it('opens Admin › Sign-in page for an Admin', async () => {
+    signedInAs('Admin')
+    expect(await landOn('/admin/sign-in-page')).toBe('signin-settings')
+  })
+
+  it.each(['PM', 'Viewer', 'Coordinator', 'Contractor'])('shows %s the no-access screen there', async (role) => {
+    signedInAs(role)
+    expect(await landOn('/admin/sign-in-page')).toBe('no-access')
   })
 })

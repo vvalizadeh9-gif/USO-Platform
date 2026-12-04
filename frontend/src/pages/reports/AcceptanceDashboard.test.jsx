@@ -26,7 +26,7 @@ import { pickOption } from '../../test/pickOption'
 vi.mock('../../api/client', () => ({ default: { get: vi.fn() } }))
 
 const mockAuth = vi.hoisted(() => ({ current: null }))
-vi.mock('../../context/AuthContext', () => ({ useAuth: () => mockAuth.current }))
+vi.mock('../../context/AuthContext', () => ({ useAuth: () => globalThis.withSeededAccess(mockAuth.current) }))
 
 // The page defaults to the current Shamsi year; pin it.
 vi.mock('../../lib/shamsi', async (importOriginal) => ({
@@ -510,5 +510,32 @@ describe('what the redesigns removed', () => {
       expect(source, file).not.toMatch(/#[0-9a-f]{3,6}\b/i)
       expect(source, file).not.toMatch(/--(text-dim|text-muted|blue|violet)\b|success/)
     }
+  })
+})
+
+describe('the contractor strip (UEP-38)', () => {
+  const OWN = { ...OVERVIEW, kpis: { ...OVERVIEW.kpis, in_acceptance: 4437 } }
+
+  it('is In acceptance, Fully accepted and Remaining, and drills in_acceptance', async () => {
+    signedInAs('Contractor')
+    serve({ overview: OWN, prog: progress({ internalVisible: false }) })
+    show()
+    await loaded()
+    expect([...strip().querySelectorAll('[data-kpi]')]).toHaveLength(3)
+    expect(strip()).toHaveTextContent('In acceptance')
+    expect(strip()).not.toHaveTextContent('Villages on air')
+    expect(strip()).not.toHaveTextContent('Drive test done')
+    expect(strip()).toHaveTextContent('% of in acceptance')
+    await userEvent.click(within(strip()).getByRole('button', { name: /^Villages in acceptance: 4437/ }))
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith('/acceptance/sites',
+      expect.objectContaining({ params: expect.objectContaining({ metric: 'in_acceptance' }) })))
+  })
+
+  it('leaves the staff strip as it was', async () => {
+    serve()
+    show()
+    await loaded()
+    expect([...strip().querySelectorAll('[data-kpi]')]).toHaveLength(4)
+    expect(strip()).toHaveTextContent('Villages on air')
   })
 })

@@ -44,9 +44,14 @@ from app.services.acceptance_workflow import SOURCE_APP as _APP_SOURCE
 from app.models.reference import Contractor, Province, Region
 from app.models.workitem import Site, Village, WorkItem
 from app.services import acceptance_tokens as tokens
+from app.services import evidence_store
 from app.services import cpm_columns as C
 from app.services.audit import record_audit
+from app.services.explorer_village_history import removed_code
+from app.services import lifecycle_stage  # noqa: F401 -- keeps the UEP-28 stage current
+from app.services.workflow import STAGE_DT_DONE, STAGE_NEW
 from app.services.performance import onair_history
+from app.services.submissions import sightings
 
 logger = logging.getLogger(__name__)
 
@@ -63,6 +68,7 @@ class CpmImportService:
         self._province_cache: dict[str, Province] = {}
         self._region_cache: dict[str, Region] = {}
         self._contractor_cache: dict[str, Contractor] = {}
+        self._new_dt_shown = False  # set when the caches load (UEP-31)
 
         # ---- domain caches (loaded once, updated as we create) ----
         # site_code -> Site
@@ -95,14 +101,25 @@ class CpmImportService:
 
         # Running counters.
         self._skipped = 0        # rows skipped for not being exactly هدف
+        # The keys of those skipped rows (UEP-21 sightings): what later tells
+        # a village that "became هدف" from a brand-new one.
+        self._sightings: list[tuple] = []
         self._new_villages = 0   # village rows created this import
         # Villages whose ICT/CRA status a workbook cell actually moved, so
         # the cached queue status can be rebuilt for them at the end.
         self._acceptance_touched: set = set()
 
     # ---- public API ----
-    def import_file(self, path: str, filename: str) -> CpmImportBatch:
-        df = pd.read_excel(path, sheet_name=C.SHEET_NAME, header=C.HEADER_ROW)
+    def import_file(
+        self, source, filename: str, *, keep: bytes | None = None,
+    ) -> CpmImportBatch:
+        """Import one workbook. ``source`` is a path or a file-like object.
+
+        ``keep``: the workbook's original bytes, stored forever in
+        ``stored_files`` and linked as ``batch.source_sha256`` (UEP-20) -- in
+        the same transaction, so a rejected import keeps nothing.
+        """
+        df = pd.read_excel(source, sheet_name=C.SHEET_NAME, header=C.HEADER_ROW)
         rows = df.values.tolist()
 
         mismatches = C.find_header_mismatches(list(df.columns))
@@ -166,6 +183,11 @@ class CpmImportService:
         # The fallback on-air dates for Roles Performance: the first import
         # that saw each site and village on air. Same transaction as the batch.
         onair_history.record_on_air(self._db, batch.id, _dt.now(timezone.utc))
+        sightings.record(self._db, self._sightings, _dt.now(timezone.utc), batch.id)
+
+        if keep is not None:
+            ext = evidence_store.extension_of(filename) or "xlsx"
+            batch.source_sha256 = evidence_store.store_retained(self._db, ext, keep)
 
         record_audit(
             self._db,
@@ -194,6 +216,11 @@ class CpmImportService:
             self._region_cache[reg.name] = reg
         for con in self._db.query(Contractor).all():
             self._contractor_cache[" ".join(con.name.split()).lower()] = con
+        # UEP-31: a new drive-test name arrives hidden, unless no drive-test
+        # contractor is shown yet (the first import on an empty system).
+        self._new_dt_shown = not any(
+            c.type == "drive_test" and c.show_in_drive_test for c in self._contractor_cache.values()
+        )
 
     def _load_domain_caches(self) -> None:
         """Bulk-load existing sites, work items and villages for re-imports."""
@@ -244,6 +271,11 @@ class CpmImportService:
             # "(Verbally)" / "(Removed Verbally)" هدف sub-flags — is never
             # stored, just counted.
             self._skipped += 1
+            self._sightings.append((
+                site_code, site_type,
+                self._get(raw, C.COL["village_code"]),
+                C.clean(self._get(raw, C.COL["target_flag"])),
+            ))
             return
 
         site = self._get_or_create_site(raw, site_code)
@@ -345,6 +377,11 @@ class CpmImportService:
             village.target_classification = C.clean(
                 self._get(raw, C.COL["target_flag"])
             )
+            # The village's own county / district / rural district (UEP-21):
+            # not tracked changes, so refreshed silently like any master field.
+            village.county, village.district, village.rural_district = (
+                self._place(raw)
+            )
             # ICT/CRA approval columns are re-applied on every import (not just
             # first seed) so coordinators can update approvals via the CPM file.
             self._apply_acceptance(raw, village)
@@ -397,7 +434,7 @@ class CpmImportService:
         }
 
     def _accumulate_village_change(
-        self, wi_key: tuple[str, str], *, added: dict | None, removed: str | None
+        self, wi_key: tuple[str, str], *, added: dict | None, removed: dict | None
     ) -> None:
         bucket = self._village_changes.setdefault(
             wi_key, {"added": [], "removed": []}
@@ -416,10 +453,13 @@ class CpmImportService:
             if wi_key not in self._seen_village_codes:
                 continue  # work item not touched this import — leave alone
             seen = self._seen_village_codes[wi_key]
-            for code, _village in existing.items():
+            for code, village in existing.items():
                 if code not in seen:
+                    # Code and name (UEP-28): applying the removal deletes the
+                    # village, and Explorer's village history still names it.
                     self._accumulate_village_change(
-                        wi_key, added=None, removed=code
+                        wi_key, added=None,
+                        removed={"village_code": code, "village_name": village.village_name},
                     )
 
     def _finalize_change_requests(self, batch: CpmImportBatch) -> None:
@@ -472,7 +512,9 @@ class CpmImportService:
                     "villages added: " + ", ".join(v["village_code"] or "?" for v in added)
                 )
             if removed:
-                parts.append("villages removed: " + ", ".join(c or "?" for c in removed))
+                parts.append(
+                    "villages removed: " + ", ".join(removed_code(c) or "?" for c in removed)
+                )
             detail = "Village quantity change — " + "; ".join(parts)
             batch.change_requests.append(
                 CpmChangeRequest(
@@ -530,8 +572,18 @@ class CpmImportService:
                 setattr(wi, attr, incoming.get(attr))
 
     def _apply_dt_seed(self, wi: WorkItem, raw: list) -> None:
-        """Populate app-owned Drive Test fields from CPM cols AV..AZ (once)."""
+        """Populate app-owned Drive Test fields from CPM cols AV..AZ (once).
+
+        CPM never overrides UEP data (UEP-24 F7): a status the app already
+        wrote -- Ongoing from an in-app assignment, Done from an approval --
+        is kept whatever an older CPM file says.
+        """
+        if C.normalize_dt_status(wi.dt_status) in (C.DT_STATUS_ONGOING, C.DT_STATUS_DONE):
+            return
         wi.dt_status = C.normalize_dt_status(self._get(raw, C.COL_HISTORY["dt_status"]))
+        if wi.dt_status == C.DT_STATUS_DONE and (wi.current_stage or STAGE_NEW) == STAGE_NEW:
+            # UEP-24 F8: a site CPM reports drive-tested is not "New".
+            wi.current_stage = STAGE_DT_DONE
         wi.dt_problem_category = C.clean(
             self._get(raw, C.COL_HISTORY["dt_problem_category"])
         )
@@ -553,8 +605,18 @@ class CpmImportService:
         if not C.is_status_word(name):
             wi.site_contractor = self._contractor(name, kind="site")
 
+    def _place(self, raw: list) -> tuple[str | None, str | None, str | None]:
+        return tuple(  # type: ignore[return-value]
+            C.clean(self._get(raw, C.COL[name]))
+            for name in ("county", "district", "rural_district")
+        )
+
     def _village_data(self, raw: list, code: str | None) -> dict:
+        county, district, rural_district = self._place(raw)
         return {
+            "county": county,
+            "district": district,
+            "rural_district": rural_district,
             "village_code": code,
             "village_name": C.clean(self._get(raw, C.COL["village_name"])),
             "target_classification": C.clean(self._get(raw, C.COL["target_flag"])),
@@ -690,7 +752,10 @@ class CpmImportService:
         normalized_key = " ".join(name.split()).lower()
         con = self._contractor_cache.get(normalized_key)
         if con is None:
-            con = Contractor(name=" ".join(name.split()), type=kind, active=True)
+            con = Contractor(
+                name=" ".join(name.split()), type=kind, active=True, source="cpm",
+                show_in_drive_test=kind != "drive_test" or self._new_dt_shown,
+            )
             self._db.add(con)
             self._contractor_cache[normalized_key] = con
         return con

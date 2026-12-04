@@ -96,13 +96,10 @@
   --uep-fs-section: 18px;
   --uep-fs-page-title: 24px;
   --uep-fs-greeting: 26px;
-  --uep-fs-signin-title: 28px;
+  --uep-fs-signin-title: 28px;  /* the old sign-in title; reused by page heads and KPI figures */
   --uep-fs-kpi: 32px;
-  --uep-fs-brand: 64px;
   --uep-lh-ui: 1.45;
-  --uep-lh-brand: 1.05;
   --uep-tracking-heading: -0.02em;
-  --uep-tracking-brand: -0.03em;
 
   /* ---- Shape ---- */
   --uep-radius-sm: 4px;       /* chips, bar ends, small marks */
@@ -158,7 +155,7 @@
   /* ---- Component: app shell (UEP-02) ---- */
   --uep-header-height: 56px;
   --uep-header-control: 36px;
-  --uep-logo-tile: 24px;
+  --uep-logo-tile: 26px;   /* the header's UEP mark (UEP-26) */
   --uep-search-height: 34px;      /* the launcher's filter field */
   --uep-badge-size: 16px;
   --uep-avatar-size: 32px;
@@ -205,6 +202,29 @@
   --uep-home-max: 1280px;
   --uep-home-apps-width: 340px;   /* every app description fits on one line */
   --uep-home-card-min: 270px;
+  /* ---- UEP-27 Home: status colours (no green on Home), layout, motion ---- */
+  --uep-home-late: #B42318;      /* = --uep-danger */
+  --uep-home-due: #E0A800;       /* Due in 1 week */
+  --uep-home-on-time: #9DB2E0;   /* On time */
+  --uep-home-no-date: repeating-linear-gradient(135deg, #7A8291 0 2px, #E3E6EC 2px 5px);
+  --uep-home-due-ink: #8A5600;   /* "due" text on white (4.5:1) */
+  --uep-home-edge: #868F9F;      /* quiet app tiles' border, 3:1 on white */
+  --uep-home-badge: #14171F;
+  --uep-home-page-max: 1440px;
+  --uep-home-rail: 296px;        /* the Apps tile grid */
+  --uep-home-cards-min: 260px;
+  --uep-home-drawer: 520px;
+  --uep-home-scrim: rgba(20, 23, 31, 0.2);
+  --uep-home-drawer-shadow: -12px 0 32px rgba(20, 23, 31, 0.10);
+  --uep-dur-home-bar: 700ms;     /* the To do bar's parts grow in */
+  --uep-dur-home-count: 800ms;   /* the figures count up (useCountUp) */
+  --uep-dur-home-drawer: 300ms;
+  --uep-dur-home-filter: 200ms;
+  --uep-home-radius-mark: 2px;    /* strips, tracks, small swatches */
+  --uep-home-radius-swatch: 3px;  /* legend swatches, line bars */
+  --uep-home-radius-chip: 6px;    /* legend items, segmented buttons, tooltips */
+  --uep-home-radius-tile: 10px;   /* the 40px app tiles */
+  --uep-home-excel: #1D6F42;      /* Excel's green, on the export icon only */
   --uep-spark-height: 28px;
   --uep-progress-height: 6px;
   --uep-fs-queue-count: 20px;
@@ -265,87 +285,128 @@
   --uep-ease-grow: cubic-bezier(0.2, 0.7, 0.2, 1);
   --uep-grow-follow: 150ms;          /* the difference segment follows the fill */
 
-  /* ---- Component: Explorer record page (UEP-11) ----
-     General information tiles: one colour per field, a white icon on each
-     (every one at least 4.5:1 against white). Status keeps green / yellow /
-     red; the journey is cobalt; ICT and CRA labels are deep cobalt. */
-  --uep-field-on-air: #1D4ED8;            /* blue */
-  --uep-field-dt-date: #4338CA;           /* indigo */
-  --uep-field-site-contractor: #C2410C;   /* orange */
-  --uep-field-dt-contractor: #0E7490;     /* cyan */
-  --uep-field-technology: #7E22CE;        /* purple */
-  --uep-field-province: #BE185D;          /* pink */
-  --uep-field-villages: #475569;          /* slate */
-  --uep-explorer-info-width: 360px;
-  --uep-explorer-field-row: 62px;
-  --uep-explorer-field-tile: 36px;
-  --uep-explorer-aging-icon: 26px;
-  --uep-explorer-step-circle: 48px;
-  --uep-explorer-step-line: 2px;
-  --uep-explorer-step-dash: #93B2FF;      /* the line into the open step */
-  --uep-explorer-mark: 28px;
-  --uep-explorer-status-cell: 250px;
-  --uep-explorer-authority-height: 32px;
-  --uep-explorer-row-roomy: 62px;         /* up to 3 villages */
-  --uep-explorer-row-compact: 50px;       /* 4 to 6, so six fit at 1440x900 */
-  --uep-explorer-table-row: 52px;         /* above 6 villages */
-  --uep-explorer-scrollbar: 8px;
-  --uep-fs-explorer-count: 24px;
-  --uep-dur-explorer-enter: 240ms;        /* the page fades in once */
-  --uep-dur-explorer-hover: 120ms;
-  --uep-dur-explorer-filter: 160ms;       /* All / Open cross-fade */
-
-  /* ---- Component: Explorer list (UEP-11a) ----
-     One colour rule: cobalt for actions, links, selection and focus; the
-     field icons reuse the record tiles' hues above, softened. */
+  /* ---- Component: Explorer (UEP-11, redesigned in UEP-28) ----
+     One colour rule on both pages: cobalt for the journey, actions, links,
+     selection and focus; green approved only, yellow waiting, red rejected or
+     late only; ICT plum and CRA blue, never green. */
   --uep-explorer-list-max: 1200px;
   --uep-explorer-toolbar: 56px;
-  --uep-explorer-footer: 44px;
-  --uep-explorer-row: 48px;
-  --uep-explorer-search: 380px;
-  --uep-explorer-popover: 230px;
+  --uep-explorer-row: 44px;
+  --uep-explorer-match-row: 38px;
+  --uep-explorer-search: 440px;
+  --uep-explorer-menu: 240px;
   --uep-explorer-pill: 26px;
   --uep-explorer-strip-indent: 52px;
-  --uep-explorer-field-icon-opacity: 0.8;  /* still 3:1 against white */
+  --uep-explorer-app-tile: 36px;
+  --uep-explorer-stage-bar: 72px;
+  --uep-explorer-stage-bar-height: 6px;
+  --uep-explorer-stage-open: #93B2FF;      /* the open step's stripes */
+  --uep-explorer-stage-open-2: #C9D8FF;
+  --uep-explorer-match-fill: #FAFBFD;      /* the village-match line under a row */
   --uep-row-hover-accent: #F5F8FE;         /* very light cobalt: a row under the pointer */
   --uep-row-selected: #EDF2FD;             /* a checked row */
   --uep-search-mark: #FDF0C4;              /* soft yellow under matched text */
+  /* Record: the passport, the ribbon and the village table. */
+  --uep-explorer-wash-1: #EEF3FF;          /* the Province cell's soft cobalt wash */
+  --uep-explorer-wash-2: #F6F8FF;
+  --uep-explorer-map: 112px;
+  --uep-explorer-map-land: #CDD6EA;        /* every province */
+  --uep-explorer-map-me: var(--uep-app-explorer); /* this site's province */
+  --uep-explorer-contractor-tile: #EEF1F5; /* the passport's contractor icon tiles */
+  --uep-explorer-contractor-icon: #334155;
+  --uep-explorer-ribbon: 128px;
+  --uep-explorer-ribbon-open: #C9D8FF;     /* the step in progress, up to Today */
+  --uep-explorer-table-head: 46px;
+  --uep-explorer-table-row: 58px;
+  --uep-explorer-table-row-tight: 52px;    /* under 820px of height */
+  --uep-explorer-village-col: 27%;
+  --uep-explorer-panel: 460px;             /* the village history panel */
+  --uep-radius-box: 10px;                  /* the village table box, menus, the bulk bar */
+  --uep-radius-option: 6px;                /* menu options, tech tags, small buttons */
+  --uep-explorer-scrollbar: 8px;
   --uep-explorer-rise-distance: 6px;
+  --uep-dur-explorer-enter: 240ms;         /* the page fades in once */
+  --uep-dur-explorer-hover: 120ms;
+  --uep-dur-explorer-filter: 160ms;        /* pills, menus, All / Open */
   --uep-dur-explorer-rise: 360ms;          /* rows and record cards rise in */
   --uep-explorer-rise-stagger: 24ms;       /* per row, first 20 rows only */
-  --uep-explorer-card-stagger: 60ms;       /* Journey after General information */
-  --uep-dur-explorer-strip: 200ms;         /* the villages strip opening */
-  --uep-dur-explorer-bulk: 220ms;          /* the bulk bar sliding up */
-  --uep-explorer-pop-distance: 4px;        /* popovers and chips slide in this far */
+  --uep-explorer-card-stagger: 60ms;       /* the Journey card after the passport */
+  --uep-dur-explorer-strip: 220ms;         /* villages strip, match line */
+  --uep-dur-explorer-bulk: 220ms;          /* the bulk bar rising */
+  --uep-dur-explorer-bar: 450ms;           /* a stage bar growing */
+  --uep-dur-explorer-fill: 500ms;          /* the province filling */
+  --uep-dur-explorer-pin: 420ms;           /* the pin dropping */
+  --uep-dur-explorer-ribbon: 950ms;        /* the ribbon revealing */
+  --uep-dur-explorer-panel: 260ms;         /* the history panel sliding in */
+  --uep-explorer-chip-stagger: 50ms;
+  --uep-explorer-table-stagger: 30ms;
+  --uep-explorer-pop-distance: 4px;        /* menus slide in this far */
 
-  /* ---- Component: sign-in ---- */
-  --uep-signin-half-basis: 520px;
-  --uep-signin-breakpoint: 960px;  /* documentation only: media queries cannot read it */
-  --uep-signin-form-width: 380px;
+  /* ---- Component: sign-in (UEP-26) ----
+     A deep cobalt band across the top, one centred card resting on its edge.
+     Also used by Change password. */
+  --uep-signin-band-height: clamp(300px, 53vh, 490px);
+  --uep-signin-gutter: clamp(16px, 4vw, 40px);
+  --uep-signin-card-width: 400px;
+  --uep-signin-card-pad: 32px;
+  --uep-signin-card-pad-short: 26px 30px;
+  --uep-signin-card-pad-phone: 24px 20px;
+  --uep-signin-card-shadow: 0 1px 2px rgba(15, 31, 75, 0.06), 0 12px 28px rgba(15, 31, 75, 0.1);
+  --uep-signin-input-edge: #868F9F;        /* 3:1 against white */
+  --uep-signin-input-edge-hover: #5F6878;
+  --uep-signin-focus-ring: 0 0 0 3px rgba(29, 78, 216, 0.18);
+  --uep-signin-wave-b: #5B7FE0;
   --uep-signin-input-height: 42px;
   --uep-signin-input-icon-inset: 40px;
   --uep-signin-button-height: 44px;
-  --uep-signin-logo-size: 28px;
-  --uep-signin-brand-rule-width: 72px;
-  --uep-signin-brand-rule-height: 3px;
-  --uep-signin-brand-rule-gap: 28px;
-  --uep-signin-wave-size: 1600px;
+  --uep-signin-logo-size: 30px;
+  --uep-signin-avatar: 28px;
+  --uep-signin-ring: 30px;
+  --uep-signin-check-dot: 16px;
+  --uep-fs-signin-wordmark: 17px;
+  --uep-fs-signin-heading: 24px;
+  --uep-fs-signin-display: clamp(32px, 3.7vw, 54px);
+  --uep-fs-signin-display-short: clamp(30px, 3.2vw, 44px);
+  --uep-lh-signin-title: 1.08;
+  --uep-tracking-signin-title: -0.025em;
+  --uep-signin-title-above: clamp(4px, 6vh, 64px);
+  --uep-signin-title-below: clamp(20px, 4.5vh, 44px);
+  --uep-signin-rule-width: 56px;
+  --uep-signin-rule-height: 3px;
+  --uep-signin-rule-radius: 2px;
+  --uep-signin-wave-size: 1520px;
+  --uep-signin-wave-b-size: 1800px;
   --uep-signin-wave-border: 1.5px;
   --uep-signin-wave-peak-opacity: 0.5;
-  --uep-signin-wave-start-scale: 0.2;
+  --uep-signin-wave-start-scale: 0.16;
   --uep-signin-wave-cycle: 16s;
   --uep-signin-wave-stagger: 4s;
+  --uep-signin-wave-b-cycle: 24s;
+  --uep-signin-wave-b-stagger: 8s;
   --uep-signin-wave-ease: cubic-bezier(0.25, 0.1, 0.25, 1);
-  --uep-signin-enter-distance: 10px;
-  --uep-signin-enter-duration: 480ms;
-  --uep-signin-stagger-step: 80ms;
-  --uep-signin-panel-fade: 600ms;
-  --uep-signin-word-delay: 200ms;
+  --uep-signin-band-fade: 600ms;
+  --uep-signin-arc-draw: 1s;
+  --uep-signin-arc-delay: 200ms;
+  --uep-signin-arc-step: 140ms;
+  --uep-signin-word-delay: 150ms;
   --uep-signin-word-step: 120ms;
-  --uep-signin-rule-delay: 800ms;
+  --uep-signin-rule-delay: 620ms;
+  --uep-signin-rule-draw: 800ms;
+  --uep-signin-card-delay: 500ms;
+  --uep-signin-card-rise: 14px;
+  --uep-signin-field-delay: 700ms;
+  --uep-signin-field-step: 60ms;
+  --uep-signin-field-rise: 420ms;
+  --uep-signin-footer-delay: 400ms;
+  --uep-signin-step-shift: 16px;
+  --uep-signin-step-duration: 260ms;
+  --uep-signin-shake: 340ms;
+  --uep-signin-press-scale: 0.985;
   --uep-signin-icon-nudge: 3px;
   --uep-signin-icon-nudge-duration: 200ms;
   --uep-signin-spinner-turn: 700ms;
+  --uep-signin-curtain: 600ms;
+  --uep-signin-curtain-mark: 48px;
 
   /* ---- Migrated from the retired Cobalt block in app.css (UEP-13) ----
      Tokens the UEP set had no equivalent for; values kept, old blues
@@ -437,6 +498,21 @@
   --uep-not-ready: #B42F2A;
   --uep-waiting: #9A5F00;
   --uep-waiting-tint: #FCF0D9;
+  /* UEP-31: the Drive test pages' calm selection and Carbon motion. A ticked
+     row is lighter than Explorer's; the line under the selected strip step
+     grows from the centre; a basket number bumps after an assign. */
+  --uep-work-row-selected: #F3F6FD;
+  --uep-step-line: 3px;
+  --uep-dur-press: 100ms;
+  --uep-dur-check-pop: 180ms;
+  --uep-dur-swap: 220ms;
+  --uep-dur-step-line: 240ms;
+  --uep-dur-fill: 600ms;
+  --uep-dur-bump: 600ms;
+  --uep-dur-count: 700ms;
+  --uep-assign-column: 232px;
+  --uep-inbox-list: 360px;
+  --uep-my-hc-cards: 280px;
   /* Monthly plan (UEP-18). The PIP line and dots are 3:1 on white (#9AA1AE
      was not); the light accent is "waiting" and the area under the actual
      line; months after the planned one are shaded; red on a selected row. */
@@ -444,4 +520,89 @@
   --uep-accent-light: #B9CBF5;
   --uep-future: #F7F8FB;
   --uep-danger-on-accent: #FFD6D2;
+
+  /* Submissions (UEP-21) */
+  --uep-sb-panel: 264px;             /* Ready's reason panel */
+  --uep-sb-side: 300px;              /* a draft batch's right column */
+  --uep-sb-village-row: 36px;        /* a site's expanded village row */
+  --uep-sb-figure: 28px;             /* a view tile's figure */
+  --uep-sb-tile-icon: 36px;          /* a card header's tile */
+  --uep-sb-letter-dot: 18px;         /* one of a batch's three letter bars */
+  --uep-sb-bar: 6px;                 /* segmented Mojri bar, cycle bar */
+
+  /* Acceptance cases (UEP-22): Filing and Insights › Acceptance baskets.
+     Yellow is waiting, red rejected / late / no comment, green approved only. */
+  --uep-filing-inbox: 360px;           /* Filing's inbox column */
+  --uep-filing-history: 330px;         /* Filing's history column */
+  --uep-baskets-detail: 400px;         /* Baskets' selected-cell card */
+  --uep-radius-panel: 14px;            /* Filing's Update card */
+  --uep-case-edge: 3px;                /* a status box's top edge */
+  --uep-case-tile: 56px;               /* a choice tile */
+  --uep-case-key: 24px;                /* a tile's key hint */
+  --uep-case-dot: 9px;                 /* a row's status dot */
+  --uep-case-step-dot: 12px;           /* a timeline status step */
+  --uep-case-name: 30px;               /* the selected village's name */
+  --uep-case-waiting: #CA8A04;         /* waiting dot, edge and tile border */
+  --uep-case-waiting-line: #FDE68A;    /* a waiting box's border */
+  --uep-case-rejected: #DC2626;
+  --uep-case-rejected-line: #FECACA;
+  --uep-case-rejected-ink: #991B1B;
+  --uep-case-approved: #16A34A;        /* Approved only */
+  --uep-case-approved-line: #BBF7D0;
+  --uep-case-comment-dot: #9CA3AF;     /* a comment in the timeline (decor) */
+  --uep-basket-cell: 32px;             /* one grid cell's height */
+  --uep-basket-name: 180px;            /* the grid's basket column */
+  --uep-basket-total: 60px;            /* the grid's Total column */
+  --uep-heat-blue-1: #F3F7FF;          /* Under 3 months, five steps by count */
+  --uep-heat-blue-2: #DBE6FE;
+  --uep-heat-blue-3: #B4CBFC;
+  --uep-heat-blue-4: #3F6FE8;
+  --uep-heat-blue-5: #1D4ED8;
+  --uep-heat-blue-ink: #1E3A8A;
+  --uep-heat-red-1: #FFF5F5;           /* Over 3 months */
+  --uep-heat-red-2: #FEE2E2;
+  --uep-heat-red-3: #FCA5A5;
+  --uep-heat-red-4: #DC2626;
+  --uep-heat-red-5: #B91C1C;
+  --uep-heat-red-ink: #991B1B;
+  --uep-heat-empty: #C0C5CE;           /* the "·" of a zero cell (decor) */
+  --uep-heat-legend-blue: #7EA4F7;
+  --uep-heat-legend-red: #F87171;
+  --uep-stripe-line: #FCA5A5;          /* No comment's border */
+
+  /* Acceptance refined (UEP-32): ICT / CRA filing, Fill by letter, validation. */
+  --uep-shadow-3: 0 12px 32px rgba(20, 23, 31, 0.16), 0 2px 6px rgba(20, 23, 31, 0.08);
+  --uep-surface-sub: var(--uep-surface-sunken);
+  --uep-filing-panel: 440px;           /* the always-open filling panel */
+  --uep-fill-letter-steps: 320px;      /* Fill by letter's steps card */
+  --uep-status-bar: 10px;              /* the status card's stacked bar */
+  --uep-tech-chip: 22px;               /* one technology chip */
+  /* UEP-35: hint text that can never be mistaken for a typed value (4.83:1
+     on white, 2.3x lighter than --uep-text-3), and form-field borders that
+     meet WCAG 1.4.11's 3:1 for a control's edge (3.15:1 on white). */
+  --uep-placeholder: #6B7280;
+  --uep-field-border: #8792A2;
+  /* A shortcut badge on a cobalt button: deep cobalt over cobalt keeps white
+     text above 7:1 (a white wash dropped it to ~4.3:1). */
+  --uep-kbd-on-accent: rgba(15, 31, 75, 0.35);
+  --uep-ease-out: cubic-bezier(0, 0, 0.3, 1);
+  --uep-waiting-soft: #FEF6E0;         /* "Waiting for ICT/CRA" segment (light waiting) */
+  --uep-validation-grey: #9AA3B2;      /* "In validation" segment */
+  --uep-rejected-soft: #F7B4B4;        /* "Rejected · teams" segment (light red) */
+  --uep-scrollbar-thumb: #D3D8E0;
+  --uep-scrollbar-thumb-hover: #A9B1BE;
+  --uep-overlay: rgba(14, 17, 23, 0.86); /* the letter viewer's full screen */
+  --uep-focus-ring-32: 0 0 0 3px rgba(29, 78, 216, 0.22); /* UEP-32 focus: 3px cobalt at 22% */
 }
+
+/* UEP-32: thin scroll bars everywhere, a transparent track and a grey thumb. */
+* { scrollbar-width: thin; scrollbar-color: var(--uep-scrollbar-thumb) transparent; }
+*::-webkit-scrollbar { width: 10px; height: 10px; }
+*::-webkit-scrollbar-track, *::-webkit-scrollbar-corner { background: transparent; }
+*::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background: var(--uep-scrollbar-thumb);
+  background-clip: padding-box;
+}
+*::-webkit-scrollbar-thumb:hover { background-color: var(--uep-scrollbar-thumb-hover); }

@@ -222,6 +222,12 @@ class RoleOut(ORMModel):
     # a screen can say what picking this role actually signs someone up for,
     # instead of the frontend keeping its own copy of the list.
     is_category_owner: bool = False
+    # UEP-25: which data-area field the user form asks for, and where the
+    # role lands. Roles are managed in Admin > Access.
+    description: str | None = None
+    landing: str = "standard"
+    data_scope_type: str = "all"
+    is_system: bool = False
 
 
 # ---------- Users ----------
@@ -261,6 +267,9 @@ class UserOut(ORMModel):
     email_digest_enabled: bool = True
     last_login_at: datetime | None = None
     provinces: list[ProvinceOut] = []
+    # Whether the account is linked to a name in the province mapping
+    # (UEP-24 F11): a Regional Manager's Home reads its area only when it is.
+    kpi_linked: bool = False
 
 
 class UserCreate(BaseModel):
@@ -509,7 +518,7 @@ class BulkAssignmentCreate(BaseModel):
 
 
 class DriveTestCreate(BaseModel):
-    execution_date: date | None = None
+    execution_date: date
     report_link: str | None = None
 
 
@@ -522,9 +531,6 @@ class ReturnToCoordinatorRequest(BaseModel):
 class ReviewRequest(BaseModel):
     decision: str  # Approved | Rejected | Returned
     comment: str | None = None
-    # A drive test with no report attached may be approved only when the
-    # reviewer says they checked the report outside UEP (UEP-13 §3.3).
-    report_checked_outside: bool = False
 
 
 class AcceptanceUpdate(BaseModel):
@@ -808,6 +814,15 @@ class NotificationOut(ORMModel):
 
 
 # ---------- Health Check workflow (Phase A) ----------
+class SiteVillage(BaseModel):
+    """One of a site's villages, for the village count's list (UEP-31)."""
+
+    id: int
+    name: str | None = None
+    code: str | None = None
+    is_new: bool = False
+
+
 class HcBasketItem(BaseModel):
     work_item_id: int
     site_code: str | None
@@ -841,6 +856,7 @@ class HcBasketItem(BaseModel):
     # hc_queues.with_villages). Both empty when the site carries none.
     village: str | None = None
     village_count: int = 0
+    villages: list[SiteVillage] = []
 
 
 class HcAssignmentCreate(BaseModel):
@@ -853,6 +869,13 @@ class HcConfirmRequest(BaseModel):
     """Ready results to confirm in one go."""
 
     task_ids: list[int] = Field(min_length=1, max_length=MAX_BULK_IDS)
+
+
+class HcBulkReviewRequest(BaseModel):
+    """Results sent to remediation in one go, with the owning teams (UEP-24 F13)."""
+
+    task_ids: list[int] = Field(min_length=1, max_length=MAX_BULK_IDS)
+    problem_categories: list[str] = Field(default_factory=list, max_length=20)
 
 
 class ContractorProvinceShare(BaseModel):
@@ -1075,6 +1098,7 @@ class DtAssignmentRow(BaseModel):
     # Villages CPM added after the site's drive test was assigned or done;
     # the site is back in Assign for those alone (UEP-14 §4).
     new_villages: int = 0
+    villages: list[SiteVillage] = []
 
 
 class DtInProgressRow(BaseModel):
@@ -1168,6 +1192,8 @@ class HcAssignmentOut(ORMModel):
     remarks: str | None
     created_at: datetime
     tasks: list[HcTaskOut] = []
+    # When the batch is due back (UEP-31): assigned + the health-check SLA.
+    due_at: datetime | None = None
 
 
 class HcAssignmentListItem(ORMModel):
@@ -1291,12 +1317,12 @@ class PlanAndDelivery(BaseModel):
     #: approved plan, and how many do not. The second number is why a PIP
     #: total can be lower than the programme really is, said out loud rather
     #: than left to be inferred from a total that looks complete.
-    committed_contractors: int
-    uncommitted_contractors: int
+    #: ``None`` for a contractor account: its PIP is its own (UEP-37).
+    committed_contractors: int | None
+    uncommitted_contractors: int | None
 
-    #: The programme-wide achievement, unnamed and unattributed. Present for
-    #: contractor accounts, for whom it is the only view past their own row,
-    #: and ``None`` for staff, who have the rows themselves.
+    #: Always ``None`` since UEP-37: a contractor is shown nothing about the
+    #: programme, and staff have the rows themselves.
     programme_achievement_percent: float | None = None
 
     rows: list[ContractorAchievementRow] = []
@@ -1604,11 +1630,32 @@ class MonthFlows(BaseModel):
     problematic_resolved: int
 
 
+class ContractorMonthFlows(BaseModel):
+    """A contractor's assignment ledger for the current month (UEP-37).
+
+    ``opening_remaining + new_assignments - dt_completed - moved_away ==
+    closing_remaining``. ``new_onair`` repeats ``new_assignments`` for the
+    screen's existing row.
+    """
+
+    shamsi_year: int
+    shamsi_month: int
+    label: str
+    is_open: bool
+
+    opening_remaining: int
+    closing_remaining: int
+    new_onair: int
+    new_assignments: int
+    dt_completed: int
+    moved_away: int
+
+
 class DriveTestTrend(BaseModel):
     """The trailing-month series plus the newest month that has a ledger."""
 
     months: list[TrendPoint]
-    latest_flows: MonthFlows | None = None
+    latest_flows: MonthFlows | ContractorMonthFlows | None = None
     province_id: int | None = None
 
 
@@ -1640,6 +1687,32 @@ class DriveTestFlow(BaseModel):
     months: list[FlowMonth]
     not_placed: FlowBalance
     province_id: int | None = None
+
+
+class ProvinceAssignedRow(BaseModel):
+    province_id: int | None = None
+    name: str
+    assigned: int
+    dt_done: int
+    pending: int
+
+
+class ContractorDriveTestOverview(DriveTestOverview):
+    """The overview plus a contractor's own figures (UEP-38)."""
+
+    total_assigned: int
+    total_dt_done: int
+    total_pending: int
+    by_province: list[ProvinceAssignedRow]
+    by_duration: list[ChartPoint]
+    no_assignment_date: int
+    no_dt_date: int
+
+
+class ContractorDriveTestFlow(DriveTestFlow):
+    """A contractor's flow: ``on_air``/``on_aired`` count assignments."""
+
+    basis: str = "assigned"
 
 
 # ----- Acceptance dashboard -----
@@ -1750,8 +1823,14 @@ class ProvinceAcceptanceRow(BaseModel):
     cra_pending_age_buckets: dict[str, int] = Field(default_factory=dict)
 
 
+class ContractorAcceptanceKpis(AcceptanceKpis):
+    """A contractor's KPIs, with its villages in acceptance (UEP-38)."""
+
+    in_acceptance: int
+
+
 class AcceptanceOverview(BaseModel):
-    kpis: AcceptanceKpis
+    kpis: ContractorAcceptanceKpis | AcceptanceKpis
     analysis: AcceptanceAnalysis
     provinces: list[ProvinceAcceptanceRow]
 
@@ -1932,6 +2011,19 @@ class SystemHealthOut(BaseModel):
     last_cpm_import: LastCpmImportOut | None = None
     pending_change_requests_count: int
 
+    # UEP-25: the full System health page. Fields are only added, so the
+    # Overview widget built on the ones above keeps working.
+    summary: dict | None = None
+    kubernetes_connected: bool = False
+    kubernetes_message: str | None = None
+    app: dict | None = None
+    resources: dict | None = None
+    database: dict | None = None
+    backups: dict | None = None
+    freshness: dict | None = None
+    #: Admin only. PM and Viewer read System health without it.
+    usage: dict | None = None
+
 
 class AuditLogOut(BaseModel):
     """One audit entry, with the user resolved to a name.
@@ -2056,10 +2148,10 @@ class PlanningMonth(BaseModel):
 class MonthStanding(BaseModel):
     """Where the contractor stands in the month now running.
 
-    The three figures, and the split behind the first of them. All of them
-    come from ``DriveTestAnalytics.scorecard`` — the same computation the
-    Drive Test dashboard reads — so this screen and that one cannot report
-    different numbers for the same contractor and month.
+    The three figures, and the split behind the first of them. They come from
+    the computation the stream's dashboard reads (``DriveTestAnalytics.scorecard``
+    for DT, ``acceptance_progress`` for the village streams), so this screen and
+    that one cannot report different numbers for the same contractor and month.
     """
 
     shamsi_year: int
@@ -2116,6 +2208,8 @@ class MonthlyPlanContext(BaseModel):
     shamsi_year: int
     shamsi_month: int
     shamsi_month_name: str
+    #: The caller's own company.
+    contractor_name: str | None = None
     plan: MonthlyPlanOut | None = None
     previous_month_committed: int | None = None
     open_assignments: int

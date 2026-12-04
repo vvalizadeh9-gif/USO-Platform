@@ -1,20 +1,23 @@
 """Admin module endpoints: CPM import, user management, CPM validation."""
+import io
 import logging
-import os
 from datetime import date as date_type, datetime, time, timedelta, timezone
 from pathlib import Path
 
 from alembic.script import ScriptDirectory
-from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile
+from pydantic import BaseModel, Field
 from sqlalchemy import case, func, or_, select, text
 from sqlalchemy.orm import Session
 
 from app.core import audit_actions, user_status
-from app.core.config import get_settings
+from app.core import access
+from app.core.access import Feature as F, require_access
 from app.core.database import get_db
-from app.core.deps import ADMIN, COORDINATOR, PM, REGIONAL, require_roles
+from app.core.deps import ADMIN, REGIONAL
 from app.core.passwords import PasswordError, validate_password
 from app.core.security import generate_temporary_password, hash_password
+from app.models.access import BackupConfirmation
 from app.models.acceptance import AuditLog, CpmChangeRequest, CpmImportBatch
 from app.models.auth import PasswordResetRequest
 from app.models.health_check import HcRemediation
@@ -53,13 +56,18 @@ from app.schemas import (
 from app.services.action_queues.sla import category_sla_days
 from app.services.audit import record_audit
 from app.services.cpm_import import CpmImportService
-from app.services import evidence_store, province_assignment
+from app.services import (
+    evidence_store,
+    kpi_mapping,
+    province_assignment,
+    signin_settings,
+    system_health,
+)
 from app.services.data_wipe import REQUIRED_CONFIRMATION_PHRASE, wipe_cpm_data
 
 logger = logging.getLogger("uep.admin")
 
 router = APIRouter(prefix="/admin", tags=["admin"])
-settings = get_settings()
 
 _ALEMBIC_DIR = str(Path(__file__).resolve().parents[2] / "alembic")
 
@@ -69,15 +77,14 @@ _ALEMBIC_DIR = str(Path(__file__).resolve().parents[2] / "alembic")
 def import_cpm(
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
-    user: User = Depends(require_roles(ADMIN)),
+    user: User = Depends(require_access(F.CPM_IMPORT, "edit")),
 ):
     """Upload and process a monthly CPM Excel file."""
     if not (file.filename or "").lower().endswith((".xlsx", ".xls")):
         raise HTTPException(400, "Only Excel files are accepted")
 
-    # Read with a ceiling before anything touches the disk. The workbook was
-    # previously streamed straight to a file with no size limit at all, so the
-    # only bound on it was nginx's.
+    # Read with a ceiling. The workbook was once streamed straight to a file
+    # with no size limit at all, so the only bound on it was nginx's.
     try:
         content = evidence_store.read_capped(file.file)
     except evidence_store.EvidenceError as exc:
@@ -85,22 +92,12 @@ def import_cpm(
     if not content:
         raise HTTPException(400, "The file is empty")
 
-    os.makedirs(settings.upload_dir, exist_ok=True)
-    # safe_filename, because file.filename is supplied by the caller and lands
-    # in a path. "../../app/x.xlsx" escaped the uploads directory, and /app is
-    # owned by the user this container runs as -- so this was a route from an
-    # admin account to overwriting application code.
-    dest = os.path.join(
-        settings.upload_dir,
-        f"cpm_{datetime.now(timezone.utc):%Y%m%d%H%M%S}_"
-        f"{evidence_store.safe_filename(file.filename or '')}",
-    )
-    with open(dest, "wb") as buffer:
-        buffer.write(content)
-
+    # Parsed from memory: nothing touches the disk, so the application keeps no
+    # state of its own (UEP-20). The original bytes are kept in stored_files,
+    # forever, in the import's own transaction.
     service = CpmImportService(db, user_id=user.id)
     try:
-        batch = service.import_file(dest, file.filename)
+        batch = service.import_file(io.BytesIO(content), file.filename, keep=content)
     except Exception as exc:
         # A file that is not the workbook it claims to be reached pandas and
         # came back as an unhandled 500 with a stack trace -- BadZipFile for
@@ -109,7 +106,6 @@ def import_cpm(
         # are "that file is not the one we need", and the person who picked it
         # is the one who can fix it.
         db.rollback()
-        os.unlink(dest) if os.path.exists(dest) else None
         # "filename" is a reserved LogRecord attribute; using it raises inside
         # the logger itself, turning a handled 400 back into an unhandled 500.
         logger.warning(
@@ -128,7 +124,7 @@ def import_cpm(
 def cpm_import_history(
     limit: int = Query(default=50, ge=1, le=200),
     db: Session = Depends(get_db),
-    _: User = Depends(require_roles(ADMIN)),
+    _: User = Depends(require_access(F.CPM_IMPORT, "view")),
 ):
     """List past CPM import batches, most recent first, for the history panel."""
     return (
@@ -139,11 +135,38 @@ def cpm_import_history(
     )
 
 
+@router.get("/cpm/imports/{batch_id}/workbook")
+def cpm_import_workbook(
+    batch_id: int,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_access(F.CPM_IMPORT, "view")),
+) -> Response:
+    """The original workbook an import read, kept forever (UEP-20). API only."""
+    batch = db.get(CpmImportBatch, batch_id)
+    if batch is None or not batch.source_sha256:
+        raise HTTPException(404, "Workbook not found")
+    try:
+        content = evidence_store.read_digest(db, batch.source_sha256)
+    except evidence_store.FileMissing:
+        raise HTTPException(404, "The stored file is missing") from None
+    filename = evidence_store.safe_filename(batch.filename)
+    return Response(
+        content=content,
+        media_type=evidence_store.media_type_for(filename),
+        headers={
+            "Content-Disposition": 'attachment; filename="' + filename.replace('"', "'") + '"',
+            "X-Content-Type-Options": "nosniff",
+            "Content-Security-Policy": "default-src 'none'; sandbox",
+            "Cache-Control": "private, no-store",
+        },
+    )
+
+
 @router.post("/cpm/wipe-data", response_model=CpmWipeResult)
 def wipe_cpm_import_data(
     payload: CpmWipeRequest,
     db: Session = Depends(get_db),
-    user: User = Depends(require_roles(ADMIN)),
+    user: User = Depends(require_access(F.CPM_IMPORT, "edit")),
 ):
     """Erase all CPM-imported data (sites, work items, villages, acceptances,
     letters, Mojri tracker statuses, import history, monthly snapshots).
@@ -181,7 +204,7 @@ def wipe_cpm_import_data(
 @router.get("/cpm/change-requests", response_model=list[CpmChangeRequestOut])
 def list_change_requests(
     db: Session = Depends(get_db),
-    _: User = Depends(require_roles(ADMIN, PM)),
+    _: User = Depends(require_access(F.CPM_CHANGE_REQUESTS, "edit")),
 ):
     """List pending CPM change requests awaiting a decision."""
     return (
@@ -195,7 +218,7 @@ def list_change_requests(
 @router.get("/cpm/change-requests/count")
 def pending_change_request_count(
     db: Session = Depends(get_db),
-    _: User = Depends(require_roles(ADMIN, PM, COORDINATOR)),
+    _: User = Depends(require_access(F.CPM_CHANGE_REQUESTS, "view")),
 ):
     """Count of pending CPM change requests, for the Validate CPM badge."""
     count = (
@@ -211,7 +234,7 @@ def decide_change_request(
     cr_id: int,
     payload: CpmDecisionRequest,
     db: Session = Depends(get_db),
-    user: User = Depends(require_roles(ADMIN, PM)),
+    user: User = Depends(require_access(F.CPM_CHANGE_REQUESTS, "edit")),
 ):
     """Accept / Ignore / Archive a CPM change request.
 
@@ -236,7 +259,7 @@ def decide_change_request(
     if payload.decision == "Accepted":
         from app.services.cpm_apply import apply_change_request
 
-        apply_change_request(db, cr)
+        apply_change_request(db, cr, user_id=user.id)
 
     cr.status = payload.decision
     cr.decided_by = user.id
@@ -319,7 +342,7 @@ def list_users(
     limit: int = Query(default=200, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
-    _: User = Depends(require_roles(ADMIN)),
+    _: User = Depends(require_access(F.USERS, "view")),
 ):
     """List users, optionally searched and filtered.
 
@@ -363,7 +386,7 @@ def list_users(
 def get_user(
     user_id: int,
     db: Session = Depends(get_db),
-    _: User = Depends(require_roles(ADMIN)),
+    _: User = Depends(require_access(F.USERS, "view")),
 ):
     """One user, for the detail view."""
     user = db.get(User, user_id)
@@ -376,7 +399,7 @@ def get_user(
 def create_user(
     payload: UserCreate,
     db: Session = Depends(get_db),
-    admin: User = Depends(require_roles(ADMIN)),
+    admin: User = Depends(require_access(F.USERS, "edit")),
 ):
     if db.query(User).filter(User.username == payload.username).first():
         raise HTTPException(400, "Username already exists")
@@ -400,6 +423,7 @@ def create_user(
     _set_provinces(db, user, payload.province_ids)
     db.add(user)
     db.flush()
+    _check_account(db, user)
     record_audit(
         db,
         user_id=admin.id,
@@ -469,6 +493,23 @@ def _guard_role_change(db: Session, user: User, new_role_id: int) -> None:
         )
 
 
+def _release_ict_submission_owner(db: Session, user: User, admin: User) -> None:
+    """UEP-24 F12: an account that can no longer sign in stops owning the ICT
+    submissions. The PM sees "No owner" and can still act, as today."""
+    from app.services.submissions import scope as submission_scope
+
+    row = submission_scope.settings(db)
+    if row is None or row.owner_user_id != user.id:
+        return
+    row.owner_user_id = None
+    record_audit(
+        db, user_id=admin.id, action=audit_actions.UPDATED, module="Submissions",
+        entity_type="SubmissionSettings", entity_id=row.id,
+        old_value={"owner_user_id": user.id}, new_value={"owner_user_id": None},
+        reason=f"Owner {user.username} no longer has access",
+    )
+
+
 def _apply_status(
     db: Session, user: User, admin: User, new_status: str, reason: str | None
 ) -> bool:
@@ -494,6 +535,7 @@ def _apply_status(
     else:
         user.status_changed_at = datetime.now(timezone.utc)
         user.status_changed_by = admin.id
+        _release_ict_submission_owner(db, user, admin)
         # Losing the right to sign in should end the sessions already open, not
         # take effect whenever the current token happens to expire. The
         # get_current_user check catches this too, on the next request; bumping
@@ -519,7 +561,7 @@ def update_user(
     user_id: int,
     payload: UserUpdate,
     db: Session = Depends(get_db),
-    admin: User = Depends(require_roles(ADMIN)),
+    admin: User = Depends(require_access(F.USERS, "edit")),
 ):
     """Edit a user's details, and optionally their status.
 
@@ -571,6 +613,9 @@ def update_user(
         user.sees_all_provinces = payload.sees_all_provinces
     if payload.province_ids is not None:
         _set_provinces(db, user, payload.province_ids)
+    if {"role_id", "contractor_id", "province_ids", "sees_all_provinces"} & payload.model_fields_set:
+        db.flush()
+        _check_account(db, user)
 
     # Applied last, and through the shared helper, so the guards that protect
     # the last administrator run whichever route the change came in by.
@@ -614,7 +659,7 @@ def change_user_status(
     user_id: int,
     payload: UserStatusChange,
     db: Session = Depends(get_db),
-    admin: User = Depends(require_roles(ADMIN)),
+    admin: User = Depends(require_access(F.USERS, "edit")),
 ):
     """Activate, deactivate or suspend an account.
 
@@ -638,7 +683,7 @@ def reset_user_password(
     user_id: int,
     payload: AdminPasswordReset,
     db: Session = Depends(get_db),
-    admin: User = Depends(require_roles(ADMIN)),
+    admin: User = Depends(require_access(F.USERS, "edit")),
 ):
     """Set a temporary password on someone else's account.
 
@@ -720,7 +765,7 @@ def user_audit_history(
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
-    _: User = Depends(require_roles(ADMIN)),
+    _: User = Depends(require_access(F.USERS, "view")),
 ):
     """Everything this person did, and everything done to their account.
 
@@ -746,7 +791,7 @@ def user_audit_history(
 def delete_user(
     user_id: int,
     db: Session = Depends(get_db),
-    admin: User = Depends(require_roles(ADMIN)),
+    admin: User = Depends(require_access(F.USERS, "edit")),
 ):
     """Deactivate a user. The row is kept.
 
@@ -786,7 +831,7 @@ def list_password_reset_requests(
     status_filter: str = Query(default="Pending", alias="status"),
     limit: int = Query(default=50, ge=1, le=200),
     db: Session = Depends(get_db),
-    _: User = Depends(require_roles(ADMIN)),
+    _: User = Depends(require_access(F.USERS, "view")),
 ):
     """People who said, from the sign-in page, that they cannot get in.
 
@@ -828,7 +873,7 @@ def dismiss_password_reset_request(
     request_id: int,
     payload: PasswordResetRequestDecision,
     db: Session = Depends(get_db),
-    admin: User = Depends(require_roles(ADMIN)),
+    admin: User = Depends(require_access(F.USERS, "edit")),
 ):
     """Close a request without resetting anything.
 
@@ -945,7 +990,7 @@ def _assert_owner_role(db: Session, role_id: int | None) -> None:
 @router.get("/problem-categories", response_model=list[ProblemCategoryAdminOut])
 def list_problem_categories(
     db: Session = Depends(get_db),
-    _: User = Depends(require_roles(ADMIN)),
+    _: User = Depends(require_access(F.PROBLEM_CATEGORIES, "view")),
 ):
     """Every category, active or not, with its routing and current load."""
     categories = (
@@ -961,7 +1006,7 @@ def list_problem_categories(
 def create_problem_category(
     payload: ProblemCategoryWrite,
     db: Session = Depends(get_db),
-    user: User = Depends(require_roles(ADMIN)),
+    user: User = Depends(require_access(F.PROBLEM_CATEGORIES, "edit")),
 ):
     """Add a category. Its owning role's Fix Queue appears with no release."""
     name = (payload.name or "").strip()
@@ -1002,7 +1047,7 @@ def update_problem_category(
     category_id: int,
     payload: ProblemCategoryWrite,
     db: Session = Depends(get_db),
-    user: User = Depends(require_roles(ADMIN)),
+    user: User = Depends(require_access(F.PROBLEM_CATEGORIES, "edit")),
 ):
     """Rename a category, re-point it at another role, or change its SLA.
 
@@ -1098,7 +1143,7 @@ def _province_assignment_row(province: Province) -> dict:
 @router.get("/provinces", response_model=list[ProvinceAssignmentOut])
 def list_province_assignments(
     db: Session = Depends(get_db),
-    _: User = Depends(require_roles(ADMIN)),
+    _: User = Depends(require_access(F.PROVINCES, "view")),
 ):
     """Every canonical province, with its current coordinator/RM assignment.
 
@@ -1123,7 +1168,7 @@ def set_province_assignment(
     province_id: int,
     payload: ProvinceAssignmentUpdate,
     db: Session = Depends(get_db),
-    user: User = Depends(require_roles(ADMIN)),
+    user: User = Depends(require_access(F.PROVINCES, "edit")),
 ):
     """Assign (or clear) this province's regional manager.
 
@@ -1177,7 +1222,7 @@ def set_province_assignment(
 @router.get("/stats", response_model=AdminStatsOut)
 def admin_stats(
     db: Session = Depends(get_db),
-    _: User = Depends(require_roles(ADMIN)),
+    _: User = Depends(require_access(F.ADMIN_OVERVIEW, "view")),
 ):
     """Headline user/contractor counts for the Admin console overview."""
     active_users_count = db.query(User).filter(User.active).count()
@@ -1224,11 +1269,12 @@ def admin_stats(
 
 
 @router.get("/system-health", response_model=SystemHealthOut)
-def system_health(
+def system_health_view(
     db: Session = Depends(get_db),
-    _: User = Depends(require_roles(ADMIN)),
+    viewer: User = Depends(require_access(F.SYSTEM_HEALTH, "view")),
 ):
-    """DB reachability, Alembic migration state, and CPM import freshness."""
+    """DB reachability, migration state and CPM import freshness (the Overview
+    widget), plus the System health page's blocks (UEP-25)."""
     try:
         db.execute(select(1))
         db_status = "ok"
@@ -1271,6 +1317,9 @@ def system_health(
         db.query(CpmChangeRequest).filter(CpmChangeRequest.status == "Pending").count()
     )
 
+    blocks = system_health.full(
+        db, include_usage=access.has(viewer, F.SYSTEM_HEALTH, "edit", db)
+    )
     return SystemHealthOut(
         db_status=db_status,
         alembic_current_revision=current_revision,
@@ -1278,7 +1327,53 @@ def system_health(
         alembic_mismatch=current_revision != head_revision,
         last_cpm_import=last_cpm_import,
         pending_change_requests_count=pending_change_requests_count,
+        **blocks,
     )
+
+
+@router.get("/system-health/history")
+def system_health_history(
+    days: int = Query(90, ge=1, le=730),
+    db: Session = Depends(get_db),
+    viewer: User = Depends(require_access(F.SYSTEM_HEALTH, "view")),
+) -> list[dict]:
+    """The daily snapshots behind the 90-day charts. Usage figures are
+    Admin-only, as on the page."""
+    rows = system_health.history(db, days)
+    if not access.has(viewer, F.SYSTEM_HEALTH, "edit", db):
+        for r in rows:
+            r.pop("active_users"), r.pop("failed_logins"), r.pop("errors")
+    return rows
+
+
+class BackupConfirmationIn(BaseModel):
+    date: date_type
+    note: str | None = Field(default=None, max_length=500)
+
+
+@router.put("/system-health/backup-confirmation")
+def confirm_backup(
+    body: BackupConfirmationIn,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_access(F.SYSTEM_HEALTH, "edit")),
+) -> dict:
+    """Admin records the last backup the database team confirmed. UEP cannot
+    see their backups, so a person says when one was confirmed."""
+    if body.date > datetime.now(timezone.utc).date():
+        raise HTTPException(422, "The backup date can't be in the future.")
+    row = BackupConfirmation(confirmed_on=body.date, note=(body.note or "").strip() or None,
+                             entered_by=admin.id)
+    db.add(row)
+    db.flush()
+    record_audit(
+        db, user_id=admin.id, action=audit_actions.BACKUP_CONFIRMED, module="Admin",
+        entity_type="BackupConfirmation", entity_id=row.id,
+        new_value={"confirmed_on": body.date.isoformat(), "note": row.note},
+        reason=f"Last backup confirmed {body.date.isoformat()}",
+    )
+    db.commit()
+    system_health.clear_cache()
+    return system_health.backups_block(db)
 
 
 def _audit_page(
@@ -1345,7 +1440,7 @@ def list_audit_logs(
     date_from: date_type | None = None,
     date_to: date_type | None = None,
     db: Session = Depends(get_db),
-    _: User = Depends(require_roles(ADMIN)),
+    _: User = Depends(require_access(F.AUDIT_LOG, "view")),
 ):
     """Paginated, filterable view of the append-only audit log.
 
@@ -1383,6 +1478,27 @@ def list_audit_logs(
     return _audit_page(db, query, limit=limit, offset=offset)
 
 
+def _check_account(db: Session, user: User) -> None:
+    """UEP-24 F11/F12: no account that cannot work. A contractor needs its
+    company; a coordinator needs a region or province; a regional manager
+    needs its provinces, and is then linked to them in the province mapping."""
+    role = db.get(Role, user.role_id)
+    name = role.name if role else None
+    # UEP-25: the data-area field follows the role's data_scope_type, so a new
+    # role (CPO, say) asks for -- and requires -- the same field as the built-in
+    # role it was copied from.
+    scope = role.data_scope_type if role else "none"
+    if scope == "contractor" and user.contractor_id is None:
+        raise HTTPException(422, "Choose the contractor company for this account.")
+    if scope == "cra_regions" and not (user.provinces or user.sees_all_provinces):
+        raise HTTPException(422, "Give this account at least one CRA region or province.")
+    if scope == "provinces" and not (user.provinces or user.sees_all_provinces):
+        who = "regional manager" if name == REGIONAL else "account"
+        raise HTTPException(422, f"Choose the provinces this {who} covers.")
+    if name == REGIONAL and user.provinces:
+        kpi_mapping.link_regional_manager(db, user, user.provinces)
+
+
 def _set_provinces(db: Session, user: User, province_ids: list[int]) -> None:
     """Replace the user's province grants with the given list."""
     provinces = (
@@ -1391,3 +1507,59 @@ def _set_provinces(db: Session, user: User, province_ids: list[int]) -> None:
         else []
     )
     user.provinces = provinces
+
+
+# ---------------- Sign-in page (UEP-26) ----------------
+class SignInSettingsIn(BaseModel):
+    """What Admin > Sign-in page saves. Lengths, the email, the notice text and
+    its window are checked in services/signin_settings with the page's own
+    sentences; the caps here only bound the request."""
+
+    support_name: str | None = Field(None, max_length=1000)
+    support_hours: str | None = Field(None, max_length=1000)
+    support_email: str | None = Field(None, max_length=1000)
+    support_phone: str | None = Field(None, max_length=1000)
+    notice_enabled: bool = False
+    notice_text: str | None = Field(None, max_length=1000)
+    notice_from: datetime | None = None
+    notice_to: datetime | None = None
+
+
+@router.get("/signin-settings")
+def get_signin_settings_admin(
+    db: Session = Depends(get_db),
+    _: User = Depends(require_access(F.SIGNIN_SETTINGS, "view")),
+) -> dict:
+    """The full sign-in settings row, with who saved it last."""
+    row = signin_settings.get_row(db)
+    db.commit()
+    return signin_settings.admin_view(row)
+
+
+@router.put("/signin-settings")
+def put_signin_settings(
+    body: SignInSettingsIn,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_access(F.SIGNIN_SETTINGS, "edit")),
+) -> dict:
+    """Save the support contact and the notice; audited before -> after."""
+    try:
+        row, before, after = signin_settings.save(
+            db, signin_settings.SettingsInput(**body.model_dump()), admin.id
+        )
+    except signin_settings.InvalidSettings as exc:
+        db.rollback()
+        raise HTTPException(422, str(exc)) from exc
+    record_audit(
+        db,
+        user_id=admin.id,
+        action=audit_actions.SIGNIN_SETTINGS_CHANGED,
+        module="Admin",
+        entity_type="SignInSettings",
+        entity_id=row.id,
+        old_value=before,
+        new_value=after,
+    )
+    db.commit()
+    db.refresh(row)
+    return signin_settings.admin_view(row)
