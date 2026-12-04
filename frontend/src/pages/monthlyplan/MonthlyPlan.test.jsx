@@ -97,6 +97,7 @@ const context = (over = {}) => {
     plan: null,
     previous_month_committed: 30,
     open_assignments: 12,
+    contractor_name: 'پیشرو فن',
     deadline_shamsi: '1405/07/03',
     deadline_gregorian: '2026-09-25',
     deadline_passed: false,
@@ -209,15 +210,23 @@ beforeEach(() => {
 
 // ----------------------------------------------------------------- the form
 //
-// The contractor's screen is one card read top to bottom: what the PM said,
-// the number being filed, where the running month stands, and the six months
-// behind it. What these tests hold up is that order, the three words the
-// figures are called by, and the two buttons that are no longer there.
+// The contractor's screen (UEP-39): four plan cards with one Submit, and where
+// the running month stands for one plan at a time. What these tests hold up is
+// what each card offers in each status, and what the figures are called.
+const CARD = { DT: 'Drive tests', Acceptance: 'Fully accepted', ICT: 'ICT', CRA: 'CRA' }
+const planHeading = () => screen.findByRole('heading', { name: /^Your plan for/ })
+const planCard = (name) => screen.findByRole('region', { name: CARD[name] })
+const planField = (name) => screen.findByRole('spinbutton', { name: `${CARD[name]} plan` })
+const standing = () => screen.findByRole('region', { name: 'Where you stand' })
+const tile = (label) => screen.getAllByText(label).find((n) => n.tagName === 'DT').parentElement
+const openRevisions = async () =>
+  userEvent.click(await screen.findByRole('button', { name: /^(Ask the PM to change the|Your approved) شهریور plan$/ }))
+
 describe('a contractor filing next month', () => {
   /** Type a number into each named stream's field. */
   const fill = async (numbers) => {
     for (const [name, value] of Object.entries(numbers)) {
-      await userEvent.type(await screen.findByLabelText(new RegExp(`your مهر ${name} PIP`, 'i')), value)
+      await userEvent.type(await planField(name), value)
     }
   }
   const EVERY = { DT: '42', Acceptance: '18', ICT: '30', CRA: '26' }
@@ -227,10 +236,12 @@ describe('a contractor filing next month', () => {
     serve({ my: context() })
     show()
 
-    expect(await screen.findByText('Planning مهر 1405')).toBeInTheDocument()
+    expect(await planHeading()).toHaveTextContent('Your plan for مهر ۱۴۰۵')
+    expect(screen.getByRole('heading', { level: 1, name: /Monthly plan/ })).toBeInTheDocument()
+    expect(screen.getByText('پیشرو فن')).toBeInTheDocument()
 
     await fill(EVERY)
-    await userEvent.click(screen.getByRole('button', { name: 'Submit' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Submit to PM' }))
 
     await waitFor(() => expect(api.post).toHaveBeenCalledTimes(4))
     for (const [stream, count] of [['DT', 42], ['ACCEPTANCE', 18], ['ICT', 30], ['CRA', 26]]) {
@@ -246,7 +257,7 @@ describe('a contractor filing next month', () => {
     serve({ my: context() })
     show()
 
-    await screen.findByText('Planning مهر 1405')
+    await planHeading()
     const streams = api.get.mock.calls
       .filter(([url]) => url === '/pip/my')
       .map(([, config]) => config.params.stream)
@@ -258,10 +269,13 @@ describe('a contractor filing next month', () => {
     serve({ my: context() })
     show()
 
-    await userEvent.type(await screen.findByLabelText(/your مهر DT PIP/i), '42')
-    await userEvent.click(screen.getByRole('button', { name: 'Submit' }))
+    await userEvent.type(await planField('DT'), '42')
+    await userEvent.click(screen.getByRole('button', { name: 'Submit to PM' }))
 
     expect(await screen.findByText('Enter your Acceptance PIP')).toBeInTheDocument()
+    // And under the field itself.
+    expect(within(await planCard('Acceptance')).getByRole('alert')).toHaveTextContent('Enter a number of villages')
+    expect(within(await planCard('DT')).queryByRole('alert')).toBeNull()
     expect(api.post).not.toHaveBeenCalled()
   })
 
@@ -276,11 +290,15 @@ describe('a contractor filing next month', () => {
     show()
 
     await fill(EVERY)
-    await userEvent.click(screen.getByRole('button', { name: 'Submit' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Submit to PM' }))
 
     expect(await screen.findByText('Only your DT, ICT and CRA PIP was handed in')).toBeInTheDocument()
     expect(screen.getByText(/Acceptance: The deadline has passed/)).toBeInTheDocument()
     expect(screen.queryByText('Handed in')).not.toBeInTheDocument()
+    // The refusal is under its field, and what was typed is still there.
+    const card = await planCard('Acceptance')
+    await waitFor(() => expect(within(card).getByRole('alert')).toHaveTextContent('The deadline has passed'))
+    expect(within(card).getByRole('spinbutton')).toHaveValue(18)
   })
 
   it('submits only the stream still open when the others are with the PM', async () => {
@@ -293,8 +311,10 @@ describe('a contractor filing next month', () => {
     })
     show()
 
-    await userEvent.type(await screen.findByLabelText(/your مهر Acceptance PIP/i), '18')
-    await userEvent.click(screen.getByRole('button', { name: 'Submit' }))
+    await userEvent.type(await planField('Acceptance'), '18')
+    expect(screen.getByText('4 of 4')).toBeInTheDocument()
+    expect(screen.getByText('Hands in your Acceptance PIP only; the others are with the PM already.')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Submit to PM' }))
 
     await waitFor(() => expect(api.post).toHaveBeenCalledTimes(1))
     expect(api.post).toHaveBeenCalledWith('/pip/my', expect.objectContaining({ stream: 'ACCEPTANCE' }))
@@ -307,23 +327,42 @@ describe('a contractor filing next month', () => {
     serve({ my: context() })
     show()
 
-    await screen.findByRole('button', { name: 'Submit' })
+    await screen.findByRole('button', { name: 'Submit to PM' })
     expect(screen.queryByRole('button', { name: /save draft/i })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /request revision/i })).not.toBeInTheDocument()
   })
 
-  it('shows the version, the deadline and how long is left beside each field', async () => {
+  it('shows the version, the deadline and how long is left once, for all four', async () => {
     signedInAs('Contractor')
     serve({ my: context() })
     show()
 
-    const metas = await screen.findAllByText(/1405\/07\/03/)
-    expect(metas).toHaveLength(4)
-    for (const node of metas) {
-      const meta = node.closest('.pip-meta')
-      expect(meta).toHaveTextContent('Version 1')
-      expect(meta).toHaveTextContent('6 days left')
-    }
+    const due = (await screen.findByText('۱۴۰۵/۰۷/۰۳')).closest('.cp-due')
+    expect(due).toHaveTextContent('Due ۱۴۰۵/۰۷/۰۳ · 6 days left · Version 1')
+    expect(within(await planCard('DT')).queryByText(/Version/)).toBeNull()
+  })
+
+  it('leaves the version to each card when the plans differ, and shows the earliest due date', async () => {
+    signedInAs('Contractor')
+    serve({
+      my: ({ stream }) =>
+        context({ planning: stream === 'ICT' ? { version: 2, days_remaining: 2, deadline_shamsi: '1405/06/30' } : {} }),
+    })
+    show()
+
+    const due = (await screen.findByText('۱۴۰۵/۰۶/۳۰')).closest('.cp-due')
+    expect(due).toHaveTextContent('2 days left')
+    expect(due).not.toHaveTextContent('Version')
+    expect(within(await planCard('ICT')).getByText(/Version 2/)).toBeInTheDocument()
+    expect(within(await planCard('DT')).getByText(/Version 1/)).toBeInTheDocument()
+  })
+
+  it('shows what was delivered the month before the one planned', async () => {
+    signedInAs('Contractor')
+    serve({ my: context() })
+    show('/monthly-plan?year=1405&month=7')
+
+    expect(await planCard('DT')).toHaveTextContent('Last month (شهریور): 24 delivered')
   })
 
   it('says how late it is once the deadline is behind them', async () => {
@@ -347,8 +386,10 @@ describe('a contractor filing next month', () => {
     })
     show()
 
-    const note = (await screen.findAllByText(/Ali Karimi, PM/))[0].closest('.pip-note')
-    expect(within(note).getByText(/Resubmit closer to 30/)).toBeInTheDocument()
+    const note = within(await planCard('DT')).getByRole('status')
+    expect(note).toHaveTextContent('Ali Karimi, PM')
+    expect(note).toHaveTextContent('Resubmit closer to 30')
+    expect(within(await planCard('DT')).getByText('Returned')).toBeInTheDocument()
     // And the way to answer it, labelled as the answer it is.
     expect(screen.getByRole('button', { name: 'Resubmit' })).toBeInTheDocument()
   })
@@ -366,7 +407,7 @@ describe('a contractor filing next month', () => {
     })
     show()
 
-    const note = (await screen.findAllByText(/Ali Karimi, PM/))[0].closest('.pip-note')
+    const note = within(await planCard('DT')).getByRole('status')
     expect(note.querySelector('img')).toBeNull()
     expect(note).toHaveTextContent('<img src=x onerror="alert(1)">too low')
   })
@@ -378,8 +419,11 @@ describe('a contractor filing next month', () => {
     })
     show()
 
-    expect((await screen.findAllByText(/this is your target for the month/i)).length).toBe(4)
-    expect(document.querySelector('.pip-locked')).toHaveTextContent('40')
+    for (const name of Object.keys(CARD)) {
+      const card = await planCard(name)
+      expect(within(card).getByText('Approved')).toBeInTheDocument()
+      expect(within(card).getByText('40')).toBeInTheDocument()
+    }
     expect(screen.queryByRole('spinbutton')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /submit|revise/i })).not.toBeInTheDocument()
   })
@@ -402,7 +446,7 @@ describe('a contractor filing next month', () => {
     serve({ my: context({ planning: { status: 'Approved', committed_count: 40 } }) })
     show()
 
-    await screen.findAllByText(/this is your target for the month/i)
+    await planCard('DT')
     expect(screen.queryByText(/Adjusted by the PM/)).toBeNull()
   })
 
@@ -411,35 +455,59 @@ describe('a contractor filing next month', () => {
     serve({ my: context({ planning: { status: 'Submitted', committed_count: 40 } }) })
     show()
 
-    expect((await screen.findAllByText(/waiting on the pm/i)).length).toBe(4)
+    expect(within(await planCard('DT')).getByText('Submitted')).toBeInTheDocument()
+    expect(screen.getAllByText('40', { selector: '.cp-locked b' })).toHaveLength(4)
     expect(screen.queryByRole('spinbutton')).not.toBeInTheDocument()
   })
 
   // ------------------------------------------------- where the month stands
-  it('shows the three figures, with the split behind the assignment', async () => {
+  it('keeps a draft editable', async () => {
     signedInAs('Contractor')
-    serve({ my: context() })
+    serve({ my: context({ planning: { status: 'Draft', committed_count: 12 } }) })
     show()
 
-    await screen.findByText(/شهریور 1405 — where you stand/)
-    const card = (label) => screen.getByText(label).closest('.stat')
-    expect(within(card('Assignment')).getByText('76')).toBeInTheDocument()
-    expect(within(card('Assignment')).getByText('52 carried in + 24 new')).toBeInTheDocument()
-    expect(within(card('PIP')).getByText('38')).toBeInTheDocument()
-    expect(within(card('Delivered')).getByText('24')).toBeInTheDocument()
+    expect(await planField('DT')).toHaveValue(12)
+    expect(within(await planCard('DT')).getByText('Draft')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Submit to PM' })).toBeInTheDocument()
   })
 
-  it('measures delivery against the calendar, in drive tests', async () => {
+  it('shows the four figures, with the split behind the assignment', async () => {
     signedInAs('Contractor')
     serve({ my: context() })
     show()
 
-    // 24 of 38 is 63%; the calendar is 81% through, which is 31 of them.
-    const standing = (await screen.findByText(/delivered against pip/i)).closest('.pip-standtop')
-    expect(standing).toHaveTextContent('24 of 38 · 63%')
-    expect(screen.getByText(/Marker at 81%/)).toBeInTheDocument()
-    expect(screen.getByText(/7 drive tests behind that pace/)).toBeInTheDocument()
-    expect(screen.getByTestId('pip-pace')).toHaveStyle({ left: '81%' })
+    expect(await standing()).toHaveTextContent('Where you stand · شهریور ۱۴۰۵')
+    expect(tile('Assignment')).toHaveTextContent('7652 carried in · 24 new')
+    expect(tile('Approved PIP')).toHaveTextContent('38')
+    expect(tile('Delivered')).toHaveTextContent('24')
+    expect(tile('Achieved')).toHaveTextContent('63%of 38')
+  })
+
+  it('measures delivery against the base, and against the calendar in words', async () => {
+    signedInAs('Contractor')
+    serve({ my: context() })
+    show()
+
+    // The calendar is 81% through, which is 31 of the 38.
+    expect(await screen.findByText('24 of 76 assigned sites done · 7 behind pace')).toBeInTheDocument()
+  })
+
+  it('switches every figure to the plan picked', async () => {
+    signedInAs('Contractor')
+    serve({
+      my: ({ stream }) =>
+        stream === 'CRA'
+          ? context({ current_month: { assignment: 90, pip: 20, delivered: 11, pace_pct: 50 }, history: [point({ delivered: 7, pip: null, assignment: 88 })] })
+          : context(),
+    })
+    show()
+
+    await userEvent.click(within(await standing()).getByRole('button', { name: 'CRA' }))
+    expect(tile('In acceptance')).toHaveTextContent('90')
+    expect(tile('CRA approved')).toHaveTextContent('11')
+    expect(tile('Achieved')).toHaveTextContent('55%')
+    expect(screen.getByText('11 of 90 villages CRA approved this month · 1 ahead of pace')).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: /^مرداد 1405: In acceptance 88, CRA approved 7, No PIP/ })).toBeInTheDocument()
   })
 
   it('shows a dash rather than a zero when no PIP was approved', async () => {
@@ -447,20 +515,19 @@ describe('a contractor filing next month', () => {
     serve({ my: context({ current_month: { pip: null } }) })
     show()
 
-    const card = (await screen.findByText('PIP')).closest('.stat')
-    expect(within(card).getByText('—')).toBeInTheDocument()
-    // Nothing to measure against, so nothing is measured — and no bar.
-    expect(screen.getByText(/nothing to measure this month/i)).toBeInTheDocument()
-    expect(screen.queryByTestId('pip-pace')).not.toBeInTheDocument()
+    await standing()
+    expect(tile('Approved PIP')).toHaveTextContent('—None for this month')
+    expect(tile('Achieved')).toHaveTextContent('—Needs an approved PIP')
+    // Nothing to measure against, so nothing is measured.
+    expect(screen.queryByText(/pace/)).not.toBeInTheDocument()
   })
 
-  it('drops the pace marker once the month is over', async () => {
+  it('drops the pace once the month is over', async () => {
     signedInAs('Contractor')
     serve({ my: context({ current_month: { pace_pct: 100, delivered: 38 } }) })
     show()
 
-    await screen.findByText(/the month is over/i)
-    expect(screen.queryByTestId('pip-pace')).not.toBeInTheDocument()
+    expect(await screen.findByText('38 of 76 assigned sites done')).toBeInTheDocument()
   })
 
   it('survives a month with no assignment at all', async () => {
@@ -472,8 +539,8 @@ describe('a contractor filing next month', () => {
     })
     show()
 
-    const card = (await screen.findByText('Assignment')).closest('.stat')
-    expect(within(card).getByText('0')).toBeInTheDocument()
+    await standing()
+    expect(within(tile('Assignment')).getByText('0')).toBeInTheDocument()
   })
 
   // -------------------------------------------------------------- the chart
@@ -482,27 +549,71 @@ describe('a contractor filing next month', () => {
     serve({ my: context() })
     show()
 
-    const chart = await screen.findByRole('img', { name: /delivered against the approved PIP/i })
+    const chart = await screen.findByRole('list', { name: /delivered against the approved PIP/i })
     // Three months of history, not six: a programme younger than the window
     // draws what happened, not blanks where it did not.
-    expect(chart.querySelectorAll('.pip-band')).toHaveLength(3)
-    expect(chart.querySelectorAll('.pip-target')).toHaveLength(3)
-    expect(chart).toHaveAccessibleName(/تیر 1405: 38 delivered, 84% of 45/)
-    expect(chart).toHaveAccessibleName(/شهریور 1405: 24 delivered, 63% of 38, still running/)
+    expect(within(chart).getAllByRole('listitem')).toHaveLength(3)
+    expect(chart.querySelectorAll('.cp-target')).toHaveLength(3)
+    expect(within(chart).getByRole('group', { name: /تیر 1405: .*Delivered 38, 84% of 45/ })).toBeInTheDocument()
+    expect(within(chart).getByRole('group', { name: /شهریور 1405: .*Delivered 24, 63% of 38, still running/ })).toBeInTheDocument()
+    // Below target is red once the month is closed, never while it runs.
+    expect(within(chart).getByText('84% of 45')).toHaveClass('is-bad')
+    expect(within(chart).getByText('63% of 38')).not.toHaveClass('is-bad')
   })
 
   it('draws no target and no percentage for a month with no PIP', async () => {
     signedInAs('Contractor')
     serve({
       my: context({
-        history: [point({ pip: null, delivered: 4 }), point({ shamsi_month: 6, in_progress: true })],
+        history: [
+          point({ pip: null, delivered: 4 }), point({ shamsi_month: 4, pip: null, delivered: 0, assignment: 0 }),
+          point({ shamsi_month: 6, in_progress: true }),
+        ],
       }),
     })
     show()
 
-    const chart = await screen.findByRole('img', { name: /delivered against the approved PIP/i })
-    expect(chart.querySelectorAll('.pip-target')).toHaveLength(1)
-    expect(within(chart).getByText('—')).toBeInTheDocument()
+    const chart = await screen.findByRole('list', { name: /delivered against the approved PIP/i })
+    expect(chart.querySelectorAll('.cp-target')).toHaveLength(1)
+    expect(within(chart).getByText('No PIP')).toBeInTheDocument()
+    expect(within(chart).getByText('No plan')).toBeInTheDocument()
+  })
+
+  it('reads a month out beside the chart, not over it', async () => {
+    signedInAs('Contractor')
+    serve({ my: context() })
+    show()
+
+    const chart = await screen.findByRole('list', { name: /delivered against the approved PIP/i })
+    await userEvent.hover(within(chart).getAllByRole('group')[0])
+    const tip = document.querySelector('.cp-tip')
+    expect(tip).toHaveTextContent('تیر ۱۴۰۵')
+    expect(tip).toHaveTextContent('Delivered 38')
+    expect(chart.contains(tip)).toBe(false)
+  })
+
+  // ---------------------------------------------------------- the month
+  it('steps a month at a time, and jumps by a list', async () => {
+    signedInAs('Contractor')
+    serve({ my: context() })
+    show('/monthly-plan?year=1405&month=12')
+    await planHeading()
+    const trigger = screen.getByRole('button', { name: /choose a month/ })
+
+    await userEvent.click(screen.getByRole('button', { name: 'Next month' }))
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith('/pip/my', { params: { year: 1406, month: 1, stream: 'DT' } }))
+    await userEvent.click(screen.getByRole('button', { name: 'Previous month' }))
+    await waitFor(() => expect(trigger).toHaveTextContent('اسفند ۱۴۰۵'))
+    await userEvent.click(trigger)
+    const list = screen.getByRole('dialog', { name: 'Choose a month' })
+    await userEvent.click(within(list).getByRole('button', { name: 'Previous year' }))
+    await userEvent.click(within(list).getByRole('button', { name: 'آبان' }))
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith('/pip/my', { params: { year: 1404, month: 8, stream: 'DT' } }))
+    expect(screen.queryByRole('dialog', { name: 'Choose a month' })).toBeNull()
+    expect(trigger).toHaveFocus()
+    await userEvent.click(trigger)
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog', { name: 'Choose a month' })).toBeNull()
   })
 
   // ----------------------------------------------------- revision requests
@@ -522,10 +633,20 @@ describe('a contractor filing next month', () => {
   const byMonth = (running) => ({ month: m, stream }) =>
     m === 6 ? running(stream) : context()
 
+  it('keeps the request behind one quiet link', async () => {
+    signedInAs('Contractor')
+    serve({ my: byMonth(() => runningApproved()) })
+    show()
+
+    expect(await screen.findByRole('button', { name: 'Ask the PM to change the شهریور plan' })).toBeInTheDocument()
+    expect(document.querySelector('[data-revision]')).toBeNull()
+  })
+
   it('asks the PM for a new number, with a reason, while the window is open', async () => {
     signedInAs('Contractor')
     serve({ my: byMonth(() => runningApproved()) })
     show()
+    await openRevisions()
 
     const row = (await screen.findAllByRole('button', { name: 'Request revision' }))[0].closest('[data-revision]')
     expect(row).toHaveAttribute('data-revision', 'DT')
@@ -545,6 +666,7 @@ describe('a contractor filing next month', () => {
     signedInAs('Contractor')
     serve({ my: byMonth(() => runningApproved()) })
     show()
+    await openRevisions()
 
     const row = (await screen.findAllByRole('button', { name: 'Request revision' }))[0].closest('[data-revision]')
     await userEvent.click(within(row).getByRole('button', { name: 'Request revision' }))
@@ -560,6 +682,7 @@ describe('a contractor filing next month', () => {
     signedInAs('Contractor')
     serve({ my: byMonth(() => runningApproved()) })
     show()
+    await openRevisions()
 
     const buttons = await screen.findAllByRole('button', { name: 'Request revision' })
     expect(buttons.map((b) => b.closest('[data-revision]').dataset.revision)).toEqual(['DT', 'ACCEPTANCE', 'ICT', 'CRA'])
@@ -569,8 +692,9 @@ describe('a contractor filing next month', () => {
     signedInAs('Contractor')
     serve({ my: byMonth(() => runningApproved({ revision_open: false })) })
     show()
+    await openRevisions()
 
-    await screen.findByText('شهریور 1405 — your approved PIP')
+    expect(document.querySelector('[data-revision="DT"]')).not.toBeNull()
     expect(screen.queryByRole('button', { name: 'Request revision' })).not.toBeInTheDocument()
   })
 
@@ -584,6 +708,7 @@ describe('a contractor filing next month', () => {
       ),
     })
     show()
+    await openRevisions()
 
     expect(await screen.findByText('Revision to 35 requested · 38 stays in force')).toBeInTheDocument()
     const dt = document.querySelector('[data-revision="DT"]')
@@ -603,6 +728,7 @@ describe('a contractor filing next month', () => {
       ),
     })
     show()
+    await openRevisions()
 
     expect(await screen.findByText('Permits are cleared, keep 38.')).toBeInTheDocument()
   })
@@ -611,8 +737,9 @@ describe('a contractor filing next month', () => {
     signedInAs('Contractor')
     serve({ my: byMonth(() => runningApproved()) })
     show()
+    await openRevisions()
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Acceptance revision history' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Fully accepted revision history' }))
     await waitFor(() =>
       expect(api.get).toHaveBeenCalledWith('/pip/revisions', {
         params: { year: 1405, month: 6, stream: 'ACCEPTANCE' },
@@ -627,8 +754,8 @@ describe('a contractor filing next month', () => {
     serve({ my: context() })
     show()
 
-    await screen.findByText('Planning مهر 1405')
-    // The three cards and the chart say what both of them said.
+    await planHeading()
+    // The tiles and the chart say what both of them said.
     expect(document.querySelector('table')).toBeNull()
     expect(api.get).not.toHaveBeenCalledWith('/pip/scorecard', expect.anything())
     expect(api.get).not.toHaveBeenCalledWith('/pip/my/history', expect.anything())
@@ -875,7 +1002,7 @@ describe('the staff page: the rail is the menu', () => {
     signedInAs('Contractor')
     serve({ my: context() })
     show('/monthly-plan?tab=history')
-    await screen.findByText('Planning مهر 1405')
+    await planHeading()
     expect(screen.queryByRole('tab')).toBeNull()
     expect(api.get.mock.calls.some(([url]) => url === '/pip/overview')).toBe(false)
   })
@@ -1354,9 +1481,20 @@ describe('a contractor opening a link from the Action Center', () => {
     serve({ my: context() })
     show('/monthly-plan?year=1405&month=6')
 
-    await screen.findByText('Planning مهر 1405')
+    await planHeading()
     const requested = api.get.mock.calls.filter(([url]) => url === '/pip/my').map(([, c]) => c.params)
     expect(requested[0]).toMatchObject({ year: 1405, month: 6 })
+  })
+})
+
+describe('the contractor page has no axe violations', () => {
+  it.each([[null], ['Submitted'], ['Returned'], ['Approved']])('with every plan %s', async (status) => {
+    signedInAs('Contractor')
+    serve({ my: context({ planning: { status, committed_count: status && 40, return_comment: status === 'Returned' ? 'Too low' : null } }) })
+    const { container } = show()
+    await planHeading()
+    const results = await axe.run(container, { rules: { 'color-contrast': { enabled: false } } })
+    expect(results.violations.map((v) => `${v.id}: ${v.nodes[0].html}`)).toEqual([])
   })
 })
 
@@ -1372,6 +1510,27 @@ describe('the three pages have no axe violations', () => {
     const results = await axe.run(container, { rules: { 'color-contrast': { enabled: false } } })
     const serious = results.violations.filter((v) => ['serious', 'critical'].includes(v.impact))
     expect(serious.map((v) => `${v.id}: ${v.nodes[0].html}`)).toEqual([])
+  })
+})
+
+// UEP-39 rebuilt the contractor's page only. The staff pages' structure (tags,
+// classes and roles, not the figures, which follow today's date) is pinned
+// here as it was before that change.
+const outline = (node, depth = 0) =>
+  [...node.children].flatMap((el) => [
+    `${'  '.repeat(depth)}${el.tagName.toLowerCase()}${el.getAttribute('class') ? `.${el.getAttribute('class').trim().split(/\s+/).join('.')}` : ''}${el.getAttribute('role') ? `[${el.getAttribute('role')}]` : ''}`,
+    ...outline(el, depth + 1),
+  ])
+
+describe('the staff Monthly plan is unchanged by the contractor redesign', () => {
+  it.each(['', '?tab=history', '?tab=internal'])('/monthly-plan%s', async (search) => {
+    signedInAs('PM')
+    serveOverview(overview(), { queues: PLAN_QUEUES })
+    const { container } = show(`/monthly-plan${search}`)
+    await screen.findAllByRole('region', { name: /DT delivery|Internal PIP/ })
+    await waitFor(() => expect(container.querySelector('.mp2-skel')).toBeNull())
+    await new Promise((r) => setTimeout(r, 50))
+    expect(outline(container).join('\n')).toMatchSnapshot()
   })
 })
 

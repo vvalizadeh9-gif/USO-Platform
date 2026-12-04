@@ -2148,10 +2148,10 @@ class PlanningMonth(BaseModel):
 class MonthStanding(BaseModel):
     """Where the contractor stands in the month now running.
 
-    The three figures, and the split behind the first of them. All of them
-    come from ``DriveTestAnalytics.scorecard`` — the same computation the
-    Drive Test dashboard reads — so this screen and that one cannot report
-    different numbers for the same contractor and month.
+    The three figures, and the split behind the first of them. They come from
+    the computation the stream's dashboard reads (``DriveTestAnalytics.scorecard``
+    for DT, ``acceptance_progress`` for the village streams), so this screen and
+    that one cannot report different numbers for the same contractor and month.
     """
 
     shamsi_year: int
@@ -2208,6 +2208,8 @@ class MonthlyPlanContext(BaseModel):
     shamsi_year: int
     shamsi_month: int
     shamsi_month_name: str
+    #: The caller's own company.
+    contractor_name: str | None = None
     plan: MonthlyPlanOut | None = None
     previous_month_committed: int | None = None
     open_assignments: int

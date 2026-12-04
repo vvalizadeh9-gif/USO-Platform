@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Validation and the contractor Monthly plan (UEP-39).** User note: "UEP-39: ICT and CRA validation show full village names, labelled Confirm and Return buttons and a letter panel you can hide; the contractor Monthly plan is one screen with a month stepper, four plan cards and where you stand for DT, Acceptance, ICT and CRA."
+  - **API (additive).** `GET /pip/my` returns `current_month` and `history` for the stream asked: drive tests as before, villages for Acceptance, ICT and CRA. It adds `contractor_name`.
+  - **Fix.** A toast no longer makes a page that is showing it reload; on the Monthly plan this erased the numbers just typed.
+  - **Deploy:** one image tag. No migration, no environment change.
+
 - **Contractor dashboards and UI clean-ups (UEP-38).** User note: "UEP-38: contractors see their own Drive test dashboard (Total assigned, DT done, Pending DT, assigned-basis chart, province and duration breakdowns) and Acceptance dashboard (In acceptance); Roles performance shows real counts and Pending for every province and region; Map switch is ICT | CRA; simpler Health checks drawer for contractors; cleaner Lifecycle gaps drawer; the Insights menu is never cut off."
   - **API (contractor only, additive).** `/drive-test/overview` adds `total_assigned`, `total_dt_done`, `total_pending`, `by_province`, `by_duration`, `no_assignment_date`, `no_dt_date`; `/drive-test/flow` places sites by assignment month and returns `basis: "assigned"`; `/drive-test/sites` accepts buckets `assigned_all`, `assigned_done`, `assigned_pending`; `/acceptance/overview` adds `kpis.in_acceptance` and `/acceptance/sites` the metric `in_acceptance`. Staff responses are unchanged.
   - **Figures that change for contractors.** Acceptance dashboard figures, drill lists and the progress chart now count the villages that have an acceptance case (drive test approved and on air, the basket contractor), as Filing does. In a queue whose SLA is shorter than a week, "due soon" is one day or less left, on Home's bar, rail, rows, trend and export.

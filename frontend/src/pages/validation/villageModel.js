@@ -44,8 +44,11 @@ export function toggleOne(selected, id) {
   return next
 }
 
-/** The due tag: "2 d over" (late) or "3 d left". */
-export const dueTag = (days) => (days < 0 ? { text: `${-days} d over`, late: true } : { text: `${days} d left`, late: false })
+/** The due tag: "2 days late" or "3 days left". */
+export const dueTag = (days) => {
+  const n = Math.abs(days)
+  return { text: `${n} ${n === 1 ? 'day' : 'days'} ${days < 0 ? 'late' : 'left'}`, late: days < 0 }
+}
 
 /** Tech chips: green filed approved, red filed rejected, outlined not filed. */
 export const techState = (t) => (t.claimed_status === 'approved' ? 'approved' : t.claimed_status === 'rejected' ? 'rejected' : 'not_filed')

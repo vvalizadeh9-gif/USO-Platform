@@ -6,13 +6,35 @@ import { useEffect, useRef } from 'react'
 import Icon from '../../components/Icon'
 import { formatNumber } from '../../lib/numbers'
 import { toPersianDigits } from '../../lib/persianDigits'
-import TechChips from '../filing/TechChips'
 import { dueTag, letterState, techState } from './villageModel'
 
 function LetterCheckbox({ state, label, onChange }) {
   const ref = useRef(null)
   useEffect(() => { if (ref.current) ref.current.indeterminate = state === 'some' }, [state])
   return <input ref={ref} type="checkbox" aria-label={label} checked={state === 'all'} onChange={onChange} />
+}
+
+const RESULT = {
+  approved: { mark: '✓', word: 'approved' },
+  rejected: { mark: '✕', word: 'rejected' },
+  not_filed: { mark: '', word: 'not filed' },
+}
+
+/** One chip per technology; the ✓ or ✕ says it without the colour. */
+function FiledResult({ techs }) {
+  return (
+    <span className="vx-results">
+      {techs.map((t) => {
+        const state = techState(t)
+        const { mark, word } = RESULT[state]
+        return (
+          <span key={t.tech} className={`vx-result is-${state}`} title={`${t.tech} ${word}`}>
+            {t.tech}{mark && <span aria-hidden="true"> {mark}</span>}<span className="sr-only"> {word}</span>
+          </span>
+        )
+      })}
+    </span>
+  )
 }
 
 function GroupRow({ letter, rows, selected, onToggleLetter, onOpen, colSpan }) {
@@ -42,32 +64,38 @@ function GroupRow({ letter, rows, selected, onToggleLetter, onOpen, colSpan }) {
 function VillageRow({ row, selected, focused, leaving, categories, category, onCategory, onToggle, onFocus, onConfirm, onReturn }) {
   const name = row.village_name || row.village_code
   return (
-    <tr className={`vx-row${focused ? ' is-focused' : ''}${leaving ? ' is-leaving' : ''}`} onClick={(e) => { if (!e.target.closest('button, input, select')) onFocus(row) }}>
+    <tr className={`vx-row${focused ? ' is-focused' : ''}${selected ? ' is-selected' : ''}${leaving ? ' is-leaving' : ''}`} onClick={(e) => { if (!e.target.closest('button, input, select')) onFocus(row) }}>
       <td className="vx-check">
         <input type="checkbox" aria-label={`Select ${row.village_code}`} checked={selected} onChange={() => onToggle(row.submission_id)} />
       </td>
       <td>
         <button type="button" className="vx-village-btn" aria-current={focused ? 'true' : undefined} onClick={() => onFocus(row)}>
-          <span className="fr-vname fa" dir="auto">{name}</span>
-          <span className="fr-sub">{row.village_code} · {row.site_code}</span>
+          <span className="vx-name fa" dir="auto">{name}</span>
+          <span className="vx-place">
+            <bdi dir="ltr">{row.village_code}</bdi> · site <bdi dir="ltr">{row.site_code}</bdi>
+            {row.province && <> · <bdi className="fa" dir="auto">{row.province}</bdi></>}
+          </span>
         </button>
       </td>
-      <td><TechChips techs={row.techs.map((t) => ({ tech: t.tech, state: techState(t) }))} /></td>
+      <td><FiledResult techs={row.techs} /></td>
       <td>
         {row.has_rejection ? (
-          <select className="vx-cat" aria-label={`Category for ${row.village_code}`}
-            value={category ?? row.proposed_category ?? ''} onChange={(e) => onCategory(row.submission_id, e.target.value)}>
-            {!row.proposed_category && <option value="">Category</option>}
-            {categories.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}
-          </select>
+          <span className="vx-cat-pill">
+            <select className="vx-cat" aria-label={`Category for ${row.village_code}`}
+              value={category ?? row.proposed_category ?? ''} onChange={(e) => onCategory(row.submission_id, e.target.value)}>
+              {!row.proposed_category && <option value="">Category</option>}
+              {categories.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}
+            </select>
+            <Icon name="chevron--down" size={16} />
+          </span>
         ) : <span className="fr-sub">—</span>}
       </td>
       <td className="vx-actions">
-        <button type="button" className="vx-act is-confirm" aria-label={`Confirm ${row.village_code}`} title="Confirm" onClick={() => onConfirm([row])}>
-          <Icon name="checkmark" size={16} />
+        <button type="button" className="vx-act is-confirm" aria-label={`Confirm ${row.village_code}`} onClick={() => onConfirm([row])}>
+          <Icon name="checkmark" size={16} />Confirm
         </button>
-        <button type="button" className="vx-act is-return" aria-label={`Return ${row.village_code}`} title="Return" onClick={() => onReturn([row])}>
-          <Icon name="undo" size={16} />
+        <button type="button" className="vx-act is-return" aria-label={`Return ${row.village_code}`} onClick={() => onReturn([row])}>
+          <Icon name="undo" size={16} />Return
         </button>
       </td>
     </tr>
@@ -89,9 +117,9 @@ export default function VillageInbox({
           <tr>
             <th scope="col"><span className="sr-only">Select</span></th>
             <th scope="col">Village</th>
-            <th scope="col">Filed</th>
+            <th scope="col">Filed result</th>
             <th scope="col">Category</th>
-            <th scope="col"><span className="sr-only">Actions</span></th>
+            <th scope="col" className="vx-actions">Decision</th>
           </tr>
         </thead>
         {groups.map(({ letter, rows }) => (

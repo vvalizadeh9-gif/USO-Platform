@@ -1,7 +1,7 @@
 // ICT / CRA validation's data (UEP-32 §4): the village inbox with its counts,
 // letters and filters, and which villages are held for Undo. The server
 // decides what waits, what is late and who may see it.
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { detailMessage } from '../../lib/apiError'
 import { fetchVillages } from './api'
 
@@ -27,6 +27,7 @@ function params(authority, filters, q) {
 
 export function useVillageInbox(authority) {
   const [filters, setFilters] = useState(NO_FILTERS)
+  const [withRejection, setWithRejection] = useState(false)
   const [query, setQuery] = useState('')
   const q = useDebounced(query, SEARCH_DELAY_MS)
   const [data, setData] = useState(null)
@@ -54,11 +55,22 @@ export function useVillageInbox(authority) {
     return next
   }), [])
   const setFilter = useCallback((key, value) => setFilters((old) => ({ ...old, [key]: value })), [])
-  const clearFilters = useCallback(() => { setFilters(NO_FILTERS); setQuery('') }, [])
+  const clearFilters = useCallback(() => { setFilters(NO_FILTERS); setWithRejection(false); setQuery('') }, [])
+
+  // "With a rejection" narrows what the server sent; the counts follow it.
+  const shown = useMemo(() => {
+    if (!data || !withRejection) return data
+    const rows = data.rows.filter((r) => r.has_rejection)
+    return {
+      ...data,
+      rows,
+      counts: { villages: rows.length, letters: new Set(rows.map((r) => r.letter_id)).size, late: rows.filter((r) => r.late).length },
+    }
+  }, [data, withRejection])
 
   return {
-    data, error, load, filters, setFilter, clearFilters, query, setQuery,
-    filtered: Boolean(q.trim() || filters.letter_id || filters.late || filters.contractor_id || filters.region_id),
+    data: shown, error, load, filters, setFilter, clearFilters, withRejection, setWithRejection, query, setQuery,
+    filtered: Boolean(q.trim() || withRejection || filters.letter_id || filters.late || filters.contractor_id || filters.region_id),
     held, hold, release,
   }
 }

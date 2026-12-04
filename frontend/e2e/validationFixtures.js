@@ -84,11 +84,12 @@ export function validationEmail() {
 
 // UEP-32: the village inbox -- three letters (one late, one with an Excel
 // attachment), enough villages that the table scrolls inside its card.
+export const LONGEST_NAME = 'مجتمع خدماتی رفاهی بین راهی شهید حاج قاسم سلیمانی'
 const tech = (t, claimed_status) => ({ tech: t, requested: true, claimed_status })
 function villageRow(id, letterId, i) {
   const rejected = i % 5 === 0
   return {
-    submission_id: id, version: 1, letter_id: letterId, village_id: id, village_name: NAMES[i % NAMES.length],
+    submission_id: id, version: 1, letter_id: letterId, village_id: id, village_name: id === 1001 ? LONGEST_NAME : NAMES[i % NAMES.length],
     village_code: `KR-${1000 + id}-V1`, site_code: `TB-${4400 + (i % 9)}`, province: 'کرمان', contractor: 'پیشرو فن',
     techs: [tech('2G', 'approved'), tech('3G', rejected ? 'rejected' : 'approved'), tech('4G', i % 7 === 3 ? null : 'approved')],
     has_rejection: rejected, has_evidence: true, late: letterId === '9870', proposed_category: rejected ? 'contractor' : null,

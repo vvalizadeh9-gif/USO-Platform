@@ -2,7 +2,7 @@
 // letter's checkbox selects its villages; single and batch Confirm / Return
 // with Undo; the Return reason is required; a changed category is sent; the
 // letter on the right, its Excel tab only with an xlsx, full screen and Esc.
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -65,6 +65,7 @@ function payload() {
 }
 
 beforeEach(() => {
+  localStorage.clear()
   vi.useFakeTimers({ shouldAdvanceTime: true })
   auth.role = 'Coordinator'
   for (const fn of [...Object.values(api), ...Object.values(toast)]) fn.mockReset()
@@ -74,13 +75,13 @@ beforeEach(() => {
 })
 afterEach(() => vi.useRealTimers())
 
-async function open() {
+async function open(authority = 'ICT') {
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
-  render(<MemoryRouter><ValidationPage authority="ICT" /></MemoryRouter>)
-  await screen.findByText('V-101 · ESF-118')
+  render(<MemoryRouter><ValidationPage authority={authority} /></MemoryRouter>)
+  await screen.findByText('V-101')
   return user
 }
-const rowOf = (code) => screen.getByText(`${code} · ESF-118`).closest('tr')
+const rowOf = (code) => screen.getByText(code, { selector: '.vx-place bdi' }).closest('tr')
 const passTheHold = () => act(async () => { vi.advanceTimersByTime(HOLD + 300) })
 
 describe('the village inbox', () => {
@@ -90,7 +91,7 @@ describe('the village inbox', () => {
     expect(screen.getByText('اصفهان · یزد')).toBeInTheDocument()
     const groups = screen.getAllByRole('button', { name: /^Letter / })
     expect(groups.map((b) => b.textContent)).toEqual(['Letter ۹۸۷۰', 'Letter ۹۹۴۱'])
-    expect(screen.getByText('2 d over')).toBeInTheDocument()
+    expect(screen.getByText('2 days late')).toBeInTheDocument()
     expect(screen.queryByRole('radiogroup')).toBeNull()      // no By letter / By site switch
   })
 
@@ -102,13 +103,70 @@ describe('the village inbox', () => {
     await user.click(box)
     expect(screen.getByRole('checkbox', { name: 'Select V-102' })).toBeChecked()
     expect(screen.getByText('selected').parentElement).toHaveTextContent('2 selected')
-    expect(screen.getByRole('button', { name: /Confirm 2/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Confirm selected/ })).toBeInTheDocument()
   })
 
   it('shows filed techs and the proposed category for a rejected village', async () => {
     await open()
     expect(within(rowOf('V-101')).getByRole('combobox', { name: 'Category for V-101' })).toHaveValue('contractor')
     expect(within(rowOf('V-102')).getByTitle('3G not filed')).toBeInTheDocument()
+  })
+})
+
+describe('the row and the letter panel (UEP-39)', () => {
+  it('shows the full name, then code, site and province', async () => {
+    await open()
+    expect(within(rowOf('V-101')).getByText('روستا 101')).toBeInTheDocument()
+    expect(rowOf('V-101').querySelector('.vx-place')).toHaveTextContent('V-101 · site ESF-118 · اصفهان')
+  })
+
+  it('labels Confirm and Return on every row', async () => {
+    await open()
+    expect(screen.getByRole('button', { name: 'Confirm V-102' })).toHaveTextContent('Confirm')
+    expect(screen.getByRole('button', { name: 'Return V-102' })).toHaveTextContent('Return')
+  })
+
+  it('keeps only the villages with a rejection, without asking the server again', async () => {
+    const user = await open()
+    const reads = api.fetchVillages.mock.calls.length
+    await user.click(screen.getByRole('button', { name: 'With a rejection' }))
+    expect(screen.getByText('V-101')).toBeInTheDocument()
+    expect(screen.queryByText('V-102')).toBeNull()
+    expect(api.fetchVillages.mock.calls).toHaveLength(reads)
+  })
+
+  it('hides the letter, and remembers it for that user', async () => {
+    const user = await open()
+    await user.click(screen.getByRole('button', { name: 'Hide letter' }))
+    expect(screen.queryByRole('region', { name: 'Letter 9870' })).toBeNull()
+    cleanup()
+    await open()
+    expect(screen.queryByRole('region', { name: 'Letter 9870' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Show letter' }))
+    expect(screen.getByRole('region', { name: 'Letter 9870' })).toBeInTheDocument()
+  })
+
+  it('opening a letter from the list shows the panel again', async () => {
+    const user = await open()
+    await user.click(screen.getByRole('button', { name: 'Hide letter' }))
+    await user.click(screen.getByRole('button', { name: 'Letter ۹۹۴۱' }))
+    expect(screen.getByRole('region', { name: 'Letter 9941' })).toBeInTheDocument()
+  })
+
+  it('says how to act on several when nothing is ticked', async () => {
+    await open()
+    expect(screen.getByText('Tick villages to act on several at once')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /selected$/ })).toBeNull()
+  })
+
+  it('is the same page for CRA', async () => {
+    const user = await open('CRA')
+    expect(screen.getByRole('heading', { name: 'CRA validation' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Confirm V-201' }))
+    await passTheHold()
+    expect(api.reviewFilings).toHaveBeenCalledWith({
+      authority: 'CRA', decision: 'confirm', items: [{ submission_id: 201, version: 2 }],
+    })
   })
 })
 
@@ -131,18 +189,18 @@ describe('confirm, return and undo', () => {
     fireEvent.keyDown(window, { key: 'c' })
     expect(screen.getByRole('status')).toHaveTextContent('Confirmed 2 villages')
     await act(async () => { vi.advanceTimersByTime(300) })
-    expect(screen.queryByText('V-101 · ESF-118')).toBeNull()
+    expect(screen.queryByText('V-101')).toBeNull()
     await user.click(screen.getByRole('button', { name: /Undo/ }))
     await passTheHold()
     expect(api.reviewFilings).not.toHaveBeenCalled()
-    expect(screen.getByText('V-101 · ESF-118')).toBeInTheDocument()
+    expect(screen.getByText('V-101')).toBeInTheDocument()
   })
 
   it('Return needs a reason and sends it with the note for every village', async () => {
     const user = await open()
     await user.click(screen.getByRole('checkbox', { name: 'Select V-101' }))
     await user.click(screen.getByRole('checkbox', { name: 'Select V-201' }))
-    await user.click(screen.getByRole('button', { name: 'Return 2' }))
+    await user.click(screen.getByRole('button', { name: 'Return selected' }))
     const panel = screen.getByRole('form', { name: 'Return villages' })
     expect(within(panel).getByText('2 villages go back to the contractor')).toBeInTheDocument()
     const send = within(panel).getByRole('button', { name: 'Return 2' })
@@ -160,7 +218,7 @@ describe('confirm, return and undo', () => {
   it('offers four return reasons, and Other needs a note', async () => {
     const user = await open()
     await user.click(screen.getByRole('checkbox', { name: 'Select V-101' }))
-    await user.click(screen.getByRole('button', { name: 'Return 1' }))
+    await user.click(screen.getByRole('button', { name: 'Return selected' }))
     const panel = screen.getByRole('form', { name: 'Return villages' })
     expect(within(panel).getByText('1 village goes back to the contractor')).toBeInTheDocument()
     const reason = within(panel).getByRole('combobox', { name: /Return reason/ })
@@ -193,18 +251,18 @@ describe('the letter viewer', () => {
     const user = await open()
     const viewer = screen.getByRole('region', { name: 'Letter 9870' })
     expect(viewer.querySelector('iframe')).toHaveAttribute('src', '/api/v1/acceptance/my-work/evidence/11#page=1&view=FitH')
-    await user.click(within(viewer).getByRole('tab', { name: /Excel/ }))
+    await user.click(within(viewer).getByRole('tab', { name: /xlsx/ }))
     expect(await within(viewer).findByText('V-102')).toBeInTheDocument()
     await user.click(rowOf('V-201'))
     const other = screen.getByRole('region', { name: 'Letter 9941' })
-    expect(within(other).queryByRole('tab', { name: /Excel/ })).toBeNull()
+    expect(within(other).queryByRole('tab', { name: /xlsx/ })).toBeNull()
   })
 
   it('highlights the focused village\'s row in the Excel grid', async () => {
     const user = await open()
     await user.click(rowOf('V-102'))
     const viewer = screen.getByRole('region', { name: 'Letter 9870' })
-    await user.click(within(viewer).getByRole('tab', { name: /Excel/ }))
+    await user.click(within(viewer).getByRole('tab', { name: /xlsx/ }))
     expect((await within(viewer).findByText('V-102')).closest('tr')).toHaveClass('is-hit')
   })
 

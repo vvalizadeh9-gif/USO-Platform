@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Icon from '../../components/Icon'
 import PageFrame from '../../components/PageFrame'
+import Select from '../../components/Select'
 import { useAuth } from '../../context/AuthContext'
 import { useToast } from '../../context/ToastContext'
 import { detailMessage } from '../../lib/apiError'
@@ -13,6 +14,7 @@ import { REVIEW_PATH, reviewFilings } from './api'
 import LetterViewer from './LetterViewer'
 import ReturnPanel from './ReturnPanel'
 import VillageInbox from './VillageInbox'
+import { useLetterPanel } from './useLetterPanel'
 import { useVillageInbox } from './useVillageInbox'
 import { groupByLetter, reviewBody, toggleLetter, toggleOne } from './villageModel'
 import '../../styles/filing.css'
@@ -25,6 +27,7 @@ const timeOf = (iso) => (iso ? new Date(iso).toLocaleTimeString('en-GB', { hour:
 /** Typing in a field never fires a shortcut. */
 function isTyping(target) {
   if (!target || !(target instanceof Element)) return false
+  if (target.closest('.uep-select')) return true
   if (target.closest('input, textarea, select, [contenteditable="true"]')) {
     return !(target instanceof HTMLInputElement && target.type === 'checkbox')
   }
@@ -70,6 +73,7 @@ export default function ValidationPage({ authority }) {
   const v = useVillageInbox(authority)
   const deferred = useDeferredSend()
   const categories = useCategories()
+  const panel = useLetterPanel(user?.id)
   const isPm = user?.role?.name === 'PM'
 
   const [selected, setSelected] = useState(() => new Set())
@@ -154,7 +158,6 @@ export default function ValidationPage({ authority }) {
   }, [visible, focused, chosen, confirm, clear, focus])
 
   const counts = data?.counts
-  const rejectedCount = visible.filter((r) => r.has_rejection).length
   const held = deferred.held[deferred.held.length - 1]
   const options = (items, all) => [<option key="" value="">{all}</option>, ...items.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)]
 
@@ -164,9 +167,9 @@ export default function ValidationPage({ authority }) {
         <h1 className="fr-h1 vx-h1">{authority} validation</h1>
         {counts && (
           <span className="vx-counts">
-            <span><b>{formatNumber(counts.villages)}</b> villages</span>
-            <span><b>{formatNumber(counts.letters)}</b> letters</span>
-            {counts.late > 0 && <span className="is-late"><b>{formatNumber(counts.late)}</b> late</span>}
+            <span><b>{formatNumber(counts.villages)}</b> {counts.villages === 1 ? 'village' : 'villages'}</span>
+            {' · '}<span><b>{formatNumber(counts.letters)}</b> {counts.letters === 1 ? 'letter' : 'letters'}</span>
+            {counts.late > 0 && <>{' · '}<span className="is-late"><b>{formatNumber(counts.late)}</b> late</span></>}
           </span>
         )}
         <span className="vx-spacer" />
@@ -175,26 +178,26 @@ export default function ValidationPage({ authority }) {
         )}
       </div>
       <div className="vx-filters">
-        <label className="vx-inline">
-          <span className="vx-label">Letter:</span>
-          <select className="vx-select" value={v.filters.letter_id} onChange={(e) => v.setFilter('letter_id', e.target.value)}>
-            <option value="">All letters</option>
-            {(data?.letter_options || []).map((o) => (
-              <option key={o.id} value={o.id}>{toPersianDigits(o.id)}{o.late ? ' · late' : ''}</option>
-            ))}
-          </select>
-        </label>
-        <button type="button" className="vx-chip" aria-pressed={v.filters.late} onClick={() => v.setFilter('late', !v.filters.late)}>
+        <Select className="vx-pill" aria-label="Letter" value={v.filters.letter_id} onChange={(e) => v.setFilter('letter_id', e.target.value)}>
+          <option value="">All letters</option>
+          {(data?.letter_options || []).map((o) => (
+            <option key={o.id} value={o.id}>{toPersianDigits(o.id)}{o.late ? ' · late' : ''}</option>
+          ))}
+        </Select>
+        <button type="button" className="vx-chip is-late" aria-pressed={v.filters.late} onClick={() => v.setFilter('late', !v.filters.late)}>
           Late
+        </button>
+        <button type="button" className="vx-chip" aria-pressed={v.withRejection} onClick={() => v.setWithRejection(!v.withRejection)}>
+          With a rejection
         </button>
         {isPm && (
           <>
-            <select className="vx-select" aria-label="Contractor" value={v.filters.contractor_id} onChange={(e) => v.setFilter('contractor_id', e.target.value)}>
+            <Select className="vx-pill" aria-label="Contractor" value={v.filters.contractor_id} onChange={(e) => v.setFilter('contractor_id', e.target.value)}>
               {options(data?.contractors || [], 'Contractor')}
-            </select>
-            <select className="vx-select" aria-label="Region" value={v.filters.region_id} onChange={(e) => v.setFilter('region_id', e.target.value)}>
+            </Select>
+            <Select className="vx-pill" aria-label="Region" value={v.filters.region_id} onChange={(e) => v.setFilter('region_id', e.target.value)}>
               {options(data?.regions || [], 'All regions')}
-            </select>
+            </Select>
           </>
         )}
         <label className="fr-search vx-search">
@@ -202,6 +205,9 @@ export default function ValidationPage({ authority }) {
           <span className="sr-only">Search villages</span>
           <input value={v.query} placeholder="Village, code or site" onChange={(e) => v.setQuery(e.target.value)} />
         </label>
+        <button type="button" className="fr-btn vx-panel-btn" onClick={panel.toggle}>
+          {panel.shown ? 'Hide letter' : 'Show letter'}
+        </button>
       </div>
     </div>
   )
@@ -232,7 +238,7 @@ export default function ValidationPage({ authority }) {
 
   return (
     <PageFrame bar={header} className="vx-page">
-      <div className="vx-grid">
+      <div className={`vx-grid${panel.shown ? '' : ' is-full'}`}>
         <section className="vx-card vx-inbox" aria-label="Villages">
           <VillageInbox
             groups={groups}
@@ -244,7 +250,7 @@ export default function ValidationPage({ authority }) {
             onToggle={(id) => setSelected((s) => toggleOne(s, id))}
             onToggleLetter={(rows) => setSelected((s) => toggleLetter(s, rows))}
             onFocus={focus}
-            onOpenLetter={setOpenLetterId}
+            onOpenLetter={(id) => { setOpenLetterId(id); panel.show() }}
             onCategory={(id, code) => setChosenCategory((c) => ({ ...c, [id]: code }))}
             onConfirm={confirm}
             onReturn={openReturn}
@@ -258,24 +264,28 @@ export default function ValidationPage({ authority }) {
               onCancel={() => setReturning(null)}
             />
           ) : (
-            <footer className="vx-foot" aria-live="polite">
+            <footer className={`vx-foot${chosen.length ? ' is-active' : ''}`} aria-live="polite">
               {chosen.length ? (
                 <>
                   <span className="vx-foot-text"><b>{formatNumber(chosen.length)}</b> selected</span>
                   <button type="button" className="fr-link" onClick={clear}>Clear</button>
                   <span className="vx-spacer" />
-                  <button type="button" className="fr-btn vx-btn-return" onClick={() => openReturn(chosen)}>Return {formatNumber(chosen.length)}</button>
-                  <button type="button" className="fr-btn fr-btn-primary" onClick={() => confirm(chosen)} aria-keyshortcuts="C">
-                    Confirm {formatNumber(chosen.length)}<kbd className="fr-kbd">C</kbd>
+                  <button type="button" className="vx-act is-confirm" onClick={() => confirm(chosen)} aria-keyshortcuts="C">
+                    <Icon name="checkmark" size={16} />Confirm selected<kbd className="vx-kbd">C</kbd>
+                  </button>
+                  <button type="button" className="vx-act is-return" onClick={() => openReturn(chosen)}>
+                    <Icon name="undo" size={16} />Return selected
                   </button>
                 </>
               ) : (
-                <span className="vx-foot-text">{formatNumber(visible.length)} villages · {formatNumber(rejectedCount)} rejected</span>
+                <span className="vx-foot-text">Tick villages to act on several at once</span>
               )}
             </footer>
           )}
         </section>
-        <LetterViewer letter={letter} villageCode={focused?.letter_id === letter?.id ? focused?.village_code : null} />
+        {panel.shown && (
+          <LetterViewer authority={authority} letter={letter} villageCode={focused?.letter_id === letter?.id ? focused?.village_code : null} />
+        )}
       </div>
       {held && <HoldToast key={held.id} entry={held} onUndo={deferred.undo} onSendNow={deferred.commit} />}
     </PageFrame>

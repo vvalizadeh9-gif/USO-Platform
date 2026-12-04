@@ -535,6 +535,33 @@ def recent_months(
     return out
 
 
+def recent_village_months(
+    db: Session, user: User, contractor_id: int, stream: str, months: int = MONTHS_ON_SCREEN
+) -> list[dict]:
+    """:func:`recent_months` for Acceptance, ICT or CRA: the same keys, counted
+    in villages by the service the Acceptance dashboard reads. ``assignment``
+    is the villages in acceptance."""
+    from app.services import acceptance_progress
+
+    periods = trailing_periods(max(1, min(months, MAX_HISTORY_MONTHS)))
+    figures = acceptance_progress.contractor_months(db, user, contractor_id, stream, periods)
+    return [
+        {
+            "shamsi_year": year,
+            "shamsi_month": month,
+            "shamsi_month_name": jalali.month_name(month),
+            "label": month_label(year, month),
+            "assignment": f["base"],
+            "carried_in": f["base"] - f["entered"],
+            "newly_assigned": f["entered"],
+            "pip": f["pip"],
+            "delivered": f["delivered"],
+            "in_progress": (year, month) == periods[-1],
+        }
+        for (year, month), f in zip(periods, figures, strict=True)
+    ]
+
+
 def running_month(db: Session, user: User) -> dict:
     """The month now running, for every contractor the caller may see.
 
