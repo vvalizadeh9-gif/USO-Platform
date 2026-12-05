@@ -354,9 +354,10 @@ Sending a drive test back changes nothing in acceptance. **The drive-test
 contractor owns the Waiting cases** (§5k, "Whose basket"). A later CPM import
 never touches the drive-test fields of a site the app has written.
 
-Alembic `a6d3f1b8c724` repairs sites approved in the app before this
-(`services/drive_test_repair`): data only, reversible from the audit log, and
-it prints its counts.
+A one-time repair fixes sites approved in the app before this
+(`services/drive_test_repair`), run by `migrate_with_lock` after the
+migrations: data only, reversible from the audit log (downgrade of
+`a6d3f1b8c724`), and it logs its counts.
 
 Work-item stages through this flow: `New` → `Ready for Assignment` → `Assigned`
 → `DT Submitted` → `Coordinator Approved`, with `Returned by Contractor` and
@@ -2809,6 +2810,7 @@ tables at startup through three competing mechanisms that disagreed with each
 other. All three are gone. Migrations run at deploy time via `entrypoint.sh`,
 before the application starts, so a failed migration stops the deploy instead of
 going live half-applied. The application only seeds reference data.
+A migration never imports application models or services; data repairs that need them run in `migrate_with_lock` after `upgrade head`.
 
 **Nothing is deleted.** Users move between `Active`, `Inactive` and `Suspended`
 and are never removed, because they are referenced by audit entries and

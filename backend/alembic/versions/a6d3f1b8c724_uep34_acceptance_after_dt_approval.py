@@ -3,11 +3,11 @@
 Data only, no schema change. For sites DT Done on an approved in-app drive
 test: fix the drive-test contractor and create any missing ICT / CRA cases
 (``app.services.drive_test_repair``). Old values are kept in the audit log, and
-the downgrade restores them from there. Prints its counts.
+the downgrade restores them from there.
 
-The repair runs the application's own case code, so a database with no
-approved in-app drive test (a new install, the test database) returns before
-any of it is imported or queried.
+The upgrade does nothing here (UEP-42): the repair uses the application's ORM
+models, which describe the latest schema, so it failed on columns that later
+revisions add. ``app.scripts.migrate_with_lock`` runs it after ``upgrade head``.
 
 Revision ID: a6d3f1b8c724
 Revises: d2b8f4a6c1e3
@@ -41,7 +41,7 @@ def _run(step: str) -> None:
 
 
 def upgrade() -> None:
-    _run("repair")
+    print("UEP-34 repair: moved to after migrations (migrate_with_lock)")
 
 
 def downgrade() -> None:

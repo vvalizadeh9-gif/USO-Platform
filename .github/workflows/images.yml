@@ -72,7 +72,7 @@ jobs:
         run: |
           mkdir -p out
           cp -r deploy/k8s "$RUNNER_TEMP/k8s"
-          sed -i "s/newTag: set-by-ci/newTag: ${TAG}/" "$RUNNER_TEMP/k8s/kustomization.yaml"
+          sed -i "s/newTag: set-by-ci/newTag: \"${TAG}\"/" "$RUNNER_TEMP/k8s/kustomization.yaml"
           kubectl kustomize "$RUNNER_TEMP/k8s" > "out/uep-k8s-${TAG}.yaml"
           grep -q "uep-backend:${TAG}" "out/uep-k8s-${TAG}.yaml"
           grep -q "uep-frontend:${TAG}" "out/uep-k8s-${TAG}.yaml"

@@ -52,7 +52,7 @@ sed -i \
   -e "s#^INGRESS_CLASS=.*#INGRESS_CLASS=nginx#" \
   -e "s#^DB_HOST=.*#DB_HOST=postgres.dbtest.svc.cluster.local#" \
   "$WORK/site.env"
-sed -i "s/newTag: set-by-ci/newTag: ${tag}/" "$WORK/kustomization.yaml"
+sed -i "s/newTag: set-by-ci/newTag: \"${tag}\"/" "$WORK/kustomization.yaml"
 kubectl kustomize "$WORK" > "$WORK/uep-k8s.yaml"
 python3 "$REPO/scripts/check_k8s_manifests.py" "$WORK/uep-k8s.yaml"
 python3 - "$WORK/uep-k8s.yaml" "$WORK/uep-k8s-no-ingress.yaml" <<'PY'

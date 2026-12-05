@@ -372,7 +372,7 @@ def test_home_rail_inbox_and_basket_counts_match(client, who):
 
 
 # ---------------------------------------------------------------------------
-# The data migration
+# The data repair (run after migrations) and the migration's downgrade
 # ---------------------------------------------------------------------------
 def _approved_before_uep34(**site) -> tuple[int, list[int]]:
     """A site as the old code left it: approved in the app, DT Done, the
@@ -411,7 +411,13 @@ def test_the_migration_repairs_approved_in_app_sites_and_undoes_it(client, who, 
     # CPM only: DT Done with no drive test in the app. Left alone.
     cpm_only, cpm_villages = _site(dt="B", dt_status="Done", assigned="A")
 
-    _migrate("upgrade")
+    from app.scripts.migrate_with_lock import run_one_time_repairs
+
+    _migrate("upgrade")  # the migration itself no longer touches data (UEP-42)
+    assert "moved to after migrations" in capsys.readouterr().out
+    assert _dt_contractor(wrong) == IDS["B"] and _cases(nobody_villages) == []
+
+    run_one_time_repairs()
     printed = capsys.readouterr().out
     assert "fixed=" in printed and "created=" in printed and "moved=" in printed
     assert "no_contractor=" in printed
