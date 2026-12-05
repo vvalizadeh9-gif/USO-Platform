@@ -154,9 +154,9 @@
 .acc-plan-figures dd.acc-tone-none { color: var(--uep-text-3); }
 .acc-plan-figures dd.acc-tone-danger { color: var(--uep-danger); }
 /* The bar: cobalt fill = actual / plan, a dark Today tick at day / days. */
-.acc-page .acc-pip-section .acc-plan-bar.dt-plan-progress { flex: none; height: 8px; margin: 0; border-radius: 4px; background: var(--uep-border); }
+.acc-page .acc-pip-section .acc-plan-bar.dt-plan-progress { flex: none; height: 8px; margin: 0; border-radius: var(--uep-radius-sm); background: var(--uep-border); }
 .acc-page .acc-pip-section .acc-plan-bar.dt-plan-progress::before { content: none; }
-.acc-page .acc-pip-section .acc-plan-bar .dt-plan-progress-fill { background: var(--uep-accent); border-radius: 4px; }
+.acc-page .acc-pip-section .acc-plan-bar .dt-plan-progress-fill { background: var(--uep-accent); border-radius: var(--uep-radius-sm); }
 .acc-plan-today { position: absolute; top: -4px; width: 2px; height: 16px; margin-inline-start: -1px; background: var(--uep-text); }
 .acc-plan-line { margin: 0; font-size: var(--uep-fs-caption); line-height: 16px; color: var(--uep-text-2); }
 /* A contractor with no approved plan: yellow, because it is waiting. */
