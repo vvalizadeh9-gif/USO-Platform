@@ -36,6 +36,7 @@ from app.services.performance.periods import tehran_day
 from app.services.tech_parser import parse_technologies
 from app.services.visibility import explorer_work_item_ids
 from app.services.work_item_rows import active_drive_test, relevant_assignment
+from app.services.workflow import was_sent_back
 
 AUTHORITIES = ("ICT", "CRA")
 
@@ -275,6 +276,7 @@ def _workflow(wi: WorkItem) -> dict:
         "current_stage": wi.current_stage,
         "active_drive_test_id": dt.id if dt else None,
         "dt_submission_date": dt.execution_date if dt else None,
+        "dt_sent_back": was_sent_back(wi),
     }
 
 

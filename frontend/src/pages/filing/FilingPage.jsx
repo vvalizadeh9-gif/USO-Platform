@@ -3,7 +3,7 @@
 // filling panel on the right. Every state, bucket and count is the server's
 // (GET /acceptance/inbox?view=villages); the page filters, words and sends.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import Icon from '../../components/Icon'
 import PageFrame from '../../components/PageFrame'
 import { ConfirmDialog } from '../../components/ui'
@@ -16,7 +16,7 @@ import FillingPanel from './FillingPanel'
 import StatusCard from './StatusCard'
 import VillageList from './VillageList'
 import { isTyping } from './filingModel'
-import { afterSave, bucketGroups, filterRows, stepRow } from './panelModel'
+import { RETURNED, afterSave, bucketGroups, filterRows, stepRow } from './panelModel'
 import '../../styles/filing.css'
 
 const LEAVE_MS = 200
@@ -110,7 +110,7 @@ export default function FilingPage({ authority }) {
     const out = await api.saveUpdate(body)
     const name = selected.village_name || selected.village_code
     const sent = out.in_validation?.length > 0
-    toast.success(`${name} · ${sent ? `sent to ${authority} validation` : commentOnly ? 'comment saved' : `${authority} saved`}`)
+    toast.success(`${name} · ${sent ? `sent to ${authority} validation` : commentOnly ? 'comment saved' : `${authority} submitted`}`)
     const following = afterSave(rows, selected.village_id)
     if (!commentOnly) {
       setLeavingId(selected.village_id)
@@ -139,6 +139,14 @@ export default function FilingPage({ authority }) {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [step])
+
+  // Home's "Returned" row opens ICT first (UEP-40): with none returned on
+  // ICT, go on to CRA's.
+  const navigate = useNavigate()
+  const noneReturnedHere = bucket === RETURNED && authority === 'ICT' && data && !state.loading && rows.length === 0
+  useEffect(() => {
+    if (noneReturnedHere) navigate('/filing/cra?bucket=returned', { replace: true })
+  }, [noneReturnedHere, navigate])
 
   const narrowed = bucket || q
   return (

@@ -116,6 +116,9 @@ class Feature(StrEnum):
     #: Admin > Sign-in page (UEP-26): support contact and planned-update notice.
     SIGNIN_SETTINGS = "signin_settings"
     PROBLEM_CATEGORIES = "problem_categories"
+    #: Admin > Reasons (UEP-40): rejection categories, DT send-back and
+    #: validation return reasons.
+    REASONS = "reasons"
     PROVINCES = "provinces"
     ACTION_SLA = "action_sla"
     CPM_IMPORT = "cpm_import"

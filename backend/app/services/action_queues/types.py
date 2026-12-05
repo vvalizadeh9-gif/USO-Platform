@@ -65,7 +65,8 @@ HOME_QUEUES: dict[HomeGroup, tuple[str, ...] | None] = {
     HomeGroup.ACCEPTANCE: (
         "ict_pending", "cra_pending", "ict_to_validate", "cra_to_validate",
         # UEP-22: a contractor's and a team's baskets.
-        "ict_case_waiting", "cra_case_waiting", "case_rejected_contractor", "case_team_basket",
+        "ict_case_waiting", "cra_case_waiting", "case_rejected_contractor", "case_returned",
+        "case_team_basket",
         # UEP-24 F9: the PM's and coordinators' view of work stuck elsewhere.
         "acceptance_team_baskets", "mojri_tracker",
     ),

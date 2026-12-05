@@ -230,6 +230,35 @@ export const myAssignments = [
   },
 ]
 
+// UEP-40: Admin › Reasons, as the pickers and the admin tab read them.
+const reason = (id, kind, label, sort, extra = {}) => ({ id, kind, label, sort, active: true, needs_note: false, ...extra })
+export const reasonsAdmin = {
+  'dt-send-back': [
+    reason(1, 'dt_send_back', 'Route incomplete', 10),
+    reason(2, 'dt_send_back', 'Technology missing', 20),
+    reason(3, 'dt_send_back', 'Report quality', 30),
+    reason(4, 'dt_send_back', 'Wrong site', 40),
+    reason(5, 'dt_send_back', 'Measurements out of range', 50),
+  ],
+  'validation-return': [
+    reason(6, 'validation_return', 'Letter missing', 10),
+    reason(7, 'validation_return', 'Attachment missing', 20),
+    reason(8, 'validation_return', 'Wrong attachment', 30),
+    reason(9, 'validation_return', 'Other', 40, { needs_note: true }),
+  ],
+}
+export const pickerReasons = (kind) => reasonsAdmin[kind]
+  .filter((r) => r.active)
+  .map(({ id, label, needs_note: needsNote }) => ({ id, label, needs_note: needsNote }))
+export const rejectionCategoriesAdmin = {
+  owners: ['Contractor', 'CpgPmo', 'CpgPower', 'CpgPso', 'ManagedService', 'NwgPlanning', 'NwgRnd'],
+  categories: [
+    ['parked', 'Parked', 'CpgPmo'], ['nwg_rnd', 'NWG R&D', 'NwgRnd'], ['contractor', 'Contractor', 'Contractor'],
+    ['cpg_pso', 'CPG PSO', 'CpgPso'], ['cpg_pmo', 'CPG PMO', 'CpgPmo'], ['cpg_power', 'CPG Power', 'CpgPower'],
+    ['ms', 'MS', 'ManagedService'],
+  ].map(([code, label, owner], i) => ({ id: i + 1, code, label, basket_role: owner, sort: (i + 1) * 10, active: true, open_cases: i === 2 ? 4 : 0 })),
+}
+
 export const dtTests = {
   counts: { review: 8, with: 20, reviewed: 12 },
   rows: Array.from({ length: 30 }, (_, i) => ({
@@ -242,6 +271,7 @@ export const dtTests = {
     contractor: CONTRACTORS[0],
     batch: `DT-${500 + i}`,
     round: i === 0 ? 2 : 1,
+    contractor_comment: i === 0 ? 'Drove the northern route again with 4G on' : null,
     aging_days: 3 + i * 2,
     sla_days: 14,
     late: 3 + i * 2 > 14,

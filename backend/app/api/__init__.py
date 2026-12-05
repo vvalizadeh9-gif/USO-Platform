@@ -21,6 +21,7 @@ from app.api import (
     monthly_plan,
     my_work,
     province_assignments,
+    reasons_admin,
     search,
     sla_policies,
     submissions,
@@ -54,6 +55,7 @@ api_router.include_router(sla_policies.router)
 api_router.include_router(submissions.router)
 api_router.include_router(province_assignments.router)
 api_router.include_router(contractors_admin.router)
+api_router.include_router(reasons_admin.router)
 api_router.include_router(home.router)
 api_router.include_router(search.router)
 api_router.include_router(client_errors.router)

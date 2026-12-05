@@ -38,6 +38,16 @@ STAGE_DT_DONE = "DT Done"
 #: stored rows.
 STAGE_COORD_APPROVED = STAGE_DT_DONE
 
+#: A drive test the reviewer sent back (UEP-14 §3.5).
+DT_SENT_BACK_STATUSES = ("Returned", "Rejected")
+
+
+def was_sent_back(wi: WorkItem) -> bool:
+    """True when the site's latest drive test was sent back by the PM or
+    coordinator, so resending it needs a comment saying what changed (UEP-40)."""
+    latest = max(wi.drive_tests, key=lambda d: d.id, default=None)
+    return latest is not None and latest.status in DT_SENT_BACK_STATUSES
+
 
 def _completed_at(task) -> datetime:
     """A task's completion time, always tz-aware.

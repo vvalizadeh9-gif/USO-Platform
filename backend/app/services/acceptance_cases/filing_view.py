@@ -24,12 +24,11 @@ from sqlalchemy.orm import Session
 
 from app.models.acceptance import Acceptance
 from app.models.acceptance_case import STATE_REJECTED
-from app.models.acceptance_workflow import REVIEW_RETURNED, AcceptanceSubmission
 from app.models.reference import User
 from app.services.tech_parser import parse_technologies
 
 from . import history, rules
-from .scope import CaseRow
+from .scope import CaseRow, returned_submissions
 
 NOT_FILLED = "not_filled"
 REJECTED = "rejected"
@@ -82,16 +81,7 @@ def returned_info(db: Session, authority: str, village_ids: list[int]) -> dict[i
     """UEP-36: for a village whose latest round was returned by the PM or the
     coordinator, who returned it, why, and what the contractor had filed, so
     the filling panel can say so and start from the old values."""
-    if not village_ids:
-        return {}
-    latest: dict[int, AcceptanceSubmission] = {}
-    for sub in db.execute(
-        select(AcceptanceSubmission)
-        .where(AcceptanceSubmission.village_id.in_(village_ids), AcceptanceSubmission.authority == authority)
-        .order_by(AcceptanceSubmission.round_no, AcceptanceSubmission.id)
-    ).scalars():
-        latest[sub.village_id] = sub
-    returned = {v: s for v, s in latest.items() if s.review_status == REVIEW_RETURNED}
+    returned = {v: s for (v, _a), s in returned_submissions(db, village_ids, authority).items()}
     if not returned:
         return {}
     from .validation_link import proposed_codes

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Navigate, useSearchParams } from 'react-router-dom'
 import api from '../../api/client'
 import SiteHistoryDrawer from '../../components/SiteHistoryDrawer'
 import {
@@ -10,17 +10,20 @@ import { useToast } from '../../context/ToastContext'
 import { useAuth } from '../../context/AuthContext'
 import { formatNumber } from '../../lib/numbers'
 import Select from '../../components/Select'
+import { useReasons } from '../../lib/reasons'
 import useStepData, { useExportRows } from './useStepData'
 
-const TABS = [
-  { key: 'review', label: 'To review', empty: 'No drive tests waiting for review.' },
-  { key: 'with', label: 'With contractors', empty: 'No drive tests with contractors.' },
-  { key: 'reviewed', label: 'Reviewed', empty: 'No reviewed drive tests yet.' },
-]
+/** What the list shows (UEP-40: no tabs). `review` is the page itself;
+ * `with` is reached only by a deep link (Home's "DT with contractors");
+ * `reviewed` lives in History. The server's `tab=` keeps the same keys. */
+const MODES = {
+  review: { label: 'Drive tests to decide', empty: 'No drive tests waiting for a decision.' },
+  with: { label: 'Sites with contractors', empty: 'No drive tests with contractors.' },
+  reviewed: { label: 'Reviewed drive tests', empty: 'No reviewed drive tests yet.' },
+}
 
-/** Why a drive test goes back. There is no DT category table yet; these are
- * the reasons reviewers use. */
-const SEND_BACK_REASONS = ['Route incomplete', 'Technology missing', 'Report quality', 'Wrong site', 'Measurements out of range']
+/** Where an old `view=reviewed` link now goes. */
+export const REVIEWED_URL = '/drive-test?tab=history&view=reviewed'
 
 const plural = (n, one) => `${formatNumber(n)} ${n === 1 ? one : `${one}s`}`
 
@@ -42,14 +45,31 @@ function ReportCell({ row, tab }) {
   return <span>{formatNumber(row.evidence_count)} {row.evidence_count === 1 ? 'file' : 'files'}</span>
 }
 
+/** The second line under the site ID: the contractor's comment on a resent
+ * drive test (UEP-40), then the batch code. */
+function SiteSub({ row }) {
+  const comment = row.round > 1 ? row.contractor_comment : null
+  if (!comment && !row.batch) return null
+  return (
+    <span className="uw-sub uw-sub-clip" title={comment || undefined}>
+      {comment}{comment && row.batch ? ' · ' : ''}{row.batch}
+    </span>
+  )
+}
+
 /**
  * Drive test · Tests (UEP-14 §3.5): site-based, no batches -- drive tests
- * finish site by site over weeks. Three tabs; Accept marks DT done, Send back
- * returns the site to the same contractor as the next round with a new clock.
+ * finish site by site over weeks. The page lists the sites waiting for a
+ * decision (UEP-40: no tabs); Confirm marks DT done, Send back returns the
+ * site to the same contractor as the next round with a new clock.
+ *
+ * `mode="reviewed"` is History's "Reviewed drive tests" view; `lead` sits
+ * before the tools there.
  */
-export default function TestsStep({ step, panelProps, onExport }) {
+export default function TestsStep({ step, panelProps, onExport, mode, lead }) {
   const [params, setParams] = useSearchParams()
-  const tab = TABS.some((t) => t.key === params.get('view')) ? params.get('view') : 'review'
+  const legacyReviewed = !mode && params.get('view') === 'reviewed'
+  const tab = mode || (params.get('view') === 'with' ? 'with' : 'review')
   const toast = useToast()
   const { user } = useAuth()
   const { confirmAction, version } = useWork()
@@ -61,6 +81,7 @@ export default function TestsStep({ step, panelProps, onExport }) {
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
   const [contractors, setContractors] = useState([])
+  const sendBackReasons = useReasons('dt-send-back')
   const [history, setHistory] = useState({ id: null, code: null })
   const readOnly = user?.role?.name === 'Viewer'
 
@@ -77,9 +98,9 @@ export default function TestsStep({ step, panelProps, onExport }) {
   }, [])
   useEffect(() => setSelected(new Set()), [tab, version])
 
-  const setTab = (key) => {
+  const showToDecide = () => {
     const next = new URLSearchParams(params)
-    next.set('view', key)
+    next.delete('view')
     setParams(next, { replace: true })
   }
   const onSort = (key) =>
@@ -105,7 +126,7 @@ export default function TestsStep({ step, panelProps, onExport }) {
       }
       confirmAction({
         text: decision === 'accept'
-          ? `✓ ${plural(chosen.length, 'site')} accepted. They now count as DT done.`
+          ? `✓ ${plural(chosen.length, 'site')} confirmed. They now count as DT done.`
           : `✓ ${plural(chosen.length, 'site')} sent back to the same contractor as the next round.`,
       })
       setReason('')
@@ -123,19 +144,14 @@ export default function TestsStep({ step, panelProps, onExport }) {
   const cols = (reviewing ? 1 : 0) + (reports ? 6 : 5) + (tab === 'reviewed' ? 1 : 0)
   const allOn = rows?.length > 0 && rows.every((r) => selected.has(r.work_item_id))
 
+  if (legacyReviewed) return <Navigate replace to={REVIEWED_URL} />
   return (
     <WorkListCard
       {...panelProps}
       busy={!rows && !error}
       tools={
         <>
-          <div className="uw-seg" role="tablist" aria-label="Tests">
-            {TABS.map((t) => (
-              <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} className="uw-seg-btn" onClick={() => setTab(t.key)}>
-                {t.label}
-              </button>
-            ))}
-          </div>
+          {lead}
           <Select
             className="uw-select"
             aria-label="Contractor"
@@ -144,6 +160,12 @@ export default function TestsStep({ step, panelProps, onExport }) {
             options={[{ value: '', label: 'All contractors' }, ...contractors.map((c) => ({ value: String(c.contractor_id), label: c.name }))]}
           />
           <SearchBox value={query} onChange={setQuery} label="Search site, village name or ID, batch code" placeholder="Site, village, batch…" />
+          {tab === 'with' && (
+            <p className="uw-filter-line">
+              Showing sites with contractors
+              <button type="button" className="uw-btn uw-btn-sm" onClick={showToDecide}>Show sites to decide</button>
+            </p>
+          )}
         </>
       }
       foot={
@@ -152,7 +174,7 @@ export default function TestsStep({ step, panelProps, onExport }) {
             <span className="uw-decide-lead"><b>{plural(chosen.length, 'site')} selected</b></span>
             <div className="uw-seg" role="radiogroup" aria-label="Decision">
               <button type="button" role="radio" className="uw-seg-btn" aria-checked={decision === 'accept'} onClick={() => setDecision('accept')}>
-                Accept → DT done
+                Confirm → DT done
               </button>
               <button type="button" role="radio" className="uw-seg-btn" aria-checked={decision === 'back'} onClick={() => setDecision('back')}>
                 Send back → Round 2
@@ -165,7 +187,7 @@ export default function TestsStep({ step, panelProps, onExport }) {
                 placeholder="Choose a reason"
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
-                options={SEND_BACK_REASONS.map((r) => ({ value: r, label: r }))}
+                options={sendBackReasons.map((r) => ({ value: r.label, label: r.label }))}
               />
             ) : null}
             <button
@@ -175,7 +197,7 @@ export default function TestsStep({ step, panelProps, onExport }) {
               aria-busy={busy || undefined}
               onClick={decide}
             >
-              {decision === 'accept' ? 'Accept' : 'Send back'}
+              {decision === 'accept' ? 'Confirm' : 'Send back'}
             </button>
           </div>
         ) : null
@@ -184,9 +206,9 @@ export default function TestsStep({ step, panelProps, onExport }) {
       {error && !rows ? (
         <StepError stepName={step.name} onRetry={retry} />
       ) : rows && rows.length === 0 ? (
-        <EmptyStep text={TABS.find((t) => t.key === tab).empty} />
+        <EmptyStep text={MODES[tab].empty} />
       ) : (
-        <table className="uw-table" aria-label={TABS.find((t) => t.key === tab).label}>
+        <table className="uw-table" aria-label={MODES[tab].label}>
           <colgroup>
             {reviewing && <col style={{ width: 'var(--uep-col-check)' }} />}
             <col style={{ width: '17%' }} />
@@ -247,7 +269,7 @@ export default function TestsStep({ step, panelProps, onExport }) {
                           <SiteIdButton siteCode={r.site_code} onClick={() => setHistory({ id: r.work_item_id, code: r.site_code })} />
                           {r.round > 1 && <Flag>Round {r.round}</Flag>}
                         </span>
-                        {r.batch && <span className="uw-sub">{r.batch}</span>}
+                        <SiteSub row={r} />
                       </span>
                     </td>
                     <td><VillageCount villages={r.villages} /></td>

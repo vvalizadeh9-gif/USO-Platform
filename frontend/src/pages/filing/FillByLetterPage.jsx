@@ -198,7 +198,7 @@ export default function FillByLetterPage({ authority }) {
       requestId.current = newRequestId()
       const sent = out.in_validation?.length > 0
       setSaved({ number: letter.no, count: rows.length, sent })
-      toast.success(`Letter ${toPersianDigits(letter.no)} saved`)
+      toast.success(`Letter ${toPersianDigits(letter.no)} submitted`)
       home?.reload?.()
     } catch (err) {
       setError(err?.response?.data?.detail?.message || 'The save failed. Try again.')
@@ -237,7 +237,7 @@ export default function FillByLetterPage({ authority }) {
         <section className="fr-card fr-saved" aria-live="polite">
           <span className="fr-saved-ok"><Icon name="checkmark" size={20} /></span>
           <h2 className="fr-saved-title">
-            Letter <bdi className="fa">{toPersianDigits(saved.number)}</bdi> saved · {formatNumber(saved.count)} villages {saved.sent ? `sent to ${authority} validation` : 'updated'}
+            Letter <bdi className="fa">{toPersianDigits(saved.number)}</bdi> submitted · {formatNumber(saved.count)} villages {saved.sent ? `sent to ${authority} validation` : 'updated'}
           </h2>
           <div className="fr-saved-actions">
             <Link to={back} className="fr-btn">Back to {authority} filing</Link>
@@ -301,7 +301,7 @@ export default function FillByLetterPage({ authority }) {
             <span className="fr-spacer" />
             <button type="button" className="fr-btn fr-btn-primary" disabled={busy} onClick={save}>
               {busy && <span className="spinner fl-spinner" aria-hidden="true" />}
-              Save {formatNumber(rows.length)} villages<kbd className="fr-kbd">Ctrl ↵</kbd>
+              Submit {formatNumber(rows.length)} villages<kbd className="fr-kbd">Ctrl ↵</kbd>
             </button>
           </footer>
         </section>

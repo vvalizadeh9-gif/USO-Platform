@@ -75,8 +75,10 @@ from app.models.workitem import (
     Village,
     WorkItem,
 )
+from app.models.workflow_reason import WorkflowReason
 
 __all__ = [
+    "WorkflowReason",
     "ImportBatch",
     "ImportChange",
     "ImportRow",

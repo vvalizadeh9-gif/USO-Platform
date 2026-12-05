@@ -44,6 +44,7 @@ from app.models.acceptance_case import (
     AcceptanceCase,
     AcceptanceRejectionCategory,
 )
+from app.models.acceptance_workflow import REVIEW_RETURNED, AcceptanceSubmission
 from app.models.reference import Contractor, Province, User
 from app.models.workitem import Assignment, DriveTest, Site, Village, WorkItem
 from app.services import acceptance_universe
@@ -231,6 +232,9 @@ class CaseRow:
     contractor_id: int | None
     contractor_name: str | None
     in_validation: bool
+    # UEP-40: the latest filing on this side was returned by the PM or a
+    # coordinator and not filed again -- the contractor's work, not a wait.
+    returned: bool = False
     # Derived with a Clock (see derive()).
     days_in_basket: int = 0
     stale: bool = False
@@ -285,7 +289,7 @@ def load_cases(
         stmt = stmt.where(AcceptanceCase.state.in_(OPEN_STATES))
     if village_ids is not None:
         stmt = stmt.where(AcceptanceCase.village_id.in_(village_ids or [-1]))
-    out = []
+    out: list[CaseRow] = []
     for r in db.execute(stmt.order_by(AcceptanceCase.id)).all():
         out.append(CaseRow(
             case_id=r[0], village_id=r[1], authority=r[2], state=r[3], category_id=r[4],
@@ -295,7 +299,33 @@ def load_cases(
             province=r[16], tech=r[17], contractor_id=r[18], contractor_name=r[19],
             in_validation=r[20] == "Pending",
         ).derive(clock))
+    _mark_returned(db, out)
     return out
+
+
+def returned_submissions(
+    db: Session, village_ids: list[int], authority: str | None = None,
+) -> dict[tuple[int, str], AcceptanceSubmission]:
+    """(village, authority) -> its latest filing round, for the pairs whose
+    latest round was returned (UEP-36): a later round means it was filed
+    again. The one rule behind the returned note and Home's "Returned" row."""
+    if not village_ids:
+        return {}
+    stmt = select(AcceptanceSubmission).where(AcceptanceSubmission.village_id.in_(village_ids))
+    if authority:
+        stmt = stmt.where(AcceptanceSubmission.authority == authority)
+    latest: dict[tuple[int, str], AcceptanceSubmission] = {}
+    for sub in db.execute(stmt.order_by(AcceptanceSubmission.round_no, AcceptanceSubmission.id)).scalars():
+        latest[(sub.village_id, sub.authority)] = sub
+    return {k: s for k, s in latest.items() if s.review_status == REVIEW_RETURNED}
+
+
+def _mark_returned(db: Session, rows: list[CaseRow]) -> None:
+    """Set ``returned`` on waiting rows; only a waiting case can hold one."""
+    waiting = [r for r in rows if r.state == STATE_WAITING]
+    found = returned_submissions(db, sorted({r.village_id for r in waiting}))
+    for r in waiting:
+        r.returned = (r.village_id, r.authority) in found
 
 
 def may_read_village(db: Session, user: User, village_id: int) -> bool:

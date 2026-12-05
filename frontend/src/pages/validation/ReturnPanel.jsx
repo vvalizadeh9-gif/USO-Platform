@@ -1,16 +1,18 @@
 // Return, at the bottom of the village inbox (UEP-32 §4.3): one required
-// reason for every returned village, and a note (required for Other).
+// reason for every returned village, and a note (required for a reason that
+// needs one, such as Other). The reasons are Admin › Reasons' (UEP-40).
 import { useEffect, useRef, useState } from 'react'
 import { formatNumber } from '../../lib/numbers'
-import { REASON_OTHER, RETURN_REASONS } from './villageModel'
+import { useReasons } from '../../lib/reasons'
 
 export default function ReturnPanel({ count, onSubmit, onCancel }) {
   const [reason, setReason] = useState('')
   const [note, setNote] = useState('')
   const first = useRef(null)
+  const reasons = useReasons('validation-return')
   useEffect(() => { first.current?.focus() }, [])
 
-  const noteRequired = reason === REASON_OTHER
+  const noteRequired = Boolean(reasons.find((r) => r.label === reason)?.needs_note)
   const ready = Boolean(reason) && (!noteRequired || Boolean(note.trim()))
 
   const submit = (e) => {
@@ -24,7 +26,7 @@ export default function ReturnPanel({ count, onSubmit, onCancel }) {
           <span className="vx-label">Return reason <span className="vx-req">*</span></span>
           <select ref={first} className="vx-select" value={reason} required onChange={(e) => setReason(e.target.value)}>
             <option value="">Choose a reason</option>
-            {RETURN_REASONS.map((r) => <option key={r} value={r}>{r}</option>)}
+            {reasons.map((r) => <option key={r.id} value={r.label}>{r.label}</option>)}
           </select>
         </label>
         <label className="vx-field">

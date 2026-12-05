@@ -28,6 +28,10 @@ vi.mock('../filing/api', () => ({
     { id: 1, code: 'contractor', label: 'Contractor' }, { id: 2, code: 'cpg_power', label: 'CPG Power' },
   ]),
 }))
+vi.mock('../../lib/reasons', async () => {
+  const { pickerReasons } = await import('../../../e2e/workFixtures.js')
+  return { useReasons: () => pickerReasons('validation-return') }
+})
 vi.mock('../mywork/api', () => ({ sendNow: vi.fn(), REVIEW_PATH: '/acceptance/letters/review' }))
 
 const ValidationPage = (await import('./ValidationPage')).default

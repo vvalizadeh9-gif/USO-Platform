@@ -286,6 +286,11 @@ export const APPS = Object.freeze([
         id: 'reference', section: 'Workflow', label: 'Problem categories', route: '/admin?tab=categories', need: F.PROBLEM_CATEGORIES,
         icon: 'list--checked', tile: '--uep-app-admin',
       },
+      // UEP-40: the reasons people pick, kept by the admin.
+      {
+        id: 'reasons', section: 'Workflow', label: 'Reasons', route: '/admin?tab=reasons', need: F.REASONS,
+        icon: 'edit', tile: '--uep-app-admin',
+      },
       {
         id: 'cpm-import', section: 'Data', label: 'CPM import', route: '/admin?tab=import', need: [F.CPM_IMPORT, 'edit'],
         icon: 'data--base', tile: '--uep-app-admin',

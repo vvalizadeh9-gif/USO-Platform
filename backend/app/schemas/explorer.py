@@ -157,6 +157,8 @@ class WorkflowOut(BaseModel):
     current_stage: str
     active_drive_test_id: int | None
     dt_submission_date: date | None
+    #: UEP-40: the latest drive test was sent back; resending needs a comment.
+    dt_sent_back: bool = False
 
 
 class SiteRecordOut(BaseModel):

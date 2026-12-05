@@ -377,6 +377,15 @@
       ],
       "hidden": []
     },
+    "reasons": {
+      "view": [
+        "PM"
+      ],
+      "edit": [
+        "Admin"
+      ],
+      "hidden": []
+    },
     "provinces": {
       "view": [],
       "edit": [

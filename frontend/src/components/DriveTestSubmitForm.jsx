@@ -7,16 +7,25 @@ import '../styles/work.css'
 import '../styles/drive-test-form.css'
 
 const NOT_SENT = "The drive test wasn't sent. Try again."
+export const COMMENT_REQUIRED = 'Say what you changed before sending it again.'
+const COMMENT_MAX = 1000
 
 /**
  * The drive test, as the contractor sends it (UEP-34): the date, nothing else.
  * It starts empty. `children` sit above the field and scroll with it; `footer`
  * sits under Send, outside the form, so its own buttons never send.
  *
- * `onSubmit({ execution_date })` may throw; the reason shows under the field.
+ * `needsComment` (UEP-40): the site was sent back, so a required "What did you
+ * change?" box sits under the date. A first submission stays date-only.
+ *
+ * `onSubmit({ execution_date, comment? })` may throw; the reason shows under
+ * the date field.
  */
-export default function DriveTestSubmitForm({ onSubmit, onAirDate = null, children, footer }) {
+export default function DriveTestSubmitForm({ onSubmit, onAirDate = null, needsComment = false, children, footer }) {
   const [text, setText] = useState('')
+  const [comment, setComment] = useState('')
+  const [commentChecked, setCommentChecked] = useState(false)
+  const commentRef = useRef(null)
   // When the problem is shown: after leaving the field, or after Send.
   const [checked, setChecked] = useState(false)
   const [refused, setRefused] = useState('')
@@ -24,6 +33,7 @@ export default function DriveTestSubmitForm({ onSubmit, onAirDate = null, childr
   const inputRef = useRef(null)
   const today = tehranTodayIso()
   const problem = dtDateError(text, { today, onAir: onAirDate })
+  const commentProblem = needsComment && !comment.trim() ? COMMENT_REQUIRED : ''
 
   const change = (next) => {
     setText(next)
@@ -34,14 +44,18 @@ export default function DriveTestSubmitForm({ onSubmit, onAirDate = null, childr
   const send = async (event) => {
     event.preventDefault()
     if (busy) return
-    if (problem) {
-      setChecked(true)
-      inputRef.current?.focus()
+    if (problem || commentProblem) {
+      setChecked(Boolean(problem))
+      setCommentChecked(Boolean(commentProblem))
+      ;(problem ? inputRef : commentRef).current?.focus()
       return
     }
     setBusy(true)
     try {
-      await onSubmit({ execution_date: parseDtDate(text) })
+      await onSubmit({
+        execution_date: parseDtDate(text),
+        ...(needsComment ? { comment: comment.trim() } : {}),
+      })
     } catch (err) {
       setRefused(detailMessage(err, NOT_SENT))
     } finally {
@@ -63,6 +77,30 @@ export default function DriveTestSubmitForm({ onSubmit, onAirDate = null, childr
             onAir={onAirDate}
             inputRef={inputRef}
           />
+          {needsComment && (
+            <div className="dtf-comment">
+              <label className="dtd-label" htmlFor="dt-comment">
+                What did you change?<span className="fr-req" aria-hidden="true"> *</span>
+              </label>
+              <textarea
+                id="dt-comment"
+                ref={commentRef}
+                className={`dtf-textarea ${commentChecked && commentProblem ? 'is-invalid' : ''}`.trim()}
+                rows={3}
+                maxLength={COMMENT_MAX}
+                value={comment}
+                aria-required="true"
+                aria-invalid={Boolean(commentChecked && commentProblem)}
+                aria-describedby={commentChecked && commentProblem ? 'dt-comment-msg' : undefined}
+                onChange={(e) => {
+                  setComment(e.target.value)
+                  setCommentChecked(false)
+                }}
+                onBlur={() => setCommentChecked(true)}
+              />
+              <div id="dt-comment-msg" className="dtd-error" role="alert">{commentChecked ? commentProblem : ''}</div>
+            </div>
+          )}
         </div>
         <div className="dtf-send-row">
           <button type="submit" className="uw-btn uw-btn-primary dtf-send" disabled={busy}>

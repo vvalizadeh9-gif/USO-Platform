@@ -12,6 +12,7 @@ import UsersTab from './admin/UsersTab'
 import ValidateCpmTab from './admin/ValidateCpmTab'
 import AuditLogTab from './admin/AuditLogTab'
 import ProblemCategoriesTab from './admin/ProblemCategoriesTab'
+import ReasonsTab from './admin/ReasonsTab'
 import MojriTemplateTab from './admin/MojriTemplateTab'
 import AccessTab from './admin/access/AccessTab'
 import SystemHealthTab from './admin/health/SystemHealthTab'
@@ -31,6 +32,8 @@ const TABS = [
   { key: 'users', label: 'Users & roles', need: F.USERS },
   { key: 'access', label: 'Access', need: F.ACCESS, fill: true },
   { key: 'categories', label: 'Problem categories', need: F.PROBLEM_CATEGORIES },
+  // UEP-40: rejection categories, DT send-back and validation return reasons.
+  { key: 'reasons', label: 'Reasons', need: F.REASONS },
   // A download, and only a download: it reads villages we have already
   // approved and writes nothing. The import that brings the filled file back
   // is the Mojri upload feature at Edit.
@@ -101,6 +104,7 @@ export default function Admin() {
           {shows('validate') && <ValidateCpmTab onDecided={refreshPending} highlightId={highlightId} />}
           {shows('users') && <UsersTab />}
           {shows('categories') && <ProblemCategoriesTab />}
+          {shows('reasons') && <ReasonsTab />}
           {shows('mojri') && <MojriTemplateTab />}
           {shows('audit') && <AuditLogTab />}
         </motion.div>

@@ -13,6 +13,7 @@ const ROUTES = {
   '/hc/queues/remediations': F.remediations,
   '/hc/batches': F.hcBatches,
   '/drive-test/tests': F.dtTests,
+  '/reasons/dt-send-back': F.pickerReasons('dt-send-back'),
   '/admin/contractors': F.adminContractors,
   '/hc/my/assignments': F.myAssignments,
 }
@@ -140,23 +141,50 @@ describe('Checks', () => {
 })
 
 describe('Tests', () => {
-  it('has tabs without counts, no expand button and a Report column', async () => {
+  it('has no tabs (UEP-40), no expand button and a Report column', async () => {
     await draw('/drive-test?tab=tests')
-    expect(screen.getAllByRole('tab').filter((t) => t.closest('.uw-card')).map((t) => t.textContent)).toEqual(['To review', 'With contractors', 'Reviewed'])
+    expect(screen.queryAllByRole('tab').filter((t) => t.closest('.uw-card'))).toHaveLength(0)
+    expect(screen.getByRole('table', { name: 'Drive tests to decide' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /details of/ })).toBeNull()
     expect(headers(screen.getByRole('table'))).not.toContain('Batch')
     // No report is needed (UEP-34): a submission without files shows nothing.
     expect(headers(screen.getByRole('table'))).toContain('Report')
     expect(screen.queryByText('No report')).toBeNull()
     expect(screen.getAllByText('2 files').length).toBeGreaterThan(0)
-    expect(screen.getByText('DT-500')).toHaveClass('uw-sub')
+    expect(screen.getByText('DT-501')).toHaveClass('uw-sub')
   })
 
-  it('accepts a drive test without files, with nothing to tick', async () => {
+  it("shows a resent drive test's comment, then its batch, on one line", async () => {
+    await draw('/drive-test?tab=tests')
+    const sub = screen.getByTitle('Drove the northern route again with 4G on')
+    expect(sub).toHaveTextContent('Drove the northern route again with 4G on · DT-500')
+  })
+
+  it('shows sites with contractors read-only from a deep link, and goes back', async () => {
+    await draw('/drive-test?tab=tests&view=with')
+    expect(screen.getByText('Showing sites with contractors')).toBeInTheDocument()
+    expect(screen.queryByRole('checkbox')).toBeNull()
+    expect(api.get).toHaveBeenCalledWith('/drive-test/tests', expect.objectContaining({ params: expect.objectContaining({ tab: 'with' }) }))
+    fireEvent.click(screen.getByRole('button', { name: 'Show sites to decide' }))
+    await act(async () => {})
+    expect(screen.queryByText('Showing sites with contractors')).toBeNull()
+    expect(screen.getByRole('checkbox', { name: 'Select every site shown' })).toBeInTheDocument()
+  })
+
+  it('opens an old Reviewed link in History, with each outcome', async () => {
+    await draw('/drive-test?tab=tests&view=reviewed')
+    expect(screen.getByRole('heading', { name: 'History' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Reviewed drive tests' })).toHaveAttribute('aria-pressed', 'true')
+    expect(api.get).toHaveBeenCalledWith('/drive-test/tests', expect.objectContaining({ params: expect.objectContaining({ tab: 'reviewed' }) }))
+    expect(screen.getByRole('table', { name: 'Reviewed drive tests' })).toBeInTheDocument()
+  })
+
+  it('confirms a drive test without files, with nothing to tick', async () => {
     await draw('/drive-test?tab=tests')
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select every site shown' }))
     expect(screen.queryByRole('checkbox', { name: /outside UEP/ })).toBeNull()
-    expect(screen.getByRole('button', { name: 'Accept' })).toBeEnabled()
+    expect(screen.getByRole('radio', { name: 'Confirm → DT done' })).toBeChecked()
+    expect(screen.getByRole('button', { name: 'Confirm' })).toBeEnabled()
   })
 
   it('asks for one send-back reason from a dropdown', async () => {
@@ -164,6 +192,9 @@ describe('Tests', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Send back → Round 2' }))
     expect(screen.getByRole('combobox', { name: 'Reason' })).toHaveTextContent('Choose a reason')
     expect(screen.queryByRole('radio', { name: 'Route incomplete' })).toBeNull()
+    fireEvent.click(screen.getByRole('combobox', { name: 'Reason' }))
+    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(
+      ['Route incomplete', 'Technology missing', 'Report quality', 'Wrong site', 'Measurements out of range'])
   })
 })
 

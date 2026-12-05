@@ -46,10 +46,11 @@ from app.services import acceptance_workflow as acceptance_flow
 from app.services import evidence_store
 from app.services import hc_queues
 from app.services import health_check as hc
-from app.services import drive_test_completion, dt_workflow, undo
+from app.services import drive_test_completion, dt_workflow, undo, workflow_reasons
+from app.models.workflow_reason import DT_SEND_BACK
 from app.services.audit import notify_roles, record_audit
 from app.services.visibility import apply_work_item_scope, visible_work_item_ids
-from app.services.workflow import refresh_stage
+from app.services.workflow import refresh_stage, was_sent_back
 
 router = APIRouter(tags=["workflow"])
 
@@ -360,7 +361,7 @@ def submit_drive_test(
     Previous active DT is archived. A submission carrying files uses
     ``/drive-test/upload``."""
     return _submit_drive_test(db, user, work_item_id, payload.execution_date,
-                              payload.report_link, [])
+                              payload.report_link, [], payload.comment)
 
 
 @router.post("/work-items/{work_item_id}/drive-test/upload")
@@ -368,26 +369,31 @@ def submit_drive_test_with_files(
     work_item_id: int,
     execution_date: date | None = Form(None),
     report_link: str | None = Form(None, max_length=500),
+    comment: str | None = Form(None, max_length=1000),
     files: list[UploadFile] = File(default=[]),
     db: Session = Depends(get_db),
     user: User = Depends(require_access(F.FIELD_RESULTS, "edit")),
 ):
     """The same submission with report files in the same request. No UEP
     screen sends a file since UEP-34; the endpoint stays for old clients."""
-    return _submit_drive_test(db, user, work_item_id, execution_date, report_link, files)
+    return _submit_drive_test(db, user, work_item_id, execution_date, report_link, files, comment)
 
 
 DT_ALREADY_WAITING = "A drive test for this site is already waiting for review."
+DT_COMMENT_REQUIRED = "Say what you changed before sending it again."
 
 
-def _check_drive_test_submission(wi: WorkItem, execution_date) -> None:
+def _check_drive_test_submission(wi: WorkItem, execution_date, comment: str | None = None) -> None:
     """UEP-24 F2/F3: one open drive test per site, with a sensible date: 409
     for the duplicate, 422 for the date. A drive test that was Returned or
-    Rejected may be submitted again."""
+    Rejected may be submitted again, with a comment saying what changed
+    (UEP-40)."""
     if any(d.status == "Submitted" for d in wi.drive_tests):
         raise HTTPException(409, DT_ALREADY_WAITING)
     if execution_date is None:
         raise HTTPException(422, "Add the date the drive test was carried out.")
+    if was_sent_back(wi) and not (comment or "").strip():
+        raise HTTPException(422, DT_COMMENT_REQUIRED)
     from app.core import jalali
     from app.services.explorer import on_air_date
 
@@ -431,14 +437,15 @@ def _store_evidence(db: Session, dt: DriveTest, file: UploadFile, user: User) ->
 
 
 def _submit_drive_test(db: Session, user: User, work_item_id: int, execution_date,
-                       report_link: str | None, files: list[UploadFile]) -> dict:
+                       report_link: str | None, files: list[UploadFile],
+                       comment: str | None = None) -> dict:
     wi = _load_work_item(work_item_id, db, user)
     _require_active_assignment(wi, user)
     if len(files) > evidence_store.MAX_FILES_PER_SUBMISSION:
         raise HTTPException(
             422, f"Attach at most {evidence_store.MAX_FILES_PER_SUBMISSION} files to one drive test.",
         )
-    _check_drive_test_submission(wi, execution_date)
+    _check_drive_test_submission(wi, execution_date, comment)
     for prev in wi.drive_tests:
         if prev.is_active:
             prev.is_active = False
@@ -449,6 +456,7 @@ def _submit_drive_test(db: Session, user: User, work_item_id: int, execution_dat
     dt = DriveTest(
         execution_date=execution_date,
         report_link=(report_link or "").strip() or None,
+        contractor_comment=(comment or "").strip() or None,
         status="Submitted",
         submitted_at=_now(),
         is_active=True,
@@ -461,7 +469,8 @@ def _submit_drive_test(db: Session, user: User, work_item_id: int, execution_dat
     record_audit(
         db, user_id=user.id, action=audit_actions.SUBMITTED,
         module="DriveTest", entity_type="WorkItem",
-        entity_id=wi.id, new_value={"drive_test_id": dt.id},
+        entity_id=wi.id,
+        new_value={"drive_test_id": dt.id, **({"comment": dt.contractor_comment} if dt.contractor_comment else {})},
     )
     notify_roles(db, role_names=[COORDINATOR], type="DTSubmitted",
                  message=f"Drive test submitted for work item {wi.id}",
@@ -504,6 +513,8 @@ def review_drive_test(
     """
     if payload.decision not in ("Approved", "Rejected", "Returned"):
         raise HTTPException(400, "decision must be Approved, Rejected or Returned")
+    if payload.decision != "Approved" and workflow_reasons.note_missing(db, DT_SEND_BACK, payload.comment):
+        raise HTTPException(422, workflow_reasons.NOTE_REQUIRED)
     dt = _load_drive_test(drive_test_id, db, user)
     wi = _load_work_item(dt.work_item_id, db, user)
 

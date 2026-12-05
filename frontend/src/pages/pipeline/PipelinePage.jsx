@@ -80,6 +80,21 @@ export default function PipelinePage({ page }) {
   )
 }
 
+/** Drive test History's two views. */
+function DtHistorySwitch({ value, onChange }) {
+  return (
+    <SegmentedControl
+      label="History view"
+      options={[
+        { key: 'recent', label: 'Your recent actions' },
+        { key: 'reviewed', label: 'Reviewed drive tests' },
+      ]}
+      value={value}
+      onChange={onChange}
+    />
+  )
+}
+
 function PipelineView({ page, resolved, highlightTaskId }) {
   const { user } = useAuth()
   const toast = useToast()
@@ -91,6 +106,16 @@ function PipelineView({ page, resolved, highlightTaskId }) {
   const exportRef = useRef(null)
   const exporting = false
   const [archive, setArchive] = useState(false)
+  const [params, setParams] = useSearchParams()
+  // Drive test History (UEP-40): your recent actions, or every reviewed
+  // drive test with its outcome (the Tests page's old Reviewed tab).
+  const dtView = page === 'dt' && params.get('view') === 'reviewed' ? 'reviewed' : 'recent'
+  const setDtView = (v) => {
+    const next = new URLSearchParams(params)
+    if (v === 'reviewed') next.set('view', 'reviewed')
+    else next.delete('view')
+    setParams(next, { replace: true })
+  }
 
   const step = resolved.history ? null : resolved.step
   const figures = step ? stepFigures(step, summary) : null
@@ -148,6 +173,13 @@ function PipelineView({ page, resolved, highlightTaskId }) {
           <div className="uw-step-enter" key={step.key}>
             {STEP_VIEWS[step.key]({ step, figures, summary, panelProps, onExport: onExportRows, highlightTaskId })}
           </div>
+        ) : page === 'dt' && dtView === 'reviewed' ? (
+          <TestsStep
+            step={{ name: 'Reviewed drive tests' }}
+            mode="reviewed"
+            panelProps={panelProps}
+            lead={<DtHistorySwitch value={dtView} onChange={setDtView} />}
+          />
         ) : (
           <RecentActions
             panelProps={panelProps}
@@ -167,7 +199,7 @@ function PipelineView({ page, resolved, highlightTaskId }) {
                     ),
                     body: archive ? <div className="uw-archive"><HcHistoryTab /></div> : undefined,
                   }
-                : undefined
+                : { tools: <DtHistorySwitch value={dtView} onChange={setDtView} /> }
             }
           />
         )}

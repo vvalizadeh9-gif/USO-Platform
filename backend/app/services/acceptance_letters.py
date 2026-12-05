@@ -46,8 +46,10 @@ from app.models.acceptance_workflow import (
     AcceptanceSubmission,
 )
 from app.models.reference import User
+from app.models.workflow_reason import VALIDATION_RETURN
 from app.models.workitem import Village, WorkItem
 from app.services import acceptance_rounds as rounds
+from app.services import workflow_reasons
 from app.services import acceptance_workflow as flow
 from app.services import my_work_status as S
 from app.services import evidence_store, scan_tokens
@@ -551,6 +553,8 @@ def review_letter(
         raise LetterError("Decision must be confirm or return", [ItemError("invalid_decision", field="decision")])
     shared = (shared_reason or reason or "").strip() or None
     returning = review_status == REVIEW_RETURNED
+    if returning and workflow_reasons.note_missing(db, VALIDATION_RETURN, shared):
+        raise LetterError(workflow_reasons.NOTE_REQUIRED, [ItemError("note_missing", field="reason")], status=422)
 
     if items:
         if letter_number or submission_ids:

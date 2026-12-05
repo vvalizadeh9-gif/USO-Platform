@@ -157,6 +157,12 @@ QUEUES: tuple[QueueDefinition, ...] = (
        cases.filing_url("ICT", "rejected"), {CONTRACTOR},
        cases.queue("case_rejected_contractor"), holder=SELF, entity="case",
        unit="villages", on_board=False),
+    # UEP-40: a filing returned in validation is the contractor's own work.
+    # "Returned", not "Returned by PM": a coordinator may return one too.
+    _q("case_returned", Stage.ICT, "Correct returned villages", "Returned",
+       cases.filing_url(None, "returned"), {CONTRACTOR},
+       cases.queue("case_returned"), holder=SELF, entity="case",
+       unit="villages", on_board=False),
     _q("case_team_basket", Stage.ICT, "Fix rejected villages", "Your basket",
        cases.filing_url("ICT", "rejected"), {PROBLEM_OWNER},
        cases.queue("case_team_basket"), holder=SELF, entity="case",

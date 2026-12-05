@@ -119,3 +119,12 @@
   .sla-row, .sla-step { transition: none; }
 }
 .sla-link-cell { line-height: 36px; }
+
+/* Admin > Reasons (UEP-40): the Problem categories table, three lists. */
+.rsn { display: flex; flex-direction: column; max-height: calc(100vh - 170px); }
+.rsn-head { display: flex; align-items: center; gap: var(--uep-space-16); flex-wrap: wrap; padding-bottom: var(--uep-space-12); }
+.rsn-hint { flex: 1 1 280px; margin: 0; font-size: var(--uep-fs-small); }
+.rsn-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; }
+.rsn-order { display: inline-flex; gap: 2px; }
+.rsn-edit { background: var(--uep-surface-subtle); padding: 12px 14px; }
+.rsn-form { display: flex; flex-direction: column; gap: 10px; max-width: 640px; }

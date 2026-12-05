@@ -147,7 +147,7 @@ function ReturnedNote({ back }) {
     <div className="fr-returned" role="note">
       <b>Returned by {BY[back.role] || back.by || 'the reviewer'}{back.at ? ` on ${when(back.at)}` : ''}</b>
       <span>{back.reason}</span>
-      <span className="fr-returned-hint">Your earlier answers are filled in. Correct them and save again.</span>
+      <span className="fr-returned-hint">Your earlier answers are filled in. Correct them and submit again.</span>
     </div>
   )
 }
@@ -286,16 +286,16 @@ const FillingPanel = forwardRef(function FillingPanel(
           <span className={`fr-foot-text is-${summary ? 'rejected' : foot.tone}`} role="status">{summary || foot.text}</span>
           <button type="button" className="fr-btn fr-btn-primary" disabled={busy} onClick={save}>
             {busy && <span className="spinner fl-spinner" aria-hidden="true" />}
-            {commentOnly ? 'Save comment' : 'Save and next'}
+            {commentOnly ? 'Save comment' : 'Submit and next'}
             <kbd className="fr-kbd">Ctrl ↵</kbd>
           </button>
         </footer>
       )}
       <ConfirmDialog
         open={confirming}
-        title="Save a partial result?"
+        title="Submit a partial result?"
         message={`Only ${split.set.join(', ')} ${split.set.length === 1 ? 'has' : 'have'} a result. ${split.left.join(', ')} will stay waiting for ${authority}.`}
-        confirmLabel={`Save ${split.set.join(', ')} only`}
+        confirmLabel={`Submit ${split.set.join(', ')} only`}
         busy={busy}
         onCancel={() => setConfirming(false)}
         onConfirm={send}

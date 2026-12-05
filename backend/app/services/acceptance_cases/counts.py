@@ -77,7 +77,10 @@ def summary(rows: Iterable[CaseRow]) -> dict[str, int]:
 # side leaves it out: Filing + Validation = the authority's open cases.
 # --------------------------------------------------------------------------
 def _waiting(authority: str) -> Callable[[CaseRow], bool]:
-    return lambda r: r.authority == authority and r.state == STATE_WAITING and not r.in_validation
+    # UEP-40: a returned filing is the contractor's to correct, not a wait.
+    return lambda r: (
+        r.authority == authority and r.state == STATE_WAITING and not r.in_validation and not r.returned
+    )
 
 
 def _contractor_rejection(r: CaseRow) -> bool:
@@ -99,6 +102,8 @@ HOME_QUEUES: dict[str, Callable[[CaseRow], bool]] = {
     "ict_case_filing": _pending("ICT"),
     "cra_case_filing": _pending("CRA"),
     "case_rejected_contractor": _contractor_rejection,
+    # UEP-40: filings the PM or a coordinator returned, to correct and file again.
+    "case_returned": lambda r: r.returned and not r.in_validation,
     # A team role reads only its own basket, so every open case is in it.
     "case_team_basket": lambda r: True,
     # The Filing rail badge: everything in the viewer's inbox, both sides.
