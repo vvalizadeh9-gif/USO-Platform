@@ -215,7 +215,10 @@ def test_f2_a_second_submission_is_409_and_a_returned_one_may_be_resent(client):
     back = client.post(f"/api/v1/drive-tests/{first.json()['drive_test_id']}/coordinator-review",
                        headers=pm, json={"decision": "Returned", "comment": "Redo route 3"})
     assert back.status_code == 200, back.text
-    again = _dt(client, pm, "LAB0002", execution_date="2026-01-12", report_link=LINK)
+    # UEP-40: a resend says what changed.
+    silent = _dt(client, pm, "LAB0002", execution_date="2026-01-12", report_link=LINK)
+    assert silent.status_code == 422, silent.text
+    again = _dt(client, pm, "LAB0002", execution_date="2026-01-12", report_link=LINK, comment="Route 3 redone")
     assert again.status_code == 200, again.text
 
 

@@ -191,11 +191,11 @@ def _assign_dt(client, wi_id, contractor_id):
     assert r.status_code == 200, r.text
 
 
-def _submit_dt(client, wi_id, username, execution_date=None):
-    r = client.post(
-        f"/api/v1/work-items/{wi_id}/drive-test", headers=_login(client, username),
-        json={"execution_date": (execution_date or date.today()).isoformat(), "report_link": "https://reports.example/dt"},
-    )
+def _submit_dt(client, wi_id, username, execution_date=None, comment=None):
+    body = {"execution_date": (execution_date or date.today()).isoformat(), "report_link": "https://reports.example/dt"}
+    if comment is not None:
+        body["comment"] = comment
+    r = client.post(f"/api/v1/work-items/{wi_id}/drive-test", headers=_login(client, username), json=body)
     assert r.status_code == 200, r.text
     return r.json()["drive_test_id"]
 
@@ -324,7 +324,11 @@ def test_walk_one_site_assigned_to_neither_tab(client, world):
     assert row["active_drive_test_id"] == dt_id
 
     # Resubmit and approve: in neither tab, permanently.
-    dt_id2 = _submit_dt(client, wi_id, "my_alpha")
+    # UEP-40: a resend says what changed.
+    r = client.post(f"/api/v1/work-items/{wi_id}/drive-test", headers=_login(client, "my_alpha"),
+                    json={"execution_date": date.today().isoformat(), "report_link": "https://reports.example/dt"})
+    assert r.status_code == 422 and r.json()["detail"] == "Say what you changed before sending it again."
+    dt_id2 = _submit_dt(client, wi_id, "my_alpha", comment="Covered the full route")
     _decide_dt(client, dt_id2, "Approved")
     assert code not in _codes(_queue(client, "my_alpha", "todo"))
     assert code not in _codes(_queue(client, "my_alpha", "submitted"))

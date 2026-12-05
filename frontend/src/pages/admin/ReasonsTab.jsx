@@ -117,7 +117,7 @@ export default function ReasonsTab() {
         />
         <p className="dim rsn-hint">{current.hint}</p>
         {canEdit ? (
-          <button className="btn btn-primary btn-sm" onClick={() => setEditing('new')} disabled={editing === 'new'}>
+          <button type="button" className="btn btn-primary btn-sm" onClick={() => setEditing('new')} disabled={editing === 'new'}>
             <Plus size={14} /> Add {current.noun}
           </button>
         ) : (
@@ -238,7 +238,7 @@ function ReasonForm({ list, row, owners, busy, onSave, onCancel }) {
         {isCategories && (
           <div className="field" style={{ flex: 2, minWidth: 220, margin: 0 }}>
             <label id={`rsn-owner-${row?.id ?? 'new'}`}>Owner</label>
-            <Select className="input" aria-labelledby={`rsn-owner-${row?.id ?? 'new'}`} value={owner}
+            <Select aria-labelledby={`rsn-owner-${row?.id ?? 'new'}`} value={owner}
               placeholder="Choose an owner…" onChange={(e) => setOwner(e.target.value)}
               options={owners.map((o) => ({ value: o, label: ownerLabel(o) }))} />
           </div>

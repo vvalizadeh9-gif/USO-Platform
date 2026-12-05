@@ -430,3 +430,99 @@ def test_a_drive_test_without_a_report_is_approved_and_audited(client):
             .first()
         )
         assert entry.new_value == {"coordinator_decision": "Approved"}
+
+
+# ---------------- UEP-40: what changed, on a resent drive test ----------------
+def _send_back(client, dt_id, reason="Route incomplete"):
+    r = client.post(
+        f"/api/v1/drive-tests/{dt_id}/coordinator-review", headers=_h(client, "coord"),
+        json={"decision": "Returned", "comment": reason},
+    )
+    assert r.status_code == 200, r.text
+
+
+def test_a_first_submission_needs_no_comment(client):
+    wi_id = _fresh_site()
+    _pass_health_check(client, wi_id)
+    dt_id = _assign_and_submit(client, wi_id, date.today())
+
+    from app.models.workitem import DriveTest
+
+    db = SessionLocal()
+    try:
+        assert db.get(DriveTest, dt_id).contractor_comment is None
+    finally:
+        db.close()
+
+
+def test_resending_a_sent_back_drive_test_needs_a_comment(client):
+    wi_id = _fresh_site()
+    _pass_health_check(client, wi_id)
+    dt_id = _assign_and_submit(client, wi_id, date.today())
+    _send_back(client, dt_id)
+
+    sc = _h(client, "sc")
+    for comment in (None, "", "   "):
+        body = {"execution_date": date.today().isoformat()}
+        if comment is not None:
+            body["comment"] = comment
+        r = client.post(f"/api/v1/work-items/{wi_id}/drive-test", headers=sc, json=body)
+        assert r.status_code == 422, r.text
+        assert r.json()["detail"] == "Say what you changed before sending it again."
+
+    r = client.post(
+        f"/api/v1/work-items/{wi_id}/drive-test", headers=sc,
+        json={"execution_date": date.today().isoformat(), "comment": "  Drove the full route again  "},
+    )
+    assert r.status_code == 200, r.text
+    new_id = r.json()["drive_test_id"]
+
+    from app.models.workitem import DriveTest
+
+    db = SessionLocal()
+    try:
+        assert db.get(DriveTest, new_id).contractor_comment == "Drove the full route again"
+    finally:
+        db.close()
+
+    # The Tests page shows it on round 2, and the site timeline on the submission.
+    rows = client.get("/api/v1/drive-test/tests", headers=_h(client, "pm"), params={"tab": "review"}).json()["rows"]
+    row = next(r for r in rows if r["work_item_id"] == wi_id)
+    assert row["round"] == 2
+    assert row["contractor_comment"] == "Drove the full route again"
+    events = client.get(f"/api/v1/hc/sites/{wi_id}/history", headers=_h(client, "pm")).json()
+    submitted = [e for e in events if e["kind"] == "dt_submitted"]
+    assert "Drove the full route again" in submitted[0]["detail"]
+
+
+def test_the_upload_route_takes_the_comment_too(client):
+    wi_id = _fresh_site()
+    _pass_health_check(client, wi_id)
+    dt_id = _assign_and_submit(client, wi_id, date.today())
+    _send_back(client, dt_id)
+    sc = _h(client, "sc")
+    url = f"/api/v1/work-items/{wi_id}/drive-test/upload"
+    r = client.post(url, headers=sc, data={"execution_date": date.today().isoformat()})
+    assert r.status_code == 422
+    r = client.post(url, headers=sc, data={"execution_date": date.today().isoformat(), "comment": "Fixed 4G"})
+    assert r.status_code == 200, r.text
+
+
+def test_a_send_back_reason_that_needs_a_note_needs_one(client):
+    from app.models.workflow_reason import WorkflowReason
+
+    db = SessionLocal()
+    try:
+        db.add(WorkflowReason(kind="dt_send_back", label="Something else", sort=99, needs_note=True))
+        db.commit()
+    finally:
+        db.close()
+    wi_id = _fresh_site()
+    _pass_health_check(client, wi_id)
+    dt_id = _assign_and_submit(client, wi_id, date.today())
+    coord = _h(client, "coord")
+    url = f"/api/v1/drive-tests/{dt_id}/coordinator-review"
+    r = client.post(url, headers=coord, json={"decision": "Returned", "comment": "Something else"})
+    assert r.status_code == 422, r.text
+    r = client.post(url, headers=coord, json={"decision": "Returned", "comment": "Something else · wrong sector"})
+    assert r.status_code == 200, r.text

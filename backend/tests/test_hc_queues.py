@@ -477,11 +477,11 @@ def _assign_dt(client, wi_id):
     assert r.status_code == 200, r.text
 
 
-def _submit_dt(client, wi_id):
-    r = client.post(
-        f"/api/v1/work-items/{wi_id}/drive-test", headers=_h(client, "sc"),
-        json={"execution_date": date.today().isoformat(), "report_link": "https://reports.example/dt"},
-    )
+def _submit_dt(client, wi_id, comment=None):
+    body = {"execution_date": date.today().isoformat(), "report_link": "https://reports.example/dt"}
+    if comment is not None:
+        body["comment"] = comment  # UEP-40: a resend says what changed
+    r = client.post(f"/api/v1/work-items/{wi_id}/drive-test", headers=_h(client, "sc"), json=body)
     assert r.status_code == 200, r.text
     return r.json()["drive_test_id"]
 
@@ -537,7 +537,7 @@ def test_in_progress_follows_one_site_through_the_whole_drive_test(client):
     assert row["sent_back_at"]
 
     # Resubmitted: back to the reviewer.
-    dt_id = _submit_dt(client, wi_id)
+    dt_id = _submit_dt(client, wi_id, comment="Drove the route again")
     assert code not in _codes(_queue(client, "dt-in-progress"))
     assert code in _codes(_queue(client, "dt-review"))
 

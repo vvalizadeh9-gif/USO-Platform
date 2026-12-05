@@ -31,3 +31,16 @@
 ### The first deploy
 
 The UEP-31 migration hides drive-test contractors with no health check and no drive test assigned in the last 180 days and no open work, and writes their names to the migration log. Agree the list of contractors that stay shown with the PM before it runs on production; anyone hidden by mistake is one switch away.
+
+## Reasons (UEP-40)
+
+Admin › Reasons keeps the three lists people pick from: **Rejection
+categories** (each one is a basket with an owner), **DT send-back** reasons
+and **Validation return** reasons. Add a row, rename it, move it up or down,
+or switch it off; there is no delete. A switched-off row leaves the pickers
+and history keeps its name. A return reason marked "Note required" (Other)
+can't be used without a note.
+
+Giving a category a new owner while villages are open under it asks first,
+then moves those villages to the new owner's basket. The PM sees the tab
+read-only.

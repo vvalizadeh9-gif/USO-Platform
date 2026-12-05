@@ -251,10 +251,10 @@ export const pickerReasons = (kind) => reasonsAdmin[kind]
   .filter((r) => r.active)
   .map(({ id, label, needs_note: needsNote }) => ({ id, label, needs_note: needsNote }))
 export const rejectionCategoriesAdmin = {
-  owners: ['Contractor', 'CpgPmo', 'CpgPower', 'CpgPso', 'ManagedService', 'NwgPlanning', 'NwgRnd'],
+  owners: ['Contractor', 'CpgPower', 'CpgPso', 'CpgRolloutPM', 'HuaweiCleanup', 'ManagedService', 'NwgPlanning', 'PM'],
   categories: [
-    ['parked', 'Parked', 'CpgPmo'], ['nwg_rnd', 'NWG R&D', 'NwgRnd'], ['contractor', 'Contractor', 'Contractor'],
-    ['cpg_pso', 'CPG PSO', 'CpgPso'], ['cpg_pmo', 'CPG PMO', 'CpgPmo'], ['cpg_power', 'CPG Power', 'CpgPower'],
+    ['parked', 'Parked', 'PM'], ['nwg_rnd', 'NWG R&D', 'NwgPlanning'], ['contractor', 'Contractor', 'Contractor'],
+    ['cpg_pso', 'CPG PSO', 'CpgPso'], ['cpg_pmo', 'CPG PMO', 'CpgRolloutPM'], ['cpg_power', 'CPG Power', 'CpgPower'],
     ['ms', 'MS', 'ManagedService'],
   ].map(([code, label, owner], i) => ({ id: i + 1, code, label, basket_role: owner, sort: (i + 1) * 10, active: true, open_cases: i === 2 ? 4 : 0 })),
 }

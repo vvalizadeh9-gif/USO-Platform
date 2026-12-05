@@ -3,7 +3,7 @@
 // village, the letter row only after a change), and Fill by letter (§3).
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }))
@@ -279,6 +279,29 @@ describe('ICT filing', () => {
     await screen.findByRole('heading', { name: 'روستا 1' })
     await user.keyboard('{ArrowDown}')
     expect(await screen.findByRole('heading', { name: 'روستا 2' })).toBeInTheDocument()
+  })
+
+  // UEP-40 E: Home's "Returned" row lands on the returned villages only.
+  const back = { by: 'Sara', role: 'PM', at: '2026-12-02T08:00:00', reason: 'Wrong attachment', round: 1, techs: {} }
+
+  it('shows only the returned villages from a bucket=returned link', async () => {
+    api.fetchVillages.mockResolvedValue(payload([row(1, 'waiting'), row(2, 'waiting', { returned: back }), row(3, 'rejected')], CONTRACTOR))
+    renderPage('/filing/ict?bucket=returned')
+    expect(await screen.findByRole('heading', { name: 'روستا 2' })).toBeInTheDocument()
+    expect(screen.getAllByRole('row')).toHaveLength(2)
+  })
+
+  it('goes on to CRA when ICT has nothing returned', async () => {
+    api.fetchVillages.mockResolvedValue(payload([row(1, 'waiting')], CONTRACTOR))
+    render(
+      <MemoryRouter initialEntries={['/filing/ict?bucket=returned']}>
+        <Routes>
+          <Route path="/filing/ict" element={<FilingPage authority="ICT" />} />
+          <Route path="/filing/cra" element={<p>CRA filing page</p>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    expect(await screen.findByText('CRA filing page')).toBeInTheDocument()
   })
 })
 

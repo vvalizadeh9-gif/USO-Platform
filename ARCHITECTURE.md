@@ -2390,6 +2390,79 @@ queue.
 submissions Withdrawn. The imported HC task is removed, since it records no
 real check; the audit log and change log keep its trace.
 
+## 5m. Bug round 2 (UEP-40)
+
+### Dropdowns flip upwards
+
+`components/Select.jsx` measures on open: `menuHeight(options, search)` (32px
+an option, 280px at most, plus the search box and the menu's padding) against
+the room under the trigger. When the menu does not fit below and there is more
+room above, the wrapper gets `is-up` and the menu sits above the trigger
+(`shell.css`). No portal: a menu inside a card with `overflow: hidden` (the
+Tests card's decision bar) stays inside the card by opening the other way.
+
+### Drive test resend comment
+
+`drive_tests.contractor_comment` (text, nullable). A site is *sent back* when
+its latest drive test is Returned or Rejected (`services/workflow.was_sent_back`,
+`DT_SENT_BACK_STATUSES`). Resending such a site needs a comment: both submit
+endpoints (JSON and upload) answer 422 "Say what you changed before sending it
+again." without one. The comment is stored trimmed and written to the audit
+row. Drive test › Tests shows it on round 2 and later, before the batch code.
+Explorer's workflow block carries `dt_sent_back` so the Take action drawer asks
+for it too.
+
+The Tests page has no tabs. `view=with` is a read-only filter line (Home's
+"DT with contractors" deep link); `view=reviewed` opens History, which has a
+"Reviewed drive tests" view beside "Your recent actions". The server's
+`tab=with` and `tab=reviewed` stay: those two callers use them.
+
+### The contractor's Returned queue
+
+`acceptance_cases.scope.returned_submissions` maps each (village, authority)
+to its latest returned round; `load_cases` marks waiting rows that came back
+(`CaseRow.returned`). The new queue `case_returned` ("Correct returned
+villages", short label "Returned": a coordinator can return too) counts them
+for the contractor, holder self, and opens `/filing?tab=returned`, which lands
+on `/filing/ict?bucket=returned` and moves on to CRA when ICT has none.
+`_waiting` leaves returned rows out, so a returned village is in Returned, not
+in "Waiting for ICT/CRA". The Filing rail badge is unchanged: it already
+counted every case not in validation.
+
+### The pipeline uses the dashboard's contractor
+
+`performance/facts.py` attributes a site to
+`drive_test_analytics.effective_contractor_id` (the live in-app assignment,
+else CPM's subcontractor), as the Drive test dashboard does. A contractor's
+own area is exactly the work items `visibility.visible_work_item_ids` gives
+them (`Facts.cells_of`). Each cell also folds `full_open` (DT done, not fully
+approved) beside `ict_open` and `cra_open`; `/kpi/area` returns
+`full_pending`, `ict_pending` and `cra_pending` in the totals and in each
+row's `pending`, and the Area tab shows them as a second group.
+
+### Admin › Reasons
+
+Three lists people pick from, kept as data:
+
+* **Rejection categories:** the existing `acceptance_rejection_categories`.
+  Each is a basket, so each has an owner: the village's contractor, a role
+  flagged `is_category_owner`, or a team role that already owns a basket
+  (CpgPso). A new owner for a category with open villages answers 409 until
+  the admin confirms; then the villages move with `transitions.change_basket`
+  and the audit row lists the case ids.
+* **DT send-back reasons** and **validation return reasons:** the new
+  `workflow_reasons` table (kind, label, sort, active, needs_note; a check on
+  kind; index on kind and sort), seeded by the migration with the lists the
+  code held before. A return reason with `needs_note` (Other) needs a note on
+  the server too.
+
+No hard delete: `active = false` hides a row from the pickers, and decisions
+keep the reason's text, so history keeps its wording. Feature `reasons`: Admin
+edits, PM views. `GET /admin/rejection-categories`, `/admin/reasons/{kind}`
+(and `POST`/`PATCH`) are the admin API; the pickers read the active rows from
+`GET /reasons/dt-send-back` (DT review) and `/reasons/validation-return`
+(validation), cached per session in `lib/reasons.js`.
+
 ## 6. Roles and permissions
 
 Ten roles. Six are staff and workflow roles; four exist solely to own health-check

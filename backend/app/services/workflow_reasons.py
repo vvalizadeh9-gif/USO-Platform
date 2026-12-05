@@ -121,10 +121,15 @@ def note_missing(db: Session, kind: str, text: str | None) -> bool:
 
 
 def owner_choices(db: Session) -> list[str]:
-    """Who a category's basket may belong to: the village's own contractor, or
-    a role flagged ``is_category_owner`` (each team has its own login)."""
+    """Who a category's basket may belong to: the village's own contractor, a
+    role flagged ``is_category_owner``, or a team role that already owns a
+    basket (CpgPso keeps CPG PSO's basket without being a problem-category
+    owner). Each team has its own login."""
+    owning = select(AcceptanceRejectionCategory.basket_role)
     roles = db.execute(
-        select(Role.name).where(Role.is_category_owner.is_(True)).order_by(Role.name)
+        select(Role.name)
+        .where(Role.is_category_owner.is_(True) | Role.name.in_(owning))
+        .order_by(Role.name)
     ).scalars()
     return [BASKET_CONTRACTOR, *roles]
 

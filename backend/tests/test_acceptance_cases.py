@@ -829,3 +829,127 @@ def test_uep37_a_filed_village_moves_from_filing_to_validation(client, who):
     _assert_badges_add_up(client, who)
     row = {x["village_id"]: x for x in _villages(client, who["co_a"])["rows"]}[other]
     assert row["returned"]["reason"] == "Letter missing"
+
+
+# --------------------------------------------------------------------------
+# UEP-40: a returned filing is the contractor's own work on Home
+# --------------------------------------------------------------------------
+def test_uep40_a_returned_filing_is_in_returned_not_waiting(client, who):
+    vid = _add_village("r40", "2G")
+    _villages(client, who["co_a"])
+    assert _items(client, who["co_a"], [{"village_id": vid, "techs": {"2G": "approved"}}]).status_code == 200
+    waiting, returned = _badge(client, who["co_a"], "ict_case_waiting"), _badge(client, who["co_a"], "case_returned")
+    filing = _badge(client, who["co_a"], "ict_case_filing")
+
+    _decide(client, who["pm"], vid, "return", shared_reason="Wrong attachment")
+    # Out of "Waiting for ICT", into the contractor's own "Returned" row.
+    assert _badge(client, who["co_a"], "ict_case_waiting") == waiting
+    assert _badge(client, who["co_a"], "case_returned") == returned + 1
+    ticket = _home(client, who["co_a"])["case_returned"]
+    assert ticket["short_label"] == "Returned" and ticket["url"] == "/filing?tab=returned"
+    # The Filing rail badge counts it as soon as it is out of validation.
+    assert _badge(client, who["co_a"], "ict_case_filing") == filing + 1
+    assert vid in {x["village_id"] for x in _villages(client, who["co_a"])["rows"] if x["returned"]}
+
+    # Filed again: back in validation, out of Returned.
+    assert _items(client, who["co_a"], [{"village_id": vid, "techs": {"2G": "approved"}}]).status_code == 200
+    assert _badge(client, who["co_a"], "case_returned") == returned
+    assert _badge(client, who["co_a"], "ict_case_waiting") == waiting
+
+
+def test_uep40_a_return_reason_that_needs_a_note_needs_one(client, who):
+    vid = _add_village("r41", "2G")
+    _villages(client, who["co_a"])
+    assert _items(client, who["co_a"], [{"village_id": vid, "techs": {"2G": "approved"}}]).status_code == 200
+    body = {"authority": "ICT", "decision": "return", "items": [_pending_submission(vid)]}
+    r = client.post(f"{API}/letters/review", headers=who["pm"], json={**body, "shared_reason": "Other"})
+    assert r.status_code == 422, r.text
+    r = client.post(f"{API}/letters/review", headers=who["pm"], json={**body, "shared_reason": "Other · blurred"})
+    assert r.status_code == 200, r.text
+
+# --------------------------------------------------------------------------
+# UEP-40 G: Admin › Reasons keeps the three lists people pick from
+# --------------------------------------------------------------------------
+ADMIN_API = "/api/v1/admin"
+
+
+def _labels(client, h, path) -> list[str]:
+    r = client.get(f"/api/v1{path}", headers=h)
+    assert r.status_code == 200, r.text
+    return [x["label"] for x in r.json()]
+
+
+@pytest.mark.parametrize(("kind", "picker"), [("dt-send-back", "/reasons/dt-send-back"),
+                                              ("validation-return", "/reasons/validation-return")])
+def test_uep40_g_admin_adds_renames_switches_off_and_reorders_a_reason(client, who, kind, picker):
+    admin, pm = who["admin"], who["pm"]
+    seeded = _labels(client, admin, f"/admin/reasons/{kind}")
+    assert seeded and seeded == _labels(client, pm, picker)
+
+    r = client.post(f"{ADMIN_API}/reasons/{kind}", headers=admin, json={"label": "Photo blurred"})
+    assert r.status_code == 201, r.text
+    new = r.json()
+    assert _labels(client, pm, picker)[-1] == "Photo blurred"
+    assert client.post(f"{ADMIN_API}/reasons/{kind}", headers=admin,
+                       json={"label": "photo BLURRED"}).status_code == 409
+
+    r = client.patch(f"{ADMIN_API}/reasons/{kind}/{new['id']}", headers=admin, json={"label": "Photos blurred"})
+    assert r.status_code == 200 and r.json()["label"] == "Photos blurred"
+
+    # Reorder: swap the new one with the first.
+    rows = client.get(f"{ADMIN_API}/reasons/{kind}", headers=admin).json()
+    first = rows[0]
+    assert client.patch(f"{ADMIN_API}/reasons/{kind}/{new['id']}", headers=admin,
+                        json={"sort": first["sort"]}).status_code == 200
+    assert client.patch(f"{ADMIN_API}/reasons/{kind}/{first['id']}", headers=admin,
+                        json={"sort": new["sort"]}).status_code == 200
+    assert _labels(client, pm, picker)[0] == "Photos blurred"
+
+    # Switched off: gone from the picker, kept in the admin list.
+    assert client.patch(f"{ADMIN_API}/reasons/{kind}/{new['id']}", headers=admin,
+                        json={"active": False}).status_code == 200
+    assert "Photos blurred" not in _labels(client, pm, picker)
+    assert "Photos blurred" in _labels(client, admin, f"/admin/reasons/{kind}")
+
+
+def test_uep40_g_only_admin_writes_reasons_and_pm_reads_them(client, who):
+    for name in ("pm", "coord", "co_a", "viewer"):
+        h = who[name]
+        assert client.post(f"{ADMIN_API}/reasons/dt-send-back", headers=h,
+                           json={"label": "Nope"}).status_code == 403, name
+        assert client.patch(f"{ADMIN_API}/rejection-categories/1", headers=h,
+                            json={"label": "Nope"}).status_code == 403, name
+    assert client.get(f"{ADMIN_API}/reasons/validation-return", headers=who["pm"]).status_code == 200
+    assert client.get(f"{ADMIN_API}/rejection-categories", headers=who["pm"]).status_code == 200
+    assert client.get(f"{ADMIN_API}/rejection-categories", headers=who["co_a"]).status_code == 403
+    assert client.get(f"{ADMIN_API}/reasons/kinds-unknown", headers=who["admin"]).status_code == 404
+
+
+def test_uep40_g_a_new_owner_moves_open_villages_only_once_confirmed(client, who):
+    admin = who["admin"]
+    r = client.post(f"{ADMIN_API}/rejection-categories", headers=admin,
+                    json={"label": "Tower lease", "basket_role": "CpgPower"})
+    assert r.status_code == 201, r.text
+    cat = r.json()
+    assert cat["code"] == "tower_lease"
+    assert client.post(f"{ADMIN_API}/rejection-categories", headers=admin,
+                       json={"label": "Elsewhere", "basket_role": "NoSuchRole"}).status_code == 422
+
+    vid = _add_village("g40", "2G")
+    _villages(client, who["pm"])
+    r = _save(client, who["pm"], [vid], "rejected", comment="Lease expired",
+              category="tower_lease", **_letter(client, who["pm"]))
+    assert r.status_code == 200, r.text
+    assert vid in _rows(_inbox(client, who["power"]))
+    listed = {c["id"]: c for c in client.get(f"{ADMIN_API}/rejection-categories", headers=admin).json()["categories"]}
+    assert listed[cat["id"]]["open_cases"] == 1
+
+    url = f"{ADMIN_API}/rejection-categories/{cat['id']}"
+    r = client.patch(url, headers=admin, json={"basket_role": "CpgPso"})
+    assert r.status_code == 409 and "1 open villages" in r.json()["detail"]
+    assert vid in _rows(_inbox(client, who["power"]))
+
+    r = client.patch(url, headers=admin, json={"basket_role": "CpgPso", "confirm_move": True})
+    assert r.status_code == 200 and r.json()["moved"] == 1
+    assert vid in _rows(_inbox(client, who["pso"]))
+    assert vid not in _rows(_inbox(client, who["power"]))

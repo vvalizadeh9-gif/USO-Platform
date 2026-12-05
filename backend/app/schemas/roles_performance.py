@@ -108,7 +108,14 @@ class AreaMeasures(BaseModel):
     cra: Measured
 
 
-class AreaTotals(AreaMeasures):
+class AreaPending(BaseModel):
+    """UEP-40: DT-done villages still waiting for each approval."""
+    full_pending: int
+    ict_pending: int
+    cra_pending: int
+
+
+class AreaTotals(AreaMeasures, AreaPending):
     villages: int
 
 
@@ -125,6 +132,7 @@ class AreaRow(BaseModel):
     gaps_key: str | None
     villages: int
     measures: AreaMeasures
+    pending: AreaPending
     low_sample: bool
 
 
