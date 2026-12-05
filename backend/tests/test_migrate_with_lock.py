@@ -53,7 +53,7 @@ def test_two_concurrent_runs_take_turns_and_only_one_migrates():
     def pod():
         try:
             run(PG_URL, timeout_seconds=30, migrate=migrate, seed=seed,
-                say=messages.append, poll_seconds=0.1)
+                say=messages.append, poll_seconds=0.1, repairs=lambda: None)
         except BaseException as exc:  # noqa: BLE001
             errors.append(exc)
 
@@ -79,7 +79,8 @@ def test_lock_timeout_gives_a_clear_error():
             assert conn.execute(sa.text("SELECT pg_try_advisory_lock(:k)"), {"k": LOCK_KEY}).scalar()
             with pytest.raises(LockTimeout, match="waiting for another pod to finish migrations"):
                 run(PG_URL, timeout_seconds=1, migrate=lambda: ran.append("m"),
-                    seed=lambda: ran.append("s"), say=lambda m: None, poll_seconds=0.1)
+                    seed=lambda: ran.append("s"), say=lambda m: None, poll_seconds=0.1,
+                    repairs=lambda: ran.append("r"))
             conn.execute(sa.text("SELECT pg_advisory_unlock(:k)"), {"k": LOCK_KEY})
     finally:
         holder.dispose()
@@ -91,7 +92,8 @@ def test_a_failed_migration_releases_the_lock_and_propagates():
         raise RuntimeError("migration exploded")
 
     with pytest.raises(RuntimeError, match="migration exploded"):
-        run(PG_URL, timeout_seconds=5, migrate=broken, seed=lambda: None, say=lambda m: None)
+        run(PG_URL, timeout_seconds=5, migrate=broken, seed=lambda: None, say=lambda m: None,
+            repairs=lambda: None)
 
     engine = sa.create_engine(PG_URL, isolation_level="AUTOCOMMIT")
     try:

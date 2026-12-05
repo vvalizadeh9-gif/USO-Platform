@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Fix: backend crashed on start when upgrading a database with approved in-app drive tests (UEP-34 migration) (UEP-42).**
+  - The UEP-34 repair now runs after all migrations, once per database, and logs its counts. A failure stops the start, as a failed migration does.
+  - A migration may no longer import application code; a test enforces it.
+  - Build images failed when the short commit SHA was all digits (`6249509`): the image tag is now quoted.
+  - **Deploy:** one image tag. No new migration, no environment change.
+
 - **History, notifications and the PIP card (UEP-41).** User note: "UEP-41: ICT and CRA filing have a History tab; the filling panel shows one status and a full village history on demand; a notification center for contractors, teams, coordinators and the PM with read/unread; the Acceptance PIP card shows plan, actual and gap for internal and contractor plans."
   - **API.** New: `GET /acceptance/filings` (a month of filing rounds, 50 a page, cursor) and `GET /acceptance/filings/{id}`; `GET /me/notifications/feed?unread=`, `POST /me/notifications/read`, `POST /me/notifications/read-all`. Removed: `GET /acceptance/updates` (its only reader was the old bell). A village's history (`/acceptance/cases/{id}/history`) adds `filed` and `returned` steps. `/acceptance/progress` stream months add `internal_actual`, `contractor_actual`, `internal_gap`, `contractor_gap`, `internal_expected_today`, `contractor_expected_today`, and `contractors_with_plan`/`contractors_total` (staff) or `plans_waiting`, `plan_submitted`, `contractor_plan_approved_on` (contractor).
   - **Figures that change.** For a coordinator, the PIP card's Contractor PIP is the plans of the contractors working in their regions (it was every contractor's), measured against those contractors' approvals; the Internal PIP is measured against programme-wide approvals. The chart's Contractor PIP line follows.

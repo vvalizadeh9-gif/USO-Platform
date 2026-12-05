@@ -8,8 +8,9 @@ deploy, after a node restart, during a rolling update. Each one runs this from
 there is no separate "migrate once" step to hand this to.
 
 A PostgreSQL advisory lock makes them take turns: the first pod takes the
-lock, runs ``alembic upgrade head`` and the seeding, and releases it; the
-second waits, then takes the lock and finds nothing left to do. Seeding is
+lock, runs ``alembic upgrade head``, the seeding and any one-time data
+repair, and releases it; the second waits, then takes the lock and finds
+nothing left to do. Seeding is
 idempotent, so the second pod writes no duplicate rows.
 
 The lock is held on its own connection in autocommit mode, so the waiting pod
@@ -65,6 +66,43 @@ def seed_reference_data() -> None:
     init_db()
 
 
+def run_one_time_repairs() -> None:
+    """Data repairs that need the application's models (UEP-42).
+
+    Run after ``upgrade head``, when the schema matches the models. The audit
+    row with the repair's run reason marks a database as done.
+    """
+    from sqlalchemy import select
+
+    from app.core import audit_actions
+    from app.core.database import SessionLocal
+    from app.models.acceptance import AuditLog
+    from app.services import drive_test_repair
+    from app.services.audit import record_audit
+    from app.services.drive_test_completion import AUDIT_MODULE
+
+    with SessionLocal() as db:
+        done = select(AuditLog.id).where(AuditLog.reason == drive_test_repair.RUN_REASON)
+        if db.execute(done.limit(1)).first() is not None:
+            _say("UEP-34 repair: already done")
+            return
+        if db.execute(text(
+            "SELECT 1 FROM drive_tests WHERE status = 'Approved' AND source = 'app' LIMIT 1"
+        )).first() is None:
+            _say("UEP-34 repair: nothing to do")
+            return
+        counts = drive_test_repair.repair(db)
+        if not (counts["fixed"] or counts["created"]):
+            # repair() records a run only when it changed something.
+            record_audit(
+                db, user_id=None, action=audit_actions.UPDATED, module=AUDIT_MODULE,
+                entity_type="Repair", entity_id=None, reason=drive_test_repair.RUN_REASON,
+                new_value={**counts, "created_case_ids": []},
+            )
+        db.commit()
+    _say("UEP-34 repair: " + ", ".join(f"{k}={v}" for k, v in counts.items()))
+
+
 def acquire(conn, timeout_seconds: float, say: Callable[[str], None] = _say,
             poll_seconds: float = POLL_SECONDS) -> None:
     """Take the advisory lock on *conn*, waiting up to *timeout_seconds*."""
@@ -95,6 +133,7 @@ def run(
     seed: Callable[[], None] = seed_reference_data,
     say: Callable[[str], None] = _say,
     poll_seconds: float = POLL_SECONDS,
+    repairs: Callable[[], None] = run_one_time_repairs,
 ) -> None:
     engine = create_engine(url, poolclass=NullPool)
     try:
@@ -102,6 +141,7 @@ def run(
             # SQLite (tests, a laptop experiment): one process, nothing to race.
             migrate()
             seed()
+            repairs()
             return
         with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
             acquire(conn, timeout_seconds, say=say, poll_seconds=poll_seconds)
@@ -113,6 +153,7 @@ def run(
                 say("Seeding reference data...")
                 seed()
                 say("Reference data present.")
+                repairs()
             finally:
                 conn.execute(text("SELECT pg_advisory_unlock(:k)"), {"k": LOCK_KEY})
                 say("Migration lock released.")
