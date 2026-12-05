@@ -59,6 +59,43 @@ export function nowLabel(row) {
   return row.state === REJECTED && row.category ? `${label} · ${row.category}` : label
 }
 
+/** UEP-41: the panel header's one status pill, with the days in basket. */
+export function headPill(row, authority) {
+  const days = `${row.days_in_basket} d`
+  if (row.in_validation) return { label: `In validation · ${days}`, tone: 'in_validation' }
+  if (row.state === REJECTED) return { label: `Rejected · ${days}`, tone: 'rejected' }
+  return { label: `Waiting for ${authority} · ${days}`, tone: 'waiting' }
+}
+
+const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+const dayMonthOf = (d) => `${d.getDate()} ${SHORT_MONTHS[d.getMonth()]}`
+
+/**
+ * UEP-41: the one latest-event row under the panel header, or null when the
+ * village has none: returned in validation, rejected (the day it entered the
+ * basket), else its latest comment.
+ */
+export function latestEvent(row, today = new Date()) {
+  const back = row.returned
+  if (back) {
+    const who = back.by ? `${back.by}${back.role ? ` (${back.role})` : ''}` : 'the reviewer'
+    const at = back.at ? ` · ${dayMonthOf(new Date(back.at))}` : ''
+    return { kind: 'returned', title: `Returned by ${who}${at}`, text: back.reason || null }
+  }
+  if (row.state === REJECTED) {
+    const since = new Date(today.getFullYear(), today.getMonth(), today.getDate() - (row.days_in_basket || 0))
+    return { kind: 'rejected', title: ['Rejected', row.category, dayMonthOf(since)].filter(Boolean).join(' · '), text: null }
+  }
+  const c = row.last_comment
+  if (c?.text) {
+    return { kind: 'comment', title: ['Comment', c.by, c.age_days != null ? `${c.age_days} d ago` : null].filter(Boolean).join(' · '), text: c.text }
+  }
+  return null
+}
+
+/** The History popover's steps: status steps only, comments stay in the basket's panel. */
+export const popoverSteps = (history) => (history?.steps || []).filter((s) => s.status_step)
+
 /** Technologies the panel offers: requested and not already approved. */
 export const openTechs = (row) => (row?.techs || []).filter((t) => t.state !== APPROVED).map((t) => t.tech)
 

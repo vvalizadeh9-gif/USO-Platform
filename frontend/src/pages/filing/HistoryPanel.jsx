@@ -1,14 +1,16 @@
 // Filing's right column (UEP-22 §3.1): the case's timeline, written by every
 // save. Event dates are Gregorian ("18 Sep"); letter dates Shamsi in Persian.
+// UEP-41: the step list is shared with the filling panel's History popover
+// (`compact`: the first step's date and "Now" sit in the day column).
 import { formatDayMonth } from '../../lib/dates'
 import { toPersianDigits } from '../../lib/persianDigits'
 import { viewScan } from '../mywork/api'
 
-const dotClass = (step) => {
-  if (step.kind === 'now') return `is-now is-${step.state}`
-  if (step.kind === 'rejected') return 'is-rejected'
+const dotClass = (step, compact) => {
+  if (step.kind === 'now') return compact ? 'is-now-accent' : `is-now is-${step.state}`
+  if (step.kind === 'rejected' || step.kind === 'returned') return 'is-rejected'
   if (step.kind === 'approved') return 'is-approved'
-  if (step.kind === 'submitted' || step.kind === 'fixed') return 'is-waiting'
+  if (step.kind === 'submitted' || step.kind === 'fixed' || step.kind === 'filed') return 'is-waiting'
   if (step.kind === 'comment') return 'is-comment'
   return 'is-neutral'
 }
@@ -29,15 +31,24 @@ function Letter({ letter }) {
   )
 }
 
-function Step({ step, last }) {
-  const delta = step.status_step && step.delta_days != null && step.kind !== 'dt'
+/** The day column: "+3 d" from the step before; compact, the first step's
+ * date and "Now" for today. */
+function DayColumn({ step, first, compact }) {
+  const now = step.kind === 'now'
+  if (compact && first) return <span className="fl-delta is-date">{formatDayMonth(step.date)}</span>
+  if (compact && now) return <span className="fl-delta is-now">Now</span>
+  if (!step.status_step || step.delta_days == null || step.kind === 'dt') return null
+  return <span className={`fl-delta${now ? (step.over_sla ? ' is-late' : ' is-now') : ''}`}>+{step.delta_days} d</span>
+}
+
+function Step({ step, first, last, compact, nowNote }) {
   return (
     <li className="fl-step">
       <span className="fl-step-delta">
-        {delta && <span className={`fl-delta${step.kind === 'now' ? (step.over_sla ? ' is-late' : ' is-now') : ''}`}>+{step.delta_days} d</span>}
+        <DayColumn step={step} first={first} compact={compact} />
       </span>
       <span className="fl-step-rail" aria-hidden="true">
-        <span className={`fl-step-dot ${dotClass(step)}`} />
+        <span className={`fl-step-dot ${dotClass(step, compact)}`} />
         {!last && <span className="fl-step-line" />}
       </span>
       <div className="fl-step-body">
@@ -45,13 +56,26 @@ function Step({ step, last }) {
           <span className={`fl-step-title${step.kind === 'rejected' ? ' is-rejected' : ''}${step.kind === 'comment' ? ' is-comment' : ''}${step.kind === 'now' && step.over_sla ? ' fl-danger' : ''}`}>
             {step.title}
           </span>
-          <span className="fl-step-date">{step.kind === 'now' ? 'Today' : formatDayMonth(step.date)}</span>
+          {!compact && <span className="fl-step-date">{step.kind === 'now' ? 'Today' : formatDayMonth(step.date)}</span>}
         </div>
         {step.sub && <span className="fl-step-sub">{step.sub}</span>}
+        {step.kind === 'now' && compact && <span className="fl-step-sub">{`${step.delta_days} d in basket`}{nowNote ? ` · ${nowNote}` : ''}</span>}
         <Letter letter={step.letter} />
         {step.note && <span className="fl-step-note">{step.note}</span>}
       </div>
     </li>
+  )
+}
+
+/** A timeline's steps, oldest first. */
+export function HistorySteps({ steps, compact = false, nowNote }) {
+  return (
+    <ol className={`fl-steps${compact ? ' is-compact' : ''}`}>
+      {steps.map((step, i) => (
+        <Step key={`${step.kind}-${i}`} step={step} first={i === 0} last={i === steps.length - 1}
+          compact={compact} nowNote={nowNote} />
+      ))}
+    </ol>
   )
 }
 
@@ -82,11 +106,7 @@ export default function HistoryPanel({ authority, history, error, onRetry }) {
           </div>
         )}
         {!history && !error && <div className="fl-skeleton" aria-hidden="true">{[0, 1, 2, 3].map((i) => <span key={i} className="fl-skel-row" />)}</div>}
-        {history && (
-          <ol className="fl-steps">
-            {history.steps.map((step, i) => <Step key={`${step.kind}-${i}`} step={step} last={i === history.steps.length - 1} />)}
-          </ol>
-        )}
+        {history && <HistorySteps steps={history.steps} />}
       </div>
     </section>
   )

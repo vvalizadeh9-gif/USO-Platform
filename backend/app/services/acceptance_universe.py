@@ -147,7 +147,9 @@ def dt_done_universe(db: Session) -> ColumnElement[bool]:
     )
 
 
-def load(db: Session, user: User, village_ids: list[int] | None = None) -> list[WorkItemRow]:
+def load(
+    db: Session, user: User, village_ids: list[int] | None = None, *, programme: bool = False
+) -> list[WorkItemRow]:
     """Every live work item in this user's scope, with villages and acceptances.
 
     The same rows the ORM load returned: live work items under
@@ -168,7 +170,10 @@ def load(db: Session, user: User, village_ids: list[int] | None = None) -> list[
     scoped = select(WorkItem.id).where(WorkItem.deleted_at.is_(None))
     wanted = [Village.deleted_at.is_(None)]
     if village_ids is None:
-        scoped = apply_work_item_scope(scoped, user, db)
+        # ``programme`` (UEP-41): programme-wide counts for a plan that is
+        # programme-wide -- the PIP card's like-with-like rule. Figures only.
+        if not programme:
+            scoped = apply_work_item_scope(scoped, user, db)
     else:
         # The caller has already decided who may see these villages (a
         # contractor's cases, UEP-38): only they and their sites are read.

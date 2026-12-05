@@ -278,9 +278,12 @@ export function selectedMonth(progress, requested) {
  * is not in the payload (or has not started).
  *
  * `plans` is one row per plan the reader may see -- Internal PIP, then the
- * Contractor PIP -- each with `act` "of" `plan`, its share, the bar and
- * the one line under it. `toDate` is the running totals at the month's end
- * against the reference plan's.
+ * Contractor PIP ("Your PIP" for a contractor) -- each with Plan, Actual and
+ * Gap, the bar, and one pace line. Each row's Actual is the server's, counted
+ * over the same scope as its plan (the like-with-like rule, see
+ * services/acceptance_progress.py). With the page narrowed to a province no
+ * plan is shown and `plans` is empty: the card shows Actual alone.
+ * `toDate` is the running totals at the month's end, one per plan shown.
  */
 export function monthView(progress, streamKey, key, { isContractor = false } = {}) {
   const month = (progress?.months ?? []).find((m) => monthKey(m) === key)
@@ -288,71 +291,88 @@ export function monthView(progress, streamKey, key, { isContractor = false } = {
   const row = month[streamKey]
   const clock = clockOf(month, progress.today)
   const visible = visiblePlans(progress, row)
+  const available = progress.plans_available !== false
+  const showInternal = available && progress.internal_visible !== false
 
   const rows = []
-  if (progress.internal_visible !== false) {
-    rows.push({ kind: 'internal', label: 'Internal PIP', plan: visible.internal })
+  if (showInternal) {
+    rows.push({ kind: 'internal', label: 'Internal PIP', note: 'set by PM', plan: visible.internal,
+      act: row.internal_actual ?? row.approved, expected: row.internal_expected_today })
   }
-  rows.push({ kind: 'contractor', label: contractorPlanLabel(isContractor), plan: visible.contractor })
+  if (available) {
+    rows.push({ kind: 'contractor', label: contractorPlanLabel(isContractor), note: contractorNote(row, isContractor),
+      plan: visible.contractor, act: row.contractor_actual ?? row.approved, expected: row.contractor_expected_today })
+  }
 
-  const ref = reference(progress, visible)
+  const toDate = [{ key: 'approved', label: 'Approved to date', value: row.approved_cumulative }]
+  if (showInternal) toDate.push({ key: 'internal', label: 'Internal PIP to date', value: visible.internalCumulative })
+  if (available) toDate.push({ key: 'contractor', label: `${contractorPlanLabel(isContractor)} to date`, value: visible.contractorCumulative })
+
   return {
     key,
     name: monthName(month),
     isCurrent: clock.isCurrent,
     approved: row.approved,
     status: clock.isCurrent ? `Day ${progress.today.day} of ${progress.today.days_in_month}` : 'Closed',
-    plans: rows.map((p) => planRow(p, row.approved, clock)),
-    toDate: toDateLine(row.approved_cumulative, ref.cumulative, referencePlanLabel(progress, { isContractor })),
+    plans: rows.map((p) => planRow(p, clock)),
+    missing: isContractor && available && visible.contractor == null ? missingPlan(month, row) : null,
+    toDate,
   }
 }
 
-function planRow({ kind, label, plan }, act, clock) {
-  if (plan == null) return { kind, label, plan: null, act, noPlan: true, line: [{ text: 'No plan set' }] }
-  const p = pace(act, plan, clock)
-  const remaining = left(plan, act)
+const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
+/** "3 of 5 contractors have an approved plan" (staff), "approved 28 Nov" (a contractor). */
+function contractorNote(row, isContractor) {
+  if (isContractor) {
+    const on = row.contractor_plan_approved_on
+    if (!on) return null
+    const d = new Date(`${on}T00:00:00`)
+    return `approved ${d.getDate()} ${SHORT_MONTHS[d.getMonth()]}`
+  }
+  if (row.contractors_total == null) return null
+  return `${fmt(row.contractors_with_plan ?? 0)} of ${fmt(row.contractors_total)} contractors have an approved plan`
+}
+
+/** A contractor with no approved plan for the month: why, and where to fix it. */
+function missingPlan(month, row) {
+  const waiting = row.plans_waiting ?? 0
+  let line = null
+  if (waiting > 0) line = `${fmt(waiting)} monthly ${waiting === 1 ? 'plan is' : 'plans are'} waiting for you`
+  else if (row.plan_submitted) line = 'Your plan is waiting for the PM’s approval'
+  return { title: `No approved PIP for ${month.label}`, line, to: '/monthly-plan' }
+}
+
+/** One plan's row. Gap is red only when the actual is behind today's pace. */
+export function planRow({ kind, label, note, plan, act, expected }, clock) {
+  const base = { kind, label, note, plan, act }
+  if (plan == null) return { ...base, noPlan: true, gap: null, behind: false, line: null }
+  const due = expected ?? (clock.isCurrent ? Math.floor((plan * clock.d) / clock.D) : plan)
+  const behind = act < due
   return {
-    kind,
-    label,
-    plan,
-    act,
+    ...base,
     noPlan: false,
-    pct: plan > 0 ? pctOf(act, plan) : null,
+    gap: act - plan,
+    behind,
     bar: plan > 0 ? Math.min(100, (100 * act) / plan) : 100,
     today: clock.isCurrent ? (100 * clock.d) / clock.D : null,
-    line: clock.isCurrent ? runningLine(p, remaining, daysLeft(clock.d, clock.D)) : closedLine(p),
+    line: paceLine({ act, plan, due, behind, clock }),
   }
 }
 
-function runningLine(behind, remaining, days) {
-  if (remaining === 0) return [{ text: 'Plan met' }]
-  const parts = []
-  if (behind < 0) parts.push({ text: `${fmt(-behind)} behind pace`, tone: 'danger', strong: true })
-  parts.push({ text: `${fmt(remaining)} to go, about ${fmt(perDay(remaining, days))} a day` })
-  return parts
-}
+/** "1.9" -- what is still needed per day, to one decimal. */
+const rate = (remaining, days) => (remaining / Math.max(days, 1)).toFixed(1)
 
-function closedLine(result) {
-  if (result < 0) return [{ text: `${signed(result)} short of plan`, tone: 'danger' }]
-  if (result > 0) return [{ text: `${signed(result)} above plan` }]
-  return [{ text: 'Exactly on plan' }]
-}
-
-function toDateLine(approved, plan, planLabel) {
-  const gap = plan == null ? null : approved - plan
-  return {
-    approved,
-    plan,
-    planLabel: `${planLabel} to date`,
-    gap:
-      gap == null
-        ? null
-        : gap < 0
-          ? { text: `${fmt(-gap)} behind`, tone: 'danger' }
-          : gap > 0
-            ? { text: `${fmt(gap)} ahead` }
-            : { text: 'On plan' },
-  }
+function paceLine({ act, plan, due, behind, clock }) {
+  if (act >= plan) return 'Plan already met'
+  if (!clock.isCurrent) return `Closed ${fmt(plan - act)} short of plan`
+  const days = daysLeft(clock.d, clock.D)
+  const need = days > 0
+    ? `${rate(plan - act, days)} a day needed for ${days} ${days === 1 ? 'day' : 'days'}`
+    : `${fmt(plan - act)} needed today`
+  return behind
+    ? `Behind today’s pace (${fmt(due)}) by ${fmt(due - act)} · ${need}`
+    : `On today’s pace (${fmt(due)}) · ${need}`
 }
 
 // -------------------------------------------------------------------- chart

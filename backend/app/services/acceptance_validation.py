@@ -461,6 +461,19 @@ def evidence_role(stored_path: str) -> str:
     return ROLE_ATTACHMENT if evidence_store.extension_of(stored_path) == "xlsx" else ROLE_SCAN
 
 
+def evidence_file(row: AcceptanceEvidence) -> dict:
+    """One evidence file as the evidence viewer reads it."""
+    return {
+        "id": row.id,
+        "filename": row.original_filename,
+        "kind": evidence_store.kind_for(row.stored_path),
+        "role": evidence_role(row.stored_path),
+        "content_type": evidence_store.media_type_for(row.stored_path),
+        "size_bytes": row.size_bytes,
+        "pages": None,
+    }
+
+
 def _letters(db: Session, fs: list[Filing]) -> list[dict]:
     by_letter: dict[tuple[str, str], list[Filing]] = defaultdict(list)
     for f in fs:
@@ -476,16 +489,7 @@ def _letters(db: Session, fs: list[Filing]) -> list[dict]:
             for row in files_by_sub.get(f.submission_id, []):
                 if row.sha256 in seen:
                     continue
-                kind = evidence_store.kind_for(row.stored_path)
-                seen[row.sha256] = {
-                    "id": row.id,
-                    "filename": row.original_filename,
-                    "kind": kind,
-                    "role": evidence_role(row.stored_path),
-                    "content_type": evidence_store.media_type_for(row.stored_path),
-                    "size_bytes": row.size_bytes,
-                    "pages": None,
-                }
+                seen[row.sha256] = evidence_file(row)
         dates = [f.letter_date for f in mine if f.letter_date]
         letter_date = min(dates) if dates else None
         out.append({

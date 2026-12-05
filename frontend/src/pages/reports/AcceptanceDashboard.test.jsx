@@ -18,6 +18,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import axe from 'axe-core'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ToastProvider } from '../../context/ToastContext'
@@ -357,12 +358,19 @@ describe('the PIP card', () => {
     expect(screen.getByTestId('pip-status')).toHaveTextContent('Day 7 of 30')
     expect(screen.getByText('· in progress')).toBeInTheDocument()
     const lines = screen.getAllByTestId('pip-line').map((l) => l.textContent)
-    // Internal: due 75, approved 92 -- ahead, 228 to go over 23 days.
-    expect(lines).toEqual(['228 to go, about 10 a day', '208 to go, about 10 a day'])
+    // Internal: expected 74, actual 92 -- on pace, 228 left over 23 days.
+    expect(lines).toEqual([
+      'On today’s pace (74) · 9.9 a day needed for 23 days',
+      'On today’s pace (70) · 9.0 a day needed for 23 days',
+    ])
+    const internal = document.querySelector('[data-plan="internal"]')
+    expect(within(internal).getByText('Plan').nextSibling).toHaveTextContent('320')
+    expect(within(internal).getByText('Gap').nextSibling).toHaveTextContent('−228')
+    expect(within(internal).getByText('Gap').nextSibling).not.toHaveClass('acc-tone-danger')
     expect(screen.getAllByTestId('pip-today')).toHaveLength(2)
     expect(screen.getByTestId('pip-to-date')).toHaveTextContent('Approved to date2,880')
     expect(screen.getByTestId('pip-to-date')).toHaveTextContent('Internal PIP to date3,130')
-    expect(screen.getByTestId('pip-to-date')).toHaveTextContent('250 behind')
+    expect(screen.getByTestId('pip-to-date')).toHaveTextContent('Contractor PIP to date')
   })
 
   it('reads a closed month: short of plan and above plan', async () => {
@@ -370,17 +378,19 @@ describe('the PIP card', () => {
     show('/reports/acceptance?month=1405-06')
     await loaded()
     expect(screen.getAllByTestId('pip-line').map((l) => l.textContent)).toEqual([
-      '−32 short of plan',
-      '+8 above plan',
+      'Closed 32 short of plan',
+      'Plan already met',
     ])
+    expect(screen.getByTestId('pip-status')).toHaveTextContent('Closed')
     expect(screen.queryAllByTestId('pip-today')).toHaveLength(0)
   })
 
-  it('says "No plan set" for a month without one', async () => {
+  it('shows a dash for Plan and Gap in a month without a plan, and no pace line', async () => {
     serve()
     show('/reports/acceptance?month=1405-04')
     await loaded()
-    expect(screen.getAllByTestId('pip-line').map((l) => l.textContent)).toEqual(['No plan set', 'No plan set'])
+    expect(screen.queryAllByTestId('pip-line')).toHaveLength(0)
+    expect(screen.getAllByText('Plan').map((t) => t.nextSibling.textContent)).toEqual(['—', '—'])
   })
 
   it('steps inside the year, and Next stops at the running month', async () => {
@@ -412,6 +422,50 @@ describe('for a contractor', () => {
     // Both reads are its own company's, so the strip and the chart agree.
     expect(api.get).toHaveBeenCalledWith('/acceptance/overview', { params: { contractor_id: 7 } })
     expect(api.get).toHaveBeenCalledWith('/acceptance/progress', { params: { contractor_id: 7, year: 1405 } })
+  })
+})
+
+// --------------------------------------------------------- UEP-41 PIP card
+describe('the PIP card, UEP-41', () => {
+  it('tells a contractor with no approved plan why, and links to Monthly plan', async () => {
+    signedInAs('Contractor', { contractor_id: 7 })
+    const prog = progress({ internalVisible: false })
+    const mehr = prog.months[6]
+    mehr.village = { ...mehr.village, contractor_plan: null, contractor_plan_cumulative: null, plans_waiting: 4, plan_submitted: false }
+    serve({ prog })
+    show()
+    await loaded()
+    const box = screen.getByTestId('pip-missing')
+    expect(box).toHaveTextContent('No approved PIP for مهر')
+    expect(box).toHaveTextContent('4 monthly plans are waiting for you')
+    expect(within(box).getByRole('link', { name: 'Open Monthly plan →' })).toHaveAttribute('href', '/monthly-plan')
+    expect(screen.getAllByText('Plan').map((t) => t.nextSibling.textContent)).toEqual(['—'])
+    expect(screen.getByTestId('pip-approved')).toHaveTextContent('92')
+    expect(document.body.textContent).not.toMatch(/Internal PIP/i)
+  })
+
+  it('shows Actual alone, with no plan words, when narrowed to a province', async () => {
+    signedInAs('PM')
+    serve({ prog: progress({ plansAvailable: false }) })
+    show()
+    await loaded()
+    expect(screen.getByTestId('pip-approved')).toHaveTextContent('92')
+    expect(screen.queryAllByTestId('pip-line')).toHaveLength(0)
+    expect(screen.getByTestId('pip-to-date')).toHaveTextContent('Approved to date')
+    expect(screen.getByTestId('pip-to-date')).not.toHaveTextContent('PIP to date')
+    expect(document.querySelector('.acc-pip-section').textContent).not.toMatch(/No plan set/)
+  })
+
+  it('has no axe violations', async () => {
+    signedInAs('PM')
+    serve()
+    const { container } = show()
+    await loaded()
+    const RULES = {
+      runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] },
+      rules: { 'color-contrast': { enabled: false } },
+    }
+    expect((await axe.run(container, RULES)).violations.map((v) => v.id)).toEqual([])
   })
 })
 

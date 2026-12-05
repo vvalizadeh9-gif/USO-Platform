@@ -1956,6 +1956,21 @@ class AcceptanceProgressStream(BaseModel):
     internal_plan_cumulative: int | None = None
     contractor_plan: int | None = None
     contractor_plan_cumulative: int | None = None
+    # UEP-41 (additive): each plan's actual over the plan's own scope (like
+    # with like), its gap and today's expected figure.
+    internal_actual: int | None = None
+    contractor_actual: int | None = None
+    internal_gap: int | None = None
+    contractor_gap: int | None = None
+    internal_expected_today: int | None = None
+    contractor_expected_today: int | None = None
+    # Staff only: in-scope DT contractors, and how many have an approved plan.
+    contractors_with_plan: int | None = None
+    contractors_total: int | None = None
+    # Contractor only: their own plans (Monthly plan module's statuses).
+    plans_waiting: int | None = None
+    plan_submitted: bool | None = None
+    contractor_plan_approved_on: str | None = None
 
 
 class AcceptanceProgressMonth(BaseModel):

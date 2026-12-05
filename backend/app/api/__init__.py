@@ -20,6 +20,7 @@ from app.api import (
     mojri,
     monthly_plan,
     my_work,
+    notifications,
     province_assignments,
     reasons_admin,
     search,
@@ -58,4 +59,5 @@ api_router.include_router(contractors_admin.router)
 api_router.include_router(reasons_admin.router)
 api_router.include_router(home.router)
 api_router.include_router(search.router)
+api_router.include_router(notifications.router)
 api_router.include_router(client_errors.router)

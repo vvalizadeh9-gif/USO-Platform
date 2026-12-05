@@ -55,6 +55,8 @@ import time20 from '@carbon/icons/es/time/20.js'
 import tools16 from '@carbon/icons/es/tools/16.js'
 import tools20 from '@carbon/icons/es/tools/20.js'
 import calendar16 from '@carbon/icons/es/calendar/16.js'
+import chat16 from '@carbon/icons/es/chat/16.js'
+import chat20 from '@carbon/icons/es/chat/20.js'
 import calendar20 from '@carbon/icons/es/calendar/20.js'
 import taskApproved16 from '@carbon/icons/es/task--approved/16.js'
 import taskApproved20 from '@carbon/icons/es/task--approved/20.js'
@@ -339,6 +341,8 @@ export const ICONS = Object.freeze({
   'data-table': { 16: dataTable16, 20: dataTable20 },
   'maximize': { 16: maximize16, 20: maximize20 },
   'minimize': { 16: minimize16, 20: minimize20 },
+  // UEP-41 notification center: a comment row's tile.
+  'chat': { 16: chat16, 20: chat20 },
 })
 
 /** @typedef {keyof typeof ICONS} IconName */

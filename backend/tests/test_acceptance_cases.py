@@ -651,23 +651,30 @@ def test_uep36_a_returned_round_carries_who_why_and_what_was_filed(client, who):
     assert ret["category"] == "contractor" and ret["letter_no"] == "9941"
 
 
+FEED = "/api/v1/me/notifications/feed"
+
+
+def _feed(client, headers) -> list[dict]:
+    return client.get(FEED, headers=headers).json()["items"]
+
+
 def test_uep37_updates_feed_shows_what_others_did_on_my_villages(client, who):
+    # UEP-41: the bell's feed moved to /me/notifications/feed; the rule stands.
     # The PM comments on a village that sits in a team basket; contractor A hears of it.
     r = _save(client, who["pm"], [V["rej"]], "comment", comment="Power confirmed the date")
     assert r.status_code == 200, r.text
-    items = client.get(f"{API}/updates", headers=who["co_a"]).json()["items"]
-    mine = [i for i in items if i["village_id"] == V["rej"] and i["text"] == "Power confirmed the date"]
-    assert len(mine) == 1 and mine[0]["kind"] == "comment" and mine[0]["authority"] == "ICT"
-    assert mine[0]["by"] and mine[0]["village_code"] == "C-rej"
+    items = _feed(client, who["co_a"])
+    mine = [i for i in items if i["target"].get("village_id") == V["rej"]
+            and (i["sub"] or "").startswith("Power confirmed the date")]
+    assert len(mine) == 1 and mine[0]["kind"] == "comment" and mine[0]["title"].startswith("ICT")
+    assert mine[0]["unread"] and mine[0]["target"]["authority"] == "ICT"
     # My own comment is not news to me.
     r = _save(client, who["co_a"], [V["rej"]], "comment", comment="Called Power twice")
     assert r.status_code == 200, r.text
-    items = client.get(f"{API}/updates", headers=who["co_a"]).json()["items"]
-    assert "Called Power twice" not in [i["text"] for i in items]
-    # Another contractor sees nothing of it; staff have no feed.
-    assert not [i for i in client.get(f"{API}/updates", headers=who["co_b"]).json()["items"]
-                if i["village_id"] == V["rej"]]
-    assert client.get(f"{API}/updates", headers=who["pm"]).json()["items"] == []
+    assert not [i for i in _feed(client, who["co_a"]) if "Called Power twice" in (i["sub"] or "")]
+    # Another contractor sees nothing of it; the PM's feed has no case comments.
+    assert not [i for i in _feed(client, who["co_b"]) if i["target"].get("village_id") == V["rej"]]
+    assert not [i for i in _feed(client, who["pm"]) if i["kind"] == "comment"]
 
 
 def test_uep32_one_rejected_tech_rejects_the_village_with_per_tech_claims(client, who):
@@ -953,3 +960,225 @@ def test_uep40_g_a_new_owner_moves_open_villages_only_once_confirmed(client, who
     assert r.status_code == 200 and r.json()["moved"] == 1
     assert vid in _rows(_inbox(client, who["pso"]))
     assert vid not in _rows(_inbox(client, who["power"]))
+
+
+# --------------------------------------------------------------------------
+# UEP-41 A: Filing's History tab (GET /acceptance/filings)
+# --------------------------------------------------------------------------
+def _filings(client, h, authority="ICT", **params):
+    return client.get(f"{API}/filings", headers=h, params={"authority": authority, **params})
+
+
+def _filing_rows(client, h, **params) -> dict[int, dict]:
+    r = _filings(client, h, **params)
+    assert r.status_code == 200, r.text
+    return {x["submission_id"]: x for x in r.json()["rows"]}
+
+
+def test_uep41_history_lists_rounds_in_scope_with_status_and_chain(client, who):
+    vid = _add_village("h41", "2G3G")
+    other = _add_village("h41b", "2G", province="p2", contractor="cb")
+    _villages(client, who["co_a"])
+    _villages(client, who["co_b"])
+    assert _items(client, who["co_a"], [{"village_id": vid, "techs": {"2G": "approved", "3G": "approved"}}],
+                  comment="Both techs signed").status_code == 200
+    assert _items(client, who["co_b"], [{"village_id": other, "techs": {"2G": "approved"}}]).status_code == 200
+    first = _pending_submission(vid)["submission_id"]
+    theirs = _pending_submission(other)["submission_id"]
+
+    # Waiting for check, seen by the PM, the filer's company and the region's coordinator.
+    for name in ("pm", "co_a", "coord"):
+        row = _filing_rows(client, who[name])[first]
+        assert row["status"] == "waiting" and row["village_id"] == vid and row["round"] == 1
+        assert row["techs"] == [{"tech": "2G", "result": "approved"}, {"tech": "3G", "result": "approved"}]
+        assert row["letter_no"] == "9941" and row["by_staff"] is False and row["province"] == "CaseProv1"
+    # Another company's round and another region's are not theirs.
+    assert theirs not in _filing_rows(client, who["co_a"])
+    assert theirs not in _filing_rows(client, who["coord"])
+    assert first not in _filing_rows(client, who["co_b"]) and theirs in _filing_rows(client, who["co_b"])
+    # A basket team does not use Filing.
+    assert _filings(client, who["power"]).status_code == 403
+
+    # Returned, then filed again and confirmed: each round keeps its own status.
+    _decide(client, who["pm"], vid, "return", shared_reason="Wrong attachment")
+    assert _filing_rows(client, who["co_a"], status="returned")[first]["review_comment"] == "Wrong attachment"
+    assert _items(client, who["co_a"], [{"village_id": vid, "techs": {"2G": "approved", "3G": "approved"}}]).status_code == 200
+    second = _pending_submission(vid)["submission_id"]
+    _decide(client, who["pm"], vid, "confirm")
+    confirmed = _filing_rows(client, who["co_a"], status="confirmed")
+    assert second in confirmed and first not in confirmed
+    assert set(_filing_rows(client, who["co_a"], status="waiting")).isdisjoint({first, second})
+
+    detail = client.get(f"{API}/filings/{second}", headers=who["co_a"]).json()
+    assert [s["title"].split(" by ")[0] for s in detail["chain"]] == ["Filed", "Returned", "Filed again", "Confirmed"]
+    assert detail["chain"][1]["sub"] == "Wrong attachment" and detail["chain"][1]["dot"] == "returned"
+    assert detail["chain"][3]["sub"] == "counted as ICT approved"
+    assert client.get(f"{API}/filings/{second}", headers=who["co_b"]).status_code == 404
+    first_detail = client.get(f"{API}/filings/{first}", headers=who["pm"]).json()
+    assert first_detail["comment"] == "Both techs signed"
+
+
+def test_uep41_history_search_month_and_cursor(client, who, monkeypatch):
+    from app.services.acceptance_cases import filings
+
+    rows = _filing_rows(client, who["pm"], q="h41b")
+    assert rows and all(r["village_code"] == "C-h41b" for r in rows.values())
+    assert _filings(client, who["pm"], month="2001-01").json() == {"rows": [], "total": 0, "next_cursor": None}
+    assert _filings(client, who["pm"], month="2026-13").status_code == 400
+
+    everything = _filings(client, who["pm"]).json()
+    monkeypatch.setattr(filings, "PAGE", 2)
+    seen, cursor = [], None
+    while True:
+        page = _filings(client, who["pm"], **({"cursor": cursor} if cursor else {})).json()
+        assert page["total"] == everything["total"] and len(page["rows"]) <= 2
+        seen += [r["submission_id"] for r in page["rows"]]
+        cursor = page["next_cursor"]
+        if not cursor:
+            break
+    assert seen == [r["submission_id"] for r in everything["rows"]]
+    filed = [r["filed_at"] for r in everything["rows"]]
+    assert filed == sorted(filed, reverse=True)
+
+
+def test_uep41_a_staff_entry_is_a_confirmed_round(client, who):
+    # VERIFY A4: a PM or coordinator letter makes an AcceptanceSubmission too.
+    vid = _add_village("h41s", "2G")
+    _villages(client, who["pm"])
+    r = _items(client, who["pm"], [{"village_id": vid, "techs": {"2G": "approved"}}])
+    assert r.status_code == 200 and r.json()["applied"] == [vid]
+    row = next(x for x in _filings(client, who["coord"]).json()["rows"] if x["village_id"] == vid)
+    assert row["status"] == "confirmed" and row["by_staff"] is True
+    chain = client.get(f"{API}/filings/{row['submission_id']}", headers=who["pm"]).json()["chain"]
+    assert [s["title"].split(" by ")[0] for s in chain] == ["Recorded"]
+
+
+# --------------------------------------------------------------------------
+# UEP-41 B: a village's history carries its filings and returns (VERIFY B5)
+# --------------------------------------------------------------------------
+def test_uep41_village_history_has_filed_and_returned_steps(client, who):
+    vid = V["h41"]
+    steps = client.get(f"{API}/cases/{vid}/history", headers=who["co_a"], params={"authority": "ICT"}).json()["steps"]
+    kinds = [s["kind"] for s in steps]
+    assert kinds.count("filed") == 2 and kinds.count("returned") == 1
+    filed = [s for s in steps if s["kind"] == "filed"]
+    assert filed[0]["title"] == "Filed · 2G approved, 3G approved"
+    assert filed[1]["title"].startswith("Re-filed")
+    returned = next(s for s in steps if s["kind"] == "returned")
+    assert returned["title"].startswith("Returned by") and "(PM)" in returned["title"]
+    assert returned["sub"] == "Wrong attachment"
+
+
+# --------------------------------------------------------------------------
+# UEP-41 C: the notification center
+# --------------------------------------------------------------------------
+def _feed_body(client, h, **params) -> dict:
+    r = client.get(FEED, headers=h, params=params)
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def test_uep41_viewer_and_regional_manager_have_no_bell(client, who):
+    for name in ("viewer", "rm", "admin"):
+        body = _feed_body(client, who[name])
+        assert body["enabled"] is False and body["items"] == [] and body["unread_count"] == 0
+
+
+def test_uep41_a_filing_reaches_the_checkers_and_a_return_reaches_the_filer(client, who):
+    vid = _add_village("n41", "2G")
+    _villages(client, who["co_a"])
+    assert _items(client, who["co_a"], [{"village_id": vid, "techs": {"2G": "approved"}}]).status_code == 200
+    sid = _pending_submission(vid)["submission_id"]
+    key = f"sub:{sid}:filed"
+    # The PM and the region's coordinator have it to check; the filer does not.
+    for name in ("pm", "coord"):
+        item = next(i for i in _feed_body(client, who[name])["items"] if i["key"] == key)
+        assert item["kind"] == "filing_to_check" and item["unread"]
+        assert item["target"] == {"page": "filing", "authority": "ICT", "village_id": vid}
+    assert key not in {i["key"] for i in _feed_body(client, who["co_a"])["items"]}
+
+    _decide(client, who["coord"], vid, "return", shared_reason="Letter missing")
+    mine = {i["key"]: i for i in _feed_body(client, who["co_a"])["items"]}
+    returned = mine[f"sub:{sid}:returned"]
+    assert returned["kind"] == "returned" and "Letter missing" in returned["sub"]
+    # No longer to check; the coordinator who returned it is not told of it.
+    assert key not in {i["key"] for i in _feed_body(client, who["pm"])["items"]}
+    assert f"sub:{sid}:returned" not in {i["key"] for i in _feed_body(client, who["coord"])["items"]}
+    # Two contractors in the same programme: B never hears of A's village.
+    assert not [i for i in _feed_body(client, who["co_b"])["items"] if i["target"].get("village_id") == vid]
+
+
+def test_uep41_read_state_is_kept_on_the_server(client, who):
+    body = _feed_body(client, who["co_a"])
+    unread = [i for i in body["items"] if i["unread"]]
+    assert unread and body["unread_count"] == len(unread)
+    one = unread[0]["key"]
+    assert client.post(f"{FEED.rsplit('/', 1)[0]}/read", headers=who["co_a"], json={"keys": [one]}).status_code == 204
+    # Twice is the same as once.
+    assert client.post(f"{FEED.rsplit('/', 1)[0]}/read", headers=who["co_a"], json={"keys": [one]}).status_code == 204
+    after = _feed_body(client, who["co_a"])
+    assert after["unread_count"] == body["unread_count"] - 1
+    assert not next(i for i in after["items"] if i["key"] == one)["unread"]
+    assert one not in {i["key"] for i in _feed_body(client, who["co_a"], unread=1)["items"]}
+    # Another person's read state is their own.
+    pm = _feed_body(client, who["pm"])
+    assert client.post(f"{FEED.rsplit('/', 1)[0]}/read-all", headers=who["co_a"]).status_code == 204
+    assert _feed_body(client, who["co_a"])["unread_count"] == 0
+    assert _feed_body(client, who["pm"])["unread_count"] == pm["unread_count"]
+    # Something new after "read all" is unread again. (SQLite stamps events to
+    # the second, so "read all" is moved a moment back first.)
+    from app.models.reference import User
+
+    db = SessionLocal()
+    try:
+        u = db.query(User).filter_by(username="caseco_a").one()
+        u.notifications_read_all_at = datetime.now(timezone.utc) - timedelta(seconds=2)
+        db.commit()
+    finally:
+        db.close()
+    vid = V["n41"]
+    assert _save(client, who["pm"], [vid], "comment", comment="Chasing ICT HQ").status_code == 200
+    fresh = _feed_body(client, who["co_a"])
+    assert fresh["unread_count"] >= 1
+    assert any(i["unread"] and "Chasing ICT HQ" in (i["sub"] or "") for i in fresh["items"])
+
+
+def test_uep41_drive_test_results_reach_the_contractor_and_submissions_the_checkers(client, who):
+    from app.models.reference import User
+    from app.models.workitem import Assignment, DriveTest
+
+    db = SessionLocal()
+    try:
+        now = datetime.now(timezone.utc)
+        pm_id = db.query(User).filter_by(username="casepm").one().id
+        wi_ok, wi_back, wi_new = IDS["wi_a1"], IDS["wi_a2"], IDS["wi_b1"]
+        db.add_all([
+            Assignment(work_item_id=wi_ok, assignment_type="official", contractor_id=IDS["ca"], assigned_at=now - timedelta(days=5)),
+            Assignment(work_item_id=wi_back, assignment_type="official", contractor_id=IDS["ca"], assigned_at=now - timedelta(days=5)),
+            Assignment(work_item_id=wi_new, assignment_type="official", contractor_id=IDS["cb"], assigned_at=now - timedelta(days=5)),
+        ])
+        ok = DriveTest(work_item_id=wi_ok, status="Approved", source="app", submitted_at=now - timedelta(days=2),
+                       coordinator_reviewed_by=pm_id, coordinator_reviewed_at=now - timedelta(days=1))
+        back = DriveTest(work_item_id=wi_back, status="Returned", source="app", submitted_at=now - timedelta(days=2),
+                         coordinator_reviewed_by=pm_id, coordinator_reviewed_at=now - timedelta(hours=3),
+                         coordinator_comment="Route incomplete")
+        new = DriveTest(work_item_id=wi_new, status="Submitted", source="app", submitted_at=now - timedelta(hours=1))
+        db.add_all([ok, back, new])
+        db.commit()
+        ok_id, back_id, new_id = ok.id, back.id, new.id
+    finally:
+        db.close()
+
+    mine = {i["key"]: i for i in _feed_body(client, who["co_a"])["items"]}
+    assert mine[f"dt:{ok_id}:confirmed"]["kind"] == "dt_confirmed"
+    assert mine[f"dt:{ok_id}:confirmed"]["target"] == {"page": "drive_test", "site_code": "CS-a1", "work_item_id": wi_ok}
+    assert mine[f"dt:{back_id}:sent_back"]["sub"] == "Route incomplete · round 1"
+    assert f"dt:{new_id}:submitted" not in mine
+    theirs = {i["key"] for i in _feed_body(client, who["co_b"])["items"]}
+    assert f"dt:{ok_id}:confirmed" not in theirs and f"dt:{back_id}:sent_back" not in theirs
+    # Checkers hear of the submission, in scope: the PM yes, the P1 coordinator not (CS-b1 is P2).
+    assert _feed_body(client, who["pm"])["items"] and f"dt:{new_id}:submitted" in {
+        i["key"] for i in _feed_body(client, who["pm"])["items"]}
+    assert f"dt:{new_id}:submitted" not in {i["key"] for i in _feed_body(client, who["coord"])["items"]}
+    # The PM confirmed the first: it is not news to them.
+    assert f"dt:{ok_id}:confirmed" not in {i["key"] for i in _feed_body(client, who["pm"])["items"]}

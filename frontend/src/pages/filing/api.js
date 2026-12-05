@@ -24,3 +24,7 @@ export const fetchBasketCell = (params) => get('/insights/acceptance-baskets/cel
 
 /** UEP-32: one authority's villages with their status bucket, techs and last comment. */
 export const fetchVillages = (params) => get('/acceptance/inbox', { ...params, view: 'villages' })
+
+/** UEP-41: the History tab -- one month of filing rounds, and one round's detail. */
+export const fetchFilings = (params) => get('/acceptance/filings', params)
+export const fetchFiling = (submissionId) => get(`/acceptance/filings/${submissionId}`)
