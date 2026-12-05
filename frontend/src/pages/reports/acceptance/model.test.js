@@ -121,67 +121,87 @@ describe('which month opens', () => {
 
 // ------------------------------------------------------------- PIP card
 describe('monthView (the PIP card)', () => {
-  it('says how far behind pace the running month is, and what is left per day', () => {
-    const p = progress({ rows: { 7: stream({ approved: 50, approved_cumulative: 2880, ...plans(300, 3130, 200, 3100) }) } })
+  it('gives each plan Plan, Actual and Gap, and the pace of the running month', () => {
+    const p = progress({ rows: { 7: stream({
+      approved: 50, approved_cumulative: 2880, ...plans(300, 3130, 200, 3100),
+      internal_actual: 50, contractor_actual: 60, internal_expected_today: 70, contractor_expected_today: 46,
+      contractors_with_plan: 3, contractors_total: 5,
+    }) } })
     const view = monthView(p, 'village', '1405-07')
     expect(view.status).toBe('Day 7 of 30')
     expect(view.isCurrent).toBe(true)
     const [internal, contractor] = view.plans
-    expect(internal).toMatchObject({ label: 'Internal PIP', act: 50, plan: 300, pct: 17 })
+    expect(internal).toMatchObject({ label: 'Internal PIP', note: 'set by PM', plan: 300, act: 50, gap: -250, behind: true })
     expect(internal.today).toBeCloseTo((100 * 7) / 30)
-    // due today 70, approved 50: 20 behind; 250 to go over 23 days.
-    expect(internal.line).toEqual([
-      { text: '20 behind pace', tone: 'danger', strong: true },
-      { text: '250 to go, about 11 a day' },
-    ])
-    // due today 47, approved 50: ahead, so no "behind" clause.
-    expect(contractor.line).toEqual([{ text: '150 to go, about 7 a day' }])
+    // expected today 70, actual 50: 20 behind; 250 left over 23 days.
+    expect(internal.line).toBe('Behind today’s pace (70) by 20 · 10.9 a day needed for 23 days')
+    // Contractor PIP: its own actual (like with like), ahead of 46.
+    expect(contractor).toMatchObject({ note: '3 of 5 contractors have an approved plan', act: 60, gap: -140, behind: false })
+    expect(contractor.line).toBe('On today’s pace (46) · 6.1 a day needed for 23 days')
   })
 
-  it('says a met plan is met', () => {
+  it('says a met plan is met, and the gap is not red', () => {
     const p = progress({ rows: { 7: stream({ approved: 320, ...plans(300, null, null, null) }) } })
-    expect(monthView(p, 'village', '1405-07').plans[0].line).toEqual([{ text: 'Plan met' }])
+    const row = monthView(p, 'village', '1405-07').plans[0]
+    expect(row).toMatchObject({ line: 'Plan already met', gap: 20, behind: false })
   })
 
-  it('gives a closed month its result: short of, above, or exactly on plan', () => {
+  it('counts the pace on the first and the last day of the month', () => {
+    const at = (day) => ({ ...progress({ rows: { 7: stream({ approved: 0, ...plans(30, null, null, null) }) } }), today: { shamsi_year: 1405, shamsi_month: 7, day, days_in_month: 30 } })
+    expect(monthView(at(1), 'village', '1405-07').plans[0]).toMatchObject({ behind: true, line: 'Behind today’s pace (1) by 1 · 1.0 a day needed for 29 days' })
+    expect(monthView(at(30), 'village', '1405-07').plans[0]).toMatchObject({ behind: true, line: 'Behind today’s pace (30) by 30 · 30 needed today' })
+  })
+
+  it('gives a closed month its result, red only when it fell short', () => {
     const p = progress({
       rows: {
         4: stream({ approved: 280, ...plans(300, null, 260, null) }),
-        5: stream({ approved: 300, ...plans(300, null, null, null) }),
       },
     })
     const july = monthView(p, 'village', '1405-04')
     expect(july.status).toBe('Closed')
-    expect(july.plans[0].line).toEqual([{ text: '−20 short of plan', tone: 'danger' }])
-    expect(july.plans[1].line).toEqual([{ text: '+20 above plan' }])
-    expect(july.plans[0].today).toBeNull()
-    expect(monthView(p, 'village', '1405-05').plans[0].line).toEqual([{ text: 'Exactly on plan' }])
+    expect(july.plans[0]).toMatchObject({ line: 'Closed 20 short of plan', behind: true, today: null })
+    expect(july.plans[1]).toMatchObject({ line: 'Plan already met', behind: false, gap: 20 })
   })
 
-  it('draws a plan that does not exist as "No plan set", with no bar', () => {
+  it('shows a plan that does not exist as a dash, with no bar and no line', () => {
     const row = monthView(progress(), 'village', '1405-05').plans[0]
-    expect(row).toMatchObject({ noPlan: true, plan: null, line: [{ text: 'No plan set' }] })
+    expect(row).toMatchObject({ noPlan: true, plan: null, gap: null, line: null })
     expect(row.bar).toBeUndefined()
   })
 
-  it('reads the total to date against the Internal PIP to date', () => {
+  it('lists the totals to date: approved, then each plan shown', () => {
     const p = progress({ rows: { 6: stream({ approved: 10, approved_cumulative: 2788, ...plans(320, 2810, 280, 2800) }) } })
-    expect(monthView(p, 'village', '1405-06').toDate).toEqual({
-      approved: 2788,
-      plan: 2810,
-      planLabel: 'Internal PIP to date',
-      gap: { text: '22 behind', tone: 'danger' },
-    })
+    expect(monthView(p, 'village', '1405-06').toDate.map((t) => [t.label, t.value])).toEqual([
+      ['Approved to date', 2788], ['Internal PIP to date', 2810], ['Contractor PIP to date', 2800],
+    ])
   })
 
-  it('shows a contractor only "Your PIP", and measures to date against it', () => {
+  it('shows a contractor only "Your PIP", never the Internal PIP', () => {
     const p = progress({
       internalVisible: false,
-      rows: { 6: stream({ approved: 10, approved_cumulative: 2830, ...plans(null, null, 280, 2800) }) },
+      rows: { 6: stream({ approved: 10, approved_cumulative: 2830, ...plans(999, 9999, 280, 2800), contractor_plan_approved_on: '2026-11-28' }) },
     })
     const view = monthView(p, 'village', '1405-06', { isContractor: true })
-    expect(view.plans.map((r) => r.label)).toEqual(['Your PIP'])
-    expect(view.toDate).toMatchObject({ planLabel: 'Your PIP to date', gap: { text: '30 ahead' } })
+    expect(view.plans.map((r) => [r.label, r.note])).toEqual([['Your PIP', 'approved 28 Nov']])
+    expect(view.toDate.map((t) => t.label)).toEqual(['Approved to date', 'Your PIP to date'])
+    expect(JSON.stringify(view)).not.toMatch(/Internal|999/)
+    expect(view.missing).toBeNull()
+  })
+
+  it('tells a contractor with no approved plan why, and where to fix it', () => {
+    const view = (over) => monthView(progress({ internalVisible: false, rows: { 7: stream({ approved: 1, ...over }) } }), 'village', '1405-07', { isContractor: true })
+    expect(view({ plans_waiting: 4 }).missing).toEqual({ title: 'No approved PIP for مهر', line: '4 monthly plans are waiting for you', to: '/monthly-plan' })
+    expect(view({ plans_waiting: 0, plan_submitted: true }).missing.line).toBe('Your plan is waiting for the PM’s approval')
+    expect(view({ plans_waiting: 0 }).plans[0]).toMatchObject({ noPlan: true, act: 1 })
+  })
+
+  it('shows Actual alone with the page narrowed to a province', () => {
+    const p = progress({ plansAvailable: false, rows: { 6: stream({ approved: 10, approved_cumulative: 99, ...plans(320, 2810, 280, 2800) }) } })
+    const view = monthView(p, 'village', '1405-06')
+    expect(view.plans).toEqual([])
+    expect(view.approved).toBe(10)
+    expect(view.toDate.map((t) => t.label)).toEqual(['Approved to date'])
   })
 
   it('is null for a month to come or one not in the year', () => {

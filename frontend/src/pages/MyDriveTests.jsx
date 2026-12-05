@@ -45,8 +45,11 @@ export default function MyDriveTests() {
   // { tab, rows } | { tab, failed } | null while loading.
   const [list, setList] = useState(null)
   const [counts, setCounts] = useState({})
-  // undefined: the first row; null: the panel was closed.
-  const [chosenId, setChosenId] = useState(() => (panelCoversList() ? null : undefined))
+  // undefined: the first row; null: the panel was closed. `?item=` (a
+  // notification, UEP-41) opens on that site.
+  const [chosenId, setChosenId] = useState(
+    () => Number(searchParams.get('item')) || (panelCoversList() ? null : undefined),
+  )
   // The drive test just sent: its row has left To do, its panel stays.
   const [justSent, setJustSent] = useState(null)
   const [history, setHistory] = useState({ id: null, code: null })

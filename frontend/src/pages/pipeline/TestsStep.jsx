@@ -74,7 +74,8 @@ export default function TestsStep({ step, panelProps, onExport, mode, lead }) {
   const { user } = useAuth()
   const { confirmAction, version } = useWork()
   const [contractor, setContractor] = useState('')
-  const [query, setQuery] = useState('')
+  // `?q=` (a notification, UEP-41) opens the list narrowed to that site.
+  const [query, setQuery] = useState(() => params.get('q') || '')
   const [sort, setSort] = useState({ key: 'aging', dir: 'desc' })
   const [selected, setSelected] = useState(() => new Set())
   const [decision, setDecision] = useState('accept')

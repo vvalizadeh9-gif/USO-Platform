@@ -528,3 +528,103 @@ def test_a_year_keeps_the_plan_rules(client, world):
 def test_an_out_of_range_year_is_refused(client, world):
     r = client.get(f"{ACC}/progress", headers=world["pm"], params={"year": 99})
     assert r.status_code == 422
+
+
+# ---------------------------------------------------------------------------
+# 9. UEP-41: the PIP card's Plan / Actual / Gap, pace and like-with-like
+# ---------------------------------------------------------------------------
+@pytest.mark.parametrize(
+    "plan, current, future, day, days, expected",
+    [
+        (30, True, False, 1, 30, 1),      # day 1: one day's share
+        (30, True, False, 30, 30, 30),    # last day: the whole plan
+        (4, True, False, 7, 30, 0),       # rounded down
+        (45, True, False, 13, 30, 19),    # the board's 19.5 -> 19
+        (12, False, False, 7, 30, 12),    # a closed month: the whole plan
+        (12, False, True, 7, 30, None),   # a month to come
+        (None, True, False, 7, 30, None),  # no plan
+    ],
+)
+def test_expected_today(plan, current, future, day, days, expected):
+    from app.services.acceptance_progress import expected_today
+
+    assert expected_today(plan, current=current, future=future, day=day, days=days) == expected
+
+
+def test_each_plan_has_its_actual_gap_and_expected_figure(world):
+    mehr = _progress("test_pm")["by"][(1405, 7)]["village"]
+    # Programme-wide, both plans: no village fully accepted in مهر yet.
+    assert mehr["internal_actual"] == mehr["contractor_actual"] == mehr["approved"] == 0
+    assert mehr["internal_gap"] == 0 - 4
+    assert mehr["contractor_gap"] == 0 - 4
+    assert mehr["internal_expected_today"] == 0      # floor(4 * 7 / 30)
+    assert mehr["contractor_expected_today"] == 0
+    assert mehr["contractors_with_plan"] == 2       # C1 and C2 approved; a submitted plan is not
+    assert mehr["contractors_total"] >= 2
+    # A closed month expects its whole plan; no plan, no gap.
+    shahrivar = _progress("test_pm")["by"][(1405, 6)]["village"]
+    assert shahrivar["internal_expected_today"] == 5 and shahrivar["internal_gap"] == 1 - 5
+    assert shahrivar["contractor_gap"] is None and shahrivar["contractor_expected_today"] is None
+
+
+def test_a_contractor_never_sees_the_internal_plan_or_staff_coverage(client, world):
+    r = client.get(f"{ACC}/progress", headers=world["contractor"])
+    assert r.status_code == 200, r.text
+    for month in r.json()["months"]:
+        for key in STREAMS:
+            row = month[key]
+            for field in ("internal_plan", "internal_plan_cumulative", "internal_actual",
+                          "internal_gap", "internal_expected_today", "contractors_with_plan",
+                          "contractors_total"):
+                assert row[field] is None, (month["label"], key, field)
+            assert isinstance(row["plans_waiting"], int)
+            assert isinstance(row["plan_submitted"], bool)
+    mine = _progress("progress_contractor")["by"][(1405, 7)]["village"]
+    assert mine["contractor_plan"] == 3 and mine["contractor_gap"] == 0 - 3
+
+
+def test_a_coordinator_compares_like_with_like(client, world):
+    """VERIFY D4. A coordinator's Approved is their regions'. The Internal PIP
+    is programme-wide, so its Actual is too; contractor plans have no region,
+    so the Contractor PIP row is the plans of the contractors working in the
+    coordinator's regions, against those contractors' approvals everywhere."""
+    from app.models.reference import Contractor
+    from app.models.workitem import Site
+
+    db = SessionLocal()
+    try:
+        c3 = Contractor(name="Prog C3", type="drive_test", active=True)
+        db.add(c3)
+        db.flush()
+        s3 = Site(site_code="PG-3", province_id=world["p2"])
+        db.add(s3)
+        db.flush()
+        _village(db, s3, c3.id, "V7", ict=("Approved", _d(1405, 7, 3)))
+        _pip(db, c3.id, "ICT", (1405, 7), 5)
+        db.commit()
+    finally:
+        db.close()
+    roles = client.get("/api/v1/reference/roles", headers=world["admin"]).json()
+    r = client.post("/api/v1/admin/users", headers=world["admin"], json={
+        "username": "prog_coord_p1", "password": "Test-Fixture-Passphrase", "first_name": "Coord",
+        "family_name": "P1", "role_id": next(x["id"] for x in roles if x["name"] == "Coordinator"),
+        "sees_all_provinces": False, "province_ids": [world["p1"]],
+    })
+    assert r.status_code == 201, r.text
+
+    pm = _progress("test_pm")["by"][(1405, 7)]["ict"]
+    coord = _progress("prog_coord_p1")["by"][(1405, 7)]["ict"]
+    # Programme: V2 (C1, P1) and V7 (C3, P2) were ICT-approved in مهر.
+    assert pm["approved"] == pm["internal_actual"] == pm["contractor_actual"] == 2
+    # C1's ICT plan for مهر is 6 (set by the round-trip test above), C3's 5.
+    assert pm["contractor_plan"] == 6 + 5 and pm["contractors_with_plan"] == 2
+    # The coordinator's own figure is P1's: V2 only.
+    assert coord["approved"] == 1
+    # Internal PIP: the programme's plan against the programme's approvals.
+    assert coord["internal_plan"] == pm["internal_plan"]
+    assert coord["internal_actual"] == 2
+    # Contractor PIP: C1 and C2 work in P1, C3 does not. Their plans (C1's 6),
+    # against their approvals everywhere (V2).
+    assert coord["contractors_total"] == 2 and coord["contractors_with_plan"] == 1
+    assert coord["contractor_plan"] == 6
+    assert coord["contractor_actual"] == 1 and coord["contractor_gap"] == 1 - 6

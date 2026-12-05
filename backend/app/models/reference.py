@@ -191,6 +191,12 @@ class User(Base):
         String(20), default=user_status.ACTIVE, nullable=False, index=True
     )
 
+    # UEP-41: "Mark all as read" in the notification center -- every feed item
+    # at or before this moment is read (models/notification_read.py).
+    notifications_read_all_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True)
+    )
+
     # Who last moved this account between statuses, and when. Cleared on the
     # way back to Active, so a live account never carries a stale "suspended by
     # X on Y" -- the audit log is where the history of those moves lives.

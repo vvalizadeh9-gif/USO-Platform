@@ -1,0 +1,335 @@
+"""The notification feed (UEP-41), derived: nothing is written twice.
+
+Grown out of UEP-37's ``acceptance_cases.updates``. Each source is one query,
+bounded to the last 30 days and to the caller's scope -- the same scope as
+their pages -- and gives items of one shape:
+
+    key     stable, e.g. ``sub:123:returned`` (the read state is keyed on it)
+    kind    returned | rejected | approved | comment | fixed | basket_changed |
+            dt_sent_back | dt_confirmed | filing_to_check | dt_submitted
+    title, place (a village name, shown in Vazirmatn), sub, at
+    target  where the row opens: ``{"page": "filing", "authority", "village_id"}``
+            or ``{"page": "drive_test", "site_code", "work_item_id"}``
+
+Who hears what (the PM-approved list):
+
+* contractor -- case events on their villages (approved, rejected, comments,
+  fixed, basket moves), their filings returned in validation, and their drive
+  tests sent back or confirmed;
+* basket team -- case events on the rejections in their basket (as UEP-37);
+* PM, coordinator -- contractor filings waiting to be checked, and drive tests
+  submitted or sent again.
+
+Never someone's own actions. Viewer and regional manager get nothing.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
+
+from sqlalchemy import func, or_, select
+from sqlalchemy.orm import Session
+
+from app.core.deps import COORDINATOR, PM
+from app.models.acceptance_case import (
+    BASKET_CONTRACTOR,
+    EVENT_APPROVED,
+    EVENT_BASKET_CHANGED,
+    EVENT_COMMENT,
+    EVENT_FIXED,
+    EVENT_REJECTED,
+    STATE_REJECTED,
+    AcceptanceCase,
+    AcceptanceCaseEvent,
+)
+from app.models.acceptance_workflow import (
+    REVIEW_PENDING,
+    REVIEW_RETURNED,
+    SOURCE_CONTRACTOR,
+    AcceptanceSubmission,
+)
+from app.models.reference import Contractor, User
+from app.models.workitem import Assignment, DriveTest, Site, Village, WorkItem
+from app.services.acceptance_cases import counts, history, scope
+from app.services.visibility import visible_work_item_ids
+
+DAYS = 30
+LIMIT = 60
+CASE_EVENTS = (EVENT_COMMENT, EVENT_APPROVED, EVENT_REJECTED, EVENT_FIXED, EVENT_BASKET_CHANGED)
+SENT_BACK = ("Returned", "Rejected")
+
+#: Roles that check filings and drive tests.
+CHECKERS = (PM, COORDINATOR)
+
+
+@dataclass
+class Item:
+    key: str
+    kind: str
+    title: str
+    at: datetime
+    place: str | None = None
+    sub: str | None = None
+    target: dict = field(default_factory=dict)
+
+    @property
+    def moment(self) -> datetime:
+        """Aware, so items from different sources sort together."""
+        return self.at if self.at.tzinfo else self.at.replace(tzinfo=timezone.utc)
+
+    def out(self) -> dict:
+        return {"key": self.key, "kind": self.kind, "title": self.title, "place": self.place,
+                "sub": self.sub, "at": self.moment.isoformat(), "target": self.target}
+
+
+def audience(user: User) -> str | None:
+    """contractor | team | checker, or None for a role with no bell."""
+    if user.role.name in CHECKERS:
+        return "checker"
+    kind = scope.viewer_kind(user)
+    if kind in (scope.KIND_CONTRACTOR, scope.KIND_TEAM):
+        return kind
+    return None
+
+
+def _join(*parts: str | None) -> str | None:
+    return " · ".join(p for p in parts if p) or None
+
+
+def _filing_target(authority: str, village_id: int) -> dict:
+    return {"page": "filing", "authority": authority, "village_id": village_id}
+
+
+def _site_target(site_code: str | None, work_item_id: int) -> dict:
+    return {"page": "drive_test", "site_code": site_code, "work_item_id": work_item_id}
+
+
+def _techs(sub: AcceptanceSubmission) -> str:
+    approved = [t.technology for t in sub.technologies if t.claimed_status == "Approved"]
+    rejected = [t.technology for t in sub.technologies if t.claimed_status != "Approved"]
+    return _join(f"{', '.join(sorted(approved))} approved" if approved else None,
+                 f"{', '.join(sorted(rejected))} rejected" if rejected else None) or ""
+
+
+# --------------------------------------------------------------------------
+# Source 1: case events (contractor, basket team)
+# --------------------------------------------------------------------------
+def _is_filing_note(e: AcceptanceCaseEvent) -> bool:
+    """A filing or a return rides on a comment; those have sources of their own."""
+    meta = e.meta or {}
+    return bool(meta.get("filing") or meta.get("returned_submission"))
+
+
+def _case_title(e: AcceptanceCaseEvent, authority: str, label: str | None) -> tuple[str, str]:
+    if e.kind == EVENT_APPROVED:
+        return "approved", f"{authority} approved ·"
+    if e.kind == EVENT_REJECTED:
+        return "rejected", _join(f"{authority} rejected", label) + " ·"
+    if e.kind == EVENT_FIXED:
+        return "fixed", f"{authority} marked fixed ·"
+    if e.kind == EVENT_BASKET_CHANGED:
+        return "basket_changed", f"{authority} moved{f' to {label}' if label else ''} ·"
+    return "comment", f"{authority} comment ·"
+
+
+def _own_basket(user: User, row) -> bool:
+    own = BASKET_CONTRACTOR if user.role.name not in scope.TEAM_BASKET_ROLES else user.role.name
+    return row.state == STATE_REJECTED and row.basket_role == own
+
+
+def case_items(db: Session, user: User, kind: str, since: datetime) -> list[Item]:
+    clock = counts.clock(db)
+    load_kind = scope.KIND_CONTRACTOR_READ if kind == scope.KIND_CONTRACTOR else scope.KIND_TEAM
+    rows = {r.case_id: r for r in scope.load_cases(db, user, clock, open_only=False, kind=load_kind)}
+    if not rows:
+        return []
+    events = [e for e in db.execute(
+        select(AcceptanceCaseEvent).where(
+            AcceptanceCaseEvent.case_id.in_(list(rows)),
+            AcceptanceCaseEvent.kind.in_(CASE_EVENTS),
+            AcceptanceCaseEvent.created_at >= since,
+            or_(AcceptanceCaseEvent.actor_user_id.is_(None), AcceptanceCaseEvent.actor_user_id != user.id),
+        ).order_by(AcceptanceCaseEvent.created_at.desc()).limit(LIMIT * 2)
+    ).scalars() if not _is_filing_note(e)]
+    names = history._names(db, [e.actor_user_id for e in events])
+    labels = history._labels(db)
+    out = []
+    for e in events:
+        r = rows[e.case_id]
+        by = names.get(e.actor_user_id)
+        item_kind, title = _case_title(e, r.authority, labels.get(e.category_id))
+        if item_kind == "rejected":
+            sub = "Now in your basket" if _own_basket(user, r) else _join(f"by {by}" if by else None)
+        elif item_kind == "approved":
+            sub = f"Confirmed by {by}" if by else None
+        elif item_kind == "comment":
+            sub = _join(e.comment, f"by {by}" if by else None)
+        else:
+            sub = f"by {by}" if by else None
+        out.append(Item(f"evt:{e.id}", item_kind, title, e.created_at, r.village_name or r.village_code,
+                        sub, _filing_target(r.authority, r.village_id)))
+    return out
+
+
+# --------------------------------------------------------------------------
+# Source 2: filing rounds (returned to a contractor; to check for staff)
+# --------------------------------------------------------------------------
+def _rounds(db: Session, villages, *where) -> list[tuple[AcceptanceSubmission, Village]]:
+    return list(db.execute(
+        select(AcceptanceSubmission, Village)
+        .join(Village, AcceptanceSubmission.village_id == Village.id)
+        .where(AcceptanceSubmission.village_id.in_(villages), *where)
+        .order_by(AcceptanceSubmission.id.desc()).limit(LIMIT)
+    ).all())
+
+
+def returned_items(db: Session, user: User, since: datetime) -> list[Item]:
+    villages = scope.case_select(db, user, AcceptanceCase.village_id, kind=scope.KIND_CONTRACTOR_READ)
+    found = _rounds(db, villages, AcceptanceSubmission.review_status == REVIEW_RETURNED,
+                    AcceptanceSubmission.reviewed_at >= since,
+                    or_(AcceptanceSubmission.reviewed_by.is_(None), AcceptanceSubmission.reviewed_by != user.id))
+    names = history._names(db, [s.reviewed_by for s, _v in found])
+    return [
+        Item(f"sub:{s.id}:returned", "returned", f"{s.authority} returned ·", s.reviewed_at,
+             v.village_name or v.village_code,
+             _join(s.review_comment, f"by {names[s.reviewed_by]}" if s.reviewed_by in names else None),
+             _filing_target(s.authority, v.id))
+        for s, v in found
+    ]
+
+
+def to_check_items(db: Session, user: User, since: datetime) -> list[Item]:
+    villages = scope.case_select(db, user, AcceptanceCase.village_id, kind=scope.KIND_STAFF)
+    found = _rounds(db, villages, AcceptanceSubmission.review_status == REVIEW_PENDING,
+                    AcceptanceSubmission.source == SOURCE_CONTRACTOR,
+                    AcceptanceSubmission.submitted_at >= since,
+                    or_(AcceptanceSubmission.submitted_by.is_(None), AcceptanceSubmission.submitted_by != user.id))
+    names = history._names(db, [s.submitted_by for s, _v in found])
+    return [
+        Item(f"sub:{s.id}:filed", "filing_to_check", f"{s.authority} filing to check ·", s.submitted_at,
+             v.village_name or v.village_code,
+             _join(_techs(s), f"by {names[s.submitted_by]}" if s.submitted_by in names else None),
+             _filing_target(s.authority, v.id))
+        for s, v in found
+    ]
+
+
+# --------------------------------------------------------------------------
+# Source 3: drive tests
+# --------------------------------------------------------------------------
+def _held_by(contractor_id: int):
+    """The contractor held the site when this drive test was submitted."""
+    submitted = func.coalesce(DriveTest.submitted_at, DriveTest.created_at)
+    return select(Assignment.id).where(
+        Assignment.work_item_id == DriveTest.work_item_id,
+        Assignment.contractor_id == contractor_id,
+        Assignment.assigned_at <= submitted,
+        or_(Assignment.returned_at.is_(None), Assignment.returned_at > submitted),
+    ).exists()
+
+
+def _rounds_of(db: Session, tests: list[DriveTest]) -> dict[int, int]:
+    """Each drive test's round: its place among the site's in-app tests."""
+    ids = {t.work_item_id for t in tests}
+    if not ids:
+        return {}
+    by_site: dict[int, list[int]] = {}
+    for dt_id, wi in db.execute(
+        select(DriveTest.id, DriveTest.work_item_id)
+        .where(DriveTest.work_item_id.in_(ids), DriveTest.source == "app", DriveTest.status != "Superseded")
+        .order_by(DriveTest.id)
+    ).all():
+        by_site.setdefault(wi, []).append(dt_id)
+    return {t.id: (by_site.get(t.work_item_id, []).index(t.id) + 1 if t.id in by_site.get(t.work_item_id, []) else 1)
+            for t in tests}
+
+
+def _tests(db: Session, *where) -> list[tuple[DriveTest, str | None, str | None]]:
+    return list(db.execute(
+        select(DriveTest, Site.site_code, Contractor.name)
+        .join(WorkItem, DriveTest.work_item_id == WorkItem.id)
+        .join(Site, WorkItem.site_id == Site.id)
+        .outerjoin(Contractor, Contractor.id == WorkItem.dt_sc_contractor_id)
+        .where(DriveTest.source == "app", *where)
+        .order_by(DriveTest.id.desc()).limit(LIMIT)
+    ).all())
+
+
+def _started(db: Session, work_item_ids: set[int]) -> dict[int, int]:
+    """Villages with an acceptance case, per site: "acceptance has started"."""
+    if not work_item_ids:
+        return {}
+    return dict(db.execute(
+        select(Village.work_item_id, func.count(func.distinct(AcceptanceCase.village_id)))
+        .join(AcceptanceCase, AcceptanceCase.village_id == Village.id)
+        .where(Village.work_item_id.in_(work_item_ids))
+        .group_by(Village.work_item_id)
+    ).all())
+
+
+def dt_result_items(db: Session, user: User, since: datetime) -> list[Item]:
+    found = _tests(db, DriveTest.status.in_(("Approved", *SENT_BACK)),
+                   DriveTest.coordinator_reviewed_at >= since, _held_by(user.contractor_id),
+                   or_(DriveTest.coordinator_reviewed_by.is_(None), DriveTest.coordinator_reviewed_by != user.id))
+    rounds = _rounds_of(db, [t for t, _s, _c in found])
+    started = _started(db, {t.work_item_id for t, _s, _c in found if t.status == "Approved"})
+    out = []
+    for t, site, _c in found:
+        target = _site_target(site, t.work_item_id)
+        if t.status == "Approved":
+            n = started.get(t.work_item_id, 0)
+            sub = f"Acceptance has started for {n} village{'s' if n != 1 else ''}" if n else None
+            out.append(Item(f"dt:{t.id}:confirmed", "dt_confirmed", f"DT confirmed · {site}",
+                            t.coordinator_reviewed_at, None, sub, target))
+        else:
+            out.append(Item(f"dt:{t.id}:sent_back", "dt_sent_back", f"Drive test sent back · {site}",
+                            t.coordinator_reviewed_at, None,
+                            _join(t.coordinator_comment, f"round {rounds.get(t.id, 1)}"), target))
+    return out
+
+
+def dt_submitted_items(db: Session, user: User, since: datetime) -> list[Item]:
+    found = _tests(db, DriveTest.status == "Submitted", DriveTest.submitted_at >= since,
+                   DriveTest.work_item_id.in_(visible_work_item_ids(user, db)))
+    rounds = _rounds_of(db, [t for t, _s, _c in found])
+    out = []
+    for t, site, contractor in found:
+        n = rounds.get(t.id, 1)
+        if n > 1:
+            title, sub = f"Drive test sent again · {site}", _join(
+                f"Round {n}", f"“{t.contractor_comment}”" if t.contractor_comment else None)
+        else:
+            day = f"{t.execution_date.day} {t.execution_date:%b}" if t.execution_date else None
+            title, sub = f"Drive test submitted · {site}", _join(contractor, f"DT date {day}" if day else None)
+        out.append(Item(f"dt:{t.id}:submitted", "dt_submitted", title, t.submitted_at, None, sub,
+                        _site_target(site, t.work_item_id)))
+    return out
+
+
+# --------------------------------------------------------------------------
+# The feed
+# --------------------------------------------------------------------------
+def items(db: Session, user: User, now: datetime | None = None) -> list[Item]:
+    """The caller's items of the last 30 days, newest first, at most 60."""
+    who = audience(user)
+    if who is None:
+        return []
+    now = now or datetime.now(timezone.utc)
+    since = now - timedelta(days=DAYS)
+    found: list[Item] = []
+    if who == scope.KIND_CONTRACTOR:
+        found += case_items(db, user, who, since)
+        found += returned_items(db, user, since)
+        found += dt_result_items(db, user, since)
+    elif who == scope.KIND_TEAM:
+        found += case_items(db, user, who, since)
+    else:
+        found += to_check_items(db, user, since)
+        found += dt_submitted_items(db, user, since)
+    # An imported verdict is stamped at noon (Tehran) on its day, so before
+    # noon it lies ahead of now; it is news once its moment has come. Kept
+    # back until then, it can never outrank "Mark all as read".
+    found = [i for i in found if i.moment <= now]
+    found.sort(key=lambda i: i.moment, reverse=True)
+    return found[:LIMIT]
+

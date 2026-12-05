@@ -1,19 +1,17 @@
-import { Fragment } from 'react'
+import { Link } from 'react-router-dom'
 import Icon from '../../../components/Icon'
 import MonthLabel from '../../../components/MonthLabel'
 import Section from '../../../components/Section'
-import { fmt, monthView, selectableKeys } from './model'
+import { fmt, monthView, selectableKeys, signed } from './model'
 
 /**
- * One month of one stream against its plans, beside the chart: the Drive
- * test dashboard's "PIP this month" card.
+ * One month of one stream against its plans, beside the chart (UEP-41).
  *
- * What was approved in the month; one row per plan the reader may see
- * (Internal PIP, then Contractor PIP -- "Your PIP" for a contractor), each
- * "{act} of {plan}" over a bar with the Today tick in the running month and
- * one line: how far behind pace and what is left per day, or how the month
- * closed; then, pinned to the bottom, the running totals at the month's end
- * against the reference plan's.
+ * One row per plan the reader may see -- Internal PIP, then Contractor PIP
+ * ("Your PIP" for a contractor) -- each Plan, Actual and Gap over a bar with
+ * the Today tick in the running month, and one pace line. A contractor with
+ * no approved plan sees why and where to fix it. Pinned to the bottom, the
+ * running totals at the month's end.
  *
  * Reads the same /acceptance/progress payload as the chart, so the two
  * cannot disagree. Previous and Next stay inside the year, and Next stops at
@@ -38,6 +36,7 @@ export default function PipCard({ state, stream, month, onMonth, isContractor })
       actions={
         progress && (
           <span className="acc-steps">
+            {view && <span className="acc-pip-chip" data-testid="pip-status">{view.status}</span>}
             <button
               type="button"
               className="btn btn-ghost acc-step"
@@ -68,45 +67,47 @@ export default function PipCard({ state, stream, month, onMonth, isContractor })
 function PipBody({ view }) {
   return (
     <div className="acc-pip">
-      <div className="acc-pip-head">
-        <span className="acc-pip-approved">
-          <span className="acc-pip-label">Approved</span>
-          <b className="tnum" data-testid="pip-approved">
-            {fmt(view.approved)}
-          </b>
-        </span>
-        <span className="acc-pill" data-testid="pip-status">
-          {view.status}
-        </span>
-      </div>
-
-      {view.plans.map((row) => (
-        <PlanRow key={row.kind} row={row} />
+      {view.plans.length === 0 && (
+        <div className="acc-plan">
+          <Figures cells={[{ key: 'actual', label: 'Actual', value: fmt(view.approved), testId: 'pip-approved' }]} />
+        </div>
+      )}
+      {view.plans.map((row, i) => (
+        <PlanRow key={row.kind} row={row} first={i === 0} />
       ))}
-
-      <div className="acc-pip-todate" data-testid="pip-to-date">
-        {/* A dl holds terms only: the gap sits beside it. */}
-        <dl>
-          <div>
-            <dt>Approved to date</dt>
-            <dd className="tnum">{fmt(view.toDate.approved)}</dd>
+      {view.missing && <MissingPlan missing={view.missing} />}
+      <dl className="acc-pip-todate" data-testid="pip-to-date">
+        {view.toDate.map((t) => (
+          <div key={t.key}>
+            <dt>{t.label}</dt>
+            <dd className="tnum">{fmt(t.value)}</dd>
           </div>
-          <div>
-            <dt>{view.toDate.planLabel}</dt>
-            <dd className="tnum">{fmt(view.toDate.plan)}</dd>
-          </div>
-        </dl>
-        {view.toDate.gap && (
-          <span className={`acc-pip-gap tnum${view.toDate.gap.tone ? ` acc-tone-${view.toDate.gap.tone}` : ''}`}>
-            {view.toDate.gap.text}
-          </span>
-        )}
-      </div>
+        ))}
+      </dl>
     </div>
   )
 }
 
-function PlanRow({ row }) {
+/** Plan · Actual · Gap: three equal columns of 22px figures. */
+function Figures({ cells }) {
+  return (
+    <dl className="acc-plan-figures">
+      {cells.map((c) => (
+        <div key={c.key}>
+          <dt>{c.label}</dt>
+          <dd className={`tnum${c.tone ? ` acc-tone-${c.tone}` : ''}`} data-testid={c.testId}>{c.value}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
+function PlanRow({ row, first }) {
+  const cells = [
+    { key: 'plan', label: 'Plan', value: fmt(row.plan), tone: row.noPlan ? 'none' : undefined },
+    { key: 'actual', label: 'Actual', value: fmt(row.act), testId: first ? 'pip-approved' : undefined },
+    { key: 'gap', label: 'Gap', value: row.noPlan ? '—' : signed(row.gap), tone: row.noPlan ? 'none' : row.behind ? 'danger' : undefined },
+  ]
   return (
     <div className="acc-plan" data-plan={row.kind}>
       <div className="acc-plan-head">
@@ -114,37 +115,34 @@ function PlanRow({ row }) {
           <i className={`acc-key acc-key-${row.kind}`} aria-hidden="true" />
           {row.label}
         </span>
-        {!row.noPlan && (
-          <span className="acc-plan-figures tnum">
-            <b>{fmt(row.act)}</b> of {fmt(row.plan)}
-            {row.pct != null && <span className="acc-plan-pct">{row.pct}%</span>}
-          </span>
-        )}
+        {row.note && <span className="acc-plan-note">{row.note}</span>}
       </div>
+      <Figures cells={cells} />
       {!row.noPlan && (
         <div
           className="dt-plan-progress acc-plan-bar"
           role="img"
-          aria-label={`${row.label}: ${fmt(row.act)} of ${fmt(row.plan)}${row.pct != null ? `, ${row.pct}%` : ''}`}
+          aria-label={`${row.label}: ${fmt(row.act)} of ${fmt(row.plan)}`}
         >
           <span className="dt-plan-progress-fill" style={{ width: `${row.bar}%` }} />
           {row.today != null && (
-            <span className="dt-plan-pace" style={{ left: `${row.today}%` }} aria-hidden="true" data-testid="pip-today">
-              <span className="dt-plan-pace-label">Today</span>
-            </span>
+            <span className="acc-plan-today" style={{ left: `${row.today}%` }} aria-hidden="true" data-testid="pip-today" />
           )}
         </div>
       )}
-      <p className="acc-plan-line" data-testid="pip-line">
-        {row.line.map((part, i) => (
-          <Fragment key={i}>
-            {i > 0 && ' · '}
-            <span className={part.tone ? `acc-tone-${part.tone}` : undefined}>
-              {part.strong ? <b>{part.text}</b> : part.text}
-            </span>
-          </Fragment>
-        ))}
-      </p>
+      {row.line && <p className="acc-plan-line" data-testid="pip-line">{row.line}</p>}
+    </div>
+  )
+}
+
+function MissingPlan({ missing }) {
+  return (
+    <div className="acc-pip-missing" data-testid="pip-missing">
+      <span>
+        <b>{missing.title}</b>
+        {missing.line && <span>{missing.line}</span>}
+      </span>
+      <Link to={missing.to}>Open Monthly plan →</Link>
     </div>
   )
 }

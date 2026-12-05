@@ -3,10 +3,15 @@
 // technology rejects the village and asks for one category; any result asks
 // for the letter (number, Gregorian date, optional Scan and Attachments).
 // Save is never silently disabled: it shows what is missing, next to each field.
-import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
+// UEP-41: one status pill in the header, one latest-event row, and the
+// village's full history one click away, in a popover over the form.
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
 import Icon from '../../components/Icon'
 import { ConfirmDialog } from '../../components/ui'
 import { tehranTodayIso } from '../../lib/dtDate'
+import { usePopover } from '../../shell/usePopover'
+import { fetchHistory } from './api'
+import { HistorySteps } from './HistoryPanel'
 import LetterFields, { BLANK_LETTER } from './LetterFields'
 import {
   APPROVED,
@@ -15,14 +20,15 @@ import {
   basketFor,
   commentBody,
   footerText,
+  headPill,
   itemsBody,
+  latestEvent,
   needsLetter,
-  nowLabel,
   openTechs,
   panelProblems,
   partialSplit,
+  popoverSteps,
   problemSummary,
-  statusPill,
   togglePick,
   villageOutcome,
 } from './panelModel'
@@ -31,14 +37,16 @@ import { newRequestId } from './filingModel'
 /** Only states worth reading next to the result buttons; waiting says nothing new. */
 const STATE_WORDS = { approved: 'Approved', rejected: 'Rejected before', in_validation: 'In validation' }
 
-function Header({ row, position, total, isContractor, onStep }) {
+function Header({ row, authority, position, total, isContractor, onStep }) {
   const meta = [row.village_code, row.site_code, row.province, isContractor ? null : row.contractor].filter(Boolean)
+  const pill = headPill(row, authority)
   return (
     <header className="fr-panel-head">
       <div className="fr-panel-title">
         <h2 className="fr-panel-name fa" dir="auto">{row.village_name || row.village_code}</h2>
-        <span className="fr-panel-meta">{meta.join(' · ')}</span>
+        <span className="fr-panel-meta fa" dir="auto">{meta.join(' · ')}</span>
       </div>
+      <span className={`fr-pill is-${pill.tone}${row.over_sla ? ' is-late' : ''}`}>{pill.label}</span>
       <span className="fr-panel-pos">{position} of {total}</span>
       <button type="button" className="fr-icon-btn" aria-label="Previous village" title="Previous village" onClick={() => onStep(-1)}>
         <Icon name="chevron--up" size={16} />
@@ -50,18 +58,59 @@ function Header({ row, position, total, isContractor, onStep }) {
   )
 }
 
-function NowLine({ row }) {
-  const pill = statusPill(row)
-  const c = row.last_comment
+const EVENT_TILE = { returned: 'undo', rejected: 'close', comment: 'chat' }
+
+/** The village's history, loaded once per village for the popover and its count. */
+function useVillageHistory(villageId, authority) {
+  const [history, setHistory] = useState(null)
+  useEffect(() => {
+    let live = true
+    fetchHistory(villageId, authority).then((h) => { if (live) setHistory(h) }).catch(() => {})
+    return () => { live = false }
+  }, [villageId, authority])
+  return history
+}
+
+/** The latest event: a coloured tile, two lines, and "History (n)". */
+function LatestEvent({ event, count, open, onToggle, buttonRef }) {
   return (
-    <div className="fr-now">
-      <span className={`fr-pill is-${pill.tone}`}>{nowLabel(row)}</span>
-      <span className={`fr-now-days${row.over_sla ? ' is-late' : ''}`}>{row.days_in_basket} d</span>
-      {c && (
-        <span className="fr-now-comment" title={`${c.text}${c.by ? ` · ${c.by}` : ''}${c.age_days != null ? ` · ${c.age_days} d ago` : ''}`}>
-          {c.text}
-        </span>
-      )}
+    <div className={`fr-event is-${event.kind}`}>
+      <span className="fr-event-tile" aria-hidden="true"><Icon name={EVENT_TILE[event.kind]} size={16} /></span>
+      <span className="fr-event-text">
+        <b>{event.title}</b>
+        {event.text && <span className="fr-event-sub" title={event.text}>{event.text}</span>}
+      </span>
+      <button ref={buttonRef} type="button" className="fr-link fr-event-btn" aria-expanded={open}
+        aria-haspopup="dialog" onClick={onToggle}>
+        {open ? 'Hide history' : `History${count ? ` (${count})` : ''}`}
+      </button>
+    </div>
+  )
+}
+
+/** "{Authority} history" over the form: a dialog, Tab kept inside, Escape closes. */
+function HistoryPopover({ authority, history, nowNote, onClose, openerRef }) {
+  const ref = usePopover(onClose, openerRef)
+  const steps = popoverSteps(history)
+  const [top, setTop] = useState(null)
+  // Anchored under the latest-event row, over the form.
+  useLayoutEffect(() => {
+    const row = openerRef.current?.closest('.fr-event')
+    const panel = ref.current?.offsetParent
+    if (!row || !panel) return
+    setTop(row.getBoundingClientRect().bottom - panel.getBoundingClientRect().top + 6)
+  }, [openerRef, ref])
+  return (
+    <div ref={ref} className="fr-history-pop" role="dialog" aria-label={`${authority} history`}
+      style={top != null ? { top } : undefined}>
+      <div className="fr-history-pop-head">
+        <b>{authority} history</b>
+        {history && <span>{steps.length} steps · {history.days_since_dt} d since DT done</span>}
+      </div>
+      <div className="fr-history-pop-list">
+        {history ? <HistorySteps steps={steps} compact nowNote={nowNote} /> : <span className="fr-sub">Loading</span>}
+      </div>
+      <button type="button" className="fr-btn fr-btn-sm fr-history-pop-close" onClick={onClose}>Close</button>
     </div>
   )
 }
@@ -138,19 +187,6 @@ const returnedPicks = (back, open) => Object.fromEntries(
   Object.entries(back.techs || {}).filter(([tech]) => open.includes(tech)),
 )
 
-const when = (iso) => (iso ? new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '')
-const BY = { PM: 'the PM', Coordinator: 'the coordinator' }
-
-/** The contractor's reminder of who sent the village back, and why. */
-function ReturnedNote({ back }) {
-  return (
-    <div className="fr-returned" role="note">
-      <b>Returned by {BY[back.role] || back.by || 'the reviewer'}{back.at ? ` on ${when(back.at)}` : ''}</b>
-      <span>{back.reason}</span>
-      <span className="fr-returned-hint">Your earlier answers are filled in. Correct them and submit again.</span>
-    </div>
-  )
-}
 
 const FillingPanel = forwardRef(function FillingPanel(
   { authority, row, position, total, categories, can, isContractor, onStep, onSave }, ref,
@@ -169,6 +205,11 @@ const FillingPanel = forwardRef(function FillingPanel(
   const [confirming, setConfirming] = useState(false)
   const requestId = useRef(newRequestId())
   const bodyRef = useRef(null)
+  const historyBtn = useRef(null)
+  const [historyOpen, setHistoryOpen] = useState(false)
+  const closeHistory = useCallback(() => setHistoryOpen(false), [])
+  const history = useVillageHistory(row.village_id, authority)
+  const event = latestEvent(row)
   const today = tehranTodayIso()
 
   const locked = row.in_validation || row.read_only
@@ -225,9 +266,16 @@ const FillingPanel = forwardRef(function FillingPanel(
   const split = partialSplit(picks, open)
   return (
     <section className="fr-card fr-panel" aria-label="Filling panel" aria-busy={busy || undefined}>
-      <Header row={row} position={position} total={total} isContractor={isContractor} onStep={onStep} />
+      <Header row={row} authority={authority} position={position} total={total} isContractor={isContractor} onStep={onStep} />
       <div className="fr-panel-body" key={row.village_id} ref={bodyRef}>
-        <NowLine row={row} />
+        {event && (
+          <LatestEvent event={event} count={popoverSteps(history).length} open={historyOpen}
+            onToggle={() => setHistoryOpen((o) => !o)} buttonRef={historyBtn} />
+        )}
+        {historyOpen && (
+          <HistoryPopover authority={authority} history={history} onClose={closeHistory} openerRef={historyBtn}
+            nowNote={back && canLetter ? 'Your earlier answers are filled in below' : null} />
+        )}
         {locked ? (
           <div className="fr-quiet">
             <span>
@@ -239,7 +287,6 @@ const FillingPanel = forwardRef(function FillingPanel(
           </div>
         ) : (
           <form className="fr-form" noValidate onSubmit={(e) => { e.preventDefault(); save() }}>
-            {back && canLetter && <ReturnedNote back={back} />}
             {row.with_others && canLetter && (
               <p className="fr-quiet fr-with-others" role="note">
                 <span>With {row.basket_owner}. Your letter goes to validation and moves the village only when it is confirmed.</span>

@@ -134,37 +134,47 @@
 .acc-steps { display: inline-flex; gap: 2px; }
 .acc-step { width: 28px; height: 28px; padding: 0; display: inline-grid; place-items: center; color: var(--uep-text-2); }
 .acc-step:disabled { opacity: 0.4; }
-.acc-pip { flex: 1 1 auto; display: flex; flex-direction: column; gap: 12px; min-height: 0; }
-.acc-pip-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
-.acc-pip-approved { display: flex; flex-direction: column; }
-.acc-pip-label { font-size: var(--uep-fs-caption); line-height: 16px; color: var(--uep-text-3); }
-.acc-pip-approved b { font-size: var(--uep-fs-signin-title); line-height: 32px; font-weight: var(--uep-weight-semibold); color: var(--uep-text); letter-spacing: -0.02em; }
-.acc-pill {
-  display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: var(--uep-radius-pill);
-  background: var(--uep-page); border: 1px solid var(--uep-border);
-  font-size: var(--uep-fs-caption); font-weight: var(--uep-weight-medium); color: var(--uep-text-2); white-space: nowrap;
+.acc-pip { flex: 1 1 auto; display: flex; flex-direction: column; gap: 14px; min-height: 0; }
+/* UEP-41: "Day d of n" (or "Closed"), a neutral chip beside the month steps. */
+.acc-pip-chip {
+  display: inline-flex; align-items: center; height: 22px; padding: 0 9px; margin-inline-end: 4px; align-self: center;
+  border-radius: var(--uep-radius-pill); background: var(--uep-track);
+  font-size: var(--uep-fs-caption); color: var(--uep-text-2); white-space: nowrap;
 }
-.acc-plan { padding-block-start: 10px; border-block-start: 1px solid var(--uep-divider); }
-.acc-plan-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: var(--uep-fs-small); line-height: 18px; }
-.acc-plan-name { display: inline-flex; align-items: center; gap: 6px; font-weight: var(--uep-weight-medium); color: var(--uep-text); }
-.acc-plan-figures { color: var(--uep-text-3); white-space: nowrap; }
-.acc-plan-figures b { color: var(--uep-text); font-weight: var(--uep-weight-semibold); }
-.acc-plan-pct { margin-inline-start: 8px; color: var(--uep-text-2); font-weight: var(--uep-weight-medium); }
-/* The bar: the DT PIP bar (amber fill, Today tick), without its top rule. */
-.acc-page .acc-pip-section .acc-plan-bar.dt-plan-progress { margin-block: 8px 0; }
+.acc-plan { flex: none; display: flex; flex-direction: column; gap: 8px; }
+/* The card's chrome on one line: mark, PIP, the month, the day chip, the steps. */
+.acc-page .acc-pip-section .dt-section-head { column-gap: 8px; }
+.acc-plan + .acc-plan { padding-block-start: 14px; border-block-start: 1px solid var(--uep-divider); }
+.acc-plan-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: var(--uep-fs-body); line-height: 20px; }
+.acc-plan-name { display: inline-flex; align-items: center; gap: 6px; font-weight: var(--uep-weight-semibold); color: var(--uep-text); }
+.acc-plan-note { font-size: var(--uep-fs-caption); color: var(--uep-text-3); text-align: end; }
+.acc-plan-figures { margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.acc-plan-figures dt { font-size: var(--uep-fs-caption); line-height: 16px; color: var(--uep-text-3); }
+.acc-plan-figures dd { margin: 0; font-size: 22px; line-height: 28px; font-weight: var(--uep-weight-semibold); color: var(--uep-text); }
+.acc-plan-figures dd.acc-tone-none { color: var(--uep-text-3); }
+.acc-plan-figures dd.acc-tone-danger { color: var(--uep-danger); }
+/* The bar: cobalt fill = actual / plan, a dark Today tick at day / days. */
+.acc-page .acc-pip-section .acc-plan-bar.dt-plan-progress { flex: none; height: 8px; margin: 0; border-radius: var(--uep-radius-sm); background: var(--uep-border); }
 .acc-page .acc-pip-section .acc-plan-bar.dt-plan-progress::before { content: none; }
-.acc-page .acc-pip-section .acc-plan-bar:has(.dt-plan-pace) { margin-block-start: 20px; }
-.acc-plan-line { margin: 8px 0 0; font-size: var(--uep-fs-caption); line-height: 16px; color: var(--uep-text-3); }
-.acc-plan-line b { font-weight: var(--uep-weight-semibold); }
+.acc-page .acc-pip-section .acc-plan-bar .dt-plan-progress-fill { background: var(--uep-accent); border-radius: var(--uep-radius-sm); }
+.acc-plan-today { position: absolute; top: -4px; width: 2px; height: 16px; margin-inline-start: -1px; background: var(--uep-text); }
+.acc-plan-line { margin: 0; font-size: var(--uep-fs-caption); line-height: 16px; color: var(--uep-text-2); }
+/* A contractor with no approved plan: yellow, because it is waiting. */
+.acc-pip-missing {
+  flex: none; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: var(--uep-radius-control);
+  background: var(--uep-waiting-tint); color: var(--uep-waiting);
+}
+.acc-pip-missing > span { flex: 1 1 auto; display: flex; flex-direction: column; font-size: var(--uep-fs-caption); }
+.acc-pip-missing b { font-size: var(--uep-fs-small); font-weight: var(--uep-weight-semibold); }
+.acc-pip-missing a { font-size: var(--uep-fs-small); font-weight: var(--uep-weight-semibold); white-space: nowrap; color: var(--uep-accent); }
+.acc-pip-missing a:hover { color: var(--uep-accent-hover); }
 
 .acc-pip-todate {
-  margin: auto 0 0; padding-block-start: 10px; border-block-start: 1px solid var(--uep-divider);
-  display: grid; grid-template-columns: 1fr 1fr auto; align-items: end; gap: 12px;
+  margin: auto 0 0; padding-block-start: 12px; border-block-start: 1px solid var(--uep-divider);
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; gap: 8px;
 }
-.acc-pip-todate dl { display: contents; }
 .acc-pip-todate dt { font-size: var(--uep-fs-caption); line-height: 16px; color: var(--uep-text-3); }
-.acc-pip-todate dd { margin: 0; font-size: var(--uep-fs-card-title); line-height: 22px; font-weight: var(--uep-weight-semibold); color: var(--uep-text); }
-.acc-pip-gap { font-size: var(--uep-fs-caption); line-height: 22px; font-weight: var(--uep-weight-semibold); color: var(--uep-text-2); white-space: nowrap; }
+.acc-pip-todate dd { margin: 0; font-size: var(--uep-fs-body); line-height: 20px; font-weight: var(--uep-weight-semibold); color: var(--uep-text); }
 
 /* ---------- below 980px of page: one column, the body may scroll ---------- */
 @container dt-bench (max-width: 979px) {

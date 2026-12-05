@@ -225,13 +225,27 @@ def contractor_monthly_pips(
 
 
 def all_contractor_monthly_pips(
-    db: Session, stream: str = STREAM_ACCEPTANCE
+    db: Session, stream: str = STREAM_ACCEPTANCE, contractor_ids: set[int] | None = None
 ) -> dict[tuple[int, int], int]:
-    """Every contractor's approved PIP in force for a stream, summed per month.
+    """Every contractor's approved PIP in force for a stream, summed per month
+    (only *contractor_ids*' when given).
 
     Folded per contractor first (highest approved version wins), then summed,
     so a revised plan is counted once, at its approved number.
     """
+    out: dict[tuple[int, int], int] = {}
+    for cid, months in pips_by_contractor(db, stream).items():
+        if contractor_ids is not None and cid not in contractor_ids:
+            continue
+        for period, count in months.items():
+            out[period] = out.get(period, 0) + count
+    return out
+
+
+def pips_by_contractor(
+    db: Session, stream: str = STREAM_ACCEPTANCE
+) -> dict[int, dict[tuple[int, int], int]]:
+    """Each contractor's approved PIP in force for a stream, per month."""
     rows = db.execute(
         select(
             ContractorMonthlyPlan.contractor_id,
@@ -245,12 +259,9 @@ def all_contractor_monthly_pips(
         )
         .order_by(ContractorMonthlyPlan.version)
     ).all()
-    in_force: dict[tuple[int, int, int], int] = {}
+    out: dict[int, dict[tuple[int, int], int]] = {}
     for cid, y, m, count in rows:
-        in_force[(cid, y, m)] = count or 0
-    out: dict[tuple[int, int], int] = {}
-    for (_, y, m), count in in_force.items():
-        out[(y, m)] = out.get((y, m), 0) + count
+        out.setdefault(cid, {})[(y, m)] = count or 0
     return out
 
 
@@ -307,6 +318,7 @@ def load_scoped_villages(
     *,
     province_ids: set[int] | None,
     contractor_id: int | None,
+    programme: bool = False,
 ) -> list:
     """The DT-Done, pure-هدف villages this user (and these filters) may see.
 
@@ -322,18 +334,19 @@ def load_scoped_villages(
     """
     return [
         village
-        for _, village in _scoped_village_pairs(
-            db, user, province_ids=province_ids, contractor_id=contractor_id
+        for _, village in scoped_village_pairs(
+            db, user, province_ids=province_ids, contractor_id=contractor_id, programme=programme
         )
     ]
 
 
-def _scoped_village_pairs(
+def scoped_village_pairs(
     db: Session,
     user: User,
     *,
     province_ids: set[int] | None,
     contractor_id: int | None,
+    programme: bool = False,
 ) -> list[tuple]:
     """``load_scoped_villages``, with each village's work item beside it.
 
@@ -342,7 +355,7 @@ def _scoped_village_pairs(
     count needs the work item to know whose village it is.
     """
     pairs: list[tuple] = []
-    for wi in acceptance_universe.load(db, user):
+    for wi in acceptance_universe.load(db, user, programme=programme):
         if province_ids is not None and wi.province_id not in province_ids:
             continue
         if contractor_id is not None and wi.dt_sc_contractor_id != contractor_id:
@@ -604,7 +617,7 @@ def acceptance_scorecard(
     accepted for ``ACCEPTANCE``, one authority's approval for ``ICT`` /
     ``CRA``), counted
     against the site's drive-test contractor, over the same universe the
-    Acceptance Dashboard counts (``_scoped_village_pairs``: DT done, pure
+    Acceptance Dashboard counts (``scoped_village_pairs``: DT done, pure
     هدف). Villages are not de-duplicated -- two villages on one site are two.
     Acceptance has no Assignment, so ``assignment`` is ``None`` throughout.
 
@@ -620,7 +633,7 @@ def acceptance_scorecard(
         own = user.contractor_id if user.contractor_id is not None else -1
     wanted = {period: i for i, period in enumerate(periods)}
     delivered: dict[tuple[int, int], int] = {}
-    for wi, village in _scoped_village_pairs(
+    for wi, village in scoped_village_pairs(
         db, user, province_ids=None, contractor_id=own
     ):
         cid = wi.dt_sc_contractor_id

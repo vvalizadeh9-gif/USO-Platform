@@ -2,20 +2,23 @@
 // route. A status card and the village list on the left, the always-open
 // filling panel on the right. Every state, bucket and count is the server's
 // (GET /acceptance/inbox?view=villages); the page filters, words and sends.
+// UEP-41: a History tab (?view=history) lists every filing round, read-only.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import Icon from '../../components/Icon'
 import PageFrame from '../../components/PageFrame'
-import { ConfirmDialog } from '../../components/ui'
+import { ConfirmDialog, Tabs } from '../../components/ui'
 import { useToast } from '../../context/ToastContext'
 import { formatNumber } from '../../lib/numbers'
 import { useHomeData } from '../../shell/HomeData'
 import { usePageCrumb } from '../../shell/crumbs'
 import * as api from './api'
+import FilingHistory from './FilingHistory'
 import FillingPanel from './FillingPanel'
 import StatusCard from './StatusCard'
 import VillageList from './VillageList'
 import { isTyping } from './filingModel'
+import { VIEW_HISTORY, monthKeyOf } from './historyModel'
 import { RETURNED, afterSave, bucketGroups, filterRows, stepRow } from './panelModel'
 import '../../styles/filing.css'
 
@@ -46,6 +49,20 @@ function useVillages(authority, q, contractorId) {
   return [state, load]
 }
 
+/** History's count for the tab while To fill is open: this month, no filter. */
+function useHistoryCount(authority, enabled) {
+  const [n, setN] = useState(null)
+  useEffect(() => {
+    if (!enabled) return undefined
+    let live = true
+    api.fetchFilings({ authority, month: monthKeyOf(new Date()) })
+      .then((d) => { if (live) setN(d.total) })
+      .catch(() => {})
+    return () => { live = false }
+  }, [authority, enabled])
+  return n
+}
+
 function useCategories() {
   const [categories, setCategories] = useState([])
   useEffect(() => { api.fetchCategories().then(setCategories).catch(() => setCategories([])) }, [])
@@ -57,6 +74,9 @@ export default function FilingPage({ authority }) {
   const toast = useToast()
   const home = useHomeData()
   const [params, setParams] = useSearchParams()
+  const history = params.get('view') === VIEW_HISTORY
+  const [historyTotal, setHistoryTotal] = useState(null)
+  const historyCount = useHistoryCount(authority, !history)
   const bucket = params.get('bucket') || null
   const contractorId = params.get('contractor') || null
   const [query, setQuery] = useState(params.get('q') || '')
@@ -66,7 +86,7 @@ export default function FilingPage({ authority }) {
   const panel = useRef(null)
   const categories = useCategories()
 
-  const setParam = useCallback((patch) => {
+  const setParam = useCallback((patch, { push = false } = {}) => {
     setParams((prev) => {
       const next = new URLSearchParams(prev)
       for (const [k, v] of Object.entries(patch)) {
@@ -74,8 +94,10 @@ export default function FilingPage({ authority }) {
         else next.set(k, String(v))
       }
       return next
-    }, { replace: true })
+    }, { replace: !push })
   }, [setParams])
+  // The tab is a history entry of its own, so back and forward move between them.
+  const setView = useCallback((view) => setParams(view === VIEW_HISTORY ? { view } : {}), [setParams])
 
   const [state, reload] = useVillages(authority, q, contractorId)
   const data = state.data
@@ -124,6 +146,7 @@ export default function FilingPage({ authority }) {
 
   // ↑ / ↓ move · Ctrl Enter saves
   useEffect(() => {
+    if (history) return undefined
     const onKey = (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
         e.preventDefault()
@@ -138,7 +161,7 @@ export default function FilingPage({ authority }) {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [step])
+  }, [step, history])
 
   // Home's "Returned" row opens ICT first (UEP-40): with none returned on
   // ICT, go on to CRA's.
@@ -149,56 +172,72 @@ export default function FilingPage({ authority }) {
   }, [noneReturnedHere, navigate])
 
   const narrowed = bucket || q
+  const tabs = [
+    { key: 'fill', label: 'To fill', count: data ? total : 0 },
+    { key: VIEW_HISTORY, label: 'History', count: (history ? historyTotal : historyCount) || 0 },
+  ]
   return (
     <PageFrame
       className="fr-page"
       bar={(
-        <div className="fr-title-row">
-          <h1 className="fr-h1">{authority} filing</h1>
-          <Link to={`/filing/${authority.toLowerCase()}/letter`} className="fr-btn">
-            <Icon name="document" size={16} />Fill by letter
-          </Link>
-        </div>
+        <>
+          <div className="fr-title-row">
+            <h1 className="fr-h1">{authority} filing</h1>
+            <Link to={`/filing/${authority.toLowerCase()}/letter`} className="fr-btn">
+              <Icon name="document" size={16} />Fill by letter
+            </Link>
+          </div>
+          <Tabs tabs={tabs} value={history ? VIEW_HISTORY : 'fill'} onChange={setView}
+            label={`${authority} filing`} className="fr-tabs" panelId="fr-view" />
+        </>
       )}
     >
-      <div className="fr-grid">
-        <div className="fr-left">
-          <StatusCard groups={groups} total={total} bucket={bucket} onBucket={(b) => setParam({ bucket: b, village: null })} />
-          <VillageList
-            rows={rows}
-            loading={state.loading}
-            error={state.error}
-            onRetry={reload}
-            selectedId={selected?.village_id}
-            leavingId={leavingId}
-            onSelect={select}
-            query={query}
-            onQuery={(v) => { setQuery(v); setParam({ q: v || null, village: null }) }}
-            showContractor={showContractor}
-            contractors={data?.contractors || []}
-            contractorId={contractorId}
-            onContractor={(id) => setParam({ contractor: id, village: null })}
-            countLabel={narrowed && data ? `${formatNumber(rows.length)} villages` : null}
-          />
+      {history ? (
+        <div id="fr-view" role="tabpanel" aria-labelledby={`fr-view-tab-${VIEW_HISTORY}`} className="fr-view">
+          <FilingHistory authority={authority} params={params} setParam={setParam} onTotal={setHistoryTotal} />
         </div>
-        {selected ? (
-          <FillingPanel
-            key={selected.village_id}
-            ref={panel}
-            authority={authority}
-            row={selected}
-            position={position}
-            total={rows.length}
-            categories={categories}
-            can={data?.can}
-            isContractor={isContractor}
-            onStep={step}
-            onSave={onSave}
-          />
-        ) : (
-          <section className="fr-card fr-panel is-empty" aria-label="Filling panel" />
-        )}
-      </div>
+      ) : (
+        <div id="fr-view" role="tabpanel" aria-labelledby="fr-view-tab-fill" className="fr-view">
+          <div className="fr-grid">
+            <div className="fr-left">
+              <StatusCard groups={groups} total={total} bucket={bucket} onBucket={(b) => setParam({ bucket: b, village: null })} />
+              <VillageList
+                rows={rows}
+                loading={state.loading}
+                error={state.error}
+                onRetry={reload}
+                selectedId={selected?.village_id}
+                leavingId={leavingId}
+                onSelect={select}
+                query={query}
+                onQuery={(v) => { setQuery(v); setParam({ q: v || null, village: null }) }}
+                showContractor={showContractor}
+                contractors={data?.contractors || []}
+                contractorId={contractorId}
+                onContractor={(id) => setParam({ contractor: id, village: null })}
+                countLabel={narrowed && data ? `${formatNumber(rows.length)} villages` : null}
+              />
+            </div>
+            {selected ? (
+              <FillingPanel
+                key={selected.village_id}
+                ref={panel}
+                authority={authority}
+                row={selected}
+                position={position}
+                total={rows.length}
+                categories={categories}
+                can={data?.can}
+                isContractor={isContractor}
+                onStep={step}
+                onSave={onSave}
+              />
+            ) : (
+              <section className="fr-card fr-panel is-empty" aria-label="Filling panel" />
+            )}
+          </div>
+        </div>
+      )}
       <ConfirmDialog
         open={leaveTo != null}
         title="Leave this village?"

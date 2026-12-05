@@ -15,7 +15,7 @@ from app.core.access import Area, require_access
 from app.core.database import get_db
 from app.models.acceptance_case import STATE_APPROVED, STATE_REJECTED, AcceptanceRejectionCategory
 from app.models.reference import User
-from app.services.acceptance_cases import baskets, counts, history, inbox, scope, update, updates
+from app.services.acceptance_cases import baskets, counts, filings, history, inbox, scope, update
 from app.services.acceptance_cases.scope import CaseRow
 
 router = APIRouter(tags=["acceptance-cases"])
@@ -119,11 +119,37 @@ def _box(row: CaseRow, latest: dict | None, approved_on) -> dict:
     }
 
 
-@router.get("/acceptance/updates")
-def get_updates(db: Session = Depends(get_db), user: User = Depends(require_filing)) -> dict:
-    """UEP-37: what others did on my villages in the last 30 days (empty for staff)."""
-    _kind(user)
-    return {"items": updates.feed(db, user)}
+@router.get("/acceptance/filings")
+def get_filings(
+    authority: str = Query(..., description="ICT|CRA"),
+    month: str | None = Query(None, max_length=7, description="YYYY-MM, Gregorian"),
+    status: str = Query("all", max_length=12),
+    q: str | None = Query(None, max_length=200),
+    cursor: str | None = Query(None, max_length=80),
+    db: Session = Depends(get_db),
+    user: User = Depends(require_filing),
+) -> dict:
+    """UEP-41: Filing's History tab, one month of filing rounds, newest first."""
+    try:
+        qy = filings.Query(_authority(authority), filings.parse_month(month, counts.clock(db).today),
+                           status, q, cursor)
+        return filings.list_filings(db, user, qy)
+    except scope.ScopeError as exc:
+        raise _error(403, "forbidden", str(exc)) from None
+    except filings.FilingsError as exc:
+        raise _error(400, "invalid_filter", str(exc)) from None
+
+
+@router.get("/acceptance/filings/{submission_id}")
+def get_filing(submission_id: int, db: Session = Depends(get_db), user: User = Depends(require_filing)) -> dict:
+    """One filing round, read-only: files, comment and its chain of rounds."""
+    try:
+        out = filings.filing_detail(db, user, submission_id)
+    except scope.ScopeError as exc:
+        raise _error(403, "forbidden", str(exc)) from None
+    if out is None:
+        raise _error(404, "not_found", "Filing not found")
+    return out
 
 
 @router.get("/acceptance/cases/{village_id}")

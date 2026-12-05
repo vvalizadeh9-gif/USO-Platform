@@ -4,6 +4,10 @@ Oldest first: the drive test's approval (or "Imported from CPM" for a legacy
 case), the village's sends to ICT HQ read live from Submissions, then every
 case event, then "Now" for an open case. Each status step carries the days
 since the previous status step; a comment never resets that count.
+
+UEP-41: a contractor's filing (``filed``) and a round returned in validation
+(``returned``, with the reviewer's role and reason) are status steps of their
+own, read from the comment that carried them and the round it names.
 """
 from __future__ import annotations
 
@@ -24,7 +28,8 @@ from app.models.acceptance_case import (
     AcceptanceCaseEvent,
     AcceptanceRejectionCategory,
 )
-from app.models.reference import User
+from app.models.acceptance_workflow import AcceptanceSubmission
+from app.models.reference import Role, User
 from app.models.submission import SubmissionBatch, SubmissionItem
 from app.services.submissions.follow_up import is_sent
 
@@ -57,6 +62,14 @@ def _names(db: Session, ids) -> dict[int, str]:
     if not ids:
         return {}
     return dict(db.execute(select(User.id, User.full_name).where(User.id.in_(ids))).all())
+
+
+def _roles(db: Session, ids) -> dict[int, str]:
+    ids = {i for i in ids if i}
+    if not ids:
+        return {}
+    return dict(db.execute(select(User.id, Role.name).join(Role, User.role_id == Role.id)
+                           .where(User.id.in_(ids))).all())
 
 
 def _labels(db: Session) -> dict[int, str]:
@@ -107,7 +120,54 @@ def submitted_steps(db: Session, row: CaseRow) -> list[Step]:
     return out
 
 
-def _event_step(e: AcceptanceCaseEvent, row: CaseRow, names: dict, labels: dict) -> Step | None:
+def _round_ids(events: list[AcceptanceCaseEvent]) -> set[int]:
+    """The filing rounds that comments carry: filed (``filing``) or returned."""
+    out = set()
+    for e in events:
+        meta = e.meta or {}
+        sid = (meta.get("filing") or {}).get("submission_id") or meta.get("returned_submission")
+        if sid:
+            out.add(sid)
+    return out
+
+
+def _rounds(db: Session, ids: set[int]) -> dict[int, AcceptanceSubmission]:
+    if not ids:
+        return {}
+    return {s.id: s for s in db.execute(
+        select(AcceptanceSubmission).where(AcceptanceSubmission.id.in_(ids))).scalars()}
+
+
+def _techs_text(sub: AcceptanceSubmission | None, choice: str | None) -> str:
+    if sub is None or not sub.technologies:
+        return choice or ""
+    return ", ".join(f"{t.technology} {t.claimed_status.lower()}"
+                     for t in sorted(sub.technologies, key=lambda t: t.technology))
+
+
+def _filed_step(e: AcceptanceCaseEvent, day: date, actor: str | None, letter: dict | None,
+                rounds: dict[int, AcceptanceSubmission]) -> Step:
+    """UEP-41: a contractor's filing is a step of its own (yellow), not a comment."""
+    filing = (e.meta or {})["filing"]
+    sub = rounds.get(filing.get("submission_id"))
+    verb = "Re-filed" if sub is not None and sub.round_no > 1 else "Filed"
+    sub_line = " · ".join(p for p in (actor, f"letter {letter['no']}" if letter and letter.get("no") else None) if p)
+    return Step("filed", f"{verb} · {_techs_text(sub, filing.get('choice'))}".rstrip(" ·"), day,
+                actor=actor, letter=letter, note=e.comment, sub=sub_line or None)
+
+
+def _returned_step(e: AcceptanceCaseEvent, day: date, actor: str | None, role: str | None,
+                   rounds: dict[int, AcceptanceSubmission]) -> Step:
+    """UEP-41: a round returned in validation: who (and their role) and why."""
+    sub = rounds.get((e.meta or {}).get("returned_submission"))
+    reason = sub.review_comment if sub is not None and sub.review_comment else (e.comment or "").removeprefix("Returned: ")
+    who = f"{actor} ({role})" if actor and role else actor or "the reviewer"
+    return Step("returned", f"Returned by {who}", day, actor=actor, sub=reason or None,
+                meta={"role": role, "reason": reason or None})
+
+
+def _event_step(e: AcceptanceCaseEvent, row: CaseRow, names: dict, labels: dict,
+                roles: dict | None = None, rounds: dict | None = None) -> Step | None:
     day = rules.local_date(e.created_at)
     actor = names.get(e.actor_user_id)
     letter = letter_of(e.letter_no, e.letter_date, e.evidence_id)
@@ -127,12 +187,13 @@ def _event_step(e: AcceptanceCaseEvent, row: CaseRow, names: dict, labels: dict)
     if e.kind == EVENT_BASKET_CHANGED:
         return Step(e.kind, f"Basket changed · {category or meta.get('basket_owner') or ''}".rstrip(" ·"),
                     day, actor=actor, note=e.comment, sub=f"by {actor}" if actor else None)
+    if e.kind == EVENT_COMMENT and meta.get("filing"):
+        return _filed_step(e, day, actor, letter, rounds or {})
+    if e.kind == EVENT_COMMENT and meta.get("returned_submission"):
+        return _returned_step(e, day, actor, (roles or {}).get(e.actor_user_id), rounds or {})
     if e.kind == EVENT_COMMENT:
         title = f"Comment · {actor}" if actor else "Comment"
-        filed = meta.get("filing")
-        sub = f"Filed {filed['choice']} · in validation" if filed else None
-        return Step(e.kind, title, day, status=False, actor=actor, note=e.comment, sub=sub,
-                    letter=letter if filed else None)
+        return Step(e.kind, title, day, status=False, actor=actor, note=e.comment)
     return None
 
 
@@ -154,9 +215,11 @@ def build(db: Session, row: CaseRow, today: date) -> dict:
     names = _names(db, [e.actor_user_id for e in events]
                    + [((created.meta or {}).get("dt_approved_by") if created else None)])
     labels = _labels(db)
+    roles = _roles(db, [e.actor_user_id for e in events if (e.meta or {}).get("returned_submission")])
+    rounds = _rounds(db, _round_ids(events))
     first = dt_step(row, created, names)
     steps = [first, *submitted_steps(db, row)]
-    steps += [s for s in (_event_step(e, row, names, labels) for e in events) if s]
+    steps += [s for s in (_event_step(e, row, names, labels, roles, rounds) for e in events) if s]
     steps.sort(key=lambda s: s.day)
     steps.remove(first)
     steps.insert(0, first)

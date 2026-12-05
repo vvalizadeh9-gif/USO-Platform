@@ -76,9 +76,11 @@ from app.models.workitem import (
     WorkItem,
 )
 from app.models.workflow_reason import WorkflowReason
+from app.models.notification_read import NotificationRead
 
 __all__ = [
     "WorkflowReason",
+    "NotificationRead",
     "ImportBatch",
     "ImportChange",
     "ImportRow",

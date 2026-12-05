@@ -2463,6 +2463,87 @@ edits, PM views. `GET /admin/rejection-categories`, `/admin/reasons/{kind}`
 `GET /reasons/dt-send-back` (DT review) and `/reasons/validation-return`
 (validation), cached per session in `lib/reasons.js`.
 
+## 5n. Filing history, notifications and the PIP card (UEP-41)
+
+### Filing history: `GET /acceptance/filings`
+
+ICT and CRA filing have two tabs, **To fill** and **History**
+(`?view=history`). History lists **filing rounds** -- `acceptance_submissions`
+rows, one per letter filed for a village and authority -- for one Gregorian
+month (`?month=YYYY-MM`, Tehran month bounds), newest first, 50 a page with a
+keyset cursor (`submitted_at|id`). Filters: `status=all|waiting|confirmed|returned`
+(Pending, Validated, Returned; Withdrawn rounds never show) and `q` (village
+name or code, site, letter number). Code: `services/acceptance_cases/filings.py`.
+
+- **Scope** is Filing's: PM everything, a coordinator their CRA regions, a
+  contractor the villages of their cases (`scope.case_select`, the read kind).
+  Basket teams have no Filing, so 403.
+- **Staff entries are rounds too.** Every letter goes through
+  `acceptance_letters.file_letter`; a PM or coordinator letter is recorded by
+  `flow.record_decided` as a submission already Validated (source
+  Coordinator), so it shows as Confirmed, "Recorded by".
+- `GET /acceptance/filings/{id}` is one round read-only: per-technology
+  results, letter, evidence (the validation viewer's file shape,
+  `acceptance_validation.evidence_file`), the filer's comment (the case event
+  that carried the round), and **This filing**: the village's rounds for that
+  authority as a chain -- Filed, Returned (reason), Filed again, Confirmed.
+- Index `ix_acc_sub_authority_submitted (authority, submitted_at)` serves the
+  month list; `(village_id, authority)` was already covered.
+
+The filling panel's own history (`GET /acceptance/cases/{id}/history`) now
+has **filed** and **returned** steps of their own: a contractor's filing (who,
+technologies, letter) and a validation return (who, their role, the reason),
+where they used to be plain comments. The panel shows one status pill and the
+latest event; the full history opens in a popover.
+
+### The notification center: `/me/notifications/feed`
+
+A header bell for **contractors, basket teams, coordinators and the PM**.
+Viewer, regional manager and admin get `enabled: false` and no bell. It
+replaces UEP-37's Updates bell and `GET /acceptance/updates` (removed).
+
+- **The feed is derived, never written.** `services/notifications/feed.py`
+  reads records that already exist, one function per source, into one item
+  shape (`key`, `kind`, `title`, `place`, `sub`, `at`, `target`):
+  case events on the caller's cases (contractor, team); filing rounds returned
+  to a contractor (`sub:{id}:returned`) or waiting for a checker
+  (`sub:{id}:filed`); drive tests confirmed or sent back for the contractor
+  who held the site (`dt:{id}:confirmed|sent_back`), and submitted or sent
+  again for checkers (`dt:{id}:submitted`). The last 30 days, at most 60,
+  newest first. Scope is each person's pages; nobody hears of their own
+  action. "To check" items show only while the round or drive test is still
+  waiting. An item whose moment is still ahead (an imported verdict is
+  stamped at noon Tehran on its day) waits until it has come.
+- **Read state is stored, per user, on the server** (`services/notifications/reads.py`):
+  `users.notifications_read_all_at` and `notification_reads(user_id, item_key, read_at)`,
+  unique per user and key, rows older than 30 days pruned on write. An item is
+  unread when it is newer than `read_all_at` and has no row.
+  `POST /me/notifications/read {keys}` and `POST /me/notifications/read-all`
+  (204). The digest opt-out at `GET`/`PUT /me/notifications` is unrelated.
+- **The old `notifications` table** (written by `audit.notify`) is not read or
+  written by this feed. It is left as it was.
+- The browser polls every 60 s while the tab is visible and again on focus;
+  marking read is optimistic and rolled back with a toast if the call fails.
+
+### The PIP card: plan, actual and gap, like with like
+
+`/acceptance/progress` gives each stream month, beside the plans, each plan's
+own **actual**, **gap** (actual - plan) and **expected today** (the plan
+prorated by day, rounded down; the whole plan once the month has closed), plus
+`contractors_with_plan` / `contractors_total` for staff and `plans_waiting`,
+`plan_submitted`, `contractor_plan_approved_on` for a contractor.
+
+**The like-with-like rule.** Each row's actual is counted over the same scope
+as its plan. The Internal PIP is programme-wide, so its actual is the
+programme's approvals. Contractor plans have no province or region
+(`contractor_monthly_plans` has none), so for a coordinator (or anyone whose
+provinces are narrowed) the Contractor PIP row is the plans of the drive-test
+contractors working in their provinces, and its actual is those contractors'
+approvals everywhere. The card's Approved to date stays the reader's own scope.
+With a province filter there is no plan (`plans_available: false`) and the
+card shows actual only. A contractor gets only its own plan and approvals,
+never the Internal PIP (`internal_*` are null).
+
 ## 6. Roles and permissions
 
 Ten roles. Six are staff and workflow roles; four exist solely to own health-check

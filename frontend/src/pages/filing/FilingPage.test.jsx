@@ -3,6 +3,7 @@
 // village, the letter row only after a change), and Fill by letter (§3).
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import axe from 'axe-core'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -12,6 +13,7 @@ vi.mock('../../shell/HomeData', () => ({ useHomeData: () => ({ data: null, reloa
 vi.mock('../../shell/crumbs', () => ({ usePageCrumb: () => {} }))
 const api = vi.hoisted(() => ({
   fetchVillages: vi.fn(), fetchCategories: vi.fn(), saveUpdate: vi.fn(), uploadScan: vi.fn(),
+  fetchFilings: vi.fn(), fetchFiling: vi.fn(), fetchHistory: vi.fn(),
 }))
 vi.mock('./api', () => api)
 
@@ -54,6 +56,8 @@ beforeEach(() => {
   api.fetchCategories.mockResolvedValue(CATS)
   api.saveUpdate.mockResolvedValue({ applied: [1], in_validation: [] })
   api.uploadScan.mockResolvedValue({ scan_id: 'scan-1', filename: 'letter.pdf' })
+  api.fetchFilings.mockResolvedValue({ rows: [], total: 0, next_cursor: null })
+  api.fetchHistory.mockResolvedValue({ authority: 'ICT', dt_date: '2026-11-28', dt_legacy: false, days_since_dt: 6, steps: [] })
 })
 
 describe('ICT filing', () => {
@@ -113,7 +117,8 @@ describe('ICT filing', () => {
     api.fetchVillages.mockResolvedValue(payload([row(1, 'waiting', { returned: back })], CONTRACTOR))
     renderPage()
     await screen.findByRole('heading', { name: 'روستا 1' })
-    expect(within(panel()).getByText(/Returned by the PM/)).toBeInTheDocument()
+    // UEP-41: one latest-event row (who, their role and the day), the reason under it.
+    expect(within(panel()).getByText('Returned by Sara (PM) · 2 Dec')).toBeInTheDocument()
     expect(within(panel()).getByText('Scan is unreadable')).toBeInTheDocument()
     expect(within(panel()).getByRole('textbox', { name: /Letter number/ })).toHaveValue('۹۹۴۱')
     expect(within(panel()).getByRole('textbox', { name: /Comment/ })).toHaveValue('Rejected 4G')
@@ -351,5 +356,136 @@ describe('Fill by letter', () => {
       scan_ids: ['scan-1'], items: [{ village_id: 3, techs: { '2G': 'approved', '3G': 'approved', '4G': 'approved' }, category: null }],
     })
     expect(await screen.findByText(/submitted · 1 villages updated/)).toBeInTheDocument()
+  })
+})
+
+
+// --------------------------------------------------------------------------
+// UEP-41: the History tab and the village history popover
+// --------------------------------------------------------------------------
+const AXE = {
+  runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] },
+  rules: { 'color-contrast': { enabled: false } },
+}
+const violations = async (node) => (await axe.run(node, AXE)).violations.map((v) => v.id)
+
+const filing = (id, extra = {}) => ({
+  submission_id: id, village_id: id, village_code: `V-${id}`, village_name: `روستا ${id}`, site_code: `ESF-${id}`,
+  province: 'اصفهان', authority: 'ICT', round: 1, techs: [{ tech: '2G', result: 'approved' }, { tech: '4G', result: 'rejected' }],
+  letter_no: `98${id}`, letter_date: '2026-11-20', filed_by: 'Majid', filed_at: `2026-12-0${id}T09:00:00`,
+  by_staff: false, status: 'waiting', reviewed_by: null, reviewed_at: null, review_comment: null, ...extra,
+})
+const detailOf = (row) => ({
+  ...row, evidence: [], comment: 'Signed by the ICT office',
+  chain: [
+    { title: 'Filed by Majid', at: '2026-12-01T09:00:00', sub: '2G approved · letter 981', dot: 'filed' },
+    { title: 'Returned by Sara', at: '2026-12-02T09:00:00', sub: 'Wrong attachment', dot: 'returned' },
+  ],
+})
+
+describe('the History tab', () => {
+  const ROUNDS = [filing(3), filing(2, { status: 'returned', review_comment: 'Wrong attachment' }), filing(1, { status: 'confirmed' })]
+  beforeEach(() => {
+    api.fetchFilings.mockResolvedValue({ rows: ROUNDS, total: 3, next_cursor: null })
+    api.fetchFiling.mockImplementation((id) => Promise.resolve(detailOf(ROUNDS.find((r) => r.submission_id === id))))
+  })
+
+  it('opens from the tablist, keeps ?view=history and lists rounds newest first', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByRole('heading', { name: 'روستا 1' })
+    await user.click(screen.getByRole('tab', { name: /History/ }))
+    const list = await screen.findByRole('region', { name: 'Filings' })
+    expect(within(list).getAllByRole('row').slice(1).map((r) => within(r).getByText(/^روستا/).textContent))
+      .toEqual(['روستا 3', 'روستا 2', 'روستا 1'])
+    expect(within(list).getByText('Wrong attachment')).toBeInTheDocument()
+    expect(api.fetchFilings).toHaveBeenCalledWith(expect.objectContaining({ authority: 'ICT', status: 'all' }))
+  })
+
+  it('shows the selected round read-only, with its chain', async () => {
+    renderPage('/filing/ict?view=history')
+    await screen.findByRole('heading', { name: 'روستا 3' })
+    const detail = screen.getByRole('region', { name: 'Filing detail' })
+    expect(within(detail).getByText('This filing')).toBeInTheDocument()
+    expect(within(detail).getByText('Returned by Sara')).toBeInTheDocument()
+    expect(within(detail).getByText('Signed by the ICT office')).toBeInTheDocument()
+    expect(within(detail).getByText('Read-only')).toBeInTheDocument()
+    expect(within(detail).queryByRole('button', { name: /Save/ })).toBeNull()
+  })
+
+  it('sorts on a header click, with aria-sort, and moves with the arrow keys', async () => {
+    const user = userEvent.setup()
+    renderPage('/filing/ict?view=history')
+    const list = await screen.findByRole('region', { name: 'Filings' })
+    await within(list).findByText('روستا 3')
+    const filed = within(list).getByRole('columnheader', { name: /Filed/ })
+    expect(filed).toHaveAttribute('aria-sort', 'descending')
+    await user.click(within(filed).getByRole('button'))
+    expect(filed).toHaveAttribute('aria-sort', 'ascending')
+    await user.keyboard('{ArrowDown}')
+    expect(await screen.findByRole('heading', { name: 'روستا 2' })).toBeInTheDocument()
+  })
+
+  it('filters by status through the server', async () => {
+    const user = userEvent.setup()
+    renderPage('/filing/ict?view=history')
+    await screen.findByRole('region', { name: 'Filings' })
+    await user.click(screen.getByRole('button', { name: 'Returned' }))
+    await waitFor(() => expect(api.fetchFilings).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'returned' })))
+  })
+
+  it('says when a month has no filings', async () => {
+    api.fetchFilings.mockResolvedValue({ rows: [], total: 0, next_cursor: null })
+    renderPage('/filing/ict?view=history&month=2026-11')
+    expect(await screen.findByText('No filings in Nov 2026.')).toBeInTheDocument()
+  })
+
+  it('has no axe violations on either tab', async () => {
+    const { container } = renderPage()
+    await screen.findByRole('heading', { name: 'روستا 1' })
+    expect(await violations(container)).toEqual([])
+    await userEvent.click(screen.getByRole('tab', { name: /History/ }))
+    await screen.findByText('This filing')
+    expect(await violations(container)).toEqual([])
+  })
+})
+
+describe('the village history popover', () => {
+  const back = { by: 'Sara', role: 'PM', at: '2026-12-02T08:00:00', reason: 'Wrong attachment', round: 1, techs: { '2G': 'approved' } }
+  const step = (kind, title, date) => ({ kind, title, date, status_step: true, delta_days: 1, sub: null, note: null, actor: null, letter: null })
+  beforeEach(() => {
+    api.fetchVillages.mockResolvedValue(payload([row(1, 'waiting', { returned: back })], CONTRACTOR))
+    api.fetchHistory.mockResolvedValue({
+      authority: 'ICT', dt_date: '2026-11-20', dt_legacy: false, days_since_dt: 14,
+      steps: [step('dt', 'DT approved', '2026-11-20'), step('filed', 'Filed · 2G approved', '2026-11-28'),
+        step('returned', 'Returned by Sara (PM)', '2026-12-02'), step('now', 'Now · in Contractor A basket', '2026-12-04')],
+    })
+  })
+
+  it('opens as a dialog, says Hide history, and Escape gives focus back', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByRole('heading', { name: 'روستا 1' })
+    const button = await within(panel()).findByRole('button', { name: 'History (4)' })
+    expect(within(panel()).queryByText('Returned by the PM')).toBeNull()
+    await user.click(button)
+    const dialog = screen.getByRole('dialog', { name: 'ICT history' })
+    expect(button).toHaveTextContent('Hide history')
+    expect(button).toHaveAttribute('aria-expanded', 'true')
+    expect(within(dialog).getByText('Returned by Sara (PM)')).toBeInTheDocument()
+    expect(within(dialog).getByText('1 d in basket · Your earlier answers are filled in below')).toBeInTheDocument()
+    expect(dialog).toContainElement(document.activeElement)
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(button).toHaveFocus()
+    expect(button).toHaveTextContent('History (4)')
+  })
+
+  it('has no axe violations with the popover open', async () => {
+    const user = userEvent.setup()
+    const { container } = renderPage()
+    await screen.findByRole('heading', { name: 'روستا 1' })
+    await user.click(await within(panel()).findByRole('button', { name: 'History (4)' }))
+    expect(await violations(container)).toEqual([])
   })
 })
