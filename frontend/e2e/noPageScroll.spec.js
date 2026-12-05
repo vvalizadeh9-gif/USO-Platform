@@ -173,7 +173,7 @@ test.describe('filling panel 1366×768', () => {
     await page.waitForTimeout(300)
     const body = await panel.locator('.fr-panel-body').evaluate((el) => [el.scrollHeight, el.clientHeight])
     expect(body[0]).toBeLessThanOrEqual(body[1])
-    await expect(panel.getByRole('button', { name: /Save and next/ })).toBeInViewport()
+    await expect(panel.getByRole('button', { name: /Submit and next/ })).toBeInViewport()
     await expect(panel.getByRole('textbox', { name: /Comment/ })).toBeInViewport()
     const m = await pageScroll(page)
     expect(m.scrollHeight).toBeLessThanOrEqual(m.innerHeight)

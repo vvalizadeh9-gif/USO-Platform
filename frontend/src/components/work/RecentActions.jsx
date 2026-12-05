@@ -32,7 +32,7 @@ export default function RecentActions({ panelProps, extra }) {
     <WorkListCard
       {...panelProps}
       tools={extra?.tools ?? <b className="uw-card-title">History</b>}
-      description="Your recent actions. Each one can be undone for 2 minutes."
+      description={extra?.description ?? 'Your recent actions. Each one can be undone for 2 minutes.'}
     >
       {extra?.body ?? (
         actions.length === 0 ? (

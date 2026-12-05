@@ -174,6 +174,10 @@ html[data-uep-motion='reduce'] :is(.uw-step-enter, .uw-table tbody tr, .uw-resul
 /* ---- Waiting / aging: days only, red past the SLA ---- */
 .uw-days { font-variant-numeric: tabular-nums; color: var(--uep-text); }
 .uw-days.is-late { color: var(--uep-danger); font-weight: var(--uep-weight-semibold); }
+/* UEP-40: the contractor's comment on a resent drive test, one line. */
+.uw-sub-clip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A list narrowed by a link: what it shows, and the way back. */
+.uw-filter-line { display: flex; align-items: center; gap: var(--uep-space-8); margin: 0; font-size: var(--uep-fs-small); color: var(--uep-text-3); }
 .uw-sub { display: block; font-size: var(--uep-fs-caption); color: var(--uep-text-3); line-height: var(--uep-lh-meta); }
 .uw-cell-two { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; min-width: 0; line-height: var(--uep-lh-meta); }
 

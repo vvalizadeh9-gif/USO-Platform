@@ -58,6 +58,7 @@ export default function TakeActionDrawer({ open, onClose, workItemId, workflow, 
             <h3 style={{ fontSize: 15, marginBottom: 16 }}>Submit drive test</h3>
             <DriveTestSubmitForm
               onAirDate={onAirDate}
+              needsComment={Boolean(workflow?.dt_sent_back)}
               onSubmit={(payload) =>
                 act(() => submitDriveTest(workItemId, payload), 'Drive test submitted for review')
               }

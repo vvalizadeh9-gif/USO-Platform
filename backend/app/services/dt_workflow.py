@@ -389,6 +389,10 @@ def tests_list(
             "assigned_by": users.get(assignment.assigned_by),
             "submitted_at": sla.as_datetime(dt.submitted_at) if dt else None,
             "evidence_count": len(dt.evidence) if dt else 0,
+            # UEP-40: what the contractor changed, on a resent drive test.
+            "contractor_comment": (
+                dt.contractor_comment if dt and (assignment.round_no or 1) > 1 else None
+            ),
             "outcome": "DT done" if tab_key == "reviewed" else None,
             "technologies": [t for t in (wi.requested_technology or "").replace(",", " ").split() if t],
         }

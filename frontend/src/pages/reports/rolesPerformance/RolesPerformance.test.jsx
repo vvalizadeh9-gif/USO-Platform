@@ -323,8 +323,13 @@ describe('Area', () => {
     renderAt('/reports/kpi/area', 'PM')
     await screen.findByRole('heading', { name: 'Fully approved by province' })
     const rows = [...pipeline().querySelectorAll('.rp-mrow')].map((r) => r.dataset.measure)
-    expect(rows).toEqual(['villages', 'onair', 'dt', 'full', 'ict', 'cra'])
+    // UEP-40: then the Pending group, information only.
+    expect(rows).toEqual(['villages', 'onair', 'dt', 'full', 'ict', 'cra', 'full_pending', 'ict_pending', 'cra_pending'])
     expect(pipeline().querySelector('[data-measure="villages"]').tagName).toBe('DIV')
+    for (const key of ['full_pending', 'ict_pending', 'cra_pending']) {
+      expect(pipeline().querySelector(`[data-measure="${key}"]`).tagName).toBe('DIV')
+    }
+    expect(within(pipeline()).getByRole('group', { name: 'Pending' })).toHaveTextContent('Fully pending')
     expect(within(pipeline()).getByRole('button', { name: /Fully approved/ }))
       .toHaveAttribute('aria-pressed', 'true')
     // No denominators ("of 5,210") on either side; the ranking has no counts.

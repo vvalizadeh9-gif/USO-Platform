@@ -34,6 +34,9 @@ const TODO_ROWS = [
   site(3, 'SITE-3', { days_since_assigned: 12 }),
 ]
 
+// The same sites, none sent back: a first submission is date-only (UEP-34).
+const FIRST_ROWS = TODO_ROWS.map((r) => ({ ...r, status: 'with_contractor', sent_back_comment: null }))
+
 const SUBMITTED_ROWS = [
   site(4, 'SITE-4', {
     drive_test_id: 7, execution_date: '2026-11-24',
@@ -142,7 +145,7 @@ describe('the list', () => {
 
 describe('the drive test date', () => {
   it('starts empty and asks for nothing else', async () => {
-    mockQueue()
+    mockQueue({ todo: FIRST_ROWS })
     await renderPage()
     expect(dateInput()).toHaveValue('')
     expect(within(panel()).getAllByRole('textbox')).toHaveLength(1)
@@ -152,7 +155,7 @@ describe('the drive test date', () => {
   })
 
   it.each(['28 Nov 2026', '2026-11-28', '28/11/2026'])('reads %s', async (typed) => {
-    mockQueue()
+    mockQueue({ todo: FIRST_ROWS })
     await renderPage()
     await userEvent.type(dateInput(), typed)
     expect(within(panel()).getByText('3 days ago')).toBeInTheDocument()
@@ -170,7 +173,7 @@ describe('the drive test date', () => {
     ['2 Dec 2026', "The date can't be in the future"],
     ['4 Oct 2026', "The date can't be before on air (5 Oct 2026)"],
   ])('refuses "%s" on Send', async (typed, message) => {
-    mockQueue()
+    mockQueue({ todo: FIRST_ROWS })
     await renderPage()
     if (typed) await userEvent.type(dateInput(), typed)
     await userEvent.click(send())
@@ -181,7 +184,7 @@ describe('the drive test date', () => {
   })
 
   it('shows no error while typing, then shows it on leaving the field', async () => {
-    mockQueue()
+    mockQueue({ todo: FIRST_ROWS })
     await renderPage()
     await userEvent.type(dateInput(), '2 Dec')
     expect(screen.getByRole('alert')).toHaveTextContent('')
@@ -191,14 +194,14 @@ describe('the drive test date', () => {
 
   it('counts today in Tehran, not where the browser is', async () => {
     vi.setSystemTime(new Date('2026-11-30T21:00:00Z')) // already 1 Dec in Tehran
-    mockQueue()
+    mockQueue({ todo: FIRST_ROWS })
     await renderPage()
     await userEvent.type(dateInput(), '1 Dec 2026')
     expect(within(panel()).getByText('Today')).toBeInTheDocument()
   })
 
   it('has a calendar from Saturday, closed to the future and to days before on air', async () => {
-    mockQueue()
+    mockQueue({ todo: FIRST_ROWS })
     await renderPage()
     await userEvent.click(screen.getByRole('button', { name: 'Choose date from calendar' }))
     const calendar = screen.getByRole('dialog', { name: 'Choose drive test date' })
@@ -214,7 +217,7 @@ describe('the drive test date', () => {
   })
 
   it.each([['Today', '1 Dec 2026'], ['Yesterday', '30 Nov 2026']])('fills %s', async (name, shown) => {
-    mockQueue()
+    mockQueue({ todo: FIRST_ROWS })
     await renderPage()
     await userEvent.click(screen.getByRole('button', { name: 'Choose date from calendar' }))
     const calendar = screen.getByRole('dialog')
@@ -224,7 +227,7 @@ describe('the drive test date', () => {
   })
 
   it('shows the server’s reason under the field', async () => {
-    mockQueue()
+    mockQueue({ todo: FIRST_ROWS })
     mockApi.post.mockRejectedValue({ response: { data: { detail: 'A drive test is already waiting.' } } })
     await renderPage()
     await userEvent.type(dateInput(), '28 Nov 2026')
@@ -236,7 +239,7 @@ describe('the drive test date', () => {
 
 describe('after sending', () => {
   it('locks the panel, takes the row off To do and reloads', async () => {
-    mockQueue()
+    mockQueue({ todo: FIRST_ROWS })
     await renderPage()
     await userEvent.type(dateInput(), '28 Nov 2026')
     mockQueue({ todo: TODO_ROWS.filter((r) => r.work_item_id !== 2) })
@@ -254,7 +257,7 @@ describe('after sending', () => {
   })
 
   it('still hands a site back to the coordinator, without sending a drive test', async () => {
-    mockQueue()
+    mockQueue({ todo: FIRST_ROWS })
     await renderPage()
     await userEvent.click(screen.getByRole('button', { name: /Can't proceed with this site\?/ }))
     await userEvent.type(screen.getByPlaceholderText(/Describe why/), 'Access road is closed')
@@ -268,6 +271,42 @@ describe('after sending', () => {
   })
 })
 
+describe('resending a sent-back drive test (UEP-40)', () => {
+  const comment = () => screen.getByRole('textbox', { name: /What did you change\?/ })
+
+  it('asks what changed, required, only on a sent-back site', async () => {
+    mockQueue()
+    await renderPage()
+    expect(comment()).toHaveAttribute('aria-required', 'true')
+    await userEvent.click(screen.getByRole('button', { name: 'SITE-1' }))
+    expect(screen.queryByRole('textbox', { name: /What did you change\?/ })).not.toBeInTheDocument()
+  })
+
+  it('says what to fix on Send, then sends the date and the comment', async () => {
+    mockQueue()
+    await renderPage()
+    await userEvent.type(dateInput(), '28 Nov 2026')
+    await userEvent.click(send())
+    expect(mockApi.post).not.toHaveBeenCalled()
+    expect(within(panel()).getByText('Say what you changed before sending it again.')).toBeInTheDocument()
+    expect(comment()).toHaveFocus()
+    await userEvent.type(comment(), '  Drove the whole route again  ')
+    await userEvent.click(send())
+    await act(async () => {})
+    expect(mockApi.post).toHaveBeenCalledWith('/work-items/2/drive-test', {
+      execution_date: '2026-11-28', comment: 'Drove the whole route again',
+    })
+  })
+
+  it('shows the problem after leaving the box empty', async () => {
+    mockQueue()
+    await renderPage()
+    await userEvent.click(comment())
+    await userEvent.tab()
+    expect(comment()).toHaveAttribute('aria-invalid', 'true')
+  })
+})
+
 describe('keyboard only', () => {
   const tabTo = async (user, target) => {
     for (let i = 0; i < 40 && document.activeElement !== target(); i += 1) await user.tab()
@@ -275,7 +314,7 @@ describe('keyboard only', () => {
   }
 
   it('types the date, opens the calendar, picks, escapes and sends', async () => {
-    mockQueue()
+    mockQueue({ todo: FIRST_ROWS })
     await renderPage()
     const user = userEvent.setup()
     await tabTo(user, dateInput)

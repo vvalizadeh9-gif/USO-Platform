@@ -520,6 +520,8 @@ class BulkAssignmentCreate(BaseModel):
 class DriveTestCreate(BaseModel):
     execution_date: date
     report_link: str | None = None
+    #: UEP-40: what changed; required only when resending a sent-back test.
+    comment: str | None = Field(None, max_length=1000)
 
 
 class ReturnToCoordinatorRequest(BaseModel):

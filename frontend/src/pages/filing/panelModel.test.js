@@ -8,6 +8,8 @@ import {
   itemsBody,
   panelProblems,
   partialSplit,
+  RETURNED,
+  filterRows,
   problemSummary,
   letterSummary,
   openTechs,
@@ -20,6 +22,15 @@ import {
 const row = (id, extra = {}) => ({
   village_id: id, village_code: `V-${id}`, site_code: 'ESF-118', read_only: false, in_validation: false,
   techs: [{ tech: '2G', state: 'waiting' }, { tech: '3G', state: 'waiting' }], ...extra,
+})
+
+describe('the bucket filter (UEP-40)', () => {
+  it('filters by status bucket, or by returned for the Returned row', () => {
+    const rows = [row(1, { status_bucket: 'waiting' }), row(2, { status_bucket: 'waiting', returned: { reason: 'x' } })]
+    expect(filterRows(rows, null)).toHaveLength(2)
+    expect(filterRows(rows, RETURNED).map((r) => r.village_id)).toEqual([2])
+    expect(filterRows(rows, 'waiting')).toHaveLength(2)
+  })
 })
 
 describe('the village rule', () => {

@@ -700,3 +700,59 @@ def test_area_export_has_a_pending_column_per_measure(client, actors):
                for c in row if c is not None]
     assert any(h.endswith(" pending") for h in headers)
     assert "Pending" in headers
+
+# ----- UEP-40 F: pending rows and the contractor the DT dashboard uses -------
+
+
+def test_uep40_f_pending_is_dt_done_minus_approved(client, actors):
+    p = _get(client, actors["pm"], "area", breakdown="province")
+    t = p["totals"]
+    # 34 DT-done villages: 1 fully approved, 8 ICT, 1 CRA (all on DT-done sites).
+    assert (t["full_pending"], t["ict_pending"], t["cra_pending"]) == (33, 26, 33)
+    for key in ("full_pending", "ict_pending", "cra_pending"):
+        assert sum(r["pending"][key] for r in p["rows"]) == t[key]
+    tehran = next(r for r in p["rows"] if r["name"] == "Tehran")["pending"]
+    assert tehran == {"full_pending": 11, "ict_pending": 9, "cra_pending": 11}
+
+
+def test_uep40_f_an_in_app_assignment_counts_for_its_contractor(client, actors):
+    from app.models.reference import Contractor, Province
+    from app.models.workitem import Assignment, Site, Village, WorkItem
+
+    before = _get(client, actors["pm"], "area")["totals"]
+    db = SessionLocal()
+    try:
+        alpha = db.query(Contractor).filter_by(name=ALPHA).one()
+        beta = db.query(Contractor).filter_by(name=BETA).one()
+        site = Site(site_code="Z2", province_id=db.query(Province).filter_by(name=ZANJAN).one().id)
+        db.add(site)
+        db.flush()
+        # CPM still says Beta; the app reassigned it to Alpha.
+        wi = WorkItem(site_id=site.id, site_type="A", requested_technology="2G", last_stage=ON_AIR,
+                      dt_status="Done", dt_date_gregorian=sh(1405, 7, 4),
+                      dt_sc_contractor_id=beta.id, current_stage="New")
+        db.add(wi)
+        db.flush()
+        db.add(Assignment(work_item_id=wi.id, assignment_type="official", contractor_id=alpha.id,
+                          assigned_at=at(1405, 7, 1), is_active=True))
+        db.add_all([Village(work_item_id=wi.id, village_code=f"Z2-{i}", target_classification="هدف")
+                    for i in range(3)])
+        db.commit()
+    finally:
+        db.close()
+
+    # The contractor's pipeline holds it, as their drive test dashboard does.
+    mine = _get(client, actors["contractor"], "area")
+    assert mine["totals"]["villages"] == 22 + 3
+    assert mine["totals"]["full_pending"] == mine["totals"]["dt"]["count"] - mine["totals"]["full"]["count"]
+    # The PM's country totals only grow by the new site; the contractor
+    # breakdown credits Alpha, not CPM's Beta.
+    after = _get(client, actors["pm"], "area")["totals"]
+    assert after["villages"] == before["villages"] + 3
+    assert after["full_pending"] == before["full_pending"] + 3
+    by_contractor = {r["name"]: r for r in _get(client, actors["pm"], "area", breakdown="contractor")["rows"]}
+    alpha_row = _get(client, actors["pm"], "area", lens="contractor", key=ALPHA)["totals"]
+    assert alpha_row["villages"] == 22 + 3
+    assert by_contractor[ALPHA]["villages"] == 22 + 3
+    assert by_contractor[BETA]["villages"] == 10 + 4
+

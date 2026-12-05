@@ -54,6 +54,11 @@ function filingTarget(search, user) {
   // Baskets and Home links name a village; it stays selected.
   const village = params.get('village') ? `?village=${encodeURIComponent(params.get('village'))}` : ''
   if (isTeamBasketRole(user)) return `/acceptance/basket${search}`
+  // UEP-40: Home's "Returned" row: the returned villages (ICT first; the page
+  // moves on to CRA when ICT has none).
+  if (params.get('tab') === 'returned') {
+    return `${(params.get('authority') || '').toUpperCase() === 'CRA' ? '/filing/cra' : '/filing/ict'}?bucket=returned`
+  }
   return `${(params.get('authority') || '').toUpperCase() === 'CRA' ? '/filing/cra' : '/filing/ict'}${village}`
 }
 

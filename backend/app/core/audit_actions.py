@@ -128,3 +128,8 @@ def status_change_action(new_status: str, previous_status: str | None = None) ->
 # hidden from Drive test.
 CONTRACTOR_CREATED = "contractor.created"
 CONTRACTOR_VISIBILITY_CHANGED = "contractor.visibility_changed"
+
+# UEP-40: Admin > Reasons. A reason or rejection category added, or renamed,
+# switched off, reordered or given a new owner.
+REASON_CREATED = "reason.created"
+REASON_CHANGED = "reason.changed"

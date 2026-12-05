@@ -14,6 +14,8 @@ import Icon from './Icon'
  * is a listbox: Enter/Space/↓ open it, ↑/↓ move, typing jumps to a match,
  * Enter selects, Esc closes and returns focus. Above 10 options a search box
  * sits on top. Motion: a 120ms fade/scale, none under reduced motion.
+ * Near the bottom of the screen the menu opens upwards (UEP-40), measured
+ * afresh on every open.
  */
 export default function Select({
   value,
@@ -38,6 +40,7 @@ export default function Select({
   const options = useMemo(() => optionsProp?.map(normalise) ?? readOptions(children), [optionsProp, children])
   const current = options.find((o) => o.value === String(value ?? ''))
   const [open, setOpen] = useState(false)
+  const [up, setUp] = useState(false)
   const [active, setActive] = useState(-1)
   const [query, setQuery] = useState('')
   const typed = useRef({ text: '', at: 0 })
@@ -77,6 +80,7 @@ export default function Select({
     if (disabled) return
     setQuery('')
     setActive(Math.max(0, options.findIndex((o) => o.value === current?.value)))
+    setUp(opensUp(triggerRef.current, menuHeight(options.length, withSearch)))
     setOpen(true)
   }
 
@@ -161,7 +165,7 @@ export default function Select({
 
   const label = current ? current.label : placeholder ?? ''
   return (
-    <div className={`uep-select ${open ? 'is-open' : ''} ${className}`.trim()} ref={wrapRef} style={style}>
+    <div className={`uep-select ${open ? 'is-open' : ''} ${open && up ? 'is-up' : ''} ${className}`.replace(/\s+/g, ' ').trim()} ref={wrapRef} style={style}>
       <button
         ref={triggerRef}
         id={triggerId}
@@ -232,6 +236,27 @@ export default function Select({
       )}
     </div>
   )
+}
+
+const OPTION_HEIGHT = 32
+const LIST_MAX = 280
+const SEARCH_HEIGHT = 36
+const MENU_CHROME = 14 // padding, border and the 4px gap to the trigger
+
+/** The menu's expected height: its list (at most 280px), the search box when
+ * there is one, and its padding. */
+export function menuHeight(count, withSearch) {
+  return Math.min(LIST_MAX, Math.max(1, count) * OPTION_HEIGHT) + (withSearch ? SEARCH_HEIGHT : 0) + MENU_CHROME
+}
+
+/** True when the menu does not fit below the trigger and there is more room
+ * above it than below. */
+export function opensUp(trigger, height) {
+  if (!trigger?.getBoundingClientRect) return false
+  const rect = trigger.getBoundingClientRect()
+  const below = window.innerHeight - rect.bottom
+  const above = rect.top
+  return below < height && above > below
 }
 
 function textOf(node) {

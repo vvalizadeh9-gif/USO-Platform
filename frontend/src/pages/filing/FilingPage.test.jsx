@@ -3,7 +3,7 @@
 // village, the letter row only after a change), and Fill by letter (§3).
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }))
@@ -146,7 +146,7 @@ describe('ICT filing', () => {
     await user.click(within(within(p).getByRole('group', { name: '4G result' })).getByRole('button', { name: /Rejected/ }))
     expect(within(p).getByText('Letter number')).toBeInTheDocument()
     expect(within(p).getByText(/Village rejected · category/)).toBeInTheDocument()
-    await user.click(within(p).getByRole('button', { name: /Save and next/ }))
+    await user.click(within(p).getByRole('button', { name: /Submit and next/ }))
     expect(within(p).getByText('Pick a category.')).toBeInTheDocument()
     expect(api.saveUpdate).not.toHaveBeenCalled()
     await user.click(within(p).getByRole('radio', { name: 'NWG RND' }))
@@ -169,13 +169,13 @@ describe('ICT filing', () => {
     await user.upload(fileInput, new File(['%PDF'], 'letter.pdf', { type: 'application/pdf' }))
     expect(await within(p).findByText('4 B')).toBeInTheDocument()
     await user.type(within(p).getByRole('textbox', { name: /Comment/ }), 'Letter received')
-    await user.click(within(p).getByRole('button', { name: /Save and next/ }))
+    await user.click(within(p).getByRole('button', { name: /Submit and next/ }))
     await waitFor(() => expect(api.saveUpdate).toHaveBeenCalled())
     expect(api.saveUpdate.mock.calls[0][0]).toMatchObject({
       authority: 'ICT', letter_no: '9870', letter_date: '2026-11-20', scan_ids: ['scan-1'],
       items: [{ village_id: 1, techs: { '2G': 'approved', '3G': 'rejected', '4G': 'approved' }, category: 'nwg_rnd' }],
     })
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('روستا 1 · ICT saved'))
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('روستا 1 · ICT submitted'))
   })
 
   it('locks a village that is in validation', async () => {
@@ -195,7 +195,7 @@ describe('ICT filing', () => {
     expect(within(p).getByRole('textbox', { name: /Letter number/ })).toHaveValue('')
     expect(within(p).getByRole('textbox', { name: /Letter date/ })).toHaveValue('')
     expect(within(p).queryByText(/\*/, { selector: '.fd *' })).toBeNull()
-    await user.click(within(p).getByRole('button', { name: /Save and next/ }))
+    await user.click(within(p).getByRole('button', { name: /Submit and next/ }))
     expect(within(p).getByText('Enter the letter number.')).toBeInTheDocument()
     expect(within(p).getAllByText('Pick the letter date.').length).toBeGreaterThan(0)
     expect(within(p).getByText('Add a comment.')).toBeInTheDocument()
@@ -210,7 +210,7 @@ describe('ICT filing', () => {
     await user.clear(within(p).getByRole('textbox', { name: /Letter date/ }))
     await user.type(within(p).getByRole('textbox', { name: /Letter date/ }), '2026-11-20')
     await user.type(within(p).getByRole('textbox', { name: /Comment/ }), 'ok')
-    await user.click(within(p).getByRole('button', { name: /Save and next/ }))
+    await user.click(within(p).getByRole('button', { name: /Submit and next/ }))
     await waitFor(() => expect(api.saveUpdate).toHaveBeenCalled())
     expect(api.saveUpdate.mock.calls[0][0]).toMatchObject({ letter_no: '9870/ص', letter_date: '2026-11-20', scan_ids: [] })
   })
@@ -225,11 +225,11 @@ describe('ICT filing', () => {
     await user.type(within(p).getByRole('textbox', { name: /Letter number/ }), '9870')
     await user.type(within(p).getByRole('textbox', { name: /Letter date/ }), '2026-11-20')
     await user.type(within(p).getByRole('textbox', { name: /Comment/ }), '2G only')
-    await user.click(within(p).getByRole('button', { name: /Save and next/ }))
-    const dialog = await screen.findByRole('dialog', { name: 'Save a partial result?' })
+    await user.click(within(p).getByRole('button', { name: /Submit and next/ }))
+    const dialog = await screen.findByRole('dialog', { name: 'Submit a partial result?' })
     expect(within(dialog).getByText('Only 2G has a result. 3G, 4G will stay waiting for ICT.')).toBeInTheDocument()
     expect(api.saveUpdate).not.toHaveBeenCalled()
-    await user.click(within(dialog).getByRole('button', { name: 'Save 2G only' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Submit 2G only' }))
     await waitFor(() => expect(api.saveUpdate).toHaveBeenCalled())
     expect(api.saveUpdate.mock.calls[0][0].items[0].techs).toEqual({ '2G': 'approved' })
   })
@@ -280,6 +280,29 @@ describe('ICT filing', () => {
     await user.keyboard('{ArrowDown}')
     expect(await screen.findByRole('heading', { name: 'روستا 2' })).toBeInTheDocument()
   })
+
+  // UEP-40 E: Home's "Returned" row lands on the returned villages only.
+  const back = { by: 'Sara', role: 'PM', at: '2026-12-02T08:00:00', reason: 'Wrong attachment', round: 1, techs: {} }
+
+  it('shows only the returned villages from a bucket=returned link', async () => {
+    api.fetchVillages.mockResolvedValue(payload([row(1, 'waiting'), row(2, 'waiting', { returned: back }), row(3, 'rejected')], CONTRACTOR))
+    renderPage('/filing/ict?bucket=returned')
+    expect(await screen.findByRole('heading', { name: 'روستا 2' })).toBeInTheDocument()
+    expect(screen.getAllByRole('row')).toHaveLength(2)
+  })
+
+  it('goes on to CRA when ICT has nothing returned', async () => {
+    api.fetchVillages.mockResolvedValue(payload([row(1, 'waiting')], CONTRACTOR))
+    render(
+      <MemoryRouter initialEntries={['/filing/ict?bucket=returned']}>
+        <Routes>
+          <Route path="/filing/ict" element={<FilingPage authority="ICT" />} />
+          <Route path="/filing/cra" element={<p>CRA filing page</p>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    expect(await screen.findByText('CRA filing page')).toBeInTheDocument()
+  })
 })
 
 describe('Fill by letter', () => {
@@ -295,7 +318,7 @@ describe('Fill by letter', () => {
     expect(screen.getByText('V-XXX-1 not found')).toBeInTheDocument()
     expect(screen.getByText('2 villages')).toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: /approved$/, pressed: true })).toHaveLength(6)
-    await user.click(screen.getByRole('button', { name: /Save 2 villages/ }))
+    await user.click(screen.getByRole('button', { name: /Submit 2 villages/ }))
     expect(screen.getByText('Fix 3 things to save')).toBeInTheDocument()
     expect(api.saveUpdate).not.toHaveBeenCalled()
   })
@@ -322,11 +345,11 @@ describe('Fill by letter', () => {
     expect(await screen.findByText('4 B')).toBeInTheDocument()
     await user.type(codes(), 'V-3 ')
     await user.type(screen.getByRole('textbox', { name: /Comment/ }), 'Letter received')
-    await user.click(screen.getByRole('button', { name: /Save 1 villages/ }))
+    await user.click(screen.getByRole('button', { name: /Submit 1 villages/ }))
     await waitFor(() => expect(api.saveUpdate).toHaveBeenCalled())
     expect(api.saveUpdate.mock.calls[0][0]).toMatchObject({
       scan_ids: ['scan-1'], items: [{ village_id: 3, techs: { '2G': 'approved', '3G': 'approved', '4G': 'approved' }, category: null }],
     })
-    expect(await screen.findByText(/saved · 1 villages updated/)).toBeInTheDocument()
+    expect(await screen.findByText(/submitted · 1 villages updated/)).toBeInTheDocument()
   })
 })

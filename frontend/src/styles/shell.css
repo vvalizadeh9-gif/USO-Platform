@@ -777,6 +777,7 @@ html[data-uep-motion='reduce'] .uep-search-progress i { animation: none; }
 @keyframes uep-select-in { from { opacity: 0; transform: scale(0.98); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .uep-select-menu { animation: none; } }
 html[data-uep-motion='reduce'] .uep-select-menu { animation: none; }
+.uep-select.is-up .uep-select-menu { top: auto; bottom: calc(100% + 4px); transform-origin: bottom; }
 .uep-select-menu ul { list-style: none; margin: 0; padding: 0; max-height: 280px; overflow-y: auto; }
 .uep-select-search {
   width: 100%;

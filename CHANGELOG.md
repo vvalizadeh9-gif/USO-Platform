@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Bug round 2 (UEP-40).** User note: "UEP-40: Tests page has no tabs and uses Confirm; dropdowns open upwards near the bottom; contractors say what they changed when resending a sent-back drive test; filing buttons say Submit; returned villages show in the contractor's own work; Roles performance pipeline matches the Drive test dashboard and shows pending; Admin manages rejection categories and reasons."
+  - **API.** Resending a sent-back drive test (`POST /work-items/{id}/drive-test` and `/drive-test/upload`) needs `comment`: 422 without one. `/drive-test/tests` rows add `contractor_comment` (round 2 and later). Explorer's workflow adds `dt_sent_back`. `/kpi/area` adds `full_pending`, `ict_pending`, `cra_pending` to the totals and `pending` to each row. New: `GET /reasons/dt-send-back`, `GET /reasons/validation-return`, `GET|POST|PATCH /admin/rejection-categories`, `GET|POST|PATCH /admin/reasons/{kind}`. Home gains the contractor queue `case_returned`.
+  - **Figures that change.** A contractor's Roles performance pipeline counts the sites of their in-app assignments (the Drive test dashboard's work items), not CPM's subcontractor column; "Waiting for ICT/CRA" no longer counts returned villages, which move to "Returned". Rail badges are unchanged.
+  - **Rules.** A validation return or a DT send-back whose reason needs a note (Other) is refused without one.
+  - **Deploy:** one image tag, **one migration** (`drive_tests.contractor_comment`, `workflow_reasons` + seed, feature `reasons`), no environment change.
+
 - **Validation and the contractor Monthly plan (UEP-39).** User note: "UEP-39: ICT and CRA validation show full village names, labelled Confirm and Return buttons and a letter panel you can hide; the contractor Monthly plan is one screen with a month stepper, four plan cards and where you stand for DT, Acceptance, ICT and CRA."
   - **API (additive).** `GET /pip/my` returns `current_month` and `history` for the stream asked: drive tests as before, villages for Acceptance, ICT and CRA. It adds `contractor_name`.
   - **Fix.** A toast no longer makes a page that is showing it reload; on the Monthly plan this erased the numbers just typed.

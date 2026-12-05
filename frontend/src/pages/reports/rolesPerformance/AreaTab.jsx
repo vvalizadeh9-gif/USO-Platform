@@ -37,6 +37,14 @@ import {
 /** How many rows furthest behind national have their gap in danger ink. */
 const LOUD_BEHIND = 3
 
+/** UEP-40: DT-done villages still waiting for each approval, in the order of
+ * the approved rows. Information, not a measure to rank on. */
+const PENDING_ROWS = [
+  { key: 'full_pending', label: 'Fully pending' },
+  { key: 'ict_pending', label: 'ICT pending' },
+  { key: 'cra_pending', label: 'CRA pending' },
+]
+
 export default function AreaTab({ scope, onScope, search }) {
   const toast = useToast()
   const [params, setParams] = useSearchParams()
@@ -105,6 +113,18 @@ export default function AreaTab({ scope, onScope, search }) {
                   ),
                 })),
               ],
+            }, {
+              key: 'pending',
+              title: 'Pending',
+              icon: 'time',
+              unit: 'villages',
+              rows: PENDING_ROWS.map((p) => ({
+                key: p.key,
+                label: p.label,
+                kind: 'info',
+                compact: true,
+                value: <Num>{fmtCount(data.totals[p.key] ?? 0)}</Num>,
+              })),
             }]}
           />
         ) : (

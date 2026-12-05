@@ -3,7 +3,7 @@
 //
 // Health check: 1 Assign → 2 Checks. Ready goes on to Drive test Assign;
 // Problematic goes to Remediation and comes back to Assign as a re-check.
-// Drive test: 3 Assign → 4 Tests. Accept is DT done; Send back is Round 2 with
+// Drive test: 3 Assign → 4 Tests. Confirm is DT done; Send back is Round 2 with
 // the same contractor. The step lives in the URL (`?tab=`), so Back and
 // Forward walk through it, and every older `?tab=` still lands somewhere.
 

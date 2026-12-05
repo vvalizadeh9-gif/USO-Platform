@@ -19,6 +19,7 @@ from app.core.deps import CONTRACTOR
 from app.core.province_directory import UNKNOWN_PROVINCE_LABEL
 from app.models.reference import User
 from app.services import kpi
+from app.services.visibility import visible_work_item_ids
 from app.services.performance import definitions as D
 from app.services.performance import facts as F
 from app.services.performance.common import (
@@ -96,21 +97,36 @@ def payload(
     facts = F.load(db)
     ownership = Ownership.load(db)
     cells = facts.cells()
-    in_scope = ownership.in_scope(scope, dated=False)
-    mine = {k: c for k, c in cells.items() if in_scope(*k)}
+    mine = _own_cells(db, user, facts, ownership, scope, cells)
     here = F.total(mine.values())
 
     return {
         "scope": scope_dict(scope),
         "as_of": kpi.last_cpm_import(db),
         "read_only": user.role.name == kpi.VIEWER,
-        "totals": {"villages": here.villages, **_measures(here)},
+        "totals": {"villages": here.villages, **_measures(here), **_pending(here)},
         "national": _national(user, cells),
         "breakdown": breakdown,
         "breakdowns": offered,
         "rows": _rows(mine, _key_fn(breakdown, ownership)),
         "low_sample_threshold": D.LOW_SAMPLE_DT_DONE,
     }
+
+
+def _own_cells(db: Session, user: User, facts: F.Facts, ownership: Ownership,
+               scope: kpi.Scope, cells: dict[F.CellKey, F.Cell]) -> dict[F.CellKey, F.Cell]:
+    """The scope's cells. A contractor's are exactly the work items their Drive
+    test dashboard counts (UEP-40): every one they hold or have held."""
+    if user.role.name == CONTRACTOR:
+        ids = set(db.execute(visible_work_item_ids(user, db)).scalars())
+        return facts.cells_of(ids)
+    in_scope = ownership.in_scope(scope, dated=False)
+    return {k: c for k, c in cells.items() if in_scope(*k)}
+
+
+def _pending(cell: F.Cell) -> dict:
+    """UEP-40: DT-done villages still waiting for each approval."""
+    return {"full_pending": cell.full_open, "ict_pending": cell.ict_open, "cra_pending": cell.cra_open}
 
 
 def _national(user: User, cells: dict[F.CellKey, F.Cell]) -> dict:
@@ -162,6 +178,7 @@ def _rows(cells: dict[F.CellKey, F.Cell], key_fn: KeyFn) -> list[dict]:
             "gaps_key": gaps_key,
             "villages": cell.villages,
             "measures": _measures(cell),
+            "pending": _pending(cell),
             "low_sample": low_sample(cell),
         }
         for (name, gaps_key), cell in grouped.items()

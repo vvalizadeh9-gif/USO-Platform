@@ -80,7 +80,8 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768
         expect(result.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.html).join(' | ')}`)).toEqual([])
       }
       await page.getByRole('button', { name: 'Send for approval' }).click()
-      await expect(page.getByRole('alert')).toHaveText('Enter the drive test date')
+      // The first row was sent back: it also asks what changed (UEP-40).
+      await expect(page.getByRole('alert')).toHaveText(['Enter the drive test date', 'Say what you changed before sending it again.'])
       await page.screenshot({ path: `test-results/my-drive-tests-error-${viewport.width}.png` })
       await check()
       await page.getByRole('button', { name: 'Choose date from calendar' }).click()

@@ -60,4 +60,45 @@ describe('Select', () => {
     fireEvent.change(search, { target: { value: 'lam' } })
     expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['Lambda'])
   })
+
+  // UEP-40 B: a select near the bottom of a card opens upwards.
+  const placeAt = (top) => {
+    combo().getBoundingClientRect = () => ({ top, bottom: top + 32, left: 0, right: 200, width: 200, height: 32 })
+  }
+  const wrapper = () => combo().closest('.uep-select')
+
+  it('opens upwards when there is no room below, and Esc gives focus back', () => {
+    render(<Harness count={5} />)
+    placeAt(window.innerHeight - 60)
+    combo().focus()
+    fireEvent.keyDown(combo(), { key: 'Enter' })
+    expect(wrapper()).toHaveClass('is-open', 'is-up')
+    fireEvent.keyDown(combo(), { key: 'Escape' })
+    expect(wrapper()).not.toHaveClass('is-up')
+    expect(document.activeElement).toBe(combo())
+  })
+
+  it('opens downwards when the menu fits below', () => {
+    render(<Harness count={5} />)
+    placeAt(40)
+    fireEvent.click(combo())
+    expect(wrapper()).toHaveClass('is-open')
+    expect(wrapper()).not.toHaveClass('is-up')
+  })
+})
+
+describe('menu placement helpers', () => {
+  it('sizes the menu by its options, capped, with the search box', async () => {
+    const { menuHeight } = await import('./Select')
+    expect(menuHeight(3, false)).toBe(3 * 32 + 14)
+    expect(menuHeight(40, true)).toBe(280 + 36 + 14)
+  })
+
+  it('opens up only when below is short and above is roomier', async () => {
+    const { opensUp } = await import('./Select')
+    const at = (top) => ({ getBoundingClientRect: () => ({ top, bottom: top + 32 }) })
+    expect(opensUp(at(window.innerHeight - 50), 200)).toBe(true)
+    expect(opensUp(at(10), 200)).toBe(false)
+    expect(opensUp(null, 200)).toBe(false)
+  })
 })

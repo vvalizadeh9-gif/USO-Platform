@@ -1319,11 +1319,13 @@ def _drive_test_events(
                 "round_no": round_no,
                 "kind": "dt_submitted",
                 "title": "Drive test submitted",
-                "detail": (
-                    f"Executed {dt.execution_date}"
-                    if dt.execution_date
-                    else None
-                ),
+                # UEP-40: a resent drive test says what the contractor changed.
+                "detail": " · ".join(
+                    part for part in (
+                        f"Executed {dt.execution_date}" if dt.execution_date else None,
+                        dt.contractor_comment,
+                    ) if part
+                ) or None,
                 "actor": imported_actor(db, dt, None),
             }
         )
@@ -1338,7 +1340,7 @@ def _drive_test_events(
                 # rather than sharing one with a rejection — the drawer marks
                 # it differently, and it is the event people scan for.
                 "kind": "dt_approved" if approved else "dt_rejected",
-                "title": "Drive test approved — DT Done"
+                "title": "Drive test confirmed — DT Done"
                 if approved
                 else f"Drive test {dt.status.lower()}",
                 "detail": dt.coordinator_comment,

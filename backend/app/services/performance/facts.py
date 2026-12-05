@@ -23,6 +23,12 @@ resolved               :func:`drive_test_analytics.problem_events`, the
                        function the monthly snapshot itself is built on.
 =====================  ==================================================
 
+A site's contractor is its **effective** one (UEP-40): the live in-app
+assignment first, then the CPM drive-test contractor -- the rule the Drive
+test dashboard counts by (``drive_test_analytics.effective_contractor_id``),
+so a site assigned in the app after the last CPM import is its new
+contractor's on both pages.
+
 "Today" (the Area tab) is read from the same rows: a village is on air when
 its site is, DT done when its site is, approved when its cached status says
 so. One load, so a figure on Month and the same figure on Area cannot come
@@ -129,6 +135,8 @@ class Cell:
     waiting_dt: int = 0
     ict_open: int = 0
     cra_open: int = 0
+    #: UEP-40: DT-done villages not yet approved by both ICT and CRA.
+    full_open: int = 0
     sites: int = 0
     sites_on_air: int = 0
     sites_dt_done: int = 0
@@ -161,6 +169,14 @@ class Facts:
         if self._cells is None:
             self._cells = _fold_cells(self.sites, self.villages)
         return self._cells
+
+    def cells_of(self, site_ids: set[int]) -> dict[CellKey, Cell]:
+        """Today's counters over these work items only: a contractor's area is
+        exactly the work items their Drive test dashboard counts (UEP-40)."""
+        return _fold_cells(
+            [s for s in self.sites if s.id in site_ids],
+            [v for v in self.villages if v.site.id in site_ids],
+        )
 
     def dated(
         self, measure: str, unit: str, window: Window | None = None
@@ -236,7 +252,7 @@ def _site_now(row, province_names, contractor_names, first_seen) -> SiteNow:
     return SiteNow(
         id=row.id,
         province_fa=province_names.get(province_id),
-        contractor=contractor_names.get(row.dt_sc_contractor_id),
+        contractor=contractor_names.get(dta.effective_contractor_id(row)),
         on_air=on_air,
         dt_done=dt_done,
         problematic=dta.is_problematic(row),
@@ -382,6 +398,7 @@ def _fold_cells(sites: list[SiteNow], villages: list[VillageNow]) -> dict[CellKe
         c.waiting_dt += site.on_air and not site.dt_done
         c.ict_open += site.dt_done and not village.ict
         c.cra_open += site.dt_done and not village.cra
+        c.full_open += site.dt_done and not village.fully
     return cells
 
 

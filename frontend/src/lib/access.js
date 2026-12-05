@@ -63,6 +63,7 @@ export const FEATURE = Object.freeze({
   /** Admin › Sign-in page (UEP-26). */
   SIGNIN_SETTINGS: 'signin_settings',
   PROBLEM_CATEGORIES: 'problem_categories',
+  REASONS: 'reasons',
   PROVINCES: 'provinces',
   ACTION_SLA: 'action_sla',
   CPM_IMPORT: 'cpm_import',

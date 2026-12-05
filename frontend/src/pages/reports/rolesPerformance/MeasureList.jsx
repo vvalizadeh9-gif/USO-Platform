@@ -6,7 +6,8 @@
 //   kind 'headline'  the group's main measure: bold name, 20px figure
 //        'minor'     a 34px row in secondary ink
 //        'even'      a 60px row, figure over a muted sub line (Area)
-//        'info'      not a choice: a grey line with no button (Total villages)
+//        'info'      not a choice: a grey line with no button (Total villages);
+//                    `compact` makes it a short line (Area's Pending rows)
 import { IconTile } from './parts'
 import { formatNumber } from '../../../lib/numbers'
 
@@ -48,7 +49,7 @@ function MeasureRow({ row, selected, onSelect }) {
   )
   if (kind === 'info') {
     return (
-      <div className="rp-mrow rp-mrow-info" data-measure={row.key}>
+      <div className={`rp-mrow rp-mrow-info${row.compact ? ' rp-mrow-compact' : ''}`} data-measure={row.key}>
         <span className="rp-mrow-label">{row.label}</span>
         {figure}
       </div>

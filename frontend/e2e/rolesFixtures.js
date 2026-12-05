@@ -131,6 +131,10 @@ export function rpArea(url) {
       full: { count: 2657, rate: 51 },
       ict: { count: 3188, rate: 72 },
       cra: { count: 3100, rate: 70 },
+      // UEP-40: DT-done villages still waiting for each approval.
+      full_pending: 1771,
+      ict_pending: 1240,
+      cra_pending: 1328,
     },
     national: { onair: 88.4, dt: 85, full: 51, ict: 72, cra: 70 },
     breakdown,

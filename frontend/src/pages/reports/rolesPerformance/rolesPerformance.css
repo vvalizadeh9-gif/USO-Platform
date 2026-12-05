@@ -213,6 +213,9 @@ button.rp-mrow:hover { background: var(--uep-row-hover); }
 .rp-mrow-sub { font-size: var(--uep-fs-caption); color: var(--uep-text-3); }
 .rp-mrow-info { cursor: default; background: var(--uep-page); margin-bottom: 6px; }
 .rp-mrow-info .rp-mrow-label { color: var(--uep-text-3); }
+/* UEP-40: Area's Pending rows, information in a short line. */
+.rp-mrow-info.rp-mrow-compact { height: 40px; margin-bottom: 2px; }
+.rp-mrow-compact .rp-mrow-value { font-size: var(--uep-fs-15); }
 
 /* Selected: solid accent, white text; muted parts on the accent's tint. */
 .rp-mrow[aria-pressed='true'],
@@ -429,6 +432,7 @@ a.rp-rank-row:hover { background: var(--uep-row-hover); }
   .rp-mrow { height: 32px; }
   .rp-mrow-headline { height: 36px; }
   .rp-mrow-even, .rp-mrow-info { height: 52px; }
+  .rp-mrow-info.rp-mrow-compact { height: 34px; }
   .rp-mgroup-head { padding: 8px 10px 4px; }
   .rp-mgroup + .rp-mgroup .rp-mgroup-head { margin-top: 4px; padding-top: 10px; }
   .rp-owner-col { padding-top: 14px; }

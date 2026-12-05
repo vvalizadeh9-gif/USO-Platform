@@ -37,7 +37,15 @@ export function bucketGroups(isContractor, authority, counts = {}) {
 /** Segments of the stacked bar, chips with zero left out. */
 export const barSegments = (groups) => groups.flatMap((g) => g.chips).filter((c) => c.count > 0)
 
-export const filterRows = (rows, bucket) => (bucket ? rows.filter((r) => r.status_bucket === bucket) : rows)
+/** Not a status bucket: the villages returned in validation (UEP-40), which
+ * Home's "Returned" row opens. */
+export const RETURNED = 'returned'
+
+export const filterRows = (rows, bucket) => {
+  if (!bucket) return rows
+  if (bucket === RETURNED) return rows.filter((r) => r.returned)
+  return rows.filter((r) => r.status_bucket === bucket)
+}
 
 /** The row's short status pill and the category for its title. */
 export function statusPill(row) {

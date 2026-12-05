@@ -306,6 +306,9 @@ class DriveTest(Base):
     coordinator_reviewed_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     coordinator_reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     coordinator_comment: Mapped[str | None] = mapped_column(Text)
+    # UEP-40: what the contractor changed, required when resending a drive
+    # test that was sent back; empty on a first submission.
+    contractor_comment: Mapped[str | None] = mapped_column(Text)
 
     pm_reviewed_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     pm_reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

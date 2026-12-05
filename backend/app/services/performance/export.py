@@ -115,6 +115,9 @@ def month(payload: dict) -> BuiltWorkbook:
 
 _AREA_MEASURES = (("onair", "On air"), ("dt", "DT done"), ("full", "Fully approved"),
                   ("ict", "ICT approved"), ("cra", "CRA approved"))
+#: UEP-40: DT-done villages still waiting for each approval.
+_AREA_PENDING = (("full_pending", "Fully pending"), ("ict_pending", "ICT pending"),
+                 ("cra_pending", "CRA pending"))
 
 
 def _pending(measures: dict, villages: int, key: str) -> int:
@@ -131,7 +134,7 @@ def area(payload: dict) -> BuiltWorkbook:
     measure_header = [
         h for _k, label in _AREA_MEASURES for h in (label, f"{label} pending", f"{label} %")
     ]
-    header = ["Name", "Villages", *measure_header, "Compared"]
+    header = ["Name", "Villages", *measure_header, *(label for _k, label in _AREA_PENDING), "Compared"]
 
     def figures(measures: dict, villages: int) -> list:
         return [
@@ -142,6 +145,7 @@ def area(payload: dict) -> BuiltWorkbook:
 
     rows = (
         [r["name"], r["villages"], *figures(r["measures"], r["villages"]),
+         *(r.get("pending", {}).get(k) for k, _l in _AREA_PENDING),
          "Not compared" if r["low_sample"] else "Yes"]
         for r in payload["rows"]
     )
@@ -154,7 +158,8 @@ def area(payload: dict) -> BuiltWorkbook:
     return _write([
         ("Breakdown", header, rows),
         ("Scope", ["Measure", "Count", "Pending", "Rate %", "National %"],
-         [["Villages", totals["villages"], None, None, None], *headline]),
+         [["Villages", totals["villages"], None, None, None], *headline,
+          *([label, totals.get(k), None, None, None] for k, label in _AREA_PENDING)]),
         _about([("Scope", payload["scope"]["label"]), ("Breakdown", payload["breakdown"]),
                 ("As of", "today")]),
     ])
