@@ -163,3 +163,36 @@ def area(payload: dict) -> BuiltWorkbook:
         _about([("Scope", payload["scope"]["label"]), ("Breakdown", payload["breakdown"]),
                 ("As of", "today")]),
     ])
+
+
+# ----- Status -----------------------------------------------------------------
+
+_STATUS_COLUMNS = (("dt", "Drive test"), ("ict", "ICT"), ("cra", "CRA"))
+
+
+def status(payload: dict) -> BuiltWorkbook:
+    """One row per row the screen shows, in its column and group."""
+    header = ["Column", "Group", "Reason", "Owner", "Villages", "Sites", "Oldest (days)"]
+
+    def rows():
+        for key, label in _STATUS_COLUMNS:
+            for r in payload["columns"][key]["rows"]:
+                yield [label, r["group"], r["reason"], r["owner"],
+                       r["villages"], r["sites"], r["oldest_days"]]
+
+    return _write([("Status", header, rows())])
+
+
+def status_drill(payload: dict) -> BuiltWorkbook:
+    """The list behind one Status number: one sheet, only the columns the
+    panel shows, one row per village (or site)."""
+    items = payload["items"]
+    if payload["unit"] == "sites":
+        header = ["Site ID", "Villages", "Province", "Contractor", "State", "Days"]
+        rows = ([i["site_id"], i["villages"], i["province"], i["contractor"], i["state"], i["days"]]
+                for i in items)
+    else:
+        header = ["Site ID", "Village ID", "Village name", "Province", "Contractor", "State", "Days"]
+        rows = ([i["site_id"], i["village_id"], i["village_name"], i["province"],
+                 i["contractor"], i["state"], i["days"]] for i in items)
+    return _write([("Status", header, rows)])

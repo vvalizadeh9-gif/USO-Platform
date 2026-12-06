@@ -144,15 +144,15 @@ beforeEach(() => {
 })
 
 describe('tabs and landing per role', () => {
-  it.each(['PM', 'Viewer'])('%s gets Month, Area, Map and lands on Month', async (role) => {
+  it.each(['PM', 'Viewer'])('%s gets Status, Month, Area, Map and lands on Month', async (role) => {
     renderAt('/reports/kpi', role)
-    await waitFor(() => expect(tabNames()).toEqual(['Month', 'Area', 'Map']))
+    await waitFor(() => expect(tabNames()).toEqual(['Status', 'Month', 'Area', 'Map']))
     expect(screen.getByRole('tab', { name: 'Month' })).toHaveAttribute('aria-selected', 'true')
   })
 
   it.each(['RegionalManager', 'Coordinator', 'Contractor'])('%s lands on My area', async (role) => {
     renderAt('/reports/kpi', role)
-    await waitFor(() => expect(tabNames()).toEqual(['My area', 'Map']))
+    await waitFor(() => expect(tabNames()).toEqual(['Status', 'My area', 'Map']))
     expect(screen.getByRole('tab', { name: 'My area' })).toHaveAttribute('aria-selected', 'true')
   })
 

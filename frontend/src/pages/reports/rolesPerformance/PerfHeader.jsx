@@ -22,6 +22,7 @@ export default function PerfHeader({
   onExport,
   exporting = false,
   search = '',
+  showPicker = false,
 }) {
   const { user } = useAuth()
   const navigate = useNavigate()
@@ -37,7 +38,7 @@ export default function PerfHeader({
       {chip && <span className="rp-chip">{chip}</span>}
     </span>
   )
-  const picker = comparer && typeof title !== 'string' ? title : null
+  const picker = (comparer || showPicker) && typeof title !== 'string' ? title : null
 
   return (
     <>

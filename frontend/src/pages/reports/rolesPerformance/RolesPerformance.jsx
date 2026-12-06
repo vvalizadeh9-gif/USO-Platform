@@ -4,12 +4,14 @@ import { useFillPage } from '../../../components/pageMode'
 import AreaTab from './AreaTab'
 import MapTab from './MapTab'
 import MonthTab from './MonthTab'
+import StatusTab from './StatusTab'
 import { landingTab, tabSearch, tabsFor } from './model'
 import './rolesPerformance.css'
 
 /**
  * Performance → Roles Performance: the page about people.
  *
+ *   Status where everything stands now, and why the rest isn't done
  *   Month  what happened in a month, and who it belongs to (PM, Viewer)
  *   Area   where things stand today, against national ("My area" for others)
  *   Map    the Lifecycle Gaps coverage map, unchanged
@@ -52,7 +54,7 @@ export default function RolesPerformance() {
     navigate(`/reports/kpi/area?${new URLSearchParams(next).toString()}`)
   const query = search.toString() ? `?${search.toString()}` : ''
 
-  const Body = { month: MonthTab, area: AreaTab, map: MapTab }[tab]
+  const Body = { status: StatusTab, month: MonthTab, area: AreaTab, map: MapTab }[tab]
 
   return (
     <div className="rp">

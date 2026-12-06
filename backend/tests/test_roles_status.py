@@ -1,0 +1,563 @@
+"""Roles Performance, Status: where everything stands, and why the rest isn't
+done (UEP-43a).
+
+"Today" is pinned to 10 Mehr 1405. The dataset is small and every expected
+figure names its arithmetic. Every site has two target villages unless noted;
+all are on air unless noted.
+
+    site     what UEP records                                  drive test row
+    S-rev    active assignment + a submitted drive test        Waiting for review
+    S-back   active assignment, handed back                    Handed back
+    S-with   active assignment                                 With contractor
+    S-hc     an open health check                              Health check
+    S-tri    failed check, no category                         Awaiting triage
+    S-fix    failed, open fixes in two categories (4 villages) both category rows
+    S-rec    failed, every fix closed                          Waiting for re-check
+    S-pass   Ready check, no assignment                        Ready for drive test
+    S-ong    nothing in UEP, CPM Ongoing                       Ongoing (from CPM)
+    S-prob   nothing in UEP, CPM Problematic                   Problematic (from CPM...)
+    S-new    nothing, blank                                    Not started
+    S-off    not on air                                        (in no drive test row)
+    S-nov    on air, no target village                         (not counted at all)
+
+DT done: S-done (CPM Done, 4 villages), S-both (CPM Done, 2 villages).
+
+    S-done  a1 ICT+CRA approved
+            a2 ICT approved; CRA filed, Pending           -> CRA In validation
+            a3 ICT rejected (a category); CRA Returned    -> ICT rejected row, CRA Returned
+            a4 nothing filed (ICT item in a sent batch)   -> ICT Sent, CRA Waiting for feedback
+    S-both  both villages approved by ICT and CRA: the only site approved by both.
+
+Run with:  cd backend && pytest tests/test_roles_status.py -q
+"""
+import io
+import os
+import sys
+from datetime import datetime, time, timezone
+
+import pytest
+
+os.environ["DATABASE_URL"] = "sqlite:////tmp/uep_status_pytest.db"
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+import sqlalchemy.dialects.postgresql as _pg  # noqa: E402
+from sqlalchemy import JSON  # noqa: E402
+
+_pg.JSONB = JSON
+
+from fastapi.testclient import TestClient  # noqa: E402
+from openpyxl import load_workbook  # noqa: E402
+
+from app.core import jalali  # noqa: E402
+from app.core.database import SessionLocal  # noqa: E402
+from tests.conftest import create_schema, login_as_role, login_form  # noqa: E402
+
+DB_FILE = "/tmp/uep_status_pytest.db"
+TODAY = jalali.from_shamsi_date(1405, 7, 10)
+TEHRAN, MAZANDARAN = "تهران", "مازندران"
+ALPHA, BETA = "ST-Alpha", "ST-Beta"
+ON_AIR = "راه_اندازی_دائم"
+NEW_CATEGORY = "ST Brand New Category"
+NEW_REJECTION = "ST New Rejection"
+
+
+def at(year: int, month: int, day: int) -> datetime:
+    local = datetime.combine(jalali.from_shamsi_date(year, month, day), time(12), tzinfo=jalali.TEHRAN)
+    return local.astimezone(timezone.utc)
+
+
+@pytest.fixture(autouse=True)
+def _today(monkeypatch):
+    monkeypatch.setattr(jalali, "tehran_today", lambda: TODAY)
+
+
+@pytest.fixture(scope="module")
+def client():
+    if os.path.exists(DB_FILE):
+        os.remove(DB_FILE)
+    create_schema()
+    from app.main import app
+
+    with TestClient(app) as c:
+        yield c
+
+
+def _admin(client) -> dict:
+    response = client.post("/api/v1/auth/login", data=login_form(client))
+    return {"Authorization": f"Bearer {response.cookies['uep_session']}"}
+
+
+def _token(client, role: str) -> dict:
+    return login_as_role(client, _admin(client)["Authorization"].split()[1], role)
+
+
+def _user_id(client, admin_h, username: str) -> int:
+    users = client.get("/api/v1/admin/users", headers=admin_h).json()
+    return next(u["id"] for u in users if u["username"] == username)
+
+
+def _contractor_account(client, admin_h, contractor_id: int, username: str) -> dict:
+    roles = client.get("/api/v1/reference/roles", headers=admin_h).json()
+    role_id = next(r["id"] for r in roles if r["name"] == "Contractor")
+    password = "Roles-Status-Passw0rd"
+    created = client.post(
+        "/api/v1/admin/users", headers=admin_h,
+        json={"username": username, "password": password, "first_name": "St",
+              "family_name": "Contractor", "role_id": role_id,
+              "contractor_id": contractor_id, "sees_all_provinces": False, "province_ids": []},
+    )
+    assert created.status_code == 201, created.text
+    response = client.post("/api/v1/auth/login", data=login_form(client, username, password))
+    return {"Authorization": f"Bearer {response.cookies['uep_session']}"}
+
+
+@pytest.fixture(scope="module")
+def actors(client):
+    admin_h = _admin(client)
+    pm = _token(client, "PM")
+    coordinator = _token(client, "Coordinator")
+    response = client.put(
+        f"/api/v1/kpi/mapping/links/{_user_id(client, admin_h, 'test_coordinator')}",
+        headers=pm, json={"kpi_person_name": "Amir"},
+    )
+    assert response.status_code == 200, response.text
+    ids = _seed()
+    return {
+        "pm": pm, "coordinator": coordinator, "ids": ids,
+        "viewer": _token(client, "Viewer"),
+        "alpha": _contractor_account(client, admin_h, ids["alpha"], "st_alpha"),
+        "beta": _contractor_account(client, admin_h, ids["beta"], "st_beta"),
+    }
+
+
+# ----- Data ------------------------------------------------------------------
+
+
+def _seed() -> dict:
+    from app.models.acceptance_case import AcceptanceCase, AcceptanceRejectionCategory
+    from app.models.acceptance_workflow import AcceptanceSubmission, AcceptanceSubmissionTech
+    from app.models.health_check import HcAssignment, HcRemediation, HcTask
+    from app.models.reference import Contractor, ProblemCategory, Province, Role
+    from app.models.submission import SubmissionBatch, SubmissionItem
+    from app.models.workitem import Assignment, DriveTest, Site, Village, WorkItem
+
+    db = SessionLocal()
+    try:
+        provinces = {p.name: p for p in db.query(Province).filter(Province.name.in_([TEHRAN, MAZANDARAN]))}
+        alpha, beta = (Contractor(name=n, type="drive_test") for n in (ALPHA, BETA))
+        db.add_all([alpha, beta])
+        db.flush()
+
+        # Categories come from the tables: add one, and it must appear as a row.
+        owner_role = db.query(Role).filter(Role.is_category_owner.is_(True)).first()
+        categories = db.query(ProblemCategory).order_by(ProblemCategory.id).limit(2).all()
+        new_category = ProblemCategory(name=NEW_CATEGORY, owner_role_id=owner_role.id, sla_days=5)
+        rejection = AcceptanceRejectionCategory(
+            code="st_new", label=NEW_REJECTION, basket_role=owner_role.name, sort=99)
+        db.add_all([new_category, rejection])
+        db.flush()
+
+        assignment = HcAssignment(code="HC-ST", contractor_id=alpha.id, assigned_at=at(1405, 6, 20))
+        second = HcAssignment(code="HC-ST2", contractor_id=alpha.id, assigned_at=at(1405, 6, 21))
+        db.add_all([assignment, second])
+        db.flush()
+
+        def work_item(code, *, province=TEHRAN, contractor=None, dt=None, on_air=True, launch=None):
+            site = Site(site_code=code, province_id=provinces[province].id)
+            db.add(site)
+            db.flush()
+            wi = WorkItem(
+                site_id=site.id, site_type="A", requested_technology="2G",
+                last_stage=ON_AIR if on_air else "Site Survey",
+                launch_date_gregorian=launch or jalali.from_shamsi_date(1405, 5, 1),
+                dt_status=dt, dt_sc_contractor_id=contractor.id if contractor else None,
+                dt_date_gregorian=jalali.from_shamsi_date(1405, 6, 1) if dt == "Done" else None,
+                current_stage="New",
+            )
+            db.add(wi)
+            db.flush()
+            return wi
+
+        def villages(wi, count=2):
+            made = [Village(work_item_id=wi.id, village_code=f"{wi.site.site_code}-v{i}",
+                            village_name="روستا", target_classification="هدف") for i in range(count)]
+            db.add_all(made)
+            db.flush()
+            return made
+
+        def assign(wi, contractor, *, returned=None, when=at(1405, 6, 25)):
+            db.add(Assignment(work_item_id=wi.id, assignment_type="first", contractor_id=contractor.id,
+                              assigned_at=when, is_active=True, returned_at=returned))
+
+        def task(wi, result, *, completed=at(1405, 6, 28), group=assignment):
+            t = HcTask(hc_assignment_id=group.id, work_item_id=wi.id, overall_result=result,
+                       completed_at=completed, reviewed_at=completed)
+            db.add(t)
+            db.flush()
+            return t
+
+        def fix(t, wi, category, *, closed=None):
+            db.add(HcRemediation(hc_task_id=t.id, work_item_id=wi.id, problem_category_id=category.id,
+                                 owner_role_id=owner_role.id, opened_at=at(1405, 6, 29), closed_at=closed))
+
+        sites = {}
+        sites["rev"] = work_item("S-rev", contractor=alpha)
+        assign(sites["rev"], alpha)
+        db.add(DriveTest(work_item_id=sites["rev"].id, status="Submitted", submitted_at=at(1405, 7, 8)))
+        sites["back"] = work_item("S-back", contractor=alpha)
+        assign(sites["back"], alpha, returned=at(1405, 7, 1))
+        sites["with"] = work_item("S-with", contractor=alpha, province=MAZANDARAN)
+        assign(sites["with"], alpha)
+        sites["hc"] = work_item("S-hc", contractor=beta)
+        db.add(HcTask(hc_assignment_id=second.id, work_item_id=sites["hc"].id, round_no=1))
+        sites["tri"] = work_item("S-tri")
+        task(sites["tri"], "NotReady")
+        sites["fix"] = work_item("S-fix")
+        fixing = task(sites["fix"], "NotReady")
+        fix(fixing, sites["fix"], categories[0])
+        fix(fixing, sites["fix"], new_category)
+        sites["rec"] = work_item("S-rec")
+        recheck = task(sites["rec"], "NotReady")
+        fix(recheck, sites["rec"], categories[0], closed=at(1405, 7, 5))
+        sites["pass"] = work_item("S-pass")
+        task(sites["pass"], "Ready")
+        sites["ong"] = work_item("S-ong", dt="Ongoing")
+        sites["prob"] = work_item("S-prob", dt="Problematic")
+        sites["new"] = work_item("S-new")
+        sites["off"] = work_item("S-off", on_air=False)
+        sites["nov"] = work_item("S-nov")  # no target village: not counted
+        sites["done"] = work_item("S-done", dt="Done", contractor=alpha)
+        sites["both"] = work_item("S-both", dt="Done", contractor=alpha)
+
+        counts = {"fix": 4, "done": 4}
+        made = {}
+        for key, wi in sites.items():
+            if key != "nov":
+                made[key] = villages(wi, counts.get(key, 2))
+
+        a1, a2, a3, a4 = made["done"]
+
+        def approve(village, authority):
+            setattr(village, f"{authority.lower()}_status", "Approved")
+
+        def filing(village, authority, status, *, reviewed=None):
+            sub = AcceptanceSubmission(
+                village_id=village.id, authority=authority, round_no=1, letter_number="L", source="Contractor",
+                review_status=status, submitted_at=at(1405, 7, 2), reviewed_at=reviewed)
+            sub.technologies = [AcceptanceSubmissionTech(technology="2G", claimed_status="Approved")]
+            db.add(sub)
+
+        def case(village, authority, state, *, category=None, legacy=False):
+            db.add(AcceptanceCase(
+                village_id=village.id, authority=authority, state=state, state_since=jalali.from_shamsi_date(1405, 6, 30),
+                category_id=category.id if category else None,
+                basket_role=category.basket_role if category else "Contractor", legacy=legacy))
+
+        for village in (a1, a2, *made["both"]):
+            approve(village, "ICT")
+        for village in (a1, *made["both"]):
+            approve(village, "CRA")
+        case(a2, "CRA", "waiting")
+        filing(a2, "CRA", "Pending")
+        case(a3, "ICT", "rejected", category=rejection)
+        case(a3, "CRA", "waiting")
+        filing(a3, "CRA", "Returned", reviewed=at(1405, 7, 3))
+        case(a4, "ICT", "waiting", legacy=True)
+        case(a4, "CRA", "waiting")
+        batch = SubmissionBatch(number=1, status="sent")
+        db.add(batch)
+        db.flush()
+        db.add(SubmissionItem(batch_id=batch.id, village_id=a4.id, reason="new_dt", source="batch",
+                              sent_at=jalali.from_shamsi_date(1405, 7, 1)))
+        db.commit()
+        return {"alpha": alpha.id, "beta": beta.id}
+    finally:
+        db.close()
+
+
+# ----- Helpers ---------------------------------------------------------------
+
+
+def _status(client, headers, status=200, **params):
+    response = client.get("/api/v1/kpi/status", headers=headers, params=params)
+    assert response.status_code == status, response.text
+    return response.json() if status == 200 else response
+
+
+def _rows(payload, column):
+    return {r["reason"]: r for r in payload["columns"][column]["rows"]}
+
+
+def _chain(payload):
+    return {c["key"]: c for c in payload["chain"]}
+
+
+def _drill(client, headers, **params):
+    response = client.get("/api/v1/kpi/status/drill", headers=headers, params=params)
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+# ----- Staff: drive test -----------------------------------------------------
+
+
+def test_each_state_lands_in_its_own_row(client, actors):
+    rows = _rows(_status(client, actors["pm"]), "dt")
+    expected = {
+        "Waiting for review": 2, "Handed back": 2, "With contractor": 2, "Health check": 2,
+        "Awaiting triage": 2, "Waiting for re-check": 2, "Ready for drive test": 2,
+        "Ongoing (from CPM)": 2, "Problematic (from CPM, no category)": 2, "Not started": 2,
+    }
+    assert {k: rows[k]["villages"] for k in expected} == expected
+    # S-with and S-rev share a contractor but a submitted drive test is staff's.
+    assert rows["Waiting for review"]["owner"] == "PM / coordinator"
+    assert rows["With contractor"]["owner"] == "Contractor"
+    assert rows["Waiting for review"]["sites"] == 1
+
+
+def test_ready_for_recheck_is_never_ready_for_drive_test(client, actors):
+    rows = _rows(_status(client, actors["pm"]), "dt")
+    assert rows["Waiting for re-check"]["villages"] == 2
+    assert rows["Ready for drive test"]["villages"] == 2  # S-pass only
+
+
+def test_cpm_states_are_marked_and_not_started_is_the_remainder(client, actors):
+    rows = _rows(_status(client, actors["pm"]), "dt")
+    assert rows["Ongoing (from CPM)"]["note"] == "from CPM"
+    assert rows["Problematic (from CPM, no category)"]["group"] == "Problematic"
+    assert rows["Not started"]["note"] == "from CPM"
+
+
+def test_categories_come_from_the_table_and_a_site_counts_in_each(client, actors):
+    payload = _status(client, actors["pm"])
+    dt = payload["columns"]["dt"]
+    problem_rows = [r for r in dt["rows"] if r["group"] == "Problematic" and r["note"] is None]
+    assert NEW_CATEGORY in {r["reason"] for r in problem_rows}
+    assert len(problem_rows) == 2  # S-fix: one row per open category
+    assert all(r["villages"] == 4 and r["sites"] == 1 for r in problem_rows)
+    # The two rows add to 8 villages, but the group counts each village once.
+    group = next(g for g in dt["groups"] if g["group"] == "Problematic")
+    assert group["villages"] == 4 + 2  # S-fix's four + S-prob's two
+
+
+def test_drive_test_rows_reconcile_to_pending(client, actors):
+    dt = _status(client, actors["pm"])["columns"]["dt"]
+    pending = dt["pending"]
+    # Eleven sites of two + S-fix's four: on air and not DT done.
+    assert pending == {"villages": 24, "sites": 11}
+    groups = sum(g["villages"] for g in dt["groups"])
+    assert groups == pending["villages"]
+    in_one_row = sum(r["villages"] for r in dt["rows"] if r["note"] is None and r["group"] != "Problematic")
+    cpm = sum(r["villages"] for r in dt["rows"] if r["note"] == "from CPM" and r["group"] != "Problematic")
+    assert in_one_row + cpm + 4 + 2 == pending["villages"]  # + S-fix + S-prob
+    assert dt["base"] == {"key": "on_air", "label": "on air", "villages": 30, "sites": 13}
+
+
+def test_oldest_counts_from_each_rows_own_date(client, actors):
+    rows = _rows(_status(client, actors["pm"]), "dt")
+    assert rows["Waiting for review"]["oldest_days"] == 2   # submitted 1405/07/08
+    assert rows["Handed back"]["oldest_days"] == 9          # returned 1405/07/01
+    assert rows["Waiting for re-check"]["oldest_days"] == 5  # last fix closed 1405/07/05
+    assert rows["Not started"]["oldest_days"] == (TODAY - jalali.from_shamsi_date(1405, 5, 1)).days
+
+
+# ----- Chain and acceptance ----------------------------------------------------
+
+
+def test_total_assigned_is_the_pipeline_total(client, actors):
+    chain = _chain(_status(client, actors["pm"]))
+    area = client.get("/api/v1/kpi/area", headers=actors["pm"]).json()
+    assert chain["assigned"]["villages"] == area["totals"]["villages"]
+    # S-nov has no target village, so it is not a site here.
+    assert chain["assigned"]["sites"] == 14 and chain["assigned"]["villages"] == 32
+
+
+def test_dt_done_counts_cpm_imported_done_sites(client, actors):
+    chain = _chain(_status(client, actors["pm"]))
+    assert chain["dt_done"]["villages"] == 6 and chain["dt_done"]["sites"] == 2
+    assert chain["on_air"]["villages"] == 30
+
+
+def test_a_site_is_approved_only_when_all_its_villages_are(client, actors):
+    chain = _chain(_status(client, actors["pm"]))
+    # S-done has two villages approved by ICT, but not all four.
+    assert chain["ict_approved"]["villages"] == 4 and chain["ict_approved"]["sites"] == 1
+    assert chain["cra_approved"]["villages"] == 3 and chain["cra_approved"]["sites"] == 1
+    assert chain["both_approved"]["villages"] == 3 and chain["both_approved"]["sites"] == 1
+    assert chain["ict_approved"]["pct"] == pytest.approx(66.7, abs=0.1)
+
+
+def test_ict_rows_reconcile_and_split_by_sending(client, actors):
+    column = _status(client, actors["pm"])["columns"]["ict"]
+    assert column["pending"]["villages"] == 2  # a3, a4
+    rows = _rows({"columns": {"ict": column}}, "ict")
+    assert rows[NEW_REJECTION]["villages"] == 1 and rows[NEW_REJECTION]["group"] == "Rejected"
+    assert rows["Sent, waiting for ICT"]["villages"] == 1
+    assert rows["Sent, waiting for ICT"]["note"] == "imported"
+    assert sum(r["villages"] for r in column["rows"]) == column["pending"]["villages"]
+
+
+def test_by_owner_counts_each_village_once_and_matches_the_rows(client, actors):
+    for key in ("dt", "ict", "cra"):
+        column = _status(client, actors["pm"])["columns"][key]
+        owners = column["owners"]
+        assert owners, key
+        for o in owners:
+            mine = [r for r in column["rows"] if r["owner"] == o["owner"]]
+            assert o["villages"] <= sum(r["villages"] for r in mine)
+            assert sorted(o["reasons"]) == sorted({r["reason"] for r in mine})
+            assert o["villages"] <= sum(o["tones"].values()) <= sum(r["villages"] for r in mine)
+            drilled = _drill(client, actors["pm"], column=key, owner=o["owner"])
+            assert drilled["villages"] == o["villages"], (key, o["owner"])
+
+
+def test_cra_rows_reconcile_and_read_the_filing(client, actors):
+    column = _status(client, actors["pm"])["columns"]["cra"]
+    rows = _rows({"columns": {"cra": column}}, "cra")
+    assert column["pending"]["villages"] == 3  # a2, a3, a4
+    assert rows["In validation"]["owner"] == "Coordinator"
+    assert rows["Returned"]["owner"] == "Contractor"
+    assert rows["Waiting for feedback"]["villages"] == 1
+    assert sum(r["villages"] for r in column["rows"]) == column["pending"]["villages"]
+
+
+# ----- Contractor --------------------------------------------------------------
+
+
+def test_a_contractor_sees_only_assigned_sites_and_two_kinds_of_row(client, actors):
+    payload = _status(client, actors["alpha"])
+    assert payload["own"] is True
+    keys = [c["key"] for c in payload["chain"]]
+    assert keys == ["assigned", "dt_done", "ict_approved", "cra_approved", "both_approved"]
+    chain = _chain(payload)
+    # Alpha holds S-rev, S-back, S-with, S-done and S-both (two villages each,
+    # S-done four): never the health-check, CPM or not-on-air sites.
+    assert chain["assigned"]["sites"] == 5 and chain["assigned"]["villages"] == 12
+    assert chain["dt_done"]["villages"] == 6
+    dt = payload["columns"]["dt"]
+    assert dt["base"]["key"] == "assigned"
+    assert {r["group"] for r in dt["rows"]} == {"Waiting for your drive test", "Handed in"}
+    assert not {r["reason"] for r in dt["rows"]} & {"Health check", "Not started", "With contractor"}
+    handed = next(r for r in dt["rows"] if r["reason"] == "Handed in, waiting for review")
+    assert handed["owner"] == "PM / coordinator" and handed["villages"] == 2
+    assert sum(r["villages"] for r in dt["rows"]) == dt["pending"]["villages"] == 6
+    province_lines = [r for r in dt["rows"] if r["group"] == "Waiting for your drive test"]
+    assert {r["reason"] for r in province_lines} == {TEHRAN, MAZANDARAN}
+
+
+def test_a_contractor_cannot_ask_for_another_companys_scope(client, actors):
+    assert _status(client, actors["alpha"], status=403, scope=f"contractor:{BETA}").status_code == 403
+    assert _status(client, actors["alpha"], status=403, scope="country").status_code == 403
+    own = _status(client, actors["alpha"], scope=f"contractor:{ALPHA}")
+    assert own["own"] is True
+
+
+def test_the_other_contractor_has_a_separate_universe(client, actors):
+    chain = _chain(_status(client, actors["beta"]))
+    assert chain["assigned"]["sites"] == 1  # S-hc only
+    assert chain["dt_done"]["villages"] == 0
+
+
+# ----- Other roles -------------------------------------------------------------
+
+
+def test_pm_and_viewer_can_pick_a_scope(client, actors):
+    for who in ("pm", "viewer"):
+        payload = _status(client, actors[who], scope=f"contractor:{ALPHA}")
+        assert _chain(payload)["assigned"]["sites"] == 5
+        assert payload["own"] is False
+
+
+def test_a_coordinator_is_confined_to_their_scope(client, actors):
+    whole = _chain(_status(client, actors["pm"]))["assigned"]["villages"]
+    mine = _status(client, actors["coordinator"])
+    assert _chain(mine)["assigned"]["villages"] <= whole
+    _status(client, actors["coordinator"], status=403, scope="country")
+    _status(client, actors["coordinator"], status=403, scope="rm:Somebody Else")
+    _status(client, actors["coordinator"], status=403, scope="contractor:No Such Company")
+
+
+# ----- Drill and export --------------------------------------------------------
+
+
+def test_a_row_drills_to_exactly_its_villages(client, actors):
+    payload = _status(client, actors["pm"])
+    for column in ("dt", "ict", "cra"):
+        for row in payload["columns"][column]["rows"]:
+            listed = _drill(client, actors["pm"], column=column, reason=row["reason"], owner=row["owner"])
+            assert listed["total"] == row["villages"] == len(listed["items"])
+            assert listed["sites"] == row["sites"]
+
+
+def test_a_whole_column_drills_to_its_pending_villages_once_each(client, actors):
+    pending = _status(client, actors["pm"])["columns"]["dt"]["pending"]
+    listed = _drill(client, actors["pm"], column="dt")
+    assert listed["total"] == pending["villages"] == len(listed["items"])
+    ids = [(i["site_id"], i["village_id"]) for i in listed["items"]]
+    assert len(ids) == len(set(ids))
+
+
+def test_a_chain_card_drills_to_its_villages_and_sites(client, actors):
+    chain = _chain(_status(client, actors["pm"]))
+    for key in ("assigned", "on_air", "dt_done", "ict_approved", "cra_approved", "both_approved"):
+        villages = _drill(client, actors["pm"], column=key)
+        assert villages["total"] == chain[key]["villages"]
+    sites = _drill(client, actors["pm"], column="dt_done", unit="sites")
+    assert sites["total"] == chain["dt_done"]["sites"] == len(sites["items"])
+
+
+def test_the_excel_file_total_equals_the_number_clicked(client, actors):
+    row = next(r for r in _status(client, actors["pm"])["columns"]["dt"]["rows"] if r["reason"] == "With contractor")
+    response = client.get(
+        "/api/v1/kpi/status/drill.xlsx", headers=actors["pm"],
+        params={"column": "dt", "reason": row["reason"], "owner": row["owner"]},
+    )
+    assert response.status_code == 200
+    sheet = load_workbook(io.BytesIO(response.content)).worksheets
+    assert len(sheet) == 1
+    rows = list(sheet[0].iter_rows(values_only=True))
+    assert rows[0] == ("Site ID", "Village ID", "Village name", "Province", "Contractor", "State", "Days")
+    assert len(rows) - 1 == row["villages"] == 2
+    whole = client.get("/api/v1/kpi/status.xlsx", headers=actors["pm"])
+    assert whole.status_code == 200
+
+
+def test_a_drill_cannot_cross_scope(client, actors):
+    response = client.get("/api/v1/kpi/status/drill", headers=actors["alpha"],
+                          params={"column": "dt", "scope": f"contractor:{BETA}"})
+    assert response.status_code == 403
+    mine = _drill(client, actors["alpha"], column="assigned")
+    assert mine["total"] == 12
+    assert client.get("/api/v1/kpi/status/drill", headers=actors["pm"],
+                      params={"column": "nonsense"}).status_code == 422
+
+
+def test_the_response_is_fast_and_never_one_query_per_site(client, actors):
+    import time
+
+    from sqlalchemy import event
+
+    from app.core.database import engine
+
+    counted = []
+
+    def count(*_args, **_kwargs):
+        counted.append(1)
+
+    event.listen(engine, "before_cursor_execute", count)
+    try:
+        started = time.perf_counter()
+        _status(client, actors["pm"])
+        elapsed = time.perf_counter() - started
+    finally:
+        event.remove(engine, "before_cursor_execute", count)
+    assert elapsed < 0.5
+    # A fixed handful per request, however many sites: far below one per site.
+    assert len(counted) < 60
+
+
+def test_lenses_list_the_contractors_for_a_coordinator(client, actors):
+    body = client.get("/api/v1/kpi/lenses", headers=actors["coordinator"]).json()
+    assert body["selectable"] is False
+    assert isinstance(body["contractors"], list)
+    assert "contractors" not in client.get("/api/v1/kpi/lenses", headers=actors["alpha"]).json()

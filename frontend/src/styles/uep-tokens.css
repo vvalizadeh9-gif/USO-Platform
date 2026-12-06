@@ -270,6 +270,18 @@
   --uep-assign-card-min-tight: 64px;
   --uep-notice-max: 640px;
   --uep-kbd-radius: 4px;
+  /* Roles Performance, Status (UEP-43a): meaning colours for the three tones. */
+  --uep-st-graphite: #334155;
+  --uep-st-progress: #64748B;     /* in progress; zeros */
+  --uep-st-wait: #D97706;         /* waiting bars */
+  --uep-st-wait-ink: #92400E;
+  --uep-st-bad: #B91C1C;
+  --uep-st-approved: #15803D;
+  --uep-st-both: #14532D;
+  --uep-st-chevron: #94A3B8;
+  --uep-st-hover-edge: #BFD0FB;
+  --uep-st-push: #0F172A;
+  --uep-font-code: 'IBM Plex Mono', var(--uep-font-mono);
 
   /* ---- Component: Roles Performance (UEP-09) ----
      Colour marks the exception only: the second owner on Month, and the

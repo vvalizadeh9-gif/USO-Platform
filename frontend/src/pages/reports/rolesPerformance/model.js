@@ -6,15 +6,15 @@ import { canCompare } from '../../../lib/roles'
 import { toPersianDigits } from '../../../lib/persianDigits'
 import { shamsiMonthName } from '../../../lib/shamsi'
 
-export const TAB_LABELS = { month: 'Month', area: 'Area', map: 'Map' }
+export const TAB_LABELS = { status: 'Status', month: 'Month', area: 'Area', map: 'Map' }
 
 const OWN_LABELS = { area: 'My area' }
 
 /** The tabs a role gets, in order. Admin gets none (the route refuses it). */
 export function tabsFor(user) {
-  if (canCompare(user)) return ['month', 'area', 'map']
+  if (canCompare(user)) return ['status', 'month', 'area', 'map']
   if (['RegionalManager', 'Coordinator', 'Contractor'].includes(user?.role?.name)) {
-    return ['area', 'map']
+    return ['status', 'area', 'map']
   }
   return []
 }
@@ -23,17 +23,42 @@ export function tabLabel(user, tab) {
   return !canCompare(user) && OWN_LABELS[tab] ? OWN_LABELS[tab] : TAB_LABELS[tab]
 }
 
-/** Where /reports/kpi lands: PM and Viewer on Month, everyone else on My area. */
+/** Where /reports/kpi lands: PM and Viewer on Month, everyone else on My area
+ * (Status sits before them in the tab bar but is never the landing tab). */
 export function landingTab(user) {
-  return tabsFor(user)[0] ?? null
+  if (!tabsFor(user).length) return null
+  return canCompare(user) ? 'month' : 'area'
 }
 
-/** The query a tab link carries: Area keeps the chosen scope, nothing else does. */
+/** The scope in a URL, from either spelling: Area's ?lens=&key= or Status's
+ * ?scope=lens:key. */
+function scopeInUrl(params) {
+  const text = params.get('scope')
+  if (text) {
+    const at = text.indexOf(':')
+    return at > 0 ? { lens: text.slice(0, at), key: text.slice(at + 1) } : null
+  }
+  const lens = params.get('lens')
+  const key = params.get('key')
+  return lens && key && lens !== 'country' ? { lens, key } : null
+}
+
+/** The query a tab link carries: Area keeps the chosen scope, Status the scope
+ * and its mode; nothing else keeps anything. A scope moves between the two. */
 export function tabSearch(tab, search) {
-  if (tab !== 'area') return ''
+  if (tab !== 'area' && tab !== 'status') return ''
   const params = new URLSearchParams(search)
   const kept = new URLSearchParams()
-  for (const name of ['lens', 'key']) if (params.get(name)) kept.set(name, params.get(name))
+  const scope = scopeInUrl(params)
+  if (tab === 'area') {
+    if (scope) {
+      kept.set('lens', scope.lens)
+      kept.set('key', scope.key)
+    }
+  } else {
+    if (scope) kept.set('scope', `${scope.lens}:${scope.key}`)
+    if (params.get('mode')) kept.set('mode', params.get('mode'))
+  }
   const text = kept.toString()
   return text ? `?${text}` : ''
 }

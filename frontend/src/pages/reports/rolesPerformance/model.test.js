@@ -20,11 +20,11 @@ const as = (name) => ({ role: { name } })
 
 describe('tabs per role', () => {
   it.each([
-    ['PM', ['month', 'area', 'map'], 'month'],
-    ['Viewer', ['month', 'area', 'map'], 'month'],
-    ['RegionalManager', ['area', 'map'], 'area'],
-    ['Coordinator', ['area', 'map'], 'area'],
-    ['Contractor', ['area', 'map'], 'area'],
+    ['PM', ['status', 'month', 'area', 'map'], 'month'],
+    ['Viewer', ['status', 'month', 'area', 'map'], 'month'],
+    ['RegionalManager', ['status', 'area', 'map'], 'area'],
+    ['Coordinator', ['status', 'area', 'map'], 'area'],
+    ['Contractor', ['status', 'area', 'map'], 'area'],
     ['Admin', [], null],
   ])('%s', (role, tabs, landing) => {
     expect(tabsFor(as(role))).toEqual(tabs)
@@ -36,10 +36,19 @@ describe('tabs per role', () => {
     expect(tabLabel(as('PM'), 'area')).toBe('Area')
   })
 
-  it('carries the scope to Area only, and nothing else', () => {
+  it('carries the scope to Area and Status only, and nothing else', () => {
     expect(tabSearch('area', '?lens=rm&key=X&measure=dt')).toBe('?lens=rm&key=X')
     expect(tabSearch('month', '?lens=rm&key=X')).toBe('')
     expect(tabSearch('area', '')).toBe('')
+    expect(tabSearch('map', '?scope=rm:X')).toBe('')
+  })
+
+  it('moves a scope between Area and Status, and keeps Status mode only on Status', () => {
+    expect(tabSearch('status', '?lens=rm&key=X&measure=dt')).toBe('?scope=rm%3AX')
+    expect(tabSearch('area', '?scope=rm:X&mode=owner')).toBe('?lens=rm&key=X')
+    expect(tabSearch('status', '?scope=contractor:A%20B&mode=owner')).toBe('?scope=contractor%3AA+B&mode=owner')
+    expect(tabSearch('status', '?mode=owner')).toBe('?mode=owner')
+    expect(tabSearch('status', '?lens=country')).toBe('')
   })
 })
 

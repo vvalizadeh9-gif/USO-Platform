@@ -8,6 +8,7 @@ is better, and from which month it was recorded.
 """
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 
 from app.services.kpi import LOW_SAMPLE_DT_DONE, pct
@@ -122,3 +123,14 @@ RATES: dict[str, Rate] = {
         Rate("fully", "Fully accepted", "fully_approved", "villages"),
     )
 }
+
+
+# ----- Sites ----------------------------------------------------------------
+
+
+def site_approved(approvals: Iterable[bool]) -> bool:
+    """A site is approved (by ICT, by CRA, or by both) only when **all** of
+    its target villages are, one flag per village. A site with no target
+    village is approved for nothing."""
+    flags = list(approvals)
+    return bool(flags) and all(flags)

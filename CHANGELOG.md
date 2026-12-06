@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Roles Performance gets Status (UEP-43a).** User note: "UEP-43a: Roles Performance gets Status (where drive test, ICT and CRA stand, and why the rest isn't done, by reason or owner)."
+  - **API (additive).** New: `GET /kpi/status?scope=` (`{as_of, scope, own, chain, columns}`), `GET /kpi/status/drill?column=&reason=&owner=&scope=&unit=`, and the Excel files `GET /kpi/status.xlsx` and `GET /kpi/status/drill.xlsx` (the file's rows are exactly the rows of the number clicked). `GET /kpi/lenses` adds `contractors` for a coordinator or regional manager, so they can look at one contractor in their own scope. A contractor asking for another company's scope gets 403.
+  - **Screen.** A new first tab on Roles Performance for everyone: a six-card progress chain (five for a contractor) and three columns, Drive test not done, ICT not approved and CRA not approved, each By reason or By owner. The two rows with the most villages and the longest wait carry Push. Every number opens its villages in the side panel, with an Excel file. The tab is in the path (`/reports/kpi/status`); scope and mode are in the query (`?scope=&mode=`). The landing tab for each role is unchanged.
+  - **Rules.** "Total assigned" is Area's "Total villages". A site counts as approved only when all of its villages are. A village that sits in two rows (open fixes in two categories) is counted once in a group, an owner and a total. A contractor never sees health check, problematic sites or on-air totals: their drive test column lists their assigned sites by province, then what they have handed in.
+  - **Deploy:** one image tag. No migration, no environment change.
+
 - **Fix: backend crashed on start when upgrading a database with approved in-app drive tests (UEP-34 migration) (UEP-42).**
   - The UEP-34 repair now runs after all migrations, once per database, and logs its counts. A failure stops the start, as a failed migration does.
   - A migration may no longer import application code; a test enforces it.

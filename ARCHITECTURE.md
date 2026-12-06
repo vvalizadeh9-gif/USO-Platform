@@ -810,6 +810,7 @@ in 1405. Since UEP-09 it answers two questions, one tab each:
 
 | Question | Tab |
 |---|---|
+| Where does everything stand right now, and why isn't the rest done? | **Status** (everyone, UEP-43a) |
 | What happened in a month, and who does it belong to? | **Month** (PM, Viewer) |
 | Where do things stand today, against national? | **Area** (PM, Viewer) / **My area** (everyone else) |
 
@@ -821,11 +822,11 @@ links land on the role's first tab with `?lens=&key=` kept.
 
 | Role | Tabs, in order | Lands on |
 |---|---|---|
-| PM | Month · Area · Map | Month |
-| Viewer | Month · Area · Map (read-only) | Month |
-| Regional Manager | My area · Map | My area |
-| Coordinator | My area · Map | My area |
-| Contractor | My area · Map | My area |
+| PM | Status · Month · Area · Map | Month |
+| Viewer | Status · Month · Area · Map (read-only) | Month |
+| Regional Manager | Status · My area · Map | My area |
+| Coordinator | Status · My area · Map | My area |
+| Contractor | Status · My area · Map | My area |
 | Admin | none: 403 on every route | n/a |
 
 Both tabs share one layout: a **measure list** on the left (`MeasureList.jsx`,
@@ -1016,6 +1017,71 @@ milliseconds at about 4.4k villages. Every tab then folds those rows:
 The one load is the one function a materialised view would replace, with no
 route changing. A CPM `استان` that matches none of the 31 provinces becomes an
 "Unknown province" row, so per-province rows always add up to the country.
+
+### Status (UEP-43a)
+
+`GET /kpi/status?scope=` (`app/services/performance/status.py`, route in
+`api/kpi.py`) answers `{as_of, scope, own, chain, columns}`. The progress
+chain (Total assigned, On air, DT done, ICT approved, CRA approved, Approved
+by both; five cards for a contractor, who has no On air) and the three
+columns (Drive test not done, ICT not approved, CRA not approved) all come
+from one list of **entries**, one village in one row (`Entry(village, Place)`).
+The chain, the column and group totals, a row's drill list and the Excel file
+read that list, so a number and the file behind it cannot differ.
+`GET /kpi/status/drill?column=&reason=&owner=&scope=&unit=` lists a row (or a
+whole column, or a chain card) and `/kpi/status/drill.xlsx` and
+`/kpi/status.xlsx` write the same rows. A village can sit in two rows (a site
+with open fixes in two categories), so a **group total counts each village
+once** and never sums its rows; the same holds for each owner in By owner.
+Scope is checked on the server: a contractor asking for another company's
+scope gets 403, and a drill is confined to the reader's own scope.
+
+**Drive test rows** are read in this order and the first match wins (a state
+recorded in UEP always beats a CPM column); the health-check state is
+`health_check._state_of`, never re-derived:
+
+| # | Row | Group · owner |
+|---|---|---|
+| 1 | Waiting for review (drive test submitted) | In progress · PM / coordinator |
+| 2 | Handed back (assignment returned) | In progress · PM / coordinator |
+| 3 | With contractor (active assignment) | In progress · Contractor |
+| 4 | Health check (open task) | In progress · Contractor |
+| 5 | Awaiting triage (failed, no category yet) | In progress · PM / coordinator |
+| 6 | One row per open fix **category**, named and owned by the `problem_categories` table; a site with fixes in two categories is in both rows | Problematic · the category's role |
+| 7 | Waiting for re-check (every fix closed) | In progress · PM / coordinator |
+| 8 | Ready for drive test (health check passed, no assignment) | In progress · PM / coordinator |
+| 9-11 | Nothing recorded in UEP: CPM's column. Ongoing (with contractor), Problematic (no category, PM / coordinator) or Not started. Marked "from CPM" and aged from the on-air date, since CPM has no state date | In progress / Problematic |
+
+Contractors never see health check, problematic sites or on-air totals
+(PM decision): their universe is their **assigned sites**, and their drive
+test column has two groups: *Waiting for your drive test*, one row per
+province (red "N over SLA" from the `dt_test` SLA policy), and *Handed in*
+(waiting for the PM / coordinator). "Total assigned" is Area's "Total
+villages" for every scope; for a contractor it is the sites of their in-app
+assignments, as in UEP-40.
+
+**"DT done" on Status** is Area's measure (`is_dt_done`: it includes
+CPM-imported Done sites), which differs from the Daybook's "DT done today" (an
+event on a day). A site counts as **approved** only if it has at least one
+village and **all** its villages are approved (`definitions.site_approved`).
+
+**ICT and CRA rows** are the DT-done villages that are not yet approved, read
+from `AcceptanceCase` and each village's latest `AcceptanceSubmission`:
+*Rejected* (named by the rejection category, owned by its basket role; "no
+category" is the PM's), then *Waiting*: In validation (coordinator), Returned
+(contractor), and otherwise Waiting for feedback. For ICT only, UEP-21's
+submission record splits that last row into "Not sent to ICT yet" (PM) and
+"Sent, waiting for ICT"; CRA has no such record. A legacy (imported) case is
+marked "imported".
+
+**Push** marks the two rows of a column with the highest villages × oldest
+age; a row with no date is never marked. Oldest is red above 60 days.
+
+Frontend (`pages/reports/rolesPerformance/`): `StatusTab` is the only
+Status-specific screen. `PipelineChain`, `ReasonTable`, `PushTag` and the
+Home `DrillPanel` (`kind: 'status'`) are generic and are reused by the
+Daybook (UEP-43b). The tab is in the path (`/reports/kpi/status`); the scope
+and the mode live in the query (`?scope=rm:Name&mode=owner`).
 
 ### Code layout
 
