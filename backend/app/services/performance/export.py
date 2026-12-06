@@ -196,3 +196,37 @@ def status_drill(payload: dict) -> BuiltWorkbook:
         rows = ([i["site_id"], i["village_id"], i["village_name"], i["province"],
                  i["contractor"], i["state"], i["days"]] for i in items)
     return _write([("Status", header, rows)])
+
+
+# ----- Daybook (UEP-43b) --------------------------------------------------------
+
+
+def daybook_drill(payload: dict) -> BuiltWorkbook:
+    """The list behind one Daybook number: one sheet, only the columns the
+    panel shows, one row per site (DT done) or village."""
+    items = payload["items"]
+    if payload["unit"] == "sites":
+        header = ["Site ID", "Villages", "Province", "Contractor", "State", "Detail"]
+        rows = ([i["site_id"], i["villages"], i["province"], i["contractor"], i["state"], i["detail"]]
+                for i in items)
+    else:
+        header = ["Site ID", "Village ID", "Village name", "Province", "Contractor", "State", "Detail"]
+        rows = ([i["site_id"], i["village_id"], i["village_name"], i["province"], i["contractor"],
+                 i["state"], i["detail"]] for i in items)
+    return _write([("Daybook", header, rows)])
+
+
+def daybook(payload: dict, activity: list[dict]) -> BuiltWorkbook:
+    """The screen's "Who is moving" rows (quiet ones after) and the period's
+    whole activity list."""
+    header = ["Name", "DT done (sites)", "Filed (villages)", "Approved (villages)",
+              "Rejected (villages)", "vs usual", "Waiting", "Last action (days ago)"]
+    rows = [[r["name"], r["dt"], r["filed"], r["approved"], r["rejected"], r["delta"]["text"], None, None]
+            for r in payload["rows"]]
+    rows += [[q["name"], None, None, None, None, None, q["waiting"], q["last_days"]]
+             for q in payload["quiet"]]
+    act = ["Time (Tehran)", "Type", "Authority", "Site ID", "Villages", "Letter", "Contractor",
+           "Province", "By"]
+    act_rows = ([i["at"], i["type"], i["authority"], i["site_code"], i["village_count"], i["letter"],
+                 i["contractor"], i["province"], i["by"]] for i in activity)
+    return _write([("Who is moving", header, rows), ("Activity", act, act_rows)])

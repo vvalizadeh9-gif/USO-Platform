@@ -495,6 +495,7 @@ function StatusItem({ item, unit, own }) {
       <span className="hd-state">{item.state}</span>
       <span className="hd-meta">
         {where.length ? where.map((part, i) => <Fragment key={i}>{i > 0 && ' · '}{part}</Fragment>) : '—'}
+        {item.detail && <span className="hd-detail">{item.detail}</span>}
       </span>
     </div>
   )
@@ -503,9 +504,13 @@ function StatusItem({ item, unit, own }) {
 function StatusView({ view, titleId, canExport, onBack, onClose }) {
   const { user } = useAuth()
   const own = user?.role?.name === 'Contractor'
-  const [unit, setUnit] = useState('villages')
-  const params = useMemo(() => ({ ...view.params, unit }), [view.params, unit])
-  const { data, error } = useFetch('/kpi/status/drill', params)
+  // Status offers both counts; Daybook (view.endpoint) fixes one: its panel
+  // counts what the number clicked counted.
+  const fixed = view.unit
+  const [picked, setUnit] = useState('villages')
+  const unit = fixed ?? picked
+  const params = useMemo(() => (fixed ? view.params : { ...view.params, unit }), [view.params, unit, fixed])
+  const { data, error } = useFetch(view.endpoint ?? '/kpi/status/drill', params)
   const exporter = useExport()
   const items = data?.items ?? []
   return (
@@ -518,13 +523,15 @@ function StatusView({ view, titleId, canExport, onBack, onClose }) {
         onBack={onBack}
         onClose={onClose}
       >
-        <div className="hd-sum">
-          <div className="hd-seg" role="group" aria-label="Count by">
-            {STATUS_UNITS.map(([key, label]) => (
-              <button key={key} type="button" aria-pressed={unit === key} onClick={() => setUnit(key)}>{label}</button>
-            ))}
+        {!fixed && (
+          <div className="hd-sum">
+            <div className="hd-seg" role="group" aria-label="Count by">
+              {STATUS_UNITS.map(([key, label]) => (
+                <button key={key} type="button" aria-pressed={unit === key} onClick={() => setUnit(key)}>{label}</button>
+              ))}
+            </div>
           </div>
-        </div>
+        )}
       </Header>
       <div className="hd-list" tabIndex={0} aria-label="Items" aria-busy={!data && !error} data-testid="drill-list">
         {error && !data && <Empty title={error} hint="Close the panel and try again." />}
@@ -540,7 +547,7 @@ function StatusView({ view, titleId, canExport, onBack, onClose }) {
       <Footer
         count={data ? `${formatNumber(data.total)} ${unit}` : ' '}
         exporter={exporter}
-        onExport={canExport ? () => exporter.run('/kpi/status/drill.xlsx', params, 'UEP_Status.xlsx') : null}
+        onExport={canExport ? () => exporter.run(view.xlsx ?? '/kpi/status/drill.xlsx', params, 'UEP_Status.xlsx') : null}
       />
     </>
   )

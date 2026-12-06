@@ -279,6 +279,8 @@ class DriveTest(Base):
             postgresql_where=text("status = 'Submitted'"),
             sqlite_where=text("status = 'Submitted'"),
         ),
+        # UEP-43b: Daybook reads confirmations by when they were recorded.
+        Index("ix_drive_tests_reviewed_at", "coordinator_reviewed_at"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)

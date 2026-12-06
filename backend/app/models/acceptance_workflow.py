@@ -80,6 +80,8 @@ class AcceptanceSubmission(Base):
         Index("ix_acc_sub_review_status", "review_status"),
         # UEP-41: Filing's History tab reads one authority's month, newest first.
         Index("ix_acc_sub_authority_submitted", "authority", "submitted_at"),
+        # UEP-43b: Daybook reads filings by when they were submitted.
+        Index("ix_acc_sub_submitted_at", "submitted_at"),
         # At most one submission awaiting review per village and authority.
         # services/acceptance_workflow.py checks this before inserting, but
         # that is a read-then-write: two simultaneous submits both passed it,

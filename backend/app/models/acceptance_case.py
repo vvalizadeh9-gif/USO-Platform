@@ -121,6 +121,8 @@ class AcceptanceCaseEvent(Base):
     __table_args__ = (
         Index("ix_acceptance_case_events_case", "case_id", "created_at"),
         Index("ix_acceptance_case_events_request", "request_id"),
+        # UEP-43b: Daybook reads decisions by when they were recorded.
+        Index("ix_acc_case_events_created_at", "created_at"),
         CheckConstraint(
             "kind IN ('created', 'submitted', 'approved', 'rejected', 'fixed', 'comment', 'basket_changed')",
             name="ck_acceptance_case_event_kind",
