@@ -130,7 +130,9 @@ services:
     #   - /root/uep-certs:/etc/nginx/certs:ro
     mem_limit: 256m
     healthcheck:
-      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:8080/ || exit 1"]
+      # curl, not wget: the nginx-unprivileged image is Debian and ships curl
+      # only. The check used wget and failed every time.
+      test: ["CMD-SHELL", "curl -fsS -o /dev/null http://127.0.0.1:8080/ || exit 1"]
       interval: 30s
       timeout: 5s
       retries: 3
