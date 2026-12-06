@@ -469,4 +469,81 @@ function PipView({ titleId, canExport, onBack, onClose }) {
   )
 }
 
-const VIEWS = { summary: SummaryView, list: ListView, done: DoneView, pip: PipView }
+// ---------------------------------------------------------------------------
+// Status (Roles Performance): the villages or sites behind one number
+// ---------------------------------------------------------------------------
+const STATUS_UNITS = [['villages', 'Villages'], ['sites', 'Sites']]
+
+function StatusItem({ item, unit, own }) {
+  const where = [
+    item.province && <span key="p" className="hd-province" dir="auto">{item.province}</span>,
+    !own && item.contractor,
+    unit === 'sites' && `${formatNumber(item.villages)} ${unitFor(item.villages, 'villages')}`,
+    item.days != null && `${formatNumber(item.days)} ${unitFor(item.days, 'days')}`,
+  ].filter(Boolean)
+  return (
+    <div className="hd-item hd-srow">
+      <b>
+        <span className="hd-code">{item.site_id}</span>
+        {unit === 'villages' && (
+          <>
+            <span className="hd-code">{item.village_id}</span>
+            <span className="hd-fa" dir="auto">{item.village_name}</span>
+          </>
+        )}
+      </b>
+      <span className="hd-state">{item.state}</span>
+      <span className="hd-meta">
+        {where.length ? where.map((part, i) => <Fragment key={i}>{i > 0 && ' · '}{part}</Fragment>) : '—'}
+      </span>
+    </div>
+  )
+}
+
+function StatusView({ view, titleId, canExport, onBack, onClose }) {
+  const { user } = useAuth()
+  const own = user?.role?.name === 'Contractor'
+  const [unit, setUnit] = useState('villages')
+  const params = useMemo(() => ({ ...view.params, unit }), [view.params, unit])
+  const { data, error } = useFetch('/kpi/status/drill', params)
+  const exporter = useExport()
+  const items = data?.items ?? []
+  return (
+    <>
+      <Header
+        titleId={titleId}
+        crumb={view.crumb}
+        title={view.title}
+        figure={data ? `${formatNumber(data.villages)} villages · ${formatNumber(data.sites)} sites` : null}
+        onBack={onBack}
+        onClose={onClose}
+      >
+        <div className="hd-sum">
+          <div className="hd-seg" role="group" aria-label="Count by">
+            {STATUS_UNITS.map(([key, label]) => (
+              <button key={key} type="button" aria-pressed={unit === key} onClick={() => setUnit(key)}>{label}</button>
+            ))}
+          </div>
+        </div>
+      </Header>
+      <div className="hd-list" tabIndex={0} aria-label="Items" aria-busy={!data && !error} data-testid="drill-list">
+        {error && !data && <Empty title={error} hint="Close the panel and try again." />}
+        {!data && !error && <ListSkeleton />}
+        {data && items.length === 0 && <Empty title="Nothing here" />}
+        {items.map((item, i) => (
+          <StatusItem key={`${item.site_id}:${item.village_id ?? i}`} item={item} unit={unit} own={own} />
+        ))}
+        {data && data.total > items.length && (
+          <p className="hd-more">Showing the first {formatNumber(items.length)}. Export to Excel for all {formatNumber(data.total)}.</p>
+        )}
+      </div>
+      <Footer
+        count={data ? `${formatNumber(data.total)} ${unit}` : ' '}
+        exporter={exporter}
+        onExport={canExport ? () => exporter.run('/kpi/status/drill.xlsx', params, 'UEP_Status.xlsx') : null}
+      />
+    </>
+  )
+}
+
+const VIEWS = { summary: SummaryView, list: ListView, done: DoneView, pip: PipView, status: StatusView }

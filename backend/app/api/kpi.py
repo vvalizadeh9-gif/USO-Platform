@@ -38,6 +38,7 @@ from app.services import gap_export, kpi, kpi_export, kpi_mapping, province_assi
 from app.services.performance import area as perf_area
 from app.services.performance import export as perf_export
 from app.services.performance import month as perf_month
+from app.services.performance import status as perf_status
 from app.services.audit import record_audit
 
 router = APIRouter(prefix="/kpi", tags=["kpi"])
@@ -132,6 +133,64 @@ def roles_area_xlsx(
     return _xlsx(perf_export.area(payload), perf_export.filename("area", payload["scope"]["label"]))
 
 
+_SCOPE = Query(
+    None,
+    description="lens:key (rm:Name, region:Name, contractor:Name, province:Name) or country. "
+    "A coordinator or regional manager may name a contractor working in their scope.",
+)
+
+
+@router.get("/status")
+def roles_status(
+    scope: str | None = _SCOPE,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> dict:
+    """Where drive test, ICT and CRA stand right now, and why the rest isn't
+    done: the progress chain and one table of reasons per column."""
+    return perf_status.payload(db, user, scope)
+
+
+@router.get("/status/drill")
+def roles_status_drill(
+    column: str = Query(..., description="dt | ict | cra, or a chain step"),
+    reason: str | None = Query(None),
+    owner: str | None = Query(None),
+    unit: str = Query("villages", description="villages | sites"),
+    scope: str | None = _SCOPE,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> dict:
+    """The villages (or sites) behind one number on Status."""
+    return perf_status.drill(db, user, scope, column, reason, owner, unit, limit=500)
+
+
+@router.get("/status/drill.xlsx", dependencies=[EXPORTER])
+def roles_status_drill_xlsx(
+    column: str = Query(...),
+    reason: str | None = Query(None),
+    owner: str | None = Query(None),
+    unit: str = Query("villages"),
+    scope: str | None = _SCOPE,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> Response:
+    """The same list as the panel, whole, as one sheet: the row count is the
+    number that was clicked."""
+    payload = perf_status.drill(db, user, scope, column, reason, owner, unit)
+    return _xlsx(perf_export.status_drill(payload), perf_export.filename("status", column))
+
+
+@router.get("/status.xlsx", dependencies=[EXPORTER])
+def roles_status_xlsx(
+    scope: str | None = _SCOPE,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> Response:
+    payload = perf_status.payload(db, user, scope)
+    return _xlsx(perf_export.status(payload), perf_export.filename("status", payload["scope"]["label"]))
+
+
 @router.get("/lenses")
 def kpi_lenses(
     db: Session = Depends(get_db),
@@ -159,7 +218,12 @@ def kpi_lenses(
             },
         }
     scope = kpi.resolve_scope(db, user, None, None)
-    return {"selectable": False, "options": {scope.lens: [scope.key]}, "lens": scope.lens, "key": scope.key}
+    out = {"selectable": False, "options": {scope.lens: [scope.key]}, "lens": scope.lens, "key": scope.key}
+    if user.role.name != CONTRACTOR:
+        # Status: a coordinator or regional manager may narrow to one of the
+        # contractors working in their own scope.
+        out["contractors"] = perf_status.contractors_in_scope(db, user)
+    return out
 
 
 # ----- The old single-scope page (deprecated) -----------------------------

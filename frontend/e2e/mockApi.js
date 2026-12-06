@@ -9,6 +9,7 @@ import { myWorkList, myWorkSuggestions, myWorkVillage } from './myWorkFixtures.j
 import { validationEmail, validationGroup, validationList, validationSheet, validationVillages } from './validationFixtures.js'
 import { pipMy, pipRevisions } from './planFixtures.js'
 import { rpArea, rpMonth } from './rolesFixtures.js'
+import { rpStatus, rpStatusDrill } from './statusFixtures.js'
 import { explorerSite, explorerSites } from './explorerFixtures.js'
 import * as SB from './submissionsFixtures.js'
 import { basketsCell, basketsGrid, casesCase, casesCategories, casesHistory, casesInbox } from './casesFixtures.js'
@@ -119,6 +120,8 @@ const PATTERNS = [
   [/^\/explorer\/sites\/\d+$/, explorerSite],
   [/^\/submissions\/batches\/\d+$/, (url) => SB.batch(Number(url.split('/').pop()))],
   [/^\/hc\/batches\/\d+$/, (url) => W.hcBatchDetail(Number(url.split('/').pop()))],
+  [/^\/kpi\/status$/, rpStatus],
+  [/^\/kpi\/status\/drill$/, rpStatusDrill],
   [/^\/pip\/revisions$/, (url) => pipRevisions(url)],
   [/^\/pip\/my$/, (url) => pipMy(url)],
   [/^\/me\/queues\/[^/]+\/items$/, (url) => F.queueItems(url)],

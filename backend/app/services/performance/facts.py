@@ -188,13 +188,16 @@ class Facts:
                 yield fact
 
 
-def load(db: Session) -> Facts:
-    """Every live site and target village, and every dated event."""
+def load(db: Session, rows: list | None = None) -> Facts:
+    """Every live site and target village, and every dated event.
+
+    ``rows`` are the work items :func:`dt_universe.load_all` returned, for a
+    caller (Status) that needs them too and must not read them twice."""
     province_names = dict(db.execute(select(Province.id, Province.name)).all())
     contractor_names = dict(db.execute(select(Contractor.id, Contractor.name)).all())
     first_seen = _first_seen_on_air(db)
 
-    rows = dt_universe.load_all(db)
+    rows = dt_universe.load_all(db) if rows is None else rows
     sites: dict[int, SiteNow] = {}
     events: list[Fact] = []
     undated = 0
