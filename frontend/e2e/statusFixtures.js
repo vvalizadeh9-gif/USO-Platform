@@ -124,12 +124,16 @@ export function contractorStatus() {
 export const rpStatus = (url, view) => (view === 'contractor' ? contractorStatus() : staffStatus())
 
 export function rpStatusDrill(url) {
-  const unit = new URL(url).searchParams.get('unit') ?? 'villages'
+  const query = new URL(url).searchParams
+  const unit = query.get('unit') ?? 'villages'
   const items = Array.from({ length: 60 }, (_, i) => ({
     site_id: `SB${1000 + Math.floor(i / 2)}`, village_id: `${100100 + i}`, village_name: `روستای ${i + 1}`,
     province: PROVINCES[i % PROVINCES.length], contractor: 'پیشرو فن', state: 'With contractor', days: 63 - (i % 40),
   }))
-  return { unit, total: 60, villages: 60, sites: 30, items }
+  const groups = query.get('group_by')
+    ? [{ name: 'Sara Karimi', villages: 40, sites: 20 }, { name: 'Amir Nobakht', villages: 20, sites: 10 }]
+    : undefined
+  return { unit, total: 60, villages: 60, sites: 30, items, ...(groups ? { groups } : {}) }
 }
 
 export const coordinatorLenses = {
