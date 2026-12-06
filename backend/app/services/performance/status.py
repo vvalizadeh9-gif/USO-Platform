@@ -698,16 +698,36 @@ def _names(db: Session, ids: list[int]) -> dict[int, tuple]:
     return out
 
 
+GROUP_LENSES = (*kpi.LENSES, kpi.LENS_PROVINCE)
+
+
 def drill(db: Session, user, scope_text: str | None, column: str, reason: str | None,
-          owner: str | None, unit: str = "villages", limit: int | None = None) -> dict:
+          owner: str | None, unit: str = "villages", limit: int | None = None,
+          group_by: str | None = None, group_key: str | None = None) -> dict:
     """The villages (or sites) behind one number. ``total`` is the number
-    clicked; the Excel file is this same list without ``limit``."""
+    clicked; the Excel file is this same list without ``limit``.
+
+    ``group_by`` (a lens) adds ``groups``: who holds these villages under that
+    lens, most first, each group adding up to ``villages``. ``group_key`` keeps
+    only that group's villages (the number clicked on a group's row)."""
     if column not in (*COLUMNS, *STAGES):
         raise HTTPException(422, f"column must be one of {', '.join((*COLUMNS, *STAGES))}")
     if unit not in DRILL_UNITS:
         raise HTTPException(422, f"unit must be one of {', '.join(DRILL_UNITS)}")
+    if group_by is not None and group_by not in GROUP_LENSES:
+        raise HTTPException(422, f"group_by must be one of {', '.join(GROUP_LENSES)}")
     s = build(db, user, scope_text)
     picked = _selected(s, column, reason, owner)
+    groups = None
+    if group_by is not None:
+        who = Ownership.load(db)
+
+        def holder(v: F.VillageNow) -> str:
+            return who.owner(group_by, v.site.province_fa, v.site.contractor, None)
+
+        groups = _holders([v for v, _, _ in picked], holder)
+        if group_key is not None:
+            picked = [p for p in picked if holder(p[0]).casefold() == group_key.casefold()]
     villages = _count([v for v, _, _ in picked])
     items = _site_items(s, picked) if unit == "sites" else _village_items(db, s, picked, limit)
     if unit == "sites":
@@ -715,7 +735,19 @@ def drill(db: Session, user, scope_text: str | None, column: str, reason: str | 
         items = items if limit is None else items[:limit]
     else:
         total = villages["villages"]
-    return {"unit": unit, "total": total, **villages, "items": items}
+    result = {"unit": unit, "total": total, **villages, "items": items}
+    if groups is not None:
+        result["groups"] = groups
+    return result
+
+
+def _holders(villages: list[F.VillageNow], holder) -> list[dict]:
+    """``[{name, villages, sites}]`` by holder, most villages first."""
+    by_name: dict[str, list[F.VillageNow]] = defaultdict(list)
+    for v in villages:
+        by_name[holder(v)].append(v)
+    rows = [{"name": name, **_count(members)} for name, members in by_name.items()]
+    return sorted(rows, key=lambda r: (-r["villages"], r["name"].casefold()))
 
 
 def _where(s: Status, village: F.VillageNow) -> dict:

@@ -13,6 +13,9 @@
 @import '@fontsource/ibm-plex-sans/500.css';
 @import '@fontsource/ibm-plex-sans/600.css';
 @import '@fontsource/ibm-plex-sans/700.css';
+/* IBM Plex Mono, for the figures on Roles Performance > Status. */
+@import '@fontsource/ibm-plex-mono/500.css';
+@import '@fontsource/ibm-plex-mono/600.css';
 
 :root {
   /* ---- Colour. Bright cobalt means "click me"; deep cobalt means "this is
@@ -278,9 +281,18 @@
   --uep-st-bad: #B91C1C;
   --uep-st-approved: #15803D;
   --uep-st-both: #14532D;
-  --uep-st-chevron: #94A3B8;
   --uep-st-hover-edge: #BFD0FB;
-  --uep-st-push: #0F172A;
+  /* "Control room . light": the progress bar and the three boxes. */
+  --uep-st-chain-bg: linear-gradient(120deg, #FFFFFF, #F3F6FF 55%, #E8EEFF);
+  --uep-st-bar: linear-gradient(90deg, #1D4ED8, #5B83F0);
+  --uep-st-bar-both: linear-gradient(90deg, #15803D, #22A55A);
+  --uep-st-amber-tint: #FEF3C7;
+  --uep-st-amber-ink: #78350F;
+  --uep-st-grey-tint: #F1F5F9;
+  --uep-st-grey-ink: #475569;
+  --uep-st-bad-tint: #FEF2F2;
+  --uep-st-dt-soft: #E8EEFC;
+  --uep-st-card-shadow: 0 1px 2px rgba(20, 27, 43, 0.05), 0 4px 14px rgba(20, 27, 43, 0.05);
   --uep-font-code: 'IBM Plex Mono', var(--uep-font-mono);
 
   /* ---- Component: Roles Performance (UEP-09) ----

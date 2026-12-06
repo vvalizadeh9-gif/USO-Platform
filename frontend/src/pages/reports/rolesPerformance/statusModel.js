@@ -11,15 +11,28 @@ export const MODES = [
 
 export const DEFAULT_MODE = 'reason'
 
-/** Over this many days a wait is red. */
-export const LATE_DAYS = 60
-
-/** The three columns, in order, with their identity (the top edge). */
+/**
+ * The three boxes, in order. `title` names the region for assistive tech;
+ * `short` is the box heading, `headline` the label of its totals row, `pill`
+ * what its status pill says while something is pending.
+ */
 export const COLUMNS = [
-  { key: 'dt', title: 'Drive test · not done', ownTitle: 'Drive test · waiting for you', edge: 'dt' },
-  { key: 'ict', title: 'ICT · not approved', edge: 'ict' },
-  { key: 'cra', title: 'CRA · not approved', edge: 'cra' },
+  {
+    key: 'dt', title: 'Drive test · not done', ownTitle: 'Drive test · waiting for you', edge: 'dt',
+    short: 'Drive test', headline: 'Not done', ownHeadline: 'Waiting for you',
+    pill: 'In progress', icon: 'car', authority: 'DT',
+  },
+  {
+    key: 'ict', title: 'ICT · not approved', edge: 'ict',
+    short: 'ICT', headline: 'Not approved', pill: 'In review', icon: 'certificate--check', authority: 'ICT',
+  },
+  {
+    key: 'cra', title: 'CRA · not approved', edge: 'cra',
+    short: 'CRA', headline: 'Not approved', pill: 'In review', icon: 'task--approved', authority: 'CRA',
+  },
 ]
+
+export const headlineOf = (column, own) => (own && column.ownHeadline) || column.headline
 
 /** Bar and text colour classes: grey in progress, amber waiting, red bad. */
 export const TONES = ['progress', 'waiting', 'bad']
@@ -54,22 +67,6 @@ export function ownerLabel(owner, own) {
 
 export function columnTitle(column, own) {
   return own && column.ownTitle ? column.ownTitle : column.title
-}
-
-/**
- * The two rows with the highest villages x oldest wait carry Push. Rows with
- * no date have no wait, so they never do; a tie keeps the bigger count.
- * Returns the set of the rows' `key`s.
- */
-export function pushKeys(rows) {
-  const score = (r) => r.villages * (r.oldest_days ?? 0)
-  return new Set(
-    rows
-      .filter((r) => score(r) > 0)
-      .sort((a, b) => score(b) - score(a) || b.villages - a.villages)
-      .slice(0, 2)
-      .map((r) => r.key),
-  )
 }
 
 /**
@@ -130,17 +127,42 @@ export function groupTotal(group) {
   return group.total == null ? null : `${formatNumber(group.total)} villages`
 }
 
-export function oldestText(days) {
-  return days == null ? '–' : `${days} d`
+/** A row is red when everything in it is problematic or rejected. */
+export const isBad = (row) => row.segs.length > 0 && row.segs.every((s) => s.tone === 'bad')
+
+/** The rows of a box in one list: the groups' headings are the rows' colour. */
+export function boxRows(column, mode, own) {
+  return shownGroups(column, mode, own).flatMap((g) => g.rows)
 }
 
-export const isLate = (days) => days != null && days > LATE_DAYS
+/** "Export ICT · Waiting – 95 villages to Excel". */
+export function exportAria(box, item, count, unit = 'villages') {
+  const noun = count === 1 ? unit.replace(/s$/, '') : unit
+  return `Export ${box} · ${item} – ${formatNumber(count)} ${noun} to Excel`
+}
 
-export function rowAria(row, pushed) {
+/**
+ * The side panel's rows from the server's `groups`: most first, each with its
+ * share of the total. Nobody-owns rows say so instead of posing as a person.
+ */
+export function holderRows(groups, total) {
+  return groups.map((g) => {
+    const unowned = g.name === 'Unattributed'
+    return {
+      name: g.name,
+      count: g.villages,
+      share: total ? (g.villages * 100) / total : null,
+      attribution: unowned ? 'unowned' : 'owned',
+      note: unowned ? 'No current owner in the province mapping' : undefined,
+      sub: `${formatNumber(g.sites)} ${g.sites === 1 ? 'site' : 'sites'}`,
+    }
+  })
+}
+
+export function rowAria(row) {
   const parts = [row.name]
   if (row.second && !row.late) parts.push(row.second)
-  const age = row.oldest_days == null ? 'no date' : `oldest ${row.oldest_days} days`
-  return `${parts.join(', ')}: ${row.villages} villages, ${row.sites} sites, ${age}${pushed ? ', push first' : ''}`
+  return `${parts.join(', ')}: ${row.villages} villages, ${row.sites} sites`
 }
 
 export function tileAria(tile) {
@@ -154,20 +176,13 @@ export function statusScope(scope) {
   return scope && scope.lens !== 'country' ? `${scope.lens}:${scope.key}` : undefined
 }
 
-/** Header text for a column: "N villages · N sites · X% of on air". */
-export function columnFigures(column) {
-  return {
-    villages: column.pending.villages,
-    sites: column.pending.sites,
-    share: column.share == null ? '–' : `${fmtPct(column.share)} of ${column.base.label}`,
-  }
-}
-
 /** The query the drill panel (and its Excel file) sends: the figure clicked. */
-export function drillParams({ column, reason, owner }, scope) {
+export function drillParams({ column, reason, owner, group_by, group_key }, scope) {
   const params = { column }
   if (reason) params.reason = reason
   if (owner) params.owner = owner
+  if (group_by) params.group_by = group_by
+  if (group_key) params.group_key = group_key
   if (scope) params.scope = scope
   return params
 }

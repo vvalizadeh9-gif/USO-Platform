@@ -157,12 +157,15 @@ def roles_status_drill(
     reason: str | None = Query(None),
     owner: str | None = Query(None),
     unit: str = Query("villages", description="villages | sites"),
+    group_by: str | None = Query(None, description="a lens: adds who holds these villages"),
+    group_key: str | None = Query(None, description="with group_by: only that holder's villages"),
     scope: str | None = _SCOPE,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> dict:
     """The villages (or sites) behind one number on Status."""
-    return perf_status.drill(db, user, scope, column, reason, owner, unit, limit=500)
+    return perf_status.drill(db, user, scope, column, reason, owner, unit, limit=500,
+                             group_by=group_by, group_key=group_key)
 
 
 @router.get("/status/drill.xlsx", dependencies=[EXPORTER])
@@ -171,13 +174,16 @@ def roles_status_drill_xlsx(
     reason: str | None = Query(None),
     owner: str | None = Query(None),
     unit: str = Query("villages"),
+    group_by: str | None = Query(None),
+    group_key: str | None = Query(None),
     scope: str | None = _SCOPE,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> Response:
     """The same list as the panel, whole, as one sheet: the row count is the
     number that was clicked."""
-    payload = perf_status.drill(db, user, scope, column, reason, owner, unit)
+    payload = perf_status.drill(db, user, scope, column, reason, owner, unit,
+                                group_by=group_by, group_key=group_key)
     return _xlsx(perf_export.status_drill(payload), perf_export.filename("status", column))
 
 

@@ -489,6 +489,19 @@ def test_a_row_drills_to_exactly_its_villages(client, actors):
             assert listed["sites"] == row["sites"]
 
 
+def test_a_drill_groups_by_lens_and_each_group_drills_to_its_villages(client, actors):
+    for lens in ("contractor", "province", "coordinator"):
+        listed = _drill(client, actors["pm"], column="dt", group_by=lens)
+        groups = listed["groups"]
+        assert sum(g["villages"] for g in groups) == listed["villages"]
+        assert [g["villages"] for g in groups] == sorted((g["villages"] for g in groups), reverse=True)
+        for g in groups:
+            one = _drill(client, actors["pm"], column="dt", group_by=lens, group_key=g["name"])
+            assert one["total"] == g["villages"] and one["sites"] == g["sites"]
+    bad = client.get("/api/v1/kpi/status/drill", headers=actors["pm"], params={"column": "dt", "group_by": "x"})
+    assert bad.status_code == 422
+
+
 def test_a_whole_column_drills_to_its_pending_villages_once_each(client, actors):
     pending = _status(client, actors["pm"])["columns"]["dt"]["pending"]
     listed = _drill(client, actors["pm"], column="dt")

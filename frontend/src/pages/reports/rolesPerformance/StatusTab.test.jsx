@@ -70,15 +70,27 @@ describe('Status', () => {
     expect(calls('/kpi/status')[0][1].params).toEqual({})
   })
 
-  it('puts Push on the two rows with the most villages x the longest wait', async () => {
+  it('has no legend and no Push tag', async () => {
+    respond(staffStatus)
+    renderAt('/reports/kpi/status', 'PM')
+    await screen.findByRole('region', { name: 'Progress' })
+    expect(screen.queryByText('Push')).toBeNull()
+    expect(screen.queryByText(/in progress$/)).toBeNull()
+    expect(screen.queryByText(/most villages × longest wait/)).toBeNull()
+  })
+
+  it('draws a box as header, status pill, totals row and name-only rows', async () => {
     respond(staffStatus)
     renderAt('/reports/kpi/status', 'PM')
     const dt = await screen.findByRole('region', { name: 'Drive test · not done' })
-    const pushed = within(dt).getAllByRole('button', { name: /push first$/ })
-    expect(pushed).toHaveLength(2)
-    // 820 x 63 and 230 x 94 lead 640 x 12 and 190 x 77.
-    expect(pushed[0].getAttribute('aria-label')).toMatch(/^With contractor/)
-    expect(pushed[1].getAttribute('aria-label')).toMatch(/^Temp Power/)
+    expect(within(dt).getByRole('heading', { name: 'Drive test' })).toBeTruthy()
+    expect(within(dt).getByText('In progress')).toBeTruthy()
+    expect(within(screen.getByRole('region', { name: 'ICT · not approved' })).getByText('In review')).toBeTruthy()
+    expect(within(dt).getByRole('button', { name: 'Not done' })).toBeTruthy()
+    expect(within(dt).getByRole('button', { name: 'Export Drive test · Not done – 1,930 villages to Excel' })).toBeTruthy()
+    // The row has no owner sub-line, no percentage and no meter.
+    expect(within(dt).queryByText('Contractor')).toBeNull()
+    expect(dt.querySelector('.st-meter, .st-second, .st-old')).toBeNull()
   })
 
   it('switches to By owner through the URL, and back', async () => {
@@ -93,6 +105,7 @@ describe('Status', () => {
     expect(owner.getAttribute('aria-pressed')).toBe('true')
     const ict = screen.getByRole('region', { name: 'ICT · not approved' })
     expect(within(ict).getByRole('button', { name: /^Contractor, Waiting for feedback · Contractor fix/ })).toBeTruthy()
+    expect(within(ict).getByRole('button', { name: 'Export ICT · Contractor – 333 villages to Excel' })).toBeTruthy()
     await user.click(screen.getByRole('button', { name: 'By reason' }))
     expect(screen.getByTestId('where').textContent).toBe('/reports/kpi/status')
   })
@@ -105,21 +118,63 @@ describe('Status', () => {
     expect(screen.getByRole('button', { name: 'By owner' }).getAttribute('aria-pressed')).toBe('true')
   })
 
-  it('opens the villages behind a row, and Excel asks for the same query', async () => {
+  it('opens who holds a row in the side panel, grouped by the chosen lens', async () => {
     const user = userEvent.setup()
     respond(staffStatus)
     renderAt('/reports/kpi/status?scope=rm:Pirayesh', 'PM')
     const dt = await screen.findByRole('region', { name: 'Drive test · not done' })
     await user.click(within(dt).getByRole('button', { name: /^Health check/ }))
     const dialog = await screen.findByRole('dialog')
-    await within(dialog).findByText('V-1')
-    const asked = calls('/kpi/status/drill').at(-1)[1].params
-    expect(asked).toEqual({ column: 'dt', reason: 'Health check', owner: 'Contractor', scope: 'rm:Pirayesh', unit: 'villages' })
-    expect(within(dialog).getByText('2 villages')).toBeTruthy()
-    await user.click(within(dialog).getByRole('button', { name: /Excel/ }))
+    await within(dialog).findByText('Alpha')
+    const base = { column: 'dt', reason: 'Health check', owner: 'Contractor', scope: 'rm:Pirayesh' }
+    expect(calls('/kpi/status/drill').at(-1)[1].params).toEqual({ ...base, group_by: 'coordinator', unit: 'villages' })
+    expect(within(dialog).getByText('Health check')).toBeTruthy()
+    expect(within(dialog).getAllByText('1 site').length).toBeGreaterThan(0)
+    expect(within(dialog).getByText(/hold these/).textContent).toBe('2 coordinators hold these 2 villages · most pending first')
+    for (const lens of ['Coordinator', 'Contractor', 'Province', 'CRA region', 'Regional manager']) {
+      expect(within(dialog).getByRole('button', { name: lens })).toBeTruthy()
+    }
+    await user.click(within(dialog).getByRole('button', { name: 'Province' }))
+    await waitFor(() => expect(calls('/kpi/status/drill').at(-1)[1].params.group_by).toBe('province'))
+    // A holder's Pending exports exactly its villages.
+    await user.click(within(dialog).getByRole('button', { name: 'Export Drive test · Health check · Alpha – 1 village to Excel' }))
     await waitFor(() => expect(saveBlob).toHaveBeenCalled())
-    const exported = calls('/kpi/status/drill.xlsx')[0][1].params
-    expect(exported).toEqual(asked)
+    expect(calls('/kpi/status/drill.xlsx')[0][1].params)
+      .toEqual({ ...base, group_by: 'province', group_key: 'Alpha', unit: 'villages' })
+  })
+
+  it('exports a box number as villages or as sites, with the screen\'s query', async () => {
+    const user = userEvent.setup()
+    respond(staffStatus)
+    renderAt('/reports/kpi/status?scope=rm:Pirayesh', 'PM')
+    const dt = await screen.findByRole('region', { name: 'Drive test · not done' })
+    await user.click(within(dt).getByRole('button', { name: 'Export Drive test · Health check – 640 villages to Excel' }))
+    await waitFor(() => expect(saveBlob).toHaveBeenCalledTimes(1))
+    await user.click(within(dt).getByRole('button', { name: 'Export Drive test · Health check – 310 sites to Excel' }))
+    await waitFor(() => expect(saveBlob).toHaveBeenCalledTimes(2))
+    const base = { column: 'dt', reason: 'Health check', owner: 'Contractor', scope: 'rm:Pirayesh' }
+    expect(calls('/kpi/status/drill.xlsx').map(([, c]) => c.params))
+      .toEqual([{ ...base, unit: 'villages' }, { ...base, unit: 'sites' }])
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('opens a box total, and says so when nothing is in it', async () => {
+    const user = userEvent.setup()
+    respond(staffStatus)
+    renderAt('/reports/kpi/status', 'PM')
+    const cra = await screen.findByRole('region', { name: 'CRA · not approved' })
+    await user.click(within(cra).getByRole('button', { name: 'Not approved' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(await within(dialog).findByText('Nothing is waiting here.')).toBeTruthy()
+    expect(calls('/kpi/status/drill').at(-1)[1].params).toEqual({ column: 'cra', group_by: 'coordinator', unit: 'villages' })
+  })
+
+  it('labels the page button Export to Excel', async () => {
+    const user = userEvent.setup()
+    respond(staffStatus)
+    renderAt('/reports/kpi/status', 'PM')
+    await user.click(await screen.findByRole('button', { name: 'Export to Excel' }))
+    await waitFor(() => expect(calls('/kpi/status.xlsx')).toHaveLength(1))
   })
 
   it('opens a chain card with its own column and no reason', async () => {
@@ -152,6 +207,8 @@ describe('Status', () => {
     renderAt('/reports/kpi/status', 'PM')
     const cra = await screen.findByRole('region', { name: 'CRA · not approved' })
     expect(within(cra).getByText('Nothing is waiting here.')).toBeTruthy()
-    expect(within(cra).queryAllByRole('button')).toHaveLength(0)
+    expect(within(cra).getByText('Clear')).toBeTruthy()
+    // Only the totals label opens anything; a zero is plain, never an export.
+    expect(within(cra).getAllByRole('button').map((b) => b.textContent)).toEqual(['Not approved'])
   })
 })
