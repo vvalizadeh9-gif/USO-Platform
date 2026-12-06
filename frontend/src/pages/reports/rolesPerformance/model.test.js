@@ -20,11 +20,11 @@ const as = (name) => ({ role: { name } })
 
 describe('tabs per role', () => {
   it.each([
-    ['PM', ['status', 'month', 'area', 'map'], 'month'],
-    ['Viewer', ['status', 'month', 'area', 'map'], 'month'],
-    ['RegionalManager', ['status', 'area', 'map'], 'area'],
-    ['Coordinator', ['status', 'area', 'map'], 'area'],
-    ['Contractor', ['status', 'area', 'map'], 'area'],
+    ['PM', ['daybook', 'status', 'month', 'area', 'map'], 'month'],
+    ['Viewer', ['daybook', 'status', 'month', 'area', 'map'], 'month'],
+    ['RegionalManager', ['daybook', 'status', 'area', 'map'], 'area'],
+    ['Coordinator', ['daybook', 'status', 'area', 'map'], 'area'],
+    ['Contractor', ['daybook', 'status', 'area', 'map'], 'area'],
     ['Admin', [], null],
   ])('%s', (role, tabs, landing) => {
     expect(tabsFor(as(role))).toEqual(tabs)
@@ -41,6 +41,7 @@ describe('tabs per role', () => {
     expect(tabSearch('month', '?lens=rm&key=X')).toBe('')
     expect(tabSearch('area', '')).toBe('')
     expect(tabSearch('map', '?scope=rm:X')).toBe('')
+    expect(tabSearch('daybook', '?lens=rm&key=X&period=week')).toBe('')
   })
 
   it('moves a scope between Area and Status, and keeps Status mode only on Status', () => {

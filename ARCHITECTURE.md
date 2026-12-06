@@ -810,6 +810,7 @@ in 1405. Since UEP-09 it answers two questions, one tab each:
 
 | Question | Tab |
 |---|---|
+| Who did what, by day, week, month, year or custom range? | **Daybook** (everyone, UEP-43b) |
 | Where does everything stand right now, and why isn't the rest done? | **Status** (everyone, UEP-43a) |
 | What happened in a month, and who does it belong to? | **Month** (PM, Viewer) |
 | Where do things stand today, against national? | **Area** (PM, Viewer) / **My area** (everyone else) |
@@ -822,11 +823,11 @@ links land on the role's first tab with `?lens=&key=` kept.
 
 | Role | Tabs, in order | Lands on |
 |---|---|---|
-| PM | Status · Month · Area · Map | Month |
-| Viewer | Status · Month · Area · Map (read-only) | Month |
-| Regional Manager | Status · My area · Map | My area |
-| Coordinator | Status · My area · Map | My area |
-| Contractor | Status · My area · Map | My area |
+| PM | Daybook · Status · Month · Area · Map | Month |
+| Viewer | Daybook · Status · Month · Area · Map (read-only) | Month |
+| Regional Manager | Daybook · Status · My area · Map | My area |
+| Coordinator | Daybook · Status · My area · Map | My area |
+| Contractor | Daybook · Status · My area · Map | My area |
 | Admin | none: 403 on every route | n/a |
 
 Both tabs share one layout: a **measure list** on the left (`MeasureList.jsx`,
@@ -1082,6 +1083,64 @@ Status-specific screen. `PipelineChain`, `ReasonTable`, `PushTag` and the
 Home `DrillPanel` (`kind: 'status'`) are generic and are reused by the
 Daybook (UEP-43b). The tab is in the path (`/reports/kpi/status`); the scope
 and the mode live in the query (`?scope=rm:Name&mode=owner`).
+
+### Daybook (UEP-43b)
+
+Who did what, on a day, week, month, year or custom range. **Nothing is
+stored**: `app/services/activity/` derives events from the domain records
+each time, and the same events feed every number, the activity list, the drill
+panel and the Excel file, so a number and the file behind it cannot differ.
+
+| Event | Source and time | Credit |
+|---|---|---|
+| DT done | `DriveTest` Approved, at `coordinator_reviewed_at` | the company that held the site when it was handed in (the notification bell's `_covering_assignment`); recorded by the reviewer |
+| Filed | `AcceptanceSubmission`, at `submitted_at` | the submitter's company for a contractor's filing, else the village's contractor |
+| Approved / rejected | `AcceptanceCaseEvent`, at `created_at` (when recorded in UEP, not the letter date) | the village's contractor; the recorder is the actor |
+
+`sources.py` holds the raw queries and is shared with the notification bell
+(`notifications/feed.py`), which a golden snapshot test
+(`tests/fixtures/bell_snapshot.json`) holds unchanged. `feed.py` makes one
+`Event` per village and `letters()` folds the villages of one letter (same
+type, authority, letter number, person and save) into one activity; an empty
+letter number or "N/A" is never folded. Counting dedupes: a drive test by its
+site, anything else once per (authority, village) in the period.
+**Imports are never events** (`imports.py`): drive tests, assignments and
+submissions with `source` "import", and case events carrying `import_batch`
+or `backfill`. They show only as a note under "Who is moving".
+Daybook covers target villages only, like Month.
+
+`GET /kpi/daybook/summary` (gauge, four tiles with "vs usual", rows, quiet
+rows), `/feed` (30 per page, `before` key) and `/feed/new?since=` (the live
+count) take `period`, `from`, `to`, `lens`, `contractor`, `coordinator`,
+`province`, `region` and `type`; `/drill` and `/drill.xlsx` add `metric` and
+`authority`; `/export.xlsx` writes the page. Event keys are
+`<epoch ms>:<source>:<id>`, so they sort by time. Weeks are Saturday to Friday,
+Friday is the weekend, "today" is Tehran's, and periods before Mehr 1405 are
+`recorded: false`. "vs usual" (`periods.py`) compares with the same weekday of
+the last four weeks (Day), the last four full weeks (Week), the previous month
+or year cut to the days elapsed (Month, Year; a year needs a full recorded
+year), or the same length before (Custom). Below eight usual activities the
+delta is a plain difference; from +100% it is "x2.3"; it is red only when 20%
+or more below usual. A custom range is at most 800 days.
+
+Scope is the Roles Performance scope, enforced on the server: PM and Viewer
+everything; a coordinator or regional manager their provinces and regions with
+all the people in them; a contractor their own company only (the contractor
+lens is hidden, and lens=contractor or another company is 403); basket teams
+none. The quiet rows ("No activity, 38 sites waiting DT, last action 6 days
+ago") reuse the Status entries.
+
+Migration `d7a2c4e8b1f5` adds three indexes (`drive_tests.coordinator_reviewed_at`,
+`acceptance_submissions.submitted_at`, `acceptance_case_events.created_at`).
+
+Frontend: `DaybookTab` with `PeriodControls`, `PeriodGauge`, `FilterChips`,
+`ActivityFeed` and `useDaybookFeed`; the rules (URL state, wording, drill
+requests) are in `daybookModel.js`. The whole view is in the URL
+(`/reports/kpi/daybook?period=&from=&to=&lens=&province=&type=`). The Home
+`DrillPanel` (`kind: 'status'`) takes `endpoint`, `xlsx` and a fixed `unit`
+for Daybook. The feed polls `/feed/new` every 60 s while the page is visible
+and on focus (Day, today only) and inserts nothing until the person clicks
+"N new activities".
 
 ### Code layout
 

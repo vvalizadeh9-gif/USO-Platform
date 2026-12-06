@@ -1,0 +1,335 @@
+{
+ "db_alpha": [
+  {
+   "at": "2026-12-02T08:30:00+00:00",
+   "key": "evt:11",
+   "kind": "approved",
+   "place": "روستا",
+   "sub": "Confirmed by Test PM",
+   "target": {
+    "authority": "ICT",
+    "page": "filing",
+    "village_id": 11
+   },
+   "title": "ICT approved ·"
+  },
+  {
+   "at": "2026-12-02T08:30:00+00:00",
+   "key": "evt:10",
+   "kind": "approved",
+   "place": "روستا",
+   "sub": "Confirmed by Test PM",
+   "target": {
+    "authority": "ICT",
+    "page": "filing",
+    "village_id": 10
+   },
+   "title": "ICT approved ·"
+  },
+  {
+   "at": "2026-12-02T08:30:00+00:00",
+   "key": "evt:8",
+   "kind": "approved",
+   "place": "روستا",
+   "sub": null,
+   "target": {
+    "authority": "CRA",
+    "page": "filing",
+    "village_id": 6
+   },
+   "title": "CRA approved ·"
+  },
+  {
+   "at": "2026-12-02T08:30:00+00:00",
+   "key": "evt:7",
+   "kind": "approved",
+   "place": "روستا",
+   "sub": "Confirmed by Test PM",
+   "target": {
+    "authority": "ICT",
+    "page": "filing",
+    "village_id": 7
+   },
+   "title": "ICT approved ·"
+  },
+  {
+   "at": "2026-12-02T08:30:00+00:00",
+   "key": "evt:6",
+   "kind": "approved",
+   "place": "روستا",
+   "sub": "Confirmed by Test PM",
+   "target": {
+    "authority": "ICT",
+    "page": "filing",
+    "village_id": 6
+   },
+   "title": "ICT approved ·"
+  },
+  {
+   "at": "2026-12-02T08:00:00+00:00",
+   "key": "dt:4:confirmed",
+   "kind": "dt_confirmed",
+   "place": null,
+   "sub": null,
+   "target": {
+    "page": "drive_test",
+    "site_code": "S4",
+    "work_item_id": 4
+   },
+   "title": "DT confirmed · S4"
+  },
+  {
+   "at": "2026-12-02T07:00:00+00:00",
+   "key": "dt:1:confirmed",
+   "kind": "dt_confirmed",
+   "place": null,
+   "sub": "Acceptance has started for 3 villages",
+   "target": {
+    "page": "drive_test",
+    "site_code": "S1",
+    "work_item_id": 1
+   },
+   "title": "DT confirmed · S1"
+  },
+  {
+   "at": "2026-12-01T08:30:00+00:00",
+   "key": "evt:9",
+   "kind": "approved",
+   "place": "روستا",
+   "sub": "Confirmed by Test Coordinator",
+   "target": {
+    "authority": "ICT",
+    "page": "filing",
+    "village_id": 9
+   },
+   "title": "ICT approved ·"
+  },
+  {
+   "at": "2026-12-01T08:00:00+00:00",
+   "key": "dt:5:confirmed",
+   "kind": "dt_confirmed",
+   "place": null,
+   "sub": "Acceptance has started for 1 village",
+   "target": {
+    "page": "drive_test",
+    "site_code": "S5",
+    "work_item_id": 5
+   },
+   "title": "DT confirmed · S5"
+  }
+ ],
+ "db_beta": [
+  {
+   "at": "2026-12-02T08:30:00+00:00",
+   "key": "evt:5",
+   "kind": "rejected",
+   "place": "روستا",
+   "sub": "by Test Coordinator",
+   "target": {
+    "authority": "ICT",
+    "page": "filing",
+    "village_id": 5
+   },
+   "title": "ICT rejected ·"
+  },
+  {
+   "at": "2026-12-02T08:30:00+00:00",
+   "key": "evt:4",
+   "kind": "approved",
+   "place": "روستا",
+   "sub": "Confirmed by Test PM",
+   "target": {
+    "authority": "CRA",
+    "page": "filing",
+    "village_id": 4
+   },
+   "title": "CRA approved ·"
+  },
+  {
+   "at": "2026-12-02T08:30:00+00:00",
+   "key": "evt:3",
+   "kind": "approved",
+   "place": "روستا",
+   "sub": "Confirmed by Test Coordinator",
+   "target": {
+    "authority": "ICT",
+    "page": "filing",
+    "village_id": 3
+   },
+   "title": "ICT approved ·"
+  },
+  {
+   "at": "2026-12-02T08:30:00+00:00",
+   "key": "evt:2",
+   "kind": "approved",
+   "place": "روستا",
+   "sub": "Confirmed by Test Coordinator",
+   "target": {
+    "authority": "ICT",
+    "page": "filing",
+    "village_id": 2
+   },
+   "title": "ICT approved ·"
+  },
+  {
+   "at": "2026-12-02T08:30:00+00:00",
+   "key": "evt:1",
+   "kind": "approved",
+   "place": "روستا",
+   "sub": "Confirmed by Test Coordinator",
+   "target": {
+    "authority": "ICT",
+    "page": "filing",
+    "village_id": 1
+   },
+   "title": "ICT approved ·"
+  },
+  {
+   "at": "2026-12-02T05:30:00+00:00",
+   "key": "dt:2:confirmed",
+   "kind": "dt_confirmed",
+   "place": null,
+   "sub": "Acceptance has started for 2 villages",
+   "target": {
+    "page": "drive_test",
+    "site_code": "S2",
+    "work_item_id": 2
+   },
+   "title": "DT confirmed · S2"
+  }
+ ],
+ "test_coordinator": [
+  {
+   "at": "2026-12-02T07:30:00+00:00",
+   "key": "sub:8:filed",
+   "kind": "filing_to_check",
+   "place": "روستا",
+   "sub": "2G approved · by Db Contractor",
+   "target": {
+    "authority": "ICT",
+    "page": "filing",
+    "village_id": 11
+   },
+   "title": "ICT filing to check ·"
+  },
+  {
+   "at": "2026-12-02T07:30:00+00:00",
+   "key": "sub:7:filed",
+   "kind": "filing_to_check",
+   "place": "روستا",
+   "sub": "2G approved · by Db Contractor",
+   "target": {
+    "authority": "ICT",
+    "page": "filing",
+    "village_id": 10
+   },
+   "title": "ICT filing to check ·"
+  },
+  {
+   "at": "2026-12-02T07:30:00+00:00",
+   "key": "sub:3:filed",
+   "kind": "filing_to_check",
+   "place": "روستا",
+   "sub": "2G approved · by Db Contractor",
+   "target": {
+    "authority": "ICT",
+    "page": "filing",
+    "village_id": 3
+   },
+   "title": "ICT filing to check ·"
+  },
+  {
+   "at": "2026-12-02T07:30:00+00:00",
+   "key": "sub:2:filed",
+   "kind": "filing_to_check",
+   "place": "روستا",
+   "sub": "2G approved · by Db Contractor",
+   "target": {
+    "authority": "ICT",
+    "page": "filing",
+    "village_id": 2
+   },
+   "title": "ICT filing to check ·"
+  },
+  {
+   "at": "2026-12-02T07:30:00+00:00",
+   "key": "sub:1:filed",
+   "kind": "filing_to_check",
+   "place": "روستا",
+   "sub": "2G approved · by Db Contractor",
+   "target": {
+    "authority": "ICT",
+    "page": "filing",
+    "village_id": 1
+   },
+   "title": "ICT filing to check ·"
+  }
+ ],
+ "test_pm": [
+  {
+   "at": "2026-12-02T07:30:00+00:00",
+   "key": "sub:8:filed",
+   "kind": "filing_to_check",
+   "place": "روستا",
+   "sub": "2G approved · by Db Contractor",
+   "target": {
+    "authority": "ICT",
+    "page": "filing",
+    "village_id": 11
+   },
+   "title": "ICT filing to check ·"
+  },
+  {
+   "at": "2026-12-02T07:30:00+00:00",
+   "key": "sub:7:filed",
+   "kind": "filing_to_check",
+   "place": "روستا",
+   "sub": "2G approved · by Db Contractor",
+   "target": {
+    "authority": "ICT",
+    "page": "filing",
+    "village_id": 10
+   },
+   "title": "ICT filing to check ·"
+  },
+  {
+   "at": "2026-12-02T07:30:00+00:00",
+   "key": "sub:3:filed",
+   "kind": "filing_to_check",
+   "place": "روستا",
+   "sub": "2G approved · by Db Contractor",
+   "target": {
+    "authority": "ICT",
+    "page": "filing",
+    "village_id": 3
+   },
+   "title": "ICT filing to check ·"
+  },
+  {
+   "at": "2026-12-02T07:30:00+00:00",
+   "key": "sub:2:filed",
+   "kind": "filing_to_check",
+   "place": "روستا",
+   "sub": "2G approved · by Db Contractor",
+   "target": {
+    "authority": "ICT",
+    "page": "filing",
+    "village_id": 2
+   },
+   "title": "ICT filing to check ·"
+  },
+  {
+   "at": "2026-12-02T07:30:00+00:00",
+   "key": "sub:1:filed",
+   "kind": "filing_to_check",
+   "place": "روستا",
+   "sub": "2G approved · by Db Contractor",
+   "target": {
+    "authority": "ICT",
+    "page": "filing",
+    "village_id": 1
+   },
+   "title": "ICT filing to check ·"
+  }
+ ]
+}

@@ -48,9 +48,10 @@ from app.models.acceptance_workflow import (
     SOURCE_CONTRACTOR,
     AcceptanceSubmission,
 )
-from app.models.reference import Contractor, User
-from app.models.workitem import Assignment, DriveTest, Site, Village, WorkItem
+from app.models.reference import User
+from app.models.workitem import DriveTest, Village
 from app.services.acceptance_cases import counts, history, scope
+from app.services.activity import sources
 from app.services.visibility import visible_work_item_ids
 
 DAYS = 30
@@ -175,12 +176,7 @@ def case_items(db: Session, user: User, kind: str, since: datetime) -> list[Item
 # Source 2: filing rounds (returned to a contractor; to check for staff)
 # --------------------------------------------------------------------------
 def _rounds(db: Session, villages, *where) -> list[tuple[AcceptanceSubmission, Village]]:
-    return list(db.execute(
-        select(AcceptanceSubmission, Village)
-        .join(Village, AcceptanceSubmission.village_id == Village.id)
-        .where(AcceptanceSubmission.village_id.in_(villages), *where)
-        .order_by(AcceptanceSubmission.id.desc()).limit(LIMIT)
-    ).all())
+    return sources.submission_rows(db, villages, *where, limit=LIMIT)
 
 
 def returned_items(db: Session, user: User, since: datetime) -> list[Item]:
@@ -217,15 +213,7 @@ def to_check_items(db: Session, user: User, since: datetime) -> list[Item]:
 # --------------------------------------------------------------------------
 # Source 3: drive tests
 # --------------------------------------------------------------------------
-def _held_by(contractor_id: int):
-    """The contractor held the site when this drive test was submitted."""
-    submitted = func.coalesce(DriveTest.submitted_at, DriveTest.created_at)
-    return select(Assignment.id).where(
-        Assignment.work_item_id == DriveTest.work_item_id,
-        Assignment.contractor_id == contractor_id,
-        Assignment.assigned_at <= submitted,
-        or_(Assignment.returned_at.is_(None), Assignment.returned_at > submitted),
-    ).exists()
+_held_by = sources.held_by
 
 
 def _rounds_of(db: Session, tests: list[DriveTest]) -> dict[int, int]:
@@ -245,14 +233,7 @@ def _rounds_of(db: Session, tests: list[DriveTest]) -> dict[int, int]:
 
 
 def _tests(db: Session, *where) -> list[tuple[DriveTest, str | None, str | None]]:
-    return list(db.execute(
-        select(DriveTest, Site.site_code, Contractor.name)
-        .join(WorkItem, DriveTest.work_item_id == WorkItem.id)
-        .join(Site, WorkItem.site_id == Site.id)
-        .outerjoin(Contractor, Contractor.id == WorkItem.dt_sc_contractor_id)
-        .where(DriveTest.source == "app", *where)
-        .order_by(DriveTest.id.desc()).limit(LIMIT)
-    ).all())
+    return sources.drive_test_rows(db, *where, limit=LIMIT)
 
 
 def _started(db: Session, work_item_ids: set[int]) -> dict[int, int]:

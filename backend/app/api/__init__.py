@@ -10,6 +10,7 @@ from app.api import (
     client_errors,
     contractors_admin,
     data_import,
+    daybook,
     drive_test,
     explorer,
     gaps,
@@ -45,6 +46,7 @@ api_router.include_router(my_work.router)
 api_router.include_router(acceptance_cases.router)
 api_router.include_router(validation.router)
 api_router.include_router(kpi.router)
+api_router.include_router(daybook.router)
 api_router.include_router(gaps.router)
 api_router.include_router(mojri.router)
 api_router.include_router(monthly_plan.router)

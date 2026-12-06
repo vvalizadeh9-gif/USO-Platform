@@ -23,6 +23,7 @@ export default function PerfHeader({
   exporting = false,
   search = '',
   showPicker = false,
+  controls = null,
 }) {
   const { user } = useAuth()
   const navigate = useNavigate()
@@ -50,11 +51,16 @@ export default function PerfHeader({
           {subtitle && <span className="rp-header-note">{subtitle}</span>}
         </>
       )}
-      actions={onExport && (
-        <button type="button" className="rp-button" onClick={onExport} disabled={exporting}>
-          <Icon name="download" size={16} />
-          {exporting ? 'Building…' : 'Export'}
-        </button>
+      actions={(controls || onExport) && (
+        <>
+          {controls}
+          {onExport && (
+            <button type="button" className="rp-button" onClick={onExport} disabled={exporting}>
+              <Icon name="download" size={16} />
+              {exporting ? 'Building…' : 'Export'}
+            </button>
+          )}
+        </>
       )}
       tabs={
         <Tabs
