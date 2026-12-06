@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Fix: the frontend container always showed "unhealthy".** Its health check used `wget`, which the nginx image does not have; it now uses `curl`. The app was never affected, only the Docker status.
+  - **Deploy:** no image change; `docker compose up -d` recreates the frontend container to pick up the new check. No migration, no environment change.
+
 - **Roles Performance gets Daybook (UEP-43b).** User note: "UEP-43b: Roles Performance gets Daybook (who did what by day, week, month, year or custom range, with a live activity list)."
   - **API (additive).** New: `GET /kpi/daybook/summary`, `/feed`, `/feed/new`, `/drill`, and the Excel files `/drill.xlsx` and `/export.xlsx` (the file's rows are exactly the rows of the number clicked). A contractor asking for the contractor lens or another company gets 403.
   - **Screen.** A new first tab on Roles Performance for everyone: a time gauge, four tiles with "vs usual", "Who is moving" by contractor, coordinator, province or CRA region, and an Activity list that is live on Day. Every number opens its sites or villages in the side panel, with an Excel file. The whole view is in the URL (`/reports/kpi/daybook?period=&lens=&province=`). The landing tab for each role is unchanged.
