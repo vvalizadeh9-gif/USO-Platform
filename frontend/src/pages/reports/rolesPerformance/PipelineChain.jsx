@@ -1,59 +1,48 @@
-// The progress chain: six cards (five for a contractor) joined by chevrons.
-// Each card is one button that opens the villages behind it. The first card
-// has no bar; every other shows its share of the step before it.
-import { Fragment } from 'react'
-import Icon from '../../../components/Icon'
+// The progress bar: one slim card of six equal cells (five for a contractor)
+// split by hairlines. Each cell is one button that opens the villages behind
+// it. The first has no bar; every other shows its share of the step before it
+// (the server's `pct`, against `base_label`).
 import { Num } from './parts'
 import { fmtN, fmtPct, tileAria } from './statusModel'
 
 export default function PipelineChain({ chain, onOpen }) {
   return (
-    <section className="st-chain" aria-label="Progress">
-      {chain.map((tile, i) => (
-        <Fragment key={tile.key}>
-          {i > 0 && (
-            <span className="st-chev" aria-hidden="true">
-              <Icon name="chevron--right" size={16} />
-            </span>
-          )}
-          <Tile tile={tile} onOpen={onOpen} />
-        </Fragment>
+    <section className="st-chain" aria-label="Progress" style={{ '--st-cells': chain.length }}>
+      {chain.map((tile) => (
+        <Cell key={tile.key} tile={tile} onOpen={onOpen} />
       ))}
     </section>
   )
 }
 
-function Tile({ tile, onOpen }) {
+function Cell({ tile, onOpen }) {
   const empty = tile.villages === 0
   const fill = tile.base && tile.pct != null ? Math.min(tile.pct / 100, 1) : 0
   return (
     <button
       type="button"
-      className="st-tile"
+      className="st-cell"
       data-step={tile.key}
       aria-label={tileAria(tile)}
       aria-disabled={empty || undefined}
       onClick={empty ? undefined : () => onOpen(tile)}
     >
-      <span className="st-tile-label">
-        {tile.authority && <span className={`st-tag st-tag-${tile.authority.toLowerCase()}`}>{tile.authority}</span>}
-        {tile.label}
+      <span className="st-cell-top">
+        <span className="st-cell-label">{tile.authority ? `${tile.authority} ${tile.label}` : tile.label}</span>
+        {tile.base && <Num className="st-cell-pct">{fmtPct(tile.pct)}</Num>}
       </span>
-      <span className="st-tile-figure">
-        <Num className={`st-tile-v${empty ? ' is-zero' : ''}`}>{fmtN(tile.villages)}</Num>
+      <span className="st-cell-villages">
+        <Num className={empty ? 'is-zero' : undefined}>{fmtN(tile.villages)}</Num>
         <span className="st-unit">villages</span>
       </span>
-      <span className="st-tile-sites">
+      <span className="st-cell-sites">
         <Num className={empty ? 'is-zero' : undefined}>{fmtN(tile.sites)}</Num> sites
       </span>
-      {tile.base ? (
-        <span className="st-track" aria-hidden="true">
+      {tile.base && (
+        <span className="st-line" aria-hidden="true">
           <span className="st-bar" data-step={tile.key} style={{ transform: `scaleX(${fill})` }} />
         </span>
-      ) : (
-        <span className="st-track-gap" aria-hidden="true" />
       )}
-      <span className="st-tile-sub">{tile.base ? `${fmtPct(tile.pct)} of ${tile.base_label}` : ' '}</span>
     </button>
   )
 }

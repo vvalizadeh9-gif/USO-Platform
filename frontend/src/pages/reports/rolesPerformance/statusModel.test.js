@@ -2,14 +2,15 @@ import { describe, expect, it } from 'vitest'
 import { contractorStatus, staffStatus } from './statusFixture'
 import {
   asOfText,
-  columnFigures,
+  boxRows,
+  exportAria,
+  holderRows,
+  isBad,
   drillParams,
   fmtN,
   groupTotal,
-  isLate,
   modeOf,
   ownerLabel,
-  pushKeys,
   rowAria,
   shownGroups,
   statusScope,
@@ -26,10 +27,6 @@ describe('formatting', () => {
     expect(asOfText('2026-12-02')).toBe('As of Wed, 2 Dec 2026')
     expect(asOfText(null)).toBe('')
   })
-
-  it('reds a wait over 60 days, not 60 itself', () => {
-    expect([isLate(60), isLate(61), isLate(null)]).toEqual([false, true, false])
-  })
 })
 
 describe('owners', () => {
@@ -38,23 +35,6 @@ describe('owners', () => {
     expect(ownerLabel('Contractor', false)).toBe('Contractor')
     expect(ownerLabel('CpgPower', false)).toBe('CPG Power')
     expect(ownerLabel('PM / coordinator', true)).toBe('PM / coordinator')
-  })
-})
-
-describe('Push', () => {
-  const rows = [
-    { key: 'a', villages: 820, oldest_days: 63 },
-    { key: 'b', villages: 640, oldest_days: 12 },
-    { key: 'c', villages: 230, oldest_days: 94 },
-    { key: 'd', villages: 50, oldest_days: null },
-  ]
-
-  it('marks the two with the most villages x the longest wait', () => {
-    expect([...pushKeys(rows)].sort()).toEqual(['a', 'c'])
-  })
-
-  it('never marks a row with no date', () => {
-    expect(pushKeys([{ key: 'x', villages: 9, oldest_days: null }]).size).toBe(0)
   })
 })
 
@@ -99,9 +79,7 @@ describe('aria and queries', () => {
     expect(tileAria(staffStatus.chain[3])).toBe('ICT approved: 1890 villages, 700 sites, 78% of DT done')
     expect(tileAria(staffStatus.chain[0])).toBe('Total assigned: 5233 villages, 2400 sites')
     const [row] = shownGroups(staffStatus.columns.dt, 'reason', false)[0].rows
-    expect(rowAria(row, true)).toBe(
-      'With contractor, Contractor: 820 villages, 400 sites, oldest 63 days, push first',
-    )
+    expect(rowAria(row)).toBe('With contractor, Contractor: 820 villages, 400 sites')
   })
 
   it('builds the scope, mode and drill queries', () => {
@@ -114,7 +92,32 @@ describe('aria and queries', () => {
     expect(drillParams({ column: 'on_air' })).toEqual({ column: 'on_air' })
   })
 
-  it('writes a column header from its figures', () => {
-    expect(columnFigures(staffStatus.columns.dt)).toEqual({ villages: 1930, sites: 937, share: '44% of on air' })
+  it('words an export for a screen reader, singular for one', () => {
+    expect(exportAria('ICT', 'Waiting', 95)).toBe('Export ICT · Waiting – 95 villages to Excel')
+    expect(exportAria('ICT', 'Waiting', 1, 'sites')).toBe('Export ICT · Waiting – 1 site to Excel')
+  })
+
+  it('carries the lens group into the drill query', () => {
+    expect(drillParams({ column: 'dt', group_by: 'region', group_key: 'North' }, 'rm:X'))
+      .toEqual({ column: 'dt', group_by: 'region', group_key: 'North', scope: 'rm:X' })
+  })
+})
+
+describe('the box rows and the side panel rows', () => {
+  it('lists every reason in one list, red only when all of it is problematic or rejected', () => {
+    const rows = boxRows(staffStatus.columns.dt, 'reason', false)
+    expect(rows.map((r) => [r.name, isBad(r)])).toEqual([
+      ['With contractor', false], ['Health check', false], ['Not started', false],
+      ['Temp Power', true], ['Pending Site Dev.', true],
+    ])
+    expect(isBad({ segs: [{ tone: 'waiting', n: 1 }, { tone: 'bad', n: 1 }] })).toBe(false)
+  })
+
+  it('shares each holder against the total, and marks nobody-owns rows', () => {
+    const rows = holderRows([{ name: 'Amir', villages: 75, sites: 1 }, { name: 'Unattributed', villages: 25, sites: 3 }], 100)
+    expect(rows.map((r) => [r.name, r.count, r.share, r.attribution, r.sub])).toEqual([
+      ['Amir', 75, 75, 'owned', '1 site'], ['Unattributed', 25, 25, 'unowned', '3 sites'],
+    ])
+    expect(holderRows([{ name: 'X', villages: 0, sites: 0 }], 0)[0].share).toBeNull()
   })
 })

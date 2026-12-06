@@ -105,11 +105,15 @@ export const contractorStatus = {
   },
 }
 
-export const drillPayload = (params) => ({
+export const drillPayload = (params) => params.column === 'cra' ? {
+  unit: params.unit ?? 'villages', total: 0, villages: 0, sites: 0, items: [],
+  ...(params.group_by ? { groups: [] } : {}),
+} : ({
   unit: params.unit ?? 'villages',
   total: 2,
   villages: 2,
   sites: 1,
+  ...(params.group_by ? { groups: [{ name: 'Alpha', villages: 1, sites: 1 }, { name: 'Beta', villages: 1, sites: 1 }] } : {}),
   items: [
     { site_id: 'S-100', village_id: 'V-1', village_name: 'روستا یک', province: 'قزوین', contractor: 'Alpha', state: 'With contractor', days: 63 },
     { site_id: 'S-100', village_id: 'V-2', village_name: 'روستا دو', province: 'قزوین', contractor: 'Alpha', state: 'With contractor', days: 63 },

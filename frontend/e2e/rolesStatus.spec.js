@@ -1,5 +1,5 @@
 // Roles Performance, Status (UEP-43a): one screen at 1440x900 and 1366x768
-// with the page never scrolling (the three lists scroll inside their cards),
+// with the page never scrolling (the three lists scroll inside their boxes),
 // and no serious axe violation. Screenshots for the PR:
 //   SCREENSHOTS=<dir> npx playwright test e2e/rolesStatus.spec.js
 import AxeBuilder from '@axe-core/playwright'
@@ -46,7 +46,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768
         const [sh, ch] = await page.locator('.rp-body').evaluate((el) => [el.scrollHeight, el.clientHeight])
         expect(sh).toBeLessThanOrEqual(ch)
         // The three cards stay on screen; their lists carry the overflow.
-        const cols = await page.locator('.st-col').evaluateAll((els) => els.map((el) => {
+        const cols = await page.locator('.st-box').evaluateAll((els) => els.map((el) => {
           const r = el.getBoundingClientRect()
           return { top: r.top, bottom: r.bottom, left: r.left, right: r.right }
         }))
@@ -75,13 +75,13 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768
 test.describe('Status behaviour', () => {
   test.use({ viewport: { width: 1440, height: 900 } })
 
-  test('the first column scrolls inside its card and a row opens its villages', async ({ page }) => {
+  test('the first box scrolls inside its card and a row opens who holds its villages', async ({ page }) => {
     await open(page, CASES[0])
-    const [sh, ch] = await page.locator('.st-col').first().locator('.st-rows').evaluate((el) => [el.scrollHeight, el.clientHeight])
+    const [sh, ch] = await page.locator('.st-box').first().locator('.st-rows').evaluate((el) => [el.scrollHeight, el.clientHeight])
     expect(sh).toBeGreaterThanOrEqual(ch)
     await page.getByRole('button', { name: /^With contractor/ }).click()
     await expect(page.getByRole('dialog')).toBeVisible()
-    await expect(page.getByText('روستای 1', { exact: true })).toBeVisible()
+    await expect(page.getByRole('dialog').getByText('Sara Karimi')).toBeVisible()
   })
 
   test('the mode switch is a URL query and survives a reload', async ({ page }) => {

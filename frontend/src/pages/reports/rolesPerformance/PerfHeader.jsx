@@ -20,6 +20,7 @@ export default function PerfHeader({
   subtitle,
   chip,
   onExport,
+  exportLabel = 'Export',
   exporting = false,
   search = '',
   showPicker = false,
@@ -57,7 +58,7 @@ export default function PerfHeader({
           {onExport && (
             <button type="button" className="rp-button" onClick={onExport} disabled={exporting}>
               <Icon name="download" size={16} />
-              {exporting ? 'Building…' : 'Export'}
+              {exporting ? 'Building…' : exportLabel}
             </button>
           )}
         </>
