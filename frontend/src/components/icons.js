@@ -184,6 +184,9 @@ import security16 from '@carbon/icons/es/security/16.js'
 import security20 from '@carbon/icons/es/security/20.js'
 import send16 from '@carbon/icons/es/send/16.js'
 import send20 from '@carbon/icons/es/send/20.js'
+import playFilled16 from '@carbon/icons/es/play--filled/16.js'
+import pauseFilled16 from '@carbon/icons/es/pause--filled/16.js'
+import restart16 from '@carbon/icons/es/restart/16.js'
 import subtract16 from '@carbon/icons/es/subtract/16.js'
 import subtract20 from '@carbon/icons/es/subtract/20.js'
 import table16 from '@carbon/icons/es/table/16.js'
@@ -312,6 +315,9 @@ export const ICONS = Object.freeze({
   'scales': { 16: scales16, 20: scales20 },
   'security': { 16: security16, 20: security20 },
   'send': { 16: send16, 20: send20 },
+  'play--filled': { 16: playFilled16, 20: playFilled16 },
+  'pause--filled': { 16: pauseFilled16, 20: pauseFilled16 },
+  'restart': { 16: restart16, 20: restart16 },
   'subtract': { 16: subtract16, 20: subtract20 },
   'table': { 16: table16, 20: table20 },
   'network--3': { 16: network316, 20: network320 },

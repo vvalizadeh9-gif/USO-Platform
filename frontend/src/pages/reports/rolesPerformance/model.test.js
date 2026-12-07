@@ -20,11 +20,11 @@ const as = (name) => ({ role: { name } })
 
 describe('tabs per role', () => {
   it.each([
-    ['PM', ['daybook', 'status', 'month', 'area', 'map'], 'month'],
-    ['Viewer', ['daybook', 'status', 'month', 'area', 'map'], 'month'],
-    ['RegionalManager', ['daybook', 'status', 'area', 'map'], 'area'],
-    ['Coordinator', ['daybook', 'status', 'area', 'map'], 'area'],
-    ['Contractor', ['daybook', 'status', 'area', 'map'], 'area'],
+    ['PM', ['daybook', 'status', 'ranking', 'month', 'area', 'map'], 'month'],
+    ['Viewer', ['daybook', 'status', 'ranking', 'month', 'area', 'map'], 'month'],
+    ['RegionalManager', ['daybook', 'status', 'ranking', 'area', 'map'], 'area'],
+    ['Coordinator', ['daybook', 'status', 'ranking', 'area', 'map'], 'area'],
+    ['Contractor', ['daybook', 'status', 'ranking', 'area', 'map'], 'area'],
     ['Admin', [], null],
   ])('%s', (role, tabs, landing) => {
     expect(tabsFor(as(role))).toEqual(tabs)

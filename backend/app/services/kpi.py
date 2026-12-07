@@ -28,7 +28,8 @@ by the product owner and are followed exactly:
 * **Only PM and Viewer compare people.** The old "never rank people" rule is
   retired: Roles Performance ranks owners of one kind against each other, for
   those two roles only (:func:`may_compare`). Everyone else is confined to
-  their own scope, so nothing they can open ranks anybody.
+  their own scope on Month and Area. **Ranking tab (UEP-44): everyone sees
+  every peer group.** Other tabs keep their existing visibility.
 
 Everything is aggregated with ``GROUP BY`` in the database. The only work done
 in Python is over the handful of rows a province-level GROUP BY returns.

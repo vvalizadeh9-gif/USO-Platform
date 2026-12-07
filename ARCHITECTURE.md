@@ -823,11 +823,11 @@ links land on the role's first tab with `?lens=&key=` kept.
 
 | Role | Tabs, in order | Lands on |
 |---|---|---|
-| PM | Daybook · Status · Month · Area · Map | Month |
-| Viewer | Daybook · Status · Month · Area · Map (read-only) | Month |
-| Regional Manager | Daybook · Status · My area · Map | My area |
-| Coordinator | Daybook · Status · My area · Map | My area |
-| Contractor | Daybook · Status · My area · Map | My area |
+| PM | Daybook · Status · Ranking · Month · Area · Map | Month |
+| Viewer | Daybook · Status · Ranking · Month · Area · Map (read-only) | Month |
+| Regional Manager | Daybook · Status · Ranking · My area · Map | My area |
+| Coordinator | Daybook · Status · Ranking · My area · Map | My area |
+| Contractor | Daybook · Status · Ranking · My area · Map | My area |
 | Admin | none: 403 on every route | n/a |
 
 Both tabs share one layout: a **measure list** on the left (`MeasureList.jsx`,
@@ -1084,6 +1084,41 @@ Home `DrillPanel` (`kind: 'status'`) are generic and are reused by the
 Daybook (UEP-43b). The tab is in the path (`/reports/kpi/status`); the scope
 and the mode live in the query (`?scope=rm:Name&mode=owner`).
 
+### Ranking (UEP-44)
+
+A live league of peers: contractors against contractors, coordinators against
+coordinators, regional managers against regional managers, never across.
+`services/performance/ranking.py` folds one list of credits (a site or village
+credited to an item from one step to another), so the board, the drill list
+and its Excel file cannot disagree. Tab in the path
+(`/reports/kpi/ranking`); mode, period (`from`/`to`), technology, show and
+step in the query.
+
+* **Groups and attribution.** Contractor = the site's effective contractor
+  (UEP-40). Coordinator and regional manager = `Ownership.owner` with the
+  **current** assignment (no date), so past results move with a reassigned
+  region or province (UEP-17). A person with nothing credited still appears.
+  Universe: the same target villages as Status.
+* **Items** (dated by): `dt` sites DT done (DT done date, includes CPM-imported
+  Done); `ot` DT done within the `dt_test` SLA of the live assignment (a site
+  with no assignment is neither on time nor late); `ict`, `cra` villages
+  approved (approval date); `both` villages approved by both (the later date);
+  `rej` recorded `rejected` case events (the case history is append-only, so
+  every decision counts). Points per item live in `ranking_point_rules`
+  (PM and Admin edit, saved for everyone, audited); starting points +1 +1 +2
+  +2 +5 -2, range -10 to +20.
+* **Approvals.** Approved = target villages approved up to the step.
+  Remaining = DT-done target villages not yet approved (Status's "pending").
+  Remaining is ordered fewest first.
+* **Time.** Steps are weeks (Saturday first) up to 13, otherwise Shamsi
+  months; values are cumulative. Undated (CPM) rows count from the first step
+  in Total and are left out of a custom period.
+* **Order and zones.** Value, then fully approved villages, then name. Top and
+  bottom 20% (rounded, at least one) get cobalt / red tiles.
+* **API.** `GET /kpi/ranking` returns every step, group and both modes in one
+  response; `PUT /kpi/ranking/rules` (PM, Admin; 403 otherwise);
+  `GET /kpi/ranking/drill` and `/drill.xlsx`.
+
 ### Daybook (UEP-43b)
 
 Who did what, on a day, week, month, year or custom range. **Nothing is
@@ -1209,7 +1244,9 @@ modified.
   else is a 403.
 * **Ranking.** *The old "never rank people" rule is retired.* Area ranks every
   breakdown against national, and Month orders owners by count. Outside PM
-  and Viewer, the ranking only covers the caller's own scope.
+  and Viewer, the ranking only covers the caller's own scope. **Ranking tab:
+  everyone sees every peer group. Other tabs keep their existing visibility.**
+  Basket teams and Admin have no Roles Performance access, so no Ranking.
 
 ### Exports
 
