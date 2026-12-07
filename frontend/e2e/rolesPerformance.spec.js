@@ -1,6 +1,6 @@
 // Roles Performance (UEP-09): Month and Area fit one screen at 1440x900 and at
-// 1366x768 without the page scrolling (the owner columns and the Area list
-// scroll inside themselves), and carry no serious
+// 1366x768 without the page scrolling (the owner columns, the ranking and, on
+// short screens, the pipeline scroll inside themselves), and carry no serious
 // axe violation. The month picker closes on Escape and gives focus back.
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
@@ -8,8 +8,8 @@ import { signIn } from './mockApi.js'
 
 const TABS = [
   { name: 'Month', path: '/reports/kpi/month', ready: (page) => page.getByRole('region', { name: 'Coordinators' }) },
-  { name: 'Area', path: '/reports/kpi/area', ready: (page) => page.getByRole('region', { name: 'Stages by province' }) },
-  { name: 'Area scoped', path: '/reports/kpi/area?lens=rm&key=Nobakht', ready: (page) => page.getByRole('region', { name: 'Stages by province' }) },
+  { name: 'Area', path: '/reports/kpi/area', ready: (page) => page.getByRole('heading', { name: 'Fully approved by province' }) },
+  { name: 'Area scoped', path: '/reports/kpi/area?lens=rm&key=Nobakht', ready: (page) => page.getByRole('heading', { name: 'Fully approved by province' }) },
 ]
 
 async function open(page, tab) {
@@ -67,15 +67,13 @@ test.describe('Roles Performance behaviour', () => {
     await expect(title).toBeFocused()
   })
 
-  test('the Area list scrolls inside itself; a row opens its drawer', async ({ page }) => {
+  test('the ranking scrolls inside its card, the national row pinned', async ({ page }) => {
     await open(page, TABS[1])
-    const list = page.locator('.ar-rows')
+    const list = page.locator('.rp-rank-list')
     const [sh, ch] = await list.evaluate((el) => [el.scrollHeight, el.clientHeight])
     expect(sh).toBeGreaterThan(ch)
     await list.evaluate((el) => { el.scrollTop = el.scrollHeight })
-    await expect(page.locator('.ar-kpis')).toBeInViewport()
-    await page.locator('.ar-row').first().click()
-    await expect(page.getByRole('dialog')).toContainText('approved +')
+    await expect(page.locator('.rp-rank-national')).toBeInViewport()
   })
 
   for (const tab of TABS) {

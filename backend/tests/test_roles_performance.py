@@ -511,26 +511,6 @@ def test_area_rows_carry_the_five_measures(client, actors):
     assert sum(r["measures"]["dt"]["count"] for r in p["rows"]) == 34
 
 
-def test_area_stages_reconcile_to_eligible(client, actors):
-    """Every stage is counted over the on-air villages, so approved + pending
-    is the eligible count for every stage, in the totals and in every row."""
-    p = _get(client, actors["pm"], "area", breakdown="province")
-    s = p["stages"]
-    # All 38 villages are on air: DT 34, ICT 8, CRA 1, Full 1 approved.
-    assert s["eligible"] == 38
-    assert s["dt"] == {"approved": 34, "pending": 4}
-    assert s["ict"] == {"approved": 8, "pending": 30}
-    assert s["cra"] == {"approved": 1, "pending": 37}
-    assert s["full"] == {"approved": 1, "pending": 37}
-    for row in [p, *p["rows"]]:
-        st = row["stages"]
-        for k in ("dt", "ict", "cra", "full"):
-            assert st[k]["approved"] + st[k]["pending"] == st["eligible"]
-    for k in ("dt", "ict", "cra", "full"):
-        assert sum(r["stages"][k]["approved"] for r in p["rows"]) == s[k]["approved"]
-    assert sum(r["stages"]["eligible"] for r in p["rows"]) == s["eligible"]
-
-
 @pytest.mark.parametrize("lens,key", [("rm", "Nobakht"), ("rm", NEW_RM), ("contractor", ALPHA),
                                       ("province", TEHRAN)])
 def test_a_scoped_area_is_the_sum_of_its_provinces(client, actors, lens, key):

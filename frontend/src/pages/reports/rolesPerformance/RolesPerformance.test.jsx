@@ -77,17 +77,9 @@ const monthPayload = (params = {}) => {
 }
 
 const m = (count, rate) => ({ count, rate })
-const st = (eligible, dt, ict, cra, full) => ({
-  eligible,
-  dt: { approved: dt, pending: eligible - dt },
-  ict: { approved: ict, pending: eligible - ict },
-  cra: { approved: cra, pending: eligible - cra },
-  full: { approved: full, pending: eligible - full },
-})
 const areaRow = (name, full, low = false) => ({
   name, gaps_key: name, villages: 100, low_sample: low,
   measures: { onair: m(90, 90), dt: m(80, 80), full: m(full, full), ict: m(60, 75), cra: m(50, 62.5) },
-  stages: st(100, 80, 60, 50, full),
 })
 const areaPayload = (params = {}) => {
   const scoped = Boolean(params.lens)
@@ -103,7 +95,6 @@ const areaPayload = (params = {}) => {
       villages: 5210, onair: m(4742, 91), dt: m(4428, 85), full: m(2657, 51),
       ict: m(3188, 72), cra: m(3100, 70),
     },
-    stages: st(4742, 4400, 3188, 3100, 2400),
     national: { onair: 88, dt: 85, full: 51, ict: 72, cra: 70 },
     breakdown: params.breakdown ?? 'province',
     breakdowns: ['province', 'region', 'contractor', 'coordinator', 'rm'],
@@ -326,81 +317,80 @@ describe('Month', () => {
 })
 
 describe('Area', () => {
-  const heading = () => screen.findByRole('region', { name: 'Stages by province' })
-  const names = () => [...document.querySelectorAll('.ar-row .ar-name')].map((n) => n.textContent)
+  const pipeline = () => screen.getByRole('region', { name: 'Pipeline' })
 
-  it('shows the four stages over eligible villages, with no national benchmark', async () => {
+  it('lists the pipeline in order, Total villages not a choice, no denominators', async () => {
     renderAt('/reports/kpi/area', 'PM')
-    await heading()
-    const cards = within(screen.getByRole('region', { name: 'Stages' })).getAllByRole('button')
-    expect(cards.map((c) => c.querySelector('.ar-kpi-title').textContent))
-      .toEqual(['Drive Test', 'ICT Acceptance', 'CRA Acceptance', 'Full (ICT + CRA)'])
-    // DT 4,400 of 4,742 eligible: 93%, approved and pending side by side.
-    expect(cards[0]).toHaveTextContent('93%')
-    expect(cards[0]).toHaveTextContent('Approved 4,400')
-    expect(cards[0]).toHaveTextContent('Pending 342')
-    expect(document.querySelector('.rp').textContent).not.toMatch(/national|benchmark|Small sample/i)
-    expect(document.querySelector('.rp-header-note'))
-      .toHaveTextContent('5,210 total villages · 4,742 on-air eligible')
+    await screen.findByRole('heading', { name: 'Fully approved by province' })
+    const rows = [...pipeline().querySelectorAll('.rp-mrow')].map((r) => r.dataset.measure)
+    // UEP-40: then the Pending group, information only.
+    expect(rows).toEqual(['villages', 'onair', 'dt', 'full', 'ict', 'cra', 'full_pending', 'ict_pending', 'cra_pending'])
+    expect(pipeline().querySelector('[data-measure="villages"]').tagName).toBe('DIV')
+    for (const key of ['full_pending', 'ict_pending', 'cra_pending']) {
+      expect(pipeline().querySelector(`[data-measure="${key}"]`).tagName).toBe('DIV')
+    }
+    expect(within(pipeline()).getByRole('group', { name: 'Pending' })).toHaveTextContent('Fully pending')
+    expect(within(pipeline()).getByRole('button', { name: /Fully approved/ }))
+      .toHaveAttribute('aria-pressed', 'true')
+    // No denominators ("of 5,210") on either side; the ranking has no counts.
+    expect(pipeline().textContent).not.toMatch(/\bof\b/)
+    expect(document.querySelector('.rp-rank-list').textContent).not.toMatch(/\bof\b|villages:/)
   })
 
-  it('explains the pending formulas on demand', async () => {
+  it('shows the gap to national only when scoped', async () => {
+    const first = renderAt('/reports/kpi/area', 'PM')
+    await screen.findByRole('heading', { name: 'Fully approved by province' })
+    expect(pipeline().querySelector('.rp-gap')).toBeNull()
+
+    first.unmount()
+    renderAt('/reports/kpi/area?lens=rm&key=Nobakht', 'PM')
+    await screen.findByRole('heading', { name: 'Fully approved by province' })
+    const scoped = pipeline()
+    await waitFor(() => expect(scoped.querySelector('[data-measure="onair"] .rp-gap'))
+      .toHaveTextContent('+3 pts'))
+    expect(scoped.querySelector('[data-measure="full"] .rp-gap')).toHaveTextContent('±0')
+  })
+
+  it('ranks by gap with the national row pinned, Not compared last', async () => {
+    renderAt('/reports/kpi/area', 'PM')
+    await screen.findByRole('heading', { name: 'Fully approved by province' })
+    const names = [...document.querySelectorAll('.rp-rank-row .rp-rank-name')].map((n) => n.textContent)
+    expect(names).toEqual(['National average', 'Ilam', 'Qom', 'Fars', 'Yazd', 'Zanjan'])
+    // A small sample keeps its counts and bar, with a tag in place of a gap.
+    const low = document.querySelector('.rp-rank-low')
+    expect(within(low).getByText('Small sample'))
+      .toHaveAttribute('title', 'Fewer than 10 DT-done villages, so not ranked against national')
+    expect(low.querySelectorAll('.rp-rank-count')).toHaveLength(2)
+    expect(low.querySelector('.rp-rank-gap')).toBeNull()
+    expect(screen.getByTestId('rp-rank-totals')).toHaveTextContent(/done.*pending/)
+    expect(screen.getByRole('img', { name: 'Qom 40%, national 51%, 11 points behind' }))
+      .toBeInTheDocument()
+    expect(screen.getAllByText('−11 pts')).toHaveLength(2)
+    expect(document.querySelector('.rp-behind')).toHaveTextContent('2 of 4 provinces')
+  })
+
+  it('shows a contractor no national rate (UEP-37)', async () => {
+    respond({ '/kpi/area': (p) => ({
+      ...areaPayload(p),
+      scope: { ...areaPayload({ lens: 'contractor', key: 'Alpha' }).scope, selectable: false },
+      national: { onair: null, dt: null, full: null, ict: null, cra: null },
+      breakdowns: ['province', 'region'],
+    }) })
+    renderAt('/reports/kpi/area', 'Contractor')
+    await screen.findByRole('heading', { name: 'Fully approved by province' })
+    expect(document.querySelector('.rp').textContent).not.toMatch(/national|NaN|pts/i)
+    const names = [...document.querySelectorAll('.rp-rank-row .rp-rank-name')].map((n) => n.textContent)
+    expect(names).toEqual(['Ilam', 'Qom', 'Fars', 'Yazd', 'Zanjan'])
+    expect(screen.getByRole('img', { name: 'Qom 40%' })).toBeInTheDocument()
+    expect(document.querySelector('.rp-rankbar-tick')).toBeNull()
+  })
+
+  it('opens a row in Lifecycle Gaps; the national row is not a link', async () => {
     const user = userEvent.setup()
     renderAt('/reports/kpi/area', 'PM')
-    await heading()
-    expect(screen.queryByRole('region', { name: 'Pending formulas' })).toBeNull()
-    await user.click(screen.getByRole('button', { name: 'Pending formulas' }))
-    const box = screen.getByRole('region', { name: 'Pending formulas' })
-    expect(box).toHaveTextContent('ICT Approved + ICT Pending = Eligible')
-    expect(box).toHaveTextContent('3,188 + 1,554 = 4,742')
-  })
-
-  it('lists every row, small ones too, most Full pending first, with a status', async () => {
-    renderAt('/reports/kpi/area', 'PM')
-    await heading()
-    expect(names()).toEqual(['Zanjan', 'Ilam', 'Qom', 'Fars', 'Yazd'])
-    // Scope Full is 51%: Zanjan (10%) lags, Qom (40%) lags, Fars (51%) is on track.
-    const status = (n) => document.querySelectorAll('.ar-row')[names().indexOf(n)]
-      .querySelector('.ar-status').textContent
-    expect(status('Zanjan')).toBe('Lag')
-    expect(status('Fars')).toBe('On track')
-    expect(status('Yazd')).toBe('On track')
-  })
-
-  it('filters lagging rows, by name, and sorts', async () => {
-    const user = userEvent.setup()
-    renderAt('/reports/kpi/area', 'PM')
-    await heading()
-    await user.click(screen.getByRole('button', { name: 'Lagging only' }))
-    expect(names()).toEqual(['Zanjan', 'Ilam', 'Qom'])
-    await user.click(screen.getByRole('button', { name: 'Lagging only' }))
-    await user.type(screen.getByRole('searchbox', { name: 'Quick filter' }), 'ya')
-    expect(names()).toEqual(['Yazd'])
-  })
-
-  it('spotlights a stage from its card, and clears it', async () => {
-    const user = userEvent.setup()
-    renderAt('/reports/kpi/area', 'PM')
-    await heading()
-    const card = within(screen.getByRole('region', { name: 'Stages' })).getAllByRole('button')[1]
-    await user.click(card)
-    expect(card).toHaveAttribute('aria-pressed', 'true')
-    expect(document.querySelectorAll('.ar-row .ar-slot-focus').length).toBe(5)
-    await user.click(screen.getByRole('button', { name: 'Clear focus' }))
-    expect(card).toHaveAttribute('aria-pressed', 'false')
-    expect(document.querySelector('.ar-slot-focus')).toBeNull()
-  })
-
-  it('opens a row in a drawer that reconciles each stage', async () => {
-    const user = userEvent.setup()
-    renderAt('/reports/kpi/area', 'PM')
-    await heading()
-    await user.click(screen.getByRole('button', { name: 'Qom: open details' }))
-    const drawer = await screen.findByRole('dialog')
-    expect(drawer).toHaveTextContent('100eligible (on-air) villages')
-    expect(drawer).toHaveTextContent('60 approved + 40 pending = 100 eligible')
-    expect(drawer).toHaveTextContent('Main bottleneck: CRA Acceptance')
-    await user.click(within(drawer).getByRole('link', { name: 'Open in Lifecycle Gaps' }))
+    await screen.findByRole('heading', { name: 'Fully approved by province' })
+    expect(document.querySelector('.rp-rank-national a')).toBeNull()
+    await user.click(screen.getByRole('link', { name: /^Qom/ }))
     await waitFor(() => expect(where()).toBe('/reports/gaps?lens=province&key=Qom'))
   })
 
@@ -413,22 +403,19 @@ describe('Area', () => {
       .toEqual(['Provinces', 'CRA regions'])
     await user.click(within(control).getByRole('button', { name: 'CRA regions' }))
     expect(api.get).toHaveBeenLastCalledWith('/kpi/area', { params: { breakdown: 'region' } })
-    expect(await screen.findByRole('region', { name: 'Stages by CRA region' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Fully approved by CRA region' }))
+      .toBeInTheDocument()
   })
 
-  it('jumps to any entity across the breakdowns', async () => {
+  it('changes the ranking with the measure, without a refetch', async () => {
     const user = userEvent.setup()
     renderAt('/reports/kpi/area', 'PM')
-    await heading()
-    await user.click(screen.getByRole('button', { name: 'Jump to' }))
-    const dialog = await screen.findByRole('dialog', { name: 'Jump to' })
-    await waitFor(() => expect(within(dialog).getByRole('region', { name: 'Regional managers' }))
-      .toBeInTheDocument())
-    await user.type(within(dialog).getByRole('searchbox', { name: 'Jump to' }), 'Fars')
-    await user.click(within(within(dialog).getByRole('region', { name: 'CRA regions' }))
-      .getByRole('button', { name: /Fars/ }))
-    expect(await screen.findByRole('region', { name: 'Stages by CRA region' })).toBeInTheDocument()
-    expect(await screen.findByRole('dialog')).toHaveTextContent('Main bottleneck')
+    await screen.findByRole('heading', { name: 'Fully approved by province' })
+    const calls = api.get.mock.calls.length
+    await user.click(within(pipeline()).getByRole('button', { name: /ICT approved/ }))
+    expect(screen.getByRole('heading', { name: 'ICT approved by province' })).toBeInTheDocument()
+    expect(within(pipeline()).getByRole('button', { name: /ICT approved/ })).toHaveFocus()
+    expect(api.get.mock.calls.length).toBe(calls)
   })
 })
 
@@ -439,11 +426,13 @@ describe('Map', () => {
   })
 })
 
-describe("a contractor's area (UEP-38)", () => {
-  it('counts assigned villages, not total', async () => {
-    renderAt('/reports/kpi/area', 'Contractor')
-    await screen.findByRole('region', { name: 'Stages by province' })
-    expect(document.querySelector('.rp-header-note')).toHaveTextContent('5,210 assigned villages')
-    expect(document.querySelector('.rp-header-note')).not.toHaveTextContent('total villages')
+describe("a contractor's pipeline (UEP-38)", () => {
+  it('starts at Assigned and has no On air row', async () => {
+    renderAt('/reports/kpi/area?measure=onair', 'Contractor')
+    await screen.findByRole('heading', { name: 'Fully approved by province' })
+    const pipe = screen.getByRole('region', { name: 'Pipeline' })
+    expect(pipe).toHaveTextContent('Assigned')
+    expect(pipe).not.toHaveTextContent('Total villages')
+    expect(pipe).not.toHaveTextContent('On air')
   })
 })
