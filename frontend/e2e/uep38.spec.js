@@ -102,7 +102,7 @@ for (const viewport of VIEWPORTS) {
     test('contractor: My area and the map', async ({ page }) => {
       await asContractor(page)
       await page.goto('/reports/kpi/area')
-      await expect(page.getByTestId('rp-rank-totals')).toBeVisible()
+      await expect(page.getByRole('region', { name: 'Stages by province' })).toBeVisible()
       await check(page, 'area', viewport)
       await page.goto('/reports/kpi/map')
       await expect(page.getByTestId('cov-map-ict')).toBeVisible()

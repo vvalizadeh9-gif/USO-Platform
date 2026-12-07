@@ -105,6 +105,7 @@ def payload(
         "as_of": kpi.last_cpm_import(db),
         "read_only": user.role.name == kpi.VIEWER,
         "totals": {"villages": here.villages, **_measures(here), **_pending(here)},
+        "stages": stages(here),
         "national": _national(user, cells),
         "breakdown": breakdown,
         "breakdowns": offered,
@@ -127,6 +128,27 @@ def _own_cells(db: Session, user: User, facts: F.Facts, ownership: Ownership,
 def _pending(cell: F.Cell) -> dict:
     """UEP-40: DT-done villages still waiting for each approval."""
     return {"full_pending": cell.full_open, "ict_pending": cell.ict_open, "cra_pending": cell.cra_open}
+
+
+#: The four Area stages, to the on-air approved count behind each.
+STAGES: dict[str, str] = {
+    "dt": "onair_dt",
+    "ict": "onair_ict",
+    "cra": "onair_cra",
+    "full": "onair_full",
+}
+
+
+def stages(cell: F.Cell) -> dict:
+    """Every stage over the same eligible (on-air) villages, so that for each
+    one ``approved + pending == eligible``: the reconciliation the Area tab
+    shows and explains in its "Pending formulas"."""
+    eligible = cell.villages_on_air
+    out: dict = {"eligible": eligible}
+    for key, field_name in STAGES.items():
+        approved = getattr(cell, field_name)
+        out[key] = {"approved": approved, "pending": eligible - approved}
+    return out
 
 
 def _national(user: User, cells: dict[F.CellKey, F.Cell]) -> dict:
@@ -179,6 +201,7 @@ def _rows(cells: dict[F.CellKey, F.Cell], key_fn: KeyFn) -> list[dict]:
             "villages": cell.villages,
             "measures": _measures(cell),
             "pending": _pending(cell),
+            "stages": stages(cell),
             "low_sample": low_sample(cell),
         }
         for (name, gaps_key), cell in grouped.items()
