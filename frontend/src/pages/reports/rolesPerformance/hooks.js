@@ -85,3 +85,38 @@ export function useCountUp(value, duration = 900) {
 
   return shown
 }
+
+/**
+ * Area: every offered breakdown of one scope, fetched only when asked for
+ * (the "Jump to" search and the full-dataset CSV) and kept until the scope
+ * changes. `load()` resolves to [{ breakdown, payload }].
+ */
+export function useAreaTables(scopeQuery, breakdowns) {
+  const key = JSON.stringify([scopeQuery ?? {}, breakdowns ?? []])
+  const cache = useRef({ key: null, promise: null })
+  const [state, setState] = useState({ tables: null, loading: false, error: '' })
+
+  useEffect(() => {
+    cache.current = { key: null, promise: null }
+    setState({ tables: null, loading: false, error: '' })
+  }, [key])
+
+  const load = useCallback(() => {
+    if (cache.current.key === key && cache.current.promise) return cache.current.promise
+    const [scope, list] = JSON.parse(key)
+    setState((s) => ({ ...s, loading: true, error: '' }))
+    const promise = Promise.all(list.map((breakdown) =>
+      api.get('/kpi/area', { params: { ...scope, breakdown } })
+        .then((r) => ({ breakdown, payload: r.data }))))
+    promise
+      .then((tables) => setState({ tables, loading: false, error: '' }))
+      .catch((err) => {
+        cache.current = { key: null, promise: null }
+        setState({ tables: null, loading: false, error: readError(err, 'Could not load the list.') })
+      })
+    cache.current = { key, promise }
+    return promise
+  }, [key])
+
+  return { ...state, load }
+}

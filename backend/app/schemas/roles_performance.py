@@ -115,6 +115,20 @@ class AreaPending(BaseModel):
     cra_pending: int
 
 
+class StageCount(BaseModel):
+    approved: int
+    pending: int
+
+
+class AreaStages(BaseModel):
+    """On-air (eligible) villages per stage: approved + pending == eligible."""
+    eligible: int
+    dt: StageCount
+    ict: StageCount
+    cra: StageCount
+    full: StageCount
+
+
 class AreaTotals(AreaMeasures, AreaPending):
     villages: int
 
@@ -133,6 +147,7 @@ class AreaRow(BaseModel):
     villages: int
     measures: AreaMeasures
     pending: AreaPending
+    stages: AreaStages
     low_sample: bool
 
 
@@ -141,6 +156,7 @@ class AreaPayload(BaseModel):
     as_of: datetime | None
     read_only: bool
     totals: AreaTotals
+    stages: AreaStages
     national: NationalRates
     breakdown: str
     breakdowns: list[str]

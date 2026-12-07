@@ -137,6 +137,12 @@ class Cell:
     cra_open: int = 0
     #: UEP-40: DT-done villages not yet approved by both ICT and CRA.
     full_open: int = 0
+    #: Area stages: on-air villages approved at each stage, so that for every
+    #: stage approved + pending == villages_on_air (the eligible villages).
+    onair_dt: int = 0
+    onair_ict: int = 0
+    onair_cra: int = 0
+    onair_full: int = 0
     sites: int = 0
     sites_on_air: int = 0
     sites_dt_done: int = 0
@@ -402,6 +408,11 @@ def _fold_cells(sites: list[SiteNow], villages: list[VillageNow]) -> dict[CellKe
         c.ict_open += site.dt_done and not village.ict
         c.cra_open += site.dt_done and not village.cra
         c.full_open += site.dt_done and not village.fully
+        if site.on_air:
+            c.onair_dt += site.dt_done
+            c.onair_ict += village.ict
+            c.onair_cra += village.cra
+            c.onair_full += village.fully
     return cells
 
 
