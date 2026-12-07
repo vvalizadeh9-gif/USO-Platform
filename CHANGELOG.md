@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **UEP-44: Roles Performance gets Ranking, a live league of contractors, coordinators and regional managers by points or by ICT/CRA approvals.**
+  - **Screen.** A new tab between Status and Month for everyone with Roles Performance: three columns (each group against its own kind) with flip tiles, sliding rows, a "Latest moves" ticker, playback by week or Shamsi month, a date chip (Total or custom) and a drill panel with Excel. Points mode has a "Points per item" panel; Approvals has Technology (ICT, CRA, Both) and Approved or Remaining.
+  - **API (additive).** `GET /kpi/ranking`, `PUT /kpi/ranking/rules` (PM and Admin), `GET /kpi/ranking/drill` and `/drill.xlsx`.
+  - **Rule change.** Everyone now sees every peer group, with names, on the Ranking tab; other tabs keep their visibility. Basket teams get no access.
+  - **Deploy:** one image tag and **one migration** (`ranking_point_rules`), no environment change.
+
 - **Fix: the frontend container always showed "unhealthy".** Its health check used `wget`, which the nginx image does not have; it now uses `curl`. The app was never affected, only the Docker status.
   - **Deploy:** no image change; `docker compose up -d` recreates the frontend container to pick up the new check. No migration, no environment change.
 

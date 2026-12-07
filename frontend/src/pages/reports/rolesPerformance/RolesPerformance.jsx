@@ -5,6 +5,7 @@ import AreaTab from './AreaTab'
 import DaybookTab from './DaybookTab'
 import MapTab from './MapTab'
 import MonthTab from './MonthTab'
+import RankingTab from './RankingTab'
 import StatusTab from './StatusTab'
 import { landingTab, tabSearch, tabsFor } from './model'
 import './rolesPerformance.css'
@@ -14,6 +15,7 @@ import './rolesPerformance.css'
  *
  *   Daybook who did what, by day, week, month, year or custom range
  *   Status where everything stands now, and why the rest isn't done
+ *   Ranking a live league of peers, by points or by approvals
  *   Month  what happened in a month, and who it belongs to (PM, Viewer)
  *   Area   where things stand today, against national ("My area" for others)
  *   Map    the Lifecycle Gaps coverage map, unchanged
@@ -56,7 +58,9 @@ export default function RolesPerformance() {
     navigate(`/reports/kpi/area?${new URLSearchParams(next).toString()}`)
   const query = search.toString() ? `?${search.toString()}` : ''
 
-  const Body = { daybook: DaybookTab, status: StatusTab, month: MonthTab, area: AreaTab, map: MapTab }[tab]
+  const Body = {
+    daybook: DaybookTab, status: StatusTab, ranking: RankingTab, month: MonthTab, area: AreaTab, map: MapTab,
+  }[tab]
 
   return (
     <div className="rp">

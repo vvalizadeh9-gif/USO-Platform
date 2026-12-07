@@ -6,15 +6,17 @@ import { canCompare } from '../../../lib/roles'
 import { toPersianDigits } from '../../../lib/persianDigits'
 import { shamsiMonthName } from '../../../lib/shamsi'
 
-export const TAB_LABELS = { daybook: 'Daybook', status: 'Status', month: 'Month', area: 'Area', map: 'Map' }
+export const TAB_LABELS = {
+  daybook: 'Daybook', status: 'Status', ranking: 'Ranking', month: 'Month', area: 'Area', map: 'Map',
+}
 
 const OWN_LABELS = { area: 'My area' }
 
 /** The tabs a role gets, in order. Admin gets none (the route refuses it). */
 export function tabsFor(user) {
-  if (canCompare(user)) return ['daybook', 'status', 'month', 'area', 'map']
+  if (canCompare(user)) return ['daybook', 'status', 'ranking', 'month', 'area', 'map']
   if (['RegionalManager', 'Coordinator', 'Contractor'].includes(user?.role?.name)) {
-    return ['daybook', 'status', 'area', 'map']
+    return ['daybook', 'status', 'ranking', 'area', 'map']
   }
   return []
 }

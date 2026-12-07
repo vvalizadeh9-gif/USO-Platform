@@ -18,6 +18,7 @@ from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from fastapi.responses import StreamingResponse
+from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -38,6 +39,8 @@ from app.services import gap_export, kpi, kpi_export, kpi_mapping, province_assi
 from app.services.performance import area as perf_area
 from app.services.performance import export as perf_export
 from app.services.performance import month as perf_month
+from app.services.performance import ranking as perf_ranking
+from app.services.performance import ranking_rules as perf_rules
 from app.services.performance import status as perf_status
 from app.services.audit import record_audit
 
@@ -195,6 +198,95 @@ def roles_status_xlsx(
 ) -> Response:
     payload = perf_status.payload(db, user, scope)
     return _xlsx(perf_export.status(payload), perf_export.filename("status", payload["scope"]["label"]))
+
+
+# ----- Roles Performance: Ranking (UEP-44) ---------------------------------
+#
+# Everyone with Roles Performance sees every peer group, with names (the PM's
+# decision, which reverses the old "only the PM ranks people"). Basket teams
+# and Admin have no Roles Performance access, so they are refused here.
+
+
+class RankingRuleIn(BaseModel):
+    item_key: str
+    points: int
+    enabled: bool
+
+
+class RankingRulesIn(BaseModel):
+    rules: list[RankingRuleIn]
+
+
+@router.get("/ranking")
+def roles_ranking(
+    from_: date | None = Query(None, alias="from", description="Custom period start; empty for Total"),
+    to: date | None = Query(None, description="Custom period end; empty for Total"),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> dict:
+    """Every step of every group, both modes, in one response."""
+    kpi.require_kpi_access(user)
+    return perf_ranking.payload(db, user, from_, to)
+
+
+@router.put("/ranking/rules")
+def put_ranking_rules(
+    body: RankingRulesIn,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> dict:
+    """PM and Admin change what an item is worth; saved for everyone at once."""
+    if not perf_rules.can_edit(user):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the PM and Admin can change the points")
+    before = {r["item_key"]: r for r in perf_rules.get(db)}
+    changes = [c.model_dump() for c in body.rules]
+    try:
+        perf_rules.update(db, user, changes)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    after = {r["item_key"]: r for r in perf_rules.get(db)}
+    moved = [k for k in after if (before[k]["points"], before[k]["enabled"]) != (after[k]["points"], after[k]["enabled"])]
+    if moved:
+        record_audit(
+            db, user_id=user.id, action=audit_actions.UPDATED, module="Insights",
+            entity_type="RankingPointRule", entity_id=None,
+            old_value={k: {"points": before[k]["points"], "enabled": before[k]["enabled"]} for k in moved},
+            new_value={k: {"points": after[k]["points"], "enabled": after[k]["enabled"]} for k in moved},
+        )
+    db.commit()
+    return {"rules": list(after.values())}
+
+
+def _ranking_drill_args(
+    group: str = Query(...), person: str = Query(...), step: int = Query(..., ge=0),
+    mode: str = Query("points", description="points | approvals"),
+    item: str | None = Query(None), tech: str = Query("both"), show: str = Query("approved"),
+    from_: date | None = Query(None, alias="from"), to: date | None = Query(None),
+) -> dict:
+    return {"group": group, "person": person, "step": step, "mode": mode, "item": item,
+            "tech": tech, "show": show, "period": perf_ranking.parse_period(from_, to)}
+
+
+@router.get("/ranking/drill")
+def roles_ranking_drill(
+    args: dict = Depends(_ranking_drill_args),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> dict:
+    """The sites and villages behind one person's value at one step."""
+    kpi.require_kpi_access(user)
+    return perf_ranking.drill(db, **args, limit=500)
+
+
+@router.get("/ranking/drill.xlsx", dependencies=[EXPORTER])
+def roles_ranking_drill_xlsx(
+    args: dict = Depends(_ranking_drill_args),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> Response:
+    kpi.require_kpi_access(user)
+    payload = perf_ranking.drill(db, **args)
+    return _xlsx(perf_export.ranking_drill(payload), perf_export.filename("ranking", args["person"]))
 
 
 @router.get("/lenses")

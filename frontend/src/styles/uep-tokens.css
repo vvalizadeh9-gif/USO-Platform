@@ -232,6 +232,8 @@
   --uep-progress-height: 6px;
   --uep-fs-queue-count: 20px;
   --uep-fs-card-total: 24px;
+  --uep-fs-flip: 17px;           /* the flip-board digits (Ranking) */
+  --uep-rank-ink: #0F172A;       /* a mid-table rank tile (Ranking) */
   --uep-kpi-stagger: 60ms;
   --uep-spark-delay: 250ms;
   --uep-progress-fill: 800ms;

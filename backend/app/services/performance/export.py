@@ -198,6 +198,15 @@ def status_drill(payload: dict) -> BuiltWorkbook:
     return _write([("Status", header, rows)])
 
 
+def ranking_drill(payload: dict) -> BuiltWorkbook:
+    """The list behind one Ranking number: one sheet, only the columns the
+    panel shows. One row per credit, so the row count is the number clicked."""
+    header = ["Site ID", "Village ID", "Village name", "Province", "Contractor", "State"]
+    rows = ([i["site_id"], i["village_id"], i["village_name"], i["province"], i["contractor"], i["state"]]
+            for i in payload["items"])
+    return _write([("Ranking", header, rows)])
+
+
 # ----- Daybook (UEP-43b) --------------------------------------------------------
 
 
