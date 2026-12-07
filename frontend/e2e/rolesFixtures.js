@@ -107,12 +107,6 @@ const NAMES = {
   rm: PEOPLE.rm,
 }
 
-/** Every Area stage over the same eligible villages (approved + pending). */
-function stagesOf(eligible, dt, ict, cra, full) {
-  const one = (approved) => ({ approved, pending: eligible - approved })
-  return { eligible, dt: one(dt), ict: one(ict), cra: one(cra), full: one(full) }
-}
-
 export function rpArea(url) {
   const params = new URL(url).searchParams
   const breakdown = params.get('breakdown') || 'province'
@@ -120,13 +114,7 @@ export function rpArea(url) {
   const rows = NAMES[breakdown].map((name, i) => {
     const villages = 60 + ((i * 53) % 260)
     const dt = name.startsWith('Kohgiluyeh') ? 6 : Math.round(villages * 0.85)
-    const onair = Math.round(villages * 0.92)
-    const full = Math.round(dt * (0.25 + ((i * 17) % 50) / 100))
-    return {
-      name, gaps_key: name, villages, measures: measured(villages, dt, i), low_sample: dt < 10,
-      stages: stagesOf(onair, Math.min(dt, onair), Math.min(Math.round(full * 1.3), onair),
-        Math.min(Math.round(full * 1.2), onair), full),
-    }
+    return { name, gaps_key: name, villages, measures: measured(villages, dt, i), low_sample: dt < 10 }
   })
   return {
     scope: lens
@@ -148,7 +136,6 @@ export function rpArea(url) {
       ict_pending: 1240,
       cra_pending: 1328,
     },
-    stages: stagesOf(4742, 4400, 3188, 3100, 2400),
     national: { onair: 88.4, dt: 85, full: 51, ict: 72, cra: 70 },
     breakdown,
     breakdowns: ['province', 'region', 'contractor', 'coordinator', 'rm'].filter((b) => b !== lens),
