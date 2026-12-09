@@ -334,6 +334,45 @@ def approved_pip_in_force(
     return out
 
 
+def approved_pip_totals(
+    db: Session,
+    years: list[int],
+    stream: str = STREAM_DT,
+    contractor_id: int | None = None,
+) -> dict[tuple[int, int], int]:
+    """The programme's PIP in force per Shamsi (year, month), in one query.
+
+    The same rule as :func:`approved_pip_in_force` -- the highest approved
+    version of each contractor's plan -- folded over many months at once, so
+    a year-by-year chart is one query rather than twelve per year.
+    """
+    if not years:
+        return {}
+    stmt = (
+        select(
+            ContractorMonthlyPlan.contractor_id,
+            ContractorMonthlyPlan.shamsi_year,
+            ContractorMonthlyPlan.shamsi_month,
+            ContractorMonthlyPlan.committed_count,
+        )
+        .where(
+            ContractorMonthlyPlan.stream == stream,
+            ContractorMonthlyPlan.shamsi_year.in_(years),
+            ContractorMonthlyPlan.status == STATUS_APPROVED,
+        )
+        .order_by(ContractorMonthlyPlan.version)
+    )
+    if contractor_id is not None:
+        stmt = stmt.where(ContractorMonthlyPlan.contractor_id == contractor_id)
+    latest: dict[tuple[int, int, int], int] = {}
+    for cid, year, month, count in db.execute(stmt).all():
+        latest[(cid, year, month)] = count or 0
+    totals: dict[tuple[int, int], int] = {}
+    for (_, year, month), count in latest.items():
+        totals[(year, month)] = totals.get((year, month), 0) + count
+    return totals
+
+
 def previous_approved_count(
     db: Session,
     contractor_id: int,

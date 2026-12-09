@@ -449,8 +449,8 @@ def dated_into(wi: WorkItem, year: int, month: int) -> bool:
 FLOW_START_PERIOD = (1404, 1)
 
 
-def onair_month(wi: WorkItem) -> tuple[int, int] | None:
-    """Which Shamsi (year, month) this work item went on-air in, if placeable.
+def onair_date(wi: WorkItem) -> date | None:
+    """The day this work item went on-air, if placeable.
 
     ``launch_date_gregorian`` (CPM column "تاریخ راه اندازی (میلادی)") is
     tried first: it comes from a real date cell, so it is either a well-formed
@@ -460,15 +460,22 @@ def onair_month(wi: WorkItem) -> tuple[int, int] | None:
     skipped rather than raising.
     """
     if wi.launch_date_gregorian is not None:
-        return jalali.to_shamsi(wi.launch_date_gregorian)
+        return wi.launch_date_gregorian
     if wi.launch_date_shamsi:
         try:
-            parsed = jalali.parse_shamsi(wi.launch_date_shamsi)
+            return jalali.parse_shamsi(wi.launch_date_shamsi)
         except ValueError:
-            parsed = None
-        if parsed is not None:
-            return jalali.to_shamsi(parsed)
+            return None
     return None
+
+
+def onair_month(wi: WorkItem) -> tuple[int, int] | None:
+    """Which Shamsi (year, month) this work item went on-air in, if placeable.
+
+    The month of :func:`onair_date`.
+    """
+    day = onair_date(wi)
+    return None if day is None else jalali.to_shamsi(day)
 
 
 def dt_done_month(wi: WorkItem) -> tuple[int, int] | None:

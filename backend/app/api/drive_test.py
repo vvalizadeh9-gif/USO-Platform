@@ -77,6 +77,9 @@ from app.services import (
     monthly_plan as plans,
     pipeline,
 )
+from app.core import count_cache
+from app.schemas.dt_dashboard import DriveTestDashboard as DashboardPayload, DriveTestDrill as DrillPayload
+from app.services import dt_dashboard
 from app.services.action_queues.context import QueueContext
 from app.services.drive_test_analytics import (
     AGE_BAND_KEYS,
@@ -780,3 +783,82 @@ def reassign_dt_assignment(
     )
     db.commit()
     return {"status": "ok", "assignment_id": nxt.id}
+
+
+# ---------------------------------------------------------------- UEP-45
+#
+# The redesigned dashboard page. Two endpoints rather than more parameters on
+# ``/overview``: the page needs every figure in sites *and* villages, a year
+# cut and a contractor filter, and ``/overview`` already carries the
+# Breakdowns and Contractors tabs, which stay as they are. One summary call
+# per filter change, and a drill call per click in the details panel. Both
+# count through ``services/dt_dashboard.py`` with the shared predicates.
+
+
+def _dashboard_year(year: str | None) -> int | None:
+    """``None`` for all years; the current year when omitted."""
+    current, _ = jalali.current_shamsi_period()
+    if year is None:
+        return current
+    if year == "all":
+        return None
+    if not year.isdigit() or not dt_dashboard.FIRST_YEAR <= int(year) <= current:
+        raise HTTPException(422, f"year must be 'all' or {dt_dashboard.FIRST_YEAR}–{current}")
+    return int(year)
+
+
+def _dashboard_service(
+    db: Session, user: User, province_id: int | None, contractor_id: int | None
+) -> dt_dashboard.DriveTestDashboard:
+    province_id = _resolve_province(db, user, province_id)
+    return dt_dashboard.DriveTestDashboard(
+        db, user, province_id=province_id, contractor_id=contractor_id
+    )
+
+
+@router.get("/dashboard", response_model=DashboardPayload, dependencies=[DASHBOARD_READER])
+def drive_test_dashboard(
+    year: str | None = Query(None, description="Shamsi year, or 'all'; default the current year"),
+    province_id: int | None = Query(None),
+    contractor_id: int | None = Query(None, description="Ignored for a contractor account"),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> DashboardPayload:
+    """Totals, the month (or year) series and the pending breakdown."""
+    shamsi_year = _dashboard_year(year)
+    service = _dashboard_service(db, user, province_id, contractor_id)
+    key = ("dt-dashboard", user.id, service.province_id, service.contractor_id, shamsi_year)
+
+    def compute() -> dict:
+        return {
+            **service.summary(shamsi_year),
+            "provinces": _province_options(db, user),
+            "contractors": service.contractor_options(),
+            "province_id": service.province_id,
+            "contractor_id": service.contractor_id,
+        }
+
+    return DashboardPayload(**count_cache.get_or_compute(key, compute))
+
+
+@router.get("/dashboard/drill", response_model=DrillPayload, dependencies=[DASHBOARD_READER])
+def drive_test_dashboard_drill(
+    root: str = Query(..., pattern="^(onair|dtdone|pending)$"),
+    f: list[str] = Query([], description="Filters as key:value, in breadcrumb order"),
+    year: str | None = Query(None),
+    province_id: int | None = Query(None),
+    contractor_id: int | None = Query(None),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> DrillPayload:
+    """The details panel: one selection, broken down by the next questions."""
+    filters = [_drill_filter(item) for item in f]
+    service = _dashboard_service(db, user, province_id, contractor_id)
+    return DrillPayload(**service.drill(_dashboard_year(year), root, filters))
+
+
+def _drill_filter(item: str) -> tuple[str, str]:
+    key, sep, value = item.partition(":")
+    if not sep or key not in dt_dashboard.DRILL_KEYS:
+        raise HTTPException(422, f"Unknown drill filter: {item}")
+    return key, value

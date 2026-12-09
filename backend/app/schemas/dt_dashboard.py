@@ -1,0 +1,111 @@
+"""Response models for the Drive Test dashboard (UEP-45).
+
+Every count is a :class:`Count`, sites and villages (هدف only) side by side,
+so the page's Sites/Villages toggle never needs a second request.
+"""
+from __future__ import annotations
+
+from pydantic import BaseModel
+
+from app.schemas import ProvinceOption
+
+
+class Count(BaseModel):
+    sites: int
+    villages: int
+
+
+class Option(BaseModel):
+    id: int
+    name: str
+
+
+class Today(BaseModel):
+    year: int
+    month: int
+    day: int
+    days_in_month: int
+
+
+class Totals(BaseModel):
+    on_air: Count
+    dt_done: Count
+    pending: Count
+    not_started: Count
+    ongoing: Count
+    problematic: Count
+
+
+class Period(BaseModel):
+    """One column of the chart: a Shamsi month, or a whole year."""
+
+    year: int
+    month: int | None
+    label: str
+    future: bool
+    is_open: bool
+    on_air: Count
+    dt_done: Count
+    plan: int | None  # approved DT PIP, in sites
+    cum_on_air: Count
+    cum_dt_done: Count
+    pending_start: Count
+    pending_end: Count
+
+
+class Category(BaseModel):
+    name: str
+    sites: int
+    villages: int
+
+
+class AgeRow(BaseModel):
+    """One age band. ``counts`` is keyed ns / og / pr and ``pr:<category>``."""
+
+    key: str
+    label: str
+    counts: dict[str, Count]
+
+
+class PendingBreakdown(BaseModel):
+    states: dict[str, Count]  # ns, og, pr
+    categories: list[Category]
+    ages: list[AgeRow]
+
+
+class DriveTestDashboard(BaseModel):
+    year: int | None  # None = all years
+    as_of_today: bool
+    status_today_only: bool
+    today: Today
+    totals: Totals
+    periods: list[Period]
+    unplaced: Count  # on air with no launch date: not in the chart
+    pending: PendingBreakdown
+    plan_available: bool
+    provinces: list[ProvinceOption]
+    contractors: list[Option]
+    province_id: int | None
+    contractor_id: int | None
+
+
+class DrillRow(BaseModel):
+    key: str
+    label: str
+    sites: int
+    villages: int
+
+
+class DrillSection(BaseModel):
+    key: str
+    title: str
+    drillable: bool
+    rows: list[DrillRow]
+
+
+class DriveTestDrill(BaseModel):
+    root: str
+    status_today_only: bool
+    count: Count
+    parent: Count
+    sections: list[DrillSection]

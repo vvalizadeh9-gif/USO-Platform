@@ -1,0 +1,562 @@
+"""The Drive Test dashboard (UEP-45): totals, the month series, where the
+pending sits, how long it has waited, and the details panel's drill.
+
+Every figure is counted with the predicates in ``drive_test_analytics`` over
+the same scoped work items the rest of the Drive Test pages read
+(``DriveTestAnalytics.onair_items``). This module adds no definition of its
+own: it only adds the village count, the contractor filter and the as-of cut.
+
+Two rules worth knowing before reading the numbers:
+
+* **Villages** are the هدف villages of each work item (``cpm_columns.
+  is_pure_target``), the same rule the Acceptance dashboard counts.
+* **Past years** ("as of the end of 1400") rebuild On air, DT done and
+  Pending from the launch and DT dates. The status split (Not started,
+  Ongoing, Problematic) cannot be rebuilt: CPM overwrites the DT status with
+  no date. Agreed with Vahid on 9 Dec 2026: the split is always today's and
+  the response says so (``status_today_only``).
+"""
+from __future__ import annotations
+
+from collections import defaultdict
+from dataclasses import dataclass, field
+from datetime import date, timedelta
+from typing import Callable, Iterable
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.core import jalali
+from app.models.reference import Contractor, Province
+from app.models.workitem import Village, WorkItem
+from app.services import cpm_columns as C
+from app.services.drive_test_analytics import (
+    AGE_BAND_KEY_BY_LABEL,
+    AGE_BANDS,
+    ONGOING_STAGE_ORDER,
+    STAGE_OTHER,
+    DriveTestAnalytics,
+    age_band,
+    assignment_date,
+    dt_done_month,
+    effective_contractor_id,
+    effective_problem_category,
+    is_dt_done,
+    is_ongoing,
+    is_problematic,
+    onair_date,
+    onair_month,
+    own_contractor_id,
+    problematic_since,
+)
+from app.services.monthly_plan import approved_pip_totals
+
+#: The four states, a partition of on air. Done first: a done site is never
+#: pending, which is what makes pending = not started + ongoing + problematic.
+STATE_DONE, STATE_PROBLEMATIC, STATE_ONGOING, STATE_NOT_STARTED = "dn", "pr", "og", "ns"
+PENDING_STATES = (STATE_NOT_STARTED, STATE_ONGOING, STATE_PROBLEMATIC)
+STATE_LABELS = {
+    STATE_DONE: "DT done",
+    STATE_NOT_STARTED: "Not started",
+    STATE_ONGOING: "Ongoing",
+    STATE_PROBLEMATIC: "Problematic",
+}
+
+#: The first year the year picker offers.
+FIRST_YEAR = 1397
+
+#: A pending site with no date to start its clock from (see ``wait_start``).
+NO_DATE = "no_date"
+NO_DATE_LABEL = "No start date"
+
+#: How long a not-started site has been on air: (upper bound in days, key, label).
+TIME_ON_AIR_BANDS: tuple[tuple[int | None, str, str], ...] = (
+    (30, "lt_1m", "On air < 1 month"),
+    (91, "m1_3", "On air 1–3 months"),
+    (None, "gt_3m", "On air > 3 months"),
+)
+
+#: The drill filters the panel may send, in the order a breadcrumb reads.
+DRILL_KEYS = ("state", "category", "stage", "time_on_air", "province", "contractor")
+ROOTS = ("onair", "dtdone", "pending")
+
+
+# ------------------------------------------------------------------ counting
+@dataclass
+class Tally:
+    """A count in sites and villages."""
+
+    sites: int = 0
+    villages: int = 0
+
+    def add(self, villages: int) -> None:
+        self.sites += 1
+        self.villages += villages
+
+    def as_dict(self) -> dict[str, int]:
+        return {"sites": self.sites, "villages": self.villages}
+
+
+@dataclass
+class _Buckets:
+    """Tallies keyed by any hashable, created on first use."""
+
+    by: dict = field(default_factory=lambda: defaultdict(Tally))
+
+    def add(self, key, villages: int) -> None:
+        self.by[key].add(villages)
+
+    def get(self, key) -> Tally:
+        return self.by.get(key, Tally())
+
+
+def state_of(wi: WorkItem) -> str:
+    """Which of the four states an on-air site is in today."""
+    if is_dt_done(wi):
+        return STATE_DONE
+    if is_problematic(wi):
+        return STATE_PROBLEMATIC
+    if is_ongoing(wi):
+        return STATE_ONGOING
+    return STATE_NOT_STARTED
+
+
+def wait_start(wi: WorkItem, state: str) -> date | None:
+    """When a pending site's clock started, by the state it is in.
+
+    Not started waits from launch, ongoing from its live assignment (the
+    existing ongoing clock), problematic from the day its current spell began
+    (the existing problematic clock). ``None`` where no date exists: such a
+    site is counted apart, never aged from some other date.
+    """
+    if state == STATE_NOT_STARTED:
+        return onair_date(wi)
+    if state == STATE_ONGOING:
+        return assignment_date(wi)
+    return problematic_since(wi)
+
+
+def wait_band(wi: WorkItem, state: str, today: date) -> str:
+    """The age band key a pending site sits in, or :data:`NO_DATE`."""
+    label = age_band(wait_start(wi, state), today)
+    return NO_DATE if label is None else AGE_BAND_KEY_BY_LABEL[label]
+
+
+def time_on_air_band(wi: WorkItem, today: date) -> str:
+    started = onair_date(wi)
+    if started is None:
+        return NO_DATE
+    days = (today - started).days
+    return next(key for bound, key, _ in TIME_ON_AIR_BANDS if bound is None or days <= bound)
+
+
+def ongoing_stage(wi: WorkItem) -> str:
+    return wi.current_stage if wi.current_stage in ONGOING_STAGE_ORDER else STAGE_OTHER
+
+
+def year_end(year: int) -> date:
+    """The last day of Esfand of a Shamsi year."""
+    return jalali.from_shamsi_date(year + 1, 1, 1) - timedelta(days=1)
+
+
+# ------------------------------------------------------------------ the cut
+@dataclass(frozen=True)
+class AsOf:
+    """When the totals are read: today, or the end of a past Shamsi year."""
+
+    end: date | None  # None means today
+
+    @classmethod
+    def for_year(cls, year: int | None) -> "AsOf":
+        current, _ = jalali.current_shamsi_period()
+        return cls(None if year is None or year >= current else year_end(year))
+
+    @property
+    def is_today(self) -> bool:
+        return self.end is None
+
+    def on_air(self, wi: WorkItem) -> bool:
+        if self.end is None:
+            return True
+        launched = onair_date(wi)
+        return launched is not None and launched <= self.end
+
+    def done(self, wi: WorkItem) -> bool:
+        if not is_dt_done(wi):
+            return False
+        if self.end is None:
+            return True
+        return wi.dt_date_gregorian is not None and wi.dt_date_gregorian <= self.end
+
+
+# ------------------------------------------------------------------ service
+class DriveTestDashboard:
+    """The dashboard's figures for one caller, province and contractor."""
+
+    def __init__(
+        self,
+        db: Session,
+        user,
+        province_id: int | None = None,
+        contractor_id: int | None = None,
+    ) -> None:
+        self._db = db
+        self._user = user
+        self._province_id = province_id
+        # A contractor account always sees its own work only, whatever it asks.
+        own = own_contractor_id(user)
+        self._contractor_id = own if own is not None else contractor_id
+        self._analytics = DriveTestAnalytics(db, user, province_id=province_id)
+        self._items: list[WorkItem] | None = None
+        self._villages: dict[int, int] | None = None
+        self._today = jalali.tehran_today()
+
+    @property
+    def province_id(self) -> int | None:
+        return self._province_id
+
+    @property
+    def contractor_id(self) -> int | None:
+        """The contractor filter in force (always their own for a contractor)."""
+        return self._contractor_id
+
+    # ---- loading
+    def items(self) -> list[WorkItem]:
+        """Scoped on-air work items, narrowed to the contractor filter."""
+        if self._items is None:
+            items = self._analytics.onair_items()
+            if self._contractor_id is not None:
+                items = [w for w in items if effective_contractor_id(w) == self._contractor_id]
+            self._items = items
+        return self._items
+
+    def villages(self, wi: WorkItem) -> int:
+        if self._villages is None:
+            self._villages = self._load_villages([w.id for w in self.items()])
+        return self._villages.get(wi.id, 0)
+
+    def _load_villages(self, ids: list[int]) -> dict[int, int]:
+        counts: dict[int, int] = defaultdict(int)
+        for start in range(0, len(ids), 5000):
+            chunk = ids[start : start + 5000]
+            rows = self._db.execute(
+                select(Village.work_item_id, Village.target_classification).where(
+                    Village.work_item_id.in_(chunk)
+                )
+            )
+            for work_item_id, classification in rows:
+                if C.is_pure_target(classification):
+                    counts[work_item_id] += 1
+        return counts
+
+    # ---- summary
+    def summary(self, year: int | None) -> dict:
+        as_of = AsOf.for_year(year)
+        cur_year, cur_month = jalali.current_shamsi_period()
+        day = jalali.to_shamsi_date(self._today)[2]
+        return {
+            "year": year,
+            "as_of_today": as_of.is_today,
+            "status_today_only": not as_of.is_today,
+            "today": {
+                "year": cur_year,
+                "month": cur_month,
+                "day": day,
+                "days_in_month": jalali.days_in_month(cur_year, cur_month),
+            },
+            "totals": self.totals(as_of),
+            **self.series(year),
+            "pending": self.pending_breakdown(),
+            "plan_available": self._province_id is None,
+        }
+
+    def totals(self, as_of: AsOf) -> dict[str, dict[str, int]]:
+        on_air, done = Tally(), Tally()
+        states = _Buckets()
+        for wi in self.items():
+            v = self.villages(wi)
+            if as_of.on_air(wi):
+                on_air.add(v)
+                if as_of.done(wi):
+                    done.add(v)
+            states.add(state_of(wi), v)
+        pending = Tally(on_air.sites - done.sites, on_air.villages - done.villages)
+        return {
+            "on_air": on_air.as_dict(),
+            "dt_done": done.as_dict(),
+            "pending": pending.as_dict(),
+            "not_started": states.get(STATE_NOT_STARTED).as_dict(),
+            "ongoing": states.get(STATE_ONGOING).as_dict(),
+            "problematic": states.get(STATE_PROBLEMATIC).as_dict(),
+        }
+
+    # ---- series
+    def series(self, year: int | None) -> dict:
+        """Monthly columns for a year, or one column per year for all years."""
+        on_by, done_by, unplaced = self._placed()
+        current = jalali.current_shamsi_period()
+        if year is None:
+            years = list(range(FIRST_YEAR, current[0] + 1))
+            columns = [(y, [(y, m) for m in range(1, 13)]) for y in years]
+        else:
+            years = [year]
+            columns = [((year, m), [(year, m)]) for m in range(1, 13)]
+        plan = self._plan(years)
+        rows, cum_on, cum_done = [], self._before(on_by, columns), self._before(done_by, columns)
+        for key, periods in columns:
+            row, cum_on, cum_done = self._column(
+                key, periods, on_by, done_by, plan, current, cum_on, cum_done
+            )
+            rows.append(row)
+        return {"periods": rows, "unplaced": unplaced.as_dict()}
+
+    def _placed(self) -> tuple[_Buckets, _Buckets, Tally]:
+        on_by, done_by, unplaced = _Buckets(), _Buckets(), Tally()
+        for wi in self.items():
+            v = self.villages(wi)
+            period = onair_month(wi)
+            if period is None:
+                unplaced.add(v)
+            else:
+                on_by.add(period, v)
+            if is_dt_done(wi) and (done_period := dt_done_month(wi)) is not None:
+                done_by.add(done_period, v)
+        return on_by, done_by, unplaced
+
+    @staticmethod
+    def _before(buckets: _Buckets, columns: list) -> Tally:
+        """Everything placed before the first column: the opening balance."""
+        first = columns[0][1][0]
+        total = Tally()
+        for period, tally in buckets.by.items():
+            if period < first:
+                total.sites += tally.sites
+                total.villages += tally.villages
+        return total
+
+    def _column(self, key, periods, on_by, done_by, plan, current, cum_on, cum_done):
+        on, done = Tally(), Tally()
+        pending_start = Tally(cum_on.sites - cum_done.sites, cum_on.villages - cum_done.villages)
+        for period in periods:
+            if period > current:
+                continue
+            for src, dst in ((on_by.get(period), on), (done_by.get(period), done)):
+                dst.sites += src.sites
+                dst.villages += src.villages
+        cum_on = Tally(cum_on.sites + on.sites, cum_on.villages + on.villages)
+        cum_done = Tally(cum_done.sites + done.sites, cum_done.villages + done.villages)
+        is_year = isinstance(key, int)
+        planned = [plan[p] for p in periods if p in plan] if plan is not None else []
+        row = {
+            "year": key if is_year else key[0],
+            "month": None if is_year else key[1],
+            "label": str(key) if is_year else f"{jalali.month_name(key[1])} {key[0]}",
+            "future": periods[0] > current,
+            "is_open": current in periods,
+            "on_air": on.as_dict(),
+            "dt_done": done.as_dict(),
+            "plan": sum(planned) if planned else None,
+            "cum_on_air": cum_on.as_dict(),
+            "cum_dt_done": cum_done.as_dict(),
+            "pending_start": pending_start.as_dict(),
+            "pending_end": {
+                "sites": cum_on.sites - cum_done.sites,
+                "villages": cum_on.villages - cum_done.villages,
+            },
+        }
+        return row, cum_on, cum_done
+
+    def _plan(self, years: list[int]) -> dict[tuple[int, int], int] | None:
+        """PIP totals per month. Plans are set per contractor, not province,
+        so a province view has no plan to show (``None``)."""
+        if self._province_id is not None:
+            return None
+        return approved_pip_totals(self._db, years, contractor_id=self._contractor_id)
+
+    # ---- where the pending is, and how long it has waited (today)
+    def pending_breakdown(self) -> dict:
+        states, categories = _Buckets(), _Buckets()
+        ages = _Buckets()  # (band, state) and (band, "pr:<category>")
+        for wi in self.items():
+            state = state_of(wi)
+            if state == STATE_DONE:
+                continue
+            v = self.villages(wi)
+            band = wait_band(wi, state, self._today)
+            states.add(state, v)
+            ages.add((band, state), v)
+            if state == STATE_PROBLEMATIC:
+                category = effective_problem_category(wi)
+                categories.add(category, v)
+                ages.add((band, f"pr:{category}"), v)
+        return {
+            "states": {s: states.get(s).as_dict() for s in PENDING_STATES},
+            "categories": _ranked(categories),
+            "ages": self._age_rows(ages, categories),
+        }
+
+    @staticmethod
+    def _age_rows(ages: _Buckets, categories: _Buckets) -> list[dict]:
+        keys = [*PENDING_STATES, *(f"pr:{c}" for c in categories.by)]
+        bands = [(AGE_BAND_KEY_BY_LABEL[label], label) for _, label in AGE_BANDS]
+        bands.append((NO_DATE, NO_DATE_LABEL))
+        return [
+            {
+                "key": band,
+                "label": label,
+                "counts": {k: ages.get((band, k)).as_dict() for k in keys},
+            }
+            for band, label in bands
+        ]
+
+    # ---- the details panel
+    def drill(self, year: int | None, root: str, filters: list[tuple[str, str]]) -> dict:
+        as_of = AsOf.for_year(year)
+        base = [wi for wi in self.items() if as_of.on_air(wi) and _in_root(root, wi, as_of)]
+        match = self._matcher()
+        subset = [wi for wi in base if all(match(wi, k, v) for k, v in filters)]
+        parent = [wi for wi in base if all(match(wi, k, v) for k, v in filters[:-1])]
+        return {
+            "root": root,
+            "status_today_only": not as_of.is_today,
+            "count": self._tally(subset).as_dict(),
+            "parent": self._tally(parent).as_dict(),
+            "sections": self._sections(subset, {k for k, _ in filters}),
+        }
+
+    def _tally(self, items: Iterable[WorkItem]) -> Tally:
+        total = Tally()
+        for wi in items:
+            total.add(self.villages(wi))
+        return total
+
+    def _matcher(self) -> Callable[[WorkItem, str, str], bool]:
+        getters = self._getters()
+
+        def match(wi: WorkItem, key: str, value: str) -> bool:
+            return _key(getters[key](wi)) == value
+
+        return match
+
+    def _getters(self) -> dict[str, Callable[[WorkItem], object]]:
+        today = self._today
+        return {
+            "state": state_of,
+            "category": effective_problem_category,
+            "stage": ongoing_stage,
+            "time_on_air": lambda wi: time_on_air_band(wi, today),
+            "province": lambda wi: wi.site.province_id if wi.site else None,
+            "contractor": effective_contractor_id,
+            "age": lambda wi: wait_band(wi, state_of(wi), today),
+            "year_tested": lambda wi: (dt_done_month(wi) or (None,))[0],
+        }
+
+    def _sections(self, items: list[WorkItem], used: set[str]) -> list[dict]:
+        states = {state_of(wi) for wi in items}
+        specs: list[tuple[str, str, bool]] = []  # (key, title, drillable)
+        if "state" not in used and len(states) > 1:
+            specs.append(("state", "By status", True))
+        elif len(states) == 1:
+            specs += _single_state_sections(next(iter(states)), used)
+        if items and STATE_DONE not in states:
+            specs.append(("age", "How long it has waited", False))
+        if "province" not in used:
+            specs.append(("province", "By province", True))
+        if "contractor" not in used and own_contractor_id(self._user) is None:
+            specs.append(("contractor", "By contractor", True))
+        return [self._section(items, *spec) for spec in specs]
+
+    def _section(self, items: list[WorkItem], key: str, title: str, drillable: bool) -> dict:
+        getter = self._getters()[key]
+        buckets = _Buckets()
+        for wi in items:
+            buckets.add(getter(wi), self.villages(wi))
+        labels = self._labels(key, list(buckets.by))
+        rows = [
+            {"key": _key(k), "label": labels.get(k, "—"), **t.as_dict()}
+            for k, t in buckets.by.items()
+        ]
+        rows.sort(key=_section_order(key))
+        return {"key": key, "title": title, "drillable": drillable, "rows": rows}
+
+    def _labels(self, key: str, values: list) -> dict:
+        if key == "state":
+            return STATE_LABELS
+        if key == "age":
+            return {**{AGE_BAND_KEY_BY_LABEL[l]: l for _, l in AGE_BANDS}, NO_DATE: NO_DATE_LABEL}
+        if key == "time_on_air":
+            return {**{k: l for _, k, l in TIME_ON_AIR_BANDS}, NO_DATE: "Launch date unknown"}
+        if key == "province":
+            return self._names(Province, values)
+        if key == "contractor":
+            return {None: "No contractor", **self._names(Contractor, values)}
+        if key == "year_tested":
+            return {v: str(v) if v is not None else "No DT date" for v in values}
+        return {v: str(v) for v in values}
+
+    def _names(self, model, ids: list) -> dict:
+        wanted = [i for i in ids if i is not None]
+        if not wanted:
+            return {}
+        rows = self._db.execute(select(model.id, model.name).where(model.id.in_(wanted)))
+        return dict(rows.all())
+
+    # ---- filter options
+    def contractor_options(self) -> list[dict]:
+        stmt = select(Contractor.id, Contractor.name).order_by(Contractor.name)
+        own = own_contractor_id(self._user)
+        if own is not None:
+            stmt = stmt.where(Contractor.id == own)
+        else:
+            stmt = stmt.where(Contractor.active.is_(True))
+        return [
+            {"id": cid, "name": name}
+            for cid, name in self._db.execute(stmt).all()
+            if not C.is_status_word(name)
+        ]
+
+
+def _key(value: object) -> str:
+    """A bucket's key as the panel sends it back: text, empty for none."""
+    return "" if value is None else str(value)
+
+
+def _in_root(root: str, wi: WorkItem, as_of: AsOf) -> bool:
+    if root == "dtdone":
+        return as_of.done(wi)
+    if root == "pending":
+        return not as_of.done(wi)
+    return True
+
+
+def _single_state_sections(state: str, used: set[str]) -> list[tuple[str, str, bool]]:
+    if state == STATE_DONE:
+        return [("year_tested", "By year tested", False)]
+    sub = {
+        STATE_ONGOING: ("stage", "By stage"),
+        STATE_PROBLEMATIC: ("category", "By problem category"),
+        STATE_NOT_STARTED: ("time_on_air", "By time on air"),
+    }[state]
+    return [] if sub[0] in used else [(sub[0], sub[1], True)]
+
+
+def _ranked(buckets: _Buckets) -> list[dict]:
+    rows = [{"name": k, **t.as_dict()} for k, t in buckets.by.items()]
+    rows.sort(key=lambda r: (-r["sites"], r["name"]))
+    return rows
+
+
+def _section_order(key: str) -> Callable[[dict], tuple]:
+    """Ordered scales keep their order; everything else is largest first."""
+    fixed = {
+        "state": [STATE_DONE, *PENDING_STATES],
+        "age": [*(AGE_BAND_KEY_BY_LABEL[l] for _, l in AGE_BANDS), NO_DATE],
+        "time_on_air": [*(k for _, k, _ in TIME_ON_AIR_BANDS), NO_DATE],
+        "stage": [*ONGOING_STAGE_ORDER, STAGE_OTHER],
+    }
+    if key in fixed:
+        order = fixed[key]
+        return lambda r: (order.index(r["key"]) if r["key"] in order else len(order),)
+    if key == "year_tested":
+        return lambda r: (r["key"] == "", -int(r["key"] or 0))
+    return lambda r: (-r["sites"], r["label"])
