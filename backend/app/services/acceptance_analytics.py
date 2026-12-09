@@ -135,7 +135,7 @@ class _Row:
     """
 
     __slots__ = ("village_name", "site_id", "site_code", "province_id",
-                 "onair", "stage", "unit")
+                 "onair", "stage", "unit", "village", "work_item")
 
     def __init__(
         self,
@@ -146,6 +146,9 @@ class _Row:
         onair: bool,
         unit: "_Unit | None",
         stage: str | None = None,
+        *,
+        village=None,
+        work_item=None,
     ) -> None:
         self.village_name = village_name
         self.site_id = site_id
@@ -156,6 +159,10 @@ class _Row:
         # be split into its permanent and temporary launches.
         self.stage = stage
         self.unit = unit
+        # The loaded rows themselves, kept for the dashboard (UEP-46), which
+        # reads dates (DT, verdict) and the contractor off the same universe.
+        self.village = village
+        self.work_item = work_item
 
     @property
     def dt_done(self) -> bool:
@@ -280,12 +287,18 @@ class AcceptanceAnalytics:
                         onair,
                         unit,
                         stage,
+                        village=village,
+                        work_item=wi,
                     )
                 )
 
         self._rows = rows
         self._village_totals = dict(village_totals)
         return rows
+
+    def rows(self) -> list[_Row]:
+        """Every هدف village row in scope, drive-tested or not (UEP-46)."""
+        return self._load_rows()
 
     # ---------- KPI cards ----------
     def compute_kpis(self) -> dict:

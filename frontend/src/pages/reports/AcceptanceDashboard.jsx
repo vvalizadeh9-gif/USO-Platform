@@ -1,163 +1,213 @@
-import { useCallback, useMemo, useState } from 'react'
+import '@fontsource/plus-jakarta-sans/latin-700.css'
+import '@fontsource/plus-jakarta-sans/latin-800.css'
+import '../drivetest/dashboard/dtx.css'
+import './accDashboard/acx.css'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import api from '../../api/client'
-import { CardBoundary } from '../../components/ErrorBoundary'
-import PageFrame from '../../components/PageFrame'
-import { PageBar, Tabs } from '../../components/ui'
+import { useFillPage } from '../../components/pageMode'
 import { useAuth } from '../../context/AuthContext'
 import { useToast } from '../../context/ToastContext'
 import { describeBlobError, filenameFrom, saveBlob } from '../../lib/download'
-import { currentShamsiPeriod } from '../../lib/shamsi'
-import DashboardActions from '../drivetest/Toolbar'
-import { AcceptanceDrillProvider } from './AcceptanceDrillPanel'
-import KpiBand from './acceptance/KpiBand'
-import PipCard from './acceptance/PipCard'
-import ProgressChart from './acceptance/ProgressChart'
-import ScopePicker from './acceptance/ScopePicker'
-import { STREAMS, selectedMonth } from './acceptance/model'
-import useAcceptanceData from './acceptance/useAcceptanceData'
+import { useFetch, useTheme } from '../drivetest/dashboard/hooks'
+import AgeChart from './accDashboard/AgeChart'
+import DetailsPanel from './accDashboard/DetailsPanel'
+import KpiTiles from './accDashboard/KpiTiles'
+import MonthChart from './accDashboard/MonthChart'
+import MonthFocus from './accDashboard/MonthFocus'
+import RemainingList from './accDashboard/RemainingList'
+import Toolbar from './accDashboard/Toolbar'
+import { STREAMS, fmt, remainingOf, resolveFocus, rowFilters, scopeParams } from './accDashboard/model'
 
-/** A tab's 8px authority dot, drawn where the tab puts its icon. */
-const dot = (color) =>
-  function StreamDot() {
-    return <i className="acc-tab-dot" style={{ background: color }} aria-hidden="true" />
-  }
-const TABS = STREAMS.map((s) => ({ key: s.key, label: s.label, icon: s.dot ? dot(s.dot) : undefined }))
-const TAB_KEYS = new Set(TABS.map((t) => t.key))
+const FIRST_YEAR = 1397
+const TAB_KEYS = new Set(STREAMS.map((s) => s.key))
 
-/**
- * Acceptance → Dashboard: am I on plan this month, and this year?
- *
- * The Drive test dashboard's look (UEP-07). Three streams, one tab each --
- * Fully accepted (ICT and CRA), ICT, CRA -- each with the same three parts:
- * the KPI strip, one Shamsi year's approvals against both plans (Internal
- * PIP and Contractor PIP), and the PIP card for one month beside it. Two
- * reads feed the page: /acceptance/overview (the strip) and
- * /acceptance/progress?year= (the chart and the card, all three streams at
- * once, so a tab switch never refetches). Each card loads, fails and
- * retries on its own.
- *
- * One screen at 1440×900: the page never scrolls. The tab (?tab=), the year
- * (?year=1405, default the current one) and the month (?month=1405-07) are
- * in the address. Every number opens the villages behind it.
- */
+/** The Acceptance dashboard (UEP-46): the Drive Test dashboard's layout for
+ * three streams. Figures from `GET /acceptance/dashboard`, plans from
+ * `/acceptance/progress`, details from `/acceptance/dashboard/drill`.
+ * `?tab=`, `?year=` and `?month=` stay in the address. */
 export default function AcceptanceDashboard() {
-  const { user } = useAuth()
+  useFillPage()
   const toast = useToast()
+  const { user } = useAuth()
   const isContractor = user?.role?.name === 'Contractor'
+  const [theme, toggleTheme] = useTheme()
   const [params, setParams] = useSearchParams()
-  const [picked, setPicked] = useState({ contractor_id: null, province_id: null })
+  const [picked, setPicked] = useState({ provinceId: null, contractorId: null })
+  const [unit, setUnit] = useState('villages')
+  const [view, setView] = useState('m')
+  const [selected, setSelected] = useState(null)
+  const [drill, setDrill] = useState(null)
   const [exporting, setExporting] = useState(false)
-
-  // A contractor is always its own company (the server enforces it too), so
-  // the strip and the chart count the same villages.
-  const scope = useMemo(
-    () =>
-      clean(
-        isContractor
-          ? { contractor_id: user?.contractor_id ?? null }
-          : picked,
-      ),
-    [isContractor, user?.contractor_id, picked],
-  )
+  const opener = useRef(null)
 
   const tab = TAB_KEYS.has(params.get('tab')) ? params.get('tab') : 'village'
-  const year = yearOf(params.get('year'))
-  const { overview, progress, refresh, refreshing, loadedAt } = useAcceptanceData(scope, year)
-  const month = selectedMonth(progress.data, params.get('month'))
+  const year = params.get('year') ?? undefined
+  const scope = { ...picked, year }
+  const { data, error } = useFetch('/acceptance/dashboard', scopeParams(scope))
+  const allYears = year === 'all'
+  const progressParams = { ...scopeParams({ ...picked }), year: allYears ? undefined : year ?? data?.today.year }
+  const progress = useFetch('/acceptance/progress', progressParams, Boolean(data) && !allYears).data
+  const currentYear = data?.today.year
+  const years = useMemo(() => {
+    const top = currentYear ?? FIRST_YEAR
+    return Array.from({ length: top - FIRST_YEAR + 1 }, (_, i) => String(top - i))
+  }, [currentYear])
+  const shownScope = { ...scope, year: year ?? (currentYear ? String(currentYear) : '') }
+  const periods = useMemo(() => data?.periods ?? [], [data])
+  const focus = resolveFocus(monthIndex(params.get('month'), periods), periods)
 
-  // The running month's approvals for the strip's "+n this month"; left out
-  // while /progress loads or fails, and for a year that is not this one.
-  const thisMonth =
-    progress.loading || progress.error
-      ? null
-      : progress.data?.months.find((m) => m.is_current)?.[tab]?.approved ?? null
-
-  const update = useCallback(
-    (changes) => {
-      const next = new URLSearchParams(params)
-      for (const [name, value] of Object.entries(changes)) {
-        if (value == null) next.delete(name)
-        else next.set(name, value)
+  const update = useCallback((changes) => {
+    setParams((prev) => {
+      const next = new URLSearchParams(prev)
+      for (const [k, v] of Object.entries(changes)) {
+        if (v == null) next.delete(k)
+        else next.set(k, v)
       }
-      setParams(next)
-    },
-    [params, setParams],
-  )
+      return next
+    })
+  }, [setParams])
+  const setScope = useCallback((patch) => {
+    if ('year' in patch) update({ year: patch.year, month: null })
+    const { year: _y, ...rest } = patch
+    if (Object.keys(rest).length) setPicked((s) => ({ ...s, ...rest }))
+  }, [update])
+  const setFocus = useCallback((i) => {
+    const p = periods[i]
+    if (p) update({ month: `${p.year}-${String(p.month).padStart(2, '0')}` })
+  }, [periods, update])
+  const step = useCallback((d) => setFocus(Math.max(0, Math.min(periods.length - 1, focus + d))), [focus, periods.length, setFocus])
+  const pick = useCallback((i) => (allYears ? setScope({ year: String(periods[i].year) }) : setFocus(i)), [allYears, periods, setScope, setFocus])
+  const onTab = useCallback((key) => { setSelected(null); update({ tab: key }) }, [update])
 
-  async function exportProgress() {
+  const openDrill = useCallback((root, filters, el) => {
+    opener.current = el ?? document.activeElement
+    setDrill({ root, stream: tab, filters })
+  }, [tab])
+  const closeDrill = useCallback(() => {
+    setDrill(null)
+    opener.current?.focus?.()
+  }, [])
+  useKeys({ drill, closeDrill, selected, setSelected, allYears, step })
+
+  const download = useCallback(async (path, query, fallback) => {
     setExporting(true)
     try {
-      const res = await api.get('/acceptance/progress/export', { params: scope, responseType: 'blob' })
-      saveBlob(res.data, filenameFrom(res.headers, 'acceptance-progress.xlsx'))
+      const res = await api.get(path, { params: query, responseType: 'blob' })
+      saveBlob(res.data, filenameFrom(res.headers, fallback))
     } catch (err) {
       toast.error('Export failed', await describeBlobError(err))
     } finally {
       setExporting(false)
     }
-  }
+  }, [toast])
+  const exportPage = () => download('/acceptance/progress/export', scopeParams(picked), 'acceptance-progress.xlsx')
+  const exportList = (query) => download('/acceptance/sites/export', query, 'acceptance-sites.xlsx')
 
-  const bar = (
-    <PageBar
-      title="Acceptance dashboard"
-      context={isContractor ? null : <ScopePicker scope={picked} onChange={setPicked} />}
-      actions={
-        <DashboardActions
-          onRefresh={refresh}
-          refreshing={refreshing}
-          generatedAt={loadedAt}
-          onExport={exportProgress}
-          exporting={exporting}
-        />
-      }
-      tabs={<Tabs tabs={TABS} value={tab} onChange={(key) => update({ tab: key })} label="Acceptance streams" />}
-    />
-  )
+  const plans = {
+    available: Boolean(data?.plans_available) && progress?.plans_available !== false,
+    internal: Boolean(data?.plans_available) && unit === 'villages' && progress?.internal_visible !== false,
+    contractor: Boolean(data?.plans_available) && unit === 'villages',
+  }
+  const chartPlans = allYears ? {} : { internal_plan: plans.internal, contractor_plan: plans.contractor, internal_plan_cumulative: plans.internal }
+  const remaining = data?.remaining[tab]
+  const settleKey = `${tab}|${year}|${picked.provinceId}|${picked.contractorId}`
 
   return (
-    <PageFrame className="dt-page acc-page" bar={bar} smallScreenNote>
-      <AcceptanceDrillProvider scope={scope}>
-        <div className="dt-bench acc-bench">
-          <CardBoundary title="Totals" tile="certificate--check" onRetry={refresh}>
-            <KpiBand state={overview} stream={tab} thisMonth={thisMonth} />
-          </CardBoundary>
-          <div className="dt-grid2 acc-grid">
-            <ProgressChart
-              state={progress}
-              stream={tab}
-              year={year ?? progress.data?.today?.shamsi_year ?? null}
-              years={progress.data?.years}
-              // A new year opens on its own default month.
-              onYear={(y) => update({ year: y, month: null })}
-              selected={month}
-              onSelect={(key) => update({ month: key })}
-              isContractor={isContractor}
-            />
-            <div className="dt-stack">
-              <PipCard
-                state={progress}
-                stream={tab}
-                month={month}
-                onMonth={(key) => update({ month: key })}
-                isContractor={isContractor}
-              />
-            </div>
+    <div className="dtx acx" data-testid="acc-dashboard">
+      <Toolbar data={data} isContractor={isContractor} tab={tab} onTab={onTab} scope={shownScope} setScope={setScope}
+        unit={unit} setUnit={setUnit} years={years} theme={theme} onTheme={toggleTheme} onExport={exportPage} exporting={exporting} />
+      {error && !data && <p className="err" role="alert">Could not load the dashboard. Refresh to try again.</p>}
+      {data && (
+        <>
+          <div className="settle" key={settleKey} style={{ display: 'contents' }}>
+            <KpiTiles totals={data.totals} stream={tab} unit={unit} isContractor={isContractor} onOpen={(key, el) => openDrill(key, [], el)} />
           </div>
-        </div>
-      </AcceptanceDrillProvider>
-    </PageFrame>
+          <div className="r3">
+            <section className="card">
+              <div className="ch">
+                <h2>{allYears ? 'Year by year' : 'Month by month'}</h2>
+                <ChartLegend view={view} plans={allYears ? {} : plans} />
+                <span className="sp" />
+                <div className="seg" role="group" aria-label="Chart view">
+                  <button className={view === 'm' ? 'on' : ''} aria-pressed={view === 'm'} onClick={() => setView('m')}>{allYears ? 'Each year' : 'Each month'}</button>
+                  <button className={view === 'c' ? 'on' : ''} aria-pressed={view === 'c'} onClick={() => setView('c')}>Running total</button>
+                </div>
+              </div>
+              <MonthChart periods={periods} progress={progress} stream={tab} unit={unit} view={view}
+                focus={allYears ? -1 : focus} onPick={pick} allYears={allYears} plans={chartPlans} />
+            </section>
+            {periods[focus] && !allYears ? (
+              <MonthFocus period={periods[focus]} progress={progress} stream={tab} unit={unit} today={data.today} plans={plans}
+                canPrev={focus > 0} canNext={focus < periods.length - 1} onPrev={() => step(-1)} onNext={() => step(1)} />
+            ) : (
+              <YearNote periods={periods} stream={tab} unit={unit} />
+            )}
+          </div>
+          <div className="r4">
+            <RemainingList rows={remaining.rows} unit={unit} selected={selected} onSelect={setSelected}
+              onOpen={(row, el) => openDrill('remaining', rowFilters(row), el)} todayOnly={data.status_today_only} />
+            <AgeChart ages={remaining.ages} unit={unit} selected={selected} onClear={() => setSelected(null)} />
+          </div>
+        </>
+      )}
+      <DetailsPanel drill={drill} setDrill={setDrill} scope={picked} unit={unit} onClose={closeDrill} onExport={exportList} />
+    </div>
   )
 }
 
-/** The scope without its unset fields: the server reads absent as "all". */
-function clean(scope) {
-  return Object.fromEntries(Object.entries(scope).filter(([, v]) => v != null))
+/** ?month=1405-07 as an index into the periods, or null. */
+function monthIndex(value, periods) {
+  if (!value) return null
+  const [y, m] = value.split('-').map(Number)
+  const i = periods.findIndex((p) => p.year === y && p.month === m)
+  return i >= 0 ? i : null
 }
 
-/** ?year= when it is a plausible Shamsi year, else the current one; null when
- * the runtime cannot tell (the server then sends its default window). */
-function yearOf(requested) {
-  const value = Number(requested)
-  if (Number.isInteger(value) && value >= 1300 && value <= 1500) return value
-  return currentShamsiPeriod()?.year ?? null
+function useKeys({ drill, closeDrill, selected, setSelected, allYears, step }) {
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key === 'Escape' && drill) return closeDrill()
+      if (e.key === 'Escape' && selected) return setSelected(null)
+      if (drill || allYears || /SELECT|INPUT|TEXTAREA/.test(e.target.tagName) || e.target.getAttribute?.('role') === 'tab') return undefined
+      if (e.key === 'ArrowLeft') step(-1)
+      if (e.key === 'ArrowRight') step(1)
+      return undefined
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [drill, closeDrill, selected, setSelected, allYears, step])
+}
+
+function ChartLegend({ view, plans }) {
+  if (view === 'c') {
+    return (
+      <span className="lg">
+        <span><i style={{ background: 'var(--done)' }} />Total DT done</span>
+        <span><i style={{ background: 'var(--ok)' }} />Total approved</span>
+        <span><i style={{ background: 'var(--pending)', opacity: 0.4 }} />Remaining (the gap)</span>
+        {plans.internal && <span><i className="ln ln-pip" />Internal PIP</span>}
+      </span>
+    )
+  }
+  return (
+    <span className="lg">
+      <span><i style={{ background: 'linear-gradient(var(--done2),var(--done))' }} />DT done</span>
+      <span><i style={{ background: 'linear-gradient(var(--ok2),var(--ok))' }} />Approved</span>
+      {plans.internal && <span><i className="ln ln-pip" />Internal PIP</span>}
+      {plans.contractor && <span><i className="ln ln-cpip" />Contractor PIP</span>}
+      <span className="lg-pc"><span className="dpill p-up">▲</span><span className="dpill p-dn ok">▼</span>remaining change</span>
+    </span>
+  )
+}
+
+function YearNote({ periods, stream, unit }) {
+  const last = [...periods].reverse().find((p) => !p.future)
+  return (
+    <section className="card" aria-label="All years">
+      <div className="fmh"><b>All years</b></div>
+      <div className="empty">Click a year to open it month by month.</div>
+      {last && <div className="mpn">Remaining now: <b>{fmt(remainingOf(last, stream, unit).end)}</b> {unit}</div>}
+    </section>
+  )
 }

@@ -24,7 +24,8 @@ export function useTween(target, duration = 500) {
     let raf = 0
     const t0 = performance.now()
     const step = (t) => {
-      const p = Math.min(1, (t - t0) / duration)
+      // A frame stamp can precede t0: clamp at 0 so the first frame never overshoots backwards.
+      const p = Math.max(0, Math.min(1, (t - t0) / duration))
       const e = 1 - (1 - p) ** 3
       const next = goal.map((v, i) => start[i] + (v - start[i]) * e)
       from.current = next

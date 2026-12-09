@@ -92,6 +92,18 @@ def tehran_today() -> date:
     return datetime.now(TEHRAN).date()
 
 
+#: English transliterations, for pages that show "Azar 1405" (UEP-46).
+SHAMSI_MONTHS_EN = [
+    "Farvardin", "Ordibehesht", "Khordad", "Tir", "Mordad", "Shahrivar",
+    "Mehr", "Aban", "Azar", "Dey", "Bahman", "Esfand",
+]
+
+
+def month_name_en(month: int) -> str:
+    """The English Shamsi month name for 1..12."""
+    return SHAMSI_MONTHS_EN[month - 1] if 1 <= month <= 12 else str(month)
+
+
 def month_name(month: int) -> str:
     """Return the Shamsi month name for month number 1..12."""
     if 1 <= month <= 12:
