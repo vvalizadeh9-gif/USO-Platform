@@ -8,7 +8,6 @@ import * as F from './fixtures.js'
 import { signIn } from './mockApi.js'
 
 const out = process.env.UEP41_CAPTURE_DIR
-const COORDINATOR = { id: 3, username: 'coord', full_name: 'Sara Karimi', role: { name: 'Coordinator' }, must_change_password: false }
 
 async function settle(page) {
   await page.waitForLoadState('networkidle')
@@ -143,39 +142,6 @@ async function serveFeed(page, items) {
   })
 }
 
-// --------------------------------------------------------------- PIP card
-function progressWith(change, { internalVisible = true } = {}) {
-  const prog = structuredClone(F.accProgress)
-  prog.internal_visible = internalVisible
-  const current = prog.months.find((m) => m.is_current)
-  current.village = { ...current.village, ...change }
-  if (!internalVisible) {
-    for (const m of prog.months) {
-      for (const k of ['village', 'ict', 'cra']) m[k] = { ...m[k], internal_plan: null, internal_plan_cumulative: null }
-    }
-  }
-  return prog
-}
-const PIPS = {
-  pm: progressWith({
-    approved: 61, internal_plan: 320, contractor_plan: 240, internal_actual: 61, contractor_actual: 61,
-    internal_gap: -259, contractor_gap: -179, internal_expected_today: 74, contractor_expected_today: 56,
-    contractors_with_plan: 3, contractors_total: 5,
-  }),
-  coordinator: progressWith({
-    approved: 18, internal_plan: 320, contractor_plan: 180, internal_actual: 61, contractor_actual: 47,
-    internal_gap: -259, contractor_gap: -133, internal_expected_today: 74, contractor_expected_today: 42,
-    contractors_with_plan: 2, contractors_total: 3,
-  }),
-  'contractor-plan': progressWith({
-    approved: 6, contractor_plan: 24, contractor_actual: 6, contractor_gap: -18, contractor_expected_today: 5,
-    contractor_plan_approved_on: '2026-11-28', plans_waiting: 0, plan_submitted: false,
-  }, { internalVisible: false }),
-  'contractor-no-plan': progressWith({
-    approved: 1, contractor_plan: null, contractor_plan_cumulative: null, contractor_actual: 1,
-    plans_waiting: 4, plan_submitted: false,
-  }, { internalVisible: false }),
-}
 
 test.describe('UEP-41 screenshots', () => {
   test.skip(!out, 'set UEP41_CAPTURE_DIR to take them')
@@ -227,14 +193,4 @@ test.describe('UEP-41 screenshots', () => {
     }
   }
 
-  for (const [name, who] of [['pm', F.PM], ['coordinator', COORDINATOR], ['contractor-plan', F.CONTRACTOR], ['contractor-no-plan', F.CONTRACTOR]]) {
-    test(`PIP card, ${name}`, async ({ page }) => {
-      await signIn(page, who)
-      await page.route('**/api/v1/acceptance/progress**', (route) => json(route, PIPS[name]))
-      await page.goto('/reports/acceptance')
-      await expect(page.getByTestId('pip-approved')).toBeVisible()
-      await settle(page)
-      await shot(page, `pip-${name}`)
-    })
-  }
 })

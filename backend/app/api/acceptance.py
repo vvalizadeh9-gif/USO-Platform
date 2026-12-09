@@ -40,6 +40,11 @@ from app.services import (
     acceptance_progress_export,
     acceptance_site_export,
 )
+from app.api.drive_test import _province_options as _dt_province_options
+from app.core import count_cache
+from app.schemas.acceptance_dashboard import AcceptanceDashboard as AcceptanceDashboardPayload
+from app.schemas.acceptance_dashboard import AcceptanceDrill as AcceptanceDrillPayload
+from app.services import acceptance_dashboard
 from app.services.acceptance_analytics import SITE_METRICS, AcceptanceAnalytics
 
 router = APIRouter(prefix="/acceptance", tags=["acceptance"])
@@ -1530,3 +1535,74 @@ def delete_evidence(
     db.delete(record)
     db.commit()
     return Response(status_code=204)
+
+
+# ---------------------------------------------------------------- UEP-46
+#
+# The redesigned dashboard page, shaped like Drive Test's (UEP-45): one
+# summary call per filter change and one drill call per click in the details
+# panel. Two endpoints rather than more fields on ``/overview``: the page
+# needs every figure in villages *and* sites, per stream, with a year cut,
+# and ``/overview``'s contract is read by the Area tab and the old KPI band.
+# The plans stay in ``/progress``, which the page reads beside this. Both
+# count through ``services/acceptance_dashboard.py`` over
+# ``AcceptanceAnalytics.rows()``, the universe ``/overview`` and ``/sites``
+# count, so no figure has a second definition.
+
+
+def _dashboard_year(year: str | None) -> int | None:
+    """``None`` for all years; the current year when omitted."""
+    current, _ = jalali.current_shamsi_period()
+    if year is None:
+        return current
+    if year == "all":
+        return None
+    if not year.isdigit() or not acceptance_dashboard.FIRST_YEAR <= int(year) <= current:
+        raise HTTPException(422, f"year must be 'all' or {acceptance_dashboard.FIRST_YEAR}–{current}")
+    return int(year)
+
+
+@router.get("/dashboard", response_model=AcceptanceDashboardPayload, dependencies=[DASHBOARD_READER])
+def acceptance_dashboard_view(
+    year: str | None = Query(None, description="Shamsi year, or 'all'; default the current year"),
+    province_id: int | None = Query(None),
+    contractor_id: int | None = Query(None, description="Ignored for a contractor account"),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> AcceptanceDashboardPayload:
+    """Totals per stream, the month (or year) series and where the remaining is."""
+    shamsi_year = _dashboard_year(year)
+    service = acceptance_dashboard.AcceptanceDashboard(db, user, province_id, contractor_id)
+    key = ("acc-dashboard", user.id, province_id, service.contractor_id, shamsi_year)
+
+    def compute() -> dict:
+        return {
+            **service.summary(shamsi_year),
+            "provinces": _dt_province_options(db, user),
+            "contractors": service.contractor_options(),
+            "province_id": province_id,
+            "contractor_id": service.contractor_id,
+        }
+
+    return AcceptanceDashboardPayload(**count_cache.get_or_compute(key, compute))
+
+
+@router.get("/dashboard/drill", response_model=AcceptanceDrillPayload, dependencies=[DASHBOARD_READER])
+def acceptance_dashboard_drill(
+    root: str = Query(..., pattern="^(dtdone|approved|remaining|waiting|rejected)$"),
+    stream: str = Query("village", pattern="^(village|ict|cra)$"),
+    f: list[str] = Query([], description="Filters as key:value, in breadcrumb order"),
+    province_id: int | None = Query(None),
+    contractor_id: int | None = Query(None),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> AcceptanceDrillPayload:
+    """The details panel: one selection (today), broken down by the next questions."""
+    filters = []
+    for item in f:
+        name, sep, value = item.partition(":")
+        if not sep or name not in acceptance_dashboard.DRILL_KEYS:
+            raise HTTPException(422, f"Unknown drill filter: {item}")
+        filters.append((name, value))
+    service = acceptance_dashboard.AcceptanceDashboard(db, user, province_id, contractor_id)
+    return AcceptanceDrillPayload(**service.drill(stream, root, filters))

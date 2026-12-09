@@ -12,6 +12,7 @@ import { rpArea, rpMonth } from './rolesFixtures.js'
 import { rpStatus, rpStatusDrill } from './statusFixtures.js'
 import { explorerSite, explorerSites } from './explorerFixtures.js'
 import * as SB from './submissionsFixtures.js'
+import { accxDashboard, accxDrill, accxProgress } from './accxFixtures.js'
 import { dtxDashboard, dtxDrill } from './dtxFixtures.js'
 import { basketsCell, basketsGrid, casesCase, casesCategories, casesHistory, casesInbox } from './casesFixtures.js'
 import { FILTER_OPTIONS, siteVillages } from '../src/pages/explorer/fixtures.js'
@@ -67,7 +68,9 @@ const ROUTES = {
   '/gaps/overview': F.gapsOverview,
   '/gaps/map': F.gapsMap,
   '/acceptance/overview': F.accOverview,
-  '/acceptance/progress': F.accProgress,
+  '/acceptance/progress': accxProgress,
+  '/acceptance/dashboard': accxDashboard,
+  '/acceptance/dashboard/drill': accxDrill,
   '/reference/provinces': [],
   '/drive-test/pipeline/summary': W.pipelineSummary,
   '/hc/contractors/load': W.contractorLoad,

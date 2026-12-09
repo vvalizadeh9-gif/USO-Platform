@@ -669,6 +669,9 @@
   --plan: #0b6e61;
   --pending: #f59e0b; --pending-ink: #b45309; --pending-bg: #fef3dc;
   --ns: #eccb85; --og: #ec7a0d; --pr: #d03b2f;
+  /* UEP-46 Acceptance: green is used only for approved; two plan lines. */
+  --ok: #15a34a; --ok2: #34c46a; --ok-ink: #137a3a; --ok-bg: #e4f6ea;
+  --pip: #0e5a2e; --cpip: #8a93a1;
   --brand: #ffc61a; --brand2: #ffd84d;
   --knob-ink: #121212; --opt-bg: #fff;
   --tip-bg: #151413; --tip-ink: #f3f1ea; --tip-line: #2f2c24;
@@ -684,4 +687,6 @@ body.dark .dtx {
   --plan: #a7f3e6;
   --pending: #fbbf24; --pending-ink: #fbbf24; --pending-bg: #33270d;
   --ns: #c9a66b; --og: #fb923c; --pr: #f05a4a;
+  --ok: #4ade80; --ok2: #86efac; --ok-ink: #5ee08f; --ok-bg: #0f2a1a;
+  --pip: #bbf7d0; --cpip: #7b8494;
 }

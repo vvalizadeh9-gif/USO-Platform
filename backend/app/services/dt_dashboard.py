@@ -503,17 +503,23 @@ class DriveTestDashboard:
 
     # ---- filter options
     def contractor_options(self) -> list[dict]:
-        stmt = select(Contractor.id, Contractor.name).order_by(Contractor.name)
-        own = own_contractor_id(self._user)
-        if own is not None:
-            stmt = stmt.where(Contractor.id == own)
-        else:
-            stmt = stmt.where(Contractor.active.is_(True))
-        return [
-            {"id": cid, "name": name}
-            for cid, name in self._db.execute(stmt).all()
-            if not C.is_status_word(name)
-        ]
+        return contractor_options(self._db, self._user)
+
+
+def contractor_options(db: Session, user) -> list[dict]:
+    """The contractors a caller may filter by: their own for a contractor
+    account, else every active one. Shared with the Acceptance dashboard."""
+    stmt = select(Contractor.id, Contractor.name).order_by(Contractor.name)
+    own = own_contractor_id(user)
+    if own is not None:
+        stmt = stmt.where(Contractor.id == own)
+    else:
+        stmt = stmt.where(Contractor.active.is_(True))
+    return [
+        {"id": cid, "name": name}
+        for cid, name in db.execute(stmt).all()
+        if not C.is_status_word(name)
+    ]
 
 
 def _key(value: object) -> str:
