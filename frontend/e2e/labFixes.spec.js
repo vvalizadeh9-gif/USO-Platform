@@ -5,6 +5,7 @@ import { expect, test } from '@playwright/test'
 import * as F from './fixtures.js'
 import { REGIONAL_MANAGER } from './homeRoles.js'
 import { signIn } from './mockApi.js'
+import { dtxDashboard } from './dtxFixtures.js'
 
 const json = (body, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
 
@@ -15,11 +16,11 @@ test('PM assigns a drive test and the dashboard shows it Ongoing', async ({ page
     assigned = true
     return route.fulfill(json({ status: 'ok', assigned: 1, batch_id: 7, villages: 2, batch_code: 'DT-7' }))
   })
-  // F7: the assignment writes dt_status = Ongoing, so the next overview read
-  // carries one more Ongoing site.
-  await page.route('**/api/v1/drive-test/overview**', (route) => route.fulfill(json({
-    ...F.dtOverview,
-    kpis: { ...F.dtOverview.kpis, total_ongoing: { ...F.dtOverview.kpis.total_ongoing, value: assigned ? 605 : 604 } },
+  // F7: the assignment writes dt_status = Ongoing, so the next dashboard read
+  // (UEP-45) carries one more Ongoing site.
+  await page.route(/\/api\/v1\/drive-test\/dashboard(\?|$)/, (route) => route.fulfill(json({
+    ...dtxDashboard,
+    totals: { ...dtxDashboard.totals, ongoing: { sites: assigned ? 605 : 604, villages: 1400 } },
   })))
   await page.goto('/reports/drive-test')
   await page.evaluate(() => fetch('/api/v1/work-items/assign', {

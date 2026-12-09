@@ -85,9 +85,9 @@ for (const viewport of VIEWPORTS) {
     test('contractor: Drive test dashboard', async ({ page }) => {
       await asContractor(page)
       await page.goto('/reports/drive-test')
-      await expect(page.getByText('Total assigned')).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'Month by month' })).toBeVisible()
       await check(page, 'dt-overview', viewport)
-      await page.getByRole('tab', { name: 'Breakdowns' }).click()
+      await page.getByRole('navigation', { name: 'Other views' }).getByRole('button', { name: 'Breakdowns' }).click()
       await expect(page.getByText('By province')).toBeVisible()
       await check(page, 'dt-breakdowns', viewport)
     })
@@ -133,7 +133,7 @@ for (const viewport of VIEWPORTS) {
     test('Drive test dashboard never cuts the rail', async ({ page }) => {
       await signIn(page)
       await page.goto('/reports/drive-test')
-      await expect(page.getByText('On air vs DT done')).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'Month by month' })).toBeVisible()
       // Layout only: the staff status rows' target size predates UEP-38.
       await check(page, 'pm-dt-overview', viewport, '.uep-shell', ['target-size'])
     })

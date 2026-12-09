@@ -123,7 +123,7 @@ function ChangePill({ d, x, bw, h }) {
   return (
     <g>
       <rect x={x - pw / 2} y={h - 24} width={Math.max(0, pw)} height="20" rx="10" style={{ fill }} />
-      <text x={x} y={h - 10} textAnchor="middle" style={{ font: `700 ${bw < 44 ? 11 : 12}px Inter`, fill: ink }}>{text}</text>
+      <text x={x} y={h - 10} textAnchor="middle" style={{ font: "700 12px var(--uep-font-sans)", fill: ink }}>{text}</text>
     </g>
   )
 }

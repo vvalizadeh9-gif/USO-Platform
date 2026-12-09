@@ -641,7 +641,7 @@
    explicit body classes set by the page. */
 :root {
   --uep-font-display: 'Plus Jakarta Sans', var(--uep-font-sans);
-  --uep-font-dtx: 'Inter', system-ui, var(--uep-font-sans);
+  --uep-font-dtx: var(--uep-font-sans);  /* body text stays on the UEP face (UEP-13 guard) */
   --uep-dtx-r-2: 2px;
   --uep-dtx-r-3: 3px;
   --uep-dtx-r-4: 4px;

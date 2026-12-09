@@ -13,7 +13,7 @@ export default function DriveTestPage() {
   const tab = params.get('tab')
   const views = [
     { key: 'breakdowns', label: 'Breakdowns' },
-    ...(own ? [] : [{ key: 'contractors-provinces', label: 'Contractors & provinces' }]),
+    ...(own ? [] : [{ key: 'contractors-provinces', label: 'Contractors' }]),
   ]
   const onView = useCallback((key) => {
     const next = new URLSearchParams(params)
