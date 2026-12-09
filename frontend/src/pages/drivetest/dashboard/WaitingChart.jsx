@@ -5,6 +5,8 @@ import { STATES, fmt, nice, val } from './model'
 const LAYERS = ['ns', 'og', 'pr']
 const SHORT = { lte_1w: '≤ 1 wk', w1_2: '1–2 wk', w2_3: '2–3 wk', w3_1m: '3 wk–1 mo', m1_2: '1–2 mo', gt_2m: '> 2 mo' }
 const OLD = new Set(['m1_2', 'gt_2m'])
+/** Labels that fit a narrow column. */
+const NARROW = { ...SHORT, w3_1m: '≤ 1 mo' }
 
 /** How long it has waited: stacked bars by age band. A selection in the
  * pending list narrows it to that state or category. */
@@ -85,7 +87,7 @@ function Bars({ bands, v, w, h, onTip }) {
               })}
             </g>
             <text x={x} y={y(tots[i]) - 7} textAnchor="middle" style={{ font: "700 12px 'Plus Jakarta Sans'", fill: old ? 'var(--pending-ink)' : 'var(--ink)' }}>{fmt(tots[i])}</text>
-            <text x={x} y={b0 + 16} textAnchor="middle" className={old ? 'axb' : 'ax'} style={old ? { fill: 'var(--pending-ink)' } : undefined}>{SHORT[b.key]}</text>
+            <text x={x} y={b0 + 16} textAnchor="middle" className={old ? 'axb' : 'ax'} style={old ? { fill: 'var(--pending-ink)' } : undefined}>{(bw < 76 ? NARROW : SHORT)[b.key]}</text>
             <rect className="hit" fillOpacity="0" x={x - bw / 2} y={P.t - 10} width={bw} height={h - P.t + 10} rx="10" onMouseMove={(e) => onTip({ i, x: e.clientX, y: e.clientY })} />
           </g>
         )

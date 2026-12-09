@@ -12,6 +12,7 @@ import { rpArea, rpMonth } from './rolesFixtures.js'
 import { rpStatus, rpStatusDrill } from './statusFixtures.js'
 import { explorerSite, explorerSites } from './explorerFixtures.js'
 import * as SB from './submissionsFixtures.js'
+import { dtxDashboard, dtxDrill } from './dtxFixtures.js'
 import { basketsCell, basketsGrid, casesCase, casesCategories, casesHistory, casesInbox } from './casesFixtures.js'
 import { FILTER_OPTIONS, siteVillages } from '../src/pages/explorer/fixtures.js'
 import { readFileSync } from 'node:fs'
@@ -46,6 +47,8 @@ const ROUTES = {
   '/home/summary': F.homeSummaryPm,
   '/me/home': F.homeSummaryPm,
   '/drive-test/overview': F.dtOverview,
+  '/drive-test/dashboard': dtxDashboard,
+  '/drive-test/dashboard/drill': dtxDrill,
   '/drive-test/plan-delivery': F.dtPlan,
   '/drive-test/trend': F.dtTrend,
   '/drive-test/flow': F.dtFlow,

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **UEP-45: Drive Test dashboard redesign.** User note: "UEP-45: the Drive test dashboard is one screen: five tiles (On air, DT done, Pending, Ongoing, Problematic) in sites and villages, month by month with the PIP and the pending change, the month in focus, where the pending is and how long it has waited, and a click-through details panel."
+  - **Screen.** The Overview tab of `/reports/drive-test` is rebuilt to the approved mockup: year picker (1397 to now, or All years), province and contractor filters with chips, Sites/Villages, light and dark themes (stored per browser). The Breakdowns and Contractors & provinces tabs are unchanged and linked from the title row.
+  - **API (additive).** `GET /drive-test/dashboard?year=&province_id=&contractor_id=` (totals, monthly or yearly series with cumulative values and the approved DT PIP, pending by state and problem category, age bands per state) and `GET /drive-test/dashboard/drill?root=onair|dtdone|pending&f=key:value…` for the details panel. Every count comes in sites and هدف villages.
+  - **Rules.** No definition changes: On air, DT done, Ongoing, Problematic, Not started, problem category and contractor use the existing `drive_test_analytics` predicates; pending = not started + ongoing + problematic. A past year rebuilds On air, DT done and Pending from the launch and DT dates; the status split is always today's and marked "today only" (CPM keeps no date for DT status). Waiting is measured from launch (not started), the live assignment (ongoing) or the start of the current problem spell (problematic). The PIP is per contractor, so it is not shown for a single province. A contractor sees only their own sites.
+  - **Deploy:** one image tag. No migration, no environment change.
+
 - **UEP-44: Roles Performance gets Ranking, a live league of contractors, coordinators and regional managers by points or by ICT/CRA approvals.**
   - **Screen.** A new tab between Status and Month for everyone with Roles Performance: three columns (each group against its own kind) with flip tiles, sliding rows, a "Latest moves" ticker, playback by week or Shamsi month, a date chip (Total or custom) and a drill panel with Excel. Points mode has a "Points per item" panel; Approvals has Technology (ICT, CRA, Both) and Approved or Remaining.
   - **API (additive).** `GET /kpi/ranking`, `PUT /kpi/ranking/rules` (PM and Admin), `GET /kpi/ranking/drill` and `/drill.xlsx`.

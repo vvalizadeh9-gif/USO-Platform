@@ -53,7 +53,7 @@ export default function DetailsPanel({ drill, setDrill, scope, unit, onClose, on
             </div>
           )}
         </div>
-        <div className="drb">
+        <div className="drb" key={filters.length}>
           {error && <p className="err">Could not load the details. Try again.</p>}
           {data?.status_today_only && <p className="note" style={{ padding: '8px 6px 0' }}>Status split is today's: past status cannot be rebuilt.</p>}
           {data?.sections.map((s) => (

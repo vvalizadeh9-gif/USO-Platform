@@ -31,7 +31,7 @@ vi.mock('./pages/Login', async () => {
   }
   return { default: LoginMarker }
 })
-vi.mock('./pages/drivetest/DriveTestProject', () => page('dt-dashboard'))
+vi.mock('./pages/drivetest/DriveTestPage', () => page('dt-dashboard'))
 vi.mock('./pages/DriveTest', () => page('drive-test'))
 vi.mock('./pages/HealthCheck', () => page('health-check'))
 vi.mock('./pages/MyHealthCheck', () => page('my-health-check'))

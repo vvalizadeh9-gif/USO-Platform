@@ -14,7 +14,7 @@ import Login from './pages/Login'
 // Route pages are code-split so the initial load only ships the shell +
 // current page. Each page's JS (and its heavy deps like charts) is fetched on
 // demand, making first paint and navigation noticeably faster.
-const DriveTestProject = lazyPage(() => import('./pages/drivetest/DriveTestProject'))
+const DriveTestProject = lazyPage(() => import('./pages/drivetest/DriveTestPage'))
 const DriveTestSiteList = lazyPage(() => import('./pages/drivetest/SiteList'))
 const DriveTest = lazyPage(() => import('./pages/DriveTest'))
 const HealthCheck = lazyPage(() => import('./pages/HealthCheck'))

@@ -36,7 +36,7 @@ export default function PendingList({ pending, unit, selected, onSelect, onOpen,
   )
 }
 
-export function pendingRows(pending, unit) {
+function pendingRows(pending, unit) {
   const state = (key, cls = '') => ({
     kind: 'state', value: key, label: STATES[key].label, color: STATES[key].color, cls, n: val(pending.states[key], unit),
   })

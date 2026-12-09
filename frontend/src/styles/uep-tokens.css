@@ -632,3 +632,56 @@
   background-clip: padding-box;
 }
 *::-webkit-scrollbar-thumb:hover { background-color: var(--uep-scrollbar-thumb-hover); }
+
+/* ---------- UEP-45 Drive Test dashboard (pages/drivetest/dashboard) ----------
+   Three colour families only. Slate = on air, teal = DT done (solid) and its
+   PIP (dashed), one warm ramp for pending (sand not started, orange ongoing,
+   red problematic, amber pending as a whole). Teal, never green: green means
+   approved in UEP. Brand yellow only on the theme knob. Light and dark follow
+   explicit body classes set by the page. */
+:root {
+  --uep-font-display: 'Plus Jakarta Sans', var(--uep-font-sans);
+  --uep-font-dtx: 'Inter', system-ui, var(--uep-font-sans);
+  --uep-dtx-r-2: 2px;
+  --uep-dtx-r-3: 3px;
+  --uep-dtx-r-4: 4px;
+  --uep-dtx-r-5: 5px;
+  --uep-dtx-r-6: 6px;
+  --uep-dtx-r-7: 7px;
+  --uep-dtx-r-8: 8px;
+  --uep-dtx-r-9: 9px;
+  --uep-dtx-r-10: 10px;
+  --uep-dtx-r-11: 11px;
+  --uep-dtx-r-12: 12px;
+  --uep-dtx-r-13: 13px;
+  --uep-dtx-r-14: 14px;
+  --uep-dtx-r-18: 18px;
+  --uep-dtx-r-999: 999px;
+  --uep-dtx-r-round: 50%;
+}
+.dtx, body.light .dtx {
+  color-scheme: light;
+  --bg: #f4f5f7; --card: #fff; --card2: #f0f2f5; --ink: #13161b; --ink2: #39404b; --mute: #667080;
+  --line: #e3e6eb; --hov: #f3f5f8; --grid: #eceff3; --hl: rgba(19, 22, 27, .045);
+  --sh: 0 1px 2px rgba(16, 24, 40, .05), 0 8px 24px -14px rgba(16, 24, 40, .14);
+  --air: #334155;
+  --done: #0f9f8c; --done2: #2cc5ad; --done-ink: #0b7a6b; --done-bg: #e0f5f1;
+  --plan: #0b6e61;
+  --pending: #f59e0b; --pending-ink: #b45309; --pending-bg: #fef3dc;
+  --ns: #eccb85; --og: #ec7a0d; --pr: #d03b2f;
+  --brand: #ffc61a; --brand2: #ffd84d;
+  --knob-ink: #121212; --opt-bg: #fff;
+  --tip-bg: #151413; --tip-ink: #f3f1ea; --tip-line: #2f2c24;
+  --tip-air: #cbd5e1; --tip-done: #2dd4bf; --tip-plan: #a7f3e6; --tip-up: #fbbf24;
+}
+body.dark .dtx {
+  color-scheme: dark;
+  --bg: #0e1014; --card: #161a20; --card2: #1f242c; --ink: #eef1f5; --ink2: #c3cad4; --mute: #8b94a3;
+  --line: #262c35; --hov: #1c2129; --grid: #20262e; --hl: rgba(255, 255, 255, .045);
+  --sh: 0 1px 0 rgba(255, 255, 255, .03) inset, 0 12px 30px -16px rgba(0, 0, 0, .7);
+  --air: #cbd5e1;
+  --done: #2dd4bf; --done2: #5eead4; --done-ink: #2dd4bf; --done-bg: #0f2e2a;
+  --plan: #a7f3e6;
+  --pending: #fbbf24; --pending-ink: #fbbf24; --pending-bg: #33270d;
+  --ns: #c9a66b; --og: #fb923c; --pr: #f05a4a;
+}

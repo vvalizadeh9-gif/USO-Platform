@@ -18,7 +18,7 @@ const CASE_PAGES = [
 ]
 
 const PAGES = [
-  { name: 'DT dashboard', path: '/reports/drive-test', ready: 'On air vs DT done', fits: true },
+  { name: 'DT dashboard', path: '/reports/drive-test', ready: 'Month by month', fits: true, body: '.dtx' },
   // The Monthly Plan tabs: monthlyPlan.spec.js.
   // The Health check, Drive test and Explorer list pages: workPages.spec.js.
   // Explorer's site record page: explorer.spec.js.
@@ -75,7 +75,7 @@ for (const viewport of VIEWPORTS) {
         // The one-screen designs fit whole: their body does not fall back to
         // scrolling inside the frame either.
         if (p.fits) {
-          const body = await page.locator('.page-body').evaluate((el) => [el.scrollHeight, el.clientHeight])
+          const body = await page.locator(p.body ?? '.page-body').evaluate((el) => [el.scrollHeight, el.clientHeight])
           expect(body[0]).toBeLessThanOrEqual(body[1])
         }
 
@@ -151,7 +151,7 @@ test.describe('acceptance cases 1366×768', () => {
       const m = await pageScroll(page)
       expect(m.scrollHeight).toBeLessThanOrEqual(m.innerHeight)
       expect(m.scrollWidth).toBeLessThanOrEqual(m.innerWidth)
-      const body = await page.locator('.page-body').evaluate((el) => [el.scrollHeight, el.clientHeight])
+      const body = await page.locator(p.body ?? '.page-body').evaluate((el) => [el.scrollHeight, el.clientHeight])
       expect(body[0]).toBeLessThanOrEqual(body[1])
     })
   }

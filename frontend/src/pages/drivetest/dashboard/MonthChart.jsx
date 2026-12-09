@@ -168,15 +168,15 @@ function ColumnTip({ p, unit, x, y, showPlan, allYears }) {
       <b>{p.label}</b>
       {p.future ? (
         <>
-          {plan ? <div className="r"><span><i style={{ background: '#a7f3e6' }} />PIP</span><b>{fmt(plan)}</b></div> : null}
+          {plan ? <div className="r"><span><i style={{ background: 'var(--tip-plan)' }} />PIP</span><b>{fmt(plan)}</b></div> : null}
           <div style={{ opacity: 0.6, marginTop: 4 }}>Upcoming month</div>
         </>
       ) : (
         <>
-          <div className="r"><span><i style={{ background: '#cbd5e1' }} />Went on air</span><b>{fmt(on)}</b></div>
-          <div className="r"><span><i style={{ background: '#2dd4bf' }} />Drive-tested</span><b>{fmt(dn)}</b></div>
-          {plan ? <div className="r"><span><i style={{ background: '#a7f3e6' }} />PIP</span><b>{fmt(plan)} · {pct(p.dt_done.sites, plan)}</b></div> : null}
-          <div className="r"><span>Pending {d > 0 ? 'grew' : 'fell'}</span><b style={{ color: d > 0 ? '#fbbf24' : '#2dd4bf' }}>{d > 0 ? '▲' : '▼'} {fmt(Math.abs(d))}</b></div>
+          <div className="r"><span><i style={{ background: 'var(--tip-air)' }} />Went on air</span><b>{fmt(on)}</b></div>
+          <div className="r"><span><i style={{ background: 'var(--tip-done)' }} />Drive-tested</span><b>{fmt(dn)}</b></div>
+          {plan ? <div className="r"><span><i style={{ background: 'var(--tip-plan)' }} />PIP</span><b>{fmt(plan)} · {pct(p.dt_done.sites, plan)}</b></div> : null}
+          <div className="r"><span>Pending {d > 0 ? 'grew' : 'fell'}</span><b style={{ color: d > 0 ? 'var(--tip-up)' : 'var(--tip-done)' }}>{d > 0 ? '▲' : '▼'} {fmt(Math.abs(d))}</b></div>
           <div className="r"><span>Pending at the end</span><b>{fmt(val(p.pending_end, unit))}</b></div>
           {allYears && <div style={{ opacity: 0.6, marginTop: 4 }}>Click to open this year</div>}
         </>
