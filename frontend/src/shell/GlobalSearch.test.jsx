@@ -256,3 +256,26 @@ describe('GROUP_LOOK', () => {
     })
   })
 })
+
+// UEP-47: inside the page header, Ctrl K and "/" focus the search from anywhere.
+describe('the page header search', () => {
+  it('takes focus on Ctrl K and on "/", but not while typing elsewhere', () => {
+    api.get.mockResolvedValue({ data: EMPTY })
+    render(
+      <MemoryRouter>
+        <header className="uep-page-header"><GlobalSearch apps={appsFor('PM')} compact /></header>
+        <input aria-label="Other field" />
+      </MemoryRouter>,
+    )
+    const input = screen.getByRole('combobox', { name: 'Search sites, villages, provinces and pages' })
+    act(() => { fireEvent.keyDown(document.body, { key: 'k', ctrlKey: true }) })
+    expect(document.activeElement).toBe(input)
+    act(() => input.blur())
+    act(() => { fireEvent.keyDown(document.body, { key: '/' }) })
+    expect(document.activeElement).toBe(input)
+    const other = screen.getByRole('textbox', { name: 'Other field' })
+    act(() => other.focus())
+    act(() => { fireEvent.keyDown(other, { key: '/' }) })
+    expect(document.activeElement).toBe(other)
+  })
+})

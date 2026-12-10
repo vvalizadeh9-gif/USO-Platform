@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **UEP-47: Compact page header (Design C).** User note: "i don't want to loose too much space in top bar! can u merge the search"
+  - **Screen.** The two stacked bars (about 157px) are now one 52px page header on every signed-in desktop page: breadcrumb line and title, tabs inline, the global search (Ctrl K, ⌘K or `/`; 280px, 420px on focus), one filter button with a pill popover, and the page's actions with Export last. The logo, app launcher, notifications, theme switch and account menu moved to the left rail, which is always shown and becomes a 56px icon rail below 1380px or when collapsed. Drive Test and Acceptance use the filter button ("1405 · Villages · All provinces · All contractors"). A page that still has its own title bar gets a plain header from the shell for now. Phones keep their slim header and bottom bar.
+  - **API:** none.
+  - **Rules.** The header's slot order is fixed for every page: Title, Tabs, Search, Filters, Actions (docs/design/navigation.md). The theme is app-wide now: one switch in the rail, stored per browser (it keeps an earlier Drive Test pick), following the system until chosen, applied as `body.light` / `body.dark`.
+  - **Deploy:** frontend only. One image tag, no migration, no environment change.
+
 - **UEP-46: Acceptance dashboard redesign.** User note: "UEP-46: the Acceptance dashboard is one screen like Drive test: Fully accepted, ICT and CRA tabs, five tiles (DT done, Approved, Remaining, Waiting, Rejected) in villages and sites, month by month with both PIPs and the remaining change, the month in focus, where the remaining is and how long it has waited, and a click-through details panel."
   - **Screen.** `/reports/acceptance` is rebuilt to the approved mockup on the Drive Test dashboard's components and tokens: sliding stream tabs, year picker (1397 to now, or All years), province and contractor filters with chips, Villages/Sites (villages by default), Export, light and dark themes. `?tab=`, `?year=` and `?month=` stay in the address. The panel's "Open village list" reads the existing `/acceptance/sites` list and exports it.
   - **API (additive).** `GET /acceptance/dashboard?year=&province_id=&contractor_id=` (totals per stream, monthly or yearly DT done and approved with running totals, remaining rows and age bands per stream) and `GET /acceptance/dashboard/drill?root=dtdone|approved|remaining|waiting|rejected&stream=village|ict|cra&f=key:value…`. Plans still come from `/acceptance/progress`. Every count comes in villages and sites.

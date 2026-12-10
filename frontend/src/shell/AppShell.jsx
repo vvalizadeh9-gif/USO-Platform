@@ -1,8 +1,9 @@
 import { motion } from 'framer-motion'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 import { PAGE_MODE, PageModeContext } from '../components/pageMode'
 import ErrorBoundary from '../components/ErrorBoundary'
+import PageHeader from '../components/PageHeader'
 import { useAuth } from '../context/AuthContext'
 import AppHeader from './AppHeader'
 import AppRail from './AppRail'
@@ -12,6 +13,9 @@ import { appRoute, appState, appsFor, locate } from './appRegistry'
 import { useHomeData } from './HomeData'
 import { useSessionKeepAlive } from './useSessionKeepAlive'
 import { PageCrumbContext } from './crumbs'
+import { ShellContext } from './shellContext'
+import { useApplyTheme } from './theme'
+import { useMediaQuery } from './useMediaQuery'
 import { lastListSearch } from '../pages/explorer/listModel'
 import '../styles/shell.css'
 
@@ -50,10 +54,15 @@ function readLastApp() {
   }
 }
 
+/** Phones keep the UEP-13 §3.15 layout: the slim header and the bottom bar. */
+const PHONE = '(max-width: 767px)'
+
 /**
- * Every signed-in page: the header, the current app's rail (when it has more
- * than one page) and the page. There is no global sidebar: the launcher is
- * the way between apps. See docs/design/navigation.md.
+ * Every signed-in page (UEP-47, Design C): the rail on the left holds the app
+ * chrome; the page draws its own 52px PageHeader, fed the breadcrumb and the
+ * apps through ShellContext. A page with no PageHeader yet gets a plain one
+ * from the shell, so search is reachable everywhere. On a phone the old slim
+ * header and the bottom bar stay. See docs/design/navigation.md.
  */
 export default function AppShell() {
   const { user, logout, mustChangePassword } = useAuth()
@@ -63,6 +72,13 @@ export default function AppShell() {
   const [pageCrumb, setPageCrumb] = useState(null)
   const pageModeValue = useMemo(() => ({ setMode: setPageMode }), [])
   useSessionKeepAlive(Boolean(user))
+  useApplyTheme()
+  const phone = useMediaQuery(PHONE)
+  const [headers, setHeaders] = useState(0)
+  const registerHeader = useCallback(() => {
+    setHeaders((n) => n + 1)
+    return () => setHeaders((n) => n - 1)
+  }, [])
 
   // While an administrator-issued password is outstanding every app answers
   // 403, so none is offered.
@@ -87,34 +103,41 @@ export default function AppShell() {
     }
   }, [app])
 
+  const crumbs = useMemo(
+    () => crumbsFor(location.pathname, app, pageCrumb, pageCrumb ? lastListSearch() : ''),
+    [location.pathname, app, pageCrumb],
+  )
+  const shell = useMemo(() => ({ apps, crumbs, registerHeader }), [apps, crumbs, registerHeader])
+
   return (
     <div className="uep-shell">
-      <AppHeader
-        user={user}
-        apps={apps}
-        crumbs={crumbsFor(location.pathname, app, pageCrumb, pageCrumb ? lastListSearch() : '')}
-        onSignOut={logout}
-      />
-      <div className="uep-shell-body">
-        {!isHome && <AppRail app={app} activePage={page} counts={counts} late={late} />}
-        <main className={`main main-${pageMode} uep-shell-main ${isHome ? 'is-home' : ''}`.trim()}>
-          <PageCrumbContext.Provider value={setPageCrumb}>
-          <PageModeContext.Provider value={pageModeValue}>
-            <motion.div
-              key={pageKey(location.pathname)}
-              className="page-outlet"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ duration: 0.12 }}
-            >
-              <ErrorBoundary level="page" resetKey={location.pathname}>
-                <Outlet />
-              </ErrorBoundary>
-            </motion.div>
-          </PageModeContext.Provider>
-          </PageCrumbContext.Provider>
-        </main>
-      </div>
+      {phone && <AppHeader user={user} apps={apps} crumbs={crumbs} onSignOut={logout} />}
+      <ShellContext.Provider value={shell}>
+        <div className="uep-shell-body">
+          {!phone && (
+            <AppRail app={isHome ? null : app} activePage={page} counts={counts} late={late}
+              apps={apps} user={user} onSignOut={logout} />
+          )}
+          <main className={`main main-${pageMode} uep-shell-main ${isHome ? 'is-home' : ''}`.trim()}>
+            {!phone && headers === 0 && <PageHeader fallback title={page?.label ?? app?.name ?? 'Home'} />}
+            <PageCrumbContext.Provider value={setPageCrumb}>
+            <PageModeContext.Provider value={pageModeValue}>
+              <motion.div
+                key={pageKey(location.pathname)}
+                className="page-outlet"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ duration: 0.12 }}
+              >
+                <ErrorBoundary level="page" resetKey={location.pathname}>
+                  <Outlet />
+                </ErrorBoundary>
+              </motion.div>
+            </PageModeContext.Provider>
+            </PageCrumbContext.Provider>
+          </main>
+        </div>
+      </ShellContext.Provider>
       <MobileBar apps={apps} hasHome={hasHome(user?.role?.name)} />
     </div>
   )

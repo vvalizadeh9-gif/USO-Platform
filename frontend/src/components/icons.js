@@ -221,6 +221,15 @@ import inventoryManagement16 from '@carbon/icons/es/inventory-management/16.js'
 import inventoryManagement20 from '@carbon/icons/es/inventory-management/20.js'
 import email16 from '@carbon/icons/es/email/16.js'
 import email20 from '@carbon/icons/es/email/20.js'
+// UEP-47: the rail's theme switch and collapse toggle.
+import asleep16 from '@carbon/icons/es/asleep/16.js'
+import asleep20 from '@carbon/icons/es/asleep/20.js'
+import light16 from '@carbon/icons/es/light/16.js'
+import light20 from '@carbon/icons/es/light/20.js'
+import sidePanelClose16 from '@carbon/icons/es/side-panel--close/16.js'
+import sidePanelClose20 from '@carbon/icons/es/side-panel--close/20.js'
+import sidePanelOpen16 from '@carbon/icons/es/side-panel--open/16.js'
+import sidePanelOpen20 from '@carbon/icons/es/side-panel--open/20.js'
 
 /**
  * @typedef {{ elem: string, attrs: Record<string, string | number>, content?: CarbonNode[] }} CarbonNode
@@ -349,6 +358,11 @@ export const ICONS = Object.freeze({
   'minimize': { 16: minimize16, 20: minimize20 },
   // UEP-41 notification center: a comment row's tile.
   'chat': { 16: chat16, 20: chat20 },
+  // UEP-47 rail.
+  'asleep': { 16: asleep16, 20: asleep20 },
+  'light': { 16: light16, 20: light20 },
+  'side-panel--close': { 16: sidePanelClose16, 20: sidePanelClose20 },
+  'side-panel--open': { 16: sidePanelOpen16, 20: sidePanelOpen20 },
 })
 
 /** @typedef {keyof typeof ICONS} IconName */

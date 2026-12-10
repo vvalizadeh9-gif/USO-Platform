@@ -9,7 +9,7 @@ import { useFillPage } from '../../components/pageMode'
 import { useAuth } from '../../context/AuthContext'
 import { useToast } from '../../context/ToastContext'
 import { describeBlobError, filenameFrom, saveBlob } from '../../lib/download'
-import { useFetch, useTheme } from '../drivetest/dashboard/hooks'
+import { useFetch } from '../drivetest/dashboard/hooks'
 import AgeChart from './accDashboard/AgeChart'
 import DetailsPanel from './accDashboard/DetailsPanel'
 import KpiTiles from './accDashboard/KpiTiles'
@@ -31,7 +31,6 @@ export default function AcceptanceDashboard() {
   const toast = useToast()
   const { user } = useAuth()
   const isContractor = user?.role?.name === 'Contractor'
-  const [theme, toggleTheme] = useTheme()
   const [params, setParams] = useSearchParams()
   const [picked, setPicked] = useState({ provinceId: null, contractorId: null })
   const [unit, setUnit] = useState('villages')
@@ -114,9 +113,10 @@ export default function AcceptanceDashboard() {
   const settleKey = `${tab}|${year}|${picked.provinceId}|${picked.contractorId}`
 
   return (
-    <div className="dtx acx" data-testid="acc-dashboard">
+    <div className="dtx-page">
       <Toolbar data={data} isContractor={isContractor} tab={tab} onTab={onTab} scope={shownScope} setScope={setScope}
-        unit={unit} setUnit={setUnit} years={years} theme={theme} onTheme={toggleTheme} onExport={exportPage} exporting={exporting} />
+        unit={unit} setUnit={setUnit} years={years} onExport={exportPage} exporting={exporting} />
+      <div className="dtx acx" data-testid="acc-dashboard">
       {error && !data && <p className="err" role="alert">Could not load the dashboard. Refresh to try again.</p>}
       {data && (
         <>
@@ -152,6 +152,7 @@ export default function AcceptanceDashboard() {
         </>
       )}
       <DetailsPanel drill={drill} setDrill={setDrill} scope={picked} unit={unit} onClose={closeDrill} onExport={exportList} />
+      </div>
     </div>
   )
 }

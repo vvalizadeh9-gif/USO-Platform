@@ -147,7 +147,24 @@ function useRise(groups, showing) {
  * stays mounted, inert while hidden). Arrow keys move one shared highlight,
  * Enter opens the active result, Escape clears the text and then leaves.
  */
-export default function GlobalSearch({ apps }) {
+/** Ctrl K / ⌘ K anywhere; `/` too (UEP-47) unless the user is typing. */
+function isShortcut(e) {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') return true
+  if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return false
+  const t = e.target
+  return !(t?.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t?.tagName ?? ''))
+}
+
+/** The phone header and the page header can both hold a search; only the
+ * one on screen answers the shortcut. */
+function isShown(el) {
+  for (let node = el; node && node !== document.body; node = node.parentElement) {
+    if (getComputedStyle(node).display === 'none') return false
+  }
+  return true
+}
+
+export default function GlobalSearch({ apps, compact = false }) {
   const navigate = useNavigate()
   const inputRef = useRef(null)
   const listRef = useRef(null)
@@ -163,14 +180,17 @@ export default function GlobalSearch({ apps }) {
 
   useEffect(() => {
     const onKey = (e) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault()
-        inputRef.current?.focus()
-        inputRef.current?.select()
-      }
+      const input = inputRef.current
+      if (!input || !isShown(input) || !isShortcut(e)) return
+      // A page's own "/" search (Explorer) claims the key first.
+      if (e.key === '/' && e.defaultPrevented) return
+      e.preventDefault()
+      input.focus()
+      input.select()
     }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
+    // On window, so a page's document-level listener runs before this one.
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
   }, [])
 
   const term = q.trim()
@@ -294,7 +314,7 @@ export default function GlobalSearch({ apps }) {
   let index = -1
 
   return (
-    <div className="uep-search-zone">
+    <div className={`uep-search-zone${compact ? ' is-compact' : ''}`}>
       <form
         className={`uep-search${open ? ' is-open' : ''}`}
         role="search"
@@ -314,7 +334,7 @@ export default function GlobalSearch({ apps }) {
           }}
           onFocus={() => setOpen(true)}
           onKeyDown={onKeyDown}
-          placeholder="Search sites, villages, provinces and pages"
+          placeholder={compact ? 'Search sites, villages, pages' : 'Search sites, villages, provinces and pages'}
           aria-label="Search sites, villages, provinces and pages"
           role="combobox"
           aria-autocomplete="list"

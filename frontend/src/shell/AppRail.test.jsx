@@ -1,11 +1,16 @@
 // UEP-31 §1.2: the four pipeline steps show no rail count (the strip shows it);
 // Remediation and Submissions keep theirs, and Home's counts are unchanged.
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import AppRail from './AppRail'
 import { appCount, appsFor } from './appRegistry'
 import { userWithAccess } from '../test/seededAccess'
+
+const FEED = { items: [], unread_count: 3, enabled: true }
+vi.mock('../api/client', () => ({ default: { get: vi.fn(() => Promise.resolve({ data: FEED })), post: vi.fn() } }))
+vi.mock('../context/ToastContext', () => ({ useToast: () => ({ error: vi.fn() }) }))
+beforeEach(() => localStorage.clear())
 
 const COUNTS = { hc_assign: 48, hc_review: 12, dt_assign: 38, dt_review: 7, hc_reroutes: 3, submit_to_ict: 9 }
 
@@ -43,5 +48,46 @@ describe('the Acceptance rail', () => {
     const count = badge('Contractor', { ict_case_filing: 3 })
     expect(count(/ICT filing/)).toHaveTextContent('3')
     expect(count(/ICT filing/)).not.toHaveClass('is-muted')
+  })
+})
+
+// UEP-47: the rail holds all the app chrome and is always drawn on desktop.
+describe('the Design C rail', () => {
+  const user = { full_name: 'Vahid Valizadeh', role: { name: 'Coordinator' } }
+  const single = { id: 'explorer', name: 'Explorer', color: '--uep-app-explorer', icon: 'search', pages: [{ id: 'list', label: 'Explorer', route: '/explorer' }] }
+  const show = (app) => render(<MemoryRouter><AppRail app={app} activePage={app?.pages[0]} user={user} /></MemoryRouter>)
+
+  it('renders for a single-page app, with no page list', () => {
+    show(single)
+    const rail = screen.getByRole('complementary', { name: 'Side bar' })
+    expect(within(rail).getByRole('link', { name: 'UEP Home' })).toHaveAttribute('href', '/home')
+    expect(within(rail).getByRole('button', { name: 'App launcher' })).toBeInTheDocument()
+    expect(within(rail).getByText('Explorer')).toBeInTheDocument()
+    expect(within(rail).queryByRole('navigation', { name: 'Explorer pages' })).toBeNull()
+  })
+
+  it('shows notifications, the theme switch and the account in the global block', async () => {
+    show(null)
+    expect(await screen.findByRole('button', { name: /notification/i })).toHaveTextContent('3')
+    const theme = screen.getByRole('button', { name: /Switch to (dark|light) theme/ })
+    const before = theme.textContent
+    fireEvent.click(theme)
+    expect(theme.textContent).not.toBe(before)
+    expect(document.body.classList.contains(before === 'Dark theme' ? 'dark' : 'light')).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Account menu' }))
+    expect(screen.getByRole('dialog', { name: 'Account' })).toHaveTextContent('Vahid Valizadeh')
+  })
+
+  it('collapses to icons with tooltips, and remembers the pick', () => {
+    const app = appsFor(userWithAccess({ role: { name: 'PM' } })).find((a) => a.id === 'drive-test')
+    render(<MemoryRouter><AppRail app={app} activePage={app.pages[0]} user={user} /></MemoryRouter>)
+    const rail = screen.getByRole('complementary', { name: 'Side bar' })
+    expect(rail).not.toHaveClass('is-collapsed')
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse the side bar' }))
+    expect(rail).toHaveClass('is-collapsed')
+    expect(localStorage.getItem('uep-rail')).toBe('collapsed')
+    for (const link of within(rail).getAllByRole('link')) expect(link).toHaveAttribute('data-tip')
+    // The labels stay for screen readers.
+    expect(screen.getByRole('link', { name: /Remediation/ })).toHaveAttribute('data-tip', 'Remediation')
   })
 })

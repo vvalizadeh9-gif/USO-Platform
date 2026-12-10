@@ -3,7 +3,7 @@
 //   * a row click filters the age chart and Esc clears it;
 //   * "Show all" expands a section; the year changes the as-of note;
 //   * one province hides the PIP; both themes render.
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { accxDashboard, accxDrill, accxProgress } from '../../../e2e/accxFixtures.js'
@@ -16,6 +16,7 @@ vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ user: authUser.c
 
 const api = (await import('../../api/client')).default
 const AcceptanceDashboard = (await import('./AcceptanceDashboard.jsx')).default
+const { setTheme } = await import('../../shell/theme')
 
 let dashboard = accxDashboard
 function serve() {
@@ -94,17 +95,31 @@ describe('AcceptanceDashboard', () => {
     await renderPage()
     expect(await screen.findByTestId('pip-internal')).toBeInTheDocument()
     dashboard = { ...accxDashboard, plans_available: false }
-    fireEvent.change(screen.getByRole('combobox', { name: 'Province' }), { target: { value: '1' } })
+    // UEP-47: the scope lives in the page header's filter popover.
+    fireEvent.click(screen.getByRole('button', { name: /^Filters:/ }))
+    const province = within(screen.getByRole('dialog', { name: 'Filters' })).getByRole('group', { name: 'Province' })
+    fireEvent.click(within(province).getAllByRole('button')[1])
     expect(await screen.findByText(/not shown for one province/)).toBeInTheDocument()
     expect(screen.queryByTestId('pip-internal')).toBeNull()
   })
 
-  it('renders in both themes', async () => {
+  it('renders in both themes, from the app-wide theme (UEP-47)', async () => {
+    for (const theme of ['dark', 'light']) {
+      act(() => setTheme(theme))
+      await renderPage()
+      expect(document.body).toHaveClass(theme)
+      expect(screen.getByTestId('tile-approved')).toBeInTheDocument()
+      expect(screen.queryByRole('switch')).toBeNull()
+      cleanup()
+    }
+  })
+
+  it('keeps the stream tabs and the filter button in the one page header', async () => {
     await renderPage()
-    const toggle = screen.getByRole('switch')
-    const first = document.body.classList.contains('dark') ? 'dark' : 'light'
-    fireEvent.click(toggle)
-    expect(document.body.classList.contains(first === 'dark' ? 'light' : 'dark')).toBe(true)
-    expect(screen.getByTestId('tile-approved')).toBeInTheDocument()
+    const header = screen.getByTestId('page-header')
+    expect(within(header).getByRole('heading', { level: 1, name: 'Acceptance' })).toBeInTheDocument()
+    expect(within(header).getByRole('tab', { name: 'ICT' })).toBeInTheDocument()
+    expect(within(header).getByRole('button', { name: /^Filters: 1405 · Villages · All provinces · All contractors$/ })).toBeInTheDocument()
+    expect(within(header).getByRole('button', { name: 'Export' })).toBeInTheDocument()
   })
 })

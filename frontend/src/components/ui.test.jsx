@@ -364,7 +364,7 @@ describe('Tabs: counts, groups and steps', () => {
 })
 
 describe('PageBar', () => {
-  it('is the one PageHeader: title, filters, actions and the tab row', () => {
+  it('is the one PageHeader: title, filters, actions and the inline tabs', () => {
     const { container } = render(
       <PageBar
         eyebrow="Drive Test"
@@ -377,7 +377,6 @@ describe('PageBar', () => {
     )
     expect(screen.getByRole('heading', { level: 1, name: 'Drive test dashboard' })).toBeInTheDocument()
     expect(screen.queryByText('Drive Test')).toBeNull()
-    expect(container.querySelector('.uep-page-header')).toHaveClass('has-tabs')
     expect(container.querySelector('.uep-page-header-filters')).toHaveTextContent('scope')
     expect(container.querySelector('.uep-page-header-end')).toContainElement(
       screen.getByRole('button', { name: 'Export' }),
@@ -388,7 +387,6 @@ describe('PageBar', () => {
 
   it('leaves out the slots it is not given', () => {
     const { container } = render(<PageBar title="Monthly plan" />)
-    expect(container.querySelector('.uep-page-header')).not.toHaveClass('has-tabs')
     expect(container.querySelector('.uep-page-header-filters')).toBeNull()
     expect(container.querySelector('.uep-page-header-tabs')).toBeNull()
   })
