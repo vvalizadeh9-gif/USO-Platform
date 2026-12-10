@@ -148,7 +148,7 @@ test('the Submissions rail item sits in the Drive test app', async ({ page }) =>
   await signIn(page, PM)
   await mockSubmissions(page, { role: 'pm' })
   await page.goto('/submissions')
-  const rail = page.getByRole('complementary', { name: 'Drive test pages' })
+  const rail = page.getByRole('navigation', { name: 'Drive test pages' })
   await expect(rail.getByRole('link', { name: /Submissions/ })).toHaveAttribute('aria-current', 'page')
   await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toContainText('Drive test')
 })

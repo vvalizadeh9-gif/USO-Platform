@@ -225,9 +225,9 @@ test('Admin › Sign-in page fits 1366x768 with no page scroll', async ({ page }
     return [document.scrollingElement.scrollHeight - innerHeight, outlet.scrollHeight - outlet.clientHeight]
   })
   expect(overflow).toEqual([0, 0])
-  // The shell's header band is whole, not clipped.
+  // The page header band is whole, not clipped.
   const title = await page.getByRole('heading', { level: 1, name: 'Sign-in page' }).boundingBox()
-  expect(title.y).toBeGreaterThanOrEqual(56)
+  expect(title.y).toBeGreaterThanOrEqual(0) // UEP-47: the title sits in the one 52px header
 })
 
 test('old links: forgot-password and request-access open help; legal pages go to sign in', async ({ page }) => {

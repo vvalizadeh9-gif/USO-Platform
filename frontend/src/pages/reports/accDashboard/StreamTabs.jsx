@@ -1,15 +1,10 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useRef } from 'react'
 import { STREAMS } from './model'
 
-/** Fully accepted | ICT | CRA as a segmented control whose highlight slides
- * between tabs. Left and right arrow keys move between them. */
+/** Fully accepted | ICT | CRA, the page header's inline segmented tabs
+ * (UEP-47). Left and right arrow keys move between them. */
 export default function StreamTabs({ value, onChange }) {
   const refs = useRef({})
-  const [ind, setInd] = useState({ left: 3, width: 0 })
-  useLayoutEffect(() => {
-    const el = refs.current[value]
-    if (el) setInd({ left: el.offsetLeft, width: el.offsetWidth })
-  }, [value])
   const onKey = (e) => {
     const i = STREAMS.findIndex((s) => s.key === value)
     const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
@@ -21,11 +16,10 @@ export default function StreamTabs({ value, onChange }) {
     refs.current[next]?.focus()
   }
   return (
-    <div className="tabs" role="tablist" aria-label="Acceptance streams" onKeyDown={onKey}>
-      <span className="ind" style={{ left: ind.left, width: ind.width }} aria-hidden="true" />
+    <div className="uep-ph-seg" role="tablist" aria-label="Acceptance streams" onKeyDown={onKey}>
       {STREAMS.map((s) => (
-        <button key={s.key} ref={(el) => { refs.current[s.key] = el }} role="tab" aria-selected={value === s.key}
-          tabIndex={value === s.key ? 0 : -1} onClick={() => onChange(s.key)}>
+        <button key={s.key} ref={(el) => { refs.current[s.key] = el }} type="button" role="tab" className="uep-ph-seg-item"
+          aria-selected={value === s.key} tabIndex={value === s.key ? 0 : -1} onClick={() => onChange(s.key)}>
           {s.label}
         </button>
       ))}

@@ -690,3 +690,59 @@ body.dark .dtx {
   --ok: #4ade80; --ok2: #86efac; --ok-ink: #5ee08f; --ok-bg: #0f2a1a;
   --pip: #bbf7d0; --cpip: #7b8494;
 }
+
+/* ---- App chrome: the rail and the page header (UEP-47, Design C) ----
+   The Drive Test / Acceptance palette: slate and teal, MTN yellow only on
+   the logo and the current rail item, neutral ink for pressed pills and the
+   selected tab, a teal focus ring. Light by default; body.dark (the app-wide
+   theme, shell/theme.js) swaps them. */
+:root, body.light {
+  --uep-chrome-bg: #fff;
+  --uep-chrome-rail: #fafbfc;
+  --uep-chrome-fill: #f0f2f5;
+  --uep-chrome-ink: #13161b;
+  --uep-chrome-ink-2: #39404b;
+  --uep-chrome-mute: #667080;
+  --uep-chrome-text-3: #4b5260;  /* small text on tinted rows: the UEP floor */
+  --uep-chrome-line: #e3e6eb;
+  --uep-chrome-hover: #f3f5f8;
+  --uep-chrome-pop: 0 12px 40px -8px rgba(16, 24, 40, .22), 0 2px 6px rgba(16, 24, 40, .06);
+  --uep-chrome-focus: #0f9f8c;
+  --uep-chrome-focus-ink: #0b7a6b;
+  --uep-chrome-focus-halo: #e0f5f1;
+  --uep-chrome-brand: #ffc61a;
+  --uep-chrome-brand-arc: #13161b;
+  --uep-chrome-brand-bg: #fff6d6;
+  --uep-chrome-brand-ink: #6b5200;
+  --uep-chrome-solid: #13161b;
+  --uep-chrome-solid-ink: #fff;
+  --uep-chrome-alert: #d03b2f;
+  --uep-chrome-alert-ink: #fff;
+  --uep-chrome-tip-bg: #13161b;
+  --uep-chrome-tip-ink: #eef1f5;
+  --uep-chrome-rail-w: 220px;
+  --uep-chrome-rail-w-collapsed: 56px;
+  --uep-chrome-header: 52px;
+}
+body.dark {
+  --uep-chrome-bg: #161a20;
+  --uep-chrome-rail: #12151a;
+  --uep-chrome-fill: #1f242c;
+  --uep-chrome-ink: #eef1f5;
+  --uep-chrome-ink-2: #c3cad4;
+  --uep-chrome-mute: #8b94a3;
+  --uep-chrome-text-3: #8b94a3;
+  --uep-chrome-line: #262c35;
+  --uep-chrome-hover: #1c2129;
+  --uep-chrome-pop: 0 18px 50px -10px rgba(0, 0, 0, .8), 0 0 0 1px rgba(255, 255, 255, .04);
+  --uep-chrome-focus: #2dd4bf;
+  --uep-chrome-focus-ink: #2dd4bf;
+  --uep-chrome-focus-halo: #0f2e2a;
+  --uep-chrome-brand-bg: #2e2608;
+  --uep-chrome-brand-ink: #ffd84d;
+  --uep-chrome-solid: #eef1f5;
+  --uep-chrome-solid-ink: #13161b;
+  --uep-chrome-alert: #f05a4a;
+  --uep-chrome-tip-bg: #eef1f5;
+  --uep-chrome-tip-ink: #13161b;
+}

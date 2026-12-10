@@ -1,5 +1,5 @@
 // Hooks for the Drive Test dashboard (UEP-45).
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import api from '../../../api/client'
 import { scopeParams } from './model'
 
@@ -53,41 +53,6 @@ export function useSize() {
     return () => ro.disconnect()
   }, [])
   return [ref, size]
-}
-
-const THEME_KEY = 'uep-theme-dt'
-const hostTheme = () =>
-  window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
-const readStored = () => {
-  try {
-    return localStorage.getItem(THEME_KEY)
-  } catch {
-    return null
-  }
-}
-
-/** Light or dark through explicit body classes. Follows the host until the
- * reader picks one, then remembers the pick. */
-export function useTheme() {
-  const [theme, setTheme] = useState(() => readStored() || hostTheme())
-  useLayoutEffect(() => {
-    const body = document.body
-    body.classList.toggle('dark', theme === 'dark')
-    body.classList.toggle('light', theme !== 'dark')
-    return () => body.classList.remove('dark', 'light')
-  }, [theme])
-  const toggle = useCallback(() => {
-    setTheme((t) => {
-      const next = t === 'dark' ? 'light' : 'dark'
-      try {
-        localStorage.setItem(THEME_KEY, next)
-      } catch {
-        // Storage blocked: the choice lasts for this visit.
-      }
-      return next
-    })
-  }, [])
-  return [theme, toggle]
 }
 
 /** GET a dashboard endpoint whenever its params change. */

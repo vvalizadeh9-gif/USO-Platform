@@ -118,7 +118,9 @@ function Panel({ feed, isContractor, onOpen, onReadAll, onClose, openerRef }) {
   )
 }
 
-export default function NotificationCenter({ user }) {
+/** `variant="rail"` (UEP-47) draws a labelled rail row with the unread
+ * count as a red pill; the default is the phone header's bell. */
+export default function NotificationCenter({ user, variant = 'icon' }) {
   const [feed, setFeed] = useFeed()
   const [open, setOpen] = useState(false)
   const buttonRef = useRef(null)
@@ -135,11 +137,20 @@ export default function NotificationCenter({ user }) {
   const unread = feed.unread_count
   return (
     <>
-      <button ref={buttonRef} type="button" className={`uep-icon-btn uep-bell${open ? ' is-open' : ''}`}
-        aria-expanded={open} aria-haspopup="dialog" aria-label={bellLabel(unread)} onClick={() => setOpen(!open)}>
-        <Icon name="notification" size={20} />
-        {unread > 0 && <span className="uep-bell-dot" aria-hidden="true">{badgeText(unread)}</span>}
-      </button>
+      {variant === 'rail' ? (
+        <button ref={buttonRef} type="button" className={`uep-rail-row${open ? ' is-open' : ''}`} data-tip="Notifications"
+          aria-expanded={open} aria-haspopup="dialog" aria-label={bellLabel(unread)} onClick={() => setOpen(!open)}>
+          <Icon name="notification" size={16} />
+          <span className="uep-rail-row-label">Notifications</span>
+          {unread > 0 && <span className="uep-rail-pill" aria-hidden="true">{badgeText(unread)}</span>}
+        </button>
+      ) : (
+        <button ref={buttonRef} type="button" className={`uep-icon-btn uep-bell${open ? ' is-open' : ''}`}
+          aria-expanded={open} aria-haspopup="dialog" aria-label={bellLabel(unread)} onClick={() => setOpen(!open)}>
+          <Icon name="notification" size={20} />
+          {unread > 0 && <span className="uep-bell-dot" aria-hidden="true">{badgeText(unread)}</span>}
+        </button>
+      )}
       {open && (
         <Panel feed={feed} isContractor={user?.role?.name === 'Contractor'} onOpen={onOpen}
           onReadAll={onReadAll} onClose={close} openerRef={buttonRef} />

@@ -157,9 +157,10 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768
     const grid = await page.locator('.pa-scroll').evaluate((el) => el.scrollHeight - el.clientHeight)
     expect(grid).toBeLessThanOrEqual(0)
     await expect(row(page, 'West')).toBeInViewport()
-    const smallest = await page.evaluate(() => Math.min(...[...document.querySelectorAll('.pa-page *')]
+    const smallest = await page.evaluate(() => Math.min(...[...document.querySelectorAll('.pa-page .page-body *')]
       .filter((el) => el.childNodes.length && [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()))
       .map((el) => parseFloat(getComputedStyle(el).fontSize))))
+    // The page header follows the app-wide UEP-47 scale (11.5px breadcrumb).
     expect(smallest).toBeGreaterThanOrEqual(12)
     // Province tags are never truncated.
     const clipped = await page.evaluate(() => [...document.querySelectorAll('.pa-tag')]

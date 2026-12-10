@@ -38,10 +38,10 @@
   /* Pages scroll down on a phone. */
   .main .page-outlet { overflow-y: auto; overflow-x: hidden; padding: var(--uep-space-16); }
   .page-frame, .page-body { min-height: auto; }
-  .uep-page-header { height: auto; min-height: 56px; padding: var(--uep-space-8) var(--uep-space-16); }
-  .uep-page-header-row { height: auto; flex-wrap: wrap; row-gap: var(--uep-space-4); }
-  .uep-page-header.has-tabs { height: auto; }
-  .uep-page-header-tabs { overflow-x: auto; }
+  /* UEP-47: search stays in the slim header; the page header wraps. */
+  .uep-page-header { height: auto; min-height: 52px; flex-wrap: wrap; row-gap: var(--uep-space-4); padding: var(--uep-space-8) var(--uep-space-16); }
+  .uep-page-header .uep-ph-search { display: none; }
+  .uep-page-header-tabs { margin-left: 0; max-width: 100%; overflow-x: auto; }
   .main-scroll .page-outlet > .uep-page-header:first-child,
   .main-scroll .page-outlet > :first-child > .uep-page-header:first-child { margin: calc(-1 * var(--uep-space-16)) calc(-1 * var(--uep-space-16)) var(--uep-space-16); top: calc(-1 * var(--uep-space-16)); padding-inline: var(--uep-space-16); }
 

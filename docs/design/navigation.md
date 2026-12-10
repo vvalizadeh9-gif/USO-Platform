@@ -1,20 +1,60 @@
 # UEP navigation model and app registry (UEP-02)
 
-## The model
+## The model (UEP-47, Design C)
 
-- **No global sidebar.** Every signed-in page sits in `shell/AppShell.jsx`: a
-  56px header and, inside an app, that app's rail.
-- **Global level:** the header. It holds the app launcher, the logo (links to
-  Home), the breadcrumb, global search (Ctrl/⌘+K) and the account menu.
-  Search matches apps and pages as you type, and sites, villages, provinces,
-  contractors and (for Admin) people through `GET /search`, each scoped to
-  what the person may open (`shell/GlobalSearch.jsx`, `backend/app/api/search.py`).
-- **App level:** a left rail lists only the current app's pages (3–7). An app
-  with one page has no rail. The rail collapses below 1100px and stacks above
-  the content below 720px.
-- **Home** is the only page with the full Apps panel. It has no rail.
+The rule for every page, now and later: **the rail is the app chrome, the
+header is the page.**
+
+- **Rail (`shell/AppRail.jsx`), always shown on desktop.** Top: the yellow UEP
+  mark (links to Home) and the app launcher (`RailBrand.jsx`). Middle: the
+  current app's tile and name, and its pages (3–7) with their pending counts
+  when it has two or more. Bottom, under a line (`RailGlobal.jsx`):
+  notifications with the unread count as a red pill, the theme switch
+  ("Dark theme" / "Light theme", by what a click does) and the account row,
+  which opens the account menu. Below 1380px, or when collapsed with the
+  toggle (remembered per browser), it is a 56px icon rail: labels are
+  visually hidden but still read out, and each item shows a tooltip. Home has
+  the rail too, without an app block.
+- **Page header (`components/PageHeader.jsx`), one row, 52px.** No other bar
+  sits above it. `AppHeader` is drawn only on phones (below 768px, with the
+  bottom bar), where it keeps search, notifications and the account menu.
+- **Theme (`shell/theme.js`), app-wide.** One stored pick (`uep-theme`); it
+  follows the system until the user picks, and is applied as `body.light` /
+  `body.dark` (never CSS `light-dark()` alone). The rail and header use the
+  `--uep-chrome-*` tokens; pages read the body class (the Drive Test and
+  Acceptance dashboards do; other pages' content is light until their own
+  design-system ticket).
+- **Colour.** Slate and teal. MTN yellow (`--uep-chrome-brand`) only on the
+  logo and the current rail item. Pressed filter pills and the selected tab
+  use neutral ink (`--uep-chrome-solid`). The focus ring is teal with a soft
+  halo. Popovers fade and drop 4px in 140ms; the search widens in 180ms;
+  both are off under reduced motion.
+
+### Page header slots
+
+Always in this order, left to right:
+
+| Slot | Content | Rule |
+|---|---|---|
+| Title | Breadcrumb line (11.5px: the app from `crumbsFor()`, then `note` such as "Totals as of today", then the freshness label) over the page title (16px, 800, the page's `<h1>`) | The shell passes the crumbs through `ShellContext` (`shell/shellContext.js`); a record page still adds its own crumb with `usePageCrumb`. |
+| Tabs | `tabs`: a segmented control right after the title, links (`[{ id, label, to }]`) or the page's own `<Tabs>`; `tabsEnd` after it | Optional. Inline, so a tabbed page is 52px too. |
+| (legacy) | `filters`: the old inline scope controls | Still drawn so nothing breaks, with a dev console warning; each page moves to the popover in its own ticket. |
+| (spacer) | | Pushes the rest right. |
+| Search | `GlobalSearch`, 280px, 420px while focused, `Ctrl K` / `⌘K` hint | `Ctrl K`, `⌘K` and `/` focus it from anywhere (a page's own `/` search, like Explorer's, wins). `search={false}` only on a page with no search. |
+| Filters | One button: filter icon and the scope summary, values that differ from the defaults in bold; truncates, full text in `title` | `filterSummary`, `filterGroups` (`[{ id, label, options: [{ value, label }], value, onChange }]`), `onResetFilters`. A 340px popover, aligned right: "Filters", Reset, one pill group per filter; a click applies at once. Focus moves in on open and back to the button on Esc. |
+| Actions | Icon buttons (`.uep-page-header-btn`, 32px); Refresh from `freshness.onRefresh` | Export goes last. |
+
+Controls are 32px high; type is 16px (title), 12.5px (controls) and 11.5px
+(breadcrumb), never below 11px. A page that renders no `PageHeader` yet gets a
+plain one from the shell (breadcrumb, the page name, search), so search is
+reachable everywhere; its title is not an `<h1>` because the page keeps its
+own.
 
 ## Header search (UEP-12)
+
+Since UEP-47 the field sits in the page header's Search slot at 280px
+(420px focused, 32px high); the rest of this section still describes its
+results, keys and motion.
 
 `shell/GlobalSearch.jsx` (state and keyboard), `shell/SearchOption.jsx` (a
 result row), `shell/searchLook.js` (group icons and tones, matched text),

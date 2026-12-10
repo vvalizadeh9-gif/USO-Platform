@@ -13,7 +13,7 @@ import MonthFocus from './MonthFocus'
 import PendingList from './PendingList'
 import Toolbar from './Toolbar'
 import WaitingChart from './WaitingChart'
-import { useDashboardData, useTheme } from './hooks'
+import { useDashboardData } from './hooks'
 
 const FIRST_YEAR = 1397
 
@@ -22,7 +22,6 @@ const FIRST_YEAR = 1397
 export default function DtDashboard({ views = [], onView = () => {} }) {
   useFillPage()
   const toast = useToast()
-  const [theme, toggleTheme] = useTheme()
   const [scope, setScopeState] = useState({ year: null, provinceId: null, contractorId: null })
   const [unit, setUnit] = useState('sites')
   const [view, setView] = useState('m')
@@ -96,9 +95,10 @@ export default function DtDashboard({ views = [], onView = () => {} }) {
 
   const showPlan = Boolean(data?.plan_available) && unit === 'sites'
   return (
-    <div className="dtx" data-testid="dt-dashboard">
+    <div className="dtx-page">
       <Toolbar data={data} scope={shownScope} setScope={setScope} unit={unit} setUnit={setUnit} years={years}
-        theme={theme} onTheme={toggleTheme} onExport={exportPage} exporting={exporting} views={views} onView={onView} />
+        onExport={exportPage} exporting={exporting} views={views} onView={onView} />
+      <div className="dtx" data-testid="dt-dashboard">
       {error && !data && <p className="err" role="alert">Could not load the dashboard. Refresh to try again.</p>}
       {data && (
         <>
@@ -130,6 +130,7 @@ export default function DtDashboard({ views = [], onView = () => {} }) {
         </>
       )}
       <DetailsPanel drill={drill} setDrill={setDrill} scope={shownScope} unit={unit} onClose={closeDrill} onExport={exportList} />
+      </div>
     </div>
   )
 }

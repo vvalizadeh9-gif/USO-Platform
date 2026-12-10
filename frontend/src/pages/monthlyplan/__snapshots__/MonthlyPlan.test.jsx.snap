@@ -2,18 +2,20 @@
 
 exports[`the staff Monthly plan is unchanged by the contractor redesign > /monthly-plan 1`] = `
 "div.page-frame.mp-page
-  header.uep-page-header
-    div.uep-page-header-row
-      h1.uep-page-header-title
-      div.uep-page-header-filters
-        span.mp-month-chip
-          span.mp-fa
-          span.mp-chip-tag
-      div.uep-page-header-end
-        button.mp-btn
-          svg
-            path
-            path
+  header.uep-page-header.uep-chrome
+    div.uep-ph-title
+      div.uep-ph-title-row
+        h1.uep-page-header-title
+    div.uep-page-header-filters
+      span.mp-month-chip
+        span.mp-fa
+        span.mp-chip-tag
+    span.uep-ph-spacer
+    div.uep-page-header-end
+      button.mp-btn
+        svg
+          path
+          path
   div.page-body
     div.mp-panel
       div.mp2-page
@@ -198,20 +200,22 @@ div.toast-stack"
 
 exports[`the staff Monthly plan is unchanged by the contractor redesign > /monthly-plan?tab=history 1`] = `
 "div.page-frame.mp-page
-  header.uep-page-header
-    div.uep-page-header-row
-      h1.uep-page-header-title
-      div.uep-page-header-filters
-        div.uep-select.mp-select.mp-fa
-          button.uep-select-trigger[combobox]
-            span.uep-select-value
-            svg.uep-select-chevron
-              path
-      div.uep-page-header-end
-        button.mp-btn
-          svg
+  header.uep-page-header.uep-chrome
+    div.uep-ph-title
+      div.uep-ph-title-row
+        h1.uep-page-header-title
+    div.uep-page-header-filters
+      div.uep-select.mp-select.mp-fa
+        button.uep-select-trigger[combobox]
+          span.uep-select-value
+          svg.uep-select-chevron
             path
-            path
+    span.uep-ph-spacer
+    div.uep-page-header-end
+      button.mp-btn
+        svg
+          path
+          path
   div.page-body
     div.mp-panel
       div.mp2-page
@@ -466,16 +470,18 @@ div.toast-stack"
 
 exports[`the staff Monthly plan is unchanged by the contractor redesign > /monthly-plan?tab=internal 1`] = `
 "div.page-frame.mp-page
-  header.uep-page-header
-    div.uep-page-header-row
-      h1.uep-page-header-title
-      div.uep-page-header-end
-        button.mp-btn
-        button.mp-btn.mp-btn-primary
-        button.mp-btn
-          svg
-            path
-            path
+  header.uep-page-header.uep-chrome
+    div.uep-ph-title
+      div.uep-ph-title-row
+        h1.uep-page-header-title
+    span.uep-ph-spacer
+    div.uep-page-header-end
+      button.mp-btn
+      button.mp-btn.mp-btn-primary
+      button.mp-btn
+        svg
+          path
+          path
   div.page-body
     div.mp-panel
       div.mp2-page

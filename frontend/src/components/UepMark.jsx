@@ -13,11 +13,13 @@ const ARCS = [
 /**
  * @param {{ size?: number, onDark?: boolean, animated?: boolean, className?: string }} props
  *   onDark: white tile with cobalt arcs, for the deep cobalt band.
+ *   brand: MTN-yellow tile with ink arcs (the rail's logo, UEP-47).
  *   animated: each arc carries `uep-mark-arc` and its index, for the draw-in.
  */
-export default function UepMark({ size = 30, onDark = false, animated = false, className }) {
-  const tile = onDark ? 'var(--uep-on-brand)' : 'var(--uep-accent)'
-  const arc = onDark ? 'var(--uep-accent)' : 'var(--uep-on-accent)'
+export default function UepMark({ size = 30, onDark = false, brand = false, animated = false, className }) {
+  // brand (UEP-47): the MTN-yellow tile with ink arcs, for the rail.
+  const tile = brand ? 'var(--uep-chrome-brand)' : onDark ? 'var(--uep-on-brand)' : 'var(--uep-accent)'
+  const arc = brand ? 'var(--uep-chrome-brand-arc)' : onDark ? 'var(--uep-accent)' : 'var(--uep-on-accent)'
   const outerOpacity = onDark ? 0.38 : 0.45
   return (
     <svg
