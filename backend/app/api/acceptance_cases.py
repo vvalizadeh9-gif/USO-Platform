@@ -1,4 +1,4 @@
-"""Acceptance cases (UEP-22): the Filing inbox and Insights > Acceptance baskets.
+"""Acceptance cases (UEP-22): the Filing inbox (Insights > Acceptance baskets retired in UEP-48).
 
 Resolves the caller, maps errors, holds no rules: those are in
 ``services/acceptance_cases``. Every endpoint is scoped by role (§4.4) inside
@@ -15,7 +15,7 @@ from app.core.access import Area, require_access
 from app.core.database import get_db
 from app.models.acceptance_case import STATE_APPROVED, STATE_REJECTED, AcceptanceRejectionCategory
 from app.models.reference import User
-from app.services.acceptance_cases import baskets, counts, filings, history, inbox, scope, update
+from app.services.acceptance_cases import counts, filings, history, inbox, scope, update
 from app.services.acceptance_cases.scope import CaseRow
 
 router = APIRouter(tags=["acceptance-cases"])
@@ -294,29 +294,22 @@ def get_categories(db: Session = Depends(get_db), user: User = Depends(require_f
 
 
 # --------------------------------------------------------------------------
-# Insights > Acceptance baskets
+# Insights > Acceptance baskets: retired in UEP-48
 # --------------------------------------------------------------------------
-def _baskets_call(fn, *args):
-    try:
-        return fn(*args)
-    except baskets.BasketsError as exc:
-        raise _error(exc.status, "invalid" if exc.status == 400 else "forbidden", str(exc)) from None
+_BASKETS_GONE = (
+    "Acceptance baskets was retired in UEP-48. Who holds each village and for how long is "
+    "on Insights > Status (/api/v1/kpi/status/holders and /api/v1/kpi/status/panel)."
+)
 
 
-@router.get("/insights/acceptance-baskets")
-def get_baskets(authority: str = "both", db: Session = Depends(get_db),
-                user: User = Depends(require_baskets)) -> dict:
-    counts.ensure_synced(db)
-    return _baskets_call(lambda: baskets.grid(db, user, baskets.authority_filter(authority)))
+@router.get("/insights/acceptance-baskets", deprecated=True, status_code=410)
+def get_baskets(_: User = Depends(require_baskets)) -> dict:
+    """Gone (UEP-48): answers 410 with where to look instead."""
+    raise HTTPException(410, _BASKETS_GONE)
 
 
-@router.get("/insights/acceptance-baskets/cell")
-def get_basket_cell(
-    basket: str = Query(..., max_length=80),
-    bucket: str = Query(..., max_length=20),
-    authority: str = "both",
-    db: Session = Depends(get_db),
-    user: User = Depends(require_baskets),
-) -> dict:
-    return _baskets_call(lambda: baskets.cell(db, user, basket, bucket, baskets.authority_filter(authority)))
+@router.get("/insights/acceptance-baskets/cell", deprecated=True, status_code=410)
+def get_basket_cell(_: User = Depends(require_baskets)) -> dict:
+    """Gone (UEP-48): answers 410 with where to look instead."""
+    raise HTTPException(410, _BASKETS_GONE)
 

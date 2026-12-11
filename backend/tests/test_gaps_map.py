@@ -357,6 +357,10 @@ def test_pm_gets_every_province_and_every_region(client, actors):
         "rate": None,
         "low_sample": True,
         "sites": {"approved": 0, "reached": 0},
+        # UEP-48: not compared (nothing reached), so no place in the ranking.
+        "approval_rate": None,
+        "rank": None,
+        "of": qom["ict"]["of"],
     }
 
 

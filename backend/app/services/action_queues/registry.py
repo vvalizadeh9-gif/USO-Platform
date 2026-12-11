@@ -170,7 +170,7 @@ QUEUES: tuple[QueueDefinition, ...] = (
     # UEP-24 F9: rejected villages waiting in any team's basket (late after
     # 30 days), and the Mojri tracker's age (late past the follow-up days).
     _q("acceptance_team_baskets", Stage.ICT, "Chase team baskets", "In team baskets",
-       "/insights/acceptance-baskets", _STAFF, oversight.team_baskets,
+       "/reports/status?tab=why", _STAFF, oversight.team_baskets,
        sla=SlaKind.DEADLINE, holder=OTHERS, entity="case", unit="villages"),
     # A reminder, never a count (UEP-27): its one item is the tracker itself.
     _q("mojri_tracker", Stage.ICT, "Refresh the Mojri tracker", "Mojri tracker",

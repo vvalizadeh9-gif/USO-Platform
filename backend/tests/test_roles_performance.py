@@ -756,3 +756,174 @@ def test_uep40_f_an_in_app_assignment_counts_for_its_contractor(client, actors):
     assert by_contractor[ALPHA]["villages"] == 22 + 3
     assert by_contractor[BETA]["villages"] == 10 + 4
 
+
+
+# ----- UEP-48: Month book ------------------------------------------------------
+#
+# Today is 10 Mehr 1405: Farvardin 1404 to Shahrivar 1405 are closed (18
+# months) and Mehr is open. Shahrivar holds two DT done sites (M1 06/08, A1
+# 06/20).
+
+
+def _book(client, headers, path="months", status=200):
+    response = client.get(f"/api/v1/month-book/{path}", headers=headers)
+    assert response.status_code == status, response.text
+    return response.json() if status == 200 else response
+
+
+def _tile(view, key):
+    return next(t for t in view["tiles"] if t["key"] == key)
+
+
+def _freeze_due():
+    from app.services.month_book import store
+
+    db = SessionLocal()
+    try:
+        done = store.freeze_due(db)
+        db.commit()
+        return done
+    finally:
+        db.close()
+
+
+def test_month_book_is_pm_and_viewer_only(client, actors):
+    for who in ("pm", "viewer"):
+        _book(client, actors[who])
+    for who in ("coordinator", "rm", "contractor", "admin"):
+        _book(client, actors[who], status=403)
+    _book(client, actors["pm"], "1403-12", status=404)
+    _book(client, actors["pm"], "1405-08", status=404)
+    _book(client, actors["pm"], "1405-13", status=422)
+
+
+def test_strip_runs_from_farvardin_1404_to_the_running_month(client, actors):
+    body = _book(client, actors["pm"])
+    keys = [m["key"] for m in body["months"]]
+    assert keys[0] == "1404-01" and keys[-1] == "1405-07" and len(keys) == 19
+    assert body["current"] == "1405-07"
+    mehr = body["months"][-1]
+    assert mehr["open"] is True and mehr["frozen"] is False
+    # The month's flow is Month's own count: DT done T1 and U1 in Mehr 1-10.
+    assert mehr["flow"]["dt_done"] == _row(_get(client, actors["pm"], "month", month="1405-07"), "dt_done")["now"]
+    # Approvals were not recorded before Mehr 1405: None, never 0.
+    assert body["months"][0]["flow"]["ict_approved"] is None
+
+
+def test_the_running_month_is_live_and_open(client, actors):
+    view = _book(client, actors["pm"], "1405-07")
+    assert view["open"] is True and view["frozen"] is False and view["frozen_at"] is None
+    assert [t["key"] for t in view["tiles"]] == [
+        "on_air", "dt_done", "ict_approved", "cra_approved", "fully_approved"]
+    month = _row(_get(client, actors["pm"], "month", month="1405-07"), "dt_done")
+    assert _tile(view, "dt_done")["value"] == month["now"]
+    assert _tile(view, "dt_done")["villages"] == month["villages"]["now"]
+    assert _tile(view, "on_air")["pip"] is None
+    assert view["can_edit"] is True
+    assert _book(client, actors["viewer"], "1405-07")["can_edit"] is False
+
+
+def test_the_freeze_job_freezes_the_closed_month_once(client, actors):
+    assert _freeze_due() == "1405-06"
+    assert _freeze_due() is None  # Idempotent: the row exists.
+    view = _book(client, actors["pm"], "1405-06")
+    assert view["frozen"] is True and view["backfilled"] is False and view["frozen_at"]
+    assert _tile(view, "dt_done")["value"] == 2
+    from app.models.acceptance import AuditLog
+
+    db = SessionLocal()
+    try:
+        assert db.query(AuditLog).filter_by(action="month_book.frozen").count() == 1
+    finally:
+        db.close()
+
+
+def test_a_frozen_month_never_changes_after_its_data_does(client, actors):
+    from app.models.workitem import Site, WorkItem
+
+    before = _book(client, actors["pm"], "1405-06")
+    db = SessionLocal()
+    try:
+        z1 = db.query(WorkItem).join(Site).filter(Site.site_code == "Z1").one()
+        z1.dt_status, z1.dt_date_gregorian = "Done", sh(1405, 6, 15)
+        db.commit()
+    finally:
+        db.close()
+    after = _book(client, actors["pm"], "1405-06")
+    assert after["tiles"] == before["tiles"] and after["frozen_at"] == before["frozen_at"]
+    # Nothing frozen in the strip moves either; the live Shahrivar would be 3.
+    strip = {m["key"]: m for m in _book(client, actors["pm"])["months"]}
+    assert strip["1405-06"]["flow"]["dt_done"] == 2
+
+
+def test_only_the_pm_writes_the_note_and_every_edit_is_audited(client, actors):
+    r = client.put("/api/v1/month-book/1405-06/note", headers=actors["viewer"], json={"note": "x"})
+    assert r.status_code == 403
+    r = client.put("/api/v1/month-book/1405-07/note", headers=actors["pm"], json={"note": "x"})
+    assert r.status_code == 409  # Not frozen yet.
+    r = client.put("/api/v1/month-book/1405-06/note", headers=actors["pm"],
+                   json={"note": "CRA round 3 went out on the 12th."})
+    assert r.status_code == 200, r.text
+    assert _book(client, actors["viewer"], "1405-06")["note"] == "CRA round 3 went out on the 12th."
+    from app.models.acceptance import AuditLog
+
+    db = SessionLocal()
+    try:
+        assert db.query(AuditLog).filter_by(action="month_book.note_changed").count() == 1
+    finally:
+        db.close()
+
+
+def test_reopen_recomputes_keeps_history_and_needs_a_reason(client, actors):
+    path = "/api/v1/month-book/1405-06/reopen"
+    assert client.post(path, headers=actors["viewer"], json={"reason": "A real correction"}).status_code == 403
+    assert client.post(path, headers=actors["pm"], json={"reason": "short"}).status_code == 422
+    r = client.post(path, headers=actors["pm"], json={"reason": "Z1's DT date was corrected in CPM"})
+    assert r.status_code == 200, r.text
+    view = r.json()
+    assert _tile(view, "dt_done")["value"] == 3  # Now counts Z1 (06/15).
+    assert view["note"] == "CRA round 3 went out on the 12th."  # The note survives.
+    from app.models.acceptance import AuditLog
+    from app.services.month_book import store
+    from app.services.performance.periods import ShamsiMonth
+
+    db = SessionLocal()
+    try:
+        kept = store.history(db, ShamsiMonth(1405, 6))
+        assert len(kept) == 1 and kept[0].reason == "Z1's DT date was corrected in CPM"
+        old = next(t for t in kept[0].payload["tiles"] if t["key"] == "dt_done")
+        assert old["value"] == 2
+        assert db.query(AuditLog).filter_by(action="month_book.reopened").count() == 1
+    finally:
+        db.close()
+
+
+def test_backfill_freezes_every_other_closed_month_once(client, actors):
+    from app.scripts import backfill_month_book
+
+    done = backfill_month_book.main()
+    assert done[0] == "1404-01" and done[-1] == "1405-05" and len(done) == 17
+    assert backfill_month_book.main() == []
+    view = _book(client, actors["pm"], "1405-05")
+    assert view["frozen"] is True and view["backfilled"] is True
+    assert _book(client, actors["pm"], "1405-06")["backfilled"] is False
+
+
+def test_month_book_payload_adds_up(client, actors):
+    view = _book(client, actors["pm"], "1405-07")
+    dt = _tile(view, "dt_done")["value"]
+    assert sum(r["dt"] for r in view["delivered"]) == dt
+    approvals = _tile(view, "ict_approved")["value"] + _tile(view, "cra_approved")["value"]
+    assert sum(r["approvals"] for r in view["delivered"]) == approvals
+    for key in ("dt_done", "ict_approved"):
+        owners = view["owners_by"][key]["contractor"]
+        assert sum(o["now"] for o in owners) == _tile(view, key)["value"]
+    running = {r["key"]: r for r in view["running"]}
+    assert running["dt_done"]["actual"] >= dt
+
+
+def test_month_book_pdf_is_one_page(client, actors):
+    r = client.get("/api/v1/month-book/1405-06.pdf", headers=actors["pm"])
+    assert r.status_code == 200, r.text[:200]
+    assert r.headers["content-type"] == "application/pdf" and r.content[:4] == b"%PDF"
+    assert r.content.count(b"/Type /Page\n") + r.content.count(b"/Type /Page ") <= 1 or b"/Count 1" in r.content

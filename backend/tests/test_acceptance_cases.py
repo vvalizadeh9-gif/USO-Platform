@@ -389,8 +389,11 @@ def test_only_pm_and_coordinators_change_a_basket(client, who):
 def test_roles_on_every_endpoint(client, who):
     for name in ("rm", "admin"):
         assert client.get(f"{API}/inbox", headers=who[name], params={"authority": "ICT"}).status_code == 403
-    assert client.get(INSIGHTS, headers=who["viewer"]).status_code == 200
-    assert client.get(INSIGHTS, headers=who["coord"]).status_code == 200
+    # UEP-48: Acceptance baskets is retired. Its readers get a 410 that says
+    # where to look; everyone else is still refused by the feature check.
+    for name in ("viewer", "coord"):
+        gone = client.get(INSIGHTS, headers=who[name])
+        assert gone.status_code == 410 and "Status" in gone.json()["detail"]
     for name in ("co_a", "power", "rm"):
         assert client.get(INSIGHTS, headers=who[name]).status_code == 403
     assert _save(client, who["viewer"], [V["a1"]], "waiting").status_code == 403
@@ -405,7 +408,7 @@ def _home(client, h) -> dict:
     return {t["queue_key"]: t for g in r.json()["groups"] for t in g["tickets"]}
 
 
-def test_counts_agree_across_inbox_home_and_baskets(client, who):
+def test_counts_agree_across_inbox_and_home(client, who):
     ict, cra = _inbox(client, who["pm"], "ICT"), _inbox(client, who["pm"], "CRA")
     home = _home(client, who["pm"])
     # UEP-37: a village in validation is in the validation count, not here.
@@ -413,27 +416,15 @@ def test_counts_agree_across_inbox_home_and_baskets(client, who):
     assert home["ict_pending"]["count"] == len(waiting_filing)
     assert home["cra_pending"]["count"] == sum(not r["in_validation"] for r in _rows(cra).values())
     assert home["ict_pending"]["acceptance"]["no_comment"] == ict["counts"]["no_comment"]
-    grid = client.get(INSIGHTS, headers=who["pm"]).json()
-    assert grid["open"] == ict["counts"]["all"] + cra["counts"]["all"]
-    assert grid["no_comment"] == ict["counts"]["no_comment"] + cra["counts"]["no_comment"]
-    total = next(c for c in grid["columns"] if c["key"] == "total")["total"]
-    assert total == sum(r["cells"]["total"] for r in grid["rows"]) == grid["open"]
-
     co = _home(client, who["co_a"])
     mine = _inbox(client, who["co_a"], "ICT")
     assert co["ict_case_waiting"]["count"] == sum(
         r["state"] == "waiting" and not r["in_validation"] for r in _rows(mine).values())
 
 
-def test_basket_cell_lists_its_villages(client, who):
-    grid = client.get(INSIGHTS, headers=who["pm"], params={"authority": "ict"}).json()
-    row = next(r for r in grid["rows"] if r["key"] == f"contractor:{IDS['ca']}")
-    r = client.get(f"{INSIGHTS}/cell", headers=who["pm"],
-                   params={"basket": row["key"], "bucket": "total", "authority": "ict"})
-    assert r.status_code == 200, r.text
-    cell = r.json()
-    assert cell["count"] == row["cells"]["total"] and cell["label"] == "Contractor A"
-    assert all(i["authority"] == "ICT" for i in cell["items"])
+def test_basket_cell_is_gone(client, who):
+    assert client.get(f"{INSIGHTS}/cell", headers=who["pm"],
+                      params={"basket": "x", "bucket": "total"}).status_code == 410
 
 
 def test_explorer_side_carries_the_case(client, who):

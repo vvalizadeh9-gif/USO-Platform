@@ -46,6 +46,7 @@ from app.models.mojri import MojriImportRun, MojriTrackerStatus
 from app.models.performance import LifecycleStatusHistory
 from app.models.monthly_plan import ContractorMonthlyPlan
 from app.models.province_assignment import ProvinceAssignmentHistory
+from app.models.month_book import MonthBookSnapshot, MonthBookSnapshotHistory
 from app.models.ranking import RankingPointRule
 from app.models.signin_settings import SignInSettings
 from app.models.sla_policy import SlaPolicy, SlaPolicyHistory
@@ -103,6 +104,8 @@ __all__ = [
     "ProvinceAssignmentHistory",
     "SignInSettings",
     "SlaPolicy",
+    "MonthBookSnapshot",
+    "MonthBookSnapshotHistory",
     "RankingPointRule",
     "SlaPolicyHistory",
     "StoredFile",

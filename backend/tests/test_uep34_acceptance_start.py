@@ -359,16 +359,13 @@ def test_a_later_imported_drive_test_ends_the_in_app_basket_rule(client, who):
     assert village not in _inbox(client, who["A"])
 
 
-def test_home_rail_inbox_and_basket_counts_match(client, who):
+def test_home_rail_and_inbox_counts_match(client, who):
     wi_id, _ = _site(builder="C", villages=3)
     _approve_site(client, who, wi_id)
     inbox = {a: len(_inbox(client, who["A"], a)) for a in ("ICT", "CRA")}
     home = client.get(f"{API}/me/home", headers=who["A"]).json()
     rail = {t["queue_key"]: t["count"] for t in home["rail_tickets"]}
     assert rail["acceptance_filing"] == inbox["ICT"] + inbox["CRA"]
-    grid = client.get(f"{API}/insights/acceptance-baskets", headers=who["pm"]).json()
-    row = next(r for r in grid["rows"] if r["key"] == f"contractor:{IDS['A']}")
-    assert row["cells"]["total"] == inbox["ICT"] + inbox["CRA"]
 
 
 # ---------------------------------------------------------------------------

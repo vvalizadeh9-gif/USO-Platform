@@ -70,6 +70,7 @@ from app.services.acceptance_cases.rules import local_date
 from app.services.performance import definitions as D
 from app.services.performance import facts as F
 from app.services.performance.common import scope_dict, scope_for
+from app.services.performance import waiting
 from app.services.performance.ownership import Ownership
 from app.services.visibility import visible_work_item_ids
 
@@ -151,6 +152,10 @@ class Status:
     villages: list[F.VillageNow]
     stages: dict[str, list[F.VillageNow]]
     columns: dict[str, Column]
+    #: The country's village count at each chain step, when the scope is
+    #: narrower than the country and the reader is not a contractor (UEP-48
+    #: "vs national"; UEP-37 keeps national figures from contractors).
+    national: dict[str, int] | None = None
 
 
 def _age(since: date | None, today: date) -> int | None:
@@ -234,7 +239,10 @@ def build(db: Session, user, scope_text: str | None) -> Status:
                           _dt_entries(db, dt_pending, by_id, own, today)),
         **_acceptance_columns(db, done, ids),
     }
-    return Status(today, scope, own, by_id, villages, stages, columns)
+    national = None
+    if not own and not scope.is_country:
+        national = {key: len(members) for key, members in _stages(facts.villages, own).items()}
+    return Status(today, scope, own, by_id, villages, stages, columns, national)
 
 
 def _stages(villages: list[F.VillageNow], own: bool) -> dict[str, list[F.VillageNow]]:
@@ -552,6 +560,8 @@ BASE_LABELS = {"assigned": "assigned", "on_air": "on air", "dt_done": "DT done"}
 
 def _chain(status_: Status) -> list[dict]:
     counts = _stage_counts(status_)
+    total = counts["assigned"]["villages"]
+    nat = status_.national
     items = []
     for key, base, authority in (OWN_CHAIN if status_.own else CHAIN):
         label = "Assigned to you" if key == "assigned" and status_.own else LABELS[key]
@@ -559,8 +569,24 @@ def _chain(status_: Status) -> list[dict]:
             "key": key, "label": label, "authority": authority, **counts[key],
             "base": base, "base_label": BASE_LABELS.get(base),
             "pct": D.pct(counts[key]["villages"], counts[base]["villages"]) if base else None,
+            # UEP-48: every card as a share of the total villages, and the
+            # country's share beside it when the scope is narrower.
+            "pct_total": D.pct(counts[key]["villages"], total),
+            "national_pct": D.pct(nat[key], nat["assigned"]) if nat else None,
         })
     return items
+
+
+def village_ages(entries: list[Entry], today: date) -> dict[int, int | None]:
+    """Each village's wait in one column: from the earliest start among its
+    rows (a village in two rows has waited since the first)."""
+    since: dict[int, date | None] = {}
+    for e in entries:
+        current = since.get(e.village.id, e.place.since)
+        if e.place.since is not None and (current is None or e.place.since < current):
+            current = e.place.since
+        since[e.village.id] = current
+    return {vid: _age(day, today) for vid, day in since.items()}
 
 
 def _summary(members: list[Entry], today: date) -> dict:
@@ -633,6 +659,7 @@ def _column(status_: Status, column: Column, stage_counts: dict) -> dict:
         "groups": _groups(column.entries),
         "rows": _rows(column.entries, status_.today),
         "owners": _owners(column.entries, status_.today),
+        "ages": waiting.bands(village_ages(column.entries, status_.today).values()),
     }
 
 

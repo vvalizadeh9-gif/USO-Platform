@@ -44,7 +44,7 @@ JSON_ENDPOINTS = (
     "/drive-test/overview", "/drive-test/trend", "/drive-test/flow",
     "/drive-test/plan-delivery", "/drive-test/sites",
     "/acceptance/overview", "/acceptance/sites?metric=onair", "/acceptance/progress",
-    "/acceptance/plan", "/acceptance/trends", "/insights/acceptance-baskets",
+    "/acceptance/plan", "/acceptance/trends",
     "/kpi/area", "/kpi/lenses", "/kpi/month", "/kpi/contractors", "/kpi/summary",
     "/gaps/overview", "/gaps/map",
     "/pip/overview", "/pip/scorecard",
@@ -236,7 +236,7 @@ def test_another_contractors_sites_change_nothing_a_contractor_reads(client, who
         assert path in _changed(theirs, _read_all(client, who["b"])), path
         assert path in _changed(pm, _read_all(client, who["pm"])) or path == "/drive-test/trend"
     for path in ("/kpi/summary", "/kpi/export.xlsx", "/kpi/month", "/kpi/contractors",
-                 "/acceptance/plan", "/insights/acceptance-baskets"):
+                 "/acceptance/plan"):
         assert after[path] == 403, path
 
 

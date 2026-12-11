@@ -69,13 +69,19 @@ def window_pair(month: ShamsiMonth) -> Comparison:
 
 def payload(db: Session, user: User, month: str | None, by: str = BY_ALL) -> dict:
     kpi.require_compare(user)
+    return build(db, month, by)
+
+
+def build(db: Session, month: str | None, by: str = BY_ALL, facts: F.Facts | None = None) -> dict:
+    """The Month payload, without the reader check: what Month shows, and
+    what the Month book freezes (UEP-48)."""
     if by not in (BY_ALL, BY_OWNERS) and by not in BY_LENSES:
         raise HTTPException(
             422, f"by must be one of {BY_ALL}, {BY_OWNERS}, {', '.join(BY_LENSES)}"
         )
 
     pair = window_pair(parse_month(month))
-    facts = F.load(db)
+    facts = facts or F.load(db)
     ownership = Ownership.load(db) if by != BY_ALL else None
     if by == BY_OWNERS:
         lenses: tuple[str, ...] = OWNER_LENSES

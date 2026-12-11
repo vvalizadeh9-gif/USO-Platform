@@ -1,0 +1,139 @@
+# Insights (UEP-48)
+
+Insights answers "where does the programme stand, who holds what is left, and
+what did each month deliver". Before UEP-48 it had six menu items, and Roles
+performance had six tabs inside it: eleven views, several answering the same
+question. UEP-48 makes it one flat list of eight pages (Vahid, 10–11 Dec 2026).
+
+## The menu
+
+| # | Rail item | Route | The question it answers | Feature |
+|---|---|---|---|---|
+| 1 | Drive test | `/reports/drive-test` | Where is the drive test, month by month? (UEP-45) | `insights_dashboards` |
+| 2 | Acceptance | `/reports/acceptance` | Where are ICT and CRA, month by month? (UEP-46) | `insights_dashboards` |
+| 3 | Status | `/reports/status` | Why is the rest not done, and who holds it? | `roles_performance` |
+| 4 | Map | `/reports/map` | Which province or CRA region is behind? | `roles_performance` |
+| 5 | Daybook | `/reports/daybook` | Who did what, by day? (UEP-43b) | `roles_performance` |
+| 6 | Ranking | `/reports/ranking` | Who is ahead of their peers? (UEP-44) | `roles_performance` |
+| 7 | Month book | `/reports/month-book` | What did each month deliver, frozen as it was? | `roles_performance`, PM and Viewer |
+| 8 | Lifecycle gaps | `/reports/gaps` | Kept for now; to be removed later | `lifecycle_gaps` |
+
+Admin gets **User activity** (`/admin/activity`, feature `user_activity`, PM and
+Viewer). The province-owner mapping ("Exports") moved to Data as **Province
+owners** (`/admin/province-owners`, feature `kpi_mapping`). Acceptance baskets is
+retired: its page is gone, its endpoints answer 410, and its feature row stays
+(labelled retired) so existing grants keep loading. Overview (Pulse) is paused
+and not built.
+
+Every old `/reports/kpi/<tab>` link redirects with its query: `daybook`,
+`status`, `ranking`, `map` to their new route; `area` to
+`/reports/status?tab=national` with `lens`/`key` folded into `scope`; `month` to
+`/reports/month-book`; `mapping` to `/admin/province-owners`.
+
+## Architecture
+
+```
+frontend/src/pages/insights/
+  status/     StatusPage, WhyTab, HoldersTab, NationalTab, HoldersPanel, model.js
+  map/        CoverageMap.jsx, coverageMap.js (moved from pages/reports)
+  monthbook/  MonthBookPage, model.js
+  daybook/    the UEP-43b tab, moved as is, own PageHeader
+  ranking/    the UEP-44 tab, moved as is, own PageHeader
+frontend/src/pages/admin/activity/   ActivityPage, model.js
+frontend/src/components/   AgeBands, CountUp, RateRing, SidePanel (shared)
+
+backend/app/services/performance/holders.py   Who holds it + the side panel
+backend/app/services/month_book/              compute, store, freeze, PDF
+backend/app/services/user_activity.py         Admin › User activity
+backend/app/core/activity_labels.py           audit action -> plain words
+```
+
+Every page reads the server's scope (`services/kpi.resolve_scope`): PM and
+Viewer see the whole country and may pick any scope, a coordinator or RM sees
+their own provinces, a contractor their own work, and anyone else gets a 403.
+Nothing on the screen computes a measure; `model.js` files hold only display
+rules (sorting, tinting, labels) and are unit tested.
+
+### Why the holders table and the panel are one fold
+
+Status is already a list of `Entry` (one village sitting in one row of one
+column, `services/performance/status.py`). `holders.py` tags each entry with
+its province, CRA region, contractor, coordinator and RM (today's ownership,
+as Status and Area use) and folds that list:
+
+* **Who holds it** groups it by one of those five keys;
+* **the side panel** filters it by any of them (plus stage and reason) and
+  groups what is left by each of the others.
+
+So the table, the panel, the "Why not done" boxes and the Excel list cannot
+disagree: they count the same entries.
+
+## Definitions
+
+No count changes meaning. Each figure is the one `definitions.py`,
+`drive_test_analytics` and the UEP-46 acceptance rules already define.
+
+* **Waiting since.** Drive test: from launch (not started), the live
+  assignment (with contractor) or the start of the problem spell (problematic),
+  as Status has defined since UEP-43a. ICT and CRA: from the case date, the
+  filing date or the last rejection (UEP-46), or the DT date when no case exists.
+* **Oldest wait.** In a row: the days since the longest-waiting village in the
+  row started waiting. A village with no start date has no age and is left out
+  of the oldest wait, never counted as 0.
+* **Age bands.** Under 1 month (0–29 days), 1 to 3 months (30–89), 3 to 6
+  months (90–179), Over 6 months (180 and more). A village with no start date
+  falls in "No start date", shown only when it is not zero, so the bands always
+  add up to the total.
+* **Who holds it, Total.** Total = DT not done + ICT not approved + CRA not
+  approved. A village waiting for both ICT and CRA is counted in both columns,
+  because it is two pieces of work for two authorities. Within a column a
+  village is counted once, even when it sits in two reason rows (open fixes in
+  two problem categories).
+* **The panel.** Its total is the same count as the cell clicked. Every section
+  adds up to it, except Reason in the drive-test column, where a site with
+  open fixes in two categories is in both rows (as on Why not done).
+* **vs national.** A chain card's "+n vs national" is the scope's share of its
+  total villages minus the country's share, in points. It is not shown to a
+  contractor (UEP-37).
+
+## Month book freeze rules
+
+* A Shamsi month is **frozen at its end** (23:59 Tehran time on its last day)
+  and **never recalculated**: `month_book_snapshots` keeps exactly what the page
+  shows (tiles, PIP, running totals, the Month owner splits, who delivered it,
+  coordinators) as JSON, with `schema_version`.
+* The hourly daily-jobs loop freezes the month that has just closed, once: a
+  row that exists is never touched. Each freeze is audited `month_book.frozen`.
+* Months closed before the deploy are rebuilt once from today's data with
+  `python -m app.scripts.backfill_month_book`. Those rows carry
+  `backfilled: true` and the page says "Rebuilt on <date>", not "Frozen".
+* The running month is computed live and marked "Open".
+* The only thing in a frozen month that can change is the **PM note** (one per
+  month, PM only, every edit audited `month_book.note_changed`).
+* **Reopen** (PM only, with a reason) recomputes a frozen month after a real
+  data correction. The old payload is kept in `month_book_snapshot_history`,
+  and the reopen is audited `month_book.reopened`.
+* Tiles count each measure in its own unit, as Month does: On air and DT done in
+  sites (villages beside them), ICT, CRA and Fully accepted in villages. The PIP
+  is the approved contractor PIP of the matching stream (DT, ICT, CRA,
+  Acceptance); On air has no PIP.
+* **Who delivered it** credits each contractor with the site's contractor
+  (`facts.SiteNow.contractor`, as Month). Points use the Ranking rules in force
+  when the month is frozen.
+* **Coordinators:** *Filed* is ICT and CRA filings submitted in the month and
+  *Validated* is filings validated in the month, each credited to the
+  coordinator who owned the village's province on that day (`ownership.py`).
+
+## User activity
+
+* Actions are `audit_logs` rows with a user, other than sign-in and sign-out
+  rows. Sign-ins are `LOGIN_SUCCESS` rows. Days since the last sign-in come
+  from `users.last_login_at`. `login_attempts` is not read: it holds only
+  failed sign-ins and is pruned.
+* An active user signed in or did at least one thing in the range; the base is
+  every active account. A quiet user has not signed in for 7 days or more.
+* Each action gets plain words from `core/activity_labels.py`. Read-only
+  actions (exports, evidence opened) count as actions and read as views or
+  exports.
+* The range is Today, 7 days, 30 days or a custom range of at most 92 days, in
+  Tehran days.
