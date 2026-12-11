@@ -74,6 +74,8 @@ export const FEATURE = Object.freeze({
   ADMIN_OVERVIEW: 'admin_overview',
   SYSTEM_HEALTH: 'system_health',
   AUDIT_LOG: 'audit_log',
+  /** Admin › User activity (UEP-48): PM and Viewer. */
+  USER_ACTIVITY: 'user_activity',
 })
 
 /** The pre-UEP-25 name, kept so area checks read as they did. */

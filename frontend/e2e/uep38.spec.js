@@ -70,7 +70,9 @@ async function check(page, name, viewport, include = '.uep-shell', skip = []) {
   expect.soft(m.sw, `${name} page width`).toBeLessThanOrEqual(m.w)
   expect.soft(m.slid, `${name} sideways scroll`).toEqual([])
   expect.soft(m.rail, `${name} rail`).toBeGreaterThanOrEqual(0)
-  const { violations } = await new AxeBuilder({ page }).include(include).withTags(TAGS)
+  // Map labels keep their contrast through an SVG halo axe cannot see; see
+  // coverageMapBands.test.js for their ink-on-band check.
+  const { violations } = await new AxeBuilder({ page }).include(include).exclude('.ins-ml').withTags(TAGS)
     .disableRules(skip).analyze()
   expect.soft(
     violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).slice(0, 3).join(', ')}`),
@@ -99,15 +101,15 @@ for (const viewport of VIEWPORTS) {
       await check(page, 'acceptance', viewport)
     })
 
-    test('contractor: My area and the map', async ({ page }) => {
+    test('contractor: Against national and the map', async ({ page }) => {
       await asContractor(page)
-      await page.goto('/reports/kpi/area')
-      await expect(page.getByTestId('rp-rank-totals')).toBeVisible()
+      await page.goto('/reports/status?tab=national')
+      await expect(page.getByText('Ranked against national')).toBeVisible()
       await check(page, 'area', viewport)
-      await page.goto('/reports/kpi/map')
+      await page.goto('/reports/map')
       await expect(page.getByTestId('cov-map-ict')).toBeVisible()
-      const buttons = page.getByRole('group', { name: 'Map' }).getByRole('button')
-      const [ict, cra] = [await buttons.nth(0).boundingBox(), await buttons.nth(1).boundingBox()]
+      const tabs = page.getByRole('navigation', { name: 'Map' }).getByRole('link')
+      const [ict, cra] = [await tabs.nth(0).boundingBox(), await tabs.nth(1).boundingBox()]
       expect(cra.y).toBe(ict.y)
       await check(page, 'map', viewport)
     })

@@ -13,7 +13,7 @@ import HomeOverview, { OverviewSkeleton } from './home/HomeOverview'
 import RegionSummary from './home/RegionSummary'
 import WorkCard from './home/WorkCard'
 import { WAITING, allTickets, englishDate, greeting, statusClass, statusLabel, summaryLines } from './home/homeLogic'
-import { useRpData } from './reports/rolesPerformance/hooks'
+import { useRpData } from './insights/shared/hooks'
 import { formatNumber } from '../lib/numbers'
 import '../styles/home.css'
 

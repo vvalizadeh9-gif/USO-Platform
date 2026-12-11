@@ -485,7 +485,7 @@ def test_the_map_asset_has_every_province_and_region_and_nothing_else():
     asset = json.loads(
         (
             Path(__file__).resolve().parents[2]
-            / "frontend/src/pages/reports/iranMap.json"
+            / "frontend/src/pages/insights/map/iranMap.json"
         ).read_text(encoding="utf-8")
     )
     assert {fa: p["region"] for fa, p in asset["provinces"].items()} == {

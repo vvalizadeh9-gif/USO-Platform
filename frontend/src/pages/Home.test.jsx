@@ -68,8 +68,8 @@ describe('the region landing (Regional Manager)', () => {
     expect(rows.map((r) => r.querySelector('.hw-row-label').textContent)).toEqual(['On air', 'DT done', 'ICT approved', 'CRA approved'])
     expect(rows.map((r) => r.querySelector('.hw-row-count').textContent)).toEqual(['1,000', '800', '500', '400'])
     expect(rows.map((r) => r.getAttribute('href'))).toEqual([
-      '/reports/kpi/area?measure=onair', '/reports/kpi/area?measure=dt',
-      '/reports/kpi/area?measure=ict', '/reports/kpi/area?measure=cra',
+      '/reports/status?tab=national&measure=onair', '/reports/status?tab=national&measure=dt',
+      '/reports/status?tab=national&measure=ict', '/reports/status?tab=national&measure=cra',
     ])
     expect(api.get).toHaveBeenCalledWith('/kpi/area', { params: {} })
   })
@@ -82,11 +82,11 @@ describe('the region landing (Regional Manager)', () => {
     expect(screen.queryByRole('heading', { name: 'Your work' })).not.toBeInTheDocument()
   })
 
-  it('offers exactly Explorer, Roles performance and Lifecycle gaps', async () => {
+  it('offers exactly Explorer, the Insights pages and Lifecycle gaps', async () => {
     as('RegionalManager')
     draw()
     await screen.findByRole('heading', { name: 'Your region' })
-    expect(appNames()).toEqual(['Explorer', 'Roles performance', 'Lifecycle gaps'])
+    expect(appNames()).toEqual(['Explorer', 'Status', 'Map', 'Daybook', 'Ranking', 'Lifecycle gaps'])
   })
 
   it('says what went wrong when the region does not load', async () => {

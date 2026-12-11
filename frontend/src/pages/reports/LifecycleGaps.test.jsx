@@ -412,7 +412,7 @@ describe('around the tiles', () => {
       <MemoryRouter initialEntries={['/reports/gaps?tab=map']}>
         <Routes>
           <Route path="/reports/gaps" element={<LifecycleGaps />} />
-          <Route path="/reports/kpi/map" element={<p>the map</p>} />
+          <Route path="/reports/map" element={<p>the map</p>} />
         </Routes>
       </MemoryRouter>
     )

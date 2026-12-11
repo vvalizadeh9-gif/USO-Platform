@@ -13,7 +13,7 @@
  * endpoint re-checks them server-side.
  */
 import { FEATURE as F, meets } from '../lib/access'
-import { canFile, canOpenMonthlyPlan, isTeamBasketRole } from '../lib/roles'
+import { canCompare, canFile, canOpenMonthlyPlan, isTeamBasketRole } from '../lib/roles'
 
 /**
  * @typedef {'rollout' | 'planning' | 'insights' | 'platform'} AppGroup
@@ -197,24 +197,27 @@ export const APPS = Object.freeze([
     group: 'insights',
     // No app-level list: each page names its roles, so a role with none of
     // them (Admin, the problem-category owners) has no Insights at all.
+    // UEP-48: a flat list. Roles performance's tabs are pages of their own;
+    // Acceptance baskets is gone (Status › Who holds it answers it); Exports
+    // moved to Data › Province owners.
     pages: [
-      { id: 'dashboards', label: 'Drive test dashboard', route: '/reports/drive-test', need: F.INSIGHTS_DASHBOARDS },
-      { id: 'acceptance-dashboard', label: 'Acceptance dashboard', route: '/reports/acceptance', need: F.INSIGHTS_DASHBOARDS },
+      { id: 'dashboards', label: 'Drive test', route: '/reports/drive-test', need: F.INSIGHTS_DASHBOARDS },
+      { id: 'acceptance-dashboard', label: 'Acceptance', route: '/reports/acceptance', need: F.INSIGHTS_DASHBOARDS },
       {
-        id: 'roles', label: 'Roles performance', route: '/reports/kpi', need: F.ROLES_PERFORMANCE,
-        description: 'Delivery and acceptance against national',
+        id: 'status', label: 'Status', route: '/reports/status', need: F.ROLES_PERFORMANCE,
+        description: 'Why the rest is not done, and who holds it',
+      },
+      { id: 'map', label: 'Map', route: '/reports/map', need: F.ROLES_PERFORMANCE, description: 'ICT and CRA approval on the map' },
+      { id: 'daybook', label: 'Daybook', route: '/reports/daybook', need: F.ROLES_PERFORMANCE, description: 'The work done, day by day' },
+      { id: 'ranking', label: 'Ranking', route: '/reports/ranking', need: F.ROLES_PERFORMANCE, description: 'Points by the Ranking rules' },
+      {
+        id: 'month-book', label: 'Month book', route: '/reports/month-book', need: { all: [F.ROLES_PERFORMANCE, canCompare] },
+        description: 'Every month, frozen at month end',
       },
       {
         id: 'gaps', label: 'Lifecycle gaps', route: '/reports/gaps', need: F.LIFECYCLE_GAPS,
         description: 'Where approvals are still waiting',
       },
-      // UEP-22: every acceptance basket against time in basket.
-      {
-        id: 'acceptance-baskets', label: 'Acceptance baskets', route: '/insights/acceptance-baskets', need: F.ACCEPTANCE_BASKETS,
-        description: 'Who holds each acceptance case, and for how long',
-        icon: 'inventory-management', tile: '--uep-app-monthly-plan',
-      },
-      { id: 'exports', label: 'Exports', route: '/reports/kpi/mapping', need: F.KPI_MAPPING },
     ],
   },
   {
@@ -242,6 +245,11 @@ export const APPS = Object.freeze([
       { id: 'system-health', label: 'System health', route: '/admin?tab=health', need: F.SYSTEM_HEALTH, adminDuplicate: true },
       // UEP-29: PM's way in to Admin > Data import.
       { id: 'data-import', label: 'Data import', route: '/admin?tab=data-import', need: F.DATA_IMPORT, adminDuplicate: true },
+      // UEP-48: was Insights › Exports.
+      { id: 'province-owners', label: 'Province owners', route: '/admin/province-owners', need: F.KPI_MAPPING },
+      // UEP-48: PM and Viewer read Admin › User activity from here, as they
+      // do Access and System health.
+      { id: 'user-activity', label: 'User activity', route: '/admin/activity', need: F.USER_ACTIVITY, adminDuplicate: true },
     ],
   },
   {
@@ -311,6 +319,10 @@ export const APPS = Object.freeze([
       {
         id: 'audit', section: 'Data', label: 'Audit log', route: '/admin?tab=audit', need: F.AUDIT_LOG,
         icon: 'document', tile: '--uep-app-admin',
+      },
+      {
+        id: 'user-activity', section: 'People', label: 'User activity', route: '/admin/activity', need: F.USER_ACTIVITY,
+        icon: 'activity', tile: '--uep-app-admin',
       },
     ],
   },

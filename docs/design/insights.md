@@ -34,13 +34,16 @@ Every old `/reports/kpi/<tab>` link redirects with its query: `daybook`,
 
 ```
 frontend/src/pages/insights/
-  status/     StatusPage, WhyTab, HoldersTab, NationalTab, HoldersPanel, model.js
-  map/        CoverageMap.jsx, coverageMap.js (moved from pages/reports)
+  status/     StatusPage, WhyTab, HoldersTab, NationalTab, HoldersPanel,
+              ChainCards, useScopeFilter, useGroupBy, model.js
+  map/        MapPage, CoverageMap.jsx, coverageMap.js
   monthbook/  MonthBookPage, model.js
-  daybook/    the UEP-43b tab, moved as is, own PageHeader
-  ranking/    the UEP-44 tab, moved as is, own PageHeader
+  daybook/    the UEP-43b tab, moved as is
+  ranking/    the UEP-44 tab, moved as is
 frontend/src/pages/admin/activity/   ActivityPage, model.js
-frontend/src/components/   AgeBands, CountUp, RateRing, SidePanel (shared)
+frontend/src/components/insights/    AgeBands, CountUp, RateRing, SidePanel,
+                                     QueryTabs, useInsights, insightsModel
+frontend/src/styles/insights.css     the .ins scope (palette in uep-tokens.css)
 
 backend/app/services/performance/holders.py   Who holds it + the side panel
 backend/app/services/month_book/              compute, store, freeze, PDF
@@ -67,6 +70,22 @@ as Status and Area use) and folds that list:
 
 So the table, the panel, the "Why not done" boxes and the Excel list cannot
 disagree: they count the same entries.
+
+Every page uses the Design C page header (UEP-47). Tabs, grouping, month,
+range and filters live in the query string, so a link or a reload opens the
+same view. The map ramp (six teal steps, labels picked for 4.5:1 on each step
+in both themes) is in `uep-tokens.css` and checked by
+`coverageMapBands.test.js`. Motion (count-ups, growing bars, line draw,
+staggered cards) is off under `prefers-reduced-motion`.
+
+### Placement decisions made while building
+
+* Home's "Chase team baskets" card now opens Status › Why not done (Vahid,
+  11 Dec).
+* The Viewer's landing page is Status (it was Roles performance).
+* User activity sits in the Admin app and, for PM and Viewer, also in Data.
+* Reopen has no button yet; it is API only, so a reopen stays a deliberate act.
+* The Home region summary's area links open Status › Against national.
 
 ## Definitions
 

@@ -327,7 +327,7 @@ export const kpiLenses = { selectable: true, options: {} }
 // The detail panels' owner rows are split from each shape's own figures, so
 // they add up the way the server's folds do.
 
-const IRAN = JSON.parse(readFileSync(new URL('../src/pages/reports/iranMap.json', import.meta.url), 'utf8'))
+const IRAN = JSON.parse(readFileSync(new URL('../src/pages/insights/map/iranMap.json', import.meta.url), 'utf8'))
 
 const stretchFig = (stopped, reached) => ({
   stopped,

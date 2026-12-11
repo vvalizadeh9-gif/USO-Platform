@@ -94,7 +94,7 @@ export const NAV_SECTIONS = [
     items: [
       // Admin has no roles_performance grant, which keeps this out of their sidebar
       // -- and the server refuses them every endpoint behind it.
-      { to: '/reports/kpi', label: 'Roles Performance', icon: Users, need: F.ROLES_PERFORMANCE },
+      { to: '/reports/status', label: 'Status', icon: Users, need: F.ROLES_PERFORMANCE },
       // Same roles, and for the same reason: it reads the same villages under
       // the same scope rule, and the server refuses Admin every endpoint
       // behind it.

@@ -138,7 +138,7 @@ describe('who the monthly plan is offered to', () => {
 describe('homeFor', () => {
   it('keeps the built-in start pages', () => {
     expect(homeFor(as('Admin'))).toBe('/admin')
-    expect(homeFor(as('Viewer'))).toBe('/reports/kpi')
+    expect(homeFor(as('Viewer'))).toBe('/reports/status')
     expect(homeFor(as('PM'))).toBe('/home')
   })
 

@@ -35,10 +35,10 @@ async function expectNoPageScroll(page) {
 async function open(page, tab = 'gaps') {
   await signIn(page)
   if (tab === 'map') {
-    // The map left Lifecycle gaps (UEP-13 §3.12): Roles performance › Map is
-    // the only map, and the old ?tab=map link lands there.
+    // The map left Lifecycle gaps (UEP-13 §3.12): Insights › Map is the only
+    // map, and the old ?tab=map link lands there.
     await page.goto('/reports/gaps?tab=map')
-    await expect(page).toHaveURL(/\/reports\/kpi\/map/)
+    await expect(page).toHaveURL(/\/reports\/map/)
     await expect(page.getByTestId('cov-map-ict')).toBeVisible()
   } else {
     await page.goto('/reports/lifecycle-gaps')
@@ -99,7 +99,7 @@ for (const viewport of VIEWPORTS) {
 
     test('the coverage map fits, empty and with a shape selected', async ({ page }) => {
       await open(page, 'map')
-      await expect(page.getByText('Select a province on the map')).toBeVisible()
+      await expect(page.getByRole('group', { name: 'provinces ranked, lowest first' })).toBeVisible()
       await expectNoPageScroll(page)
 
       await page.locator('[data-shape="تهران"]').click({ force: true })
@@ -107,8 +107,8 @@ for (const viewport of VIEWPORTS) {
       await expectNoPageScroll(page)
       await shoot(page, 'map-province', viewport)
 
-      await page.getByRole('button', { name: 'CRA', exact: true }).click()
-      await expect(page.getByText('Select a CRA region on the map')).toBeVisible()
+      await page.getByRole('link', { name: 'CRA by region' }).click()
+      await expect(page.getByRole('group', { name: 'CRA regions ranked, lowest first' })).toBeVisible()
       await page.locator('[data-shape="North"]').click({ force: true })
       await expect(page.getByRole('region', { name: 'North detail' })).toBeVisible()
       await expectNoPageScroll(page)

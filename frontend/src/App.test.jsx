@@ -53,11 +53,16 @@ vi.mock('./pages/Home', () => page('home'))
 vi.mock('./pages/filing/FilingPage', () => located('filing'))
 vi.mock('./pages/filing/FillByLetterPage', () => located('fill-by-letter'))
 vi.mock('./pages/filing/BasketPage', () => located('my-basket'))
-vi.mock('./pages/reports/AcceptanceBaskets', () => page('baskets'))
 vi.mock('./pages/validation/ValidationPage', () => located('validation'))
 vi.mock('./pages/monthlyplan/MonthlyPlan', () => page('monthly-plan'))
 vi.mock('./pages/reports/AcceptanceDashboard', () => page('acceptance'))
-vi.mock('./pages/reports/rolesPerformance/RolesPerformance.jsx', () => page('kpi'))
+vi.mock('./pages/insights/status/StatusPage.jsx', () => located('status'))
+vi.mock('./pages/insights/map/MapPage.jsx', () => located('map'))
+vi.mock('./pages/insights/daybook/DaybookPage.jsx', () => located('daybook'))
+vi.mock('./pages/insights/ranking/RankingPage.jsx', () => located('ranking'))
+vi.mock('./pages/insights/monthbook/MonthBookPage.jsx', () => located('month-book'))
+vi.mock('./pages/admin/activity/ActivityPage.jsx', () => page('activity'))
+vi.mock('./pages/reports/KpiMapping', () => page('province-owners'))
 vi.mock('./pages/mojri/MojriImport', () => page('mojri'))
 vi.mock('./pages/Admin', () => page('admin'))
 vi.mock('./pages/reports/LifecycleGaps.jsx', () => page('gaps'))
@@ -142,9 +147,9 @@ describe('where "/" lands', () => {
     expect(await landOn('/')).toBe('home')
   })
 
-  it('sends a Viewer to Roles Performance', async () => {
+  it('sends a Viewer to Insights › Status', async () => {
     signedInAs('Viewer')
-    expect(await landOn('/')).toBe('kpi')
+    expect(await landOn('/')).toBe('status')
   })
 })
 
@@ -156,7 +161,7 @@ describe('the Home route', () => {
   })
 
   it.each([
-    ['Viewer', 'kpi'],
+    ['Viewer', 'status'],
     ['Admin', 'admin'],
   ])('sends %s to their own landing instead of a Home they do not have', async (role, home) => {
     signedInAs(role)
@@ -245,7 +250,8 @@ describe('role access matrix routes', () => {
   const FIVE = ['NwgPlanning', 'ManagedService', 'HuaweiCleanup', 'CpgPower', 'CpgRolloutPM']
 
   it.each([
-    ['/reports/kpi', 'kpi'],
+    ['/reports/status', 'status'],
+    ['/reports/map', 'map'],
     ['/reports/gaps', 'gaps'],
     ['/explorer', 'explorer'],
     ['/explorer/sites/7', 'site-record'],
@@ -256,7 +262,8 @@ describe('role access matrix routes', () => {
 
   it.each([
     '/reports/drive-test', '/reports/acceptance', '/drive-test/sites', '/my-work', '/filing',
-    '/insights/acceptance-baskets', '/monthly-plan', '/drive-test', '/health-check', '/validation/ict', '/reports/kpi/mapping',
+    '/monthly-plan', '/drive-test', '/health-check', '/validation/ict', '/admin/province-owners',
+    '/reports/month-book', '/admin/activity',
   ])('shows a Regional Manager no access at %s', async (path) => {
     signedInAs('RegionalManager')
     expect(await landOn(path)).toBe('no-access')
@@ -270,8 +277,8 @@ describe('role access matrix routes', () => {
   })
 
   it.each(FIVE.flatMap((role) => [
-    [role, '/reports/kpi'], [role, '/reports/gaps'], [role, '/reports/drive-test'],
-    [role, '/reports/acceptance'], [role, '/insights/acceptance-baskets'],
+    [role, '/reports/status'], [role, '/reports/gaps'], [role, '/reports/drive-test'],
+    [role, '/reports/acceptance'], [role, '/reports/month-book'],
   ]))('shows %s no access at %s', async (role, path) => {
     signedInAs(role)
     expect(await landOn(path)).toBe('no-access')
@@ -296,24 +303,72 @@ describe('role access matrix routes', () => {
     expect(await landOn('/acceptance/basket')).toBe('no-access')
   })
 
-  it.each(['PM', 'Coordinator', 'Viewer'])('opens Acceptance baskets for %s', async (role) => {
+  // UEP-48: Acceptance baskets is gone; its address lands on Status.
+  it('sends the old Acceptance baskets address to Status › Why not done', async () => {
+    signedInAs('PM')
+    expect(await landOn('/insights/acceptance-baskets')).toBe('status')
+    expect(screen.getByTestId('page').dataset.at).toBe('/reports/status?tab=why')
+  })
+
+  it.each(['PM', 'Viewer'])('opens Month book and User activity for %s', async (role) => {
     signedInAs(role)
-    expect(await landOn('/insights/acceptance-baskets')).toBe('baskets')
+    expect(await landOn('/reports/month-book')).toBe('month-book')
+    cleanup()
+    expect(await landOn('/admin/activity')).toBe('activity')
+  })
+
+  it.each(['Coordinator', 'Contractor'])('keeps %s out of Month book and User activity', async (role) => {
+    signedInAs(role)
+    expect(await landOn('/reports/month-book')).toBe('no-access')
+    cleanup()
+    expect(await landOn('/admin/activity')).toBe('no-access')
+  })
+
+  it('opens Province owners for the PM only', async () => {
+    signedInAs('PM')
+    expect(await landOn('/admin/province-owners')).toBe('province-owners')
+    cleanup()
+    signedInAs('Viewer')
+    expect(await landOn('/admin/province-owners')).toBe('no-access')
   })
 
   it.each(['PM', 'Coordinator', 'Viewer', 'Contractor'])(
-    'keeps %s on the dashboards, Roles performance and Lifecycle gaps',
+    'keeps %s on the dashboards, Status, Map, Daybook, Ranking and Lifecycle gaps',
     async (role) => {
       signedInAs(role)
       for (const [path, expected] of [
         ['/reports/drive-test', 'dt-dashboard'], ['/reports/acceptance', 'acceptance'],
-        ['/reports/kpi', 'kpi'], ['/reports/gaps', 'gaps'], ['/explorer', 'explorer'],
+        ['/reports/status', 'status'], ['/reports/map', 'map'], ['/reports/daybook', 'daybook'],
+        ['/reports/ranking', 'ranking'], ['/reports/gaps', 'gaps'], ['/explorer', 'explorer'],
       ]) {
         cleanup()
         expect(await landOn(path)).toBe(expected)
       }
     },
   )
+})
+
+// UEP-48: every old Roles performance address lands on its new page, with
+// its query.
+describe('old Roles performance links', () => {
+  it.each([
+    ['/reports/kpi', '/reports/status'],
+    ['/reports/kpi/status?scope=rm:Nobakht', '/reports/status?scope=rm%3ANobakht'],
+    ['/reports/kpi/daybook', '/reports/daybook'],
+    ['/reports/kpi/ranking?period=week', '/reports/ranking?period=week'],
+    ['/reports/kpi/map', '/reports/map'],
+    ['/reports/kpi/month?month=1405-05', '/reports/month-book?month=1405-05'],
+    ['/reports/kpi/area?lens=rm&key=Nobakht&measure=dt', '/reports/status?measure=dt&scope=rm%3ANobakht&tab=national'],
+  ])('sends %s to %s', async (from, to) => {
+    signedInAs('PM')
+    await landOn(from)
+    expect(screen.getByTestId('page').dataset.at).toBe(to)
+  })
+
+  it('sends the old mapping page to Data › Province owners', async () => {
+    signedInAs('PM')
+    expect(await landOn('/reports/kpi/mapping')).toBe('province-owners')
+  })
 })
 
 // The drive test used to be two tabs at the end of the Health Check row, and

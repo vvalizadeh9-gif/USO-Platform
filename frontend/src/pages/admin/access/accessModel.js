@@ -32,7 +32,7 @@ export const LANDINGS = [
   { value: 'work', label: 'Work home' },
   { value: '/explorer', label: 'Explorer' },
   { value: '/reports/drive-test', label: 'Drive test dashboard' },
-  { value: '/reports/kpi', label: 'Roles performance' },
+  { value: '/reports/status', label: 'Status' },
   { value: '/admin', label: 'Admin' },
 ]
 

@@ -950,7 +950,7 @@ def _attribution(province_fa: str | None, contractor: str | None, mapping) -> st
 # A village's province is the one its site carries from CPM -- the same
 # ``provinces`` row every figure on this page is grouped by. Nothing is placed
 # by coordinates. Each province row is keyed by that Persian name, which is
-# what the page's map asset (``frontend/src/pages/reports/iranMap.json``, built
+# what the page's map asset (``frontend/src/pages/insights/map/iranMap.json``, built
 # by ``scripts/build-iran-map.py``) is keyed by too, so the join is the same
 # string on both sides.
 #

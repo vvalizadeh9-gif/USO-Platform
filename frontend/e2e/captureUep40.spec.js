@@ -86,8 +86,8 @@ test.describe('UEP-40 screenshots', () => {
   for (const [name, who] of [['pm', F.PM], ['contractor', F.CONTRACTOR]]) {
     test(`pipeline with pending rows, ${name}`, async ({ page }) => {
       await signIn(page, who)
-      await page.goto('/reports/kpi/area')
-      await expect(page.getByText('Fully pending').first()).toBeVisible({ timeout: 20000 })
+      await page.goto('/reports/status?tab=national')
+      await expect(page.getByText('Ranked against national').first()).toBeVisible({ timeout: 20000 })
       await settle(page)
       await shot(page, `pipeline-${name}`)
     })
