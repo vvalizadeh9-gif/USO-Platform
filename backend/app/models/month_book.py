@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint
+from sqlalchemy import JSON, Boolean, CheckConstraint, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -28,6 +28,7 @@ class MonthBookSnapshot(Base):
     __table_args__ = (
         UniqueConstraint("shamsi_year", "shamsi_month", "scope_kind", "scope_key",
                          name="uq_month_book_month_scope"),
+        CheckConstraint("shamsi_month BETWEEN 1 AND 12", name="ck_month_book_month"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
