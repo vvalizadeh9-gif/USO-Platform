@@ -574,3 +574,167 @@ def test_lenses_list_the_contractors_for_a_coordinator(client, actors):
     assert body["selectable"] is False
     assert isinstance(body["contractors"], list)
     assert "contractors" not in client.get("/api/v1/kpi/lenses", headers=actors["alpha"]).json()
+
+
+# ----- UEP-48: Who holds it, the side panel, ages and vs national -------------
+
+GROUPINGS = ("province", "region", "contractor", "coordinator", "rm")
+SCOPES = (None, f"contractor:{ALPHA}", f"province:{TEHRAN}")
+
+
+def _holders(client, headers, status=200, **params):
+    response = client.get("/api/v1/kpi/status/holders", headers=headers, params=params)
+    assert response.status_code == status, response.text
+    return response.json() if status == 200 else response
+
+
+def _panel(client, headers, filters=(), status=200, **params):
+    response = client.get("/api/v1/kpi/status/panel", headers=headers,
+                          params=[*(("f", f) for f in filters), *params.items()])
+    assert response.status_code == status, response.text
+    return response.json() if status == 200 else response
+
+
+def _pending(payload) -> dict:
+    return {key: col["pending"]["villages"] for key, col in payload["columns"].items()}
+
+
+@pytest.mark.parametrize("scope", SCOPES)
+@pytest.mark.parametrize("group_by", GROUPINGS)
+def test_holders_totals_equal_the_status_columns(client, actors, group_by, scope):
+    params = {"group_by": group_by, **({"scope": scope} if scope else {})}
+    body = _holders(client, actors["pm"], **params)
+    status = _pending(_status(client, actors["pm"], **({"scope": scope} if scope else {})))
+    totals = body["totals"]
+    assert {k: totals[k] for k in ("dt", "ict", "cra")} == status
+    assert totals["total"] == sum(status.values())
+    for key in ("dt", "ict", "cra", "total"):
+        assert sum(r[key] for r in body["rows"]) == totals[key]
+    for row in body["rows"]:
+        assert row["total"] == row["dt"] + row["ict"] + row["cra"]
+
+
+def test_a_provinces_contractor_rows_sum_to_the_province(client, actors):
+    body = _holders(client, actors["pm"], group_by="province")
+    for row in body["rows"]:
+        assert row["meta"] is not None and set(row["meta"]) == {"coordinator", "rm"}
+        sub = _holders(client, actors["pm"], group_by="province", expand=row["key"])
+        for key in ("dt", "ict", "cra", "total"):
+            assert sum(r[key] for r in sub["rows"]) == row[key], (row["key"], key)
+        assert sub["totals"]["oldest_days"] == row["oldest_days"]
+
+
+def test_holders_default_sort_is_total_high_to_low(client, actors):
+    rows = _holders(client, actors["pm"], group_by="contractor")["rows"]
+    assert [r["total"] for r in rows] == sorted((r["total"] for r in rows), reverse=True)
+
+
+def test_who_may_group_by_what(client, actors):
+    assert [g["key"] for g in _holders(client, actors["pm"])["groupings"]] == list(GROUPINGS)
+    assert [g["key"] for g in _holders(client, actors["coordinator"])["groupings"]] == ["province", "contractor"]
+    assert [g["key"] for g in _holders(client, actors["alpha"])["groupings"]] == ["province"]
+    for group_by in ("region", "coordinator", "rm"):
+        _holders(client, actors["coordinator"], status=403, group_by=group_by)
+    _holders(client, actors["alpha"], status=403, group_by="contractor")
+    _holders(client, actors["pm"], status=422, group_by="nobody")
+    _holders(client, actors["pm"], status=422, group_by="contractor", expand=TEHRAN)
+
+
+def test_a_coordinator_never_sees_another_region(client, actors):
+    _holders(client, actors["coordinator"], status=403, scope="country")
+    _holders(client, actors["coordinator"], status=403, scope="rm:Somebody Else")
+    _panel(client, actors["coordinator"], status=403, scope="country")
+    mine = _holders(client, actors["coordinator"])
+    assert mine["totals"]["total"] == sum(_pending(_status(client, actors["coordinator"])).values())
+    panel = _panel(client, actors["coordinator"])
+    assert {s["key"] for s in panel["sections"]}.isdisjoint({"coordinator", "rm"})
+    _panel(client, actors["coordinator"], ["rm:Anyone"], status=403)
+
+
+def _sections(panel) -> dict:
+    return {s["key"]: s["rows"] for s in panel["sections"]}
+
+
+def test_panel_sections_and_ages_sum_to_the_total(client, actors):
+    whole = _panel(client, actors["pm"])
+    status = _pending(_status(client, actors["pm"]))
+    assert whole["total"] == sum(status.values())
+    assert sum(b["count"] for b in whole["ages"]) == whole["total"]
+    sections = _sections(whole)
+    assert {r["key"]: r["count"] for r in sections["stage"]} == status
+    for key, rows in sections.items():
+        assert sum(r["count"] for r in rows) == whole["total"], key
+        assert [r["count"] for r in rows] == sorted((r["count"] for r in rows), reverse=True)
+
+
+@pytest.mark.parametrize("column", ["ict", "cra"])
+def test_panel_for_one_column_matches_it_and_its_reasons(client, actors, column):
+    status = _status(client, actors["pm"])
+    panel = _panel(client, actors["pm"], [f"col:{column}"])
+    assert panel["total"] == status["columns"][column]["pending"]["villages"]
+    assert "stage" not in _sections(panel)
+    reasons = {r["key"]: r["count"] for r in _sections(panel).get("reason", [])}
+    assert reasons == {k: r["villages"] for k, r in _rows(status, column).items()} or len(reasons) < 2
+    assert sum(b["count"] for b in panel["ages"]) == panel["total"]
+
+
+def test_panel_drill_down_narrows_and_chips_name_each_filter(client, actors):
+    status = _status(client, actors["pm"])
+    row = next(iter(_rows(status, "dt").values()))
+    panel = _panel(client, actors["pm"], ["col:dt", f"reason:{row['reason']}"])
+    assert panel["total"] == row["villages"]
+    assert [f["key"] for f in panel["filters"]] == ["col", "reason"]
+    assert panel["filters"][0]["label"] == "Drive test not done"
+    contractor = _sections(panel)["contractor"][0]
+    deeper = _panel(client, actors["pm"], ["col:dt", f"reason:{row['reason']}", f"contractor:{contractor['key']}"])
+    assert deeper["total"] == contractor["count"]
+    assert "contractor" not in _sections(deeper)
+    _panel(client, actors["pm"], ["nonsense"], status=422)
+    _panel(client, actors["pm"], ["col:nope"], status=422)
+
+
+def test_panel_villages_list_and_excel_are_the_panel_total(client, actors):
+    filters = [("f", "col:ict")]
+    panel = _panel(client, actors["pm"], ["col:ict"])
+    listed = client.get("/api/v1/kpi/status/panel/villages", headers=actors["pm"], params=filters).json()
+    assert listed["total"] == panel["total"] == len(listed["items"])
+    xlsx = client.get("/api/v1/kpi/status/panel/villages.xlsx", headers=actors["pm"], params=filters)
+    assert xlsx.status_code == 200 and int(xlsx.headers["X-Row-Count"]) == panel["total"]
+
+
+def test_holders_excel_has_one_row_per_holder_and_the_totals(client, actors):
+    body = _holders(client, actors["pm"], group_by="contractor")
+    xlsx = client.get("/api/v1/kpi/status/holders.xlsx", headers=actors["pm"],
+                      params={"group_by": "contractor"})
+    assert xlsx.status_code == 200, xlsx.text
+    assert int(xlsx.headers["X-Row-Count"]) == len(body["rows"]) + 1
+    sheet = load_workbook(io.BytesIO(xlsx.content)).worksheets[0]
+    assert sheet.cell(sheet.max_row, 7).value == body["totals"]["total"]
+
+
+def test_columns_carry_four_age_bands_that_add_up(client, actors):
+    for col in _status(client, actors["pm"])["columns"].values():
+        bands = col["ages"]
+        assert [b["key"] for b in bands][:4] == ["lt_1m", "m1_3", "m3_6", "gt_6m"]
+        assert sum(b["count"] for b in bands) == col["pending"]["villages"]
+
+
+def test_chain_shows_vs_national_only_when_scoped_and_never_to_a_contractor(client, actors):
+    whole = _chain(_status(client, actors["pm"]))
+    assert all(card["national_pct"] is None for card in whole.values())
+    assert whole["assigned"]["pct_total"] == 100.0
+    scoped = _chain(_status(client, actors["pm"], scope=f"contractor:{ALPHA}"))
+    for key, card in scoped.items():
+        assert card["national_pct"] == whole[key]["pct_total"], key
+    own = _chain(_status(client, actors["alpha"]))
+    assert all(card["national_pct"] is None for card in own.values())
+
+
+def test_age_bands_rule():
+    from app.services.performance import waiting
+
+    assert [waiting.band_of(d) for d in (0, 29, 30, 89, 90, 179, 180, None)] == [
+        "lt_1m", "lt_1m", "m1_3", "m1_3", "m3_6", "m3_6", "gt_6m", "no_date"]
+    assert [b["key"] for b in waiting.bands([1, 2])] == ["lt_1m", "m1_3", "m3_6", "gt_6m"]
+    assert waiting.bands([None])[-1] == {"key": "no_date", "label": "No start date", "count": 1}
+    assert waiting.oldest([None, 3, 40]) == 40 and waiting.oldest([None]) is None

@@ -7,7 +7,8 @@ import { Loading } from './components/ui'
 import { lazyPage } from './lib/lazyPage'
 import { loginPathFor } from './lib/returnTo'
 import { AREA, FEATURE as F, meets } from './lib/access'
-import { HOME_ROLES, canFile, canOpenMonthlyPlan, homeFor, isTeamBasketRole } from './lib/roles'
+import { HOME_ROLES, canCompare, canFile, canOpenMonthlyPlan, homeFor, isTeamBasketRole } from './lib/roles'
+import { legacyKpiTarget } from './pages/insights/shared/model'
 import NoAccess from './components/NoAccess'
 import Login from './pages/Login'
 
@@ -27,11 +28,15 @@ const Home = lazyPage(() => import('./pages/Home'))
 const FilingPage = lazyPage(() => import('./pages/filing/FilingPage'))
 const FillByLetterPage = lazyPage(() => import('./pages/filing/FillByLetterPage'))
 const BasketPage = lazyPage(() => import('./pages/filing/BasketPage'))
-const AcceptanceBaskets = lazyPage(() => import('./pages/reports/AcceptanceBaskets'))
 const ValidationPage = lazyPage(() => import('./pages/validation/ValidationPage'))
 const MonthlyPlan = lazyPage(() => import('./pages/monthlyplan/MonthlyPlan'))
 const AcceptanceDashboard = lazyPage(() => import('./pages/reports/AcceptanceDashboard'))
-const RolesPerformance = lazyPage(() => import('./pages/reports/rolesPerformance/RolesPerformance.jsx'))
+const StatusPage = lazyPage(() => import('./pages/insights/status/StatusPage.jsx'))
+const MapPage = lazyPage(() => import('./pages/insights/map/MapPage.jsx'))
+const DaybookPage = lazyPage(() => import('./pages/insights/daybook/DaybookPage.jsx'))
+const RankingPage = lazyPage(() => import('./pages/insights/ranking/RankingPage.jsx'))
+const MonthBookPage = lazyPage(() => import('./pages/insights/monthbook/MonthBookPage.jsx'))
+const ActivityPage = lazyPage(() => import('./pages/admin/activity/ActivityPage.jsx'))
 const LifecycleGaps = lazyPage(() => import('./pages/reports/LifecycleGaps.jsx'))
 const MojriImport = lazyPage(() => import('./pages/mojri/MojriImport'))
 const Submissions = lazyPage(() => import('./pages/submissions/Submissions'))
@@ -106,6 +111,13 @@ const ADMIN_PAGE = {
 // names the feature (lib/access.js `meets`): 'explorer', ['hc_work', 'edit'],
 // { any: [...] } or a function of the user. Read from GET /me/access, so a
 // tick in Admin › Access opens or closes the page without a deploy.
+/** UEP-48: an old /reports/kpi/<tab> link, query kept, to its new page. */
+function LegacyKpiRedirect() {
+  const { tab } = useParams()
+  const { search } = useLocation()
+  return <Navigate to={legacyKpiTarget(tab, search)} replace />
+}
+
 function Protected({ children, need }) {
   const { user, loading, mustChangePassword } = useAuth()
   const location = useLocation()
@@ -204,29 +216,24 @@ export default function App() {
           <Route path="/" element={<Navigate to={homeFor(user)} replace />} />
           <Route path="/reports/drive-test" element={<Protected need={AREA.INSIGHTS_DASHBOARDS}><DriveTestProject /></Protected>} />
           <Route path="/reports/acceptance" element={<Protected need={AREA.INSIGHTS_DASHBOARDS}><AcceptanceDashboard /></Protected>} />
-          <Route path="/insights/acceptance-baskets" element={<Protected need={AREA.ACCEPTANCE_BASKETS}><AcceptanceBaskets /></Protected>} />
-          {/* Roles Performance. Admin is refused every KPI endpoint, so the
-              route is closed to it here as well -- otherwise the page loads
-              and then fills with permission errors, which reads as a fault
-              rather than as a rule. /reports/kpi (and any old bookmark to it)
-              lands on the role's own first tab; /reports/kpi/mapping below is
-              a static path and wins over :tab. */}
+          {/* Insights (UEP-48): a flat list of pages. Admin is refused every
+              KPI endpoint, so these are closed to it here as well. Month book
+              is PM and Viewer only. Acceptance baskets is gone; its address
+              lands on Status. */}
+          <Route path="/insights/acceptance-baskets" element={<Navigate to="/reports/status?tab=why" replace />} />
+          <Route path="/reports/status" element={<Protected need={AREA.ROLES_PERFORMANCE}><StatusPage /></Protected>} />
+          <Route path="/reports/map" element={<Protected need={AREA.ROLES_PERFORMANCE}><MapPage /></Protected>} />
+          <Route path="/reports/daybook" element={<Protected need={AREA.ROLES_PERFORMANCE}><DaybookPage /></Protected>} />
+          <Route path="/reports/ranking" element={<Protected need={AREA.ROLES_PERFORMANCE}><RankingPage /></Protected>} />
           <Route
-            path="/reports/kpi"
-            element={
-              <Protected need={AREA.ROLES_PERFORMANCE}>
-                <RolesPerformance />
-              </Protected>
-            }
+            path="/reports/month-book"
+            element={<Protected need={{ all: [AREA.ROLES_PERFORMANCE, canCompare] }}><MonthBookPage /></Protected>}
           />
-          <Route
-            path="/reports/kpi/:tab"
-            element={
-              <Protected need={AREA.ROLES_PERFORMANCE}>
-                <RolesPerformance />
-              </Protected>
-            }
-          />
+          {/* Every old Roles performance address (/reports/kpi/<tab>, query
+              kept) lands on its new page; /reports/kpi/mapping moved to
+              Data › Province owners. */}
+          <Route path="/reports/kpi" element={<LegacyKpiRedirect />} />
+          <Route path="/reports/kpi/:tab" element={<LegacyKpiRedirect />} />
           {/* Gap & Performance reads the same numbers under the same scope
               rule as KPI & Performance -- Admin is refused every endpoint
               behind it, and a non-PM is confined by the server to its own
@@ -241,14 +248,8 @@ export default function App() {
           />
           {/* The name the page goes by in the design documents. */}
           <Route path="/reports/lifecycle-gaps" element={<Navigate to="/reports/gaps" replace />} />
-          <Route
-            path="/reports/kpi/mapping"
-            element={
-              <Protected need={F.KPI_MAPPING}>
-                <KpiMapping />
-              </Protected>
-            }
-          />
+          {/* Data › Province owners (UEP-48; was Insights › Exports). */}
+          <Route path="/admin/province-owners" element={<Protected need={F.KPI_MAPPING}><KpiMapping /></Protected>} />
           {/* The Acceptance dashboard moved under Reports when that page was
               split into a read surface and a work surface; /acceptance below
               still answers, because it is in people's bookmarks.
@@ -337,6 +338,7 @@ export default function App() {
           <Route path="/admin/provinces" element={<Protected need={F.PROVINCE_ASSIGNMENTS}><ProvinceAssignmentsPage /></Protected>} />
           <Route path="/admin/contractors" element={<Protected need={F.CONTRACTORS}><ContractorsPage /></Protected>} />
           <Route path="/admin/sign-in-page" element={<Protected need={F.SIGNIN_SETTINGS}><SignInSettingsPage /></Protected>} />
+          <Route path="/admin/activity" element={<Protected need={F.USER_ACTIVITY}><ActivityPage /></Protected>} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

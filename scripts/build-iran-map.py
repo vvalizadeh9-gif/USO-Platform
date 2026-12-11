@@ -3,7 +3,7 @@
     pip install shapely          # this script only; not a runtime dependency
     python3 scripts/build-iran-map.py
 
-Writes frontend/src/pages/reports/iranMap.json: one SVG path per province,
+Writes frontend/src/pages/insights/map/iranMap.json: one SVG path per province,
 keyed by the Persian name exactly as ``backend/app/core/province_directory.py``
 (and so the ``provinces`` table) spells it, and one path per CRA region,
 dissolved from its provinces.

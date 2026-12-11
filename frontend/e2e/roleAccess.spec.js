@@ -65,16 +65,16 @@ test.describe('Regional manager', () => {
     await expect(page.getByTestId('home-scope')).toHaveText('Your provinces: 3')
     await expect(page.getByRole('region', { name: 'Your numbers' })).toHaveCount(0)
     await expect(page.getByRole('heading', { name: 'Your work' })).toHaveCount(0)
-    expect(await appsPanelNames(page)).toEqual(['Explorer', 'Roles performance', 'Lifecycle gaps'])
+    expect(await appsPanelNames(page)).toEqual(['Explorer', 'Status', 'Map', 'Daybook', 'Ranking', 'Lifecycle gaps'])
     expect(await launcherNames(page)).toEqual(['Home', 'Explorer', 'Insights'])
   })
 
-  test('each region number opens Roles performance › My area on its measure', async ({ page }) => {
+  test('each region number opens Status › Against national on its measure', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await signInAsRm(page)
     await page.goto('/home')
     await page.locator('.hw-row[data-measure="ict"]').click()
-    await expect(page).toHaveURL(/\/reports\/kpi\/area\?measure=ict$/)
+    await expect(page).toHaveURL(/\/reports\/status\?tab=national&measure=ict$/)
   })
 
   for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]) {
@@ -115,7 +115,7 @@ test.describe('problem-category owners', () => {
       const acceptance = role === 'HuaweiCleanup' ? [] : ['Acceptance']
       expect(await appsPanelNames(page)).toEqual(['Explorer', 'Drive test', ...acceptance])
       expect(await launcherNames(page)).toEqual(['Home', 'Explorer', 'Drive test', ...acceptance])
-      for (const path of ['/reports/kpi', '/reports/gaps', '/reports/drive-test']) {
+      for (const path of ['/reports/status', '/reports/gaps', '/reports/drive-test']) {
         await page.goto(path)
         await expect(page.getByText("You don't have access to this page")).toBeVisible()
       }

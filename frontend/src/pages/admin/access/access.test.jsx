@@ -128,7 +128,7 @@ describe('navigation is built from /me/access', () => {
     const cpo = { role: { name: 'CPO' }, access: accessFromGrants({ name: 'CPO', landing: '/explorer', data_scope_type: 'all' }, { explorer: 'view', roles_performance: 'view' }) }
     const apps = appsFor(cpo)
     expect(apps.map((a) => a.id)).toEqual(['explorer', 'insights'])
-    expect(apps.find((a) => a.id === 'insights').pages.map((p) => p.id)).toEqual(['roles'])
+    expect(apps.find((a) => a.id === 'insights').pages.map((p) => p.id)).toEqual(['status', 'map', 'daybook', 'ranking'])
   })
 
   it('lists Access and System health under Data for PM and Viewer, who have no Admin app', () => {

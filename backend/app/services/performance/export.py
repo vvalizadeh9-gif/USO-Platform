@@ -198,6 +198,24 @@ def status_drill(payload: dict) -> BuiltWorkbook:
     return _write([("Status", header, rows)])
 
 
+def holders(payload: dict) -> BuiltWorkbook:
+    """Status › Who holds it (UEP-48): one row per holder as the table shows
+    it, then the totals row. Province rows carry their coordinator and RM."""
+    header = ["Holder", "Coordinator", "Regional manager", "DT not done", "ICT not approved",
+              "CRA not approved", "Total", "Oldest wait (days)"]
+
+    def line(r: dict) -> list:
+        meta = r.get("meta") or {}
+        return [r["label"], meta.get("coordinator"), meta.get("rm"), r["dt"], r["ict"], r["cra"],
+                r["total"], r["oldest_days"]]
+
+    rows = [line(r) for r in payload["rows"]]
+    about = _about([("Group by", payload["group_by"]), ("Province", payload.get("expand") or "All"),
+                    ("Totals", f"{payload['totals']['total']} (DT + ICT + CRA)"),
+                    ("Rule", "A village waiting for both ICT and CRA is counted in both columns.")])
+    return _write([("Who holds it", header, [*rows, line(payload["totals"])]), about])
+
+
 def ranking_drill(payload: dict) -> BuiltWorkbook:
     """The list behind one Ranking number: one sheet, only the columns the
     panel shows. One row per credit, so the row count is the number clicked."""

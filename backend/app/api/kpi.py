@@ -38,6 +38,7 @@ from app.schemas.roles_performance import AreaPayload, MonthPayload
 from app.services import gap_export, kpi, kpi_export, kpi_mapping, province_assignment
 from app.services.performance import area as perf_area
 from app.services.performance import export as perf_export
+from app.services.performance import holders as perf_holders
 from app.services.performance import month as perf_month
 from app.services.performance import ranking as perf_ranking
 from app.services.performance import ranking_rules as perf_rules
@@ -198,6 +199,74 @@ def roles_status_xlsx(
 ) -> Response:
     payload = perf_status.payload(db, user, scope)
     return _xlsx(perf_export.status(payload), perf_export.filename("status", payload["scope"]["label"]))
+
+
+# ----- Status › Who holds it and the side panel (UEP-48) -------------------
+
+_GROUP_BY = Query("province", description="province | region | contractor | coordinator | rm")
+_EXPAND = Query(None, description="with group_by=province: that province's contractor rows")
+_FILTERS = Query(None, alias="f", description="key:value, repeated. Keys: col, reason, province, "
+                 "region, contractor, coordinator, rm")
+
+
+@router.get("/status/holders")
+def roles_status_holders(
+    group_by: str = _GROUP_BY,
+    expand: str | None = _EXPAND,
+    scope: str | None = _SCOPE,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> dict:
+    """What is left, by holder: DT not done, ICT not approved, CRA not
+    approved, their total and the oldest wait. The totals equal Status's."""
+    return perf_holders.holders(db, user, scope, group_by, expand)
+
+
+@router.get("/status/holders.xlsx", dependencies=[EXPORTER])
+def roles_status_holders_xlsx(
+    group_by: str = _GROUP_BY,
+    expand: str | None = _EXPAND,
+    scope: str | None = _SCOPE,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> Response:
+    payload = perf_holders.holders(db, user, scope, group_by, expand)
+    return _xlsx(perf_export.holders(payload), perf_export.filename("holders", group_by))
+
+
+@router.get("/status/panel")
+def roles_status_panel(
+    f: list[str] | None = _FILTERS,
+    scope: str | None = _SCOPE,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> dict:
+    """The "Who holds it, and for how long" panel for any click on Status:
+    the total, the age bands and who holds them, by each key not filtered on."""
+    return perf_holders.panel(db, user, scope, f)
+
+
+@router.get("/status/panel/villages")
+def roles_status_panel_villages(
+    f: list[str] | None = _FILTERS,
+    scope: str | None = _SCOPE,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> dict:
+    """The villages behind the panel's total (first 500)."""
+    return perf_holders.panel_villages(db, user, scope, f, limit=500)
+
+
+@router.get("/status/panel/villages.xlsx", dependencies=[EXPORTER])
+def roles_status_panel_villages_xlsx(
+    f: list[str] | None = _FILTERS,
+    scope: str | None = _SCOPE,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> Response:
+    """The same list, whole: one row per village in each column it waits in."""
+    payload = perf_holders.panel_villages(db, user, scope, f)
+    return _xlsx(perf_export.status_drill(payload), perf_export.filename("status", "panel"))
 
 
 # ----- Roles Performance: Ranking (UEP-44) ---------------------------------

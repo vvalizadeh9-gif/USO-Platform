@@ -7,6 +7,8 @@ no quota for one).
 * Expire Data import previews older than 24 hours (UEP-29).
 * Recompute Explorer's cached lifecycle stage (UEP-28), in case a bulk write
   bypassed the listener that normally keeps it current.
+* Freeze the Month book month that has just closed (UEP-48), once: a month
+  that has a row is never touched again.
 
 Every backend pod runs the loop, hourly. A PostgreSQL advisory lock, taken
 for the transaction, lets only one pod do the work at a time; the others skip
@@ -48,6 +50,7 @@ def run_once(db: Session, now: datetime | None = None) -> dict | None:
     when another pod holds the lock."""
     from app.services import access_admin, lifecycle_stage, system_health
     from app.services.data_import import batches as import_batches
+    from app.services.month_book import store as month_book
 
     now = now or datetime.now(timezone.utc)
     if not _take_lock(db):
@@ -61,11 +64,20 @@ def run_once(db: Session, now: datetime | None = None) -> dict | None:
     restaged = lifecycle_stage.refresh_all(db)
     # UEP-29: Data import previews not confirmed within 24 hours.
     expired_previews = import_batches.expire_stale(db, now)
+    # UEP-48: after 23:59 Tehran time on a month's last day, freeze it.
+    # Its own savepoint: a month that cannot be computed is logged and retried
+    # next round, and never undoes the jobs above.
+    try:
+        with db.begin_nested():
+            frozen = month_book.freeze_due(db)
+    except Exception:  # noqa: BLE001
+        frozen = None
+        log.exception("month book freeze failed; will retry next round")
     db.commit()  # Also releases the transaction-scoped lock.
     if expired:
         log.info("expired access exceptions removed", extra={"count": expired})
     return {"expired_exceptions": expired, "snapshot": today.isoformat(), "restaged": restaged,
-            "expired_previews": expired_previews}
+            "expired_previews": expired_previews, "month_book_frozen": frozen}
 
 
 def _run_in_thread() -> None:

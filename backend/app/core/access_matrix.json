@@ -417,6 +417,14 @@
       "edit": [],
       "hidden": []
     },
+    "user_activity": {
+      "view": [
+        "PM",
+        "Viewer"
+      ],
+      "edit": [],
+      "hidden": []
+    },
     "action_sla": {
       "view": [],
       "edit": [

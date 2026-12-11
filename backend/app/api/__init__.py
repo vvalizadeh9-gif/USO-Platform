@@ -18,6 +18,7 @@ from app.api import (
     home,
     kpi,
     misc,
+    month_book,
     mojri,
     monthly_plan,
     my_work,
@@ -27,6 +28,7 @@ from app.api import (
     search,
     sla_policies,
     submissions,
+    user_activity,
     validation,
     work_items,
     work_queues,
@@ -46,10 +48,12 @@ api_router.include_router(my_work.router)
 api_router.include_router(acceptance_cases.router)
 api_router.include_router(validation.router)
 api_router.include_router(kpi.router)
+api_router.include_router(month_book.router)
 api_router.include_router(daybook.router)
 api_router.include_router(gaps.router)
 api_router.include_router(mojri.router)
 api_router.include_router(monthly_plan.router)
+api_router.include_router(user_activity.router)
 api_router.include_router(admin.router)
 api_router.include_router(data_import.router)
 api_router.include_router(misc.router)

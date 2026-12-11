@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import Icon from '../../components/Icon'
 import AppTile from '../../shell/AppTile'
 import { APPS } from '../../shell/appRegistry'
-import { AREA_MEASURES, fmtCount, fmtRate } from '../reports/rolesPerformance/model'
+import { AREA_MEASURES, fmtCount, fmtRate } from '../insights/shared/model'
 import { formatNumber } from '../../lib/numbers'
 
 /** The four village counts the region landing shows, in the Area tab's order. */
@@ -13,7 +13,7 @@ const INSIGHTS = APPS.find((a) => a.id === 'insights')
 /** Roles Performance › My area, opened on one measure. The server confines a
  * Regional manager to their own region, so the link needs no scope of its own. */
 // eslint-disable-next-line react-refresh/only-export-components -- tested on its own
-export const areaLink = (measure) => `/reports/kpi/area?measure=${encodeURIComponent(measure)}`
+export const areaLink = (measure) => `/reports/status?tab=national&measure=${encodeURIComponent(measure)}`
 
 /**
  * The Regional manager's landing (UEP role access §5a): their region today, as

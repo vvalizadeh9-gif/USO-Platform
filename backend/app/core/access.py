@@ -129,6 +129,8 @@ class Feature(StrEnum):
     ADMIN_OVERVIEW = "admin_overview"
     SYSTEM_HEALTH = "system_health"
     AUDIT_LOG = "audit_log"
+    #: Admin > User activity (UEP-48): sign-ins and actions by day. PM, Viewer.
+    USER_ACTIVITY = "user_activity"
 
 
 #: The pre-UEP-25 name, kept so the area checks read as they did.

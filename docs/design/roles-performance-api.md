@@ -152,6 +152,61 @@ For PM and Viewer the response has three parts:
 
 Anyone else gets their own lens and key only.
 
+## Insights endpoints (UEP-48)
+
+Roles performance became the flat Insights menu (docs/design/insights.md). The
+routes above keep their contracts; these are new.
+
+### `GET /kpi/status/holders?group_by=&expand=&scope=`
+
+"Who holds it": what is left by `province` (default), `region`, `contractor`,
+`coordinator` or `rm`. Each row has `dt`, `ict`, `cra`, `total` and
+`oldest_days`; the footer equals Status's three columns. With
+`group_by=province`, `expand=<province>` adds that province's contractor rows.
+PM and Viewer get every grouping; a coordinator or RM gets `province`,
+`region` and `contractor` over their own provinces; a contractor gets
+`province` and `region` over their own work. Another grouping is a **403**.
+`/kpi/status/holders.xlsx` is the same table.
+
+### `GET /kpi/status/panel?f=key:value&f=…&scope=`
+
+The side panel for any click on Status. `f` is repeated; keys are `col`
+(`dt|ict|cra`), `reason`, `province`, `region`, `contractor`, `coordinator`,
+`rm`. It returns the total (the same count as the number clicked), the age
+bands, the oldest wait and, for every key not filtered on, who holds them.
+`/kpi/status/panel/villages` lists the first 500 villages behind the total;
+`/kpi/status/panel/villages.xlsx` is the whole list.
+
+### `GET /kpi/status` additions
+
+Each reason row now carries `ages` (the four bands plus `none` when not zero)
+and `oldest_days`; each chain card carries `pct_total` and, except for a
+contractor, `national_pct`.
+
+### Month book, under `/api/v1/month-book`
+
+| Route | Who | What |
+|---|---|---|
+| `GET /months` | PM, Viewer | the strip: every month from 1404 with its value per measure and its state (`frozen`, `backfilled`, `open`) |
+| `GET /{YYYY-MM}` | PM, Viewer | one month: the frozen payload (or the live one while open), the note, the lock line |
+| `GET /{YYYY-MM}.pdf` | PM, Viewer with Exports | the one-page PDF |
+| `PUT /{YYYY-MM}/note` | PM | the PM note of a frozen month; audited `month_book.note_changed` |
+| `POST /{YYYY-MM}/reopen` | PM | recompute a frozen month, with a `reason`; the old payload goes to history; audited `month_book.reopened` |
+
+A malformed month is a 422; a month before Farvardin 1404 or after the running month is a 404.
+
+### User activity, under `/api/v1/admin/activity`
+
+`GET /summary?range=today|7|30|custom&from=&to=&role=&user_id=` (tiles, the
+per-user per-day grid and quiet users; a custom range is at most 92 days, else
+422) and `GET /feed?user_id=&day=` (that person's actions that day in plain
+words). Feature `user_activity`: PM and Viewer only.
+
+### Retired
+
+`/insights/acceptance-baskets` and `/insights/acceptance-baskets/cell` answer
+**410 Gone**.
+
 ## Exports
 
 `/kpi/month.xlsx` and `/kpi/area.xlsx` take the same parameters as their

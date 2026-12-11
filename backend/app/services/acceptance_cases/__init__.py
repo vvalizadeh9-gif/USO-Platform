@@ -11,6 +11,6 @@ Small modules, each with one job:
 * ``inbox``    -- the Filing page's lists.
 * ``update``   -- a save: comment, approved, rejected, fixed; basket change.
 * ``history``  -- the timeline.
-* ``baskets``  -- Insights > Acceptance baskets.
+* (``baskets`` served Insights > Acceptance baskets until UEP-48 retired it.)
 * ``validation_link`` -- what a filed or confirmed letter does to a case.
 """

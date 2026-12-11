@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { ArrowLeft, Link2, Pencil, Repeat } from '../../components/carbon'
-import { Link } from 'react-router-dom'
+import { Link2, Pencil, Repeat } from '../../components/carbon'
 import api from '../../api/client'
 import { EmptyState, Loading, PageHead } from '../../components/ui'
 import { importStamp } from './kpiTheme'
@@ -8,7 +7,8 @@ import { formatNumber } from '../../lib/numbers'
 import Select from '../../components/Select'
 
 /**
- * Performance → Roles Performance → Mapping. PM only, on the server as well.
+ * Data › Province owners (UEP-48; was Insights › Exports): who owns each
+ * province, and from when. PM only, on the server as well.
  *
  * Two different edits live here and the screen keeps them apart, because the
  * table is effective-dated and conflating them would put a handover in the
@@ -46,7 +46,7 @@ export default function KpiMapping() {
   if (error) {
     return (
       <>
-        <PageHead title="Exports" />
+        <PageHead title="Province owners" />
         <div className="card card-pad"><EmptyState title="Not available" hint={error} /></div>
       </>
     )
@@ -56,13 +56,8 @@ export default function KpiMapping() {
   return (
     <div className="kpi">
       <PageHead
-        title="Exports"
+        title="Province owners"
         subtitle={`Last CPM import · ${importStamp(data.last_cpm_import)}`}
-        actions={
-          <Link className="btn btn-ghost kpi-round" to="/reports/kpi">
-            <ArrowLeft size={15} aria-hidden="true" /> Back to KPI
-          </Link>
-        }
       />
 
       {data.unmapped_provinces.length > 0 && (

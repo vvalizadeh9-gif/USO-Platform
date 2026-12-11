@@ -9,12 +9,13 @@ import { myWorkList, myWorkSuggestions, myWorkVillage } from './myWorkFixtures.j
 import { validationEmail, validationGroup, validationList, validationSheet, validationVillages } from './validationFixtures.js'
 import { pipMy, pipRevisions } from './planFixtures.js'
 import { rpArea, rpMonth } from './rolesFixtures.js'
-import { rpStatus, rpStatusDrill } from './statusFixtures.js'
+import { rpStatusDrill } from './statusFixtures.js'
+import * as INS from './insightsFixtures.js'
 import { explorerSite, explorerSites } from './explorerFixtures.js'
 import * as SB from './submissionsFixtures.js'
 import { accxDashboard, accxDrill, accxProgress } from './accxFixtures.js'
 import { dtxDashboard, dtxDrill } from './dtxFixtures.js'
-import { basketsCell, basketsGrid, casesCase, casesCategories, casesHistory, casesInbox } from './casesFixtures.js'
+import { casesCase, casesCategories, casesHistory, casesInbox } from './casesFixtures.js'
 import { FILTER_OPTIONS, siteVillages } from '../src/pages/explorer/fixtures.js'
 import { readFileSync } from 'node:fs'
 
@@ -66,7 +67,7 @@ const ROUTES = {
   '/kpi/month': rpMonth,
   '/kpi/area': rpArea,
   '/gaps/overview': F.gapsOverview,
-  '/gaps/map': F.gapsMap,
+  '/gaps/map': INS.rankedMap(),
   '/acceptance/overview': F.accOverview,
   '/acceptance/progress': accxProgress,
   '/acceptance/dashboard': accxDashboard,
@@ -100,8 +101,8 @@ const ROUTES = {
   '/submissions/villages': SB.yourVillages(),
   '/acceptance/inbox': casesInbox,
   '/acceptance/categories': casesCategories,
-  '/insights/acceptance-baskets': basketsGrid(),
-  '/insights/acceptance-baskets/cell': basketsCell(),
+  '/month-book/months': INS.monthBookStrip(),
+  '/admin/activity/feed': INS.activityFeed(),
 }
 
 // Endpoints answered late, on purpose: the dashboard's side cards arriving
@@ -126,7 +127,11 @@ const PATTERNS = [
   [/^\/explorer\/sites\/\d+$/, explorerSite],
   [/^\/submissions\/batches\/\d+$/, (url) => SB.batch(Number(url.split('/').pop()))],
   [/^\/hc\/batches\/\d+$/, (url) => W.hcBatchDetail(Number(url.split('/').pop()))],
-  [/^\/kpi\/status$/, rpStatus],
+  [/^\/kpi\/status$/, INS.insightsStatus],
+  [/^\/kpi\/status\/holders$/, INS.statusHolders],
+  [/^\/kpi\/status\/panel$/, INS.statusPanel],
+  [/^\/month-book\/\d{4}-\d{2}$/, INS.monthBookMonth],
+  [/^\/admin\/activity\/summary$/, INS.activitySummary],
   [/^\/kpi\/status\/drill$/, rpStatusDrill],
   [/^\/pip\/revisions$/, (url) => pipRevisions(url)],
   [/^\/pip\/my$/, (url) => pipMy(url)],

@@ -97,7 +97,7 @@ export default function LifecycleGaps() {
 
   // Roles performance › Map is the only map (UEP-13 §3.12); old links to the
   // retired Coverage map tab land there.
-  if (search.get('tab') === 'map') return <Navigate to="/reports/kpi/map" replace />
+  if (search.get('tab') === 'map') return <Navigate to="/reports/map" replace />
 
   const bar = (
     <PageBar

@@ -9,12 +9,11 @@ const VIEWPORTS = [
   { width: 1280, height: 800 },
 ]
 
-// UEP-32: ICT filing, CRA filing, Fill by letter; Insights › Acceptance baskets.
+// UEP-32: ICT filing, CRA filing, Fill by letter. (Acceptance baskets went in UEP-48.)
 const CASE_PAGES = [
   { name: 'ICT filing', path: '/filing/ict', ready: 'ICT filing', fits: true },
   { name: 'CRA filing', path: '/filing/cra', ready: 'CRA filing', fits: true },
   { name: 'Fill by letter', path: '/filing/ict/letter', ready: 'Fill by letter', fits: true },
-  { name: 'Acceptance baskets', path: '/insights/acceptance-baskets', ready: 'Acceptance baskets', fits: true },
 ]
 
 const PAGES = [

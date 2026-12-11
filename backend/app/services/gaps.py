@@ -950,7 +950,7 @@ def _attribution(province_fa: str | None, contractor: str | None, mapping) -> st
 # A village's province is the one its site carries from CPM -- the same
 # ``provinces`` row every figure on this page is grouped by. Nothing is placed
 # by coordinates. Each province row is keyed by that Persian name, which is
-# what the page's map asset (``frontend/src/pages/reports/iranMap.json``, built
+# what the page's map asset (``frontend/src/pages/insights/map/iranMap.json``, built
 # by ``scripts/build-iran-map.py``) is keyed by too, so the join is the same
 # string on both sides.
 #
@@ -1223,13 +1223,40 @@ def coverage_map(db: Session, user) -> dict:
             }
         )
 
+    total = figures(folded(lambda _p, _c: _COUNTRY), _COUNTRY)
+    for rows in (provinces, regions):
+        _rank(rows)
     return {
         "scoped": not is_pm,
         "lens_label": None if is_pm else LENS_LABELS[scope.lens],
+        # UEP-48: the approval rate the map's panel compares every shape to.
+        "national": {key: _approval(total[key]) for key in (STRETCH_ICT, STRETCH_CRA)},
         "key": None if is_pm else scope.key,
         "last_cpm_import": kpi.last_cpm_import(db),
         "low_sample_threshold": kpi.LOW_SAMPLE_DT_DONE,
         "provinces": provinces,
         "regions": regions,
-        "total": figures(folded(lambda _p, _c: _COUNTRY), _COUNTRY),
+        "total": total,
     }
+
+
+def _approval(figures: dict) -> float | None:
+    """Approved over reached, as a percentage: the complement of the stop
+    rate, worked from the counts so it is exact."""
+    reached = figures["reached"]
+    return round((reached - figures["stopped"]) * 100 / reached, 1) if reached else None
+
+
+def _rank(rows: list[dict]) -> None:
+    """UEP-48: each shape's place by approval rate, lowest first, among the
+    shapes the map compares (something reached, not a low sample). ``rank``
+    and ``of`` go on each authority's figures; a shape not compared has
+    ``rank: None``."""
+    for key in (STRETCH_ICT, STRETCH_CRA):
+        compared = [r for r in rows if r[key]["reached"] and not r[key]["low_sample"]]
+        compared.sort(key=lambda r: (_approval(r[key]), r["name"] or ""))
+        places = {id(r): n for n, r in enumerate(compared, start=1)}
+        for r in rows:
+            r[key]["approval_rate"] = _approval(r[key])
+            r[key]["rank"] = places.get(id(r))
+            r[key]["of"] = len(compared)

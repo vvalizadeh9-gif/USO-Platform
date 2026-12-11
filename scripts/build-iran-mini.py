@@ -2,7 +2,7 @@
 
     python scripts/build-iran-mini.py
 
-Reads ``frontend/src/pages/reports/iranMap.json`` (built by
+Reads ``frontend/src/pages/insights/map/iranMap.json`` (built by
 ``build-iran-map.py``) and writes ``frontend/src/pages/explorer/iranMini.json``:
 the same 31 provinces in the same viewBox, simplified for a 112px drawing --
 coordinates rounded to integers, and a point dropped when it is closer than
@@ -17,7 +17,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / "frontend/src/pages/reports/iranMap.json"
+SOURCE = ROOT / "frontend/src/pages/insights/map/iranMap.json"
 TARGET = ROOT / "frontend/src/pages/explorer/iranMini.json"
 MIN_STEP = 4
 

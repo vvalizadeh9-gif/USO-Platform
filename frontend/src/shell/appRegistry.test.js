@@ -142,7 +142,7 @@ describe('Drive test rail without Dashboard', () => {
   it('labels and orders the Insights rail', () => {
     const insights = appsFor('PM').find((a) => a.id === 'insights')
     expect(insights.pages.map((p) => p.label)).toEqual([
-      'Drive test dashboard', 'Acceptance dashboard', 'Roles performance', 'Lifecycle gaps', 'Acceptance baskets', 'Exports',
+      'Drive test', 'Acceptance', 'Status', 'Map', 'Daybook', 'Ranking', 'Month book', 'Lifecycle gaps',
     ])
   })
 })
@@ -213,8 +213,8 @@ describe('role access matrix in the registry', () => {
   const FIVE = ['NwgPlanning', 'ManagedService', 'HuaweiCleanup', 'CpgPower', 'CpgRolloutPM']
   const pagesBy = (role) => Object.fromEntries(appsFor(role).map((a) => [a.id, a.pages.map((p) => p.id)]))
 
-  it('offers a Regional Manager exactly Explorer, Roles performance and Lifecycle gaps', () => {
-    expect(pagesBy('RegionalManager')).toEqual({ explorer: ['explorer'], insights: ['roles', 'gaps'] })
+  it('offers a Regional Manager exactly Explorer and the Insights pages of Roles performance', () => {
+    expect(pagesBy('RegionalManager')).toEqual({ explorer: ['explorer'], insights: ['status', 'map', 'daybook', 'ranking', 'gaps'] })
   })
 
   it.each(FIVE)('offers %s no Insights, Explorer, and only the Drive test pages it had', (role) => {
@@ -224,13 +224,23 @@ describe('role access matrix in the registry', () => {
     expect(appGroupsFor(role).map((g) => g.id)).not.toContain('insights')
   })
 
+  // UEP-48: a flat Insights list; Month book is PM and Viewer only.
+  const STAFF = ['dashboards', 'acceptance-dashboard', 'status', 'map', 'daybook', 'ranking']
   it.each([
-    ['PM', ['dashboards', 'acceptance-dashboard', 'roles', 'gaps', 'acceptance-baskets', 'exports']],
-    ['Coordinator', ['dashboards', 'acceptance-dashboard', 'roles', 'gaps', 'acceptance-baskets']],
-    ['Viewer', ['dashboards', 'acceptance-dashboard', 'roles', 'gaps', 'acceptance-baskets']],
-    ['Contractor', ['dashboards', 'acceptance-dashboard', 'roles', 'gaps']],
-  ])('keeps %s Insights as it was', (role, pages) => {
+    ['PM', [...STAFF, 'month-book', 'gaps']],
+    ['Viewer', [...STAFF, 'month-book', 'gaps']],
+    ['Coordinator', [...STAFF, 'gaps']],
+    ['Contractor', [...STAFF, 'gaps']],
+  ])('gives %s the flat Insights list', (role, pages) => {
     expect(pagesBy(role).insights).toEqual(pages)
+  })
+
+  it('moves Exports to Data › Province owners, and lists User activity for PM and Viewer', () => {
+    expect(pagesBy('PM').data).toContain('province-owners')
+    expect(pagesBy('PM').data).toContain('user-activity')
+    expect(pagesBy('Viewer').data).toContain('user-activity')
+    expect(pagesBy('Viewer').data ?? []).not.toContain('province-owners')
+    expect(pagesBy('Coordinator').data ?? []).not.toContain('user-activity')
   })
 
   it('keeps Admin without Insights', () => {
