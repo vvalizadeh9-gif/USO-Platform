@@ -2,10 +2,11 @@
 //
 // One map at a time: ICT approval by province, or CRA approval by CRA region,
 // each authority at the level it works at. The rules did not change (fixed
-// six bands, hatch for a low sample, a label on every shape); the look did:
-// a teal ramp, a legend with counts that isolates a band on hover, a lifted
-// selected shape, and a side panel that ranks every shape until one is
-// picked, then shows that shape against national.
+// six bands, hatch for a low sample, a label on every shape); the look did
+// (UEP-50): a petrol ramp, a 6-step legend under the map that isolates a band
+// on hover and locks it on click, a click that zooms to the shape (‹ › pan,
+// "Whole country" and Esc zoom out), and a side panel that ranks every shape
+// until one is picked, then shows that shape against national.
 //
 // Where a village is drawn is decided by its CPM province. The borders are
 // OpenStreetMap's (ODbL, via geoBoundaries), committed as `iranMap.json` and
@@ -24,15 +25,21 @@ import {
 import iranMap from './iranMap.json'
 
 /** How long the old map takes to fade out when the tab changes. */
-export const LEAVE_MS = 160
-const MAP_WIDTH = Number(iranMap.viewBox.split(' ')[2])
+export const LEAVE_MS = 110
+/** How long a zoom to a shape (or back out) takes. */
+const ZOOM_MS = 240
+const FULL_VIEW = iranMap.viewBox.split(' ').map(Number)
+const MAP_WIDTH = FULL_VIEW[2]
 
 export default function CoverageMap({ data, map }) {
   const [shown, setShown] = useState(map)
   const [leaving, setLeaving] = useState(false)
   const [picked, setPicked] = useState(null)
-  const [band, setBand] = useState(null)
+  const [hoverBand, setHoverBand] = useState(null)
+  const [lockedBand, setLockedBand] = useState(null)
+  const [hoverId, setHoverId] = useState(null)
   const timer = useRef(null)
+  const band = hoverBand ?? lockedBand
 
   // ICT ↔ CRA: the old map fades out, the new one fades in; the pick clears.
   useEffect(() => {
@@ -49,6 +56,9 @@ export default function CoverageMap({ data, map }) {
     }, LEAVE_MS)
     return () => clearTimeout(timer.current)
   }, [map, shown])
+
+  // A pick (or clearing it) drops the hover a list row may have left behind.
+  useEffect(() => setHoverId(null), [picked])
 
   // Esc clears the selection, wherever focus is.
   useEffect(() => {
@@ -70,29 +80,32 @@ export default function CoverageMap({ data, map }) {
   return (
     <div className="ins-map">
       <section className="ins-card ins-mcard ins-rise" aria-label={`${meta.authority} approval map`}>
-        <div className="ins-mhead">
-          <h2 className="ins-h" data-testid="map-finding">{finding(shown, national, rows)}</h2>
-          <div className="ins-scale" role="group" aria-label="Approval rate bands" onMouseLeave={() => setBand(null)}>
-            {BANDS.map((b, i) => (
-              <button key={b.label} type="button" className={`ins-sb${band === i ? ' is-on' : ''}`}
-                onMouseEnter={() => setBand(i)} onFocus={() => setBand(i)} onBlur={() => setBand(null)}
-                aria-label={`${b.label}: ${counts[i]} ${counts[i] === 1 ? meta.noun : meta.many}`}>
-                <i className={`cov-f${i}`} aria-hidden="true" />
-                <span>{b.label}</span>
-                <b className="num">{counts[i]}</b>
-              </button>
-            ))}
-          </div>
-        </div>
+        <h2 className="ins-h" data-testid="map-finding">{finding(shown, national, rows)}</h2>
         <Notes data={data} />
         <figure className={`ins-mfig${leaving ? ' is-leaving' : ''}`} data-testid={`cov-map-${shown}`}>
-          <MapLayer key={shown} rows={rows} meta={meta} picked={picked} band={band} onPick={pick} />
+          <MapLayer key={shown} rows={rows} meta={meta} picked={picked} band={band} hoverId={hoverId}
+            onHover={setHoverId} onPick={pick} />
+          {picked && (
+            <button type="button" className="ins-whole" onClick={() => setPicked(null)}>Whole country</button>
+          )}
         </figure>
+        <div className="ins-scale" role="group" aria-label="Approval rate bands" onMouseLeave={() => setHoverBand(null)}>
+          {BANDS.map((b, i) => (
+            <button key={b.label} type="button" className="ins-sb" aria-pressed={lockedBand === i}
+              onMouseEnter={() => setHoverBand(i)} onFocus={() => setHoverBand(i)} onBlur={() => setHoverBand(null)}
+              onClick={() => setLockedBand((now) => (now === i ? null : i))}
+              aria-label={`${b.label}: ${counts[i]} ${counts[i] === 1 ? meta.noun : meta.many}`}>
+              <i className={`cov-f${i}`} aria-hidden="true" />
+              <span>{b.label}</span>
+              <b className="num">{counts[i]}</b>
+            </button>
+          ))}
+        </div>
         <div className="ins-mfoot">
           <span><i className="ins-hx" aria-hidden="true" />Fewer than {data.low_sample_threshold} drive-tested villages: not compared</span>
           <span>{shown === 'ict' ? 'ICT approved over drive-tested villages' : 'CRA approved over ICT-approved villages'}</span>
           <span className="ins-grow" />
-          <span>Click a {meta.noun} · Esc clears</span>
+          <span>Click a {meta.noun} to zoom · Esc for the whole country</span>
         </div>
       </section>
       <aside className="ins-card ins-mpanel ins-rise" style={{ '--i': 1 }} aria-label="Detail">
@@ -102,7 +115,7 @@ export default function CoverageMap({ data, map }) {
             canStep={(dir) => stepFrom(rows, entry.id, dir) != null}
             onClose={() => setPicked(null)} />
         ) : (
-          <Overview key={shown} rows={rows} meta={meta} data={data} national={national} onPick={setPicked} />
+          <Overview key={shown} rows={rows} meta={meta} data={data} national={national} onPick={setPicked} onHover={setHoverId} />
         )}
       </aside>
     </div>
@@ -130,45 +143,52 @@ function Notes({ data }) {
 
 /* ---------- the map ---------- */
 
-function MapLayer({ rows, meta, picked, band, onPick }) {
+function MapLayer({ rows, meta, picked, band, hoverId, onHover, onPick }) {
   const [tip, setTip] = useState(null)
+  const svg = useRef(null)
+  const view = useZoom(svg, picked)
   const shapes = meta.shape === 'province' ? iranMap.provinces : iranMap.regions
   const byId = new Map(rows.map((r) => [r.id, r]))
   const drawn = Object.entries(shapes).map(([id, shape], i) => ({
     id, shape, i, entry: byId.get(id) ?? null,
     name: byId.get(id)?.name ?? shape.en ?? id,
   }))
-  // The picked shape is drawn last, so its lift and outline sit on top.
-  const order = [...drawn.filter((d) => d.id !== picked), ...drawn.filter((d) => d.id === picked)]
+  // The picked or hovered shape is drawn last, so its outline sits on top.
+  const top = picked ?? hoverId
+  const order = [...drawn.filter((d) => d.id !== top), ...drawn.filter((d) => d.id === top)]
   const small = meta.shape === 'province'
 
   const showTip = (d, event) => {
     const box = event.currentTarget.ownerSVGElement?.parentElement?.getBoundingClientRect()
     if (!box) return
+    onHover(d.id)
     setTip({ id: d.id, x: Math.min(event.clientX - box.left + 16, box.width - 230), y: Math.min(event.clientY - box.top + 16, box.height - 70) })
   }
+  const hideTip = () => {
+    onHover(null)
+    setTip(null)
+  }
   const tipped = tip && drawn.find((d) => d.id === tip.id)
-  const classes = ['ins-msvg', picked && 'has-on', band != null && 'is-dim'].filter(Boolean).join(' ')
+  const classes = ['ins-msvg', picked && 'has-on', !picked && hoverId && 'has-hover', band != null && 'is-dim']
+    .filter(Boolean).join(' ')
 
   return (
     <>
-      <svg viewBox={iranMap.viewBox} className={classes} data-band={band ?? undefined} role="group"
+      <svg ref={svg} viewBox={view.join(' ')} className={classes} data-band={band ?? undefined} role="group"
+        style={{ '--z': MAP_WIDTH / view[2] }}
         aria-label={`${meta.authority} approval ${meta.label.replace(/^\w+ /, '')}`}>
         <defs>
           <pattern id="ins-hatch" patternUnits="userSpaceOnUse" width="8" height="8" patternTransform="rotate(45)">
             <rect width="8" height="8" className="ins-hatch-bg" />
             <line x1="0" y1="0" x2="0" y2="8" className="ins-hatch-line" />
           </pattern>
-          <filter id="ins-lift" x="-20%" y="-20%" width="140%" height="140%">
-            <feDropShadow dx="0" dy="6" stdDeviation="8" floodColor="black" floodOpacity=".28" />
-          </filter>
         </defs>
         <g className="ins-shapes">
-          {order.map((d) => <Shape key={d.id} d={d} meta={meta} picked={picked === d.id}
-            onPick={() => onPick(d.id)} onHover={(e) => showTip(d, e)} onLeave={() => setTip(null)} />)}
+          {order.map((d) => <Shape key={d.id} d={d} meta={meta} picked={picked === d.id} hovered={hoverId === d.id}
+            onPick={() => onPick(d.id)} onHover={(e) => showTip(d, e)} onLeave={hideTip} />)}
         </g>
         <g className="ins-labels" pointerEvents="none" aria-hidden="true">
-          {drawn.map((d) => <Label key={d.id} d={d} small={small} picked={picked === d.id} />)}
+          {drawn.map((d) => <Label key={d.id} d={d} small={small} picked={picked === d.id} hovered={hoverId === d.id} />)}
         </g>
       </svg>
       {tipped && (
@@ -182,14 +202,51 @@ function MapLayer({ rows, meta, picked, band, onPick }) {
   )
 }
 
-function Shape({ d, meta, picked, onPick, onHover, onLeave }) {
+/** The map's viewBox: the whole country, or the picked shape's box with a
+ * margin. A change glides over 240ms; under reduced motion it jumps. */
+function useZoom(svg, picked) {
+  const [view, setView] = useState(FULL_VIEW)
+  const now = useRef(FULL_VIEW)
+  useEffect(() => {
+    const target = picked ? shapeView(svg.current, picked) : FULL_VIEW
+    const from = now.current
+    const apply = (v) => {
+      now.current = v
+      setView(v)
+    }
+    if (reducedMotion() || typeof requestAnimationFrame !== 'function') {
+      apply(target)
+      return undefined
+    }
+    let frame = 0
+    const t0 = performance.now()
+    const step = (t) => {
+      const k = Math.min(1, Math.max(0, (t - t0) / ZOOM_MS))
+      const e = 1 - (1 - k) ** 3
+      apply(from.map((v, i) => v + (target[i] - v) * e))
+      if (k < 1) frame = requestAnimationFrame(step)
+    }
+    frame = requestAnimationFrame(step)
+    return () => cancelAnimationFrame(frame)
+  }, [svg, picked])
+  return view
+}
+
+function shapeView(svgEl, id) {
+  const box = svgEl?.querySelector(`[data-shape="${CSS.escape(id)}"]`)?.getBBox?.()
+  if (!box || !box.width) return FULL_VIEW
+  const pad = Math.max(box.width, box.height) * 0.35
+  return [box.x - pad, box.y - pad, box.width + pad * 2, box.height + pad * 2]
+}
+
+function Shape({ d, meta, picked, hovered, onPick, onHover, onLeave }) {
   const { entry } = d
   const figures = entry?.figures
   // Three states: a band's colour; hatched (in scope, not compared); grey
   // (outside this account's scope: nothing was sent for it).
   const state = entry?.band != null ? 'coloured' : figures ? 'hatched' : 'outside'
   const cls = ['ins-shape', state === 'coloured' && `cov-f${entry.band}`, state === 'hatched' && 'is-hx',
-    state === 'outside' && 'is-out', picked && 'is-on'].filter(Boolean).join(' ')
+    state === 'outside' && 'is-out', picked && 'is-on', hovered && 'is-hover'].filter(Boolean).join(' ')
   return (
     <path d={d.shape.path} fillRule="evenodd" className={cls} style={{ '--d': `${(d.i * 29) % 520}ms` }}
       data-shape={d.id} data-state={state} data-band={entry?.band ?? undefined}
@@ -206,7 +263,7 @@ function Shape({ d, meta, picked, onPick, onHover, onLeave }) {
   )
 }
 
-function Label({ d, small, picked }) {
+function Label({ d, small, picked, hovered }) {
   const { entry } = d
   const name = shortName(d.name)
   const x = labelX(d.shape.label[0], name, small, MAP_WIDTH)
@@ -214,7 +271,7 @@ function Label({ d, small, picked }) {
   const tone = entry?.band != null ? `l${entry.band}` : 'lx'
   return (
     <text x={x} y={y} textAnchor="middle" data-band={entry?.band ?? undefined}
-      className={['ins-ml', small && 'is-sm', tone, picked && 'is-on'].filter(Boolean).join(' ')}
+      className={['ins-ml', small && 'is-sm', tone, picked && 'is-on', hovered && 'is-hover'].filter(Boolean).join(' ')}
       style={{ '--d': `${(d.i * 29) % 520 + 300}ms` }}>
       <tspan x={x} dy="-0.15em">{name}</tspan>
       {entry?.figures && (
@@ -227,7 +284,7 @@ function Label({ d, small, picked }) {
 /* ---------- the side panel ---------- */
 
 /** Nothing picked: the country's two rings, then every shape ranked. */
-function Overview({ rows, meta, data, national, onPick }) {
+function Overview({ rows, meta, data, national, onPick, onHover }) {
   const order = ranked(rows)
   return (
     <div className="ins-pin">
@@ -243,7 +300,8 @@ function Overview({ rows, meta, data, national, onPick }) {
       </div>
       <div className="ins-rk" role="group" aria-label={`${meta.many} ranked, lowest first`}>
         {order.map((r) => (
-          <button key={r.id} type="button" className="ins-rkr" onClick={() => onPick(r.id)}>
+          <button key={r.id} type="button" className="ins-rkr" onClick={() => onPick(r.id)}
+            onMouseEnter={() => onHover(r.id)} onMouseLeave={() => onHover(null)}>
             <span className="ins-muted num">{r.rank ?? ''}</span>
             <span className="ins-nm" dir="auto">{r.name}</span>
             <span className="ins-bt">

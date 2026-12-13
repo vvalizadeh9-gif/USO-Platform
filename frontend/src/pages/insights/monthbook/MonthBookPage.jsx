@@ -9,6 +9,7 @@ import api from '../../../api/client'
 import PageHeader from '../../../components/PageHeader'
 import Icon from '../../../components/Icon'
 import CountUp from '../../../components/insights/CountUp'
+import StatTile from '../../../components/StatTile'
 import QueryTabs from '../../../components/insights/QueryTabs'
 import { useDownload, useInsights } from '../../../components/insights/useInsights'
 import { useFillPage } from '../../../components/pageMode'
@@ -126,18 +127,21 @@ function Report({ month, compare }) {
       </div>
       <div className="ins-tiles">
         {tiles.map((t, i) => (
-          <div key={t.key} className="ins-ch ins-rise is-done" style={{ '--i': i + 1 }}>
-            <span className="ins-label">{t.label}</span>
-            <CountUp value={t.value} className="ins-mid num" />
-            <span className="ins-sub">
-              {unitOf(t)}{t.villages != null && ` · ${fmt(t.villages)} villages`}
-            </span>
-            <span className="ins-sub">
-              {t.pip == null ? 'No PIP' : `PIP ${fmt(t.pip)}`}
-              {t.gap != null && <> · <span className={`ins-pill ${t.gap >= 0 ? 'is-ok' : 'is-bad'}`}>{fmtGap(t.gap)}</span></>}
-              {t.change && <> · <span className="ins-pill is-n">{t.change} vs then</span></>}
-            </span>
-          </div>
+          <StatTile
+            key={t.key}
+            style={{ '--i': i + 1 }}
+            label={t.label}
+            value={<CountUp value={t.value} className="num" />}
+            sub={(
+              <>
+                {unitOf(t)}{t.villages != null && ` · ${fmt(t.villages)} villages`}
+                <br />
+                {t.pip == null ? 'No PIP' : `PIP ${fmt(t.pip)}`}
+                {t.gap != null && <> · <span className={`ins-pill ${t.gap >= 0 ? 'is-ok' : 'is-bad'}`}>{fmtGap(t.gap)}</span></>}
+                {t.change && <> · <span className="ins-pill is-n">{t.change} vs then</span></>}
+              </>
+            )}
+          />
         ))}
       </div>
       <div className="ins-rep-grid">

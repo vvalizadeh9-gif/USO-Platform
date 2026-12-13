@@ -19,6 +19,8 @@ export default function HoldersPanel({ filters, scopeParam, canExport, onChange,
   const [busy, setBusy] = useState(false)
   const query = { f: filterParams(filters), ...(scopeParam ? { scope: scopeParam } : {}) }
   const { data, error } = useInsights('/kpi/status/panel', query)
+  // A new filter set cross-fades the sections in again (UEP-50 §6).
+  const fade = query.f
 
   const remove = (key) => {
     const next = removeFilter(filters, key)
@@ -59,12 +61,12 @@ export default function HoldersPanel({ filters, scopeParam, canExport, onChange,
       {error && <p className="ins-note" role="alert">{error}</p>}
       {data && (
         <>
-          <div className="ins-dsec"><AgeBands bands={data.ages} /></div>
+          <div key={`${fade}:ages`} className="ins-dsec"><AgeBands bands={data.ages} /></div>
           {data.sections.map((section) => {
             const { shown, more } = sectionView(section.rows)
             const max = shown[0]?.count || 1
             return (
-              <div key={section.key} className="ins-dsec">
+              <div key={`${fade}:${section.key}`} className="ins-dsec">
                 <span className="ins-label">{section.title}</span>
                 {shown.map((row) => (
                   <button key={row.key} type="button" className="ins-drow"

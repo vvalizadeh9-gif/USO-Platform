@@ -2,6 +2,7 @@
 // "+n vs national" when the scope is narrower than the country. A count
 // downloads the villages it counts.
 import { useState } from 'react'
+import StatTile from '../../../components/StatTile'
 import CountUp from '../../../components/insights/CountUp'
 import { download } from '../../../components/insights/useInsights'
 import { useToast } from '../../../context/ToastContext'
@@ -13,18 +14,18 @@ export default function ChainCards({ chain, own, scopeParam, canExport }) {
   return (
     <section className={`ins-chain is-${cards.length}`} aria-label="Where everything stands">
       {cards.map((card, i) => (
-        <div key={card.key} className={`ins-ch ins-rise is-${card.tone}`} style={{ '--i': i }}>
-          <span className="ins-label">{card.label}</span>
-          <ChainNumber card={card} scopeParam={scopeParam} canExport={canExport} />
-          <span className="ins-sub">
-            {i === 0
-              ? `${card.sites.toLocaleString('en-US')} sites`
-              : <>{card.pct == null ? '—' : `${Math.round(card.pct)}% of total`}
-                {card.vsNational != null && (
-                  <> <span className={`ins-pill ${card.vsNational >= 0 ? 'is-ok' : 'is-bad'}`}>{fmtVs(Math.round(card.vsNational))}</span></>
-                )}</>}
-          </span>
-        </div>
+        <StatTile
+          key={card.key}
+          style={{ '--i': i }}
+          label={card.label}
+          value={<ChainNumber card={card} scopeParam={scopeParam} canExport={canExport} />}
+          sub={i === 0
+            ? `${card.sites.toLocaleString('en-US')} sites`
+            : <>{card.pct == null ? '—' : `${Math.round(card.pct)}% of total`}
+              {card.vsNational != null && (
+                <> <span className={`ins-pill ${card.vsNational >= 0 ? 'is-ok' : 'is-bad'}`}>{fmtVs(Math.round(card.vsNational))}</span></>
+              )}</>}
+        />
       ))}
     </section>
   )
@@ -33,7 +34,7 @@ export default function ChainCards({ chain, own, scopeParam, canExport }) {
 function ChainNumber({ card, scopeParam, canExport }) {
   const toast = useToast()
   const [busy, setBusy] = useState(false)
-  const number = <CountUp value={card.villages} className="ins-mid num" />
+  const number = <CountUp value={card.villages} className="num" />
   if (!canExport || !card.villages) return number
   const label = `Export ${card.label} – ${card.villages.toLocaleString('en-US')} villages to Excel`
   const run = async () => {

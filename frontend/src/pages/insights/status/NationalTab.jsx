@@ -51,11 +51,11 @@ export default function NationalTab({ scope, own, onPick }) {
           <span className="ins-h-r">{compared.length + low.length} {compared.length + low.length === 1 ? noun.one : noun.many}</span>
         </h2>
         <div className="ins-rows" role="group" aria-label={`${info.label} by ${noun.one}`}>
-          {[...compared, ...low.map((r) => ({ ...r, rate: r.measures[measure].rate, gap: null, small: true }))].map((row) => {
+          {[...compared, ...low.map((r) => ({ ...r, rate: r.measures[measure].rate, gap: null, small: true }))].map((row, n) => {
             const gap = fmtGap(row.gap)
             const pickable = Boolean(row.gaps_key)
             return (
-              <button key={row.name} type="button" className="ins-gap" disabled={!pickable}
+              <button key={row.name} type="button" className="ins-gap" disabled={!pickable} style={{ '--n': n }}
                 title={pickable ? `Look at ${row.name}: Why not done` : undefined}
                 onClick={() => onPick({ lens: data.breakdown, key: row.gaps_key })}>
                 <span dir="auto">{row.name}{row.small && <span className="ins-tag" title={`Fewer than ${data.low_sample_threshold} DT-done villages, so not ranked against national`}>Small sample</span>}</span>

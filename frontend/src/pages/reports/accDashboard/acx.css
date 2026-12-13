@@ -1,53 +1,43 @@
-/* Acceptance dashboard (UEP-46). Builds on the Drive Test dashboard's .dtx
-   styles (dtx.css) and tokens (styles/uep-tokens.css, UEP-45/46 block); this
-   file only adds what Acceptance has and Drive Test does not: the tile meter and sheen, the approved highlight in green, and the
-   two plan lines. Green is only for approved. */
+/* Acceptance dashboard (UEP-46, restyled by UEP-50). Builds on the Drive
+   Test dashboard's .dtx styles (dtx.css) and the Insights tokens
+   (uep-tokens.css); this file only adds what Acceptance has and Drive Test
+   does not: the row rise, the two plan lines and the PIP rows. Approved is
+   the same teal as done (--ok), never green. Tiles are StatTile. */
 
-/* ---------- tiles: meter, sheen, and the approved highlight ---------- */
-.acx .k { position: relative; overflow: hidden; padding-bottom: 14px; animation: acx-settle .45s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(var(--i, 0) * 40ms); }
-.acx .k::after { content: ""; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 35%, color-mix(in srgb, var(--kc) 10%, transparent) 50%, transparent 65%); transform: translateX(-120%); pointer-events: none; }
-.acx .k:hover::after { transform: translateX(120%); transition: transform .9s ease; }
-.acx .k.hi { background: color-mix(in srgb, var(--ok) 8%, var(--card)); border-color: color-mix(in srgb, var(--ok) 35%, var(--line)); }
-.acx .k.hi .big { color: var(--ok-ink); }
-.acx .km { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: var(--card2); }
-.acx .km u { display: block; height: 100%; background: var(--kc); border-radius: 0 var(--uep-dtx-r-2) var(--uep-dtx-r-2) 0; animation: acx-grow .7s cubic-bezier(.33, 1, .68, 1) both; transform-origin: left; }
-.acx .prow { animation: acx-settle .4s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(var(--i, 0) * 25ms); }
-.acx .prow.grp-b { box-shadow: inset 0 1px 0 var(--line); border-radius: 0 0 var(--uep-dtx-r-8) var(--uep-dtx-r-8); }
+.acx .prow { animation: ins-up var(--uep-m-240) var(--uep-m-ease) backwards; animation-delay: calc(var(--i, 0) * var(--uep-m-bar-stagger)); }
+.acx .prow.grp-b { box-shadow: inset 0 1px 0 var(--line); border-radius: 0 0 var(--uep-r-control-8) var(--uep-r-control-8); }
 .acx .psel { grid-template-columns: 210px minmax(0, 1fr) 52px 40px; }
-.acx .bar { transition: y .7s cubic-bezier(.33, 1, .68, 1), height .7s cubic-bezier(.33, 1, .68, 1); }
+.acx .bar { transition: y var(--uep-m-700) var(--uep-m-ease), height var(--uep-m-700) var(--uep-m-ease); }
 .acx .p-dn.ok { background: var(--ok-bg); color: var(--ok-ink); }
-@keyframes acx-settle { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-@keyframes acx-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 
 /* ---------- plan lines ---------- */
 .acx .lg i.ln-pip { height: 0; width: 16px; border-radius: 0; background: none; border-top: 2px dashed var(--pip); }
 .acx .lg i.ln-cpip { height: 0; width: 16px; border-radius: 0; background: none; border-top: 2px dotted var(--cpip); }
 
 /* ---------- month in focus ---------- */
-.acx .fmo { font-size: 12px; color: var(--mute); }
-.acx .note-only { color: var(--mute); font: 500 12.5px var(--uep-font-dtx); }
-.acx .pipr-list { flex: 1; display: grid; gap: 8px; }
-.acx .pipr { display: grid; grid-template-columns: 112px minmax(0, 1fr) auto auto; gap: 8px; align-items: center; font-size: 12px; }
+.acx .fmo { font-size: var(--uep-t-12); color: var(--mute); }
+.acx .note-only { color: var(--mute); font: var(--uep-weight-regular) var(--uep-t-12) var(--uep-font-sans); }
+.acx .pipr-list { flex: 1; display: grid; gap: var(--uep-space-8); }
+.acx .pipr { display: grid; grid-template-columns: 112px minmax(0, 1fr) auto auto; gap: var(--uep-space-8); align-items: center; font-size: var(--uep-t-12); }
 .acx .pipn { display: inline-flex; align-items: center; gap: 6px; color: var(--ink2); white-space: nowrap; }
 .acx .pipn i { width: 16px; height: 0; }
 .acx .pipn i.ln-pip { border-top: 2px dashed var(--pip); }
 .acx .pipn i.ln-cpip { border-top: 2px dotted var(--cpip); }
 .acx .pipv { color: var(--mute); white-space: nowrap; }
-.acx .pipv b { color: var(--ink); font-family: var(--uep-font-display); }
-.acx .mpbar i { background: linear-gradient(90deg, var(--ok), var(--ok2)); }
+.acx .pipv b { color: var(--ink); font-weight: var(--uep-weight-semibold); }
+.acx .mpbar i { background: var(--ok); }
 .acx .mpbar u { background: var(--ink2); }
-.acx .gap { font-weight: 700; border-radius: var(--uep-dtx-r-6); padding: 0 6px; font-size: 12px; white-space: nowrap; }
+.acx .gap { font-weight: var(--uep-weight-semibold); border-radius: var(--uep-dtx-r-6); padding: 0 6px; font-size: var(--uep-t-12); white-space: nowrap; }
 .acx .gap.bh { background: var(--pending-bg); color: var(--pending-ink); }
 .acx .gap.ah { background: var(--ok-bg); color: var(--ok-ink); }
 
 /* ---------- side panel: the village list ---------- */
 .acx .more { color: var(--ok-ink); }
-.acx .drr .vn { font-size: 12px; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.acx .drr .sub-l { margin-inline-start: 6px; font-size: 12px; color: var(--mute); }
+.acx .drr .vn { font-size: var(--uep-t-12); color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.acx .drr .sub-l { margin-inline-start: 6px; font-size: var(--uep-t-12); color: var(--mute); }
+.acx .note.pad { padding: var(--uep-space-8) 6px; }
 
 @media (max-width: 1600px) { .acx .lg-pc { display: none !important; } }
 @media (max-width: 1400px) { .acx .psel { grid-template-columns: 180px minmax(0, 1fr) 48px 38px; } .acx .asof { display: none; } }
 @media (max-width: 1180px), (max-height: 660px) { .acx .psel { grid-template-columns: 140px minmax(0, 1fr) 44px 36px; } }
-@media (prefers-reduced-motion: reduce) { .acx .k::after { display: none; } }
-.acx .note.pad { padding: 8px 6px; }
-@media (max-height: 820px) { .acx .pl { grid-auto-rows: minmax(24px, 1fr); } .acx .r4 > .card { gap: 4px; padding-top: 9px; padding-bottom: 6px; } .acx .pl .pn, .acx .pl b, .acx .pl em { font-size: 12px; } }
+@media (max-height: 820px) { .acx .pl { grid-auto-rows: minmax(24px, 1fr); } .acx .r4 > .card { gap: 4px; } .acx .pl .pn, .acx .pl b, .acx .pl em { font-size: var(--uep-t-12); } }

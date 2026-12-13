@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **UEP-50: Insights restyle.** Visual only.
+  - **Screen.** Drive test, Acceptance, Status, Map, Daybook, Ranking, Month book, Lifecycle gaps and Admin › User activity move to the UEP-49 look: IBM Plex Sans 400/600 at 12/14/16/20/32, one stat tile everywhere (`components/StatTile.jsx`), 16px cards, 36px rows, and one data colour (grey on air, one teal for done, approved and the map, the UEP-49 red-to-grey scale for pending). The map gets a muted petrol ramp, a 6-step legend under it (hover isolates, click locks), click-to-zoom with "Whole country" and Esc, and hover and selection outlines. One motion set (load rise, count up, bars grow, card lift, panel cross-fade), all off under reduced motion. Every page follows light and dark, Lifecycle gaps included. `@fontsource/plus-jakarta-sans` is removed.
+  - **API:** none. **Deploy:** frontend only, one image tag.
+
 - **UEP-49: Home and side bar restyle.** Visual only.
   - **Screen.** Home and the side bar move to the approved MTN look: IBM Plex Sans at 400/600 and five sizes, neutral greys with MTN yellow (To do tile, current rail item) and red (late) as the only accents, app colours only on icon tiles, and a soft charcoal dark theme that now covers Home too. The greeting and date move into the 52px header with search and Export. Work cards get a status bar per card and count-box rows; the Apps panel is 248px with 44px tiles. The side bar is 200px, starts collapsed on Home and lists only Home there; inside an app it lists Home, the app and its pages as plain rows, with a Light | Dark switch at the bottom. Page titles app-wide are 20px Plex 600.
   - **API:** none. **Deploy:** frontend only, one image tag.

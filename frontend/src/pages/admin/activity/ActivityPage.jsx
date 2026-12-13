@@ -6,6 +6,7 @@ import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import PageHeader from '../../../components/PageHeader'
 import CountUp from '../../../components/insights/CountUp'
+import StatTile from '../../../components/StatTile'
 import QueryTabs from '../../../components/insights/QueryTabs'
 import { useInsights } from '../../../components/insights/useInsights'
 import { useFillPage } from '../../../components/pageMode'
@@ -91,11 +92,7 @@ function Tiles({ tiles }) {
   return (
     <section className="ins-kp">
       {items.map(([label, value, sub], i) => (
-        <div key={label} className="ins-ch ins-rise" style={{ '--i': i }}>
-          <span className="ins-label">{label}</span>
-          <span className="ins-mid num">{value}</span>
-          <span className="ins-sub">{sub}</span>
-        </div>
+        <StatTile key={label} style={{ '--i': i }} label={label} value={value} sub={sub} />
       ))}
     </section>
   )

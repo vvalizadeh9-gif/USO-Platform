@@ -28,6 +28,7 @@ import {
 } from './lifecycleGaps'
 import { formatNumber } from '../../lib/numbers'
 import { FEATURE, can } from '../../lib/access'
+import '../../styles/insights.css'
 
 /**
  * Performance → Lifecycle Gaps.

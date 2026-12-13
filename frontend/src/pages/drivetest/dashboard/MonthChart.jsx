@@ -123,7 +123,7 @@ function ChangePill({ d, x, bw, h }) {
   return (
     <g>
       <rect x={x - pw / 2} y={h - 24} width={Math.max(0, pw)} height="20" rx="10" style={{ fill }} />
-      <text x={x} y={h - 10} textAnchor="middle" style={{ font: "700 12px var(--uep-font-sans)", fill: ink }}>{text}</text>
+      <text x={x} y={h - 10} textAnchor="middle" className="axb" style={{ fill: ink }}>{text}</text>
     </g>
   )
 }
@@ -149,7 +149,7 @@ function Running({ periods, s, geo }) {
       <circle cx={cx(L)} cy={y(s.cOn[L])} r="4.5" style={{ fill: 'var(--card)', stroke: 'var(--air)' }} strokeWidth="2.5" />
       <circle cx={cx(L)} cy={y(s.cDn[L])} r="4.5" style={{ fill: 'var(--card)', stroke: 'var(--done)' }} strokeWidth="3" />
       <line x1={cx(L)} x2={cx(L)} y1={y(s.cOn[L]) + 6} y2={y(s.cDn[L]) - 6} style={{ stroke: 'var(--pending)' }} strokeWidth="2" strokeDasharray="3 3" />
-      <text x={tx} y={ym + 2} textAnchor={an} style={{ font: "800 17px 'Plus Jakarta Sans'", fill: 'var(--pending-ink)' }}>{fmt(s.pe[L])}</text>
+      <text x={tx} y={ym + 2} textAnchor={an} className="gapn" style={{ fill: 'var(--pending-ink)' }}>{fmt(s.pe[L])}</text>
       <text x={tx} y={ym + 17} textAnchor={an} className="ax" style={{ fill: 'var(--pending-ink)' }}>pending (the gap)</text>
       <text x={tx} y={y(s.cOn[L]) - 8} textAnchor={an} className="axb">{fmt(s.cOn[L])} on air</text>
       <text x={tx} y={y(s.cDn[L]) + 18} textAnchor={an} className="axb" style={{ fill: 'var(--done-ink)' }}>{fmt(s.cDn[L])} tested</text>

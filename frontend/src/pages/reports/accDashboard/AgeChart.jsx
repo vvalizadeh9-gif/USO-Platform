@@ -85,7 +85,7 @@ function Bars({ bands, v, w, h, onTip }) {
                 return <rect key={l.key} x={x - cw / 2} y={top} width={cw} height={hh + 0.5} style={{ fill: l.color }} />
               })}
             </g>
-            <text x={x} y={y(tots[i]) - 7} textAnchor="middle" style={{ font: "700 12px 'Plus Jakarta Sans'", fill: old ? 'var(--pending-ink)' : 'var(--ink)' }}>{fmt(tots[i])}</text>
+            <text x={x} y={y(tots[i]) - 7} textAnchor="middle" className="axb" style={{ fill: old ? 'var(--pending-ink)' : 'var(--ink)' }}>{fmt(tots[i])}</text>
             <text x={x} y={b0 + 16} textAnchor="middle" className={old ? 'axb' : 'ax'} style={old ? { fill: 'var(--pending-ink)' } : undefined}>{b.label}</text>
             <rect className="hit" fillOpacity="0" x={x - bw / 2} y={P.t - 10} width={bw} height={h - P.t + 10} rx="10" onMouseMove={(e) => onTip({ i, x: e.clientX, y: e.clientY })} />
           </g>

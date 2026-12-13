@@ -29,8 +29,8 @@ export default function WhyTab({ columns, onOpen }) {
               <p className="ins-empty">Nothing is waiting here.</p>
             ) : (
               <div className="ins-rows" role="group">
-                {rows.map((row) => (
-                  <button key={row.reason} type="button" className="ins-rw" data-keeps-panel
+                {rows.map((row, n) => (
+                  <button key={row.reason} type="button" className="ins-rw" data-keeps-panel style={{ '--n': n }}
                     title={row.note ? `${row.reason} · ${row.note}` : row.reason}
                     onClick={() => onOpen([{ key: 'col', value: meta.key }, { key: 'reason', value: row.reason }])}>
                     <span className="ins-rw-name">{row.reason}</span>

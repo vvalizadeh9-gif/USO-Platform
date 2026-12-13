@@ -22,7 +22,6 @@ const CARD_LABELS = {
   assigned: 'Total villages', on_air: 'On air', dt_done: 'DT done',
   ict_approved: 'ICT approved', cra_approved: 'CRA approved', both_approved: 'Approved by both',
 }
-const CARD_TONES = { on_air: 'air', dt_done: 'done', ict_approved: 'done', cra_approved: 'done', both_approved: 'done' }
 
 export function chainCards(chain = [], own = false) {
   const wanted = own ? chain : chain.filter((c) => STAFF_CHAIN.includes(c.key))
@@ -33,7 +32,6 @@ export function chainCards(chain = [], own = false) {
     sites: c.sites,
     pct: c.pct_total,
     vsNational: c.national_pct == null || c.pct_total == null ? null : Math.round((c.pct_total - c.national_pct) * 10) / 10,
-    tone: CARD_TONES[c.key] ?? 'mute',
   }))
 }
 

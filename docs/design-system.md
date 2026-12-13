@@ -610,3 +610,17 @@ full screen. Scroll bars are thin with a transparent track
 | Full screen | fade 200ms, content scale .97 → 1, 240ms |
 
 Everything stops under `prefers-reduced-motion`; no animation blocks input.
+
+## Insights pages (UEP-50)
+
+Every Insights page uses the UEP-49 chrome tokens through the scoped palette in
+`uep-tokens.css` (`.dtx`, `.ins`, `.rp`, `.gap-page`), so light and dark follow
+`body.dark`. Rules:
+
+- Type: IBM Plex Sans, weights 400 and 600, sizes 12/14/16/20/32 only.
+- Headline numbers use `components/StatTile.jsx` (label, dot, value, sub, side,
+  bar, delta, onClick). No page draws its own tile.
+- Cards 16px radius, padding 16/18; rows 36px with an 8px-radius hover fill.
+- Data colours: on air grey, done/approved/map teal, pending red-to-grey
+  (`--uep-ins-*`). Lifecycle gaps keeps the ICT/CRA authority colours.
+- Motion: `--uep-m-*` tokens; one reduced-motion rule in `styles/insights.css`.
