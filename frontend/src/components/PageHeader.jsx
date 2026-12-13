@@ -47,8 +47,9 @@ export default function PageHeader({
     <header className="uep-page-header uep-chrome" data-testid={fallback ? 'shell-header' : 'page-header'}>
       <div className="uep-ph-title" data-slot="title">
         {(inShell || note || fresh) && <nav className="uep-ph-crumbs" aria-label="Breadcrumb">
-          {inShell && <Crumbs crumbs={crumbs} />}
-          {note && <>{inShell && <span className="uep-ph-sep" aria-hidden="true">/</span>}<span>{note}</span></>}
+          {/* Home has no crumbs: its note (the date) is the whole line. */}
+          {inShell && !(note && !crumbs?.length) && <Crumbs crumbs={crumbs} />}
+          {note && <>{inShell && crumbs?.length > 0 && <span className="uep-ph-sep" aria-hidden="true">/</span>}<span>{note}</span></>}
           {fresh && (
             <>
               <span className="uep-ph-sep" aria-hidden="true">·</span>

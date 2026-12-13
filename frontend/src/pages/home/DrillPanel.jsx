@@ -76,8 +76,10 @@ function Header({ titleId, crumb, title, figure, onBack, onClose, children }) {
   )
 }
 
-/** Downloads a server-built file; reports what went wrong when it fails. */
-function useExport() {
+/** Downloads a server-built file; reports what went wrong when it fails.
+ * Home's header Export uses it too. */
+// eslint-disable-next-line react-refresh/only-export-components -- shared with Home's header
+export function useExport() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const run = async (url, params, fallback) => {

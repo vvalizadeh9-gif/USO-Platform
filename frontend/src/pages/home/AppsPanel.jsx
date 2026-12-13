@@ -9,9 +9,6 @@ import { compactCount } from './homeLogic'
  * share a row (Planning + Insights). */
 export const GRID_COLUMNS = 3
 
-/** Platform apps draw as quiet white tiles: they are not where work is. */
-const QUIET_APPS = new Set(['data', 'admin'])
-
 /**
  * A group's entries. Normally one per app. An app named in `expand` is listed
  * page by page instead -- the region landing shows Roles performance and
@@ -33,26 +30,26 @@ export function panelEntries(apps, expand = []) {
   })
 }
 
-function AppEntry({ entry, count, onOpenBadge, index }) {
+function AppEntry({ entry, count, late, onOpenBadge, index }) {
   const descId = useId()
   return (
     <div className="ha-tile-wrap" style={{ '--a': index }}>
       <Link
         to={entry.to}
         state={appState(entry.app)}
-        className={`ha-app${QUIET_APPS.has(entry.app.id) ? ' is-quiet' : ''}`}
+        className="ha-app"
         data-app={entry.key}
         data-tip={entry.description}
         aria-describedby={descId}
       >
-        <AppTile app={entry.app} size={40} />
+        <AppTile app={entry.app} size={44} />
         <span className="ha-app-name">{entry.name}</span>
         <span id={descId} className="sr-only">{entry.description}</span>
       </Link>
       {count > 0 && (
         <button
           type="button"
-          className="ha-badge"
+          className={`ha-badge${late ? ' is-late' : ''}`}
           data-testid={`badge-${entry.key}`}
           aria-label={`${entry.name}: ${formatNumber(count)} pending, show list`}
           onClick={(e) => onOpenBadge?.(entry.app, e.currentTarget)}
@@ -65,8 +62,9 @@ function AppEntry({ entry, count, onOpenBadge, index }) {
 }
 
 /** Every app this user may open, as a tile grid by group, each with its
- * pending count (UEP-27 §4.3). A count opens the app's to-do summary. */
-export default function AppsPanel({ user, counts, expand, onOpenBadge }) {
+ * pending count, red when any is late (UEP-27 §4.3, UEP-49 §4). A count
+ * opens the app's to-do summary. */
+export default function AppsPanel({ user, counts, late = {}, expand, onOpenBadge }) {
   let index = 0
   return (
     <aside className="ha-panel" aria-labelledby="home-apps">
@@ -91,6 +89,7 @@ export default function AppsPanel({ user, counts, expand, onOpenBadge }) {
                     entry={entry}
                     index={index++}
                     count={entry.single ? 0 : appCount(entry.app, counts)}
+                    late={!entry.single && appCount(entry.app, late) > 0}
                     onOpenBadge={onOpenBadge}
                   />
                 ))}

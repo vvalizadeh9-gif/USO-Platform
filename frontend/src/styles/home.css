@@ -1,7 +1,9 @@
 /* ===================================================================
-   UEP Home (UEP-27). Every value is a token from uep-tokens.css, and every
-   font size is on the UEP scale (12/13/14/16/18/20/24/26/32).
-   Fits 1366×768 and up with no page scroll; one column below 1100px.
+   UEP Home (UEP-27, restyled by UEP-49). Every value is a token from
+   uep-tokens.css. Home takes the chrome's MTN neutrals and follows the
+   app-wide light / dark theme; IBM Plex Sans at 400 and 600 only, sizes
+   12/14/16/20/32. Fits 1366×768 and up with no page scroll; one column
+   below 1100px.
 
    Shared with other pages, and kept as they were: the frame (.uep-home),
    the card (.hw-card, .hw-head), the region landing's rows (.hw-row), the
@@ -32,62 +34,83 @@
 @keyframes h-fade { from { opacity: 0; } }
 @keyframes h-grow { from { transform: scaleX(0); } }
 
-/* Home itself: wider frame, its own entrance per part (below). */
+/* Home and its panel take the chrome palette, so both follow the theme. */
+.uep-shell-main.is-home, .hd-root {
+  --uep-page: var(--uep-chrome-page);
+  --uep-surface: var(--uep-chrome-bg);
+  --uep-text: var(--uep-chrome-ink);
+  --uep-text-2: var(--uep-chrome-ink-2);
+  --uep-text-3: var(--uep-chrome-mute);
+  --uep-border: var(--uep-chrome-line);
+  --uep-border-strong: var(--uep-chrome-line);
+  --uep-divider: var(--uep-chrome-line);
+  --uep-accent: var(--uep-chrome-ink);
+  --uep-accent-hover: var(--uep-chrome-ink-2);
+  --uep-accent-tint: var(--uep-chrome-fill);
+  --uep-on-accent: var(--uep-chrome-bg);
+  --uep-danger: var(--uep-home-s-late);
+  --uep-home-late: var(--uep-home-s-late);
+  --uep-home-due: var(--uep-home-s-due);
+  --uep-home-on-time: var(--uep-home-s-on-time);
+  --uep-home-no-date: var(--uep-home-s-no-date);
+  --uep-home-due-ink: var(--uep-chrome-ink-2);
+  --uep-home-edge: var(--uep-chrome-mute);
+  --uep-home-badge: var(--uep-chrome-ink);
+  --uep-home-scrim: var(--uep-home-scrim-16);
+  --uep-weight-medium: var(--uep-weight-regular);
+  --uep-fs-small: var(--uep-t-12);
+  --uep-fs-section: var(--uep-t-20);
+  --uep-radius-card: var(--uep-r-card-lg);
+  --uep-radius-control: var(--uep-r-control-8);
+  background: var(--uep-page);
+  color: var(--uep-text);
+  transition: background-color var(--uep-m-150), color var(--uep-m-150);
+}
+:is(.uep-shell-main.is-home, .hd-root) .uep-app-tile { color: var(--uep-chrome-on-tile); }
+
+/* The 52px header (date and greeting) sits on the outlet's top edge. */
+.uep-shell-main.is-home .page-outlet { display: flex; flex-direction: column; }
+.uep-shell-main.is-home .page-outlet > .uep-page-header:first-child { position: relative; top: auto; margin: 0; padding-inline: var(--uep-space-16); }
+
+/* Home itself: the left column holds the overview, then "Your work" and the
+   cards; the Apps panel is on the right. Each sizes to its content and only
+   scrolls inside itself past the viewport. */
 .uep-home-page {
+  flex: 1 1 auto;
+  width: 100%;
   max-width: var(--uep-home-page-max);
-  min-height: 100%;
   box-sizing: border-box;
+  padding: 14px var(--uep-space-16) 10px;
+  gap: var(--uep-space-12);
   animation: none;
 }
 .uep-home-page > .hf-footer { margin-top: auto; }
 
-/* Greeting across the page; under it the overview and the work cards on the
-   left, and the Apps panel on the right sharing their top and bottom edges. */
 .h-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) var(--uep-home-apps-width);
-  grid-template-rows: auto auto 1fr;
+  grid-template-rows: auto minmax(0, 1fr);
   column-gap: var(--uep-space-24);
   row-gap: var(--h-gap);
   align-items: start;
 }
-.uep-home-page .h-layout {
-  flex: 1 1 auto;
-  grid-template-columns: minmax(0, 1fr) var(--uep-home-rail);
-  gap: var(--uep-space-20);
-}
+.uep-home-page .h-layout { flex: 1 1 auto; min-height: 0; grid-template-columns: minmax(0, 1fr) var(--uep-home-rail); gap: var(--uep-space-12); }
 .h-main { display: contents; }
-.h-greet { grid-column: 1 / -1; grid-row: 1; }
-.h-kpis { grid-column: 1; grid-row: 2; min-width: 0; }
-.h-work {
-  grid-column: 1;
-  grid-row: 3;
-  align-self: stretch;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-}
-.h-work > .hw-section { flex: 1 1 auto; display: flex; flex-direction: column; }
-.h-work .hw-grid { flex: 1 1 auto; }
+.h-kpis { grid-column: 1; grid-row: 1; min-width: 0; }
+.h-work { grid-column: 1; grid-row: 2; align-self: stretch; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.h-work > .hw-section { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.h-work .hw-grid { flex: 1 1 auto; min-height: 0; }
 /* The region landing has no overview: its summary takes both rows. */
-.h-work.h-work-region { grid-row: 2 / 4; }
+.h-work.h-work-region { grid-row: 1 / 3; }
 .h-work-region > .hw-section { flex: 0 0 auto; }
-.ha-panel { grid-column: 2; grid-row: 2 / 4; align-self: stretch; }
+.ha-panel { grid-column: 2; grid-row: 1 / 3; align-self: start; max-height: 100%; min-height: 0; overflow-y: auto; }
+@media (min-width: 1100px) {
+  .uep-home-page { min-height: 0; }
+}
 @media (max-width: 1099.98px) {
   .h-layout, .uep-home-page .h-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; }
-  .h-kpis, .h-work, .ha-panel { grid-column: 1; grid-row: auto; }
+  .h-kpis, .h-work, .ha-panel { grid-column: 1; grid-row: auto; max-height: none; }
 }
-
-/* ---- Greeting ---- */
-.h-greet h1 {
-  margin: 0;
-  font-size: var(--uep-fs-greeting);
-  font-weight: var(--uep-weight-semibold);
-  letter-spacing: var(--uep-tracking-heading);
-  line-height: 1.2;
-}
-.h-date { margin: 0 0 2px; font-size: var(--uep-fs-small); color: var(--uep-text-3); }
-.h-scope { margin: var(--uep-space-4) 0 0; color: var(--uep-text-2); }
 
 /* ---- Status swatches: one class per status (hs-), on bar parts only ---- */
 :is(.ho-seg, .ho-swatch, .hw-strip i, .hd-bar i, .hd-chip i, .hd-hbar i, .hd-line-label i).hs-late { background: var(--uep-home-late); }
@@ -102,16 +125,18 @@
 /* ---- Overview card (§4.1) ---- */
 .ho-card {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-columns: 176px minmax(0, 1fr) auto auto;
   align-items: center;
-  gap: 28px;
-  padding: var(--uep-space-16) var(--uep-space-20);
+  gap: 18px;
+  padding: 10px var(--uep-space-16) 10px 10px;
   background: var(--uep-surface);
   border: var(--uep-border-width) solid var(--uep-border);
-  border-radius: var(--uep-radius-card);
+  border-radius: var(--uep-r-card-lg);
+  box-shadow: var(--uep-chrome-shadow);
 }
-.ho-todo, .ho-side { display: flex; flex-direction: column; align-items: flex-start; }
-.ho-label { font-size: var(--uep-fs-small); font-weight: var(--uep-weight-medium); color: var(--uep-text-2); }
+/* A theme switch cross-fades the cards (UEP-49 §5.5). */
+.ho-card, .ha-panel { transition: background-color var(--uep-m-150), border-color var(--uep-m-150), color var(--uep-m-150); }
+.ho-label { font-size: var(--uep-t-12); color: var(--uep-text-3); }
 .ho-num {
   padding: 0;
   border: 0;
@@ -121,70 +146,88 @@
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: color var(--uep-dur-fast) var(--uep-ease-productive);
 }
-.ho-num:hover { color: var(--uep-accent-hover); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
-.ho-big { font-size: var(--uep-fs-kpi); font-weight: var(--uep-weight-semibold); line-height: 1.1; letter-spacing: -0.025em; }
-.ho-mid { font-size: var(--uep-fs-strip-figure); font-weight: var(--uep-weight-semibold); line-height: 1.15; letter-spacing: -0.02em; }
-.ho-change { display: inline-flex; align-items: center; gap: 2px; font-size: var(--uep-fs-caption); font-weight: var(--uep-weight-medium); color: var(--uep-text-3); }
+.ho-num:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
+/* The yellow To do tile: one button that opens the To do list. */
+.ho-todo {
+  align-self: stretch;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-content: space-between;
+  gap: 6px;
+  padding: 14px var(--uep-space-16);
+  border: 0;
+  border-radius: var(--uep-dtx-r-18);
+  background: var(--uep-home-todo);
+  color: var(--uep-home-todo-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ho-todo .ho-label { grid-column: 1 / -1; color: inherit; font-weight: var(--uep-weight-semibold); }
+.ho-arrow { align-self: end; }
+.ho-big, .ho-mid { font-size: var(--uep-t-32); font-weight: var(--uep-weight-semibold); line-height: 1.05; }
+.ho-change { display: inline-flex; align-items: center; gap: 2px; font-size: var(--uep-t-12); color: var(--uep-text-3); }
 .ho-change[data-worse] { color: var(--uep-home-late); }
-.ho-side small { font-size: var(--uep-fs-caption); color: var(--uep-text-3); }
-.ho-side { padding: var(--uep-space-4) 0 var(--uep-space-4) var(--uep-space-24); border-left: var(--uep-border-width) solid var(--uep-border); }
+.ho-todo .ho-change, .ho-todo .ho-change[data-worse] { grid-column: 1 / -1; color: inherit; }
+.ho-side { display: flex; flex-direction: column; align-items: flex-start; gap: var(--uep-space-4); padding: var(--uep-space-8) 10px; }
+.ho-side small { font-size: var(--uep-t-12); color: var(--uep-text-3); }
 .ho-waiting {
-  border-top: 0; border-right: 0; border-bottom: 0;
-  border-radius: 0 var(--uep-radius-control) var(--uep-radius-control) 0;
-  padding-right: 10px;
+  border: 0;
+  border-radius: var(--uep-r-row);
   background: none;
   color: inherit;
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: background var(--uep-dur-fast) var(--uep-ease-productive), opacity var(--uep-dur-home-filter) var(--uep-ease-productive);
+  transition: background-color var(--uep-m-120), box-shadow var(--uep-m-120), opacity var(--uep-m-150) var(--uep-m-ease);
 }
 .ho-waiting:hover { background: var(--uep-page); }
-.ho-waiting[aria-pressed='true'] { background: var(--uep-accent-tint); }
+.ho-waiting[aria-pressed='true'], .ho-lg[aria-pressed='true'] { background: var(--uep-accent-tint); box-shadow: inset 0 0 0 1px var(--uep-border); }
 
-.ho-bar { display: flex; gap: 2px; height: 14px; border-radius: var(--uep-radius-pill); overflow: hidden; background: var(--uep-divider); }
+/* The status bar and its 2 × 2 legend; a divider after them. */
+.ho-split { align-self: stretch; display: flex; flex-direction: column; justify-content: center; gap: 10px; min-width: 0; padding-right: 18px; border-right: var(--uep-border-width) solid var(--uep-border); }
+.ho-bar { display: flex; gap: 3px; height: 14px; }
 .ho-seg {
   flex-basis: 0;
   min-width: 4px;
   height: 100%;
   padding: 0;
   border: 0;
+  border-radius: var(--uep-radius-sm);
   cursor: pointer;
   transform-origin: left;
-  transition: opacity var(--uep-dur-home-filter) var(--uep-ease-productive), filter var(--uep-dur-fast) var(--uep-ease-productive);
+  transition: opacity var(--uep-m-150) var(--uep-m-ease);
 }
-.ho-seg:hover { filter: brightness(1.08); }
-.ho-legend { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-top: 10px; }
+.ho-legend { display: grid; grid-template-columns: repeat(2, max-content); gap: 2px var(--uep-space-8); }
 .ho-lg {
   display: inline-flex;
   align-items: center;
-  gap: var(--uep-space-8);
-  padding: 2px 6px;
-  margin: 0 -6px;
+  gap: 7px;
+  height: 30px;
+  padding: 0 10px 0 var(--uep-space-8);
   border: 0;
-  border-radius: var(--uep-home-radius-chip);
+  border-radius: var(--uep-r-control-8);
   background: none;
-  color: inherit;
+  color: var(--uep-text-2);
   font: inherit;
+  white-space: nowrap;
   cursor: pointer;
-  transition: background var(--uep-dur-fast) var(--uep-ease-productive), opacity var(--uep-dur-home-filter) var(--uep-ease-productive);
+  transition: background-color var(--uep-m-120), box-shadow var(--uep-m-120), opacity var(--uep-m-150) var(--uep-m-ease);
 }
 .ho-lg:hover { background: var(--uep-page); }
-.ho-lg[aria-pressed='true'] { background: var(--uep-accent-tint); }
-.ho-lg b { font-size: var(--uep-fs-card-title); font-weight: var(--uep-weight-semibold); }
-.ho-lg span { font-size: var(--uep-fs-small); color: var(--uep-text-2); }
+.ho-lg b { font-size: var(--uep-t-14); font-weight: var(--uep-weight-semibold); color: var(--uep-text); }
+.ho-lg span { font-size: var(--uep-t-14); }
 .ho-swatch { display: inline-block; flex: none; width: 10px; height: 10px; border-radius: var(--uep-home-radius-swatch); }
 /* A filter is on: everything else fades. Graphics fade to 32 %; text goes
-   to the lightest allowed grey instead, so it keeps 4.5:1 (axe, WCAG 1.4.3). */
+   to the muted grey instead, so it keeps 4.5:1 (axe, WCAG 1.4.3). */
 .ho-card.is-filtering .ho-seg:not(.is-on),
 .ho-card.is-filtering .ho-lg:not([aria-pressed='true']) .ho-swatch { opacity: 0.32; }
 .ho-card.is-filtering .ho-lg:not([aria-pressed='true']) :is(b, span),
 .ho-card.is-filtering .ho-waiting:not([aria-pressed='true']) :is(.ho-label, .ho-mid, small) { color: var(--uep-text-3); font-weight: var(--uep-weight-regular); }
 
 /* ---- Your work (§4.2) ---- */
-.hw-title { display: flex; align-items: center; gap: var(--uep-space-12); min-height: 28px; margin-bottom: var(--uep-space-12); }
+.hw-title { display: flex; align-items: center; gap: 10px; min-height: 28px; margin-bottom: var(--uep-space-12); }
 .hw-title h2 { margin: 0; font-size: var(--uep-fs-section); font-weight: var(--uep-weight-semibold); }
 .hw-title span { font-size: var(--uep-fs-small); color: var(--uep-text-3); }
 .hw-clear {
@@ -192,20 +235,18 @@
   align-items: center;
   gap: 6px;
   height: 26px;
-  padding: 0 6px 0 10px;
-  border: var(--uep-border-width) solid var(--uep-border);
+  padding: 0 var(--uep-space-8) 0 10px;
+  border: 0;
   border-radius: var(--uep-radius-pill);
-  background: var(--uep-surface);
+  background: var(--uep-chrome-fill);
   color: var(--uep-text);
   font: inherit;
-  font-size: var(--uep-fs-caption);
-  font-weight: var(--uep-weight-medium);
+  font-size: var(--uep-t-12);
   cursor: pointer;
 }
-.hw-clear:hover { border-color: var(--uep-home-edge); }
 .hw-clear .ho-swatch { width: 8px; height: 8px; border-radius: var(--uep-home-radius-mark); }
 .hw-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(var(--uep-home-card-min), 1fr)); gap: var(--uep-space-16); }
-.uep-home-page .hw-grid { grid-template-columns: repeat(auto-fit, minmax(var(--uep-home-cards-min), 1fr)); align-items: stretch; }
+.uep-home-page .hw-grid { grid-template-columns: repeat(auto-fit, minmax(var(--uep-home-cards-min), 1fr)); grid-auto-rows: minmax(0, 1fr); gap: var(--uep-space-12); align-items: start; }
 .hw-card {
   background: var(--uep-surface);
   border: var(--uep-border-width) solid var(--uep-border);
@@ -223,64 +264,79 @@
 }
 .hw-head h3 { flex: 1; margin: 0; font-size: var(--uep-fs-card-title); font-weight: var(--uep-weight-semibold); }
 .hw-rows { padding: 0 var(--uep-space-8); }
-/* Home's cards: calm header (the colour lives in the tile), equal heights. */
-.uep-home-page .h-work .hw-card { display: flex; flex-direction: column; }
-.uep-home-page .h-work .hw-head { gap: 10px; padding: 14px var(--uep-space-16) var(--uep-space-8); border-bottom: 0; }
-.uep-home-page .h-work .hw-rows { padding: 0 var(--uep-space-8) var(--uep-space-8); }
-.hw-sub {
-  margin: 6px var(--uep-space-8) 2px;
-  padding-top: var(--uep-space-8);
-  border-top: var(--uep-border-width) solid var(--uep-divider);
-  font-size: var(--uep-fs-caption);
-  font-weight: var(--uep-weight-medium);
-  color: var(--uep-text-3);
+/* Home's cards: a neutral header (the colour lives in the tile), the card's
+   status bar, rows that scroll inside the card. */
+.uep-home-page .h-work .hw-card {
+  display: flex;
+  flex-direction: column;
+  max-height: 100%;
+  border-radius: var(--uep-r-card-lg);
+  box-shadow: var(--uep-chrome-shadow);
+  transition: transform var(--uep-m-160) var(--uep-m-ease), box-shadow var(--uep-m-160) var(--uep-m-ease),
+    background-color var(--uep-m-150), border-color var(--uep-m-150), color var(--uep-m-150);
 }
-/* A card with only others' rows: no divider above the first one. */
-.hw-sub:first-child { margin-top: 2px; padding-top: 0; border-top: 0; }
+.uep-home-page .h-work .hw-card:hover { transform: translateY(var(--uep-m-lift)); box-shadow: var(--uep-chrome-shadow-lift); }
+.uep-home-page .h-work .hw-head { gap: 10px; padding: var(--uep-space-12) var(--uep-space-12) var(--uep-space-12) 14px; }
+.uep-home-page .h-work .hw-rows { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; padding: 6px; }
+.hw-todo { font-size: var(--uep-t-12); color: var(--uep-text-3); white-space: nowrap; }
+.hw-open {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--uep-radius-pill);
+  background: var(--uep-chrome-fill);
+  color: var(--uep-text);
+  transition: background-color var(--uep-m-120);
+}
+.hw-open:hover { background: var(--uep-border); }
+.hw-strip { flex: none; display: flex; gap: 2px; height: 4px; }
+.hw-strip i { display: block; flex-basis: 0; height: 100%; transform-origin: left; transition: opacity var(--uep-m-150) var(--uep-m-ease); }
+.hw-strip i.is-dim { opacity: 0.25; }
+.hw-sub { margin: 0; padding: 10px 10px var(--uep-space-4); font-size: var(--uep-t-12); color: var(--uep-text-3); }
 
-/* A queue row: name and strip on the left, count and unit, chevron. */
+/* A queue row: count box, label and detail line, chevron. */
 .hw-qrow {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto 16px;
+  grid-template-columns: 40px minmax(0, 1fr) 16px;
   align-items: center;
-  column-gap: var(--uep-space-12);
-  row-gap: 5px;
+  column-gap: 10px;
   width: 100%;
-  padding: 9px var(--uep-space-8);
+  padding: 6px;
   border: 0;
-  border-radius: var(--uep-radius-control);
+  border-radius: var(--uep-dtx-r-12);
   background: none;
   color: var(--uep-text);
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: background var(--uep-dur-fast) var(--uep-ease-productive), color var(--uep-dur-home-filter) var(--uep-ease-productive);
+  transition: opacity var(--uep-m-150) var(--uep-m-ease), background-color var(--uep-m-120);
 }
 .hw-qrow:hover { background: var(--uep-page); }
 .hw-qrow:hover .hw-chev { transform: translateX(2px); color: var(--uep-text); }
-/* A row with nothing in the filtered part: strip faded to 40 %, text to the
-   lightest allowed grey (it stays readable: 4.5:1). */
-.hw-qrow.is-dim :is(.hw-qlabel, .hw-qcount, .hw-qcount small, .hw-qmeta) { color: var(--uep-text-3); font-weight: var(--uep-weight-regular); }
-.hw-qrow.is-dim .hw-strip { opacity: 0.4; }
-.hw-strip { transition: opacity var(--uep-dur-home-filter) var(--uep-ease-productive); }
-.hw-qlabel { font-size: var(--uep-fs-body); font-weight: var(--uep-weight-medium); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* A row with nothing in the filtered part fades: its text to the muted grey
+   rather than to 40 % opacity, so it keeps 4.5:1 (axe, WCAG 1.4.3). */
+.hw-qrow.is-dim :is(.hw-qcount, .hw-qlabel, .hw-qmeta, .hw-late) { color: var(--uep-text-3); font-weight: var(--uep-weight-regular); }
+.hw-qrow :is(.hw-qcount, .hw-qlabel, .hw-qmeta, .hw-late) { transition: color var(--uep-m-150) var(--uep-m-ease); }
 .hw-qcount {
-  grid-row: 1 / 3;
-  grid-column: 2;
-  min-width: 44px;
-  text-align: right;
-  font-size: var(--uep-fs-queue-count);
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--uep-r-row);
+  background: var(--uep-chrome-fill);
+  font-size: var(--uep-t-20);
   font-weight: var(--uep-weight-semibold);
-  line-height: 1.1;
+  line-height: 1;
 }
-.hw-qcount small { display: block; font-size: var(--uep-fs-caption); font-weight: var(--uep-weight-medium); color: var(--uep-text-3); }
-.hw-qcount.is-late { color: var(--uep-home-late); }
-.hw-chev { grid-row: 1 / 3; grid-column: 3; color: var(--uep-text-3); transition: transform var(--uep-dur-fast) var(--uep-ease-productive), color var(--uep-dur-fast) var(--uep-ease-productive); }
-.hw-strip { display: flex; gap: 1px; height: 4px; border-radius: var(--uep-home-radius-mark); overflow: hidden; background: var(--uep-divider); }
-.hw-strip i { display: block; flex-basis: 0; height: 100%; transform-origin: left; transition: opacity var(--uep-dur-home-filter) var(--uep-ease-productive); }
-.hw-strip i.is-dim { opacity: 0.25; }
-.hw-qmeta { font-size: var(--uep-fs-caption); color: var(--uep-text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.hw-late { color: var(--uep-home-late); font-weight: var(--uep-weight-medium); }
+.hw-qrow.is-theirs .hw-qcount { color: var(--uep-text-2); }
+/* Red on the grey box is under 4.5:1, so a late count sits on the card colour. */
+.hw-qcount.is-late { background: var(--uep-surface); box-shadow: inset 0 0 0 1px var(--uep-border); color: var(--uep-home-late); }
+.hw-qtext { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.hw-qlabel { font-size: var(--uep-t-14); font-weight: var(--uep-weight-semibold); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hw-qmeta { font-size: var(--uep-t-12); color: var(--uep-text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hw-late { color: var(--uep-home-late); font-weight: var(--uep-weight-semibold); }
+.hw-chev { color: var(--uep-text-3); transition: transform var(--uep-m-120) var(--uep-m-ease), color var(--uep-m-120); }
 
 /* The region landing's rows (RegionSummary): unchanged. */
 .hw-row {
@@ -308,25 +364,28 @@
 .hw-row-count { font-size: var(--uep-fs-queue-count); font-weight: var(--uep-weight-semibold); }
 .hw-total { font-size: var(--uep-fs-strip-figure); font-weight: var(--uep-weight-semibold); }
 
-/* Contractor PIP (Plans card): the whole block opens the PIP by contractor. */
+/* Contractor PIP (Plans card): a grey block; opens the PIP by contractor. */
 .hw-plan {
-  display: block;
-  width: 100%;
-  margin-top: auto;
-  padding: var(--uep-space-12) var(--uep-space-16) 14px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--uep-space-8);
+  margin: var(--uep-space-8) 2px 2px;
+  padding: 14px;
   border: 0;
-  border-top: var(--uep-border-width) solid var(--uep-divider);
-  background: none;
-  color: inherit;
+  border-radius: var(--uep-dtx-r-14);
+  background: var(--uep-chrome-fill);
+  color: var(--uep-text-2);
   font: inherit;
+  font-size: var(--uep-t-12);
   text-align: left;
 }
-.hw-plan.is-button { cursor: pointer; transition: background var(--uep-dur-fast) var(--uep-ease-productive); }
-.hw-plan.is-button:hover { background: var(--uep-page); }
-.hw-plan-head { display: flex; justify-content: space-between; font-size: var(--uep-fs-small); font-weight: var(--uep-weight-medium); }
-.hw-plan-bar { display: block; height: 6px; margin: 6px 0; border-radius: var(--uep-radius-pill); background: var(--uep-divider); overflow: hidden; }
-.hw-plan-bar i { display: block; height: 100%; width: var(--pct); background: var(--uep-accent); border-radius: inherit; transform-origin: left; }
-.hw-plan-line { display: block; font-size: var(--uep-fs-caption); color: var(--uep-text-3); }
+.hw-plan.is-button { cursor: pointer; transition: background-color var(--uep-m-120); }
+.hw-plan.is-button:hover { background: var(--uep-border); }
+.hw-plan-figures { display: flex; align-items: baseline; gap: var(--uep-space-8); white-space: nowrap; }
+.hw-plan-figures b { font-size: var(--uep-t-32); font-weight: var(--uep-weight-semibold); line-height: 1; color: var(--uep-text); }
+.hw-plan-days { margin-left: auto; }
+.hw-plan-bar { display: block; height: 8px; border-radius: var(--uep-radius-sm); background: var(--uep-surface); overflow: hidden; }
+.hw-plan-bar i { display: block; height: 100%; width: var(--pct); background: var(--uep-text); border-radius: inherit; transform-origin: left; }
 
 .hw-empty {
   flex: 1;
@@ -347,15 +406,16 @@
 
 /* ---- Apps panel: a tile grid (§4.3) ---- */
 .ha-panel {
-  padding: var(--uep-space-16);
+  padding: var(--uep-space-16) 14px;
   background: var(--uep-surface);
   border: var(--uep-border-width) solid var(--uep-border);
-  border-radius: var(--uep-radius-card);
+  border-radius: var(--uep-r-card-lg);
+  box-shadow: var(--uep-chrome-shadow);
 }
-.ha-panel h2 { margin: 0 0 2px; font-size: var(--uep-fs-card-title); font-weight: var(--uep-weight-semibold); }
+.ha-panel h2 { margin: 0 0 2px var(--uep-space-4); font-size: var(--uep-t-20); font-weight: var(--uep-weight-semibold); }
 .ha-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: var(--uep-space-4); row-gap: 2px; }
 .ha-group { min-width: 0; }
-.ha-group h3 { margin: 14px 0 6px; font-size: var(--uep-fs-caption); font-weight: var(--uep-weight-medium); color: var(--uep-text-3); }
+.ha-group h3 { margin: 10px var(--uep-space-4) 2px; font-size: var(--uep-t-12); font-weight: var(--uep-weight-regular); color: var(--uep-text-3); }
 .ha-tiles { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); gap: var(--uep-space-4); }
 .ha-tile-wrap { position: relative; min-width: 0; }
 .ha-app {
@@ -364,20 +424,18 @@
   flex-direction: column;
   align-items: center;
   gap: 6px;
-  padding: 10px var(--uep-space-4) var(--uep-space-8);
-  border-radius: var(--uep-home-radius-tile);
+  padding: var(--uep-space-8) 2px;
+  border-radius: var(--uep-dtx-r-14);
   color: var(--uep-text);
   text-align: center;
   text-decoration: none;
-  transition: background var(--uep-dur-fast) var(--uep-ease-productive);
+  transition: background-color var(--uep-m-120);
 }
 .ha-app:hover { background: var(--uep-page); }
-.ha-app .uep-app-tile { border-radius: var(--uep-home-radius-tile); transition: transform var(--uep-dur-card-hover) var(--uep-ease-expressive); }
-.ha-app:hover .uep-app-tile { transform: translateY(-2px); }
-.ha-app.is-quiet .uep-app-tile { background: var(--uep-surface) !important; border: var(--uep-border-width) solid var(--uep-home-edge); color: var(--uep-text-2); }
+.ha-app .uep-app-tile { border-radius: var(--uep-dtx-r-14); }
 /* The hidden description is on the scale too: the font-size check reads every node. */
-.ha-app .sr-only { font-size: var(--uep-fs-caption); }
-.ha-app-name { font-size: var(--uep-fs-small); font-weight: var(--uep-weight-medium); line-height: 1.25; overflow-wrap: anywhere; }
+.ha-app .sr-only { font-size: var(--uep-t-12); }
+.ha-app-name { font-size: var(--uep-t-12); line-height: 1.2; overflow-wrap: anywhere; }
 /* The description, as a tooltip under the tile. */
 .ha-app[data-tip]:is(:hover, :focus-visible)::after {
   content: attr(data-tip);
@@ -401,7 +459,7 @@
 .ha-badge {
   position: absolute;
   top: 2px;
-  left: calc(50% + 10px);
+  left: calc(50% + 12px);
   min-width: 24px;
   height: 24px;
   padding: 0;
@@ -428,7 +486,8 @@
   font-weight: var(--uep-weight-semibold);
   line-height: 1;
 }
-.ha-badge:hover .ha-badge-dot { background: var(--uep-accent-hover); }
+.ha-badge.is-late .ha-badge-dot { background: var(--uep-chrome-alert); color: var(--uep-chrome-alert-ink); }
+.ha-badge:hover .ha-badge-dot { filter: brightness(1.15); }
 @media (max-width: 1099.98px) {
   .ha-grid, .ha-tiles { grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); }
   .ha-group { grid-column: auto !important; }
@@ -530,7 +589,7 @@
 .hd-chip[aria-pressed='true'] b { color: var(--uep-on-accent); }
 .hd-tools { display: flex; align-items: center; gap: var(--uep-space-8); padding: 10px var(--uep-space-20); border-bottom: var(--uep-border-width) solid var(--uep-divider); }
 .hd-search { flex: 1; display: flex; align-items: center; gap: var(--uep-space-8); height: 34px; padding: 0 10px; border: var(--uep-border-width) solid var(--uep-home-edge); border-radius: var(--uep-radius-control); color: var(--uep-text-3); }
-.hd-search:focus-within { border-color: var(--uep-accent); box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.18); }
+.hd-search:focus-within { border-color: var(--uep-accent); box-shadow: 0 0 0 3px var(--uep-accent-tint); }
 .hd-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--uep-text); font: inherit; font-size: var(--uep-fs-small); }
 .hd-seg { display: inline-flex; padding: 2px; border-radius: var(--uep-radius-control); background: var(--uep-page); }
 .hd-seg button { height: 30px; padding: 0 10px; border: 0; border-radius: var(--uep-home-radius-chip); background: none; color: var(--uep-text-2); font: inherit; font-size: var(--uep-fs-small); font-weight: var(--uep-weight-medium); white-space: nowrap; cursor: pointer; }
@@ -629,55 +688,36 @@
 @media (max-width: 560px) { .hd-tools { flex-wrap: wrap; } .hd-seg { width: 100%; } .hd-seg button { flex: 1; } }
 
 /* Focus: every control on the page. */
-:is(.ho-num, .ho-seg, .ho-lg, .ho-waiting, .hw-qrow, .hw-plan.is-button, .hw-clear, .ha-app, .ha-badge,
+:is(.ho-num, .ho-todo, .ho-seg, .ho-lg, .ho-waiting, .hw-qrow, .hw-open, .hw-plan.is-button, .hw-clear, .ha-app, .ha-badge,
   .hd-close, .hd-back, .hd-chip, .hd-seg button, .hd-line, .hd-export, .hd-open):focus-visible {
   outline: var(--uep-focus-outline-width) solid var(--uep-accent);
   outline-offset: var(--uep-focus-outline-offset);
 }
 
-/* ---- Entrance (§4.6): transform and opacity only, never blocking input ---- */
-.uep-home-page .h-greet { animation: h-enter var(--uep-dur-enter) var(--uep-ease-entrance) backwards; }
-.uep-home-page .ho-card { animation: h-enter 360ms var(--uep-ease-entrance) 60ms backwards; }
-.uep-home-page .ha-panel { animation: h-enter 360ms var(--uep-ease-entrance) 120ms backwards; }
-.ho-seg { animation: h-grow var(--uep-dur-home-bar) var(--uep-ease-expressive) backwards; animation-delay: calc(250ms + 80ms * var(--i, 0)); }
-.ho-lg { animation: h-fade 300ms var(--uep-ease-entrance) backwards; animation-delay: calc(450ms + 60ms * var(--i, 0)); }
-.uep-home-page .h-work .hw-card { animation: h-enter 360ms var(--uep-ease-entrance) backwards; animation-delay: calc(160ms + 60ms * var(--i, 0)); }
-.hw-qrow { animation: h-fade 300ms var(--uep-ease-entrance) backwards; animation-delay: calc(260ms + 28ms * var(--r, 0)); }
-.hw-strip i { animation: h-grow 600ms var(--uep-ease-expressive) backwards; animation-delay: calc(360ms + 28ms * var(--r, 0)); }
-.hw-plan-bar i { animation: h-grow 500ms var(--uep-ease-expressive) 500ms backwards; }
-.ha-tile-wrap { animation: h-fade 300ms var(--uep-ease-entrance) backwards; animation-delay: calc(260ms + 30ms * var(--a, 0)); }
-
-/* 1366×768 and other short screens: tighter, nothing hidden. */
-@media (max-height: 860px) {
-  .uep-home { --h-pad-y: 14px; --h-gap: var(--uep-space-12); gap: var(--uep-space-12); }
-  .uep-home-page { padding: 14px var(--uep-space-24) 10px; }
-  .uep-home-page .h-layout { gap: var(--uep-space-16); }
-  .h-greet h1 { font-size: var(--uep-fs-page-title); }
-  .ho-card { padding: var(--uep-space-12) 18px; }
-  .ho-big { font-size: var(--uep-fs-page-title); }
-  .ho-mid { font-size: var(--uep-fs-strip-figure-tight); }
-  .ho-legend { margin-top: var(--uep-space-8); }
-  .hw-title { margin-bottom: var(--uep-space-8); }
-  .uep-home-page .h-work .hw-head { padding: 10px 14px 6px; }
-  .hw-qrow { padding: var(--uep-space-4) var(--uep-space-8); row-gap: var(--uep-space-4); }
-  .hw-qcount { font-size: var(--uep-fs-section); }
-  .hw-plan { padding: 9px 14px 10px; }
-  .ha-panel { padding: 14px; }
-  .ha-group h3 { margin: 10px 0 var(--uep-space-4); }
-  .ha-app { padding: 7px var(--uep-space-4) 6px; }
-  .hw-row { padding: 6px var(--uep-space-8); }
-  .hw-head { padding: 10px var(--uep-space-12); }
+/* ---- Motion (UEP-49 §5): transform and opacity only, never blocking input.
+   Load once: the overview, "Your work", each card (+50 ms) and the Apps
+   panel rise 8px and fade in; the bars grow from the left, 90 ms apart; a
+   row count swaps in on a filter change. ---- */
+@keyframes h-rise { from { opacity: 0; transform: translateY(var(--uep-m-rise)); } }
+@keyframes h-swap { from { opacity: 0; transform: translateY(var(--uep-m-swap-rise)); } }
+.uep-home-page :is(.ho-card, .hw-title, .ha-panel), .uep-home-page .h-work .hw-card {
+  animation: h-rise var(--uep-m-240) var(--uep-m-ease) backwards;
 }
+.uep-home-page .hw-title { animation-delay: var(--uep-m-step); }
+.uep-home-page .h-work .hw-card { animation-delay: calc(var(--uep-m-step) * (2 + var(--i, 0))); }
+.uep-home-page .ha-panel { animation-delay: calc(var(--uep-m-step) * 2); }
+.ho-seg, .hw-strip i { animation: h-grow var(--uep-dur-home-bar) var(--uep-ease-grow) backwards; animation-delay: calc(var(--uep-m-bar-step) * var(--i, 0)); }
+.hw-qcount { animation: h-swap var(--uep-m-180) var(--uep-m-ease) backwards; }
+.hw-plan-bar i { animation: h-grow var(--uep-dur-home-bar) var(--uep-ease-grow) backwards; }
+
 @media (max-width: 720px) {
   .uep-home { padding: var(--uep-space-16); }
   .ho-card { grid-template-columns: 1fr; gap: 14px; }
-  .ho-side { padding: var(--uep-space-12) 0 0; border-left: 0; border-top: var(--uep-border-width) solid var(--uep-border); }
+  .ho-split { padding: 0 0 var(--uep-space-12); border-right: 0; border-bottom: var(--uep-border-width) solid var(--uep-border); }
 }
 
-/* Reduced motion: nothing moves (system setting or lib/motionPreference). */
-@media (prefers-reduced-motion: reduce) {
-  .uep-home, .uep-home *, .hd-root, .hd-root * { animation: none !important; transition: none !important; }
-}
+/* Reduced motion (lib/motionPreference): nothing moves. The system setting
+   is handled once in uep-tokens.css. */
 html[data-uep-motion='reduce'] :is(.uep-home, .uep-home *, .hd-root, .hd-root *) { animation: none !important; transition: none !important; }
 
 /* ---- No access (components/NoAccess.jsx): Home's empty card, centred ---- */

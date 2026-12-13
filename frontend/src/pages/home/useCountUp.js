@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { reducedMotion } from '../../lib/motionPreference'
 
-const DURATION_MS = 800
+const DURATION_MS = 700
 const START_DELAY_MS = 150
 /** Small figures just appear: counting 0→3 reads as a flicker, not motion. */
 const MIN_ANIMATED = 10

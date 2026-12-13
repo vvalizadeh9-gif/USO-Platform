@@ -68,7 +68,8 @@ test('the overview figures are named buttons, not links', async ({ page }) => {
   await expect(overview.getByRole('button', { name: /^Done this week: \d+, show list$/ })).toBeVisible()
 })
 
-for (const [viewport, size] of [[{ width: 1440, height: 900 }, '32px'], [{ width: 1366, height: 768 }, '24px']]) {
+// UEP-49: 32px at every size.
+for (const [viewport, size] of [[{ width: 1440, height: 900 }, '32px'], [{ width: 1366, height: 768 }, '32px']]) {
   test(`${viewport.width}×${viewport.height}: the To do figure is ${size}`, async ({ page }) => {
     await page.setViewportSize(viewport)
     await signIn(page)
@@ -79,7 +80,7 @@ for (const [viewport, size] of [[{ width: 1440, height: 900 }, '32px'], [{ width
   })
 }
 
-// UEP-27 §7: only the UEP type scale on Home, nothing below 12px.
+// UEP-49 §1: five sizes only on Home.
 test('Home uses only the UEP font sizes', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await signIn(page)
@@ -90,7 +91,7 @@ test('Home uses only the UEP font sizes', async ({ page }) => {
     els.filter((el) => el.childNodes.length && [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()))
       .map((el) => getComputedStyle(el).fontSize),
   )])
-  const allowed = ['12px', '13px', '14px', '16px', '18px', '20px', '24px', '26px', '32px']
+  const allowed = ['12px', '14px', '16px', '20px', '32px']
   expect(sizes.filter((size) => !allowed.includes(size))).toEqual([])
 })
 
@@ -135,9 +136,8 @@ test('the panel never makes the page scroll; its list scrolls inside', async ({ 
   expect(inner).toBe(true)
 })
 
-// UEP-12, kept by UEP-27: the greeting spans the page; under it the Apps
-// panel shares the overview card's top edge and the work cards' bottom edge,
-// with its contents at top, and never scrolls.
+// UEP-49: the greeting is in the page header; the Apps panel shares the
+// overview card's top edge and sizes to its content, as the cards do.
 for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]) {
   for (const [name, who, summary] of HOME_ROLES.filter(([n]) => ['pm', 'coordinator', 'contractor'].includes(n))) {
     test(`${viewport.width}×${viewport.height} ${name}: the Apps panel lines up with the overview and the work cards`, async ({ page }) => {
@@ -150,12 +150,9 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768
       await page.waitForTimeout(500)
 
       const box = (sel) => page.locator(sel).first().evaluate((el) => el.getBoundingClientRect().toJSON())
-      const [apps, strip, grid, greet, layout, title] = await Promise.all([
-        box('.ha-panel'), box('.ho-card'), box('.hw-grid'), box('.h-greet'), box('.h-layout'), box('.ha-panel h2'),
-      ])
+      const [apps, strip, title] = await Promise.all([box('.ha-panel'), box('.ho-card'), box('.ha-panel h2')])
       expect(Math.abs(apps.top - strip.top)).toBeLessThanOrEqual(1)
-      expect(Math.abs(apps.bottom - grid.bottom)).toBeLessThanOrEqual(1)
-      expect(Math.abs(greet.width - layout.width)).toBeLessThanOrEqual(1)
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^Good (morning|afternoon|evening)/)
       // Contents stay at the top: the title sits one padding under the frame.
       expect(title.top - apps.top).toBeLessThan(24)
       // The panel never scrolls: the bottom edge goes as low as the apps need.
