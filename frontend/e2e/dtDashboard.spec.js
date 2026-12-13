@@ -52,7 +52,8 @@ for (const viewport of [
             path: `${process.env.SCREENSHOTS}/dt-${tab.name.replace(/\W+/g, '-')}-${viewport.width}.png`,
           })
           if (tab.body) {
-            await page.getByRole('button', { name: /Switch to (dark|light) theme/ }).click()
+            await page.getByRole('group', { name: 'Theme' }).getByRole('button', { pressed: false })
+          .or(page.getByRole('button', { name: /Switch to (dark|light) theme/ })).click()
             await page.waitForTimeout(400)
             await page.screenshot({ path: `${process.env.SCREENSHOTS}/dt-${tab.name}-dark-${viewport.width}.png` })
           }

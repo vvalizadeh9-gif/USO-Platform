@@ -67,7 +67,7 @@ describe('the Design C rail', () => {
   })
 
   it('shows notifications, the theme switch and the account in the global block', async () => {
-    show(null)
+    render(<MemoryRouter><AppRail app={null} home user={user} /></MemoryRouter>)
     expect(await screen.findByRole('button', { name: /notification/i })).toHaveTextContent('3')
     const theme = screen.getByRole('button', { name: /Switch to (dark|light) theme/ })
     const before = theme.textContent
@@ -81,7 +81,7 @@ describe('the Design C rail', () => {
   // UEP-49 §3: Home lists only Home and starts collapsed; an app lists Home,
   // then its own pages; the open rail has a Light | Dark switch.
   it('on Home starts collapsed and lists only Home, until the user opens it', () => {
-    show(null)
+    render(<MemoryRouter><AppRail app={null} home user={user} /></MemoryRouter>)
     const rail = screen.getByRole('complementary', { name: 'Side bar' })
     expect(rail).toHaveClass('is-collapsed')
     expect(within(rail).getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page')

@@ -116,7 +116,7 @@ export default function AppShell() {
         <div className="uep-shell-body">
           {!phone && (
             <AppRail app={isHome ? null : app} activePage={page} counts={counts} late={late}
-              apps={apps} user={user} onSignOut={logout} />
+              apps={apps} user={user} home={isHome} onSignOut={logout} />
           )}
           <main className={`main main-${pageMode} uep-shell-main ${isHome ? 'is-home' : ''}`.trim()}>
             {!phone && headers === 0 && <PageHeader fallback title={page?.label ?? app?.name ?? 'Home'} />}

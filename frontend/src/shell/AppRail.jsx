@@ -22,8 +22,8 @@ import '../styles/chrome.css'
  * rail (the user's own pick wins): the labels are visually hidden (screen
  * readers still hear them) and each item shows a tooltip.
  */
-export default function AppRail({ app, activePage, counts = {}, late = {}, apps = [], user, onSignOut }) {
-  const [collapsed, toggle] = useRailCollapsed(!app)
+export default function AppRail({ app, activePage, counts = {}, late = {}, apps = [], user, home = false, onSignOut }) {
+  const [collapsed, toggle] = useRailCollapsed(home)
   return (
     <aside className={`uep-rail uep-chrome${collapsed ? ' is-collapsed' : ''}`} aria-label="Side bar">
       <RailBrand apps={apps} collapsed={collapsed} onToggle={toggle} />

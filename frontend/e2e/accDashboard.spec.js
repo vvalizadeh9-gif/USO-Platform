@@ -41,7 +41,9 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768
         await fits(page)
         const shot = (theme) => process.env.SCREENSHOTS && page.screenshot({ path: `${process.env.SCREENSHOTS}/acc-${tab.name}-${theme}-${viewport.width}.png` })
         await shot('light')
-        await page.getByRole('button', { name: /Switch to (dark|light) theme/ }).click()
+        // UEP-49: the open rail's Light | Dark switch, or the collapsed rail's button.
+        await page.getByRole('group', { name: 'Theme' }).getByRole('button', { pressed: false })
+          .or(page.getByRole('button', { name: /Switch to (dark|light) theme/ })).click()
         await page.waitForTimeout(400)
         await fits(page)
         await shot('dark')
