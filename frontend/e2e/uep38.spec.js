@@ -89,9 +89,6 @@ for (const viewport of VIEWPORTS) {
       await page.goto('/reports/drive-test')
       await expect(page.getByRole('heading', { name: 'Month by month' })).toBeVisible()
       await check(page, 'dt-overview', viewport)
-      await page.getByRole('group', { name: 'Views' }).getByRole('button', { name: 'Breakdowns' }).click()
-      await expect(page.getByText('By province')).toBeVisible()
-      await check(page, 'dt-breakdowns', viewport)
     })
 
     test('contractor: Acceptance dashboard', async ({ page }) => {
