@@ -137,6 +137,8 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768
 }
 
 test('axe finds no serious problem on the review step', async ({ page }) => {
+  // No entrance slide: axe must read the settled colours, not a frame of it.
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   await open(page)
   await upload(page)
   const results = await new AxeBuilder({ page }).include('main').analyze()
