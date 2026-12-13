@@ -2,6 +2,14 @@
 // icon is fetched at run time. No other pack is mixed in on UEP-foundation
 // pages. Each icon has Carbon's 16px glyph and its 20px glyph; the Icon
 // component picks the one drawn for the size asked for.
+import chartStacked16 from '@carbon/icons/es/chart--stacked/16.js'
+import chartStacked20 from '@carbon/icons/es/chart--stacked/20.js'
+import map16 from '@carbon/icons/es/map/16.js'
+import map20 from '@carbon/icons/es/map/20.js'
+import trophy16 from '@carbon/icons/es/trophy/16.js'
+import trophy20 from '@carbon/icons/es/trophy/20.js'
+import book16 from '@carbon/icons/es/book/16.js'
+import book20 from '@carbon/icons/es/book/20.js'
 import dataTable16 from '@carbon/icons/es/data-table/16.js'
 import dataTable20 from '@carbon/icons/es/data-table/20.js'
 import maximize16 from '@carbon/icons/es/maximize/16.js'
@@ -363,6 +371,11 @@ export const ICONS = Object.freeze({
   'light': { 16: light16, 20: light20 },
   'side-panel--close': { 16: sidePanelClose16, 20: sidePanelClose20 },
   'side-panel--open': { 16: sidePanelOpen16, 20: sidePanelOpen20 },
+  // UEP-51 Insights rail.
+  'chart--stacked': { 16: chartStacked16, 20: chartStacked20 },
+  'map': { 16: map16, 20: map20 },
+  'trophy': { 16: trophy16, 20: trophy20 },
+  'book': { 16: book16, 20: book20 },
 })
 
 /** @typedef {keyof typeof ICONS} IconName */

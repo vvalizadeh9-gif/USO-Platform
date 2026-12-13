@@ -2,7 +2,7 @@
 //   * one map at a time: 31 provinces on ICT, 9 CRA regions on CRA;
 //   * the join to the API is the province's Persian name;
 //   * a low-sample shape is hatched, not coloured;
-//   * the legend counts each band and, on hover, isolates it;
+//   * the legend counts each band and, on click, isolates it;
 //   * a click lifts the shape and opens it in the panel; ‹ › step to the next
 //     lower or higher rate; ×, a second click and Esc clear it;
 //   * nothing picked, the panel ranks every shape, lowest first.
@@ -83,13 +83,13 @@ describe('the map', () => {
       `ICT: 64% approved nationally; ${last[1].en} lowest at 70%`)
   })
 
-  it('counts each band in the legend and isolates one on hover', async () => {
+  it('counts each band in the legend and isolates one on click', async () => {
     render(<CoverageMap data={payload()} map="ict" />)
     const legend = screen.getByRole('group', { name: 'Approval rate bands' })
     const top = within(legend).getByRole('button', { name: /^85%\+: \d+ provinces$/ })
-    await userEvent.hover(top)
+    await userEvent.click(top)
     expect(screen.getByTestId('cov-map-ict').querySelector('svg').dataset.band).toBe('5')
-    await userEvent.unhover(legend)
+    await userEvent.click(top)
     expect(screen.getByTestId('cov-map-ict').querySelector('svg').dataset.band).toBeUndefined()
   })
 })
@@ -109,6 +109,7 @@ describe('picking a shape', () => {
     expect(shape('ict', 'تهران')).toHaveAttribute('aria-pressed', 'true')
     expect(panel()).toHaveTextContent('Tehran')
     expect(panel()).toHaveTextContent('The journey, in villages')
+    expect(panel()).toHaveTextContent(/pts vs national/)
     const before = panel().textContent.match(/#(\d+) of/)[1]
     await userEvent.click(screen.getByRole('button', { name: 'Previous, lower rate' }))
     expect(panel().textContent).toContain(`#${Number(before) - 1} of`)
@@ -127,7 +128,7 @@ describe('picking a shape', () => {
     expect(screen.getByRole('button', { name: 'Previous, lower rate' })).toBeDisabled()
   })
 
-  it('switches maps at once under reduced motion, and clears the pick', async () => {
+  it('switches maps at once and clears the pick', async () => {
     const { rerender } = render(<CoverageMap data={payload()} map="ict" />)
     await userEvent.click(shape('ict', 'تهران'))
     rerender(<CoverageMap data={payload()} map="cra" />)

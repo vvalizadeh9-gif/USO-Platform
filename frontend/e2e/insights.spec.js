@@ -60,11 +60,12 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768
 test.describe('Map behaviour', () => {
   test.use({ viewport: { width: 1440, height: 900 } })
 
-  test('the legend isolates a band; a pick lifts the shape; Esc clears it', async ({ page }) => {
+  test('the legend isolates a band on click; a pick lifts the shape; Esc clears it', async ({ page }) => {
     await open(page, PAGES[0])
-    await page.getByRole('group', { name: 'Approval rate bands' }).getByRole('button').nth(5).hover()
+    const band = page.getByRole('group', { name: 'Approval rate bands' }).getByRole('button').nth(5)
+    await band.click()
     await expect(page.locator('svg.ins-msvg')).toHaveAttribute('data-band', '5')
-    await page.mouse.move(5, 5)
+    await band.click()
     const first = page.getByRole('group', { name: /ranked, lowest first/ }).getByRole('button').first()
     await first.click()
     await expect(page.getByRole('region', { name: /detail$/ })).toContainText('#1 of')

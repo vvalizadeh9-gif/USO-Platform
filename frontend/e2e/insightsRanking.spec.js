@@ -10,14 +10,13 @@ import { signIn } from './mockApi.js'
 
 const json = (route, body) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
 
-async function open(page, user, path, { canEdit = true } = {}) {
+async function open(page, user, path) {
   await signIn(page, user)
   await page.route('**/api/v1/kpi/ranking**', (route) => {
     const p = new URL(route.request().url()).pathname
-    if (route.request().method() === 'PUT') return json(route, { rules: rankingPayload().rules })
     if (p.endsWith('.xlsx')) return route.fulfill({ status: 200, contentType: 'application/octet-stream', body: 'x' })
     if (p.endsWith('/drill')) return json(route, rankingDrill())
-    return json(route, rankingPayload({ canEdit }))
+    return json(route, rankingPayload())
   })
   await page.goto(path)
   await expect(page.getByRole('region', { name: 'Contractors' })).toBeVisible({ timeout: 20000 })
@@ -26,10 +25,8 @@ async function open(page, user, path, { canEdit = true } = {}) {
 }
 
 const CASES = [
-  { name: 'points-pm', user: F.PM, path: '/reports/ranking?step=9' },
-  { name: 'points-contractor', user: F.CONTRACTOR, path: '/reports/ranking?step=9', canEdit: false },
-  { name: 'approvals-both-approved', user: F.PM, path: '/reports/ranking?mode=approvals&step=9' },
-  { name: 'approvals-ict-remaining', user: F.PM, path: '/reports/ranking?mode=approvals&tech=ict&show=remaining&step=9' },
+  { name: 'both-approved', user: F.PM, path: '/reports/ranking?step=9' },
+  { name: 'ict-remaining', user: F.PM, path: '/reports/ranking?tech=ict&show=remaining&step=9' },
 ]
 
 for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]) {
@@ -38,7 +35,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768
 
     for (const c of CASES) {
       test(`${c.name} does not scroll the page`, async ({ page }) => {
-        await open(page, c.user, c.path, c)
+        await open(page, c.user, c.path)
         const doc = await page.evaluate(() => ({
           sh: document.scrollingElement.scrollHeight, sw: document.scrollingElement.scrollWidth,
           ih: window.innerHeight, iw: window.innerWidth,
@@ -60,7 +57,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768
       })
 
       test(`${c.name} has no serious axe violation`, async ({ page }) => {
-        await open(page, c.user, c.path, c)
+        await open(page, c.user, c.path)
         const { violations } = await new AxeBuilder({ page })
           .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
           .analyze()

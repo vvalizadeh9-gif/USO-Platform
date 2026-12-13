@@ -27,7 +27,7 @@
 .acx .pipv b { color: var(--ink); font-weight: var(--uep-weight-semibold); }
 .acx .mpbar i { background: var(--ok); }
 .acx .mpbar u { background: var(--ink2); }
-.acx .gap { font-weight: var(--uep-weight-semibold); border-radius: var(--uep-dtx-r-6); padding: 0 6px; font-size: var(--uep-t-12); white-space: nowrap; }
+.acx .gap { font-weight: var(--uep-weight-semibold); border-radius: var(--uep-r-control-8); padding: 0 6px; font-size: var(--uep-t-12); white-space: nowrap; }
 .acx .gap.bh { background: var(--pending-bg); color: var(--pending-ink); }
 .acx .gap.ah { background: var(--ok-bg); color: var(--ok-ink); }
 

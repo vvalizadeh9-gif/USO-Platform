@@ -1,53 +1,34 @@
 import { describe, expect, it } from 'vitest'
 import {
-  buildBoard, drillQuery, flipTiles, leaderAnnouncement, pointsAt, rankPeople, rangeText, readState, rowLabel,
-  tickerEvents, tileWidth, writeState, zoneOf,
+  buildBoard, drillQuery, latestMoves, leaderAnnouncement, rankPeople, rangeText, readState, rowLabel,
+  writeState, zoneOf,
 } from './rankingModel'
-import { RULES, contractors, person, rankingPayload } from './rankingFixture'
+import { contractors, person, rankingPayload } from './rankingFixture'
 
-const points = { mode: 'points', tech: 'both', show: 'approved', rules: RULES }
+const ict = { tech: 'ict', show: 'approved' }
+const left = { tech: 'ict', show: 'remaining' }
 const data = rankingPayload()
 
-describe('points', () => {
-  it('sum the switched-on items, count times points', () => {
-    const [a] = contractors
-    // step 3: dt 20 + ict 1 x 2 + both 1 x 5 (cra, ot, rej are zero)
-    expect(pointsAt(a, 2, RULES)).toBe(20 + 2 + 5)
-  })
-
-  it('recompute when the rules change', () => {
-    const [a] = contractors
-    const doubled = RULES.map((r) => (r.item_key === 'dt' ? { ...r, points: 2 } : r))
-    const off = RULES.map((r) => (r.item_key === 'both' ? { ...r, enabled: false } : r))
-    expect(pointsAt(a, 2, doubled)).toBe(40 + 2 + 5)
-    expect(pointsAt(a, 2, off)).toBe(20 + 2)
-  })
-
-  it('count a rejection against the person', () => {
-    expect(pointsAt(contractors[2], 2, RULES)).toBe(3 - 4)
-  })
-})
-
 describe('order', () => {
-  it('puts the most points first and breaks ties by fully approved, then name', () => {
+  it('puts the most approved first and breaks ties by fully approved, then name', () => {
     const tie = [
-      person('Zed', { counts: { dt: [5, 5, 5] }, approved: { both: [1, 1, 1] } }),
-      person('Amy', { counts: { dt: [5, 5, 5] } }),
-      person('Bob', { counts: { dt: [5, 5, 5] } }),
+      person('Zed', { approved: { ict: [5, 5, 5], both: [1, 1, 1] } }),
+      person('Amy', { approved: { ict: [5, 5, 5] } }),
+      person('Bob', { approved: { ict: [5, 5, 5] } }),
     ]
-    const ranked = rankPeople(tie, 0, { ...points, rules: [{ item_key: 'dt', points: 1, enabled: true }] })
+    const ranked = rankPeople(tie, 0, ict)
     expect(ranked.map((r) => r.person.name)).toEqual(['Zed', 'Amy', 'Bob'])
   })
 
   it('sorts Remaining fewest first, so rank 1 has the least left', () => {
-    const ranked = rankPeople(contractors, 2, { mode: 'approvals', tech: 'ict', show: 'remaining', rules: RULES })
+    const ranked = rankPeople(contractors, 2, left)
     expect(ranked.map((r) => [r.person.name, r.value])).toEqual([
       ['Contractor D', 0], ['Contractor B', 2], ['Contractor C', 3], ['Contractor A', 9],
     ])
   })
 
   it('sorts Approved most first', () => {
-    const ranked = rankPeople(contractors, 2, { mode: 'approvals', tech: 'ict', show: 'approved', rules: RULES })
+    const ranked = rankPeople(contractors, 2, ict)
     expect(ranked[0].person.name).toBe('Contractor B')
   })
 })
@@ -69,8 +50,8 @@ describe('zones', () => {
 
 describe('Move', () => {
   it('is the change in rank since the previous frame', () => {
-    const before = buildBoard(data, 0, points)
-    const after = buildBoard(data, 2, points, before)
+    const before = buildBoard(data, 0, ict)
+    const after = buildBoard(data, 2, ict, before)
     const rank = (board) => Object.fromEntries(board.find((g) => g.key === 'regional_manager').rows.map((r) => [r.name, r.rank]))
     // Manager 2 leads on step 1 (3 v 1) and Manager 1 on step 3 (5 v 3).
     expect(rank(before)).toEqual({ 'Manager 2': 1, 'Manager 1': 2 })
@@ -79,59 +60,36 @@ describe('Move', () => {
     expect(rows['Manager 2']).toMatchObject({ rank: 2, move: -1 })
   })
 
-  it('after a points edit shows who gained and who lost from it', () => {
-    const before = buildBoard(data, 2, points)
-    // ICT worth 10: B (ict 6) overtakes A (ict 1).
-    const edited = RULES.map((r) => (r.item_key === 'ict' ? { ...r, points: 10 } : r))
-    const after = buildBoard(data, 2, { ...points, rules: edited }, before)
+  it('after the slicer changes shows who gained and who lost from it', () => {
+    const before = buildBoard(data, 2, ict)
+    const after = buildBoard(data, 2, left, before)
     const rows = Object.fromEntries(after.find((g) => g.key === 'contractor').rows.map((r) => [r.name, r]))
-    expect(rows['Contractor B']).toMatchObject({ rank: 1, move: 1 })
-    expect(rows['Contractor A']).toMatchObject({ rank: 2, move: -1 })
+    expect(rows['Contractor D']).toMatchObject({ rank: 1, move: 3 })
+    expect(rows['Contractor A']).toMatchObject({ rank: 4, move: -2 })
   })
 
-  it('writes ticker lines for the moves and one leader line per group', () => {
-    const before = buildBoard(data, 2, points)
-    const edited = RULES.map((r) => (r.item_key === 'ict' ? { ...r, points: 10 } : r))
-    const after = buildBoard(data, 2, { ...points, rules: edited }, before)
-    const text = tickerEvents(after, points).map((e) => e.text)
-    expect(text).toContain('Contractor B climbs to #1')
-    expect(text).toContain('Contractor A slips to #2')
+  it('writes a line for each move and one leader line per group', () => {
+    const before = buildBoard(data, 2, ict)
+    const after = buildBoard(data, 2, left, before)
+    const text = latestMoves(after, left).map((e) => e.text)
+    expect(text).toContain('Contractor D climbs to #1')
+    expect(text).toContain('Contractor A slips to #4')
     expect(text.filter((t) => t.includes(' leads '))).toHaveLength(3)
-    expect(text).toContain('Contractor B leads contractors on points')
+    expect(text).toContain('Contractor D leads contractors on remaining ICT')
   })
 
   it('announces only a changed leader', () => {
-    const before = buildBoard(data, 2, points)
-    const edited = RULES.map((r) => (r.item_key === 'ict' ? { ...r, points: 10 } : r))
-    const after = buildBoard(data, 2, { ...points, rules: edited }, before)
-    expect(leaderAnnouncement(after, before)).toBe('Contractor B now leads contractors.')
+    const before = buildBoard(data, 2, ict)
+    const after = buildBoard(data, 2, left, before)
+    expect(leaderAnnouncement(after, before)).toBe('Contractor D now leads contractors.')
     expect(leaderAnnouncement(before, before)).toBe('')
-  })
-})
-
-describe('flip tiles', () => {
-  it('flips only the tiles whose digit changed, right-aligned with blanks', () => {
-    expect(flipTiles(1302, 1292, 5)).toEqual([
-      { char: '', flip: false }, { char: '1', flip: false }, { char: '3', flip: true },
-      { char: '0', flip: true }, { char: '2', flip: false },
-    ])
-  })
-
-  it('does not flip when nothing changed, or on the first frame', () => {
-    expect(flipTiles(7, 7, 2).some((t) => t.flip)).toBe(false)
-    expect(flipTiles(7, undefined, 2).some((t) => t.flip)).toBe(false)
-  })
-
-  it('gives every row the width of the widest value', () => {
-    expect(tileWidth([5, 1302, -12])).toBe(4)
-    expect(tileWidth([5])).toBe(2)
   })
 })
 
 describe('words', () => {
   it('reads a row as one number', () => {
     const row = { rank: 2, name: 'Contractor B', value: 1302, move: 1 }
-    expect(rowLabel(row, points)).toBe('Rank 2, Contractor B, 1,302 points, up 1')
+    expect(rowLabel(row)).toBe('Rank 2, Contractor B, 1,302 villages, up 1')
   })
 
   it('names a date range, with the year on both ends only when it differs', () => {
@@ -141,19 +99,19 @@ describe('words', () => {
 })
 
 describe('URL state', () => {
-  it('round-trips the mode, slicers, period and step', () => {
-    const state = { mode: 'approvals', tech: 'ict', show: 'remaining', from: '2026-10-01', to: '2026-11-01', step: 3 }
+  it('round-trips the slicers, period and step', () => {
+    const state = { tech: 'ict', show: 'remaining', from: '2026-10-01', to: '2026-11-01', step: 3 }
     expect(readState(writeState(state))).toEqual(state)
   })
 
   it('leaves the defaults out of the URL', () => {
-    const plain = { mode: 'points', tech: 'both', show: 'approved', from: null, to: null, step: null }
+    const plain = { tech: 'both', show: 'approved', from: null, to: null, step: null }
     expect(writeState(plain).toString()).toBe('')
-    expect(readState(new URLSearchParams('mode=nope&tech=x&from=bad&step=-1'))).toEqual(plain)
+    expect(readState(new URLSearchParams('mode=points&tech=x&from=bad&step=-1'))).toEqual(plain)
   })
 
   it('asks the drill for exactly what the row counted', () => {
-    const ctx = { mode: 'approvals', tech: 'cra', show: 'remaining', rules: RULES }
+    const ctx = { tech: 'cra', show: 'remaining' }
     expect(drillQuery({ group: 'contractor', person: 'A', step: 2, ctx, from: null, to: null })).toEqual({
       group: 'contractor', person: 'A', step: 2, mode: 'approvals', tech: 'cra', show: 'remaining',
     })

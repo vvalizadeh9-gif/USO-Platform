@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { appCount, appGroupsFor as appGroupsForUser, appRoute, appsFor as appsForUser, locate, pageCount, queueCounts, queueLate } from './appRegistry'
 
+import { glyphFor } from '../components/icons'
+import { APPS } from './appRegistry'
 import { userWithAccess } from '../test/seededAccess'
 
 // UEP-25: navigation reads user.access; these tests name a role, so each gets
@@ -54,6 +56,13 @@ describe('app registry role filtering', () => {
     const { app, page } = locate(appsFor('PM'), '/drive-test', '?tab=tests')
     expect(app.id).toBe('drive-test')
     expect(page.id).toBe('dt-tests')
+  })
+})
+
+describe('rail icons (UEP-51)', () => {
+  it('gives every page of an app that lists its pages a Carbon icon the rail can draw', () => {
+    const missing = APPS.filter((app) => app.pages.length > 1).flatMap((app) => app.pages.filter((p) => !p.icon || !glyphFor(p.icon, 16)).map((p) => `${app.id}/${p.id}`))
+    expect(missing).toEqual([])
   })
 })
 

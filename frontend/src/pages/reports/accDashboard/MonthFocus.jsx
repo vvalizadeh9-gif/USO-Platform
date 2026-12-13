@@ -1,13 +1,13 @@
 import { useTween } from '../../drivetest/dashboard/hooks'
-import { fmt, pct, planMonth, remainingOf } from './model'
+import { fmt, pct, planMonth } from './model'
 
 const PLANS = [
   { key: 'internal', label: 'Internal PIP', cls: 'ln-pip' },
   { key: 'contractor', label: 'Contractor PIP', cls: 'ln-cpip' },
 ]
 
-/** The month in focus: how its remaining moved, then where it stands
- * against each plan the reader may see. */
+/** The month in focus: what was approved, then where it stands against each
+ * plan the reader may see. */
 export default function MonthFocus({ period, progress, stream, unit, today, plans, canPrev, canNext, onPrev, onNext }) {
   const open = period.is_open
   const suffix = open ? ` · open, day ${today.day} of ${today.days_in_month}` : period.future ? ' · upcoming' : ''
@@ -22,7 +22,7 @@ export default function MonthFocus({ period, progress, stream, unit, today, plan
       </div>
       {period.future
         ? <div className="steps"><div className="empty">This month has not started yet. Only its plan is set.</div></div>
-        : <Steps period={period} stream={stream} unit={unit} />}
+        : <Steps period={period} stream={stream} unit={unit} month={planMonth(progress, period)?.[stream]} />}
       <div className="mpip">
         {plans.available
           ? <PipBlock month={planMonth(progress, period)?.[stream]} label={period.label} plans={plans} />
@@ -32,19 +32,13 @@ export default function MonthFocus({ period, progress, stream, unit, today, plan
   )
 }
 
-function Steps({ period, stream, unit }) {
-  const r = remainingOf(period, stream, unit)
-  const dt = period.dt_done[unit]
+function Steps({ period, stream, unit, month }) {
   const ok = period.approved[stream][unit]
-  const [a, d, o, e] = useTween([r.start, dt, ok, r.end], 600)
-  const max = Math.max(a + d, e, 1)
-  const W = (x) => `${Math.max(0, (x / max) * 100)}%`
+  const [o] = useTween([ok], 600)
+  const max = Math.max(o, month?.internal_plan ?? 0, month?.contractor_plan ?? 0, 1)
   return (
     <div className="steps">
-      <div className="st"><span>Remaining at start</span><span className="tr"><i style={{ left: 0, width: W(a), background: 'var(--pending)', opacity: 0.5 }} /></span><b>{fmt(a)}</b></div>
-      <div className="st"><span>+ Drive test done</span><span className="tr"><i style={{ left: W(a), width: W(d), background: 'linear-gradient(90deg,var(--done),var(--done2))' }} /></span><b>+{fmt(d)}</b></div>
-      <div className="st"><span>− Approved</span><span className="tr"><i style={{ left: W(a + d - o), width: W(o), background: 'linear-gradient(90deg,var(--ok),var(--ok2))' }} /></span><b style={{ color: 'var(--ok-ink)' }}>−{fmt(o)}</b></div>
-      <div className="st tot"><span>= Remaining at end</span><span className="tr"><i style={{ left: 0, width: W(e), background: 'var(--pending)' }} /></span><b style={{ color: 'var(--pending-ink)' }}>{fmt(e)}</b></div>
+      <div className="st"><span>Approved</span><span className="tr"><i style={{ left: 0, width: `${Math.max(0, (o / max) * 100)}%`, background: 'var(--ok)' }} /></span><b style={{ color: 'var(--ok-ink)' }}>{fmt(o)}</b></div>
     </div>
   )
 }
@@ -85,9 +79,8 @@ function Ring({ value, label, size = 70, stroke = 8 }) {
   const [a] = useTween([Math.min(1, value || 0)], 650)
   return (
     <svg className="ring" width={size} height={size} viewBox={`0 0 ${size} ${size}`} role="img" aria-label={label}>
-      <defs><linearGradient id="acxRing" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style={{ stopColor: 'var(--ok2)' }} /><stop offset="1" style={{ stopColor: 'var(--ok)' }} /></linearGradient></defs>
       <circle cx={size / 2} cy={size / 2} r={r} fill="none" style={{ stroke: 'var(--card2)' }} strokeWidth={stroke} />
-      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="url(#acxRing)" strokeWidth={stroke} strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - a)} transform={`rotate(-90 ${size / 2} ${size / 2})`} />
+      <circle cx={size / 2} cy={size / 2} r={r} fill="none" style={{ stroke: 'var(--ok)' }} strokeWidth={stroke} strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - a)} transform={`rotate(-90 ${size / 2} ${size / 2})`} />
       <text x={size / 2} y={size / 2 + size * 0.08} textAnchor="middle" className="ringv">{`${Math.round((value || 0) * 100)}%`}</text>
     </svg>
   )

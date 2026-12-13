@@ -1,5 +1,5 @@
-// The Drive Test dashboard (UEP-04, 04a; Overview redesigned in UEP-45): each
-// of its three tabs fits one screen at 1440x900 without the page scrolling, still fits at 1366x768
+// The Drive Test dashboard (UEP-04, 04a; Overview redesigned in UEP-45; the
+// only view since UEP-51): it fits one screen at 1440x900 without the page scrolling, still fits at 1366x768
 // (tightened, nothing hidden), and carries no serious accessibility violation.
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
@@ -7,12 +7,6 @@ import { signIn } from './mockApi.js'
 
 const TABS = [
   { name: 'Overview', path: '/reports/drive-test', ready: 'Month by month', body: '.dtx' },
-  { name: 'Breakdowns', path: '/reports/drive-test?tab=breakdowns', ready: 'Ongoing breakdown' },
-  {
-    name: 'Contractors & provinces',
-    path: '/reports/drive-test?tab=contractors-provinces',
-    ready: 'Contractor scorecard',
-  },
 ]
 
 async function open(page, tab, errors = []) {

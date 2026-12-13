@@ -691,18 +691,10 @@ body.dark {
 }
 :root {
   /* Radii by pixel value, shared with the chrome and Home. */
-  --uep-dtx-r-2: 2px;
-  --uep-dtx-r-3: 3px;
-  --uep-dtx-r-4: 4px;
-  --uep-dtx-r-5: 5px;
   --uep-dtx-r-6: 6px;
   --uep-dtx-r-7: 7px;
-  --uep-dtx-r-8: 8px;
   --uep-dtx-r-9: 9px;
-  --uep-dtx-r-10: 10px;
-  --uep-dtx-r-11: 11px;
   --uep-dtx-r-12: 12px;
-  --uep-dtx-r-13: 13px;
   --uep-dtx-r-14: 14px;
   --uep-dtx-r-18: 18px;
   --uep-dtx-r-999: 999px;
@@ -711,6 +703,8 @@ body.dark {
 :root {
   /* Shape and spacing (UEP-50). Type is --uep-t-12…32, motion --uep-m-*. */
   --uep-r-16: 16px;          /* cards and stat tiles */
+  --uep-r-2: 2px;            /* swatches and dots */
+  --uep-r-4: 4px;            /* bars */
   --uep-ins-page-pad: 16px 20px;
   --uep-ins-gap: 12px;       /* tile rows and the page grid */
   --uep-ins-card-pad: 16px 18px;
@@ -720,7 +714,6 @@ body.dark {
   --uep-ins-tile-bar: 4px;
   --uep-ins-row: 36px;
   --uep-ins-bar: 8px;
-  --uep-m-110: 110ms;        /* a panel fading out */
   --uep-m-700: 700ms;        /* figures counting, rings drawing */
   --uep-m-bar-stagger: 35ms; /* bars growing one after another */
 }
@@ -799,6 +792,7 @@ body.dark .ins {
   --uep-m-150: 150ms;
   --uep-m-200: 200ms;
   --uep-m-240: 240ms;
+  --uep-m-360: 360ms;  /* map selection: lift and fade */
   --uep-m-160: 160ms;  /* card hover lift */
   --uep-m-180: 180ms;  /* a row count swapping on a filter change */
   --uep-m-220: 220ms;  /* the drill panel sliding in */

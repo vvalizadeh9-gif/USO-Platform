@@ -1,5 +1,6 @@
 import { Fragment } from 'react'
 import { Link } from 'react-router-dom'
+import Icon from '../components/Icon'
 import AppTile from './AppTile'
 import RailBrand from './RailBrand'
 import RailGlobal from './RailGlobal'
@@ -13,14 +14,16 @@ import '../styles/chrome.css'
  * desktop. Three blocks, top to bottom:
  *
  * - brand: the UEP mark (Home), the app launcher and the collapse button;
- * - app: Home, then the current app's tile and name and its pages as plain
- *   text rows with their pending counts (UEP-32 late pills). On Home only
+ * - app: Home, then the current app as one group: its tile and name, and its
+ *   pages under it (a Carbon icon, the label, the UEP-32 pending count or late
+ *   pill), joined to the name by a guide line. On Home only
  *   Home is listed: the Apps panel lists the apps (UEP-49 §3);
  * - global: notifications, the Light | Dark switch and the account row.
  *
  * Below 1380px, on Home, or when the user collapses it, it is a 56px icon
  * rail (the user's own pick wins): the labels are visually hidden (screen
- * readers still hear them) and each item shows a tooltip.
+ * readers still hear them), each item shows a tooltip, and the app's tile and
+ * page icons sit together in one rounded block.
  */
 export default function AppRail({ app, activePage, counts = {}, late = {}, apps = [], user, home = false, onSignOut }) {
   const [collapsed, toggle] = useRailCollapsed(home)
@@ -41,7 +44,7 @@ export default function AppRail({ app, activePage, counts = {}, late = {}, apps 
 
 function AppBlock({ app, activePage, counts, late }) {
   return (
-    <>
+    <div className="uep-rail-group">
       <div className="uep-rail-head" data-tip={app.name}>
         <AppTile app={app} size={28} />
         <span className="uep-rail-name uep-rail-row-label">{app.name}</span>
@@ -58,7 +61,7 @@ function AppBlock({ app, activePage, counts, late }) {
           ))}
         </nav>
       )}
-    </>
+    </div>
   )
 }
 
@@ -75,8 +78,7 @@ function RailItem({ app, page, active, counts, late }) {
       aria-current={active ? 'page' : undefined}
       data-tip={page.label}
     >
-      {/* A plain text row: the collapsed rail shows its initial. */}
-      <span className="uep-rail-initial" aria-hidden="true">{page.label.charAt(0)}</span>
+      <span className="uep-rail-glyph" aria-hidden="true"><Icon name={page.icon} size={16} /></span>
       <span className="uep-rail-label uep-rail-row-label">{page.label}</span>
       {count > 0 && (
         <span

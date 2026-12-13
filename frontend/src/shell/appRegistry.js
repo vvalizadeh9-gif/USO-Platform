@@ -183,9 +183,9 @@ export const APPS = Object.freeze([
     pages: [
       // Plans is the page's default (no ?tab=) and took over Approvals; a
       // contractor lands on their own filing page at the same address.
-      { id: 'plans', label: 'Plans', route: '/monthly-plan', queues: ['plans_approve', 'plan_submit'], also: ['/monthly-plan?tab=plans', '/monthly-plan?tab=approvals'] },
-      { id: 'history', label: 'History', route: '/monthly-plan?tab=history', need: F.INTERNAL_PIP },
-      { id: 'internal', label: 'Internal PIP', route: '/monthly-plan?tab=internal', need: F.INTERNAL_PIP },
+      { id: 'plans', label: 'Plans', route: '/monthly-plan', queues: ['plans_approve', 'plan_submit'], also: ['/monthly-plan?tab=plans', '/monthly-plan?tab=approvals'], icon: 'calendar' },
+      { id: 'history', label: 'History', route: '/monthly-plan?tab=history', need: F.INTERNAL_PIP, icon: 'recently-viewed' },
+      { id: 'internal', label: 'Internal PIP', route: '/monthly-plan?tab=internal', need: F.INTERNAL_PIP, icon: 'meter' },
     ],
   },
   {
@@ -201,21 +201,21 @@ export const APPS = Object.freeze([
     // Acceptance baskets is gone (Status › Who holds it answers it); Exports
     // moved to Data › Province owners.
     pages: [
-      { id: 'dashboards', label: 'Drive test', route: '/reports/drive-test', need: F.INSIGHTS_DASHBOARDS },
-      { id: 'acceptance-dashboard', label: 'Acceptance', route: '/reports/acceptance', need: F.INSIGHTS_DASHBOARDS },
+      { id: 'dashboards', label: 'Drive test', route: '/reports/drive-test', need: F.INSIGHTS_DASHBOARDS, icon: 'connection-signal' },
+      { id: 'acceptance-dashboard', label: 'Acceptance', route: '/reports/acceptance', need: F.INSIGHTS_DASHBOARDS, icon: 'task--approved' },
       {
-        id: 'status', label: 'Status', route: '/reports/status', need: F.ROLES_PERFORMANCE,
+        id: 'status', label: 'Status', route: '/reports/status', need: F.ROLES_PERFORMANCE, icon: 'chart--stacked',
         description: 'Why the rest is not done, and who holds it',
       },
-      { id: 'map', label: 'Map', route: '/reports/map', need: F.ROLES_PERFORMANCE, description: 'ICT and CRA approval on the map' },
-      { id: 'daybook', label: 'Daybook', route: '/reports/daybook', need: F.ROLES_PERFORMANCE, description: 'The work done, day by day' },
-      { id: 'ranking', label: 'Ranking', route: '/reports/ranking', need: F.ROLES_PERFORMANCE, description: 'Points by the Ranking rules' },
+      { id: 'map', label: 'Map', route: '/reports/map', need: F.ROLES_PERFORMANCE, icon: 'map', description: 'ICT and CRA approval on the map' },
+      { id: 'daybook', label: 'Daybook', route: '/reports/daybook', need: F.ROLES_PERFORMANCE, icon: 'calendar', description: 'The work done, day by day' },
+      { id: 'ranking', label: 'Ranking', route: '/reports/ranking', need: F.ROLES_PERFORMANCE, icon: 'trophy', description: 'Approvals, league by league' },
       {
-        id: 'month-book', label: 'Month book', route: '/reports/month-book', need: { all: [F.ROLES_PERFORMANCE, canCompare] },
+        id: 'month-book', label: 'Month book', route: '/reports/month-book', need: { all: [F.ROLES_PERFORMANCE, canCompare] }, icon: 'book',
         description: 'Every month, frozen at month end',
       },
       {
-        id: 'gaps', label: 'Lifecycle gaps', route: '/reports/gaps', need: F.LIFECYCLE_GAPS,
+        id: 'gaps', label: 'Lifecycle gaps', route: '/reports/gaps', need: F.LIFECYCLE_GAPS, icon: 'hourglass',
         description: 'Where approvals are still waiting',
       },
     ],
@@ -228,28 +228,28 @@ export const APPS = Object.freeze([
     color: '--uep-app-data',
     group: 'platform',
     pages: [
-      { id: 'cpm', label: 'CPM import', route: '/admin?tab=import', need: [F.CPM_IMPORT, 'edit'] },
-      { id: 'cpm-validate', label: 'CPM changes', route: '/admin?tab=validate', need: [F.CPM_CHANGE_REQUESTS, 'edit'], queues: ['cpm_changes'] },
-      { id: 'mojri', label: 'Mojri tracker', route: '/mojri-tracker', need: [F.MOJRI_UPLOAD, 'edit'] },
-      { id: 'history', label: 'Import history', route: '/admin?tab=history', need: F.CPM_IMPORT },
+      { id: 'cpm', label: 'CPM import', route: '/admin?tab=import', need: [F.CPM_IMPORT, 'edit'], icon: 'cloud--upload' },
+      { id: 'cpm-validate', label: 'CPM changes', route: '/admin?tab=validate', need: [F.CPM_CHANGE_REQUESTS, 'edit'], queues: ['cpm_changes'], icon: 'compare' },
+      { id: 'mojri', label: 'Mojri tracker', route: '/mojri-tracker', need: [F.MOJRI_UPLOAD, 'edit'], icon: 'list--checked' },
+      { id: 'history', label: 'Import history', route: '/admin?tab=history', need: F.CPM_IMPORT, icon: 'recently-viewed' },
       // PM's way in to Admin > SLA policies (UEP-15), without adding an app to
       // PM's Home. Viewer reads the same page at /admin/sla.
-      { id: 'sla-policies', label: 'SLA policies', route: '/admin/sla', need: [F.SLA_POLICIES, 'edit'], adminDuplicate: true },
+      { id: 'sla-policies', label: 'SLA policies', route: '/admin/sla', need: [F.SLA_POLICIES, 'edit'], adminDuplicate: true, icon: 'timer' },
       // PM's way in to Admin > Province assignments (UEP-17), the same way.
-      { id: 'province-assignments', label: 'Province assignments', route: '/admin/provinces', need: [F.PROVINCE_ASSIGNMENTS, 'edit'], adminDuplicate: true },
+      { id: 'province-assignments', label: 'Province assignments', route: '/admin/provinces', need: [F.PROVINCE_ASSIGNMENTS, 'edit'], adminDuplicate: true, icon: 'location' },
       // UEP-31: PM's way in to Admin > Contractors, the same way.
-      { id: 'contractors', label: 'Contractors', route: '/admin/contractors', need: [F.CONTRACTORS, 'edit'], adminDuplicate: true },
+      { id: 'contractors', label: 'Contractors', route: '/admin/contractors', need: [F.CONTRACTORS, 'edit'], adminDuplicate: true, icon: 'enterprise' },
       // UEP-25: PM and Viewer read Access and System health from here; anyone
       // with the Admin app finds them there instead.
-      { id: 'access', label: 'Access', route: '/admin?tab=access', need: F.ACCESS, adminDuplicate: true },
-      { id: 'system-health', label: 'System health', route: '/admin?tab=health', need: F.SYSTEM_HEALTH, adminDuplicate: true },
+      { id: 'access', label: 'Access', route: '/admin?tab=access', need: F.ACCESS, adminDuplicate: true, icon: 'locked' },
+      { id: 'system-health', label: 'System health', route: '/admin?tab=health', need: F.SYSTEM_HEALTH, adminDuplicate: true, icon: 'activity' },
       // UEP-29: PM's way in to Admin > Data import.
-      { id: 'data-import', label: 'Data import', route: '/admin?tab=data-import', need: F.DATA_IMPORT, adminDuplicate: true },
+      { id: 'data-import', label: 'Data import', route: '/admin?tab=data-import', need: F.DATA_IMPORT, adminDuplicate: true, icon: 'upload' },
       // UEP-48: was Insights › Exports.
-      { id: 'province-owners', label: 'Province owners', route: '/admin/province-owners', need: F.KPI_MAPPING },
+      { id: 'province-owners', label: 'Province owners', route: '/admin/province-owners', need: F.KPI_MAPPING, icon: 'user--multiple' },
       // UEP-48: PM and Viewer read Admin › User activity from here, as they
       // do Access and System health.
-      { id: 'user-activity', label: 'User activity', route: '/admin/activity', need: F.USER_ACTIVITY, adminDuplicate: true },
+      { id: 'user-activity', label: 'User activity', route: '/admin/activity', need: F.USER_ACTIVITY, adminDuplicate: true, icon: 'activity' },
     ],
   },
   {
@@ -263,7 +263,7 @@ export const APPS = Object.freeze([
     // and System health alone (PM, Viewer) are listed under Data.
     need: { any: [F.ADMIN_OVERVIEW, F.USERS, [F.CPM_IMPORT, 'edit'], F.PROBLEM_CATEGORIES, F.AUDIT_LOG] },
     pages: [
-      { id: 'overview', label: 'Overview', route: '/admin?tab=overview', need: F.ADMIN_OVERVIEW },
+      { id: 'overview', label: 'Overview', route: '/admin?tab=overview', need: F.ADMIN_OVERVIEW, icon: 'dashboard' },
       {
         id: 'users', section: 'People', label: 'Users & roles', route: '/admin?tab=users', need: F.USERS,
         icon: 'user--multiple', tile: '--uep-app-admin',

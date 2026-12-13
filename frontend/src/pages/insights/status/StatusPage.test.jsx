@@ -93,6 +93,13 @@ describe('Status', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
+  it('opens the panel from a chain card: on air hands over to the drive test box', async () => {
+    renderAt('/reports/status')
+    await userEvent.click(await screen.findByTestId('chain-on_air'))
+    await waitFor(() => expect(lastFilters()).toEqual(['col:dt']))
+    expect(screen.queryByTestId('chain-cra_approved').tagName).toBe('DIV')
+  })
+
   it('closes the panel on Esc', async () => {
     renderAt('/reports/status')
     await userEvent.click(await screen.findByText('Not started'))

@@ -22,7 +22,6 @@ export default function MonthChart({ periods, unit, view, focus, onPick, allYear
         <svg width={w} height={h} role="img" aria-label={view === 'm'
           ? `${unit} on air and drive-tested each ${allYears ? 'year' : 'month'}, with the plan and the change in pending`
           : 'Running totals of on air and drive-tested, with pending between them'}>
-          <Gradients />
           {periods.map((p, i) => i === focus && (
             <rect key="hl" x={geo.P.l + i * geo.bw + 2} y={geo.P.t - 10} width={geo.bw - 4} height={h - geo.P.t + 10} rx="10" style={{ fill: 'var(--hl)' }} />
           ))}
@@ -53,16 +52,6 @@ function layout(w, h, n, monthly) {
   const ih = h - P.t - P.b
   const bw = iw / Math.max(1, n)
   return { P, iw, ih, bw, w, h, cx: (i) => P.l + (i + 0.5) * bw }
-}
-
-function Gradients() {
-  return (
-    <defs>
-      <linearGradient id="dtxDone" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style={{ stopColor: 'var(--done2)' }} /><stop offset="1" style={{ stopColor: 'var(--done)' }} /></linearGradient>
-      <linearGradient id="dtxArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style={{ stopColor: 'var(--done)', stopOpacity: 0.42 }} /><stop offset="1" style={{ stopColor: 'var(--done)', stopOpacity: 0.04 }} /></linearGradient>
-      <linearGradient id="dtxGap" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style={{ stopColor: 'var(--pending)', stopOpacity: 0.24 }} /><stop offset="1" style={{ stopColor: 'var(--pending)', stopOpacity: 0.08 }} /></linearGradient>
-    </defs>
-  )
 }
 
 function Grid({ geo, max }) {
@@ -98,7 +87,7 @@ function Bars({ periods, s, geo, allYears }) {
       ) : (
         <g key={p.label}>
           <rect x={cx(i) - g / 2 - bwid} y={y(s.on[i])} width={bwid} height={Math.max(0, b0 - y(s.on[i]))} rx={rr} style={{ fill: 'var(--air)' }} />
-          <rect x={cx(i) + g / 2} y={y(s.dn[i])} width={bwid} height={Math.max(0, b0 - y(s.dn[i]))} rx={rr} fill="url(#dtxDone)" />
+          <rect x={cx(i) + g / 2} y={y(s.dn[i])} width={bwid} height={Math.max(0, b0 - y(s.dn[i]))} rx={rr} style={{ fill: 'var(--done)' }} />
         </g>
       ))}
       {planPts.length > 1 && (
@@ -142,12 +131,12 @@ function Running({ periods, s, geo }) {
   return (
     <>
       <Grid geo={geo} max={max} />
-      <polygon points={`${pts(s.cDn).join(' ')} ${cx(L)},${y(0)} ${cx(0)},${y(0)}`} fill="url(#dtxArea)" />
-      <polygon points={`${pts(s.cOn).join(' ')} ${pts(s.cDn).reverse().join(' ')}`} fill="url(#dtxGap)" />
-      <polyline points={pts(s.cOn).join(' ')} fill="none" style={{ stroke: 'var(--air)' }} strokeWidth="2.5" strokeLinejoin="round" />
-      <polyline points={pts(s.cDn).join(' ')} fill="none" style={{ stroke: 'var(--done)' }} strokeWidth="3" strokeLinejoin="round" />
-      <circle cx={cx(L)} cy={y(s.cOn[L])} r="4.5" style={{ fill: 'var(--card)', stroke: 'var(--air)' }} strokeWidth="2.5" />
-      <circle cx={cx(L)} cy={y(s.cDn[L])} r="4.5" style={{ fill: 'var(--card)', stroke: 'var(--done)' }} strokeWidth="3" />
+      <polygon points={`${pts(s.cDn).join(' ')} ${cx(L)},${y(0)} ${cx(0)},${y(0)}`} style={{ fill: 'var(--done)', fillOpacity: 0.12 }} />
+      <polygon points={`${pts(s.cOn).join(' ')} ${pts(s.cDn).reverse().join(' ')}`} style={{ fill: 'var(--pending)', fillOpacity: 0.16 }} />
+      <polyline points={pts(s.cOn).join(' ')} fill="none" style={{ stroke: 'var(--air)' }} strokeWidth="2" strokeLinejoin="round" />
+      <polyline points={pts(s.cDn).join(' ')} fill="none" style={{ stroke: 'var(--done)' }} strokeWidth="2" strokeLinejoin="round" />
+      <circle cx={cx(L)} cy={y(s.cOn[L])} r="4" style={{ fill: 'var(--card)', stroke: 'var(--air)' }} strokeWidth="2" />
+      <circle cx={cx(L)} cy={y(s.cDn[L])} r="4" style={{ fill: 'var(--card)', stroke: 'var(--done)' }} strokeWidth="2" />
       <line x1={cx(L)} x2={cx(L)} y1={y(s.cOn[L]) + 6} y2={y(s.cDn[L]) - 6} style={{ stroke: 'var(--pending)' }} strokeWidth="2" strokeDasharray="3 3" />
       <text x={tx} y={ym + 2} textAnchor={an} className="gapn" style={{ fill: 'var(--pending-ink)' }}>{fmt(s.pe[L])}</text>
       <text x={tx} y={ym + 17} textAnchor={an} className="ax" style={{ fill: 'var(--pending-ink)' }}>pending (the gap)</text>

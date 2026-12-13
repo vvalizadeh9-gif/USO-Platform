@@ -23,8 +23,8 @@
 .dtx svg text { font-family: var(--uep-font-sans); }
 
 /* ---------- toolbar ---------- */
-.dtx .seg { display: inline-flex; background: var(--card2); border-radius: var(--uep-dtx-r-9); padding: 2px; gap: 2px; }
-.dtx .seg button { border: 0; background: none; border-radius: var(--uep-dtx-r-7); padding: 0 10px; min-height: 26px; font-size: var(--uep-t-14); font-weight: var(--uep-weight-semibold); color: var(--ink2); transition: background-color var(--uep-m-150), color var(--uep-m-150); }
+.dtx .seg { display: inline-flex; background: var(--card2); border-radius: var(--uep-r-control-8); padding: 2px; gap: 2px; }
+.dtx .seg button { border: 0; background: none; border-radius: var(--uep-r-control-8); padding: 0 10px; min-height: 26px; font-size: var(--uep-t-14); font-weight: var(--uep-weight-semibold); color: var(--ink2); transition: background-color var(--uep-m-150), color var(--uep-m-150); }
 .dtx .seg button.on { background: var(--ink); color: var(--card); }
 .dtx .seg button:not(.on):hover { color: var(--ink); }
 
@@ -41,7 +41,7 @@
 .dtx .note { font-size: var(--uep-t-12); color: var(--mute); }
 .dtx .lg { display: flex; gap: var(--uep-space-12); font-size: var(--uep-t-12); color: var(--mute); flex-wrap: wrap; align-items: center; }
 .dtx .lg span { display: inline-flex; align-items: center; gap: 6px; }
-.dtx .lg i { width: 10px; height: 10px; border-radius: var(--uep-dtx-r-3); display: inline-block; }
+.dtx .lg i { width: 10px; height: 10px; border-radius: var(--uep-r-2); display: inline-block; }
 .dtx .lg i.ln { height: 0; border-top: 2px dashed var(--plan); width: 16px; border-radius: 0; }
 .dtx .cv { position: relative; flex: 1; min-height: 0; overflow: hidden; }
 .dtx .cv > svg { display: block; position: absolute; inset: 0; }
@@ -54,9 +54,9 @@
 .dtx .dpill { display: inline-flex; align-items: center; gap: 3px; border-radius: var(--uep-dtx-r-999); padding: 0 6px; font-size: var(--uep-t-12); font-weight: var(--uep-weight-semibold); }
 .dtx .p-up { background: var(--pending-bg); color: var(--pending-ink); }
 .dtx .p-dn { background: var(--done-bg); color: var(--done-ink); }
-.dtx .chip { display: inline-flex; align-items: center; gap: 5px; height: 26px; border-radius: var(--uep-dtx-r-13); padding: 0 4px 0 11px; font-size: var(--uep-t-12); font-weight: var(--uep-weight-semibold); background: var(--card2); color: var(--ink); border: 1px solid var(--line); }
+.dtx .chip { display: inline-flex; align-items: center; gap: 5px; height: 26px; border-radius: var(--uep-dtx-r-999); padding: 0 4px 0 11px; font-size: var(--uep-t-12); font-weight: var(--uep-weight-semibold); background: var(--card2); color: var(--ink); border: 1px solid var(--line); }
 .dtx .chip span { width: 18px; height: 18px; border-radius: var(--uep-dtx-r-round); display: grid; place-items: center; font-size: var(--uep-t-14); }
-.dtx .today-only { font-size: var(--uep-t-12); color: var(--mute); border: 1px dashed var(--line); border-radius: var(--uep-dtx-r-6); padding: 0 6px; white-space: nowrap; }
+.dtx .today-only { font-size: var(--uep-t-12); color: var(--mute); border: 1px dashed var(--line); border-radius: var(--uep-r-control-8); padding: 0 6px; white-space: nowrap; }
 
 /* ---------- tiles (StatTile) ---------- */
 .dtx .kp { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--uep-ins-gap); }
@@ -74,8 +74,8 @@
 .dtx .steps { display: grid; gap: 6px; align-content: start; }
 .dtx .st { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.3fr) 66px; gap: 10px; align-items: center; }
 .dtx .st span { font-size: var(--uep-t-14); color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.dtx .st .tr { height: 10px; border-radius: var(--uep-dtx-r-5); background: var(--card2); position: relative; overflow: hidden; }
-.dtx .st .tr i { position: absolute; top: 0; bottom: 0; border-radius: var(--uep-dtx-r-5); transition: left var(--uep-m-240) var(--uep-m-ease), width var(--uep-m-240) var(--uep-m-ease); }
+.dtx .st .tr { height: 10px; border-radius: var(--uep-r-4); background: var(--card2); position: relative; overflow: hidden; }
+.dtx .st .tr i { position: absolute; top: 0; bottom: 0; border-radius: var(--uep-r-4); transition: left var(--uep-m-240) var(--uep-m-ease), width var(--uep-m-240) var(--uep-m-ease); }
 .dtx .st b { font: var(--uep-weight-semibold) var(--uep-t-14) var(--uep-font-sans); text-align: end; }
 .dtx .st.tot { border-top: 1px dashed var(--line); padding-top: 5px; }
 .dtx .st.tot span { font-weight: var(--uep-weight-semibold); color: var(--ink); }
@@ -87,9 +87,9 @@
 .dtx .mps small { display: block; font-size: var(--uep-t-12); color: var(--mute); }
 .dtx .mps b { font: var(--uep-weight-semibold) var(--uep-t-20)/1.2 var(--uep-font-sans); }
 .dtx .ring .fg { animation: dtx-draw var(--uep-m-700) var(--uep-m-ease) backwards; }
-.dtx .mpbar { position: relative; flex: none; height: 8px; border-radius: var(--uep-dtx-r-4); background: var(--card2); }
-.dtx .mpbar i { position: absolute; inset: 0 auto 0 0; border-radius: var(--uep-dtx-r-4); background: var(--done); transition: width var(--uep-m-240) var(--uep-m-ease); }
-.dtx .mpbar u { position: absolute; top: -4px; bottom: -4px; width: 3px; border-radius: var(--uep-dtx-r-2); background: var(--ink); }
+.dtx .mpbar { position: relative; flex: none; height: 8px; border-radius: var(--uep-r-4); background: var(--card2); }
+.dtx .mpbar i { position: absolute; inset: 0 auto 0 0; border-radius: var(--uep-r-4); background: var(--done); transition: width var(--uep-m-240) var(--uep-m-ease); }
+.dtx .mpbar u { position: absolute; top: -4px; bottom: -4px; width: 3px; border-radius: var(--uep-r-2); background: var(--ink); }
 .dtx .mpn { font-size: var(--uep-t-12); color: var(--mute); }
 .dtx .mpn b { color: var(--ink); font-weight: var(--uep-weight-semibold); }
 
@@ -103,13 +103,13 @@
 .dtx .psel { display: grid; grid-template-columns: 150px minmax(0, 1fr) 52px 40px; align-items: center; gap: var(--uep-space-12); border: 0; background: none; padding: 0 4px 0 10px; text-align: start; min-height: 0; }
 .dtx .prow.sub .pn { padding-inline-start: 18px; color: var(--ink2); }
 .dtx .prow.grp .pn { font-weight: var(--uep-weight-semibold); }
-.dtx .pgo { border: 0; background: none; border-radius: var(--uep-dtx-r-7); color: var(--mute); display: grid; place-items: center; opacity: .55; transition: opacity var(--uep-m-150), background-color var(--uep-m-150), color var(--uep-m-150); }
+.dtx .pgo { border: 0; background: none; border-radius: var(--uep-r-control-8); color: var(--mute); display: grid; place-items: center; opacity: .55; transition: opacity var(--uep-m-150), background-color var(--uep-m-150), color var(--uep-m-150); }
 .dtx .prow:hover .pgo, .dtx .pgo:focus-visible { opacity: 1; }
 .dtx .pgo:hover { background: var(--card); color: var(--ink); }
 .dtx .pn { display: flex; align-items: center; gap: var(--uep-space-8); font-size: var(--uep-t-14); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.dtx .pn i { width: 8px; height: 8px; border-radius: var(--uep-dtx-r-2); flex: none; }
-.dtx .tr2 { height: 8px; border-radius: var(--uep-dtx-r-4); background: var(--card2); overflow: hidden; }
-.dtx .tr2 u { display: block; height: 100%; border-radius: var(--uep-dtx-r-4); transform-origin: left; transition: width var(--uep-m-240) var(--uep-m-ease); animation: ins-grow var(--uep-m-240) var(--uep-m-ease) backwards; animation-delay: calc(var(--i, 0) * var(--uep-m-bar-stagger)); }
+.dtx .pn i { width: 8px; height: 8px; border-radius: var(--uep-r-2); flex: none; }
+.dtx .tr2 { height: 8px; border-radius: var(--uep-r-4); background: var(--card2); overflow: hidden; }
+.dtx .tr2 u { display: block; height: 100%; border-radius: var(--uep-r-4); transform-origin: left; transition: width var(--uep-m-240) var(--uep-m-ease); animation: ins-grow var(--uep-m-240) var(--uep-m-ease) backwards; animation-delay: calc(var(--i, 0) * var(--uep-m-bar-stagger)); }
 .dtx .prow b, .dtx .drr b { font: var(--uep-weight-semibold) var(--uep-t-14) var(--uep-font-sans); text-align: end; }
 .dtx .prow em, .dtx .drr em { font-style: normal; font-size: var(--uep-t-12); color: var(--mute); text-align: end; }
 
@@ -121,12 +121,12 @@
 .dtx .drh { padding: 14px 18px 12px; border-bottom: 1px solid var(--line); display: grid; gap: var(--uep-space-8); }
 .dtx .drt { display: flex; align-items: center; gap: var(--uep-space-8); }
 .dtx .crumbs { display: flex; flex-wrap: wrap; gap: 2px; align-items: center; font-size: var(--uep-t-12); color: var(--mute); }
-.dtx .crumbs button { border: 0; background: none; padding: 2px 5px; border-radius: var(--uep-dtx-r-6); color: var(--mute); font-weight: var(--uep-weight-semibold); }
+.dtx .crumbs button { border: 0; background: none; padding: 2px 5px; border-radius: var(--uep-r-control-8); color: var(--mute); font-weight: var(--uep-weight-semibold); }
 .dtx .crumbs button:hover { color: var(--ink); background: var(--hov); }
 .dtx .crumbs span { color: var(--ink); font-weight: var(--uep-weight-semibold); padding: 2px 5px; }
 .dtx .drx { margin-inline-start: auto; width: 32px; height: 32px; border-radius: var(--uep-r-control-8); border: 1px solid var(--line); background: var(--card); display: grid; place-items: center; font-size: var(--uep-t-20); color: var(--ink2); flex: none; }
 .dtx .drh h2 { margin: 0; font: var(--uep-weight-semibold) var(--uep-t-20) var(--uep-font-sans); display: flex; align-items: center; gap: var(--uep-space-8); }
-.dtx .drh h2 i { width: 10px; height: 10px; border-radius: var(--uep-dtx-r-3); }
+.dtx .drh h2 i { width: 10px; height: 10px; border-radius: var(--uep-r-2); }
 .dtx .drk { display: flex; gap: 24px; }
 .dtx .drk div { display: grid; }
 .dtx .drk small { font-size: var(--uep-t-12); color: var(--mute); }
@@ -147,7 +147,7 @@
 .dtx .tip { position: fixed; pointer-events: none; z-index: 80; background: var(--tip-bg); color: var(--tip-ink); border-radius: var(--uep-r-control-8); padding: 9px 11px; font-size: var(--uep-t-12); min-width: 180px; box-shadow: var(--uep-chrome-pop); }
 .dtx .tip b { font-weight: var(--uep-weight-semibold); }
 .dtx .tip .r { display: flex; justify-content: space-between; gap: var(--uep-space-16); margin-top: 2px; }
-.dtx .tip .r i { display: inline-block; width: 8px; height: 8px; border-radius: var(--uep-dtx-r-2); margin-inline-end: 6px; }
+.dtx .tip .r i { display: inline-block; width: 8px; height: 8px; border-radius: var(--uep-r-2); margin-inline-end: 6px; }
 .dtx .empty { color: var(--mute); font-size: var(--uep-t-14); align-self: center; }
 .dtx .err { color: var(--pr); font-size: var(--uep-t-14); }
 @keyframes dtx-draw { from { stroke-dashoffset: var(--c, 1000); } }
