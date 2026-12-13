@@ -73,8 +73,8 @@
 .uep-shell-main.is-home .page-outlet > .uep-page-header:first-child { position: relative; top: auto; margin: 0; padding-inline: var(--uep-space-16); }
 
 /* Home itself: the left column holds the overview, then "Your work" and the
-   cards; the Apps panel is on the right. Each sizes to its content and only
-   scrolls inside itself past the viewport. */
+   cards; the Apps panel is on the right. The work column sizes to its content
+   and only scrolls inside itself past the viewport; the Apps panel never scrolls. */
 .uep-home-page {
   flex: 1 1 auto;
   width: 100%;
@@ -103,7 +103,9 @@
 /* The region landing has no overview: its summary takes both rows. */
 .h-work.h-work-region { grid-row: 1 / 3; }
 .h-work-region > .hw-section { flex: 0 0 auto; }
-.ha-panel { grid-column: 2; grid-row: 1 / 3; align-self: start; max-height: 100%; min-height: 0; overflow-y: auto; }
+/* The Apps panel never scrolls: it sizes to its tiles, and a tile's tooltip
+   may hang below it. */
+.ha-panel { grid-column: 2; grid-row: 1 / 3; align-self: start; min-height: 0; overflow: visible; }
 @media (min-width: 1100px) {
   .uep-home-page { min-height: 0; }
 }
@@ -299,7 +301,9 @@
 /* A queue row: count box, label and detail line, chevron. */
 .hw-qrow {
   display: grid;
-  grid-template-columns: 40px minmax(0, 1fr) 16px;
+  /* The count box grows with the card's longest number (--hw-qchars, set by
+     WorkCard): about 0.6em a character at 20px, plus 8px each side. */
+  grid-template-columns: max(40px, calc(var(--hw-qchars, 2) * 0.6 * var(--uep-t-20) + 16px)) minmax(0, 1fr) 16px;
   align-items: center;
   column-gap: 10px;
   width: 100%;

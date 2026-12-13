@@ -76,6 +76,10 @@ TIME_ON_AIR_BANDS: tuple[tuple[int | None, str, str], ...] = (
     (None, "gt_3m", "On air > 3 months"),
 )
 
+#: The period an undated site is counted in: before every column, so it lands
+#: in the opening balance (see ``DriveTestDashboard._placed``).
+UNDATED = (0, 0)
+
 #: The drill filters the panel may send, in the order a breadcrumb reads.
 DRILL_KEYS = ("state", "category", "stage", "time_on_air", "province", "contractor")
 ROOTS = ("onair", "dtdone", "pending")
@@ -293,7 +297,7 @@ class DriveTestDashboard:
     # ---- series
     def series(self, year: int | None) -> dict:
         """Monthly columns for a year, or one column per year for all years."""
-        on_by, done_by, unplaced = self._placed()
+        on_by, done_by, unplaced = self._placed(carry_undated=AsOf.for_year(year).is_today)
         current = jalali.current_shamsi_period()
         if year is None:
             years = list(range(FIRST_YEAR, current[0] + 1))
@@ -310,17 +314,26 @@ class DriveTestDashboard:
             rows.append(row)
         return {"periods": rows, "unplaced": unplaced.as_dict()}
 
-    def _placed(self) -> tuple[_Buckets, _Buckets, Tally]:
+    def _placed(self, carry_undated: bool = False) -> tuple[_Buckets, _Buckets, Tally]:
+        """On air and DT done by month. With ``carry_undated`` (the as-of-today
+        views), a site with no launch or DT date is put in the opening balance,
+        so the open month's pending at end equals the Pending tile."""
         on_by, done_by, unplaced = _Buckets(), _Buckets(), Tally()
         for wi in self.items():
             v = self.villages(wi)
             period = onair_month(wi)
             if period is None:
                 unplaced.add(v)
+                if carry_undated:
+                    on_by.add(UNDATED, v)
             else:
                 on_by.add(period, v)
-            if is_dt_done(wi) and (done_period := dt_done_month(wi)) is not None:
-                done_by.add(done_period, v)
+            if is_dt_done(wi):
+                done_period = dt_done_month(wi)
+                if done_period is not None:
+                    done_by.add(done_period, v)
+                elif carry_undated:
+                    done_by.add(UNDATED, v)
         return on_by, done_by, unplaced
 
     @staticmethod

@@ -169,3 +169,24 @@ def test_drill_sections_add_up(client, world):
                    params={"root": "pending", "f": ["state:pr"]})
     assert r.json()["count"] == {"sites": 1, "villages": 2}
     assert r.json()["sections"][0]["key"] == "category"
+
+
+def test_open_month_pending_at_end_matches_the_pending_tile(client, world):
+    """A site done with no DT date, or on air with no launch date, is in the
+    opening balance, so the open month ends on the Pending tile (Bugs.docx)."""
+    from app.models.workitem import Site, WorkItem
+
+    db = SessionLocal()
+    site = db.query(Site).filter_by(site_code="DB-K").one()
+    db.add_all([
+        *(WorkItem(site_id=site.id, site_type=f"done-undated-{n}", last_stage=ONAIR,
+                   current_stage="New", dt_status="Done",
+                   launch_date_gregorian=jalali.tehran_today()) for n in range(2)),
+        WorkItem(site_id=site.id, site_type="launch-undated", last_stage=ONAIR, current_stage="New"),
+    ])
+    db.commit()
+    db.close()
+    for year in (None, "all"):
+        body = _get(client, world["admin"], **({"year": year} if year else {}))
+        open_period = next(p for p in body["periods"] if p["is_open"])
+        assert open_period["pending_end"] == body["totals"]["pending"], year
