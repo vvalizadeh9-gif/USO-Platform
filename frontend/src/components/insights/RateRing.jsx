@@ -14,7 +14,7 @@ export default function RateRing({ value, label, national, band }) {
       <svg viewBox="0 0 76 76" aria-hidden="true">
         <circle cx="38" cy="38" r={R} className="ins-ring-track" />
         <circle cx="38" cy="38" r={R} className={`ins-ring-value${band != null ? ` cov-f${band}` : ''}`}
-          style={{ strokeDasharray: C, '--off': C * (1 - pct / 100) }} />
+          style={{ strokeDasharray: C, '--c': C, '--off': C * (1 - pct / 100) }} />
       </svg>
       <div className="ins-ring-text">
         <span className="ins-label">{label}</span>

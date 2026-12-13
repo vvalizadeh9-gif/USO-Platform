@@ -88,7 +88,7 @@ function Ring({ value, label, size = 70, stroke = 8 }) {
       <defs><linearGradient id="acxRing" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style={{ stopColor: 'var(--ok2)' }} /><stop offset="1" style={{ stopColor: 'var(--ok)' }} /></linearGradient></defs>
       <circle cx={size / 2} cy={size / 2} r={r} fill="none" style={{ stroke: 'var(--card2)' }} strokeWidth={stroke} />
       <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="url(#acxRing)" strokeWidth={stroke} strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - a)} transform={`rotate(-90 ${size / 2} ${size / 2})`} />
-      <text x={size / 2} y={size / 2 + size * 0.08} textAnchor="middle" style={{ font: `800 ${Math.round(size * 0.24)}px 'Plus Jakarta Sans'`, fill: 'var(--ink)' }}>{`${Math.round((value || 0) * 100)}%`}</text>
+      <text x={size / 2} y={size / 2 + size * 0.08} textAnchor="middle" className="ringv">{`${Math.round((value || 0) * 100)}%`}</text>
     </svg>
   )
 }

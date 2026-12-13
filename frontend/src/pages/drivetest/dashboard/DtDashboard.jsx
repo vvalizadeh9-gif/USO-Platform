@@ -1,5 +1,3 @@
-import '@fontsource/plus-jakarta-sans/latin-700.css'
-import '@fontsource/plus-jakarta-sans/latin-800.css'
 import './dtx.css'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import api from '../../../api/client'

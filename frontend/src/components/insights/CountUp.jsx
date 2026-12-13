@@ -4,11 +4,11 @@ import { easeOut, reducedMotion } from './motion'
 const fmt = (n) => Math.round(n).toLocaleString('en-US')
 
 /**
- * A number that counts up to its value over about a second, easing out
+ * A number that counts up to its value over 700ms, easing out
  * (UEP-48). Under reduced motion, or for a value that is not a number, it is
  * drawn at once. A change of value counts from the old one.
  */
-export default function CountUp({ value, format = fmt, duration = 1000, className }) {
+export default function CountUp({ value, format = fmt, duration = 700, className }) {
   const still = value == null || Number.isNaN(Number(value)) || reducedMotion()
   const [shown, setShown] = useState(still ? value : 0)
   const from = useRef(0)

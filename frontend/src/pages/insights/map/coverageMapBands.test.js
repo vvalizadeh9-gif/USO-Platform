@@ -29,9 +29,9 @@ describe('coverage map bands', () => {
     }
   })
 
-  it('keep the teal ramp light to dark in the light theme', () => {
-    expect(read(light, 'f0')).toBe('#e3efec')
-    expect(read(light, 'f5')).toBe('#0b5a4f')
+  it('keep the petrol ramp light to dark in the light theme', () => {
+    expect(read(light, 'f0')).toBe('#eef1ef')
+    expect(read(light, 'f5')).toBe('#164c44')
   })
 
   it('maps a rate to its band; a low sample is not compared', () => {

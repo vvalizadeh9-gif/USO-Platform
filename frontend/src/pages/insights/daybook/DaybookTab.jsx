@@ -19,6 +19,7 @@ import PerfHeader from '../shared/PerfHeader'
 import PeriodControls from './PeriodControls'
 import PeriodGauge from './PeriodGauge'
 import { useDaybookFeed } from './useDaybookFeed'
+import StatTile from '../../../components/StatTile'
 import { useExport, useRpData } from '../shared/hooks'
 import {
   COLUMNS, LENSES, TILE_TYPES, addFilter, barScale, columnMax, columnTitle, drillTarget, drillView,
@@ -35,7 +36,6 @@ const TILE_DRILL = {
   ict: { metric: 'approved', authority: 'ICT' },
   cra: { metric: 'approved', authority: 'CRA' },
 }
-const TILE_EDGE = { dt: 'dt', filed: 'filed', ict: 'approved', cra: 'approved' }
 
 export default function DaybookTab() {
   const { user } = useAuth()
@@ -143,24 +143,27 @@ function Delta({ delta }) {
 function Tiles({ tiles, lens, type, onType, onOpen }) {
   return (
     <div className="dbk-tiles">
-      {tiles.map((tile) => {
+      {tiles.map((tile, i) => {
         const name = tileName(tile, lens)
         const on = type === TILE_TYPES[tile.key]
         const drill = TILE_DRILL[tile.key]
         return (
-          <div key={tile.key} className="dbk-tile" data-on={on ? '' : undefined}>
-            <button type="button" className="dbk-tile-head" aria-pressed={on} onClick={() => onType(tile.key)}>
-              <i data-edge={TILE_EDGE[tile.key]} aria-hidden="true" />
-              {name}
-              <Delta delta={tile.delta} />
-            </button>
-            <button type="button" className="dbk-num dbk-tile-figure" disabled={!tile.value}
-              aria-label={`${name}: ${tile.value} ${tile.unit}. Show them`}
-              onClick={() => onOpen(name, 'Daybook', drill)}>
-              <b>{fmtN(tile.value) === '–' ? '0' : fmtN(tile.value)}</b><span>{tile.unit}</span>
-            </button>
-            <TileSub tile={tile} onOpen={onOpen} />
-          </div>
+          <StatTile
+            key={tile.key}
+            className="dbk-tile"
+            data-on={on ? '' : undefined}
+            style={{ '--i': i }}
+            label={<button type="button" className="dbk-tile-head" aria-pressed={on} onClick={() => onType(tile.key)}>{name}</button>}
+            delta={{ text: tile.delta.text, bad: tile.delta.worse }}
+            value={(
+              <button type="button" className="dbk-num dbk-tile-figure" disabled={!tile.value}
+                aria-label={`${name}: ${tile.value} ${tile.unit}. Show them`}
+                onClick={() => onOpen(name, 'Daybook', drill)}>
+                <b>{fmtN(tile.value) === '–' ? '0' : fmtN(tile.value)}</b><span>{tile.unit}</span>
+              </button>
+            )}
+            sub={<TileSub tile={tile} onOpen={onOpen} />}
+          />
         )
       })}
     </div>

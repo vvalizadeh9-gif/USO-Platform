@@ -136,7 +136,7 @@ function ChangePill({ d, x, bw, h }) {
   return (
     <g>
       <rect x={x - pw / 2} y={h - 24} width={Math.max(0, pw)} height="20" rx="10" style={{ fill }} />
-      <text x={x} y={h - 10} textAnchor="middle" style={{ font: '700 12px var(--uep-font-sans)', fill: ink }}>{text}</text>
+      <text x={x} y={h - 10} textAnchor="middle" className="axb" style={{ fill: ink }}>{text}</text>
     </g>
   )
 }
@@ -174,7 +174,7 @@ function Running({ periods, s, geo }) {
       <PlanLine pts={ip} color="var(--pip)" dash="6 4" />
       <circle cx={cx(L)} cy={y(s.cDt[L])} r="4.5" style={{ fill: 'var(--card)', stroke: 'var(--done)' }} strokeWidth="2.5" />
       <circle cx={cx(L)} cy={y(s.cOk[L])} r="4.5" style={{ fill: 'var(--card)', stroke: 'var(--ok)' }} strokeWidth="3" />
-      <text x={tx} y={ym + 5} textAnchor={an} style={{ font: "800 15px 'Plus Jakarta Sans'", fill: 'var(--pending-ink)' }}>Remaining {fmt(gap)}</text>
+      <text x={tx} y={ym + 5} textAnchor={an} className="gapn" style={{ fill: 'var(--pending-ink)' }}>Remaining {fmt(gap)}</text>
       <text x={tx} y={y(s.cDt[L]) - 8} textAnchor={an} className="axb" style={{ fill: 'var(--done-ink)' }}>{fmt(s.cDt[L])} DT done</text>
       <text x={tx} y={y(s.cOk[L]) + 18} textAnchor={an} className="axb" style={{ fill: 'var(--ok-ink)' }}>{fmt(s.cOk[L])} approved</text>
     </>

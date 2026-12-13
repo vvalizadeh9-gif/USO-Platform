@@ -625,15 +625,56 @@
 }
 *::-webkit-scrollbar-thumb:hover { background-color: var(--uep-scrollbar-thumb-hover); }
 
-/* ---------- UEP-45 Drive Test dashboard (pages/drivetest/dashboard) ----------
-   Three colour families only. Slate = on air, teal = DT done (solid) and its
-   PIP (dashed), one warm ramp for pending (sand not started, orange ongoing,
-   red problematic, amber pending as a whole). Teal, never green: green means
-   approved in UEP. Brand yellow only on the theme knob. Light and dark follow
-   explicit body classes set by the page. */
+/* ---------- Insights pages (UEP-45/46/48, restyled by UEP-50) ----------
+   Drive test (.dtx), Acceptance (.dtx.acx), Status, Map, Month book, User
+   activity (.ins), Daybook and Ranking (.rp). Neutrals are the UEP-49 chrome
+   tokens, so light and dark follow body.dark. "One data colour": on air is
+   neutral grey; done, approved and the map are one teal; what waits is the
+   UEP-49 red-to-grey scale (not started grey, ongoing soft red, problematic
+   and rejected red). No amber, sand, orange, slate or green here. */
+.dtx, .ins, .rp {
+  --bg: var(--uep-chrome-page); --card: var(--uep-chrome-bg); --card2: var(--uep-chrome-fill);
+  --ink: var(--uep-chrome-ink); --ink2: var(--uep-chrome-ink-2); --mute: var(--uep-chrome-mute);
+  --line: var(--uep-chrome-line); --hov: var(--uep-chrome-hover); --grid: var(--uep-chrome-line);
+  --hl: var(--uep-ins-hl);
+  --sh: var(--uep-ins-card-shadow);
+  --tip-bg: var(--uep-chrome-tip-bg); --tip-ink: var(--uep-chrome-tip-ink); --tip-line: var(--uep-chrome-tip-bg);
+  --air: var(--uep-ins-air);
+  --done: var(--uep-ins-done); --done2: var(--uep-ins-done-2); --done-ink: var(--uep-ins-done-ink); --done-bg: var(--uep-ins-done-bg);
+  --plan: var(--uep-ins-done-ink);
+  --pending: var(--uep-ins-pending); --pending-ink: var(--uep-ins-pending-ink); --pending-bg: var(--uep-ins-pending-bg);
+  --ns: var(--uep-ins-ns); --og: var(--uep-ins-og); --pr: var(--uep-ins-pr);
+  /* Acceptance "approved" is the same teal (UEP-50 §4). */
+  --ok: var(--uep-ins-done); --ok2: var(--uep-ins-done-2); --ok-ink: var(--uep-ins-done-ink); --ok-bg: var(--uep-ins-done-bg);
+  --pip: var(--uep-ins-pip); --cpip: var(--uep-ins-cpip);
+}
+:root, body.light {
+  --uep-ins-air: #404040;
+  --uep-ins-done: #0f8f80; --uep-ins-done-2: #3fb3a2; --uep-ins-done-ink: #0b6e62; --uep-ins-done-bg: #e0f2ef;
+  --uep-ins-pending: #e07a70; --uep-ins-pending-ink: #a3342a; --uep-ins-pending-bg: #fbe7e5;
+  --uep-ins-ns: #cfcfcf; --uep-ins-og: #ec9a92; --uep-ins-pr: #d03b2f;
+  --uep-ins-pip: #0b5a4f; --uep-ins-cpip: #9a9a9a;
+  --uep-ins-hl: rgba(0, 0, 0, .04);
+  --uep-ins-card-shadow: 0 1px 2px rgba(0, 0, 0, .04);
+  --uep-ins-scrim: rgba(0, 0, 0, .25);
+  --uep-ins-drawer-shadow: -18px 0 50px -12px rgba(0, 0, 0, .25);
+  --uep-ins-map-shadow: drop-shadow(0 10px 14px rgba(0, 0, 0, .14));
+  --uep-ins-on-dark: #ffffff;
+}
+body.dark {
+  --uep-ins-air: #c2c2c2;
+  --uep-ins-done: #2bbfa9; --uep-ins-done-2: #5fd6c3; --uep-ins-done-ink: #5fd6c3; --uep-ins-done-bg: #173330;
+  --uep-ins-pending: #c4675e; --uep-ins-pending-ink: #f0b1aa; --uep-ins-pending-bg: #3b2422;
+  --uep-ins-ns: #4d5158; --uep-ins-og: #a8615a; --uep-ins-pr: #e5675b;
+  --uep-ins-pip: #a7f3e6; --uep-ins-cpip: #8a8f98;
+  --uep-ins-hl: rgba(255, 255, 255, .04);
+  --uep-ins-card-shadow: none;  /* a 1px line and no shadow in dark */
+  --uep-ins-scrim: rgba(0, 0, 0, .45);
+  --uep-ins-drawer-shadow: -18px 0 50px -10px rgba(0, 0, 0, .8);
+  --uep-ins-map-shadow: drop-shadow(0 10px 16px rgba(0, 0, 0, .5));
+}
 :root {
-  --uep-font-display: 'Plus Jakarta Sans', var(--uep-font-sans);
-  --uep-font-dtx: var(--uep-font-sans);  /* body text stays on the UEP face (UEP-13 guard) */
+  /* Radii by pixel value, shared with the chrome and Home. */
   --uep-dtx-r-2: 2px;
   --uep-dtx-r-3: 3px;
   --uep-dtx-r-4: 4px;
@@ -651,50 +692,33 @@
   --uep-dtx-r-999: 999px;
   --uep-dtx-r-round: 50%;
 }
-.dtx, .ins, body.light .dtx, body.light .ins {
-  color-scheme: light;
-  --bg: #f4f5f7; --card: #fff; --card2: #f0f2f5; --ink: #13161b; --ink2: #39404b; --mute: #667080;
-  --line: #e3e6eb; --hov: #f3f5f8; --grid: #eceff3; --hl: rgba(19, 22, 27, .045);
-  --sh: 0 1px 2px rgba(16, 24, 40, .05), 0 8px 24px -14px rgba(16, 24, 40, .14);
-  --air: #334155;
-  --done: #0f9f8c; --done2: #2cc5ad; --done-ink: #0b7a6b; --done-bg: #e0f5f1;
-  --plan: #0b6e61;
-  --pending: #f59e0b; --pending-ink: #b45309; --pending-bg: #fef3dc;
-  --ns: #eccb85; --og: #ec7a0d; --pr: #d03b2f;
-  /* UEP-46 Acceptance: green is used only for approved; two plan lines. */
-  --ok: #15a34a; --ok2: #34c46a; --ok-ink: #137a3a; --ok-bg: #e4f6ea;
-  --pip: #0e5a2e; --cpip: #8a93a1;
-  --brand: #ffc61a; --brand2: #ffd84d;
-  --knob-ink: #121212; --opt-bg: #fff;
-  --tip-bg: #151413; --tip-ink: #f3f1ea; --tip-line: #2f2c24;
-  --tip-air: #cbd5e1; --tip-done: #2dd4bf; --tip-plan: #a7f3e6; --tip-up: #fbbf24;
-}
-body.dark .dtx, body.dark .ins {
-  color-scheme: dark;
-  --bg: #0e1014; --card: #161a20; --card2: #1f242c; --ink: #eef1f5; --ink2: #c3cad4; --mute: #8b94a3;
-  --line: #262c35; --hov: #1c2129; --grid: #20262e; --hl: rgba(255, 255, 255, .045);
-  --sh: 0 1px 0 rgba(255, 255, 255, .03) inset, 0 12px 30px -16px rgba(0, 0, 0, .7);
-  --air: #cbd5e1;
-  --done: #2dd4bf; --done2: #5eead4; --done-ink: #2dd4bf; --done-bg: #0f2e2a;
-  --plan: #a7f3e6;
-  --pending: #fbbf24; --pending-ink: #fbbf24; --pending-bg: #33270d;
-  --ns: #c9a66b; --og: #fb923c; --pr: #f05a4a;
-  --ok: #4ade80; --ok2: #86efac; --ok-ink: #5ee08f; --ok-bg: #0f2a1a;
-  --pip: #bbf7d0; --cpip: #7b8494;
+:root {
+  /* Shape and spacing (UEP-50). Type is --uep-t-12…32, motion --uep-m-*. */
+  --uep-r-16: 16px;          /* cards and stat tiles */
+  --uep-ins-page-pad: 16px 20px;
+  --uep-ins-gap: 12px;       /* tile rows and the page grid */
+  --uep-ins-card-pad: 16px 18px;
+  --uep-ins-card-gap: 10px;
+  --uep-ins-tile-pad: 14px 16px;
+  --uep-ins-tile-min: 104px;
+  --uep-ins-tile-bar: 4px;
+  --uep-ins-row: 36px;
+  --uep-ins-bar: 8px;
+  --uep-m-110: 110ms;        /* a panel fading out */
+  --uep-m-700: 700ms;        /* figures counting, rings drawing */
+  --uep-m-bar-stagger: 35ms; /* bars growing one after another */
 }
 
-/* UEP-48 Insights › Map: the six-band teal ramp (light = low approval, dark
-   = high), each band's label ink (at least 4.5:1, checked by
-   coverageMapBands.test.js) and the label halos. Replaces --uep-map-1…6. */
+/* The map's six bands (UEP-50 §4): a muted petrol ramp, light = low approval.
+   Label inks reach 4.5:1 (coverageMapBands.test.js): ink on the light bands,
+   white on the dark ones, no halo. */
 .ins, body.light .ins {
-  --f0: #e3efec; --f1: #bfe0d8; --f2: #8ccbbd; --f3: #3fa897; --f4: #16806f; --f5: #0b5a4f;
-  --f-ink-0: #13161b; --f-ink-1: #13161b; --f-ink-2: #13161b; --f-ink-3: #13161b; --f-ink-4: #ffffff; --f-ink-5: #ffffff;
-  --f-halo-dark: rgba(8, 20, 18, .55); --f-halo-card: rgba(255, 255, 255, .7);
+  --f0: #eef1ef; --f1: #d3e2dd; --f2: #a9c9c0; --f3: #6fa596; --f4: #3a7a6c; --f5: #164c44;
+  --f-ink-0: #202020; --f-ink-1: #202020; --f-ink-2: #202020; --f-ink-3: #202020; --f-ink-4: #ffffff; --f-ink-5: #ffffff;
 }
 body.dark .ins {
-  --f0: #1f2b2b; --f1: #1c4641; --f2: #1d6f63; --f3: #28a493; --f4: #4fd1bc; --f5: #a7f3e4;
-  --f-ink-0: #eef1f5; --f-ink-1: #eef1f5; --f-ink-2: #eef1f5; --f-ink-3: #0e1014; --f-ink-4: #0e1014; --f-ink-5: #0e1014;
-  --f-halo-dark: rgba(0, 0, 0, .6); --f-halo-card: rgba(255, 255, 255, .55);
+  --f0: #2a2e30; --f1: #2c3f3c; --f2: #355a53; --f3: #47786d; --f4: #6a9f91; --f5: #a8d1c4;
+  --f-ink-0: #ffffff; --f-ink-1: #ffffff; --f-ink-2: #ffffff; --f-ink-3: #ffffff; --f-ink-4: #1b1d21; --f-ink-5: #1b1d21;
 }
 
 /* ---- App chrome and Home (UEP-47 Design C, restyled by UEP-49) ----
