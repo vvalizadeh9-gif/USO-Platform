@@ -139,12 +139,14 @@ export default function WorkCard({ group, plan, filter, index = 0, rowStart = 0,
   const { mine, theirs } = cardSections(group.tickets)
   const own = mine.filter((t) => t.holder === 'self')
   const todo = own.reduce((n, t) => n + t.count, 0)
+  // The count column fits the card's longest number, so 4,569 stays in its box.
+  const chars = Math.max(1, ...[...mine, ...theirs].map((t) => formatNumber(t.holder === 'reminder' ? mojriRow(t).days : t.count).length))
   let r = rowStart
   const row = (t) => (t.holder === 'reminder'
     ? <MojriRow key={t.queue_key} ticket={t} filter={filter} index={r++} />
     : <QueueRow key={t.queue_key} ticket={t} filter={filter} index={r++} onOpen={onOpenQueue} />)
   return (
-    <article className="hw-card" aria-labelledby={headingId} data-card={group.key} style={{ '--i': index }}>
+    <article className="hw-card" aria-labelledby={headingId} data-card={group.key} style={{ '--i': index, '--hw-qchars': chars }}>
       <header className="hw-head">
         <AppTile app={app} size={32} />
         <h3 id={headingId}>{group.label}</h3>

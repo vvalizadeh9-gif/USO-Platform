@@ -258,7 +258,7 @@
   overflow: hidden;
   color: var(--uep-chrome-mute);
   font-size: var(--uep-t-12);
-  font-weight: var(--uep-weight-semibold);
+  font-weight: var(--uep-weight-regular);
   line-height: 14px;
   white-space: nowrap;
 }
@@ -292,7 +292,8 @@
 .uep-page-header-count b { color: var(--uep-chrome-ink); font-weight: var(--uep-weight-semibold); }
 .uep-page-header-count .uep-page-header-late { color: var(--uep-chrome-alert); }
 
-/* Tabs: inline, a segmented control; the selected one in neutral ink. */
+/* Tabs: inline, a segmented control at 14px; the selected one is a raised
+   card-coloured segment, as in the approved UEP-50 preview. */
 .uep-page-header-tabs { flex: none; display: flex; align-items: center; gap: 8px; min-width: 0; margin-left: 14px; }
 .uep-ph-seg,
 .uep-page-header-tabs > .ui-tabs {
@@ -316,7 +317,8 @@
   background: none;
   color: var(--uep-chrome-ink-2);
   font: inherit;
-  font-weight: var(--uep-weight-semibold);
+  font-size: var(--uep-t-14);
+  font-weight: var(--uep-weight-regular);
   white-space: nowrap;
   text-decoration: none;
   cursor: pointer;
@@ -325,7 +327,12 @@
 .uep-ph-seg-item.active,
 .uep-ph-seg-item[aria-selected='true'],
 .uep-ph-seg-item[aria-pressed='true'],
-.uep-page-header.uep-chrome .ui-tab[aria-selected='true'] { background: var(--uep-chrome-solid); color: var(--uep-chrome-solid-ink); }
+.uep-page-header.uep-chrome .ui-tab[aria-selected='true'] {
+  background: var(--uep-chrome-bg);
+  color: var(--uep-chrome-ink);
+  font-weight: var(--uep-weight-semibold);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 8%), 0 0 0 1px var(--uep-chrome-line);
+}
 .uep-page-header.uep-chrome .ui-tab[aria-selected='true']::after { display: none; }
 
 .uep-page-header-tabs-end { display: flex; align-items: center; gap: 8px; }
@@ -372,6 +379,7 @@
   background: var(--uep-chrome-bg);
   color: var(--uep-chrome-ink-2);
   font: inherit;
+  font-size: var(--uep-t-14);
   white-space: nowrap;
   cursor: pointer;
 }
