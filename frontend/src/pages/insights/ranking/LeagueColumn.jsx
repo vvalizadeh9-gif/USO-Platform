@@ -3,7 +3,7 @@
 import FlipTiles from './FlipTiles'
 import { moveText, moveTone, rowLabel, totalText, valueHead } from './rankingModel'
 
-const ROW = 42
+const ROW = 38 // a 36px row and a 2px gap (UEP-50)
 
 function Row({ row, previous, width, rankWidth, ctx, onOpen }) {
   const delay = (row.rank - 1) * 55

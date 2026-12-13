@@ -87,7 +87,7 @@
 .dtx .mps small { display: block; font-size: var(--uep-t-12); color: var(--mute); }
 .dtx .mps b { font: var(--uep-weight-semibold) var(--uep-t-20)/1.2 var(--uep-font-sans); }
 .dtx .ring .fg { animation: dtx-draw var(--uep-m-700) var(--uep-m-ease) backwards; }
-.dtx .mpbar { position: relative; height: 8px; border-radius: var(--uep-dtx-r-4); background: var(--card2); }
+.dtx .mpbar { position: relative; flex: none; height: 8px; border-radius: var(--uep-dtx-r-4); background: var(--card2); }
 .dtx .mpbar i { position: absolute; inset: 0 auto 0 0; border-radius: var(--uep-dtx-r-4); background: var(--done); transition: width var(--uep-m-240) var(--uep-m-ease); }
 .dtx .mpbar u { position: absolute; top: -4px; bottom: -4px; width: 3px; border-radius: var(--uep-dtx-r-2); background: var(--ink); }
 .dtx .mpn { font-size: var(--uep-t-12); color: var(--mute); }

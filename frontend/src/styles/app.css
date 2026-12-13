@@ -2921,7 +2921,12 @@ a.lifecycle-step:focus-visible { outline: 2px solid var(--uep-accent); outline-o
    docs/design-system.md.
    --------------------------------------------------------------------------- */
 /* The page: PageBar over a PageFrame body, padded 20 32. */
-.gap-page .page-body { padding: 20px 32px; }
+.gap-page .page-body { padding: var(--uep-ins-page-pad); }
+/* UEP-50: Insights cards, 16 radius, 16/18 padding, 16px titles, rise on load. */
+.gap-page .ui-card { border-radius: var(--uep-r-16); box-shadow: var(--uep-ins-card-shadow); animation: ins-up var(--uep-m-240) var(--uep-m-ease) backwards; }
+.gap-page .ui-card:nth-child(2) { animation-delay: var(--uep-m-step); }
+.gap-page .ui-card:nth-child(3) { animation-delay: calc(var(--uep-m-step) * 2); }
+.gap-page .ui-card-title { font-size: var(--uep-t-16); line-height: var(--uep-lh-title); }
 
 /* The "1 data note" button: warning banner colours, 36 high. */
 .gap-note-btn {
@@ -2944,8 +2949,8 @@ a.lifecycle-step:focus-visible { outline: 2px solid var(--uep-accent); outline-o
 /* Full height (UEP-13 §3.11): the three cards stretch to the bottom, the
    legend is the footer row of the cards area. */
 .gap-cards { display: grid; grid-template-columns: repeat(var(--gap-cards, 3), minmax(0, 1fr)); gap: 12px; flex: 1 1 auto; min-height: 0; }
-.gap-card.ui-card { padding: 16px; gap: 14px; min-width: 0; }
-.gap-card .ui-card-desc { font-size: var(--uep-fs-small); line-height: var(--uep-lh-meta); }
+.gap-card.ui-card { padding: var(--uep-ins-card-pad); gap: var(--uep-ins-card-gap); min-width: 0; }
+.gap-card .ui-card-desc { font-size: var(--uep-t-12); line-height: var(--uep-lh-meta); }
 /* Bottom-aligned, so a card whose description wraps keeps its tiles level
    with its neighbours' (every card stretches to the tallest). */
 .gap-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: auto; }
@@ -2958,7 +2963,7 @@ a.lifecycle-step:focus-visible { outline: 2px solid var(--uep-accent); outline-o
   border-radius: var(--uep-radius-tile); background: var(--uep-divider); color: var(--uep-text-3);
 }
 .gap-mojri-empty-title { margin: 0; font-size: var(--uep-fs-body); font-weight: var(--uep-weight-semibold); color: var(--uep-text); }
-.gap-mojri-empty-line { margin: 0 0 var(--uep-space-4); font-size: var(--uep-fs-small); color: var(--uep-text-3); }
+.gap-mojri-empty-line { margin: 0 0 var(--uep-space-4); font-size: var(--uep-t-12); color: var(--uep-text-3); }
 @media (max-width: 900px) { .gap-cards { grid-template-columns: minmax(0, 1fr); } }
 
 /* The authority chip (ui.jsx AuthorityChip): soft fill, authority ink. CRA
@@ -2992,16 +2997,17 @@ a.lifecycle-step:focus-visible { outline: 2px solid var(--uep-accent); outline-o
 .waffle-tile {
   position: relative; min-width: 0;
   display: flex; flex-direction: column; align-items: flex-start; gap: 8px;
-  padding: 16px; background: var(--uep-surface-subtle);
-  border: 1px solid var(--uep-track); border-radius: var(--uep-radius-tile);
-  transition: box-shadow 0.15s ease;
+  padding: var(--uep-ins-tile-pad); background: var(--uep-surface-subtle);
+  border: 1px solid var(--uep-track); border-radius: var(--uep-r-16);
+  transition: box-shadow var(--uep-m-160) var(--uep-m-ease), transform var(--uep-m-160) var(--uep-m-ease);
 }
 .waffle-tile[data-authority="ict"] { --auth-ink: var(--uep-ict); }
 .waffle-tile[data-authority="cra"] { --auth-ink: var(--uep-cra); }
-.waffle-tile:hover { box-shadow: var(--uep-shadow-popover); }
+.waffle-tile:hover { box-shadow: var(--uep-shadow-popover); transform: translateY(var(--uep-m-lift)); }
+.waffle-tile:active { transform: scale(var(--uep-press-scale)); }
 /* Selected: the wash and a 2px accent border; the padding gives back the
    extra pixel so nothing inside moves. */
-.waffle-tile[data-selected] { background: var(--uep-accent-wash); border: 2px solid var(--uep-accent); padding: 15px; }
+.waffle-tile[data-selected] { background: var(--uep-accent-wash); border: 2px solid var(--uep-accent); padding: 13px 15px; }
 /* The stretched button under everything opens the tile. Everything drawn on
    top lets clicks through to it, except the figure and a live line, which
    hold their own buttons. Never a button inside a button. */
@@ -3014,17 +3020,16 @@ a.lifecycle-step:focus-visible { outline: 2px solid var(--uep-accent); outline-o
 .waffle-tile-figure :is(button, a), .waffle-tile-live :is(button, a) { pointer-events: auto; }
 .waffle-tile-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .waffle-tile-label {
-  font-size: var(--uep-fs-15); line-height: var(--uep-lh-title); font-weight: 600; color: var(--uep-text);
+  font-size: var(--uep-t-14); line-height: var(--uep-lh-title); font-weight: 600; color: var(--uep-text);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .waffle-tile-grid { margin-top: 4px; }
 .waffle-tile-figure {
-  font-size: var(--uep-fs-kpi); line-height: var(--uep-lh-figure); font-weight: 600;
-  letter-spacing: -0.01em; color: var(--auth-ink);
+  font-size: var(--uep-t-32); line-height: var(--uep-lh-figure); font-weight: 600; color: var(--auth-ink);
 }
 .waffle-tile-none { color: var(--uep-text-3); }
 .waffle-tile-line {
-  font-size: var(--uep-fs-small); line-height: var(--uep-lh-meta); color: var(--uep-text-2);
+  font-size: var(--uep-t-12); line-height: var(--uep-lh-meta); color: var(--uep-text-2);
   font-variant-numeric: tabular-nums;
 }
 .waffle-tile-line strong { color: var(--uep-text); font-weight: 600; }
@@ -3034,7 +3039,7 @@ a.lifecycle-step:focus-visible { outline: 2px solid var(--uep-accent); outline-o
 .gap-legend {
   flex: none; padding-top: 10px; border-top: 1px solid var(--uep-border);
   display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px;
-  font-size: var(--uep-fs-small); line-height: var(--uep-lh-meta); color: var(--uep-text-3);
+  font-size: var(--uep-t-12); line-height: var(--uep-lh-meta); color: var(--uep-text-3);
 }
 .gap-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .gap-legend-hint { margin-inline-start: auto; }
@@ -3051,8 +3056,8 @@ a.lifecycle-step:focus-visible { outline: 2px solid var(--uep-accent); outline-o
   display: flex; flex-direction: column; gap: 16px;
   padding: 20px 24px 16px;
   background: var(--uep-surface); box-shadow: var(--uep-shadow-popover);
-  border-start-start-radius: var(--uep-radius-card); border-end-start-radius: var(--uep-radius-card);
-  overflow: hidden;
+  border-start-start-radius: var(--uep-r-16); border-end-start-radius: var(--uep-r-16);
+  overflow: hidden; animation: ins-slide var(--uep-m-220) var(--uep-m-ease);
 }
 @media (max-width: 640px) { .gap-drawer { border-radius: 0; padding: 16px; } }
 .gap-drawer[data-authority="ict"] { --auth-ink: var(--uep-ict); }
@@ -3068,7 +3073,7 @@ a.lifecycle-step:focus-visible { outline: 2px solid var(--uep-accent); outline-o
   display: inline-grid; place-items: center; border-radius: var(--uep-radius-control);
 }
 .gap-drawer-figure {
-  font-size: var(--uep-fs-kpi); line-height: var(--uep-lh-figure); font-weight: 600; color: var(--auth-ink);
+  font-size: var(--uep-t-32); line-height: var(--uep-lh-figure); font-weight: 600; color: var(--auth-ink);
 }
 .gap-drawer-note { font-size: var(--uep-fs-caption); line-height: var(--uep-lh-caption); color: var(--uep-text-3); }
 .gap-drawer-lenses { align-self: flex-start; flex-wrap: nowrap; flex: none; max-width: 100%; }
@@ -3078,7 +3083,7 @@ a.lifecycle-step:focus-visible { outline: 2px solid var(--uep-accent); outline-o
   font-variant-numeric: tabular-nums;
 }
 .gap-drawer-summary strong { color: var(--uep-text); font-weight: 600; }
-.gap-drawer-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; transition: opacity 0.15s; }
+.gap-drawer-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; transition: opacity var(--uep-m-150) var(--uep-m-ease); }
 .gap-drawer-scroll[data-loading] { opacity: 0.55; }
 .gap-drawer-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .gap-drawer-table th, .gap-drawer-table td {
@@ -3093,9 +3098,9 @@ a.lifecycle-step:focus-visible { outline: 2px solid var(--uep-accent); outline-o
   border-bottom: 1px solid var(--uep-border);
 }
 .gap-drawer-table .num { text-align: end; white-space: nowrap; }
-.gap-drawer-name { font-weight: 500; min-width: 0; }
+.gap-drawer-name { font-weight: 400; min-width: 0; }
 .gap-drawer-name > span:first-child { display: block; }
-.gap-drawer-name .text-farsi { font-weight: 500; }
+.gap-drawer-name .text-farsi { font-weight: 400; }
 .gap-drawer-sub {
   display: block; font-size: var(--uep-fs-caption); line-height: var(--uep-lh-caption); font-weight: 400; color: var(--uep-text-3);
 }

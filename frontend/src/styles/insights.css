@@ -68,7 +68,7 @@ button.uep-tile:active { transform: scale(var(--uep-press-scale)); }
   padding: var(--uep-ins-card-pad); display: flex; flex-direction: column; gap: var(--uep-ins-card-gap); min-height: 0;
 }
 .ins-h { font: var(--uep-weight-semibold) var(--uep-t-16)/1.25 var(--uep-font-sans); display: flex; align-items: center; gap: var(--uep-space-8); }
-.ins-h-r { margin-left: auto; font: var(--uep-weight-regular) var(--uep-t-12) var(--uep-font-sans); color: var(--mute); }
+.ins-h-r, .ins button.ins-h-r { margin-left: auto; font: var(--uep-weight-regular) var(--uep-t-12) var(--uep-font-sans); color: var(--mute); }
 button.ins-h-r:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 .ins-label { font-size: var(--uep-t-12); color: var(--mute); display: flex; align-items: center; gap: 6px; }
 .ins-mid { font: var(--uep-weight-semibold) var(--uep-t-20)/1.2 var(--uep-font-sans); white-space: nowrap; }
@@ -95,6 +95,10 @@ button.ins-h-r:hover { color: var(--ink); text-decoration: underline; text-under
   background: var(--ink) !important; color: var(--card) !important;
 }
 .ins-wide:hover { opacity: .9; }
+/* The shared segmented control (components/ui.jsx) on the Insights palette. */
+.ins .ui-seg { background: var(--card2); padding: 2px; border-radius: var(--uep-dtx-r-9); flex-wrap: nowrap; }
+.ins .ui-seg-option { height: 28px; padding: 0 10px; border-radius: var(--uep-dtx-r-7); font-size: var(--uep-t-14); font-weight: var(--uep-weight-regular); color: var(--ink2); }
+.ins .ui-seg-option[aria-selected='true'], .ins .ui-seg-option[aria-pressed='true'] { background: var(--card); color: var(--ink); font-weight: var(--uep-weight-semibold); box-shadow: 0 0 0 1px var(--line); }
 
 /* Rows: 14px, the number semibold, 36px high, 8px radius, a hover fill. */
 .ins-rw, .ins-gap, .ins-rkr, .ins-drow {
@@ -187,7 +191,7 @@ button.ins-h-r:hover { color: var(--ink); text-decoration: underline; text-under
 .ins-who { flex: 1 1 0; min-height: 260px; }
 .ins-table { width: 100%; border-collapse: collapse; font-size: var(--uep-t-14); }
 .ins-table th, .ins-table td { padding: 6px var(--uep-space-8); text-align: left; border-bottom: 1px solid var(--grid); white-space: nowrap; }
-.ins-table th { position: sticky; top: 0; z-index: 1; background: var(--card); font-size: var(--uep-t-12); color: var(--mute); font-weight: var(--uep-weight-regular); }
+.ins-table th { position: sticky; top: 0; z-index: 1; background: var(--card); font-size: var(--uep-t-12); color: var(--mute); font-weight: var(--uep-weight-regular); text-transform: none; letter-spacing: 0; }
 .ins-table tbody tr { transition: background-color var(--uep-m-120); }
 .ins-table tbody tr:hover { background: var(--hl); }
 .ins-table .n { text-align: right; }
@@ -323,7 +327,7 @@ button.ins-h-r:hover { color: var(--ink); text-decoration: underline; text-under
 }
 
 /* ---------- Month book ---------- */
-.ins-strip-bars { display: flex; align-items: stretch; gap: 4px; height: 120px; }
+.ins-strip-bars { display: flex; align-items: stretch; gap: 4px; height: 96px; }
 .ins-mb { flex: 1 1 0; display: flex; flex-direction: column; align-items: stretch; gap: 3px; padding: 4px 2px; border-radius: var(--uep-r-control-8); transition: background-color var(--uep-m-120); }
 .ins-mb:hover { background: var(--hov); }
 .ins-mb.is-on { background: var(--card2); box-shadow: inset 0 0 0 1.5px var(--ink); }
@@ -338,12 +342,14 @@ button.ins-h-r:hover { color: var(--ink); text-decoration: underline; text-under
 .ins-mb.is-open .ins-mb-bar i { background: repeating-linear-gradient(45deg, color-mix(in srgb, var(--done) 55%, var(--card)) 0 4px, var(--card2) 4px 7px); }
 .ins-mb-l { font-size: var(--uep-t-12); text-align: center; color: var(--ink2); }
 .ins-mb-l small { font-size: var(--uep-t-12); color: var(--mute); margin-left: 1px; }
-.ins-report { display: flex; flex-direction: column; gap: var(--uep-ins-gap); }
+.ins-strip, .ins-lock, .ins-tiles { flex: none; }
+.ins-report { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: var(--uep-ins-gap); }
 .ins-lock { display: flex; align-items: center; gap: var(--uep-space-8); font-size: var(--uep-t-14); color: var(--ink2); }
 .ins-lock b { font-weight: var(--uep-weight-semibold); }
 .ins-tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--uep-ins-gap); }
-.ins-rep-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--uep-ins-gap); }
-.ins-tbl.is-short { max-height: 260px; min-height: 0; }
+.ins-rep-grid { flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: var(--uep-ins-gap); }
+.ins-rep-grid > .ins-card { overflow: hidden; }
+.ins-tbl.is-short { min-height: 0; }
 .ins-note-text { margin: 0; white-space: pre-wrap; font-size: var(--uep-t-14); }
 .ins-textarea { width: 100%; font: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: var(--uep-r-control-8); padding: var(--uep-space-8); resize: vertical; }
 .ins-row { display: flex; gap: var(--uep-space-8); align-items: center; }
@@ -404,6 +410,6 @@ button.ins-h-r:hover { color: var(--ink); text-decoration: underline; text-under
 /* One rule for every Insights page: with reduced motion on (the system
    setting or ?motion=reduce, both written to <html data-uep-motion>), nothing
    moves; the map zoom jumps (CoverageMap.jsx). */
-:root[data-uep-motion='reduce'] :is(.ins, .dtx, .rp, .uep-tile, .uep-tile *, .ins *, .dtx *, .rp *) {
+:root[data-uep-motion='reduce'] :is(.ins, .dtx, .rp, .uep-tile, .gap-drawer, .uep-tile *, .ins *, .dtx *, .rp *, .gap-page *) {
   animation: none !important; transition: none !important;
 }

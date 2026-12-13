@@ -73,8 +73,8 @@ describe('the page', () => {
     for (const name of ['DT done', 'Filed', 'ICT approved', 'CRA approved']) {
       expect(screen.getByRole('button', { name: new RegExp(`^${name}`), pressed: false })).toBeTruthy()
     }
-    expect(screen.getByText('−35%')).toHaveAttribute('data-worse')
-    expect(screen.getByText('+3')).not.toHaveAttribute('data-worse')
+    expect(screen.getByText('−35%')).toHaveAttribute('data-bad')
+    expect(screen.getByText('+3')).not.toHaveAttribute('data-bad')
     expect(screen.getByRole('button', { name: 'Filter by Contractor PCOM' })).toBeTruthy()
     const list = await screen.findByRole('list')
     expect(within(list).getAllByRole('listitem')).toHaveLength(2)
