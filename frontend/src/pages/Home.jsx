@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Icon from '../components/Icon'
+import PageHeader from '../components/PageHeader'
 import { useAuth } from '../context/AuthContext'
 import { FEATURE, can, landingFor } from '../lib/access'
 import { homeFor } from '../lib/roles'
@@ -8,7 +9,7 @@ import AppFooter from '../shell/AppFooter'
 import { APPS, locate } from '../shell/appRegistry'
 import { useHomeData } from '../shell/HomeData'
 import AppsPanel from './home/AppsPanel'
-import DrillPanel from './home/DrillPanel'
+import DrillPanel, { useExport } from './home/DrillPanel'
 import HomeOverview, { OverviewSkeleton } from './home/HomeOverview'
 import RegionSummary from './home/RegionSummary'
 import WorkCard from './home/WorkCard'
@@ -18,7 +19,8 @@ import { formatNumber } from '../lib/numbers'
 import '../styles/home.css'
 
 /**
- * UEP Home (UEP-27): greeting; the overview card (To do with its status bar,
+ * UEP Home (UEP-27, restyled by UEP-49): the date and greeting in the page
+ * header; the overview card (To do with its status bar,
  * Waiting on others, Done this week); "Your work" cards, each row with a
  * status strip; and the Apps panel as a tile grid -- from one GET /me/home
  * that the whole shell shares. Fits 1366×768 and up without page scrolling.
@@ -149,7 +151,7 @@ function RegionHome(props) {
 function UnlinkedRegionHome({ user, counts, data, error }) {
   return (
     <HomeFrame user={user} footer={<AppFooter data={data} failed={Boolean(error) && !data} />}>
-      <div className="h-main">
+      <div className="h-main h-main-region">
         <div className="h-work h-work-region">
           <p className="h-note" data-testid="region-empty">No provinces are linked to your account yet. Your administrator can add them.</p>
         </div>
@@ -165,7 +167,7 @@ function LinkedRegionHome({ user, counts, data, error }) {
   return (
     <HomeFrame user={user} scope={provinces == null ? null : `Your provinces: ${formatNumber(provinces)}`}
       footer={<AppFooter data={data} failed={Boolean(error) && !data} />}>
-      <div className="h-main" aria-busy={!region.data && !region.error}>
+      <div className="h-main h-main-region" aria-busy={!region.data && !region.error}>
         <div className="h-work h-work-region"><Region region={region} /></div>
       </div>
       <AppsPanel user={user} counts={counts} expand={['insights']} />
@@ -173,22 +175,44 @@ function LinkedRegionHome({ user, counts, data, error }) {
   )
 }
 
-/** The page around either variant: greeting, date, the grid and the footer. */
-function HomeFrame({ user, scope, footer, children }) {
+/** The page around either variant: the 52px header (date, greeting, scope,
+ * search, Export), the grid and the footer. */
+function HomeFrame({ user, scope, actions, footer, children }) {
   const now = new Date()
   const firstName = user?.first_name || (user?.full_name || '').split(' ')[0]
   return (
-    <div className="uep-home uep-home-page">
-      <div className="h-layout">
-        <section className="h-greet">
-          <p className="h-date">{englishDate(now)}</p>
-          <h1>{greeting(now)}{firstName ? `, ${firstName}` : ''}</h1>
-          {scope && <p className="h-date h-scope" data-testid="home-scope">{scope}</p>}
-        </section>
-        {children}
+    <>
+      <PageHeader
+        title={`${greeting(now)}${firstName ? `, ${firstName}` : ''}`}
+        note={englishDate(now)}
+        count={scope && <span data-testid="home-scope">{scope}</span>}
+        actions={actions}
+      />
+      <div className="uep-home uep-home-page">
+        <div className="h-layout">{children}</div>
+        {footer}
       </div>
-      {footer}
-    </div>
+    </>
+  )
+}
+
+/** The header's Export: the To do summary as Excel, the same file as the
+ * To do panel's Export. */
+function HomeExport({ lines }) {
+  const exporter = useExport()
+  return (
+    <button
+      type="button"
+      className="uep-ph-filter"
+      title={exporter.error || undefined}
+      aria-busy={exporter.busy}
+      onClick={exporter.busy ? undefined : () => exporter.run('/me/home/export.xlsx', {
+        panel: 'summary', title: 'To do', queues: lines.map((l) => l.key).join(','),
+      }, 'UEP_Summary.xlsx')}
+    >
+      <Icon name="download" size={16} />
+      {exporter.busy ? 'Preparing…' : 'Export'}
+    </button>
   )
 }
 
@@ -225,13 +249,14 @@ function useHomeInteractions(data) {
   }, [filter, views.length])
 
   const mine = tickets.filter((t) => t.holder === 'self' && t.count > 0)
+  const todoLines = mine.map(lineFor)
   const openers = {
     overview: (which) => (which === 'done'
       ? open({ kind: 'done' })
       : open({
         kind: 'summary', title: 'To do', exportTitle: 'To do',
         crumb: `${formatNumber(data.totals.todo)} items where you act next`,
-        lines: mine.map(lineFor),
+        lines: todoLines,
       })),
     queue: (ticket) => {
       const status = filter && filter !== WAITING ? filter : 'all'
@@ -248,12 +273,12 @@ function useHomeInteractions(data) {
       })
     },
   }
-  return { filter, toggleFilter, clearFilter, views, push, back, close, openers }
+  return { filter, toggleFilter, clearFilter, views, push, back, close, openers, todoLines }
 }
 
 export default function Home() {
   const { user } = useAuth()
-  const { data, error, counts, reload } = useHomeData()
+  const { data, error, counts, late, reload } = useHomeData()
   const landing = landingFor(user)
   const ui = useHomeInteractions(data)
   if (landing === 'region') return <RegionHome user={user} counts={counts} data={data} error={error} />
@@ -290,12 +315,13 @@ export default function Home() {
   }
 
   return (
-    <HomeFrame user={user} footer={<AppFooter data={data} failed={Boolean(error) && !data} />}>
+    <HomeFrame user={user} footer={<AppFooter data={data} failed={Boolean(error) && !data} />}
+      actions={data && can(user, FEATURE.EXPORTS) ? <HomeExport lines={ui.todoLines} /> : null}>
       <div className="h-main" aria-busy={!data && !error}>
         {overview && <div className="h-kpis">{overview}</div>}
         <div className="h-work">{work}</div>
       </div>
-      <AppsPanel user={user} counts={counts} onOpenBadge={data ? ui.openers.badge : null} />
+      <AppsPanel user={user} counts={counts} late={late} onOpenBadge={data ? ui.openers.badge : null} />
       <DrillPanel
         views={ui.views}
         canExport={can(user, FEATURE.EXPORTS)}

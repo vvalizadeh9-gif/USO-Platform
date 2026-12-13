@@ -1,54 +1,66 @@
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import Icon from '../../components/Icon'
 import AppTile from '../../shell/AppTile'
-import { APPS } from '../../shell/appRegistry'
+import { useAuth } from '../../context/AuthContext'
+import { APPS, appRoute, appState, appsFor } from '../../shell/appRegistry'
 import { formatNumber } from '../../lib/numbers'
-import { cardSections, metaText, mojriRow, rowCount, statusLabel, ticketParts, unitFor } from './homeLogic'
+import { STATUSES, cardSections, metaText, mojriRow, rowCount, statusLabel, ticketParts, unitFor } from './homeLogic'
 
 // Each card is its app's: tile colour and icon from the registry.
 const CARD_APP = { drive_test: 'drive-test', acceptance: 'acceptance', plans: 'monthly-plan' }
 const appById = (id) => APPS.find((a) => a.id === id)
 
-/** A row's 4px strip: its own late / due / on time / no date parts. With a
- * status filter on, the other parts dim. */
-function StatusStrip({ ticket, filter }) {
-  const parts = ticketParts(ticket)
+/** The card's 4px status bar under its header: the late / due / on time /
+ * no date parts of the viewer's own rows. With a status filter on, the
+ * other parts dim. */
+function CardStrip({ tickets, filter }) {
+  const sum = (key) => tickets.reduce((n, t) => n + (t[key] || 0), 0)
+  const parts = ticketParts(Object.fromEntries(STATUSES.map((s) => [s.key, sum(s.key)])))
   return (
     <span className="hw-strip" aria-hidden="true">
-      {parts.map((p) => (
+      {parts.map((p, i) => (
         <i
           key={p.key}
           className={`${p.cls}${filter && filter !== p.key && filter !== 'waiting' ? ' is-dim' : ''}`}
-          style={{ flexGrow: p.count }}
+          style={{ flexGrow: p.count, '--i': i }}
         />
       ))}
     </span>
   )
 }
 
-/** One queue. Every row looks the same: none is singled out as "next". */
+/** "3 late, oldest 12 days": late in red, then the meta line. */
+function Detail({ late, meta }) {
+  if (!late) return meta
+  return <><b className="hw-late">{formatNumber(late)} late</b>{meta && `, ${meta.charAt(0).toLowerCase()}${meta.slice(1)}`}</>
+}
+
+/** One queue: count box, label and detail line, chevron. Every row looks the
+ * same: none is singled out as "next". The count remounts on a filter change,
+ * so it swaps in (UEP-49 §5.4). */
 function QueueRow({ ticket, filter, index, onOpen }) {
   const n = rowCount(ticket, filter)
   const unit = unitFor(n, ticket.unit)
   const late = filter === 'late' && n > 0
   const filtered = filter ? `, ${statusLabel(filter).toLowerCase()}` : ''
+  const meta = metaText(ticket)
   return (
     <button
       type="button"
-      className={`hw-qrow${filter && n === 0 ? ' is-dim' : ''}`}
+      className={`hw-qrow${filter && n === 0 ? ' is-dim' : ''}${ticket.holder === 'others' ? ' is-theirs' : ''}`}
       style={{ '--r': index }}
       data-queue={ticket.queue_key}
-      title={metaText(ticket) || undefined}
       aria-label={`${ticket.short_label}, ${formatNumber(n)} ${unit}${filtered}, show list`}
       onClick={(e) => onOpen(ticket, e.currentTarget)}
     >
-      <span className="hw-qlabel">{ticket.short_label}</span>
-      <span className={`hw-qcount${late ? ' is-late' : ''}`} data-testid={`count-${ticket.queue_key}`}>
+      <span key={filter || 'all'} className={`hw-qcount${late ? ' is-late' : ''}`} data-testid={`count-${ticket.queue_key}`}>
         {formatNumber(n)}
-        <small>{unit}</small>
+      </span>
+      <span className="hw-qtext">
+        <span className="hw-qlabel">{ticket.short_label}</span>
+        {(ticket.late > 0 || meta) && <span className="hw-qmeta"><Detail late={ticket.late} meta={meta} /></span>}
       </span>
       <Icon name="chevron--right" size={16} className="hw-chev" />
-      <StatusStrip ticket={ticket} filter={filter} />
     </button>
   )
 }
@@ -68,15 +80,14 @@ function MojriRow({ ticket, filter, index }) {
       aria-label={`Mojri tracker, ${row.stale ? `late, ${row.text}` : `${row.days} days since the last upload`}`}
       onClick={() => navigate(ticket.url)}
     >
-      <span className="hw-qlabel">{ticket.short_label}</span>
-      <span className={`hw-qcount${row.stale ? ' is-late' : ''}`}>
-        {formatNumber(row.days)}
-        <small>{unitFor(row.days, 'days')}</small>
+      <span className={`hw-qcount${row.stale ? ' is-late' : ''}`}>{formatNumber(row.days)}</span>
+      <span className="hw-qtext">
+        <span className="hw-qlabel">{ticket.short_label}</span>
+        <span className="hw-qmeta">
+          {row.stale ? <><span className="hw-late">Late</span>, {row.text}</> : row.text}
+        </span>
       </span>
       <Icon name="chevron--right" size={16} className="hw-chev" />
-      <span className="hw-qmeta">
-        {row.stale ? <><span className="hw-late">Late</span>, {row.text}</> : row.text}
-      </span>
     </button>
   )
 }
@@ -89,15 +100,14 @@ function PlanProgress({ plan, onOpen }) {
   const days = `${formatNumber(plan.days_left)} ${plan.days_left === 1 ? 'day' : 'days'} left`
   const body = (
     <>
-      <span className="hw-plan-head">
-        <span>Contractor PIP this month</span>
-        <span>{target ? `${pct}%` : 'No plan'}</span>
+      <span className="hw-plan-head">Contractor PIP this month</span>
+      <span className="hw-plan-figures">
+        <b>{target ? `${pct}%` : 'No plan'}</b>
+        <span>{formatNumber(plan.delivered)} of {target ? formatNumber(target) : '—'} sites</span>
+        <span className="hw-plan-days">{days}</span>
       </span>
       <span className="hw-plan-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label="Contractor PIP this month">
         <i style={{ '--pct': `${pct}%` }} />
-      </span>
-      <span className="hw-plan-line">
-        {formatNumber(plan.delivered)} of {target ? formatNumber(target) : '—'} sites delivered, {days}
       </span>
     </>
   )
@@ -116,14 +126,19 @@ function PlanProgress({ plan, onOpen }) {
 }
 
 /**
- * A card per area of work (UEP-27 §4.2): the viewer's own queues, then the
- * ones others hold under "Waiting on others". No card total: a card's rows
- * count different things, and each count names its unit.
+ * A card per area of work (UEP-27 §4.2, UEP-49 §4): the app tile, name, the
+ * viewer's own count and an arrow that opens the app; a status bar; the
+ * viewer's own queues, then the ones others hold under "Waiting on others".
  */
 export default function WorkCard({ group, plan, filter, index = 0, rowStart = 0, onOpenQueue, onOpenPip }) {
   const app = appById(CARD_APP[group.key])
+  // The arrow opens the app's first page this user may open.
+  const { user } = useAuth()
+  const openable = appsFor(user).find((a) => a.id === app.id)
   const headingId = `home-card-${group.key}`
   const { mine, theirs } = cardSections(group.tickets)
+  const own = mine.filter((t) => t.holder === 'self')
+  const todo = own.reduce((n, t) => n + t.count, 0)
   let r = rowStart
   const row = (t) => (t.holder === 'reminder'
     ? <MojriRow key={t.queue_key} ticket={t} filter={filter} index={r++} />
@@ -131,9 +146,16 @@ export default function WorkCard({ group, plan, filter, index = 0, rowStart = 0,
   return (
     <article className="hw-card" aria-labelledby={headingId} data-card={group.key} style={{ '--i': index }}>
       <header className="hw-head">
-        <AppTile app={app} size={28} />
+        <AppTile app={app} size={32} />
         <h3 id={headingId}>{group.label}</h3>
+        {todo > 0 && <span className="hw-todo">{formatNumber(todo)} to do</span>}
+        {openable && (
+          <Link to={appRoute(openable)} state={appState(app)} className="hw-open" aria-label={`Open ${app.name}`} title={`Open ${app.name}`}>
+            <Icon name="arrow--right" size={16} />
+          </Link>
+        )}
       </header>
+      <CardStrip tickets={own} filter={filter} />
       <div className="hw-rows">
         {mine.map(row)}
         {theirs.length > 0 && (
@@ -142,8 +164,8 @@ export default function WorkCard({ group, plan, filter, index = 0, rowStart = 0,
             {theirs.map(row)}
           </>
         )}
+        {plan && <PlanProgress plan={plan} onOpen={onOpenPip} />}
       </div>
-      {plan && <PlanProgress plan={plan} onOpen={onOpenPip} />}
     </article>
   )
 }

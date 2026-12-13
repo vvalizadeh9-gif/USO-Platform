@@ -12,6 +12,36 @@ Action Center's queue registry and adds nothing that could disagree with it.
 
 ---
 
+## 000. UEP-49: Home and side bar restyle (current look)
+
+Visual only; UEP-27 below still describes what Home shows and does.
+
+- **Header.** The date and greeting are the 52px page header (crumb line and
+  title), then search and Export (the To do summary as Excel). No `.h-greet`.
+- **Layout.** Left: the overview, "Your work", the cards. Right: the Apps
+  panel, 248px. Cards and the panel size to their content and scroll inside
+  past the viewport. Large cards 24px radius, controls 8px.
+- **Overview.** A yellow To do tile (one button: figure 32px, arrow, 7-day
+  change), the status bar (14px, 3px gaps) with a 2 × 2 legend, a divider,
+  Waiting on others and Done this week (32px). All three count up (700ms).
+- **Work card.** App tile (32px), name, "N to do", a round neutral arrow
+  that opens the app; a 4px status bar for the card's own rows. Rows: a
+  40px grey count box, label (14/600), detail ("N late" in red, then the
+  oldest age), chevron. The per-row strip is gone. A late count sits on the
+  card colour (red on grey is under 4.5:1). A filtered-out row's text goes
+  to the muted grey rather than 40 % opacity, for the same reason.
+- **Plans.** Contractor PIP is a grey block: %, sites, days left, ink bar.
+- **Apps panel.** 44px tiles in the app colour for every app; badges ink, red
+  when late.
+- **Colour and theme.** Home takes the `--uep-chrome-*` palette and follows
+  `body.light` / `body.dark`. Status scale: late `#d03b2f`, due `#ec9a92`, on
+  time `#5a5a5a`, no date `#cfcfcf` (dark: `#e5675b`, `#a8615a`, `#8a8f98`,
+  `#4d5158`).
+- **Motion.** Load rise (8px, 240ms, 50ms steps), bars grow (90ms apart),
+  counts swap on a filter change (180ms, 3px), card hover lift (2px, 160ms),
+  panel slide (220ms) on a 16% scrim. One reduced-motion rule in
+  `uep-tokens.css` turns it all off.
+
 ## 00. UEP-27: To do, Waiting on others, numbers that open their lists (current)
 
 This section describes Home as it is now. §0 and §1–9 record earlier builds;

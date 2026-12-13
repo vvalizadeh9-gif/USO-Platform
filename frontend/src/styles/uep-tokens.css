@@ -214,14 +214,14 @@
   --uep-home-edge: #868F9F;      /* quiet app tiles' border, 3:1 on white */
   --uep-home-badge: #14171F;
   --uep-home-page-max: 1440px;
-  --uep-home-rail: 296px;        /* the Apps tile grid */
+  --uep-home-rail: 248px;        /* the Apps tile grid (UEP-49) */
   --uep-home-cards-min: 260px;
   --uep-home-drawer: 520px;
   --uep-home-scrim: rgba(20, 23, 31, 0.2);
   --uep-home-drawer-shadow: -12px 0 32px rgba(20, 23, 31, 0.10);
   --uep-dur-home-bar: 700ms;     /* the To do bar's parts grow in */
-  --uep-dur-home-count: 800ms;   /* the figures count up (useCountUp) */
-  --uep-dur-home-drawer: 300ms;
+  --uep-dur-home-count: 700ms;   /* the figures count up (useCountUp) */
+  --uep-dur-home-drawer: 220ms;
   --uep-dur-home-filter: 200ms;
   --uep-home-radius-mark: 2px;    /* strips, tracks, small swatches */
   --uep-home-radius-swatch: 3px;  /* legend swatches, line bars */
@@ -697,58 +697,114 @@ body.dark .ins {
   --f-halo-dark: rgba(0, 0, 0, .6); --f-halo-card: rgba(255, 255, 255, .55);
 }
 
-/* ---- App chrome: the rail and the page header (UEP-47, Design C) ----
-   The Drive Test / Acceptance palette: slate and teal, MTN yellow only on
-   the logo and the current rail item, neutral ink for pressed pills and the
-   selected tab, a teal focus ring. Light by default; body.dark (the app-wide
-   theme, shell/theme.js) swaps them. */
+/* ---- App chrome and Home (UEP-47 Design C, restyled by UEP-49) ----
+   MTN neutrals: one ink, greys, MTN yellow #FFCB05 only on the logo, the
+   current rail item and Home's To do tile, red only for late. App colours
+   live on the app icon tiles alone. Light by default; body.dark (the
+   app-wide theme, shell/theme.js) swaps them for a soft charcoal. */
 :root, body.light {
+  --uep-chrome-page: #f4f4f4;
   --uep-chrome-bg: #fff;
-  --uep-chrome-rail: #fafbfc;
-  --uep-chrome-fill: #f0f2f5;
-  --uep-chrome-ink: #13161b;
-  --uep-chrome-ink-2: #39404b;
-  --uep-chrome-mute: #667080;
-  --uep-chrome-text-3: #4b5260;  /* small text on tinted rows: the UEP floor */
-  --uep-chrome-line: #e3e6eb;
-  --uep-chrome-hover: #f3f5f8;
-  --uep-chrome-pop: 0 12px 40px -8px rgba(16, 24, 40, .22), 0 2px 6px rgba(16, 24, 40, .06);
-  --uep-chrome-focus: #0f9f8c;
-  --uep-chrome-focus-ink: #0b7a6b;
-  --uep-chrome-focus-halo: #e0f5f1;
-  --uep-chrome-brand: #ffc61a;
-  --uep-chrome-brand-arc: #13161b;
-  --uep-chrome-brand-bg: #fff6d6;
-  --uep-chrome-brand-ink: #6b5200;
-  --uep-chrome-solid: #13161b;
+  --uep-chrome-rail: #fff;
+  --uep-chrome-fill: #f0f0f0;
+  --uep-chrome-ink: #202020;
+  --uep-chrome-ink-2: #404040;
+  --uep-chrome-mute: #606060;
+  --uep-chrome-text-3: #606060;
+  --uep-chrome-line: #e6e6e6;
+  --uep-chrome-hover: #f4f4f4;
+  --uep-chrome-pop: 0 12px 40px -8px rgba(0, 0, 0, .22), 0 2px 6px rgba(0, 0, 0, .06);
+  --uep-chrome-shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 10px 30px -18px rgba(0, 0, 0, .18);
+  --uep-chrome-shadow-lift: 0 16px 36px -18px rgba(0, 0, 0, .3);
+  --uep-chrome-focus: #202020;
+  --uep-chrome-focus-ink: #202020;
+  --uep-chrome-focus-halo: #f0f0f0;
+  --uep-chrome-brand: #ffcb05;
+  --uep-chrome-brand-arc: #202020;
+  --uep-chrome-brand-bg: #ffcb05;
+  --uep-chrome-brand-ink: #202020;
+  --uep-chrome-solid: #202020;
   --uep-chrome-solid-ink: #fff;
   --uep-chrome-alert: #d03b2f;
   --uep-chrome-alert-ink: #fff;
-  --uep-chrome-tip-bg: #13161b;
-  --uep-chrome-tip-ink: #eef1f5;
-  --uep-chrome-rail-w: 220px;
+  --uep-chrome-tip-bg: #202020;
+  --uep-chrome-tip-ink: #f4f4f4;
+  --uep-chrome-on-tile: #fff;
+  --uep-chrome-rail-w: 200px;
   --uep-chrome-rail-w-collapsed: 56px;
   --uep-chrome-header: 52px;
+
+  /* Home's status scale, red to grey (no blue, teal or amber). */
+  --uep-home-s-late: #d03b2f;
+  --uep-home-s-due: #ec9a92;
+  --uep-home-s-on-time: #5a5a5a;
+  --uep-home-s-no-date: #cfcfcf;
+  --uep-home-todo: #ffcb05;
+  --uep-home-todo-ink: #202020;
+  --uep-home-scrim-16: rgba(0, 0, 0, .16);
+
+  /* Type (UEP-49): IBM Plex Sans, 400 and 600, five sizes. */
+  --uep-t-12: 12px;
+  --uep-t-14: 14px;
+  --uep-t-16: 16px;
+  --uep-t-20: 20px;
+  --uep-t-32: 32px;
+
+  /* Shape and motion (UEP-49). */
+  --uep-r-card-lg: 24px;
+  --uep-r-control-8: 8px;
+  --uep-r-row: 10px;
+  --uep-m-ease: cubic-bezier(.2, 0, 0, 1);
+  --uep-m-120: 120ms;
+  --uep-m-150: 150ms;
+  --uep-m-200: 200ms;
+  --uep-m-240: 240ms;
+  --uep-m-160: 160ms;  /* card hover lift */
+  --uep-m-180: 180ms;  /* a row count swapping on a filter change */
+  --uep-m-220: 220ms;  /* the drill panel sliding in */
+  --uep-m-step: 50ms;  /* load stagger */
+  --uep-m-bar-step: 90ms;
+  --uep-m-rise: 8px;
+  --uep-m-swap-rise: 3px;
+  --uep-m-lift: -2px;
 }
 body.dark {
-  --uep-chrome-bg: #161a20;
-  --uep-chrome-rail: #12151a;
-  --uep-chrome-fill: #1f242c;
-  --uep-chrome-ink: #eef1f5;
-  --uep-chrome-ink-2: #c3cad4;
-  --uep-chrome-mute: #8b94a3;
-  --uep-chrome-text-3: #8b94a3;
-  --uep-chrome-line: #262c35;
-  --uep-chrome-hover: #1c2129;
+  --uep-chrome-page: #1b1d21;
+  --uep-chrome-bg: #23262b;
+  --uep-chrome-rail: #1f2125;
+  --uep-chrome-fill: #2d3036;
+  --uep-chrome-ink: #e6e6e6;
+  --uep-chrome-ink-2: #c2c2c2;
+  --uep-chrome-mute: #9a9ea6;
+  --uep-chrome-text-3: #9a9ea6;
+  --uep-chrome-line: #34383e;
+  --uep-chrome-hover: #2a2d32;
   --uep-chrome-pop: 0 18px 50px -10px rgba(0, 0, 0, .8), 0 0 0 1px rgba(255, 255, 255, .04);
-  --uep-chrome-focus: #2dd4bf;
-  --uep-chrome-focus-ink: #2dd4bf;
-  --uep-chrome-focus-halo: #0f2e2a;
-  --uep-chrome-brand-bg: #2e2608;
+  --uep-chrome-shadow: 0 1px 0 rgba(255, 255, 255, .03) inset, 0 12px 30px -16px rgba(0, 0, 0, .7);
+  --uep-chrome-shadow-lift: 0 16px 36px -16px rgba(0, 0, 0, .8);
+  --uep-chrome-focus: #e6e6e6;
+  --uep-chrome-focus-ink: #e6e6e6;
+  --uep-chrome-focus-halo: #2d3036;
+  --uep-chrome-brand-bg: #3a3216;
   --uep-chrome-brand-ink: #ffd84d;
-  --uep-chrome-solid: #eef1f5;
-  --uep-chrome-solid-ink: #13161b;
-  --uep-chrome-alert: #f05a4a;
-  --uep-chrome-tip-bg: #eef1f5;
-  --uep-chrome-tip-ink: #13161b;
+  --uep-chrome-solid: #e6e6e6;
+  --uep-chrome-solid-ink: #202020;
+  --uep-chrome-alert: #e5675b;
+  --uep-chrome-alert-ink: #1b1d21;
+  --uep-chrome-tip-bg: #e6e6e6;
+  --uep-chrome-tip-ink: #202020;
+
+  --uep-home-s-late: #e5675b;
+  --uep-home-s-due: #a8615a;
+  --uep-home-s-on-time: #8a8f98;
+  --uep-home-s-no-date: #4d5158;
+  --uep-home-todo: #e0b300;
+}
+
+/* UEP-49 §5: with reduced motion on, nothing in the chrome or on Home moves. */
+@media (prefers-reduced-motion: reduce) {
+  .uep-chrome, .uep-chrome *, .uep-home, .uep-home *, .hd-root, .hd-root * {
+    animation: none !important;
+    transition: none !important;
+  }
 }

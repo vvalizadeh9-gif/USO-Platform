@@ -176,24 +176,28 @@ describe('filtering the cards', () => {
 })
 
 describe('a work card', () => {
-  it('lists its own rows, then Waiting on others, each with a status strip and a unit', () => {
+  it('lists its own rows, then Waiting on others, under one status bar for the card', () => {
     as('PM')
     draw()
     const dt = card('Drive test')
     const rows = within(dt).getAllByRole('button').map((b) => b.dataset.queue)
     expect(rows).toEqual(['dt_assign', 'hc_review', 'dt_with_contractors'])
     expect(within(dt).getByTestId('waiting-drive_test')).toHaveTextContent('Waiting on others')
-    const strip = dt.querySelector('[data-queue="dt_assign"] .hw-strip')
-    expect([...strip.children].map((i) => i.className)).toEqual(['hs-late', 'hs-due', 'hs-on-time'])
-    expect(screen.getByTestId('count-dt_assign')).toHaveTextContent('24sites')
-    expect(screen.getByTestId('count-plans_approve')).toHaveTextContent('4plans')
+    // UEP-49: one bar per card, of the viewer's own rows (6 + 1 late, 6 due, 13 + 6 on time).
+    const strip = dt.querySelector('.hw-strip')
+    expect([...strip.children].map((i) => [i.className, i.style.flexGrow])).toEqual([['hs-late', '6'], ['hs-due', '6'], ['hs-on-time', '19']])
+    expect(within(dt).getByText('31 to do')).toBeInTheDocument()
+    expect(within(dt).getByRole('link', { name: 'Open Drive test' })).toHaveAttribute('href')
+    expect(screen.getByTestId('count-dt_assign')).toHaveTextContent(/^24$/)
+    expect(dt.querySelector('[data-queue="dt_assign"]')).toHaveTextContent('DT assignment5 late')
+    expect(screen.getByRole('button', { name: /^Plan approvals, 4 plans/ })).toBeInTheDocument()
   })
 
   it('shows the Mojri tracker as days, red when stale, outside every count', () => {
     as('PM')
     draw()
     const row = card('Acceptance').querySelector('[data-queue="mojri_tracker"]')
-    expect(row).toHaveTextContent('9days')
+    expect(row.querySelector('.hw-qcount')).toHaveTextContent(/^9$/)
     expect(row).toHaveTextContent('Late, upload is 9 days old')
     expect(row.querySelector('.hw-qcount')).toHaveClass('is-late')
   })

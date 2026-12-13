@@ -3,9 +3,8 @@ import { Link } from 'react-router-dom'
 import AppTile from './AppTile'
 import RailBrand from './RailBrand'
 import RailGlobal from './RailGlobal'
-import { appState, pageCount } from './appRegistry'
+import { HOME_APP, appState, pageCount } from './appRegistry'
 import { useRailCollapsed } from './useRailCollapsed'
-import Icon from '../components/Icon'
 import { formatNumber } from '../lib/numbers'
 import '../styles/chrome.css'
 
@@ -13,24 +12,29 @@ import '../styles/chrome.css'
  * The left rail (UEP-47, Design C): all of the app chrome, always shown on
  * desktop. Three blocks, top to bottom:
  *
- * - brand: the UEP mark (Home) and the app launcher;
- * - app: the current app's tile and name, and its pages with their pending
- *   counts when it has two or more (UEP-14 §2 tiles, UEP-32 late pills);
- * - global: notifications, the theme switch and the account row.
+ * - brand: the UEP mark (Home), the app launcher and the collapse button;
+ * - app: Home, then the current app's tile and name and its pages as plain
+ *   text rows with their pending counts (UEP-32 late pills). On Home only
+ *   Home is listed: the Apps panel lists the apps (UEP-49 §3);
+ * - global: notifications, the Light | Dark switch and the account row.
  *
- * Below 1380px, or when the user collapses it, it is a 56px icon rail: the
- * labels are visually hidden (screen readers still hear them) and each item
- * shows a tooltip.
+ * Below 1380px, on Home, or when the user collapses it, it is a 56px icon
+ * rail (the user's own pick wins): the labels are visually hidden (screen
+ * readers still hear them) and each item shows a tooltip.
  */
-export default function AppRail({ app, activePage, counts = {}, late = {}, apps = [], user, onSignOut }) {
-  const [collapsed, toggle] = useRailCollapsed()
+export default function AppRail({ app, activePage, counts = {}, late = {}, apps = [], user, home = false, onSignOut }) {
+  const [collapsed, toggle] = useRailCollapsed(home)
   return (
     <aside className={`uep-rail uep-chrome${collapsed ? ' is-collapsed' : ''}`} aria-label="Side bar">
       <RailBrand apps={apps} collapsed={collapsed} onToggle={toggle} />
       <div className="uep-rail-app">
+        <Link to="/home" className={`uep-rail-item${app ? '' : ' is-active'}`} aria-current={app ? undefined : 'page'} data-tip="Home">
+          <AppTile app={HOME_APP} size={24} />
+          <span className="uep-rail-label uep-rail-row-label">Home</span>
+        </Link>
         {app && <AppBlock app={app} activePage={activePage} counts={counts} late={late} />}
       </div>
-      <RailGlobal user={user} onSignOut={onSignOut} />
+      <RailGlobal user={user} collapsed={collapsed} onSignOut={onSignOut} />
     </aside>
   )
 }
@@ -71,14 +75,8 @@ function RailItem({ app, page, active, counts, late }) {
       aria-current={active ? 'page' : undefined}
       data-tip={page.label}
     >
-      {page.icon ? (
-        <span className="uep-rail-tile" style={{ background: `var(${page.tile || app.color})` }} aria-hidden="true">
-          <Icon name={page.icon} size={16} />
-        </span>
-      ) : (
-        // An icon-less page shows its initial in the collapsed rail.
-        <span className="uep-rail-initial" aria-hidden="true">{page.label.charAt(0)}</span>
-      )}
+      {/* A plain text row: the collapsed rail shows its initial. */}
+      <span className="uep-rail-initial" aria-hidden="true">{page.label.charAt(0)}</span>
       <span className="uep-rail-label uep-rail-row-label">{page.label}</span>
       {count > 0 && (
         <span

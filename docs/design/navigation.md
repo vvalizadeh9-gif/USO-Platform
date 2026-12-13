@@ -5,16 +5,18 @@
 The rule for every page, now and later: **the rail is the app chrome, the
 header is the page.**
 
-- **Rail (`shell/AppRail.jsx`), always shown on desktop.** Top: the yellow UEP
-  mark (links to Home) and the app launcher (`RailBrand.jsx`). Middle: the
-  current app's tile and name, and its pages (3–7) with their pending counts
-  when it has two or more. Bottom, under a line (`RailGlobal.jsx`):
-  notifications with the unread count as a red pill, the theme switch
-  ("Dark theme" / "Light theme", by what a click does) and the account row,
-  which opens the account menu. Below 1380px, or when collapsed with the
-  toggle (remembered per browser), it is a 56px icon rail: labels are
-  visually hidden but still read out, and each item shows a tooltip. Home has
-  the rail too, without an app block.
+- **Rail (`shell/AppRail.jsx`), always shown on desktop, 200px (UEP-49).**
+  Top: the yellow UEP mark (links to Home), the app launcher and the collapse
+  button (`RailBrand.jsx`). Middle: Home, then inside an app the app's tile
+  and name and its pages as plain text rows (no per-page tiles; section names
+  in 12px sentence case) with their pending counts, grey or a red pill when
+  late. On Home only Home is listed: the Apps panel lists the apps. Bottom,
+  under a line (`RailGlobal.jsx`): notifications, a **Light | Dark**
+  segmented switch (the single icon button when collapsed) and the account
+  row. On Home, below 1380px, or when collapsed with the toggle (remembered
+  per browser; the user's pick wins), it is a 56px icon rail: labels are
+  visually hidden but still read out, and each item shows a tooltip. The
+  width slides 56 ↔ 200px in 200ms.
 - **Page header (`components/PageHeader.jsx`), one row, 52px.** No other bar
   sits above it. `AppHeader` is drawn only on phones (below 768px, with the
   bottom bar), where it keeps search, notifications and the account menu.
@@ -24,11 +26,13 @@ header is the page.**
   `--uep-chrome-*` tokens; pages read the body class (the Drive Test and
   Acceptance dashboards do; other pages' content is light until their own
   design-system ticket).
-- **Colour.** Slate and teal. MTN yellow (`--uep-chrome-brand`) only on the
-  logo and the current rail item. Pressed filter pills and the selected tab
-  use neutral ink (`--uep-chrome-solid`). The focus ring is teal with a soft
-  halo. Popovers fade and drop 4px in 140ms; the search widens in 180ms;
-  both are off under reduced motion.
+- **Colour (UEP-49).** MTN neutrals (ink `#202020`, greys), soft charcoal in
+  dark. MTN yellow only on the logo, the current rail item and Home's To do
+  tile; red only for late. App colours only on app icon tiles. Pressed
+  filter pills and the selected tab use neutral ink (`--uep-chrome-solid`);
+  the focus ring is ink. Type is IBM Plex Sans at 400 and 600 only. A theme
+  switch cross-fades the chrome in 150ms; all motion is off under reduced
+  motion.
 
 ### Page header slots
 
@@ -36,7 +40,7 @@ Always in this order, left to right:
 
 | Slot | Content | Rule |
 |---|---|---|
-| Title | Breadcrumb line (11.5px: the app from `crumbsFor()`, then `note` such as "Totals as of today", then the freshness label) over the page title (16px, 800, the page's `<h1>`) | The shell passes the crumbs through `ShellContext` (`shell/shellContext.js`); a record page still adds its own crumb with `usePageCrumb`. |
+| Title | Breadcrumb line (12px: the app from `crumbsFor()`, then `note` such as "Totals as of today", then the freshness label; on Home the date alone) over the page title (20px, 600, the page's `<h1>`) | The shell passes the crumbs through `ShellContext` (`shell/shellContext.js`); a record page still adds its own crumb with `usePageCrumb`. |
 | Tabs | `tabs`: a segmented control right after the title, links (`[{ id, label, to }]`) or the page's own `<Tabs>`; `tabsEnd` after it | Optional. Inline, so a tabbed page is 52px too. |
 | (legacy) | `filters`: the old inline scope controls | Still drawn so nothing breaks, with a dev console warning; each page moves to the popover in its own ticket. |
 | (spacer) | | Pushes the rest right. |

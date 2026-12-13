@@ -67,7 +67,7 @@ describe('the Design C rail', () => {
   })
 
   it('shows notifications, the theme switch and the account in the global block', async () => {
-    show(null)
+    render(<MemoryRouter><AppRail app={null} home user={user} /></MemoryRouter>)
     expect(await screen.findByRole('button', { name: /notification/i })).toHaveTextContent('3')
     const theme = screen.getByRole('button', { name: /Switch to (dark|light) theme/ })
     const before = theme.textContent
@@ -76,6 +76,31 @@ describe('the Design C rail', () => {
     expect(document.body.classList.contains(before === 'Dark theme' ? 'dark' : 'light')).toBe(true)
     fireEvent.click(screen.getByRole('button', { name: 'Account menu' }))
     expect(screen.getByRole('dialog', { name: 'Account' })).toHaveTextContent('Vahid Valizadeh')
+  })
+
+  // UEP-49 §3: Home lists only Home and starts collapsed; an app lists Home,
+  // then its own pages; the open rail has a Light | Dark switch.
+  it('on Home starts collapsed and lists only Home, until the user opens it', () => {
+    render(<MemoryRouter><AppRail app={null} home user={user} /></MemoryRouter>)
+    const rail = screen.getByRole('complementary', { name: 'Side bar' })
+    expect(rail).toHaveClass('is-collapsed')
+    expect(within(rail).getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page')
+    expect(within(rail).queryByRole('navigation')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Expand the side bar' }))
+    expect(rail).not.toHaveClass('is-collapsed')
+    const theme = within(rail).getByRole('group', { name: 'Theme' })
+    fireEvent.click(within(theme).getByRole('button', { name: 'Dark' }))
+    expect(within(theme).getByRole('button', { name: 'Dark' })).toHaveAttribute('aria-pressed', 'true')
+    expect(document.body.classList.contains('dark')).toBe(true)
+  })
+
+  it('inside an app lists Home first, then the app’s pages as plain rows', () => {
+    const app = appsFor(userWithAccess({ role: { name: 'PM' } })).find((a) => a.id === 'drive-test')
+    render(<MemoryRouter><AppRail app={app} activePage={app.pages[0]} user={user} /></MemoryRouter>)
+    const rail = screen.getByRole('complementary', { name: 'Side bar' })
+    expect(within(rail).getAllByRole('link')[1]).toHaveAccessibleName('Home')
+    expect(within(rail).getByRole('link', { name: 'Home' })).not.toHaveAttribute('aria-current')
+    expect(rail.querySelector('.uep-rail-tile')).toBeNull()
   })
 
   it('collapses to icons with tooltips, and remembers the pick', () => {

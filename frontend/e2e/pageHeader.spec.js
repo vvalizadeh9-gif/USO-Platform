@@ -6,7 +6,7 @@ import { expect, test } from '@playwright/test'
 import { signIn } from './mockApi.js'
 
 const PAGES = [
-  { name: 'Home', path: '/home', header: 'shell-header' },
+  { name: 'Home', path: '/home' },
   { name: 'Drive Test', path: '/reports/drive-test', ready: 'Month by month', fits: true },
   { name: 'Acceptance', path: '/reports/acceptance', ready: 'Month by month', fits: true },
   { name: 'Acceptance ICT', path: '/reports/acceptance?tab=ict', ready: 'Month by month', fits: true },

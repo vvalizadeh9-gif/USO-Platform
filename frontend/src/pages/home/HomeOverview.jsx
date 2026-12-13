@@ -74,23 +74,23 @@ export default function HomeOverview({ totals, filter, onFilter, onOpen }) {
   const parts = todoParts(totals)
   const doneWeek = totals.done_this_week
   const hasDone = doneWeek !== null && doneWeek !== undefined
+  const done = useCountUp(doneWeek || 0)
   const empty = !totals.todo
   return (
     <section className={`ho-card${filter ? ' is-filtering' : ''}`} aria-label="Your numbers">
-      <div className="ho-todo" title="Items where you are the next person to act">
+      <button
+        type="button"
+        className="ho-todo"
+        title="Items where you are the next person to act"
+        aria-label={`To do: ${formatNumber(totals.todo || 0)}, show list`}
+        onClick={(e) => onOpen('todo', e.currentTarget)}
+      >
         <span className="ho-label">To do</span>
-        <button
-          type="button"
-          className="ho-num ho-big"
-          data-testid="todo-number"
-          aria-label={`To do: ${formatNumber(totals.todo || 0)}, show list`}
-          onClick={(e) => onOpen('todo', e.currentTarget)}
-        >
-          {formatNumber(todo)}
-        </button>
+        <span className="ho-big" data-testid="todo-number">{formatNumber(todo)}</span>
+        <Icon name="arrow--right" size={20} className="ho-arrow" />
         {/* All caught up with no snapshot yet still reads "No change". */}
         <Change change={changeOf(totals.todo_change_7d ?? (empty ? 0 : null))} testId="todo-change" />
-      </div>
+      </button>
 
       <div className="ho-split">
         <TodoBar parts={parts} filter={filter} onFilter={onFilter} />
@@ -125,7 +125,7 @@ export default function HomeOverview({ totals, filter, onFilter, onOpen }) {
             aria-label={`Done this week: ${formatNumber(doneWeek)}, show list`}
             onClick={(e) => onOpen('done', e.currentTarget)}
           >
-            {formatNumber(doneWeek)}
+            {formatNumber(done)}
           </button>
           {totals.done_last_week == null
             ? <small>Since Saturday</small>
