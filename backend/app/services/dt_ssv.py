@@ -36,7 +36,7 @@ def pair_files(villages: dict[int, Village], files: list[UploadFile], village_id
     if len(files) != len(village_ids):
         raise HTTPException(422, "Say which village each SSV report is for.")
     paired: dict[int, UploadFile] = {}
-    for vid, file in zip(village_ids, files):
+    for vid, file in zip(village_ids, files, strict=True):
         if vid not in villages:
             raise HTTPException(422, "An SSV report names a village that is not on this site.")
         if vid in paired:
