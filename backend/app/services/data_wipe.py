@@ -22,14 +22,21 @@ from __future__ import annotations
 from sqlalchemy import Table
 from sqlalchemy.orm import Session
 
+from app.models.access import ErrorEvent, SystemSnapshot
 from app.models.acceptance_case import AcceptanceCase, AcceptanceCaseEvent
+from app.models.action_center import ActionDailySnapshot, DigestLog
+from app.models.month_book import MonthBookSnapshot, MonthBookSnapshotHistory
+from app.models.notification_read import NotificationRead
+from app.models.stored_file import StoredFile
 from app.models.data_import import ImportBatch, ImportChange, ImportRow
 from app.models.acceptance import (
     Acceptance,
     CpmChangeRequest,
     CpmImportBatch,
+    AuditLog,
     Letter,
     MonthlySnapshot,
+    Notification,
     SnapshotContractorCompletion,
     letter_villages,
 )
@@ -69,6 +76,8 @@ from app.models.workitem import (
 # (defense in depth) and in the API layer, so a direct API call without the
 # UI can't trigger this by accident.
 REQUIRED_CONFIRMATION_PHRASE = "ERASE ALL CPM DATA"
+#: The phrase for :func:`wipe_all_data` (CPM data plus everything derived from it).
+REQUIRED_ALL_DATA_PHRASE = "ERASE ALL DATA"
 
 #: Every table the wipe empties, children before parents, as
 #: (label in the result, table). The labels are the API's ``deleted`` keys and
@@ -144,3 +153,35 @@ def wipe_cpm_data(db: Session) -> dict[str, int]:
     invoking this -- see the API endpoint for that check.
     """
     return {label: db.execute(table.delete()).rowcount for label, table in WIPE_ORDER}
+
+
+#: What "erase all data" empties on top of :data:`WIPE_ORDER`: records that grew
+#: out of using the platform, not settings. Kept: users, roles and access
+#: grants, contractors, provinces and regions, problem and rejection
+#: categories, workflow reasons, plans and targets, SLA and ranking rules,
+#: sign-in and submission settings, backup confirmations, login attempts.
+#: Children before parents; ``stored_files`` and ``audit_logs`` go last because
+#: nothing points at them with a foreign key.
+ALL_DATA_EXTRA_ORDER: tuple[tuple[str, Table], ...] = (
+    ("month_book_snapshot_history", MonthBookSnapshotHistory.__table__),
+    ("month_book_snapshots", MonthBookSnapshot.__table__),
+    ("notification_reads", NotificationRead.__table__),
+    ("notifications", Notification.__table__),
+    ("action_daily_snapshot", ActionDailySnapshot.__table__),
+    ("digest_log", DigestLog.__table__),
+    ("error_events", ErrorEvent.__table__),
+    ("system_snapshots", SystemSnapshot.__table__),
+    ("stored_files", StoredFile.__table__),
+    ("audit_logs", AuditLog.__table__),
+)
+
+
+def wipe_all_data(db: Session) -> dict[str, int]:
+    """Delete the CPM data and everything derived from it; keep users and settings.
+
+    Caller checks the confirmation phrase and writes the audit entry (the old
+    audit log is erased here, so the entry must be written afterwards).
+    """
+    deleted = wipe_cpm_data(db)
+    deleted.update({label: db.execute(t.delete()).rowcount for label, t in ALL_DATA_EXTRA_ORDER})
+    return deleted

@@ -63,7 +63,12 @@ from app.services import (
     signin_settings,
     system_health,
 )
-from app.services.data_wipe import REQUIRED_CONFIRMATION_PHRASE, wipe_cpm_data
+from app.services.data_wipe import (
+    REQUIRED_ALL_DATA_PHRASE,
+    REQUIRED_CONFIRMATION_PHRASE,
+    wipe_all_data,
+    wipe_cpm_data,
+)
 
 logger = logging.getLogger("uep.admin")
 
@@ -275,6 +280,32 @@ def decide_change_request(
     )
     db.commit()
     return {"status": "ok"}
+
+
+@router.post("/wipe-all-data", response_model=CpmWipeResult)
+def wipe_all_platform_data(
+    payload: CpmWipeRequest,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_access(F.CPM_IMPORT, "edit")),
+):
+    """Erase the CPM data and everything derived from it (files, notifications,
+    snapshots, the audit log). Users, roles, contractors, provinces and other
+    settings are kept. For the testing phase; needs its own confirmation phrase.
+    """
+    if payload.confirm != REQUIRED_ALL_DATA_PHRASE:
+        raise HTTPException(
+            400,
+            f"Confirmation phrase did not match. Expected exactly: '{REQUIRED_ALL_DATA_PHRASE}'",
+        )
+    deleted = wipe_all_data(db)
+    # Written after the erase: the audit log was one of the things erased.
+    record_audit(
+        db, user_id=user.id, action=audit_actions.DATA_WIPED, module="Admin",
+        entity_type="AllDataWipe", entity_id=None, new_value=deleted,
+        reason="Manual erase of all data requested from Admin Console",
+    )
+    db.commit()
+    return CpmWipeResult(deleted=deleted, total_deleted=sum(deleted.values()))
 
 
 # ---------------- Tab 2: User Management ----------------
