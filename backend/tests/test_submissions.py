@@ -205,8 +205,9 @@ def test_roles_without_the_area_get_403(client, who, role):
         assert client.get(f"{API}{path}", headers=who[role]).status_code == 403, path
 
 
-def test_viewer_reads_but_cannot_act(client, who):
-    assert client.get(f"{API}/summary", headers=who["viewer"]).status_code == 200
+def test_viewer_has_no_submissions(client, who):
+    # UEP-55: Viewer no longer has the Drive test app, Submissions included.
+    assert client.get(f"{API}/summary", headers=who["viewer"]).status_code == 403
     assert client.post(f"{API}/batches", headers=who["viewer"],
                        json={"village_ids": [V["seeded0"]]}).status_code == 403
 
@@ -293,7 +294,7 @@ def test_optional_letter_and_excel(client, who):
     r = client.post(f"{API}/batches/1/letters/ict", headers=who["owner"],
                     data={"no": "ICT/9", "date": date.today().isoformat()})
     assert r.status_code == 200, r.text
-    xl = client.get(f"{API}/batches/1/excel", headers=who["viewer"])
+    xl = client.get(f"{API}/batches/1/excel", headers=who["pm"])
     assert xl.status_code == 200
     assert "MTN_Irancell_Drive_Test_1.xlsx" in xl.headers["content-disposition"]
     sheet = load_workbook(io.BytesIO(xl.content)).active

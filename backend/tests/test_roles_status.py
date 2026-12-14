@@ -33,7 +33,7 @@ Run with:  cd backend && pytest tests/test_roles_status.py -q
 import io
 import os
 import sys
-from datetime import datetime, time, timezone
+from datetime import datetime, time, timedelta, timezone
 
 import pytest
 
@@ -738,3 +738,123 @@ def test_age_bands_rule():
     assert [b["key"] for b in waiting.bands([1, 2])] == ["lt_1m", "m1_3", "m3_6", "gt_6m"]
     assert waiting.bands([None])[-1] == {"key": "no_date", "label": "No start date", "count": 1}
     assert waiting.oldest([None, 3, 40]) == 40 and waiting.oldest([None]) is None
+
+
+# ----- Rollout today (UEP-55) -------------------------------------------------
+
+
+def _rollout(client, headers, status=200):
+    response = client.get("/api/v1/kpi/rollout", headers=headers)
+    assert response.status_code == status, response.text
+    return response.json()
+
+
+def test_rollout_funnel_equals_status(client, actors):
+    chain = _chain(_status(client, actors["pm"]))
+    funnel = _rollout(client, actors["viewer"])["funnel"]
+    steps = {s["key"]: s for s in funnel["steps"]}
+    assert list(steps) == list(chain)
+    # The bottleneck is the lowest pass rate, the later step on a tie.
+    rated = [(s["pct"], i) for i, s in enumerate(funnel["steps"]) if s["pct"] is not None]
+    assert funnel["bottleneck"] == funnel["steps"][min(rated, key=lambda r: (r[0], -r[1]))[1]]["key"]
+    for key, step in steps.items():
+        assert (step["villages"], step["sites"]) == (chain[key]["villages"], chain[key]["sites"]), key
+        assert step["pct"] == chain[key]["pct"], key
+
+
+def test_rollout_this_month_is_months_same_day_comparison(client, actors):
+    page = _rollout(client, actors["pm"])
+    month = client.get("/api/v1/kpi/month", headers=actors["pm"], params={"month": "1405-07"}).json()
+    rows = {r["key"]: r for s in month["sections"] for r in s["rows"]}
+    assert page["month"] == {"label": "Mehr 1405", "day": 10, "days": 30}
+    for tile in page["strip"]:
+        row = rows[tile["key"]]
+        want = row["villages"] if row["villages"] else row
+        assert (tile["now"], tile["ref"]) == (want["now"], want["ref"]), tile["key"]
+        assert len(tile["series"]) == 6
+
+
+def test_rollout_hides_a_change_with_nothing_to_compare(client, actors):
+    tiles = {t["key"]: t for t in _rollout(client, actors["pm"])["strip"]}
+    # Approvals are recorded from Mehr 1405: Shahrivar, the reference month, is not.
+    assert tiles["ict_approved"]["ref"] is None and tiles["ict_approved"]["delta"] is None
+    assert tiles["cra_approved"]["delta"] is None
+
+
+def test_rollout_change_is_a_percent_and_never_zero_over_zero():
+    from app.services import rollout
+
+    assert rollout._change(15, 10) == 50 and rollout._change(5, 10) == -50
+    assert rollout._change(5, 0) is None and rollout._change(5, None) is None and rollout._change(None, 3) is None
+
+
+def test_rollout_provinces_rank_by_number_and_rate_with_ties_by_name():
+    from types import SimpleNamespace as NS
+
+    from app.services import rollout
+
+    def villages(province, fully, total):
+        return [NS(site=NS(province_fa=province), fully=i < fully) for i in range(total)]
+
+    # Tehran 3 of 6, Mazandaran 3 of 3, Gilan 3 of 3 (tied with it), Qom 0 of 2, Fars 1 of 10.
+    rows = (villages("تهران", 3, 6) + villages("مازندران", 3, 3) + villages("گیلان", 3, 3)
+            + villages("قم", 0, 2) + villages("فارس", 1, 10) + villages(None, 0, 4))
+    out = rollout._provinces(rows)
+    assert [p["value"] for p in out["number"]["top"]] == [3, 3, 3] and out["number"]["max"] == 3
+    assert [p["value"] for p in out["number"]["bottom"]] == [3, 1, 0]
+    assert [p["value"] for p in out["rate"]["top"]] == [100.0, 100.0, 50.0]
+    assert [p["rank"] for p in out["rate"]["bottom"]] == [3, 4, 5]
+    names = [p["name"] for p in out["rate"]["top"][:2]]
+    assert names == sorted(names)  # the 100% tie
+
+
+def test_rollout_is_for_pm_and_viewer_only(client, actors):
+    _rollout(client, actors["pm"])
+    _rollout(client, actors["viewer"])
+    _rollout(client, actors["coordinator"], status=403)
+    _rollout(client, actors["alpha"], status=403)
+
+
+def test_rollout_subscription_toggles_for_the_caller_only(client, actors):
+    put = lambda who, on: client.put(  # noqa: E731
+        "/api/v1/kpi/rollout/subscription", headers=actors[who], json={"subscribed": on})
+    assert put("viewer", True).json() == {"subscribed": True}
+    assert _rollout(client, actors["viewer"])["subscribed"] is True
+    assert _rollout(client, actors["pm"])["subscribed"] is False
+    assert put("viewer", True).status_code == 200  # twice is still one row
+    assert put("viewer", False).json() == {"subscribed": False}
+    assert _rollout(client, actors["viewer"])["subscribed"] is False
+    assert put("coordinator", True).status_code == 403
+
+
+def test_rollout_email_goes_out_once_on_monday_from_eight(client, actors):
+    from app.models.reference import User
+    from app.models.rollout import RolloutSubscription
+    from app.services import rollout
+
+    class Outbox:
+        def __init__(self):
+            self.sent = []
+
+        def send(self, message):
+            self.sent.append(message)
+
+    monday = datetime(2026, 10, 5, 4, 30, tzinfo=timezone.utc)  # 08:00 in Tehran
+    db = SessionLocal()
+    try:
+        viewer = db.query(User).filter(User.username == "test_viewer").one()
+        viewer.email = "viewer@example.test"
+        db.add(RolloutSubscription(user_id=viewer.id))
+        db.commit()
+        box = Outbox()
+        assert rollout.send_due(db, monday - timedelta(minutes=1), box) == 0   # 07:59
+        assert rollout.send_due(db, monday + timedelta(days=1), box) == 0      # Tuesday
+        assert rollout.send_due(db, monday, box) == 1
+        assert rollout.send_due(db, monday + timedelta(hours=5), box) == 0     # same week
+        assert [m.to for m in box.sent] == ["viewer@example.test"]
+        assert box.sent[0].subject == "Rollout today, Mehr 1405" and "Fully accepted" in box.sent[0].text
+        assert rollout.send_due(db, monday + timedelta(days=7), box) == 1      # next Monday
+        db.query(RolloutSubscription).delete()
+        db.commit()
+    finally:
+        db.close()

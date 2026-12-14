@@ -183,6 +183,10 @@ Each reason row now carries `ages` (the four bands plus `none` when not zero)
 and `oldest_days`; each chain card carries `pct_total` and, except for a
 contractor, `national_pct`.
 
+### Rollout today (UEP-55), under `/api/v1/kpi/rollout`
+
+`GET /kpi/rollout` (PM and Viewer, whole country) returns `month`, `strip` (four tiles: `now`, `ref`, `delta` in percent or null, `series` of six months, null where not recorded), `funnel` (`steps` with villages, sites, `pct` of `base`, `this_month`; `bottleneck`), `provinces` (`number` and `rate`, each `max`, `top`, `bottom`) and the caller's `subscribed`. Counts come from `status.stage_counts`. `PUT /kpi/rollout/subscription` with `{subscribed}` turns the caller's Monday email on or off.
+
 ### Month book, under `/api/v1/month-book`
 
 | Route | Who | What |

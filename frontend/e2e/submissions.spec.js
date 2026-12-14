@@ -114,13 +114,11 @@ test('coordinator: own regions, view only, no buttons', async ({ page }) => {
   await expect(page.getByRole('checkbox')).toHaveCount(0)
 })
 
-test('viewer: the owner layout, read-only', async ({ page }) => {
+test('viewer: no Submissions (UEP-55)', async ({ page }) => {
   await signIn(page, VIEWER)
   await mockSubmissions(page, { role: 'viewer' })
   await page.goto('/submissions')
-  await expect(page.getByRole('heading', { name: 'Ready to submit' })).toBeVisible()
-  await expect(page.getByRole('button', { name: /Create draft/ })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Change owner' })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Ready to submit' })).toHaveCount(0)
 })
 
 test('PM: Change owner lists every coordinator with their regions, nothing clipped', async ({ page }) => {
