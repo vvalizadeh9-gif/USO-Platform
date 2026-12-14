@@ -28,7 +28,7 @@
 .jy-sub { font-size: var(--uep-t-12); line-height: 16px; color: var(--uep-text-3); }
 .jy-step.is-in_progress .jy-sub { color: var(--uep-text); font-weight: var(--uep-weight-semibold); }
 .jy-step.is-upcoming .jy-name { color: var(--uep-text-3); font-weight: var(--uep-weight-regular); }
-.jy-fa { font-family: var(--uep-font-fa); direction: rtl; unicode-bidi: isolate; }
+.jy-fa { font-family: var(--uep-font-persian); direction: rtl; unicode-bidi: isolate; }
 
 /* The fork: a bracket from the last main step to the two lanes. */
 .jy-lanes { position: relative; display: flex; flex-direction: column; gap: 12px; margin-top: -28px; padding-left: 28px; }
