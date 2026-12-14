@@ -87,7 +87,7 @@ export default function StatusPage() {
       <main className="ins-main">
         {data ? (
           <>
-            <ChainCards chain={data.chain} own={data.own} scopeParam={scopeParam} canExport={canExport} />
+            <ChainCards chain={data.chain} own={data.own} onOpen={setPanel} />
             {tab === 'why' && <WhyTab columns={data.columns} onOpen={setPanel} />}
             {tab === 'holders' && <HoldersTab scopeParam={scopeParam} onOpen={setPanel} />}
             {tab === 'national' && <NationalTab scope={scope} own={own} onPick={pick} />}

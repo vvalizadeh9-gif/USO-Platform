@@ -171,6 +171,16 @@ def test_drill_sections_add_up(client, world):
     assert r.json()["sections"][0]["key"] == "category"
 
 
+def test_drill_on_air_and_ongoing_sections(client, world):
+    """UEP-51: On air breaks down by province only; Ongoing has no stage split."""
+    r = client.get(f"{URL}/drill", headers=world["admin"], params={"root": "onair"})
+    assert [s["key"] for s in r.json()["sections"]] == ["province"]
+    r = client.get(f"{URL}/drill", headers=world["admin"],
+                   params={"root": "pending", "f": ["state:og"]})
+    keys = [s["key"] for s in r.json()["sections"]]
+    assert "stage" not in keys and "province" in keys
+
+
 def test_open_month_pending_at_end_matches_the_pending_tile(client, world):
     """A site done with no DT date, or on air with no launch date, is in the
     opening balance, so the open month ends on the Pending tile (Bugs.docx)."""

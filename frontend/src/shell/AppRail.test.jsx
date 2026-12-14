@@ -26,6 +26,20 @@ describe('the Drive test rail', () => {
   })
 })
 
+// UEP-51: an app's pages hang under its name as one group, each with its icon.
+describe('the Insights rail group', () => {
+  it('lists the pages inside the app group, each with an icon and no letter tile', () => {
+    const app = appsFor(userWithAccess({ role: { name: 'PM' } })).find((a) => a.id === 'insights')
+    const { container } = render(<MemoryRouter><AppRail app={app} activePage={app.pages[0]} /></MemoryRouter>)
+    const group = container.querySelector('.uep-rail-group')
+    expect(within(group).getByText('Insights')).toBeInTheDocument()
+    const links = within(group).getAllByRole('link')
+    expect(links.length).toBe(app.pages.length)
+    for (const link of links) expect(link.querySelector('.uep-rail-glyph svg')).not.toBeNull()
+    expect(container.querySelector('.uep-rail-initial')).toBeNull()
+  })
+})
+
 // UEP-37: the Filing badge is the contractors' work, so staff see it grey.
 describe('the Acceptance rail', () => {
   const badge = (role, counts) => {

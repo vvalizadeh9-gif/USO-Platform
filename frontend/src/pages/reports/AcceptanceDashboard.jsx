@@ -182,20 +182,16 @@ function ChartLegend({ view, plans }) {
   if (view === 'c') {
     return (
       <span className="lg">
-        <span><i style={{ background: 'var(--done)' }} />Total DT done</span>
         <span><i style={{ background: 'var(--ok)' }} />Total approved</span>
-        <span><i style={{ background: 'var(--pending)', opacity: 0.4 }} />Remaining (the gap)</span>
         {plans.internal && <span><i className="ln ln-pip" />Internal PIP</span>}
       </span>
     )
   }
   return (
     <span className="lg">
-      <span><i style={{ background: 'linear-gradient(var(--done2),var(--done))' }} />DT done</span>
-      <span><i style={{ background: 'linear-gradient(var(--ok2),var(--ok))' }} />Approved</span>
+      <span><i style={{ background: 'var(--ok)' }} />Approved</span>
       {plans.internal && <span><i className="ln ln-pip" />Internal PIP</span>}
       {plans.contractor && <span><i className="ln ln-cpip" />Contractor PIP</span>}
-      <span className="lg-pc"><span className="dpill p-up">▲</span><span className="dpill p-dn ok">▼</span>remaining change</span>
     </span>
   )
 }

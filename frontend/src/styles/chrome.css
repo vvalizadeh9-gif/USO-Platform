@@ -95,7 +95,15 @@
   color: var(--uep-chrome-ink);
   font-weight: var(--uep-weight-semibold);
 }
-.uep-rail-items { display: flex; flex-direction: column; gap: 2px; }
+/* An app and its pages are one group: the pages hang under the name on a guide line. */
+.uep-rail-group { display: flex; flex-direction: column; gap: 2px; }
+.uep-rail-group .uep-rail-head { padding: 6px 8px; margin-top: 8px; }
+.uep-rail-items {
+  display: flex; flex-direction: column; gap: 2px;
+  margin-inline-start: 19px; padding-inline-start: 8px;
+  border-inline-start: var(--uep-border-width) solid var(--uep-chrome-line);
+}
+.uep-rail-items .uep-rail-item { min-height: 32px; gap: 8px; padding: 0 8px; }
 .uep-rail-section {
   padding: 10px 10px 4px;
   color: var(--uep-chrome-mute);
@@ -125,17 +133,7 @@
 /* MTN yellow: only here and on the logo. */
 .uep-rail-item.is-active { background: var(--uep-chrome-brand-bg); color: var(--uep-chrome-brand-ink); font-weight: var(--uep-weight-semibold); }
 .uep-rail-row-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.uep-rail-initial {
-  display: none;
-  flex: 0 0 24px;
-  width: 24px;
-  height: 24px;
-  place-items: center;
-  border-radius: var(--uep-radius-sm);
-  background: var(--uep-chrome-fill);
-  font-size: var(--uep-t-12);
-  font-weight: var(--uep-weight-semibold);
-}
+.uep-rail-glyph { flex: none; width: 20px; height: 20px; display: grid; place-items: center; }
 .uep-rail-count { flex: none; font-size: var(--uep-t-12); font-weight: var(--uep-weight-semibold); color: var(--uep-chrome-mute); }
 .uep-rail-count.is-muted { font-weight: var(--uep-weight-regular); }
 .uep-rail-count.is-late,
@@ -213,8 +211,12 @@
 .uep-rail.is-collapsed :is(.uep-rail-brand, .uep-rail-head) { flex-direction: column; gap: 4px; }
 .uep-rail.is-collapsed :is(.uep-rail-item, .uep-rail-row, .uep-rail-logo, .uep-rail-head) { justify-content: center; padding: 0; }
 .uep-rail.is-collapsed .uep-rail-logo { flex: none; padding: 3px; }
+/* Collapsed, the app's tile and its page icons share one rounded block. */
+.uep-rail.is-collapsed .uep-rail-group { padding: 4px 0; border-radius: var(--uep-r-row); background: var(--uep-chrome-fill); gap: 2px; align-items: center; }
+.uep-rail.is-collapsed .uep-rail-group .uep-rail-head { margin: 0; padding: 0; }
+.uep-rail.is-collapsed .uep-rail-items { margin: 0; padding: 0; border: 0; align-items: center; }
+.uep-rail.is-collapsed .uep-rail-items .uep-rail-item { width: 32px; min-height: 32px; padding: 0; }
 .uep-rail.is-collapsed .uep-rail-section { display: none; }
-.uep-rail.is-collapsed .uep-rail-initial { display: grid; }
 .uep-rail.is-collapsed .uep-rail-app { overflow: visible; }
 .uep-rail.is-collapsed :is(.uep-rail-count, .uep-rail-pill) { position: absolute; top: 0; right: 0; margin: 0; padding: 0 5px; }
 .uep-rail.is-collapsed .uep-rail-count:not(.is-late) { display: none; }

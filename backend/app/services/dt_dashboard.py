@@ -434,7 +434,7 @@ class DriveTestDashboard:
             "status_today_only": not as_of.is_today,
             "count": self._tally(subset).as_dict(),
             "parent": self._tally(parent).as_dict(),
-            "sections": self._sections(subset, {k for k, _ in filters}),
+            "sections": self._sections(subset, {k for k, _ in filters}, root),
         }
 
     def _tally(self, items: Iterable[WorkItem]) -> Tally:
@@ -464,10 +464,13 @@ class DriveTestDashboard:
             "year_tested": lambda wi: (dt_done_month(wi) or (None,))[0],
         }
 
-    def _sections(self, items: list[WorkItem], used: set[str]) -> list[dict]:
+    def _sections(self, items: list[WorkItem], used: set[str], root: str = "") -> list[dict]:
         states = {state_of(wi) for wi in items}
+        on_air = root == "onair"  # UEP-51: On air is only broken down by province
         specs: list[tuple[str, str, bool]] = []  # (key, title, drillable)
-        if "state" not in used and len(states) > 1:
+        if on_air:
+            pass
+        elif "state" not in used and len(states) > 1:
             specs.append(("state", "By status", True))
         elif len(states) == 1:
             specs += _single_state_sections(next(iter(states)), used)
@@ -475,7 +478,7 @@ class DriveTestDashboard:
             specs.append(("age", "How long it has waited", False))
         if "province" not in used:
             specs.append(("province", "By province", True))
-        if "contractor" not in used and own_contractor_id(self._user) is None:
+        if not on_air and "contractor" not in used and own_contractor_id(self._user) is None:
             specs.append(("contractor", "By contractor", True))
         return [self._section(items, *spec) for spec in specs]
 
@@ -552,11 +555,10 @@ def _single_state_sections(state: str, used: set[str]) -> list[tuple[str, str, b
     if state == STATE_DONE:
         return [("year_tested", "By year tested", False)]
     sub = {
-        STATE_ONGOING: ("stage", "By stage"),
         STATE_PROBLEMATIC: ("category", "By problem category"),
         STATE_NOT_STARTED: ("time_on_air", "By time on air"),
-    }[state]
-    return [] if sub[0] in used else [(sub[0], sub[1], True)]
+    }.get(state)  # Ongoing has no breakdown of its own (UEP-51)
+    return [] if sub is None or sub[0] in used else [(sub[0], sub[1], True)]
 
 
 def _ranked(buckets: _Buckets) -> list[dict]:
@@ -571,7 +573,6 @@ def _section_order(key: str) -> Callable[[dict], tuple]:
         "state": [STATE_DONE, *PENDING_STATES],
         "age": [*(AGE_BAND_KEY_BY_LABEL[l] for _, l in AGE_BANDS), NO_DATE],
         "time_on_air": [*(k for _, k, _ in TIME_ON_AIR_BANDS), NO_DATE],
-        "stage": [*ONGOING_STAGE_ORDER, STAGE_OTHER],
     }
     if key in fixed:
         order = fixed[key]

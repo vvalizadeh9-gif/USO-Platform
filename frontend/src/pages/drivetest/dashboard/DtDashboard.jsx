@@ -17,7 +17,7 @@ const FIRST_YEAR = 1397
 
 /** The Drive Test dashboard (UEP-45): one screen, every figure from
  * `GET /drive-test/dashboard`, details from `/drive-test/dashboard/drill`. */
-export default function DtDashboard({ views = [], onView = () => {} }) {
+export default function DtDashboard() {
   useFillPage()
   const toast = useToast()
   const [scope, setScopeState] = useState({ year: null, provinceId: null, contractorId: null })
@@ -95,7 +95,7 @@ export default function DtDashboard({ views = [], onView = () => {} }) {
   return (
     <div className="dtx-page">
       <Toolbar data={data} scope={shownScope} setScope={setScope} unit={unit} setUnit={setUnit} years={years}
-        onExport={exportPage} exporting={exporting} views={views} onView={onView} />
+        onExport={exportPage} exporting={exporting} />
       <div className="dtx" data-testid="dt-dashboard">
       {error && !data && <p className="err" role="alert">Could not load the dashboard. Refresh to try again.</p>}
       {data && (
@@ -170,7 +170,7 @@ function ChartLegend({ view, showPlan }) {
   return (
     <span className="lg">
       <span><i style={{ background: 'var(--air)' }} />On air</span>
-      <span><i style={{ background: 'linear-gradient(var(--done2),var(--done))' }} />Drive-tested</span>
+      <span><i style={{ background: 'var(--done)' }} />Drive-tested</span>
       {showPlan && <span><i className="ln" />PIP</span>}
       <span className="lg-pc"><span className="dpill p-up">▲</span><span className="dpill p-dn">▼</span>pending change</span>
     </span>

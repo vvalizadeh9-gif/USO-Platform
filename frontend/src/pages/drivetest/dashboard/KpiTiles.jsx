@@ -25,6 +25,7 @@ export default function KpiTiles({ totals, todayOnly, onOpen }) {
           value={Math.round(x.c.sites || 0)}
           sub={<><strong>{fmt(x.c.villages)}</strong> villages</>}
           side={x.share && { value: pct(x.share[0].sites, x.share[1].sites), caption: x.share[2] }}
+          bar={x.share ? (x.share[1].sites ? x.share[0].sites / x.share[1].sites : 0) : 1}
           onClick={(e) => onOpen(x.key, e.currentTarget)}
           aria-label={`${x.label}: ${fmt(x.c.sites)} sites. Show details`}
         />

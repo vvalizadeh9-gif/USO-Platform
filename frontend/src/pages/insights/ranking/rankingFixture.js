@@ -1,4 +1,4 @@
-// A small ranking payload: three weekly steps, every group, both modes.
+// A small ranking payload: three weekly steps, every group.
 const zeros = [0, 0, 0]
 
 export function person(name, over = {}) {
@@ -50,8 +50,8 @@ export function rankingPayload(over = {}) {
     steps: STEPS, total: true,
     groups: {
       contractor: contractors,
-      coordinator: [person('Coordinator 1', { counts: { dt: [2, 3, 4] } }), person('Coordinator 2')],
-      regional_manager: [person('Manager 1', { counts: { dt: [1, 1, 5] } }), person('Manager 2', { counts: { dt: [3, 3, 3] } })],
+      coordinator: [person('Coordinator 1', { counts: { dt: [2, 3, 4] }, approved: { ict: [2, 3, 4], both: [2, 3, 4] } }), person('Coordinator 2')],
+      regional_manager: [person('Manager 1', { approved: { ict: [1, 1, 5], both: [1, 1, 5] } }), person('Manager 2', { approved: { ict: [3, 3, 3], both: [3, 3, 3] } })],
     },
     rules: RULES, can_edit_rules: true, ...over,
   }

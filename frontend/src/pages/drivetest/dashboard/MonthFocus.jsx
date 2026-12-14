@@ -35,7 +35,7 @@ function Steps({ period, unit }) {
     <div className="steps">
       <div className="st"><span>Pending at start</span><span className="tr"><i style={{ left: 0, width: W(a), background: 'var(--pending)', opacity: 0.5 }} /></span><b>{fmt(a)}</b></div>
       <div className="st"><span>+ Went on air</span><span className="tr"><i style={{ left: W(a), width: W(on), background: 'var(--air)' }} /></span><b>+{fmt(on)}</b></div>
-      <div className="st"><span>− Drive-tested</span><span className="tr"><i style={{ left: W(a + on - dn), width: W(dn), background: 'linear-gradient(90deg,var(--done),var(--done2))' }} /></span><b style={{ color: 'var(--done-ink)' }}>−{fmt(dn)}</b></div>
+      <div className="st"><span>− Drive-tested</span><span className="tr"><i style={{ left: W(a + on - dn), width: W(dn), background: 'var(--done)' }} /></span><b style={{ color: 'var(--done-ink)' }}>−{fmt(dn)}</b></div>
       <div className="st tot"><span>= Pending at end</span><span className="tr"><i style={{ left: 0, width: W(e), background: 'var(--pending)' }} /></span><b style={{ color: 'var(--pending-ink)' }}>{fmt(e)}</b></div>
     </div>
   )
@@ -91,9 +91,8 @@ function Ring({ value, label, size = 78, stroke = 8 }) {
   const [a] = useTween([Math.min(1, value || 0)], 550)
   return (
     <svg className="ring" width={size} height={size} viewBox={`0 0 ${size} ${size}`} role="img" aria-label={label}>
-      <defs><linearGradient id="dtxRing" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style={{ stopColor: 'var(--done2)' }} /><stop offset="1" style={{ stopColor: 'var(--done)' }} /></linearGradient></defs>
       <circle cx={size / 2} cy={size / 2} r={r} fill="none" style={{ stroke: 'var(--card2)' }} strokeWidth={stroke} />
-      <circle className="fg" cx={size / 2} cy={size / 2} r={r} fill="none" stroke="url(#dtxRing)" strokeWidth={stroke} strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - a)} transform={`rotate(-90 ${size / 2} ${size / 2})`} />
+      <circle className="fg" cx={size / 2} cy={size / 2} r={r} fill="none" style={{ stroke: 'var(--done)' }} strokeWidth={stroke} strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - a)} transform={`rotate(-90 ${size / 2} ${size / 2})`} />
       <text x={size / 2} y={size / 2 + size * 0.08} textAnchor="middle" className="ringv">{`${Math.round((value || 0) * 100)}%`}</text>
     </svg>
   )

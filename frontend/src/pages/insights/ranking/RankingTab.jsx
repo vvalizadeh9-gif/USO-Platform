@@ -1,29 +1,27 @@
 // Ranking: a live league of contractors, coordinators and regional managers,
-// each against their own kind, by points or by ICT/CRA approvals (UEP-44).
+// each against their own kind, by ICT/CRA approvals (UEP-44; the Points mode
+// was removed by UEP-51).
 //
-// One request brings every step of every group for both modes, so playback,
-// mode switches and a points edit never fetch again. The URL carries the tab
-// in its path and the mode, period, technology, Approved/Remaining choice and
-// current step in its query, so back and forward work and a view can be shared.
+// One request brings every step of every group, so playback and the slicers
+// never fetch again. The URL carries the tab in its path and the period,
+// technology, Approved/Remaining choice and current step in its query, so back
+// and forward work and a view can be shared.
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import api from '../../../api/client'
 import { useAuth } from '../../../context/AuthContext'
-import { useToast } from '../../../context/ToastContext'
 import { FEATURE, can } from '../../../lib/access'
 import DrillPanel from '../../home/DrillPanel'
 import ApprovalsSlicer from './ApprovalsSlicer'
 import LeagueColumn from './LeagueColumn'
-import MovesTicker from './MovesTicker'
+import LatestMoves from './LatestMoves'
 import PeriodChip from './PeriodChip'
 import PerfHeader from '../shared/PerfHeader'
 import PlaybackControls from './PlaybackControls'
-import PointsPanel from './PointsPanel'
 import { useRpData } from '../shared/hooks'
 import { RpCard } from '../shared/parts'
 import usePlayback from './usePlayback'
 import {
-  MODES, buildBoard, drillQuery, leaderAnnouncement, rangeText, readState, tickerEvents, tileWidth, writeState,
+  buildBoard, drillQuery, latestMoves, leaderAnnouncement, rangeText, readState, writeState,
 } from './rankingModel'
 import './ranking.css'
 
@@ -52,56 +50,34 @@ export default function RankingTab() {
   )
 }
 
-/** The rules as the panel and the points sum use them. */
-const asRules = (rules) => rules.map(({ item_key, points, enabled }) => ({ item_key, points, enabled }))
-
-function useRules(data) {
-  const toast = useToast()
-  const [rules, setRules] = useState(() => asRules(data.rules))
-  const save = async (next) => {
-    const before = rules
-    setRules((rs) => rs.map((r) => (r.item_key === next.item_key ? next : r)))
-    try {
-      await api.put('/kpi/ranking/rules', { rules: [next] })
-    } catch (err) {
-      setRules(before)
-      const detail = err?.response?.data?.detail
-      toast.error('Points not saved', typeof detail === 'string' ? detail : 'Could not save the points.')
-    }
-  }
-  return [rules, save]
-}
-
 function Board({ data, state, update, canExport }) {
   const { steps } = data
   const playback = usePlayback(steps.length, state.step)
-  const [rules, saveRule] = useRules(data)
   const [views, setViews] = useState([])
   const ctx = useMemo(
-    () => ({ mode: state.mode, tech: state.tech, show: state.show, rules }),
-    [state.mode, state.tech, state.show, rules],
+    () => ({ tech: state.tech, show: state.show }),
+    [state.tech, state.show],
   )
 
-  // A frame changes with the step, the mode or slicer, or the points; Move and
-  // the flips compare it with the frame before.
+  // A frame changes with the step or a slicer; Move compares it with the
+  // frame before.
   const key = JSON.stringify([playback.step, ctx])
   const [frame, setFrame] = useState(() => ({
-    key, step: playback.step, board: buildBoard(data, playback.step, ctx), previous: null, announcement: '',
+    key, step: playback.step, board: buildBoard(data, playback.step, ctx), announcement: '',
   }))
   if (frame.key !== key) {
     const next = buildBoard(data, playback.step, ctx, frame.board)
     setFrame({
-      key, step: playback.step, board: next, previous: frame.board,
+      key, step: playback.step, board: next,
       // Only a step that finished announces anything: who now leads a group.
       announcement: frame.step !== playback.step ? leaderAnnouncement(next, frame.board) : '',
     })
   }
-  const { board, previous, announcement } = frame
+  const { board, announcement } = frame
 
   useEffect(() => { update({ step: playback.step }, true) }, [playback.step]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const width = tileWidth(board.flatMap((g) => g.rows.map((r) => r.value)))
-  const events = tickerEvents(board, ctx)
+  const events = latestMoves(board, ctx)
   const open = (group, row) => setViews([{
     kind: 'status', title: row.name, crumb: group.label, unit: 'villages',
     endpoint: '/kpi/ranking/drill', xlsx: '/kpi/ranking/drill.xlsx',
@@ -111,29 +87,19 @@ function Board({ data, state, update, canExport }) {
   return (
     <>
       <div className="rk-controls">
-        <div className="rk-seg" role="group" aria-label="Ranking mode">
-          {MODES.map((m) => (
-            <button key={m.key} type="button" aria-pressed={state.mode === m.key} onClick={() => update({ mode: m.key })}>
-              {m.label}
-            </button>
-          ))}
-        </div>
         <PlaybackControls steps={steps} step={playback.step} playing={playback.playing}
           onToggle={playback.toggle} onJump={playback.jump} />
         <PeriodChip text={rangeText(steps[0].start, steps[steps.length - 1].end)} from={state.from} to={state.to}
           onApply={(from, to) => update({ from, to, step: null })} />
       </div>
-      {state.mode === 'points'
-        ? <PointsPanel rules={rules} canEdit={data.can_edit_rules} onChange={saveRule} />
-        : <ApprovalsSlicer tech={state.tech} show={state.show}
-          onTech={(tech) => update({ tech })} onShow={(show) => update({ show })} />}
+      <ApprovalsSlicer tech={state.tech} show={state.show}
+        onTech={(tech) => update({ tech })} onShow={(show) => update({ show })} />
       <div className="rk-grid">
         {board.map((group) => (
-          <LeagueColumn key={group.key} group={group} previous={previous?.find((g) => g.key === group.key)}
-            width={width} ctx={ctx} playing={playback.playing} step={playback.step} steps={steps} onOpen={open} />
+          <LeagueColumn key={group.key} group={group} ctx={ctx} playing={playback.playing} step={playback.step} steps={steps} onOpen={open} />
         ))}
       </div>
-      <MovesTicker events={events} playing={playback.playing} />
+      <LatestMoves events={events} />
       <div className="rk-sr" role="status" aria-live="polite">{announcement}</div>
       <DrillPanel views={views} canExport={canExport}
         onPush={(v) => setViews((vs) => [...vs, v])} onBack={() => setViews((vs) => vs.slice(0, -1))}
