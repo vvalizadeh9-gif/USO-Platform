@@ -1,9 +1,10 @@
-// The frame the sign-in and change-password pages share (UEP-26): a deep
-// cobalt band across the top with slow waves, the UEP mark top-left, the big
+// The frame the sign-in and change-password pages share (UEP-26): an MTN
+// yellow band (UEP-54) across the top with slow waves, the UEP mark top-left, the big
 // title, one centred card resting on the band's edge, and the footer.
 //
 // The card's <h1> is the page heading; the big title is decorative text.
 import UepMark from '../../components/UepMark'
+import { useApplyTheme } from '../../shell/theme'
 
 // eslint-disable-next-line no-undef
 const VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : ''
@@ -55,7 +56,7 @@ export function AuthFooter() {
   )
 }
 
-/** The cobalt curtain that drops after a successful sign-in. */
+/** The band-coloured curtain that drops after a successful sign-in. */
 export function SignedInCurtain() {
   return (
     <div className="uep-signin-curtain" role="status">
@@ -70,6 +71,7 @@ export function SignedInCurtain() {
  *   overlay: drawn over the whole page (the signed-in curtain).
  */
 export default function AuthFrame({ children, overlay = null }) {
+  useApplyTheme() // UEP-54: follow the app-wide light / dark theme here too
   return (
     <div className="uep-signin">
       <div className="uep-signin-band" aria-hidden="true">
