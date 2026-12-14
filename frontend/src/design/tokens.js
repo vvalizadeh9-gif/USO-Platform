@@ -12,7 +12,6 @@ export const color = Object.freeze({
   accentTint: '#E8EEFC',
   accentOnTint: '#DCE6FD',
   brandDeep: '#0F1F4B',
-  brandWave: '#93B2FF',
   text: '#14171F',
   text2: '#3B4250',
   text3: '#4B5260',

@@ -25,7 +25,6 @@
   --uep-accent-tint: #E8EEFC;
   --uep-accent-on-tint: #DCE6FD;
   --uep-brand-deep: #0F1F4B;
-  --uep-brand-wave: #93B2FF;
   --uep-on-accent: #FFFFFF;
   --uep-on-brand: #FFFFFF;
 
@@ -375,22 +374,18 @@
   --uep-signin-card-pad: 32px;
   --uep-signin-card-pad-short: 26px 30px;
   --uep-signin-card-pad-phone: 24px 20px;
-  --uep-signin-card-shadow: 0 1px 2px rgba(15, 31, 75, 0.06), 0 12px 28px rgba(15, 31, 75, 0.1);
-  --uep-signin-input-edge: #868F9F;        /* 3:1 against white */
-  --uep-signin-input-edge-hover: #5F6878;
-  --uep-signin-focus-ring: 0 0 0 3px rgba(29, 78, 216, 0.18);
-  --uep-signin-wave-b: #5B7FE0;
-  --uep-signin-input-height: 42px;
+  --uep-signin-focus-ring: 0 0 0 1px var(--uep-signin-focus);
+  --uep-signin-input-height: 44px;
   --uep-signin-input-icon-inset: 40px;
   --uep-signin-button-height: 44px;
   --uep-signin-logo-size: 30px;
   --uep-signin-avatar: 28px;
   --uep-signin-ring: 30px;
   --uep-signin-check-dot: 16px;
-  --uep-fs-signin-wordmark: 17px;
-  --uep-fs-signin-heading: 24px;
+  --uep-fs-signin-wordmark: 20px;
+  --uep-fs-signin-heading: 20px;
   --uep-fs-signin-display: clamp(32px, 3.7vw, 54px);
-  --uep-fs-signin-display-short: clamp(30px, 3.2vw, 44px);
+  --uep-fs-signin-display-short: 32px;
   --uep-lh-signin-title: 1.08;
   --uep-tracking-signin-title: -0.025em;
   --uep-signin-title-above: clamp(4px, 6vh, 64px);
@@ -728,6 +723,55 @@ body.dark {
 body.dark .ins {
   --f0: #2a2e30; --f1: #2c3f3c; --f2: #355a53; --f3: #47786d; --f4: #6a9f91; --f5: #a8d1c4;
   --f-ink-0: #ffffff; --f-ink-1: #ffffff; --f-ink-2: #ffffff; --f-ink-3: #ffffff; --f-ink-4: #1b1d21; --f-ink-5: #1b1d21;
+}
+
+/* ---- Sign-in colours (UEP-54): MTN yellow band, ink card; body.dark swaps
+   to the charcoal chrome with a yellow rule and waves. No blue. */
+:root, body.light {
+  --uep-signin-page: #fff;
+  --uep-signin-band: #ffcb05;
+  --uep-signin-on-band: #202020;
+  --uep-signin-rule: #202020;
+  --uep-signin-wave-a: rgba(32, 32, 32, .8);
+  --uep-signin-wave-b: rgba(32, 32, 32, .55);
+  --uep-signin-mark-tile: #202020;
+  --uep-signin-mark-arc: #ffcb05;
+  --uep-signin-card: #fff;
+  --uep-signin-line: #e6e6e6;
+  --uep-signin-fill: #f0f0f0;
+  --uep-signin-card-shadow: 0 1px 2px rgba(32, 32, 32, .08), 0 12px 28px rgba(32, 32, 32, .16);
+  --uep-signin-ink: #202020;
+  --uep-signin-muted: #606060;
+  --uep-signin-input-edge: #8d8d8d;
+  --uep-signin-input-edge-hover: #606060;
+  --uep-signin-error: #c3362b;
+  --uep-signin-focus: #202020;
+  --uep-signin-button: #202020;
+  --uep-signin-button-hover: #000;
+  --uep-signin-on-button: #fff;
+}
+body.dark {
+  --uep-signin-page: #1b1d21;
+  --uep-signin-band: #121316;
+  --uep-signin-on-band: #e6e6e6;
+  --uep-signin-rule: #e0b300;
+  --uep-signin-wave-a: rgba(224, 179, 0, .9);
+  --uep-signin-wave-b: rgba(224, 179, 0, .6);
+  --uep-signin-mark-tile: #ffcb05;
+  --uep-signin-mark-arc: #202020;
+  --uep-signin-card: #23262b;
+  --uep-signin-line: #34383e;
+  --uep-signin-fill: #2d3036;
+  --uep-signin-card-shadow: none;
+  --uep-signin-ink: #e6e6e6;
+  --uep-signin-muted: #9a9ea6;
+  --uep-signin-input-edge: #6b7079;
+  --uep-signin-input-edge-hover: #9a9ea6;
+  --uep-signin-error: #e5675b;
+  --uep-signin-focus: #ffd84d;
+  --uep-signin-button: #e6e6e6;
+  --uep-signin-button-hover: #fff;
+  --uep-signin-on-button: #1b1d21;
 }
 
 /* ---- App chrome and Home (UEP-47 Design C, restyled by UEP-49) ----

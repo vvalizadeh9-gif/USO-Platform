@@ -1,12 +1,31 @@
 /* ===================================================================
-   Sign-in and Change password (UEP-26): a deep cobalt band across the
-   top with slow waves, one centred card resting on its edge.
+   Sign-in and Change password (UEP-26, recoloured by UEP-54): an MTN
+   yellow band across the top with slow waves, one centred card resting on
+   its edge. It follows the app-wide theme (body.light / body.dark).
    Every value is a token from uep-tokens.css.
    =================================================================== */
 
 .uep-signin {
   --uep-signin-pad-y: var(--uep-signin-card-pad);
   --uep-signin-pad-x: var(--uep-signin-card-pad);
+  /* The shared tokens the sign-in rules use, pointed at its own palette. */
+  --uep-text: var(--uep-signin-ink);
+  --uep-text-2: var(--uep-signin-muted);
+  --uep-text-3: var(--uep-signin-muted);
+  --uep-surface: var(--uep-signin-card);
+  --uep-page: var(--uep-signin-fill);
+  --uep-border: var(--uep-signin-line);
+  --uep-border-strong: var(--uep-signin-line);
+  --uep-accent: var(--uep-signin-ink);
+  --uep-accent-hover: var(--uep-signin-ink);
+  --uep-accent-tint: var(--uep-signin-fill);
+  --uep-on-accent: var(--uep-signin-card);
+  --uep-on-brand: var(--uep-signin-on-band);
+  --uep-danger: var(--uep-signin-error);
+  --uep-danger-ring: 0 0 0 1px var(--uep-signin-error);
+  --uep-weight-medium: var(--uep-weight-semibold);
+  --uep-fs-small: var(--uep-t-14);
+  --uep-fs-15: var(--uep-t-16);
 
   position: relative;
   display: flex;
@@ -19,7 +38,7 @@
   line-height: var(--uep-lh-ui);
   font-feature-settings: normal;
   color: var(--uep-text);
-  background: var(--uep-surface);
+  background: var(--uep-signin-page);
 }
 
 /* ---------- The band and its waves ---------- */
@@ -31,7 +50,7 @@
   left: 0;
   height: var(--uep-signin-band-height);
   overflow: hidden;
-  background: var(--uep-brand-deep);
+  background: var(--uep-signin-band);
   animation: uep-signin-fade var(--uep-signin-band-fade) var(--uep-ease-entrance) both;
 }
 
@@ -43,7 +62,7 @@
   bottom: calc(var(--uep-signin-wave-size) / -2);
   width: var(--uep-signin-wave-size);
   height: var(--uep-signin-wave-size);
-  border: var(--uep-signin-wave-border) solid var(--uep-brand-wave);
+  border: var(--uep-signin-wave-border) solid var(--uep-signin-wave-a);
   border-radius: var(--uep-radius-pill);
   opacity: 0;
   will-change: transform, opacity;
@@ -79,6 +98,8 @@
   gap: 10px;
   color: var(--uep-on-brand);
 }
+.uep-signin-mark,
+.uep-signin-curtain-mark { --uep-on-brand: var(--uep-signin-mark-tile); --uep-accent: var(--uep-signin-mark-arc); }
 .uep-signin-mark { flex: none; width: var(--uep-signin-logo-size); height: var(--uep-signin-logo-size); }
 .uep-signin-wordmark {
   font-size: var(--uep-fs-signin-wordmark);
@@ -132,7 +153,7 @@
   height: var(--uep-signin-rule-height);
   margin: var(--uep-space-16) auto 0;
   border-radius: var(--uep-signin-rule-radius);
-  background: var(--uep-on-brand);
+  background: var(--uep-signin-rule);
   animation: uep-signin-draw var(--uep-signin-rule-draw) var(--uep-ease-expressive) var(--uep-signin-rule-delay) both;
 }
 
@@ -242,7 +263,7 @@
 .uep-signin-input:hover { border-color: var(--uep-signin-input-edge-hover); }
 .uep-signin-input:focus {
   outline: none;
-  border-color: var(--uep-accent);
+  border-color: var(--uep-signin-focus);
   box-shadow: var(--uep-signin-focus-ring);
 }
 .uep-signin-input[aria-invalid='true'] { border-color: var(--uep-danger); }
@@ -313,8 +334,8 @@
   cursor: pointer;
   transition: color var(--uep-dur-fast) var(--uep-ease-productive);
 }
-.uep-signin-link { font-size: var(--uep-fs-small); }
-.uep-signin-link:hover { color: var(--uep-accent-hover); text-decoration: underline; }
+.uep-signin-link { font-size: var(--uep-fs-small); text-decoration: underline; text-underline-offset: 3px; }
+.uep-signin-link:hover { color: var(--uep-accent-hover); text-decoration-thickness: 2px; }
 .uep-signin-back {
   display: inline-flex;
   align-items: center;
@@ -324,7 +345,7 @@
 .uep-signin-back:hover { color: var(--uep-accent-hover); }
 
 .uep-signin :is(button, input[type='checkbox']):focus-visible {
-  outline: var(--uep-focus-outline-width) solid var(--uep-accent);
+  outline: var(--uep-focus-outline-width) solid var(--uep-signin-focus);
   outline-offset: var(--uep-focus-outline-offset);
 }
 
@@ -337,8 +358,8 @@
   height: var(--uep-signin-button-height);
   border: 0;
   border-radius: var(--uep-radius-control);
-  background: var(--uep-accent);
-  color: var(--uep-on-accent);
+  background: var(--uep-signin-button);
+  color: var(--uep-signin-on-button);
   font: inherit;
   font-size: var(--uep-fs-15);
   font-weight: var(--uep-weight-medium);
@@ -347,15 +368,15 @@
     background-color var(--uep-dur-fast) var(--uep-ease-productive),
     transform var(--uep-dur-fast) var(--uep-ease-productive);
 }
-.uep-signin-submit:hover { background: var(--uep-accent-hover); }
+.uep-signin-submit:hover { background: var(--uep-signin-button-hover); }
 .uep-signin-submit:active { transform: scale(var(--uep-signin-press-scale)); }
 .uep-signin-submit-icon { transition: transform var(--uep-signin-icon-nudge-duration) var(--uep-ease-productive); }
 .uep-signin-submit:hover .uep-signin-submit-icon { transform: translateX(var(--uep-signin-icon-nudge)); }
 .uep-signin-submit[aria-busy='true'] { cursor: progress; }
 /* Locked out: the button waits with the field. Grey, not red. */
 .uep-signin-submit.is-locked {
-  background: var(--uep-border);
-  color: var(--uep-text-3);
+  background: var(--uep-signin-fill);
+  color: var(--uep-signin-muted);
   cursor: not-allowed;
   transform: none;
 }
@@ -534,7 +555,7 @@
   place-items: center;
   align-content: center;
   gap: 14px;
-  background: var(--uep-brand-deep);
+  background: var(--uep-signin-band);
   color: var(--uep-on-brand);
   pointer-events: none;
   animation: uep-signin-curtain var(--uep-signin-curtain) var(--uep-ease-expressive) both;
@@ -601,12 +622,15 @@
 @media (max-height: 780px) {
   .uep-signin { --uep-signin-pad-y: 26px; --uep-signin-pad-x: 30px; }
   .uep-signin-hero { margin: 2vh 0 18px; }
-  .uep-signin-title { font-size: var(--uep-fs-signin-display-short); }
   .uep-signin-rule { margin-top: var(--uep-space-12); }
   .uep-signin-field { margin-bottom: var(--uep-space-12); }
   .uep-signin-heading { margin-bottom: 18px; }
   .uep-signin-lead { margin: -10px 0 14px; }
   .uep-signin-rules { margin-bottom: var(--uep-space-12); }
+}
+
+@media (max-height: 799.98px) {
+  .uep-signin-title { font-size: var(--uep-fs-signin-display-short); }
 }
 
 /* Windows shorter than any supported desktop: let the page scroll rather
