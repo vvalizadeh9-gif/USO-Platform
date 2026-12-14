@@ -376,3 +376,49 @@ def test_wipe_succeeds_after_a_mojri_import(client):
     deleted = r.json()["deleted"]
     assert deleted["mojri_tracker_status"] >= 1
     assert deleted["mojri_import_runs"] >= 1
+
+
+def test_wipe_all_data_needs_its_own_phrase(client):
+    token = _login(client)
+    r = client.post(
+        "/api/v1/admin/wipe-all-data",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"confirm": "ERASE ALL CPM DATA"},
+    )
+    assert r.status_code == 400
+
+
+def test_wipe_all_data_clears_everything_but_users_and_settings(client):
+    from sqlalchemy import func, select
+
+    from app.core.database import SessionLocal
+    from app.models.acceptance import AuditLog
+    from app.models.reference import User
+
+    token = _login(client)
+    _import_sample(client, token)
+    r = client.post(
+        "/api/v1/admin/wipe-all-data",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"confirm": "ERASE ALL DATA"},
+    )
+    assert r.status_code == 200
+    deleted = r.json()["deleted"]
+    assert deleted["sites"] > 0 and "audit_logs" in deleted and "stored_files" in deleted
+    with SessionLocal() as db:
+        assert db.scalar(select(func.count()).select_from(User)) >= 1
+        # Only the entry for this erase itself is left.
+        assert db.scalar(select(func.count()).select_from(AuditLog)) == 1
+    assert client.get("/api/v1/work-items", headers={"Authorization": f"Bearer {token}"}).json() == []
+
+
+def test_extra_wipe_tables_are_ordered_children_first():
+    from app.services.data_wipe import ALL_DATA_EXTRA_ORDER, WIPE_ORDER
+
+    _all_tables()
+    names = [t.name for _, t in WIPE_ORDER + ALL_DATA_EXTRA_ORDER]
+    assert len(names) == len(set(names))
+    position = {n: i for i, n in enumerate(names)}
+    for i, (_, table) in enumerate(ALL_DATA_EXTRA_ORDER, start=len(WIPE_ORDER)):
+        for parent in _referenced(table):
+            assert parent not in position or position[parent] >= i or parent == table.name

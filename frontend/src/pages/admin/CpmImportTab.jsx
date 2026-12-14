@@ -6,6 +6,7 @@ import { useToast } from '../../context/ToastContext'
 import { formatNumber } from '../../lib/numbers'
 
 const CONFIRM_PHRASE = 'ERASE ALL CPM DATA'
+const ALL_DATA_PHRASE = 'ERASE ALL DATA'
 
 export default function CpmImportTab() {
   const toast = useToast()
@@ -15,6 +16,7 @@ export default function CpmImportTab() {
   const [result, setResult] = useState(null)
   const [dragOver, setDragOver] = useState(false)
   const [showWipeModal, setShowWipeModal] = useState(false)
+  const [showAllModal, setShowAllModal] = useState(false)
 
   function pick(f) {
     if (f && /\.(xlsx|xls)$/i.test(f.name)) setFile(f)
@@ -167,6 +169,18 @@ export default function CpmImportTab() {
         >
           <Trash2 size={14} /> Erase all CPM data
         </button>
+        <p className="muted" style={{ fontSize: 12.5, marginTop: 16, marginBottom: 14 }}>
+          For testing: erase <b>all data</b> &mdash; the CPM data above plus uploaded files,
+          notifications, monthly snapshots and the audit log. Users, roles, contractors,
+          provinces and settings are kept. This cannot be undone.
+        </p>
+        <button
+          className="btn btn-sm"
+          style={{ borderColor: 'var(--uep-status-danger-ink)', color: 'var(--uep-status-danger-ink)' }}
+          onClick={() => setShowAllModal(true)}
+        >
+          <Trash2 size={14} /> Erase all data
+        </button>
       </div>
 
       <AnimatePresence>
@@ -175,6 +189,16 @@ export default function CpmImportTab() {
             onClose={() => setShowWipeModal(false)}
             onWiped={() => {
               setShowWipeModal(false)
+              setResult(null)
+            }}
+          />
+        )}
+        {showAllModal && (
+          <WipeConfirmModal
+            all
+            onClose={() => setShowAllModal(false)}
+            onWiped={() => {
+              setShowAllModal(false)
               setResult(null)
             }}
           />
@@ -193,16 +217,17 @@ function SummaryRow({ label, value, accent }) {
   )
 }
 
-function WipeConfirmModal({ onClose, onWiped }) {
+function WipeConfirmModal({ onClose, onWiped, all = false }) {
   const toast = useToast()
   const [typed, setTyped] = useState('')
   const [busy, setBusy] = useState(false)
-  const matches = typed.trim() === CONFIRM_PHRASE
+  const phrase = all ? ALL_DATA_PHRASE : CONFIRM_PHRASE
+  const matches = typed.trim() === phrase
 
   async function confirmWipe() {
     setBusy(true)
     try {
-      const { data } = await api.post('/admin/cpm/wipe-data', { confirm: typed.trim() })
+      const { data } = await api.post(all ? '/admin/wipe-all-data' : '/admin/cpm/wipe-data', { confirm: typed.trim() })
       toast.success('Data erased', `${formatNumber(data.total_deleted)} records removed.`)
       onWiped()
     } catch (err) {
@@ -235,24 +260,34 @@ function WipeConfirmModal({ onClose, onWiped }) {
         <div className="row between">
           <div className="row" style={{ gap: 8, color: 'var(--uep-status-danger-ink)' }}>
             <AlertTriangle size={18} />
-            <h3 style={{ fontSize: 16, color: 'var(--uep-status-danger-ink)' }}>Erase all CPM data?</h3>
+            <h3 style={{ fontSize: 16, color: 'var(--uep-status-danger-ink)' }}>{all ? 'Erase all data?' : 'Erase all CPM data?'}</h3>
           </div>
           <button className="btn btn-sm btn-ghost" onClick={onClose}><X size={15} /></button>
         </div>
 
         <p className="muted" style={{ fontSize: 13, marginTop: 12, lineHeight: 1.6 }}>
-          This permanently deletes all sites, work items, villages, acceptances,
-          letters, Mojri tracker statuses, and import history. <b>Users, roles, provinces, and contractors
-          are kept.</b> This action cannot be undone.
+          {all ? (
+            <>
+              This permanently deletes all CPM data and everything derived from it: uploaded
+              files, notifications, monthly snapshots and the audit log. <b>Users, roles,
+              contractors, provinces and settings are kept.</b> This action cannot be undone.
+            </>
+          ) : (
+            <>
+              This permanently deletes all sites, work items, villages, acceptances,
+              letters, Mojri tracker statuses, and import history. <b>Users, roles, provinces, and contractors
+              are kept.</b> This action cannot be undone.
+            </>
+          )}
         </p>
 
         <div className="field mt-16">
-          <label>Type <code style={{ color: 'var(--uep-status-danger-ink)' }}>{CONFIRM_PHRASE}</code> to confirm</label>
+          <label>Type <code style={{ color: 'var(--uep-status-danger-ink)' }}>{phrase}</code> to confirm</label>
           <input
             className="input"
             value={typed}
             onChange={(e) => setTyped(e.target.value)}
-            placeholder={CONFIRM_PHRASE}
+            placeholder={phrase}
             autoFocus
           />
         </div>

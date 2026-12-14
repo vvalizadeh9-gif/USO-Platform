@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **UEP-53: Erase all data button (Admin, testing phase).** User note: "add a button in admin page so that we can use a button instead of doing with scripts"
+  - **Screen.** Admin → CPM Import → Danger zone has a second button, **Erase all data**, next to Erase all CPM data. It asks you to type `ERASE ALL DATA`.
+  - **API.** `POST /admin/wipe-all-data` with `{confirm}`; same permission as the CPM erase, same result shape.
+  - **Rules.** Erases everything Erase all CPM data does, plus uploaded files, notifications, monthly snapshots, daily action snapshots, digest log, error events, system health history and the audit log; one new audit entry records the erase. Kept: users, roles and access grants, contractors, provinces, categories, reasons, plans, SLA and ranking rules, sign-in and submission settings, backup confirmations, login attempts. No undo.
+  - **Deploy:** one image tag, no migration, no environment change.
+
 - **UEP-52: Explorer, Journey and Drive test restyle; SSV report per village.** User note: "Explorer and the Drive test app on the new design system with dark mode; Journey too much space and acceptance too complicated; not-on-air journey shows nothing; the contractor must upload an SSV report per village when sending drive test feedback"
   - **Screen.** Explorer and every Drive test page follow the app theme (light and dark) through the same token remap Home uses. The site page keeps its title bar and passport bar. **Journey** is equal-spaced: On air, Health check, Assigned, Drive test with the days between as pills, then Acceptance split into ICT and CRA lanes (each with its own progress; Sent to ICT sits on the ICT lane), and one sentence on top saying where the site is. A site that is not on air shows Referral, the CPM stage and On air (waiting), with an "After on air" strip. **Remediation** is renamed **Problematic basket** everywhere. The contractor's send panel (My drive tests and Take action) has one SSV row per village with a drop zone that routes files by village code; Send stays locked until the date and every SSV are in. The reviewer's Tests list downloads every village's report as one ZIP.
   - **API.** `POST /work-items/{id}/drive-test/upload` takes `village_ids` beside `files` (file i belongs to village i). New `GET /drive-tests/{id}/ssv` (list) and `GET /drive-tests/{id}/ssv.zip`. The explorer `general` adds `referral_date`, `cpm_stage`, `power_status`; the contractor queue and the Take action `workflow` add `ssv_kept`.
