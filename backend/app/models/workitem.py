@@ -362,7 +362,7 @@ class DriveTestEvidence(Base):
     # UEP-52: the village this SSV report is for. Null on files stored before
     # UEP-52, which were never tied to a village.
     village_id: Mapped[int | None] = mapped_column(
-        ForeignKey("villages.id", ondelete="SET NULL"), index=True
+        ForeignKey("villages.id", ondelete="SET NULL", name="fk_drive_test_evidence_village_id"), index=True
     )
 
     drive_test: Mapped[DriveTest] = relationship(back_populates="evidence")
