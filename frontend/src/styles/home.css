@@ -35,7 +35,7 @@
 @keyframes h-grow { from { transform: scaleX(0); } }
 
 /* Home and its panel take the chrome palette, so both follow the theme. */
-.uep-shell-main.is-home, .hd-root {
+.uep-shell-main.is-home, .uep-shell-main.is-skin, .hd-root {
   --uep-page: var(--uep-chrome-page);
   --uep-surface: var(--uep-chrome-bg);
   --uep-text: var(--uep-chrome-ink);
@@ -66,7 +66,7 @@
   color: var(--uep-text);
   transition: background-color var(--uep-m-150), color var(--uep-m-150);
 }
-:is(.uep-shell-main.is-home, .hd-root) .uep-app-tile { color: var(--uep-chrome-on-tile); }
+:is(.uep-shell-main.is-home, .uep-shell-main.is-skin, .hd-root) .uep-app-tile { color: var(--uep-chrome-on-tile); }
 
 /* The 52px header (date and greeting) sits on the outlet's top edge. */
 .uep-shell-main.is-home .page-outlet { display: flex; flex-direction: column; }

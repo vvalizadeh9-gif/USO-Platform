@@ -32,7 +32,7 @@ from app.core import count_cache
 from app.models.health_check import HcAssignment, HcRemediation, HcTask
 from app.models.reference import Contractor, User
 from app.models.workitem import Assignment, DriveTest, Site, Village, WorkItem
-from app.services import cpm_columns
+from app.services import cpm_columns, dt_ssv
 from app.services.health_check import build_assignment_stats, scoped_work_items
 from app.services.tech_parser import parse_technologies
 from app.services.visibility import visible_work_item_ids
@@ -528,10 +528,13 @@ def contractor_dt_todo(db: Session, user: User) -> list[dict]:
     listed = {row["work_item_id"] for row in rows}
     facts = _site_facts(db, [wi for wi in work_items if wi.id in listed])
     sla_days = _dt_test_sla_days(db)
+    by_id = {wi.id: wi for wi in work_items}
     for row in rows:
         dt = latest_dt.get(row["work_item_id"])
         row["active_drive_test_id"] = dt.id if dt else None
         row.update(facts[row["work_item_id"]], sla_days=sla_days)
+        # UEP-52: villages whose SSV report from an earlier round is kept.
+        row["ssv_kept"] = sorted(dt_ssv.earlier_reports(by_id[row["work_item_id"]])) if row["status"] == "sent_back" else []
     return rows
 
 

@@ -299,7 +299,7 @@ function BatchDetail({ id, step }) {
                 aria-checked={effective === 'problematic'}
                 onClick={() => setDecision('problematic')}
               >
-                Problematic → Remediation
+                Problematic → Basket
               </button>
             </div>
             {effective === 'problematic' && (

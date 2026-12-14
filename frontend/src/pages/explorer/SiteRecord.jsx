@@ -83,6 +83,7 @@ export default function SiteRecord() {
           workItemId={data.id}
           workflow={data.workflow}
           onAirDate={data.general?.on_air_date}
+          villages={data.villages}
           actions={actions}
           onDone={() => {
             setDrawerOpen(false)

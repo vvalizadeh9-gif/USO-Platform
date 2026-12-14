@@ -9,6 +9,7 @@ import { useWork } from '../../components/work/WorkContext'
 import { useToast } from '../../context/ToastContext'
 import { useAuth } from '../../context/AuthContext'
 import { formatNumber } from '../../lib/numbers'
+import { saveBlob } from '../../lib/download'
 import Select from '../../components/Select'
 import { useReasons } from '../../lib/reasons'
 import useStepData, { useExportRows } from './useStepData'
@@ -41,8 +42,19 @@ const EXPORT_COLUMNS = [
 /** "3 files" on a submission that came with files; no report is needed
  * (UEP-34), so one without shows nothing. */
 function ReportCell({ row, tab }) {
+  const toast = useToast()
   if (tab === 'with' || !row.evidence_count) return <span className="uw-none">—</span>
-  return <span>{formatNumber(row.evidence_count)} {row.evidence_count === 1 ? 'file' : 'files'}</span>
+  const label = `${formatNumber(row.evidence_count)} ${row.evidence_count === 1 ? 'file' : 'files'}`
+  // UEP-52: the reviewer takes every village's SSV report in one ZIP.
+  const download = () =>
+    api.get(`/drive-tests/${row.drive_test_id}/ssv.zip`, { responseType: 'blob' })
+      .then((r) => saveBlob(r.data, `${row.site_code || 'site'}-SSV.zip`))
+      .catch(() => toast.error('Could not download', 'Please try again.'))
+  return (
+    <button type="button" className="uw-link" onClick={download} title="Download all SSV reports as ZIP">
+      {label}
+    </button>
+  )
 }
 
 /** The second line under the site ID: the contractor's comment on a resent

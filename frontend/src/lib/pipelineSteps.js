@@ -30,7 +30,7 @@ export const STEPS = Object.freeze([
   { key: 'hc_checks', queue: 'hc_review', page: 'hc', tab: 'checks', number: 2, name: 'Health check · Checks', short: 'Checks', band: 'hc', owner: 'Contractors, then you', count: ['hc2'], decide: ['hc3'] },
   { key: 'dt_assign', queue: 'dt_assign', page: 'dt', tab: 'assign', number: 3, name: 'Drive test · Assign', short: 'Assign', band: 'dt', owner: 'You', count: ['dt4'] },
   { key: 'dt_tests', queue: 'dt_review', page: 'dt', tab: 'tests', number: 4, name: 'Drive test · Tests', short: 'Tests', band: 'dt', owner: 'Contractors, then you', count: ['dt5', 'sent_back'], decide: ['dt6'] },
-  { key: 'remediation', queue: 'hc_remediation', page: 'hc', tab: 'remediation', name: 'Exceptions · Remediation', short: 'Remediation', band: 'exceptions', owner: 'Owning teams', count: ['remediation'] },
+  { key: 'remediation', queue: 'hc_remediation', page: 'hc', tab: 'remediation', name: 'Exceptions · Problematic basket', short: 'Problematic basket', band: 'exceptions', owner: 'Owning teams', count: ['remediation'] },
   { key: 'done', page: 'dt', tab: 'done', name: 'DT done', short: 'DT done', band: 'exceptions', owner: 'On to acceptance', count: ['done'] },
   // Reachable by URL (Home's re-routes queue) but not drawn on the strip.
   { key: 'reroutes', queue: 'hc_reroutes', page: 'hc', tab: 'reroutes', name: 'Exceptions · Re-routes', short: 'Re-routes', band: 'hidden', owner: 'You', count: ['reroutes'] },

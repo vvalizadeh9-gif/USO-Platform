@@ -73,7 +73,7 @@ describe('every route opens its step', () => {
     ['/health-check?tab=running', 'Health check · Checks'],
     ['/health-check?tab=review', 'Health check · Checks'],
     ['/health-check?tab=results', 'Health check · Checks'],
-    ['/health-check?tab=remediation', 'Exceptions · Remediation'],
+    ['/health-check?tab=remediation', 'Exceptions · Problematic basket'],
     ['/health-check?tab=reroutes', 'Exceptions · Re-routes'],
     ['/health-check?tab=history', 'History'],
     ['/drive-test', 'Drive test · Assign'],

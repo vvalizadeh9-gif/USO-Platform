@@ -46,7 +46,7 @@ from app.services import acceptance_workflow as acceptance_flow
 from app.services import evidence_store
 from app.services import hc_queues
 from app.services import health_check as hc
-from app.services import drive_test_completion, dt_workflow, undo, workflow_reasons
+from app.services import drive_test_completion, dt_ssv, dt_workflow, undo, workflow_reasons
 from app.models.workflow_reason import DT_SEND_BACK
 from app.services.audit import notify_roles, record_audit
 from app.services.visibility import apply_work_item_scope, visible_work_item_ids
@@ -371,12 +371,14 @@ def submit_drive_test_with_files(
     report_link: str | None = Form(None, max_length=500),
     comment: str | None = Form(None, max_length=1000),
     files: list[UploadFile] = File(default=[]),
+    village_ids: list[int] = Form(default=[]),
     db: Session = Depends(get_db),
     user: User = Depends(require_access(F.FIELD_RESULTS, "edit")),
 ):
-    """The same submission with report files in the same request. No UEP
-    screen sends a file since UEP-34; the endpoint stays for old clients."""
-    return _submit_drive_test(db, user, work_item_id, execution_date, report_link, files, comment)
+    """The submission with its SSV reports (UEP-52): ``files[i]`` is the report
+    of village ``village_ids[i]``, and every village of the site needs one
+    (a site sent back keeps the reports it already has)."""
+    return _submit_drive_test(db, user, work_item_id, execution_date, report_link, files, comment, village_ids)
 
 
 DT_ALREADY_WAITING = "A drive test for this site is already waiting for review."
@@ -438,14 +440,22 @@ def _store_evidence(db: Session, dt: DriveTest, file: UploadFile, user: User) ->
 
 def _submit_drive_test(db: Session, user: User, work_item_id: int, execution_date,
                        report_link: str | None, files: list[UploadFile],
-                       comment: str | None = None) -> dict:
+                       comment: str | None = None, village_ids: list[int] | None = None) -> dict:
     wi = _load_work_item(work_item_id, db, user)
     _require_active_assignment(wi, user)
-    if len(files) > evidence_store.MAX_FILES_PER_SUBMISSION:
+    villages = dt_ssv.site_villages(db, wi)
+    if len(files) > max(evidence_store.MAX_FILES_PER_SUBMISSION, len(villages)):
         raise HTTPException(
-            422, f"Attach at most {evidence_store.MAX_FILES_PER_SUBMISSION} files to one drive test.",
+            422, f"Attach at most {max(evidence_store.MAX_FILES_PER_SUBMISSION, len(villages))} files to one drive test.",
         )
     _check_drive_test_submission(wi, execution_date, comment)
+    new_reports = earlier = {}
+    if dt_ssv.SSV_REQUIRED and villages:
+        new_reports = dt_ssv.pair_files(villages, files, village_ids or [])
+        earlier = dt_ssv.earlier_reports(wi)
+        dt_ssv.require_complete(dt_ssv.missing_villages(villages, new_reports, earlier))
+    else:
+        new_reports = {i: f for i, f in enumerate(files)}
     for prev in wi.drive_tests:
         if prev.is_active:
             prev.is_active = False
@@ -463,8 +473,13 @@ def _submit_drive_test(db: Session, user: User, work_item_id: int, execution_dat
     )
     wi.drive_tests.append(dt)
     db.flush()
-    for file in files:
-        _store_evidence(db, dt, file, user)
+    if dt_ssv.SSV_REQUIRED and villages:
+        for vid, file in new_reports.items():
+            _store_evidence(db, dt, file, user).village_id = vid
+        db.add_all(dt_ssv.carry_over(dt, villages, new_reports, earlier))
+    else:
+        for file in files:
+            _store_evidence(db, dt, file, user)
     refresh_stage(wi)
     record_audit(
         db, user_id=user.id, action=audit_actions.SUBMITTED,
@@ -626,6 +641,56 @@ def upload_drive_test_evidence(
     db.commit()
     db.refresh(record)
     return EvidenceOut.model_validate(record)
+
+
+def _visible_drive_test(db: Session, user: User, drive_test_id: int) -> DriveTest:
+    dt = db.get(DriveTest, drive_test_id)
+    # Same answer for absent and out-of-scope, as for a single file.
+    if dt is None or dt.work_item_id not in set(db.execute(visible_work_item_ids(user, db)).scalars()):
+        raise HTTPException(404, "Drive test not found")
+    return dt
+
+
+@router.get("/drive-tests/{drive_test_id}/ssv")
+def list_drive_test_ssv(
+    drive_test_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user),
+):
+    """The SSV report of each village of a drive test (UEP-52)."""
+    dt = _visible_drive_test(db, user, drive_test_id)
+    names = {v.id: v for v in dt_ssv.site_villages(db, db.get(WorkItem, dt.work_item_id)).values()}
+    return [
+        {
+            "evidence_id": ev.id, "village_id": ev.village_id,
+            "village_name": names[ev.village_id].village_name if ev.village_id in names else None,
+            "village_code": names[ev.village_id].village_code if ev.village_id in names else None,
+            "filename": ev.original_filename, "size_bytes": ev.size_bytes,
+        }
+        for ev in sorted(dt.evidence, key=lambda e: e.id) if ev.village_id is not None
+    ]
+
+
+@router.get("/drive-tests/{drive_test_id}/ssv.zip")
+def download_drive_test_ssv_zip(
+    drive_test_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user),
+):
+    """Every SSV report of a drive test in one ZIP, each named after its village."""
+    import io
+    import zipfile
+
+    dt = _visible_drive_test(db, user, drive_test_id)
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_STORED) as zf:
+        for ev in sorted(dt.evidence, key=lambda e: e.id):
+            if ev.village_id is None:
+                continue
+            try:
+                zf.writestr(f"{ev.village_id}_{ev.original_filename.replace('/', '_')}", evidence_store.read(db, ev.stored_path))
+            except evidence_store.FileMissing:
+                continue
+    return Response(
+        content=buf.getvalue(), media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="ssv_drive_test_{dt.id}.zip"', "X-Content-Type-Options": "nosniff"},
+    )
 
 
 @router.get("/drive-tests/evidence/{evidence_id}/download")
