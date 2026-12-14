@@ -24,7 +24,7 @@
 .jy-step.is-done .jy-node::after { content: ""; position: absolute; left: 4px; top: 1px; width: 4px; height: 8px; border: solid var(--uep-surface); border-width: 0 2px 2px 0; transform: rotate(45deg); }
 .jy-step.is-in_progress .jy-node { width: 20px; height: 20px; border-color: var(--uep-text); box-shadow: 0 0 0 4px var(--uep-chrome-fill); }
 .jy-step.is-in_progress .jy-node::after { content: ""; position: absolute; inset: 3px; border-radius: var(--uep-radius-pill); background: var(--uep-text); }
-.jy-name { margin-top: 4px; font-weight: var(--uep-weight-semibold); color: var(--uep-text); }
+.jy-name { margin-top: 4px; font-size: var(--uep-t-14); line-height: 20px; font-weight: var(--uep-weight-semibold); color: var(--uep-text); }
 .jy-sub { font-size: var(--uep-t-12); line-height: 16px; color: var(--uep-text-3); }
 .jy-step.is-in_progress .jy-sub { color: var(--uep-text); font-weight: var(--uep-weight-semibold); }
 .jy-step.is-upcoming .jy-name { color: var(--uep-text-3); font-weight: var(--uep-weight-regular); }
@@ -42,6 +42,7 @@
 .jy-bar { height: 6px; border-radius: var(--uep-radius-sm); background: var(--uep-chrome-fill); overflow: hidden; }
 .jy-bar i { display: block; height: 100%; border-radius: var(--uep-radius-sm); background: var(--uep-ins-done); transform-origin: left; animation: jy-grow var(--uep-m-700) var(--uep-m-ease) .2s both; }
 .jy-lane-end { display: flex; flex-direction: column; min-width: 150px; text-align: right; }
+.jy-lane-end b { font-size: var(--uep-t-14); line-height: 20px; }
 .jy-lane-end small { font-size: var(--uep-t-12); line-height: 16px; color: var(--uep-text-3); }
 .jy-lane.is-off .jy-lane-end b { color: var(--uep-text-3); font-weight: var(--uep-weight-regular); }
 

@@ -16,7 +16,7 @@
 .ssv-link { padding: 0; border: 0; background: none; color: var(--uep-text); font: inherit; text-decoration: underline; cursor: pointer; }
 .ssv-note { margin: 0; color: var(--uep-danger); font-size: var(--uep-t-12); animation: ssv-in 240ms var(--uep-m-ease); }
 .ssv-list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.ssv-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 52px; padding: 8px 8px 8px 12px; border: 1px solid var(--uep-border); border-radius: var(--uep-radius-card); transition: border-color 120ms, background-color 120ms; }
+.ssv-row { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 52px; padding: 8px 8px 8px 12px; border: 1px solid var(--uep-border); border-radius: var(--uep-radius-card); transition: border-color 120ms, background-color 120ms; }
 .ssv-row.is-over { border-color: var(--uep-text); background: var(--uep-chrome-hover); }
 .ssv-row.is-error { border-color: var(--uep-danger); }
 .ssv-village { display: flex; flex-direction: column; min-width: 0; }

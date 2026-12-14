@@ -17,7 +17,7 @@ const STEPS = [
   { name: 'Step 3 Drive test Assign', path: '/drive-test?tab=assign', title: 'Drive test · Assign', list: true, panel: true },
   { name: 'Step 4 Tests', path: '/drive-test?tab=tests', title: 'Drive test · Tests', list: true },
   { name: 'DT done', path: '/drive-test?tab=done', title: 'DT done' },
-  { name: 'Remediation', path: '/health-check?tab=remediation', title: 'Exceptions · Remediation', list: true },
+  { name: 'Problematic basket', path: '/health-check?tab=remediation', title: 'Exceptions · Problematic basket', list: true },
   { name: 'Re-routes', path: '/health-check?tab=reroutes', title: 'Exceptions · Re-routes' },
   { name: 'History', path: '/drive-test?tab=history', title: 'History' },
 ]
