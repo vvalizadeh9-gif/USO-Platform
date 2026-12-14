@@ -4,7 +4,7 @@ import Icon from '../components/Icon'
 import AppTile from './AppTile'
 import RailBrand from './RailBrand'
 import RailGlobal from './RailGlobal'
-import { HOME_APP, appState, pageCount } from './appRegistry'
+import { HOME_APP, appRoute, appState, pageCount } from './appRegistry'
 import { useRailCollapsed } from './useRailCollapsed'
 import { formatNumber } from '../lib/numbers'
 import '../styles/chrome.css'
@@ -14,7 +14,7 @@ import '../styles/chrome.css'
  * desktop. Three blocks, top to bottom:
  *
  * - brand: the UEP mark (Home), the app launcher and the collapse button;
- * - app: Home, then the current app as one group: its tile and name, and its
+ * - app: Home, then the current app as one group (Rollout today, UEP-55, pins Insights under Home instead): its tile and name, and its
  *   pages under it (a Carbon icon, the label, the UEP-32 pending count or late
  *   pill), joined to the name by a guide line. On Home only
  *   Home is listed: the Apps panel lists the apps (UEP-49 §3);
@@ -25,16 +25,22 @@ import '../styles/chrome.css'
  * readers still hear them), each item shows a tooltip, and the app's tile and
  * page icons sit together in one rounded block.
  */
-export default function AppRail({ app, activePage, counts = {}, late = {}, apps = [], user, home = false, onSignOut }) {
+export default function AppRail({ app, activePage, counts = {}, late = {}, apps = [], user, home = false, pinned = null, onSignOut }) {
   const [collapsed, toggle] = useRailCollapsed(home)
   return (
     <aside className={`uep-rail uep-chrome${collapsed ? ' is-collapsed' : ''}`} aria-label="Side bar">
       <RailBrand apps={apps} collapsed={collapsed} onToggle={toggle} />
       <div className="uep-rail-app">
-        <Link to="/home" className={`uep-rail-item${app ? '' : ' is-active'}`} aria-current={app ? undefined : 'page'} data-tip="Home">
+        <Link to="/home" className={`uep-rail-item${app ? '' : ' is-active'}`} aria-current={app ? undefined : 'page'} data-tip={pinned ? 'Rollout today' : 'Home'}>
           <AppTile app={HOME_APP} size={24} />
-          <span className="uep-rail-label uep-rail-row-label">Home</span>
+          <span className="uep-rail-label uep-rail-row-label">{pinned ? 'Rollout today' : 'Home'}</span>
         </Link>
+        {pinned && (
+          <Link to={appRoute(pinned)} state={appState(pinned)} className="uep-rail-item" data-tip={pinned.name}>
+            <AppTile app={pinned} size={24} />
+            <span className="uep-rail-label uep-rail-row-label">{pinned.name}</span>
+          </Link>
+        )}
         {app && <AppBlock app={app} activePage={activePage} counts={counts} late={late} />}
       </div>
       <RailGlobal user={user} collapsed={collapsed} onSignOut={onSignOut} />

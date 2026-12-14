@@ -9,6 +9,8 @@ no quota for one).
   bypassed the listener that normally keeps it current.
 * Freeze the Month book month that has just closed (UEP-48), once: a month
   that has a row is never touched again.
+* Email Rollout today to its subscribers on Monday from 08:00 Tehran (UEP-55),
+  once a week each.
 
 Every backend pod runs the loop, hourly. A PostgreSQL advisory lock, taken
 for the transaction, lets only one pod do the work at a time; the others skip
@@ -48,7 +50,7 @@ def _take_lock(db: Session) -> bool:
 def run_once(db: Session, now: datetime | None = None) -> dict | None:
     """Run both jobs if this pod gets the lock. Returns what was done, or None
     when another pod holds the lock."""
-    from app.services import access_admin, lifecycle_stage, system_health
+    from app.services import access_admin, lifecycle_stage, rollout, system_health
     from app.services.data_import import batches as import_batches
     from app.services.month_book import store as month_book
 
@@ -73,11 +75,18 @@ def run_once(db: Session, now: datetime | None = None) -> dict | None:
     except Exception:  # noqa: BLE001
         frozen = None
         log.exception("month book freeze failed; will retry next round")
+    # UEP-55: the Monday email, in its own savepoint for the same reason.
+    try:
+        with db.begin_nested():
+            rollout_emails = rollout.send_due(db, now)
+    except Exception:  # noqa: BLE001
+        rollout_emails = None
+        log.exception("rollout email failed; will retry next round")
     db.commit()  # Also releases the transaction-scoped lock.
     if expired:
         log.info("expired access exceptions removed", extra={"count": expired})
     return {"expired_exceptions": expired, "snapshot": today.isoformat(), "restaged": restaged,
-            "expired_previews": expired_previews, "month_book_frozen": frozen}
+            "expired_previews": expired_previews, "month_book_frozen": frozen, "rollout_emails": rollout_emails}
 
 
 def _run_in_thread() -> None:

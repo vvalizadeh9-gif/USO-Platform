@@ -26,7 +26,7 @@ export default function MapPage() {
         tabs={<QueryTabs tabs={MAPS.map((m) => ({ id: m.key, label: m.label }))} value={map} label="Map" />}
       />
       <main className="ins-main">
-        {data ? <CoverageMap data={data} map={map} /> : <RpCard label="Map" loading={loading} error={error} onRetry={retry} />}
+        {data ? <CoverageMap data={data} map={map} initial={params.get('province')} /> : <RpCard label="Map" loading={loading} error={error} onRetry={retry} />}
       </main>
     </div>
   )

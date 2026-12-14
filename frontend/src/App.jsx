@@ -31,6 +31,7 @@ const BasketPage = lazyPage(() => import('./pages/filing/BasketPage'))
 const ValidationPage = lazyPage(() => import('./pages/validation/ValidationPage'))
 const MonthlyPlan = lazyPage(() => import('./pages/monthlyplan/MonthlyPlan'))
 const AcceptanceDashboard = lazyPage(() => import('./pages/reports/AcceptanceDashboard'))
+const RolloutToday = lazyPage(() => import('./pages/rollout/RolloutToday.jsx'))
 const StatusPage = lazyPage(() => import('./pages/insights/status/StatusPage.jsx'))
 const MapPage = lazyPage(() => import('./pages/insights/map/MapPage.jsx'))
 const DaybookPage = lazyPage(() => import('./pages/insights/daybook/DaybookPage.jsx'))
@@ -221,6 +222,11 @@ export default function App() {
               is PM and Viewer only. Acceptance baskets is gone; its address
               lands on Status. */}
           <Route path="/insights/acceptance-baskets" element={<Navigate to="/reports/status?tab=why" replace />} />
+          {/* UEP-55: Viewer's landing; PM may open it too. */}
+          <Route
+            path="/rollout"
+            element={<Protected need={{ all: [AREA.ROLES_PERFORMANCE, canCompare] }}><RolloutToday /></Protected>}
+          />
           <Route path="/reports/status" element={<Protected need={AREA.ROLES_PERFORMANCE}><StatusPage /></Protected>} />
           <Route path="/reports/map" element={<Protected need={AREA.ROLES_PERFORMANCE}><MapPage /></Protected>} />
           <Route path="/reports/daybook" element={<Protected need={AREA.ROLES_PERFORMANCE}><DaybookPage /></Protected>} />

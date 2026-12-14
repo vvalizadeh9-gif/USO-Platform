@@ -88,7 +88,10 @@ export default function AppShell() {
     () => (mustChangePassword ? [] : appsFor(user)),
     [mustChangePassword, user],
   )
-  const isHome = location.pathname === '/home'
+  // UEP-55: Rollout today is the Viewer's home: the same collapsed rail, and
+  // no page header (the page has no tabs, search or filters).
+  const rollout = location.pathname === '/rollout'
+  const isHome = location.pathname === '/home' || rollout
   // A page shared by two apps (a dashboard in its own app and in Insights)
   // stays in the app the user opened: the link's state says which, else the
   // app last shown (kept for the tab, so a reload keeps it too).
@@ -120,10 +123,11 @@ export default function AppShell() {
         <div className="uep-shell-body">
           {!phone && (
             <AppRail app={isHome ? null : app} activePage={page} counts={counts} late={late}
-              apps={apps} user={user} home={isHome} onSignOut={logout} />
+              apps={apps} user={user} home={isHome} pinned={rollout ? apps.find((a) => a.id === 'insights') : null}
+              onSignOut={logout} />
           )}
           <main className={`main main-${pageMode} uep-shell-main ${isHome ? 'is-home' : ''} ${skinned ? 'is-skin' : ''}`.trim()}>
-            {!phone && headers === 0 && <PageHeader fallback title={page?.label ?? app?.name ?? 'Home'} />}
+            {!phone && !rollout && headers === 0 && <PageHeader fallback title={page?.label ?? app?.name ?? 'Home'} />}
             <PageCrumbContext.Provider value={setPageCrumb}>
             <PageModeContext.Provider value={pageModeValue}>
               <motion.div

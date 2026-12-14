@@ -56,6 +56,7 @@ vi.mock('./pages/filing/BasketPage', () => located('my-basket'))
 vi.mock('./pages/validation/ValidationPage', () => located('validation'))
 vi.mock('./pages/monthlyplan/MonthlyPlan', () => page('monthly-plan'))
 vi.mock('./pages/reports/AcceptanceDashboard', () => page('acceptance'))
+vi.mock('./pages/rollout/RolloutToday.jsx', () => page('rollout'))
 vi.mock('./pages/insights/status/StatusPage.jsx', () => located('status'))
 vi.mock('./pages/insights/map/MapPage.jsx', () => located('map'))
 vi.mock('./pages/insights/daybook/DaybookPage.jsx', () => located('daybook'))
@@ -147,9 +148,9 @@ describe('where "/" lands', () => {
     expect(await landOn('/')).toBe('home')
   })
 
-  it('sends a Viewer to Insights › Status', async () => {
+  it('sends a Viewer to Rollout today', async () => {
     signedInAs('Viewer')
-    expect(await landOn('/')).toBe('status')
+    expect(await landOn('/')).toBe('rollout')
   })
 })
 
@@ -161,7 +162,7 @@ describe('the Home route', () => {
   })
 
   it.each([
-    ['Viewer', 'status'],
+    ['Viewer', 'rollout'],
     ['Admin', 'admin'],
   ])('sends %s to their own landing instead of a Home they do not have', async (role, home) => {
     signedInAs(role)
@@ -315,6 +316,16 @@ describe('role access matrix routes', () => {
     expect(await landOn('/reports/month-book')).toBe('month-book')
     cleanup()
     expect(await landOn('/admin/activity')).toBe('activity')
+  })
+
+  it.each(['PM', 'Viewer'])('opens Rollout today for %s', async (role) => {
+    signedInAs(role)
+    expect(await landOn('/rollout')).toBe('rollout')
+  })
+
+  it.each(['Coordinator', 'Contractor', 'RegionalManager'])('keeps %s out of Rollout today', async (role) => {
+    signedInAs(role)
+    expect(await landOn('/rollout')).toBe('no-access')
   })
 
   it.each(['Coordinator', 'Contractor'])('keeps %s out of Month book and User activity', async (role) => {

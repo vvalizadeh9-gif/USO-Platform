@@ -524,13 +524,14 @@ def _approved_sites(villages, test) -> int:
     return sum(D.site_approved(flags) for flags in by_site.values())
 
 
-def _stage_counts(status_: Status) -> dict[str, dict]:
+def stage_counts(villages: list[F.VillageNow], own: bool = False) -> dict[str, dict]:
+    """Villages and sites at each chain step: Status's numbers (and Rollout
+    today's, UEP-55)."""
     out = {}
-    for key, members in status_.stages.items():
+    for key, members in _stages(villages, own).items():
         counts = _count(members)
         if key in APPROVED_TESTS:
-            test = APPROVED_TESTS[key]
-            counts["sites"] = _approved_sites(status_.villages, test)
+            counts["sites"] = _approved_sites(villages, APPROVED_TESTS[key])
         out[key] = counts
     return out
 
@@ -559,7 +560,7 @@ BASE_LABELS = {"assigned": "assigned", "on_air": "on air", "dt_done": "DT done"}
 
 
 def _chain(status_: Status) -> list[dict]:
-    counts = _stage_counts(status_)
+    counts = stage_counts(status_.villages, status_.own)
     total = counts["assigned"]["villages"]
     nat = status_.national
     items = []
@@ -649,9 +650,9 @@ def _groups(entries: list[Entry]) -> list[dict]:
     return [{"group": g, "villages": len(by_group[g])} for g in GROUP_ORDER if g in by_group]
 
 
-def _column(status_: Status, column: Column, stage_counts: dict) -> dict:
+def _column(status_: Status, column: Column, counts: dict) -> dict:
     pending = _count(column.pending)
-    base = stage_counts[column.base_key]
+    base = counts[column.base_key]
     return {
         "pending": pending,
         "base": {"key": column.base_key, "label": BASE_LABELS[column.base_key], **base},
@@ -665,7 +666,7 @@ def _column(status_: Status, column: Column, stage_counts: dict) -> dict:
 
 def payload(db: Session, user, scope_text: str | None) -> dict:
     s = build(db, user, scope_text)
-    counts = _stage_counts(s)
+    counts = stage_counts(s.villages, s.own)
     return {
         "as_of": s.today.isoformat(),
         "scope": scope_dict(s.scope),

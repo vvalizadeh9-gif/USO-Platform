@@ -886,3 +886,19 @@ body.dark {
     transition: none !important;
   }
 }
+
+/* ---------- Rollout today (UEP-55). MTN yellow and charcoal only: the funnel
+   bars, the ribbons between them, and the grey bars of the lowest provinces.
+   Neutrals are the chrome tokens above. ---------- */
+:root, body.light {
+  --uep-rt-gold-0: #ffd84d;
+  --uep-rt-gold-1: #ffcb05;
+  --uep-rt-gold-2: #edb500;
+  --uep-rt-ribbon: rgba(255, 203, 5, .26);
+  --uep-rt-bar: #8d8d8d;
+  --uep-rt-on-brand: #202020;   /* text on a yellow fill, in both themes */
+}
+body.dark {
+  --uep-rt-ribbon: rgba(255, 203, 5, .16);
+  --uep-rt-bar: #6b7079;
+}

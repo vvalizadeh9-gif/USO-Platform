@@ -29,14 +29,19 @@ const MAP_WIDTH = iranMap.viewBox.split(' ').map(Number)[2]
 const NAME_PX = 12
 const FIGURE_PX = 14
 
-export default function CoverageMap({ data, map }) {
+export default function CoverageMap({ data, map, initial = null }) {
   const shown = map
-  const [picked, setPicked] = useState(null)
+  const [picked, setPicked] = useState(initial)
   const [lockedBand, setLockedBand] = useState(null)
   const [hoverId, setHoverId] = useState(null)
 
-  // ICT ↔ CRA: the pick clears.
-  useEffect(() => setPicked(null), [map])
+  // ICT ↔ CRA: the pick clears (not on arrival: UEP-55 opens the map with a province picked).
+  const arrivedOn = useRef(map)
+  useEffect(() => {
+    if (arrivedOn.current === map) return
+    arrivedOn.current = map
+    setPicked(null)
+  }, [map])
 
   // A pick (or clearing it) drops the hover a list row may have left behind.
   useEffect(() => setHoverId(null), [picked])

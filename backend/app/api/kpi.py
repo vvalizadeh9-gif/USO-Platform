@@ -35,7 +35,7 @@ from app.schemas import (
     ProvinceMappingWrite,
 )
 from app.schemas.roles_performance import AreaPayload, MonthPayload
-from app.services import gap_export, kpi, kpi_export, kpi_mapping, province_assignment
+from app.services import gap_export, kpi, kpi_export, kpi_mapping, province_assignment, rollout
 from app.services.performance import area as perf_area
 from app.services.performance import export as perf_export
 from app.services.performance import holders as perf_holders
@@ -142,6 +142,30 @@ _SCOPE = Query(
     description="lens:key (rm:Name, region:Name, contractor:Name, province:Name) or country. "
     "A coordinator or regional manager may name a contractor working in their scope.",
 )
+
+
+@router.get("/rollout")
+def roles_rollout(
+    db: Session = Depends(get_db),
+    user: User = Depends(require_access(F.ROLES_PERFORMANCE)),
+) -> dict:
+    """Rollout today (UEP-55): this month, the funnel and the provinces, for the
+    whole country. PM and Viewer only."""
+    return rollout.payload(db, user)
+
+
+class RolloutSubscriptionIn(BaseModel):
+    subscribed: bool
+
+
+@router.put("/rollout/subscription")
+def put_rollout_subscription(
+    body: RolloutSubscriptionIn,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_access(F.ROLES_PERFORMANCE)),
+) -> dict:
+    """Email me Rollout today every Monday: on or off, for the caller only."""
+    return {"subscribed": rollout.subscribe(db, user, body.subscribed)}
 
 
 @router.get("/status")
