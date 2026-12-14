@@ -128,7 +128,7 @@ export const APPS = Object.freeze([
         icon: 'send', tile: '--uep-app-drive-test',
       },
       {
-        id: 'remediation', section: 'Exceptions', label: 'Remediation', route: '/health-check?tab=remediation', need: [F.HC_WORK, 'edit'], queues: ['hc_reroutes'],
+        id: 'remediation', section: 'Exceptions', label: 'Problematic basket', route: '/health-check?tab=remediation', need: [F.HC_WORK, 'edit'], queues: ['hc_reroutes'],
         icon: 'tool-kit', tile: '--uep-app-monthly-plan',
         also: ['/health-check?tab=reroutes'],
       },

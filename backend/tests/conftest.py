@@ -85,6 +85,18 @@ def _fresh_access_cache():
     yield
 
 
+@pytest.fixture(autouse=True)
+def _ssv_not_required(request, monkeypatch):
+    """UEP-52 makes an SSV report per village mandatory. The older drive-test
+    tests are about other rules and send a date only, so the rule is off for
+    them; test_dt_ssv.py turns it back on (marker ``ssv_required``)."""
+    from app.services import dt_ssv
+
+    if not request.node.get_closest_marker("ssv_required"):
+        monkeypatch.setattr(dt_ssv, "SSV_REQUIRED", False)
+    yield
+
+
 @pytest.fixture
 def captcha_on(monkeypatch):
     """Switch the login captcha back on for one test (UEP-26 turned it off).

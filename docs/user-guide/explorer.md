@@ -90,16 +90,33 @@ At the top right, two numbers:
   and how many villages that authority still has pending. Hidden when nothing
   is pending.
 
-The **timeline** draws the site's steps to scale: a long step looks long.
-Above the line, the days each step took ("8 d", or "16 d so far" for the open
-one); below it, each step and its date, with **On air** and **DT done** in
-bold blue. A dashed line marks **Today**. Once the drive test is done the line
-splits in two: the **ICT** lane (plum) and the **CRA** lane (blue), each
+A one-line **story** says where the site is, for example "Waiting for the
+drive test" or "3 villages wait for ICT and CRA".
+
+The **timeline** shows the steps equally spaced, so a short step is not
+squeezed: **On air**, **Health check**, **Assigned** and **Drive test**, each
+with its date, and a pill between them with the days that step took ("8 d").
+After the drive test the line splits in two lanes, **ICT** and **CRA**, each
 filling as villages are approved and ending in "**2** of 3 approved", or "All
-approved" with the date. *Sent to ICT* sits on the ICT lane. Steps still to
-come are a dashed grey tail. A step CPM imported without a date shows "—".
+approved" with the date. *Sent to ICT* sits on the ICT lane. A step CPM
+imported without a date shows "—".
+
+A site that is **not on air** shows what it is waiting for instead:
+**Referral**, the **CPM stage** it is at now, and **On air** (waiting), with
+the days since referral. An **After on air** strip lists the steps that
+follow.
 
 **Sent to ICT in batch #n** beside the title opens that Submissions batch.
+
+### The SSV report (contractors)
+
+When a contractor sends a drive test (My drive tests, or **Take action** on
+the site), every village needs its **SSV report**, one file per village (PDF,
+XLSX or ZIP, up to 20 MB). Drop all files in the box together: each goes to
+the village whose code is in its file name; or use a village's own row.
+**Send for approval** stays locked until the date and all reports are in. When
+a site is sent back, only the villages you change need a new file. The
+coordinator downloads all reports of a drive test as one ZIP from the Tests list.
 
 ### Acceptance by village
 

@@ -61,6 +61,9 @@ export function record({ villages = VILLAGES, ...over } = {}) {
       province: 'کرمان',
       site_type: 'New Site',
       hadaf_villages: villages.length,
+      referral_date: '2026-08-01',
+      cpm_stage: 'راه_اندازی_دائم',
+      power_status: null,
     },
     journey: {
       steps: [

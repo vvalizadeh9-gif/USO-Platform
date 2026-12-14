@@ -57,6 +57,8 @@ function readLastApp() {
 /** Phones keep the UEP-13 §3.15 layout: the slim header and the bottom bar. */
 const PHONE = '(max-width: 767px)'
 
+const SKINNED_APPS = new Set(['explorer', 'drive-test'])
+
 /**
  * Every signed-in page (UEP-47, Design C): the rail on the left holds the app
  * chrome; the page draws its own 52px PageHeader, fed the breadcrumb and the
@@ -93,6 +95,8 @@ export default function AppShell() {
   const lastApp = useRef(readLastApp())
   const preferAppId = location.state?.app ?? lastApp.current
   const { app, page } = locate(apps, location.pathname, location.search, preferAppId)
+  // UEP-52: Explorer and the Drive test app take Home's palette, so they follow the theme.
+  const skinned = !isHome && SKINNED_APPS.has(app?.id)
   useEffect(() => {
     if (!app) return
     lastApp.current = app.id
@@ -118,7 +122,7 @@ export default function AppShell() {
             <AppRail app={isHome ? null : app} activePage={page} counts={counts} late={late}
               apps={apps} user={user} home={isHome} onSignOut={logout} />
           )}
-          <main className={`main main-${pageMode} uep-shell-main ${isHome ? 'is-home' : ''}`.trim()}>
+          <main className={`main main-${pageMode} uep-shell-main ${isHome ? 'is-home' : ''} ${skinned ? 'is-skin' : ''}`.trim()}>
             {!phone && headers === 0 && <PageHeader fallback title={page?.label ?? app?.name ?? 'Home'} />}
             <PageCrumbContext.Provider value={setPageCrumb}>
             <PageModeContext.Provider value={pageModeValue}>

@@ -71,7 +71,7 @@ for (const viewport of VIEWPORTS) {
         await open(page, id)
         await expectNoPageScroll(page)
         await expect(page.getByRole('region', { name: 'Site passport' })).toBeInViewport({ ratio: 1 })
-        await expect(page.locator('.exr')).toBeInViewport({ ratio: 1 })
+        await expect(page.locator('.jy')).toBeInViewport({ ratio: 1 })
         const table = page.locator('.exa-scroll')
         await table.evaluate((el) => el.scrollTo(0, el.scrollHeight))
         await expect(table.locator('thead th').first()).toBeInViewport()
@@ -136,7 +136,7 @@ test.describe('content at 1440×900', () => {
     const name = page.locator('.exa-village-name').first()
     const { height, line } = await name.evaluate((el) => ({ height: el.getBoundingClientRect().height, line: Number.parseFloat(getComputedStyle(el).lineHeight) }))
     expect(height).toBeGreaterThan(line * 1.5)
-    await expect(page.locator('.exr-ms').first()).toContainText('—')
+    await expect(page.locator('.jy-sub').filter({ hasText: '—' }).first()).toBeVisible()
     await expect(page.locator('.exj-stats')).toContainText('—')
   })
 

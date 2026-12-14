@@ -56,7 +56,7 @@ PIPELINE_ONLY: dict[str, QueueDefinition] = {
         _pipeline_queue("dt_in_test", Stage.DT, "With contractor", lifecycle.sites_to_drive_test),
         _pipeline_queue("dt_sent_back", Stage.DT, "Sent back", lifecycle.returned_to_redo),
         _pipeline_queue(
-            "hc_remediation", Stage.HC, "Remediation", lifecycle.fixes, kind=SlaKind.CATEGORY,
+            "hc_remediation", Stage.HC, "Problematic basket", lifecycle.fixes, kind=SlaKind.CATEGORY,
             entity="remediation",
         ),
     )

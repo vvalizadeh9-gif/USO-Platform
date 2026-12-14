@@ -18,7 +18,7 @@ import Select from '../../components/Select'
  * `actions` (explorerModel.workflowActions) decides which forms show; the
  * server re-checks every one of them.
  */
-export default function TakeActionDrawer({ open, onClose, workItemId, workflow, onAirDate, actions, onDone }) {
+export default function TakeActionDrawer({ open, onClose, workItemId, workflow, onAirDate, villages = [], actions, onDone }) {
   const toast = useToast()
   const [contractors, setContractors] = useState([])
 
@@ -59,6 +59,8 @@ export default function TakeActionDrawer({ open, onClose, workItemId, workflow, 
             <DriveTestSubmitForm
               onAirDate={onAirDate}
               needsComment={Boolean(workflow?.dt_sent_back)}
+              villages={villages}
+              keptVillageIds={workflow?.ssv_kept}
               onSubmit={(payload) =>
                 act(() => submitDriveTest(workItemId, payload), 'Drive test submitted for review')
               }

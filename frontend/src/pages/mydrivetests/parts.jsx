@@ -123,6 +123,8 @@ export function ToDoPanel({ row, onClose, onHistory, onSubmit, onReturn }) {
       <DriveTestSubmitForm
         onAirDate={row.on_air_date}
         needsComment={row.status === 'sent_back'}
+        villages={row.villages}
+        keptVillageIds={row.ssv_kept}
         onSubmit={onSubmit}
         footer={<ReturnToCoordinatorForm onSubmit={onReturn} />}
       >

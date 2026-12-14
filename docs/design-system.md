@@ -307,7 +307,7 @@ The Health check and Drive test work pages are **one pipeline on two pages** (`p
 
 ### Pipeline strip: the standard for staged workflows
 
-One white strip (1px `--uep-border`, radius 12, padding 6) in four groups split by 1px `--uep-divider` lines: Health check (flex 3, steps 1–3), Drive test (flex 3, steps 4–6), Outcome (flex 1, DT done) and Side loops (flex 1.35: Remediation, Re-routes, Sent back). Group captions are 12px/500 `--uep-text-3`, in sentence case.
+One white strip (1px `--uep-border`, radius 12, padding 6) in four groups split by 1px `--uep-divider` lines: Health check (flex 3, steps 1–3), Drive test (flex 3, steps 4–6), Outcome (flex 1, DT done) and Side loops (flex 1.35: Problematic basket, Re-routes, Sent back). Group captions are 12px/500 `--uep-text-3`, in sentence case.
 
 - **Step tile** (a button, radius 8, padding `6px 10px 10px`, hover `--uep-page`): an 18px number circle and the short name (13px/500, ellipsis); the figure (24px/600, 20px when tight) with "**N late**" beside it only when there are any; and a 6px **volume bar** showing the step's count ÷ the largest of the six (minimum 3%), teal for steps 1–3 and cobalt for 4–6, `aria-hidden`.
 - **DT done tile:** a green check circle, with "To acceptance" in place of the bar.
@@ -358,7 +358,7 @@ Supersedes the strip, AssignPanel and WaitingCell notes above for the six Drive 
 
 ### Flow strip
 
-One white card (1px `--uep-border`, radius 12) in three groups split by 1px dividers: **Health check** (1 · Assign → 2 · Checks), **Drive test** (3 · Assign → 4 · Tests) and **Exceptions** (Remediation, DT done). Group caption 12/500 `--uep-text-3`; a grey Carbon `chevron--right` between steps. Each step is a tab: label 13/500 `--uep-text-2`, the number 24/600 tabular, `N to decide` (13/500 cobalt) and `N late` (13/500 `--uep-danger`, only when > 0). Always "late", never "overdue". DT done shows a green `checkmark--filled` and is not a tab. No band notes, owner lines, hatching or fills. The page heading has no meta line and the rail shows no count for the four steps (`railCount: false`); Remediation and Submissions keep theirs.
+One white card (1px `--uep-border`, radius 12) in three groups split by 1px dividers: **Health check** (1 · Assign → 2 · Checks), **Drive test** (3 · Assign → 4 · Tests) and **Exceptions** (Problematic basket, DT done). Group caption 12/500 `--uep-text-3`; a grey Carbon `chevron--right` between steps. Each step is a tab: label 13/500 `--uep-text-2`, the number 24/600 tabular, `N to decide` (13/500 cobalt) and `N late` (13/500 `--uep-danger`, only when > 0). Always "late", never "overdue". DT done shows a green `checkmark--filled` and is not a tab. No band notes, owner lines, hatching or fills. The page heading has no meta line and the rail shows no count for the four steps (`railCount: false`); Problematic basket and Submissions keep theirs.
 
 ### Selected states (no blue fill)
 

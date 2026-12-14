@@ -183,23 +183,39 @@ describe('the journey', () => {
     expect(stats).not.toHaveTextContent('Oldest pending')
   })
 
-  it('names every step, its date or days so far, and both lanes on the ribbon', async () => {
+  it('names every step, its date and both lanes on the ribbon', async () => {
     await draw()
     expect(screen.getByRole('img', { name: /^On air 2 Sept 2026; Health check 9 Sept 2026;/ })).toHaveAccessibleName(
-      'On air 2 Sept 2026; Health check 9 Sept 2026; Assigned 16 Sept 2026; DT done 30 Sept 2026; '
-      + 'Sent to ICT in progress, 14 days so far; Acceptance not yet; ICT 1 of 3 approved; CRA 1 of 3 approved',
+      'On air 2 Sept 2026; Health check 9 Sept 2026; Assigned 16 Sept 2026; Drive test 30 Sept 2026; '
+      + 'ICT 1 of 3 approved; CRA 1 of 3 approved',
     )
   })
 
-  it('draws real proportions, the fork lanes and Today at the measured width', async () => {
-    const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1100)
+  it('draws equal steps with the days between them, then ICT and CRA as two lanes', async () => {
     await draw()
-    const ribbon = document.querySelector('.exr')
-    expect(ribbon.querySelectorAll('.exr-lane')).toHaveLength(2)
-    expect(ribbon.querySelector('.exr-today')).not.toBeNull()
-    expect([...ribbon.querySelectorAll('.exr-dur')].map((d) => d.textContent)).toEqual(['7 d', '7 d', '14 d', expect.stringMatching(/ d so far$/)])
-    expect(ribbon.querySelector('.exr-ms.is-big .exr-ms-date')).toHaveTextContent('2 Sept 2026')
-    width.mockRestore()
+    const ribbon = document.querySelector('.jy')
+    expect([...ribbon.querySelectorAll('.jy-gap')].map((d) => d.textContent)).toEqual(['7 d', '7 d', '14 d'])
+    expect(ribbon.querySelectorAll('.jy-step')).toHaveLength(4)
+    const lanes = ribbon.querySelectorAll('.jy-lane')
+    expect(lanes).toHaveLength(2)
+    expect(lanes[0]).toHaveTextContent('ICT')
+    expect(lanes[0]).toHaveTextContent('1 of 3')
+    expect(lanes[1]).toHaveTextContent('CRA')
+    expect(lanes[1]).toHaveTextContent('Waiting 14 d')
+    expect(document.querySelector('.exj-story')).toHaveTextContent('Waiting for CRA on 2 of 3 villages · 14 days')
+  })
+
+  it('shows what CPM knows for a site that is not on air', async () => {
+    const r = record()
+    r.journey.steps = r.journey.steps.map((s) => ({ ...s, state: 'upcoming', date: null, gap_days: null }))
+    r.acceptance_started = false
+    r.status = { step: 'on_air', state: 'in_progress' }
+    serve(r)
+    await draw()
+    expect(document.querySelector('.exj-story')).toHaveTextContent(/^Not on air yet · last CPM stage .+ · \d+ days since referral$/)
+    const steps = [...document.querySelectorAll('.jy-step .jy-name')].map((n) => n.textContent)
+    expect(steps).toEqual(['Referral', 'CPM stage', 'On air'])
+    expect(document.querySelector('.jy-after')).toHaveTextContent('After on airHealth checkAssigned')
   })
 
   it('links the batch the site went to ICT HQ in', async () => {
@@ -365,10 +381,21 @@ describe('Take action', () => {
     // UEP-34: the date is all it takes; it starts empty and takes no file.
     const date = within(drawer).getByRole('textbox', { name: 'Drive test date' })
     expect(date).toHaveValue('')
-    expect(drawer.querySelector('input[type="file"]')).toBeNull()
     await user.type(date, '2026-09-30')
-    await user.click(within(drawer).getByRole('button', { name: 'Send for approval' }))
-    expect(api.post).toHaveBeenCalledWith('/work-items/7/drive-test', { execution_date: '2026-09-30' })
+    // UEP-52: Send stays locked until every village has its SSV report.
+    const sendBtn = within(drawer).getByRole('button', { name: 'Send for approval' })
+    expect(sendBtn).toBeDisabled()
+    const codes = [...drawer.querySelectorAll('.ssv-village small')].map((n) => n.textContent.replace('Village ', ''))
+    expect(codes.length).toBeGreaterThan(0)
+    fireEvent.change(drawer.querySelector('input[type="file"][multiple]'), {
+      target: { files: codes.map((c) => new File(['x'], `${c}.pdf`, { type: 'application/pdf' })) },
+    })
+    expect(sendBtn).toBeEnabled()
+    await user.click(sendBtn)
+    const [url, body] = api.post.mock.calls[0]
+    expect(url).toBe('/work-items/7/drive-test/upload')
+    expect(body.get('execution_date')).toBe('2026-09-30')
+    expect(body.getAll('village_ids')).toHaveLength(codes.length)
 
     await user.click(screen.getByRole('button', { name: /Take action/ }))
     drawer = screen.getByRole('dialog', { name: 'Take action' })

@@ -27,6 +27,7 @@ from app.models.reference import User
 from app.models.workitem import Site, Village, WorkItem
 from app.services import acceptance_workflow as flow
 from app.services import cpm_columns as C
+from app.services import dt_ssv
 from app.services import explorer_journey as J
 from app.services import my_work_status as S
 from app.services.explorer_village_history import village_history
@@ -156,6 +157,10 @@ def _general(wi: WorkItem, hadaf_count: int) -> dict:
         "province": site.province.name if site is not None and site.province else None,
         "site_type": wi.site_type,
         "hadaf_villages": hadaf_count,
+        # UEP-52: what Journey shows for a site that is not on air yet.
+        "referral_date": wi.referral_date_gregorian,
+        "cpm_stage": wi.last_stage,
+        "power_status": wi.power_status,
     }
 
 
@@ -277,6 +282,8 @@ def _workflow(wi: WorkItem) -> dict:
         "active_drive_test_id": dt.id if dt else None,
         "dt_submission_date": dt.execution_date if dt else None,
         "dt_sent_back": was_sent_back(wi),
+        # UEP-52: villages whose SSV report from an earlier round is kept.
+        "ssv_kept": sorted(dt_ssv.earlier_reports(wi)) if was_sent_back(wi) else [],
     }
 
 

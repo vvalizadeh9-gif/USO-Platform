@@ -78,7 +78,22 @@ async function renderPage(initialPath = '/my-drive-tests') {
 
 const panel = () => screen.getByRole('complementary')
 const dateInput = () => screen.getByRole('textbox', { name: 'Drive test date' })
-const send = () => screen.getByRole('button', { name: 'Send for approval' })
+// UEP-52: every village needs its SSV report, so Send first gets one each.
+const attachSsv = () => {
+  const bulk = panel().querySelector('input[type="file"][multiple]')
+  const codes = [...panel().querySelectorAll('.ssv-village small')].map((n) => n.textContent.replace('Village ', ''))
+  const files = codes.map((c) => new File(['x'], `${c}.pdf`, { type: 'application/pdf' }))
+  if (files.length && !panel().querySelector('.ssv-file')) fireEvent.change(bulk, { target: { files } })
+}
+const send = () => {
+  attachSsv()
+  return screen.getByRole('button', { name: 'Send for approval' })
+}
+/** The upload the page made: its path and the plain fields of its form. */
+const uploaded = (id) => {
+  const call = mockApi.post.mock.calls.find(([url]) => url === `/work-items/${id}/drive-test/upload`)
+  return { url: call?.[0], fields: call ? Object.fromEntries([...call[1].entries()].filter(([k]) => k !== 'files' && k !== 'village_ids')) : null }
+}
 
 describe('the list', () => {
   it('has the five columns and puts late sites first', async () => {
@@ -149,7 +164,8 @@ describe('the drive test date', () => {
     await renderPage()
     expect(dateInput()).toHaveValue('')
     expect(within(panel()).getAllByRole('textbox')).toHaveLength(1)
-    expect(panel().querySelector('input[type="file"], textarea')).toBeNull()
+    expect(panel().querySelector('textarea')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Send for approval' })).toBeDisabled()
     expect(within(panel()).getByText('Locked after sending')).toBeInTheDocument()
     expect(panel()).toHaveTextContent('On air 5 Oct 2026')
   })
@@ -163,7 +179,7 @@ describe('the drive test date', () => {
     expect(dateInput()).toHaveValue('28 Nov 2026')
     await userEvent.click(send())
     await act(async () => {})
-    expect(mockApi.post).toHaveBeenCalledWith('/work-items/2/drive-test', { execution_date: '2026-11-28' })
+    expect(uploaded(2).fields).toEqual({ execution_date: '2026-11-28' })
   })
 
   it.each([
@@ -293,9 +309,7 @@ describe('resending a sent-back drive test (UEP-40)', () => {
     await userEvent.type(comment(), '  Drove the whole route again  ')
     await userEvent.click(send())
     await act(async () => {})
-    expect(mockApi.post).toHaveBeenCalledWith('/work-items/2/drive-test', {
-      execution_date: '2026-11-28', comment: 'Drove the whole route again',
-    })
+    expect(uploaded(2).fields).toEqual({ execution_date: '2026-11-28', comment: 'Drove the whole route again' })
   })
 
   it('shows the problem after leaving the box empty', async () => {
@@ -339,7 +353,7 @@ describe('keyboard only', () => {
     await tabTo(user, send)
     await user.keyboard('{Enter}')
     await act(async () => {})
-    expect(mockApi.post).toHaveBeenCalledWith('/work-items/2/drive-test', { execution_date: '2026-11-27' })
+    expect(uploaded(2).fields).toEqual({ execution_date: '2026-11-27' })
   })
 })
 

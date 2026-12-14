@@ -167,7 +167,7 @@ lights the rail item for its part of the work:
 | 5 · With contractor | `/drive-test?tab=in-progress` | Assignment |
 | 6 · Review drive test | `/drive-test?tab=review` | DT review |
 | DT done | `/drive-test?tab=done` (links to `/drive-test/sites?bucket=done`) | — |
-| Loop · Remediation | `/health-check?tab=remediation` | HC check |
+| Loop · Problematic basket | `/health-check?tab=remediation` | HC check |
 | Loop · Re-routes | `/health-check?tab=reroutes` | HC check |
 | Loop · Sent back | `/drive-test?tab=sent-back` | Assignment |
 | History | `?tab=history` on either page | — |

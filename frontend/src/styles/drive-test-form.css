@@ -138,3 +138,4 @@
   outline: var(--uep-focus-outline-width) solid var(--uep-accent);
   outline-offset: var(--uep-focus-outline-offset);
 }
+.dtf-hint { margin: 0; font-size: var(--uep-t-12, 12px); color: var(--uep-mute, var(--uep-text-muted)); text-align: center; }

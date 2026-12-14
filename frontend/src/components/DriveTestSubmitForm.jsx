@@ -3,6 +3,7 @@ import { detailMessage } from '../lib/apiError'
 import { dtDateError, parseDtDate, tehranTodayIso } from '../lib/dtDate'
 import DriveTestDateField from './DriveTestDateField'
 import Icon from './Icon'
+import SsvUpload, { missingSsv } from './SsvUpload'
 import '../styles/work.css'
 import '../styles/drive-test-form.css'
 
@@ -18,10 +19,14 @@ const COMMENT_MAX = 1000
  * `needsComment` (UEP-40): the site was sent back, so a required "What did you
  * change?" box sits under the date. A first submission stays date-only.
  *
- * `onSubmit({ execution_date, comment? })` may throw; the reason shows under
- * the date field.
+ * `villages` (UEP-52): the site's villages, each needing an SSV report before
+ * Send unlocks; `keptVillageIds` are the ones whose report from an earlier round
+ * stands.
+ *
+ * `onSubmit({ execution_date, comment?, reports? })` may throw; the reason shows
+ * under the date field.
  */
-export default function DriveTestSubmitForm({ onSubmit, onAirDate = null, needsComment = false, children, footer }) {
+export default function DriveTestSubmitForm({ onSubmit, onAirDate = null, needsComment = false, villages = [], keptVillageIds = [], children, footer }) {
   const [text, setText] = useState('')
   const [comment, setComment] = useState('')
   const [commentChecked, setCommentChecked] = useState(false)
@@ -30,10 +35,12 @@ export default function DriveTestSubmitForm({ onSubmit, onAirDate = null, needsC
   const [checked, setChecked] = useState(false)
   const [refused, setRefused] = useState('')
   const [busy, setBusy] = useState(false)
+  const [reports, setReports] = useState({})
   const inputRef = useRef(null)
   const today = tehranTodayIso()
   const problem = dtDateError(text, { today, onAir: onAirDate })
   const commentProblem = needsComment && !comment.trim() ? COMMENT_REQUIRED : ''
+  const lacking = missingSsv(villages, reports, keptVillageIds)
 
   const change = (next) => {
     setText(next)
@@ -43,7 +50,7 @@ export default function DriveTestSubmitForm({ onSubmit, onAirDate = null, needsC
 
   const send = async (event) => {
     event.preventDefault()
-    if (busy) return
+    if (busy || lacking.length) return
     if (problem || commentProblem) {
       setChecked(Boolean(problem))
       setCommentChecked(Boolean(commentProblem))
@@ -55,6 +62,7 @@ export default function DriveTestSubmitForm({ onSubmit, onAirDate = null, needsC
       await onSubmit({
         execution_date: parseDtDate(text),
         ...(needsComment ? { comment: comment.trim() } : {}),
+        ...(villages.length ? { reports: Object.fromEntries(Object.entries(reports).filter(([, r]) => r.file).map(([id, r]) => [id, r.file])) } : {}),
       })
     } catch (err) {
       setRefused(detailMessage(err, NOT_SENT))
@@ -77,6 +85,7 @@ export default function DriveTestSubmitForm({ onSubmit, onAirDate = null, needsC
             onAir={onAirDate}
             inputRef={inputRef}
           />
+          {villages.length > 0 && <SsvUpload villages={villages} reports={reports} kept={keptVillageIds} onChange={setReports} />}
           {needsComment && (
             <div className="dtf-comment">
               <label className="dtd-label" htmlFor="dt-comment">
@@ -103,9 +112,14 @@ export default function DriveTestSubmitForm({ onSubmit, onAirDate = null, needsC
           )}
         </div>
         <div className="dtf-send-row">
-          <button type="submit" className="uw-btn uw-btn-primary dtf-send" disabled={busy}>
+          <button type="submit" className="uw-btn uw-btn-primary dtf-send" disabled={busy || lacking.length > 0}>
             {busy ? 'Sending…' : 'Send for approval'}
           </button>
+          {lacking.length > 0 && (
+            <p className="dtf-hint" role="status">
+              Add the SSV report for {lacking.length} {lacking.length === 1 ? 'village' : 'villages'} to send
+            </p>
+          )}
           <p className="dtf-lock"><Icon name="locked" size={16} />Locked after sending</p>
         </div>
       </form>
