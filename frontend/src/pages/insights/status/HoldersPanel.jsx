@@ -6,7 +6,6 @@ import { useState } from 'react'
 import AgeBands from '../../../components/insights/AgeBands'
 import CountUp from '../../../components/insights/CountUp'
 import SidePanel from '../../../components/insights/SidePanel'
-import { fmtDays } from '../../../components/insights/insightsModel'
 import { download, useInsights } from '../../../components/insights/useInsights'
 import { useToast } from '../../../context/ToastContext'
 import { describeBlobError } from '../../../lib/download'
@@ -21,6 +20,7 @@ export default function HoldersPanel({ filters, scopeParam, canExport, onChange,
   const { data, error } = useInsights('/kpi/status/panel', query)
   // A new filter set cross-fades the sections in again (UEP-50 §6).
   const fade = query.f
+  const dt = filters.some((f) => f.key === 'col' && f.value === 'dt')
 
   const remove = (key) => {
     const next = removeFilter(filters, key)
@@ -44,9 +44,9 @@ export default function HoldersPanel({ filters, scopeParam, canExport, onChange,
         <div>
           <span className="ins-label">Who holds it, and for how long</span>
           <b className="ins-pn num">
-            {data ? <CountUp value={data.total} /> : '—'} villages
+            {data ? <CountUp value={dt ? data.sites : data.total} /> : '—'} {dt ? 'work items' : 'villages'}
           </b>
-          {data && <span className="ins-sub">{data.sites.toLocaleString('en-US')} sites · oldest {fmtDays(data.oldest_days)}</span>}
+          {data && <span className="ins-sub">{dt ? `${data.total.toLocaleString('en-US')} villages` : `${data.sites.toLocaleString('en-US')} sites`}</span>}
         </div>
         <button type="button" className="ins-ib" aria-label="Close" onClick={onClose}>×</button>
       </div>
@@ -73,7 +73,6 @@ export default function HoldersPanel({ filters, scopeParam, canExport, onChange,
                     onClick={() => onChange(addFilter(filters, FILTER_OF[section.key] ?? section.key, row.key))}>
                     <span dir="auto">{row.label}</span>
                     <span className="ins-bt"><i className="is-air" style={{ width: `${(row.count * 100) / max}%` }} /></span>
-                    <span className="ins-muted num">{fmtDays(row.oldest_days)}</span>
                     <b className="num">{row.count.toLocaleString('en-US')}</b>
                   </button>
                 ))}

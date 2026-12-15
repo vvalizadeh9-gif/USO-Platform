@@ -592,11 +592,9 @@ def village_ages(entries: list[Entry], today: date) -> dict[int, int | None]:
 
 def _summary(members: list[Entry], today: date) -> dict:
     """What every row (and every owner) shows: villages and sites counted once
-    each, the oldest wait, and how many sites are over their SLA."""
-    ages = [a for e in members if (a := _age(e.place.since, today)) is not None]
+    each, and how many sites are over their SLA."""
     return {
         **_count([e.village for e in members]),
-        "oldest_days": max(ages) if ages else None,
         "over_sla": len({e.village.site.id for e in members if e.place.late}),
     }
 
@@ -660,8 +658,20 @@ def _column(status_: Status, column: Column, counts: dict) -> dict:
         "groups": _groups(column.entries),
         "rows": _rows(column.entries, status_.today),
         "owners": _owners(column.entries, status_.today),
-        "ages": waiting.bands(village_ages(column.entries, status_.today).values()),
+        "ages": waiting.bands(_wait_ages(column, status_.today)),
     }
+
+
+def _wait_ages(column: Column, today: date):
+    """Drive test counts work items, so each waits as long as its longest-waiting
+    village; ICT and CRA count villages."""
+    ages = village_ages(column.entries, today)
+    if column.key != COLUMN_DT:
+        return ages.values()
+    by_site: dict[int, list[int | None]] = defaultdict(list)
+    for e in column.entries:
+        by_site[e.village.site.id].append(ages[e.village.id])
+    return [max((a for a in v if a is not None), default=None) for v in by_site.values()]
 
 
 def payload(db: Session, user, scope_text: str | None) -> dict:

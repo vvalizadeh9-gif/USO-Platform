@@ -1,5 +1,5 @@
 // Against national (the old Area tab): every member of one breakdown ranked
-// on one measure by its gap to the national rate, furthest behind first. A
+// on one measure, highest first, each with its gap to the national rate. A
 // member sets the page's scope and switches to Why not done.
 import { useSearchParams } from 'react-router-dom'
 import { SegmentedControl } from '../../../components/ui'
@@ -35,7 +35,7 @@ export default function NationalTab({ scope, own, onPick }) {
     <section className="ins-area">
       <div className="ins-card ins-rise" style={{ '--i': 5 }}>
         <h2 className="ins-h">Ranked against national</h2>
-        <p className="ins-note">Pick a breakdown and a measure. Every member is ranked against the national rate, furthest behind first.</p>
+        <p className="ins-note">Pick a breakdown and a measure. Every member is ranked highest first against the national rate.</p>
         <span className="ins-label">Breakdown</span>
         <SegmentedControl label="Breakdown" value={data.breakdown}
           options={data.breakdowns.map((key) => ({ key, label: BREAKDOWNS[key].label }))}
@@ -47,7 +47,7 @@ export default function NationalTab({ scope, own, onPick }) {
       </div>
       <div className="ins-card ins-rise" style={{ '--i': 6 }}>
         <h2 className="ins-h">
-          {info.label} by {noun.one}{national != null ? `, against national ${fmtRate(national)}` : ', lowest first'}
+          {info.label} by {noun.one}{national != null ? `, against national ${fmtRate(national)}` : ', highest first'}
           <span className="ins-h-r">{compared.length + low.length} {compared.length + low.length === 1 ? noun.one : noun.many}</span>
         </h2>
         <div className="ins-rows" role="group" aria-label={`${info.label} by ${noun.one}`}>

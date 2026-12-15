@@ -353,14 +353,6 @@ def test_drive_test_rows_reconcile_to_pending(client, actors):
     assert dt["base"] == {"key": "on_air", "label": "on air", "villages": 30, "sites": 13}
 
 
-def test_oldest_counts_from_each_rows_own_date(client, actors):
-    rows = _rows(_status(client, actors["pm"]), "dt")
-    assert rows["Waiting for review"]["oldest_days"] == 2   # submitted 1405/07/08
-    assert rows["Handed back"]["oldest_days"] == 9          # returned 1405/07/01
-    assert rows["Waiting for re-check"]["oldest_days"] == 5  # last fix closed 1405/07/05
-    assert rows["Not started"]["oldest_days"] == (TODAY - jalali.from_shamsi_date(1405, 5, 1)).days
-
-
 # ----- Chain and acceptance ----------------------------------------------------
 
 
@@ -595,8 +587,9 @@ def _panel(client, headers, filters=(), status=200, **params):
     return response.json() if status == 200 else response
 
 
-def _pending(payload) -> dict:
-    return {key: col["pending"]["villages"] for key, col in payload["columns"].items()}
+def _pending(payload, sites=()) -> dict:
+    """Pending per column: villages, or work items (sites) for the columns named."""
+    return {key: col["pending"]["sites" if key in sites else "villages"] for key, col in payload["columns"].items()}
 
 
 @pytest.mark.parametrize("scope", SCOPES)
@@ -604,14 +597,11 @@ def _pending(payload) -> dict:
 def test_holders_totals_equal_the_status_columns(client, actors, group_by, scope):
     params = {"group_by": group_by, **({"scope": scope} if scope else {})}
     body = _holders(client, actors["pm"], **params)
-    status = _pending(_status(client, actors["pm"], **({"scope": scope} if scope else {})))
+    status = _pending(_status(client, actors["pm"], **({"scope": scope} if scope else {})), sites=("dt",))
     totals = body["totals"]
     assert {k: totals[k] for k in ("dt", "ict", "cra")} == status
-    assert totals["total"] == sum(status.values())
-    for key in ("dt", "ict", "cra", "total"):
+    for key in ("dt", "ict", "cra"):
         assert sum(r[key] for r in body["rows"]) == totals[key]
-    for row in body["rows"]:
-        assert row["total"] == row["dt"] + row["ict"] + row["cra"]
 
 
 def test_a_provinces_contractor_rows_sum_to_the_province(client, actors):
@@ -619,14 +609,13 @@ def test_a_provinces_contractor_rows_sum_to_the_province(client, actors):
     for row in body["rows"]:
         assert row["meta"] is not None and set(row["meta"]) == {"coordinator", "rm"}
         sub = _holders(client, actors["pm"], group_by="province", expand=row["key"])
-        for key in ("dt", "ict", "cra", "total"):
+        for key in ("dt", "ict", "cra"):
             assert sum(r[key] for r in sub["rows"]) == row[key], (row["key"], key)
-        assert sub["totals"]["oldest_days"] == row["oldest_days"]
 
 
-def test_holders_default_sort_is_total_high_to_low(client, actors):
+def test_holders_default_sort_is_drive_test_high_to_low(client, actors):
     rows = _holders(client, actors["pm"], group_by="contractor")["rows"]
-    assert [r["total"] for r in rows] == sorted((r["total"] for r in rows), reverse=True)
+    assert [r["dt"] for r in rows] == sorted((r["dt"] for r in rows), reverse=True)
 
 
 def test_who_may_group_by_what(client, actors):
@@ -645,7 +634,8 @@ def test_a_coordinator_never_sees_another_region(client, actors):
     _holders(client, actors["coordinator"], status=403, scope="rm:Somebody Else")
     _panel(client, actors["coordinator"], status=403, scope="country")
     mine = _holders(client, actors["coordinator"])
-    assert mine["totals"]["total"] == sum(_pending(_status(client, actors["coordinator"])).values())
+    assert {k: mine["totals"][k] for k in ("dt", "ict", "cra")} == _pending(
+        _status(client, actors["coordinator"]), sites=("dt",))
     panel = _panel(client, actors["coordinator"])
     assert {s["key"] for s in panel["sections"]}.isdisjoint({"coordinator", "rm"})
     _panel(client, actors["coordinator"], ["rm:Anyone"], status=403)
@@ -709,14 +699,15 @@ def test_holders_excel_has_one_row_per_holder_and_the_totals(client, actors):
     assert xlsx.status_code == 200, xlsx.text
     assert int(xlsx.headers["X-Row-Count"]) == len(body["rows"]) + 1
     sheet = load_workbook(io.BytesIO(xlsx.content)).worksheets[0]
-    assert sheet.cell(sheet.max_row, 7).value == body["totals"]["total"]
+    assert sheet.cell(sheet.max_row, 4).value == body["totals"]["dt"]
 
 
 def test_columns_carry_four_age_bands_that_add_up(client, actors):
-    for col in _status(client, actors["pm"])["columns"].values():
+    for key, col in _status(client, actors["pm"])["columns"].items():
         bands = col["ages"]
         assert [b["key"] for b in bands][:4] == ["lt_1m", "m1_3", "m3_6", "gt_6m"]
-        assert sum(b["count"] for b in bands) == col["pending"]["villages"]
+        # Drive test waits are per work item (UEP-56), ICT and CRA per village.
+        assert sum(b["count"] for b in bands) == col["pending"]["sites" if key == "dt" else "villages"]
 
 
 def test_chain_shows_vs_national_only_when_scoped_and_never_to_a_contractor(client, actors):

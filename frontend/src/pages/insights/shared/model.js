@@ -201,8 +201,8 @@ export function fmtGap(points) {
 }
 
 /**
- * The ranking for one measure: compared rows by gap to national, furthest
- * behind first (ties by name), then the rows with too few DT-done villages
+ * The ranking for one measure: compared rows by rate, highest first (ties
+ * by name), then the rows with too few DT-done villages
  * to compare. `behind` counts the compared rows below national.
  */
 export function rankRows(rows, measure, national) {
@@ -213,7 +213,7 @@ export function rankRows(rows, measure, national) {
       const rate = r.measures[measure].rate
       return { ...r, rate, gap: gapPoints(rate, national) }
     })
-    .sort((a, b) => (a.rate ?? 0) - national - ((b.rate ?? 0) - national) || byName(a, b))
+    .sort((a, b) => (b.rate ?? 0) - (a.rate ?? 0) || byName(a, b))
   const low = rows.filter((r) => r.low_sample).sort(byName)
   return {
     compared,

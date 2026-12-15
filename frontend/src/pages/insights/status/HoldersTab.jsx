@@ -4,18 +4,16 @@
 // tinted on the warm ramp by their share of the column's largest.
 import { useState } from 'react'
 import { SegmentedControl } from '../../../components/ui'
-import { fmtDays, isLate } from '../../../components/insights/insightsModel'
 import { useInsights } from '../../../components/insights/useInsights'
 import { RpCard } from '../shared/parts'
 import { COLUMNS, columnMax, sortRows, tintOf } from './model'
 import { useGroupBy } from './useGroupBy'
 
-const SORTS = [...COLUMNS.map((c) => ({ key: c.key, label: c.short })), { key: 'total', label: 'Total' }, { key: 'oldest_days', label: 'Oldest wait' }]
 const NOUN = { province: 'province', region: 'CRA region', contractor: 'contractor', coordinator: 'coordinator', rm: 'regional manager' }
 
 export default function HoldersTab({ scopeParam, onOpen }) {
   const [groupBy, setGroupBy] = useGroupBy()
-  const [sort, setSort] = useState({ key: 'total', dir: -1 })
+  const [sort, setSort] = useState({ key: 'dt', dir: -1 })
   const [open, setOpen] = useState(() => new Set())
   const query = { group_by: groupBy, ...(scopeParam ? { scope: scopeParam } : {}) }
   const { data, error, loading, retry } = useInsights('/kpi/status/holders', query)
@@ -49,10 +47,10 @@ export default function HoldersTab({ scopeParam, onOpen }) {
           <thead>
             <tr>
               <th scope="col">{data.groupings.find((g) => g.key === groupBy)?.label ?? 'Holder'}</th>
-              {SORTS.map((s) => (
-                <th key={s.key} scope="col" className="n" aria-sort={sort.key === s.key ? (sort.dir < 0 ? 'descending' : 'ascending') : 'none'}>
-                  <button type="button" className={`ins-sorth${sort.key === s.key ? ' is-on' : ''}`} onClick={() => sortBy(s.key)}>
-                    {s.label}{sort.key === s.key ? (sort.dir < 0 ? ' ↓' : ' ↑') : ''}
+              {COLUMNS.map((c) => (
+                <th key={c.key} scope="col" className="n" aria-sort={sort.key === c.key ? (sort.dir < 0 ? 'descending' : 'ascending') : 'none'}>
+                  <button type="button" className={`ins-sorth${sort.key === c.key ? ' is-on' : ''}`} onClick={() => sortBy(c.key)}>
+                    {c.short}{sort.key === c.key ? (sort.dir < 0 ? ' ↓' : ' ↑') : ''}<small>{c.noun}</small>
                   </button>
                 </th>
               ))}
@@ -84,13 +82,11 @@ export default function HoldersTab({ scopeParam, onOpen }) {
             <tr>
               <td><b>Total</b></td>
               {COLUMNS.map((c) => <td key={c.key} className="n"><b className="num">{data.totals[c.key].toLocaleString('en-US')}</b></td>)}
-              <td className="n"><b className="num">{data.totals.total.toLocaleString('en-US')}</b></td>
-              <td className={`n num${isLate(data.totals.oldest_days) ? ' is-late' : ''}`}>{fmtDays(data.totals.oldest_days)}</td>
             </tr>
           </tfoot>
         </table>
       </div>
-      <p className="ins-note">Every number opens who holds it and for how long. A village waiting for both ICT and CRA is counted in both columns.</p>
+      <p className="ins-note">Every number opens who holds it. Drive test counts work items, ICT and CRA villages. A village waiting for both ICT and CRA is counted in both columns.</p>
     </div>
   )
 }
@@ -110,14 +106,6 @@ function Cells({ row, max, filters, onOpen }) {
           ) : <span className="ins-muted num">0</span>}
         </td>
       ))}
-      <td className="n">
-        <button type="button" className="ins-total num" data-keeps-panel
-          aria-label={`${row.label}: ${row.total} in all. Open who holds them`}
-          onClick={() => onOpen(Object.entries(filters).map(([key, value]) => ({ key, value })))}>
-          {row.total.toLocaleString('en-US')}
-        </button>
-      </td>
-      <td className={`n num${isLate(row.oldest_days) ? ' is-late' : ''}`}>{fmtDays(row.oldest_days)}</td>
     </>
   )
 }
@@ -125,7 +113,7 @@ function Cells({ row, max, filters, onOpen }) {
 function SubRows({ province, scopeParam, max, onOpen }) {
   const { data } = useInsights('/kpi/status/holders', { group_by: 'province', expand: province, ...(scopeParam ? { scope: scopeParam } : {}) })
   if (!data) {
-    return <tr className="ins-sub"><td colSpan={6} className="ins-muted"><span className="ins-tree" />Loading contractors…</td></tr>
+    return <tr className="ins-sub"><td colSpan={4} className="ins-muted"><span className="ins-tree" />Loading contractors…</td></tr>
   }
   return sortRows(data.rows, 'total', -1).map((sub) => (
     <tr key={sub.key} className="ins-sub">

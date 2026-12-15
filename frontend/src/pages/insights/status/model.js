@@ -10,9 +10,9 @@ export const tabOf = (value) => (TABS.some((t) => t.id === value) ? value : 'why
 
 /** The three boxes, in order. */
 export const COLUMNS = [
-  { key: 'dt', title: 'Drive test not done', short: 'DT not done' },
-  { key: 'ict', title: 'ICT not approved', short: 'ICT not approved' },
-  { key: 'cra', title: 'CRA not approved', short: 'CRA not approved' },
+  { key: 'dt', title: 'Drive test not done', short: 'DT not done', unit: 'sites', noun: 'work items' },
+  { key: 'ict', title: 'ICT not approved', short: 'ICT not approved', unit: 'villages', noun: 'villages' },
+  { key: 'cra', title: 'CRA not approved', short: 'CRA not approved', unit: 'villages', noun: 'villages' },
 ]
 export const columnTitle = (key) => COLUMNS.find((c) => c.key === key)?.title ?? key
 
@@ -51,26 +51,27 @@ export function reasonTone(row) {
   return 'og'
 }
 
-/** A box's rows, one per reason (Why not done has no By owner any more):
- * a reason held by two owners is one row, its villages summed and its oldest
- * wait the older of the two. Most villages first. */
-export function reasonRows(column) {
-  const by = new Map()
+/** A box's reasons by server group, biggest first: a reason held by two
+ * owners is one row, its count summed. Drive test counts work items (sites),
+ * ICT and CRA villages (UEP-56). A group's total is the sum of its reasons. */
+export function reasonGroups(column, unit = 'villages') {
+  const groups = new Map()
   for (const row of column?.rows ?? []) {
-    const seen = by.get(row.reason)
-    if (!seen) {
-      by.set(row.reason, { reason: row.reason, villages: row.villages, oldest: row.oldest_days, tone: reasonTone(row), note: row.note })
-    } else {
-      seen.villages += row.villages
-      seen.oldest = Math.max(seen.oldest ?? -1, row.oldest_days ?? -1)
-      if (seen.oldest < 0) seen.oldest = null
-    }
+    const rows = groups.get(row.group) ?? new Map()
+    const seen = rows.get(row.reason)
+    if (seen) seen.count += row[unit]
+    else rows.set(row.reason, { reason: row.reason, count: row[unit], tone: reasonTone(row), note: row.note })
+    groups.set(row.group, rows)
   }
-  return [...by.values()].sort((a, b) => b.villages - a.villages || a.reason.localeCompare(b.reason))
+  const byCount = (a, b) => b.count - a.count || a.reason.localeCompare(b.reason)
+  return [...groups].map(([group, rows]) => {
+    const list = [...rows.values()].sort(byCount)
+    return { group, count: list.reduce((n, r) => n + r.count, 0), rows: list }
+  }).sort((a, b) => b.count - a.count || a.group.localeCompare(b.group))
 }
 
 /** Sort the Who holds it rows by a column; ties by name. */
-export function sortRows(rows, key = 'total', dir = -1) {
+export function sortRows(rows, key = 'dt', dir = -1) {
   const value = (r) => (r[key] == null ? -1 : r[key])
   return [...rows].sort((a, b) => dir * (value(a) - value(b)) || a.label.localeCompare(b.label))
 }

@@ -14,8 +14,8 @@ regional manager, by today's ownership as Status and Area use -- and then:
 Counting rules (docs/design/insights.md):
 
 * within a column a village counts once, however many reason rows it is in;
-* Total = DT + ICT + CRA, so a village waiting for both ICT and CRA is counted
-  in both columns;
+* Drive test counts work items, ICT and CRA villages (UEP-56), so a village
+  waiting for both ICT and CRA is counted in both columns;
 * a village's wait in a column runs from the earliest start among its rows.
 """
 from __future__ import annotations
@@ -139,12 +139,10 @@ def _label(group: str, key: str) -> str:
 
 
 def _row(key: str, label: str, members: list[Item], meta: dict | None = None) -> dict:
-    counts = {c: sum(1 for i in members if i.column == c) for c in S.COLUMNS}
-    return {
-        "key": key, "label": label, "meta": meta,
-        **counts, "total": sum(counts.values()),
-        "oldest_days": waiting.oldest(i.days for i in members),
-    }
+    # Drive test counts work items, ICT and CRA villages (UEP-56).
+    counts = {c: len({i.site_id for i in members if i.column == c}) if c == S.COLUMN_DT
+              else sum(1 for i in members if i.column == c) for c in S.COLUMNS}
+    return {"key": key, "label": label, "meta": meta, **counts}
 
 
 def _province_meta(members: list[Item]) -> dict:
@@ -164,7 +162,7 @@ def _grouped(found: Iterable[Item], group: str) -> dict[str, list[Item]]:
 
 
 def _sorted_rows(rows: list[dict]) -> list[dict]:
-    return sorted(rows, key=lambda r: (-r["total"], r["label"].casefold()))
+    return sorted(rows, key=lambda r: (-r[S.COLUMN_DT], r["label"].casefold()))
 
 
 def holders(db: Session, user, scope_text: str | None, group_by: str,
@@ -239,7 +237,7 @@ def _section_rows(found: list[Item], key: str) -> list[dict]:
             groups[i.keys[key]].append(i)
     rows = [
         {"key": k, "label": COLUMN_LABELS[k] if key == "stage" else _label(key, k),
-         "count": len(members), "oldest_days": waiting.oldest(i.days for i in members)}
+         "count": len(members)}
         for k, members in groups.items()
     ]
     return sorted(rows, key=lambda r: (-r["count"], r["label"].casefold()))
@@ -283,7 +281,6 @@ def panel(db: Session, user, scope_text: str | None, raw_filters: list[str] | No
         "filters": [{"key": k, "value": v, "label": _filter_label(k, v)} for k, v in filters],
         "total": len(found),
         "sites": len({i.site_id for i in found}),
-        "oldest_days": waiting.oldest(i.days for i in found),
         "ages": waiting.bands(i.days for i in found),
         "sections": sections,
     }

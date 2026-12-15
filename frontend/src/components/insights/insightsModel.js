@@ -12,15 +12,6 @@ export function gapPts(value, national) {
   return value == null || national == null ? null : Math.round(value - national)
 }
 
-/** "12 d", or "—" for a village with no start date. */
-export function fmtDays(days) {
-  return days == null ? '—' : `${days.toLocaleString('en-US')} d`
-}
-
-/** An oldest wait over 180 days is shown in red. */
-export const LATE_DAYS = 180
-export const isLate = (days) => days != null && days > LATE_DAYS
-
 export function fmtNum(value) {
   return value == null ? '—' : Math.round(value).toLocaleString('en-US')
 }
