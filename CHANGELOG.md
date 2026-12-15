@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **UEP-56: Status refinement.** User note: "refine Status, remove the oldest numbers, drive test area counted per work item, sorted big to small"
+  - **Screen.** **Why not done** boxes group reasons by status (In progress, Problematic, Not started; Waiting, Rejected) with group counts, a "Biggest" line and a share of the stage; everything is sorted big to small. **Who holds it** has no Total or Oldest column; headings sort, default Drive test. **Against national** lists highest first. Oldest is gone everywhere, including the panel.
+  - **API.** `oldest_days` is removed from the status and holders payloads; the holders `total` is removed.
+  - **Rules.** Drive test counts work items (distinct sites); ICT and CRA stay villages. Drive test age bands use the oldest village of each work item. The Excel exports follow: no Oldest, no Total, Drive test header says work items. The drill panel rows stay in villages; its headline shows work items for a Drive test filter.
+  - **Deploy:** one image tag, no migration, no environment change.
+
 - **UEP-55: Rollout today, the Viewer landing page.** User note: "the PSO GM and CPO land on one screen that says where the rollout stands and who leads or lags"
   - **Screen.** Viewer signs in to **Rollout today** (`/rollout`) instead of Insights › Status. One screen, no page header: an Overview strip (On air, Drive Test, ICT approved, CRA approved this month, each with a six-month bar chart and a percent against the same days of last month), the funnel from Assigned to Fully accepted (ICT and CRA as two parallel branches, a Bottleneck chip, villages as the main number, sites under the first three steps, a pass rate under each; a step opens its Insights page and hover shows count, share of all, share of the previous step and this month), and the best and worst three provinces for Fully accepted by number and by share of their own villages (a province opens Insights › Map with it picked). Light and dark. **Send me this every Monday** switches a personal email on and off. The Viewer rail is Rollout today and Insights; Viewer no longer has the Drive test and Acceptance apps (Explorer, Monthly plan and Data stay).
   - **API.** `GET /kpi/rollout` (PM and Viewer, whole country); `PUT /kpi/rollout/subscription` `{subscribed}` (the caller's own).

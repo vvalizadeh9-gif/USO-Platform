@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  addFilter, chainCards, filterParams, fmtVs, panelFiltersFor, reasonRows, removeFilter,
+  addFilter, chainCards, filterParams, fmtVs, panelFiltersFor, reasonGroups, removeFilter,
   scopeSummary, sectionView, sortRows, tabOf, tintOf,
 } from './model'
 
@@ -29,20 +29,21 @@ describe('Status display rules (UEP-48)', () => {
     expect(chainCards(chain, true)).toHaveLength(6)
   })
 
-  it('merges a reason held by two owners into one row, most villages first', () => {
-    const rows = reasonRows({ rows: [
-      { reason: 'Rejected · MS', villages: 2, oldest_days: 10, tone: 'bad' },
-      { reason: 'Not started', villages: 5, oldest_days: 400, tone: 'progress' },
-      { reason: 'Rejected · MS', villages: 4, oldest_days: 90, tone: 'bad' },
-    ] })
-    expect(rows.map((r) => [r.reason, r.villages, r.oldest, r.tone])).toEqual([
-      ['Rejected · MS', 6, 90, 'pr'], ['Not started', 5, 400, 'ns']])
+  it('groups reasons, merges a reason held by two owners, biggest first, in the box unit', () => {
+    const column = { rows: [
+      { group: 'Rejected', reason: 'Rejected · MS', villages: 2, sites: 1, tone: 'bad' },
+      { group: 'Waiting', reason: 'Not started', villages: 5, sites: 4, tone: 'progress' },
+      { group: 'Rejected', reason: 'Rejected · MS', villages: 4, sites: 2, tone: 'bad' },
+    ] }
+    expect(reasonGroups(column).map((g) => [g.group, g.count, g.rows.map((r) => [r.reason, r.count, r.tone])])).toEqual([
+      ['Rejected', 6, [['Rejected · MS', 6, 'pr']]], ['Waiting', 5, [['Not started', 5, 'ns']]]])
+    expect(reasonGroups(column, 'sites').map((g) => g.count)).toEqual([4, 3])
   })
 
-  it('sorts holders by any column, Total high to low by default', () => {
-    const rows = [{ label: 'B', total: 3, dt: 1 }, { label: 'A', total: 9, dt: 0 }, { label: 'C', total: 3, dt: 2 }]
-    expect(sortRows(rows).map((r) => r.label)).toEqual(['A', 'B', 'C'])
-    expect(sortRows(rows, 'dt', 1).map((r) => r.label)).toEqual(['A', 'B', 'C'])
+  it('sorts holders by any column, Drive test high to low by default', () => {
+    const rows = [{ label: 'B', ict: 3, dt: 1 }, { label: 'A', ict: 9, dt: 0 }, { label: 'C', ict: 3, dt: 2 }]
+    expect(sortRows(rows).map((r) => r.label)).toEqual(['C', 'B', 'A'])
+    expect(sortRows(rows, 'ict').map((r) => r.label)).toEqual(['A', 'B', 'C'])
     expect(tintOf(5, 10)).toBe(50)
     expect(tintOf(0, 10)).toBe(0)
   })

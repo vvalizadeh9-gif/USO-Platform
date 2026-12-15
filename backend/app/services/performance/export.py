@@ -172,13 +172,13 @@ _STATUS_COLUMNS = (("dt", "Drive test"), ("ict", "ICT"), ("cra", "CRA"))
 
 def status(payload: dict) -> BuiltWorkbook:
     """One row per row the screen shows, in its column and group."""
-    header = ["Column", "Group", "Reason", "Owner", "Villages", "Sites", "Oldest (days)"]
+    header = ["Column", "Group", "Reason", "Owner", "Villages", "Sites"]
 
     def rows():
         for key, label in _STATUS_COLUMNS:
             for r in payload["columns"][key]["rows"]:
                 yield [label, r["group"], r["reason"], r["owner"],
-                       r["villages"], r["sites"], r["oldest_days"]]
+                       r["villages"], r["sites"]]
 
     return _write([("Status", header, rows())])
 
@@ -201,18 +201,17 @@ def status_drill(payload: dict) -> BuiltWorkbook:
 def holders(payload: dict) -> BuiltWorkbook:
     """Status › Who holds it (UEP-48): one row per holder as the table shows
     it, then the totals row. Province rows carry their coordinator and RM."""
-    header = ["Holder", "Coordinator", "Regional manager", "DT not done", "ICT not approved",
-              "CRA not approved", "Total", "Oldest wait (days)"]
+    header = ["Holder", "Coordinator", "Regional manager", "DT not done (work items)", "ICT not approved",
+              "CRA not approved"]
 
     def line(r: dict) -> list:
         meta = r.get("meta") or {}
-        return [r["label"], meta.get("coordinator"), meta.get("rm"), r["dt"], r["ict"], r["cra"],
-                r["total"], r["oldest_days"]]
+        return [r["label"], meta.get("coordinator"), meta.get("rm"), r["dt"], r["ict"], r["cra"]]
 
     rows = [line(r) for r in payload["rows"]]
     about = _about([("Group by", payload["group_by"]), ("Province", payload.get("expand") or "All"),
-                    ("Totals", f"{payload['totals']['total']} (DT + ICT + CRA)"),
-                    ("Rule", "A village waiting for both ICT and CRA is counted in both columns.")])
+                    ("Rule", "Drive test is counted in work items, ICT and CRA in villages. "
+                             "A village waiting for both ICT and CRA is counted in both columns.")])
     return _write([("Who holds it", header, [*rows, line(payload["totals"])]), about])
 
 

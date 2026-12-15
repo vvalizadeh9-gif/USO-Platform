@@ -70,13 +70,13 @@ describe('the ranking against national', () => {
     name, low_sample: low, measures: { full: { count: 1, rate } },
   })
 
-  it('puts the furthest behind first, ties by name, not-compared last', () => {
+  it('puts the highest first, ties by name, not-compared last', () => {
     const { compared, low, behind } = rankRows(
       [row('Yazd', 60), row('Qom', 40), row('Ilam', 40), row('Zanjan', 10, true), row('Fars', 51)],
       'full', 51,
     )
-    expect(compared.map((r) => r.name)).toEqual(['Ilam', 'Qom', 'Fars', 'Yazd'])
-    expect(compared.map((r) => r.gap)).toEqual([-11, -11, 0, 9])
+    expect(compared.map((r) => r.name)).toEqual(['Yazd', 'Fars', 'Ilam', 'Qom'])
+    expect(compared.map((r) => r.gap)).toEqual([9, 0, -11, -11])
     expect(low.map((r) => r.name)).toEqual(['Zanjan'])
     expect(behind).toBe(2)
   })
