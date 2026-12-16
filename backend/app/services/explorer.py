@@ -106,7 +106,7 @@ def _rounds(db: Session, village_ids: list[int]) -> dict[tuple[int, str], list[J
     s = AcceptanceSubmission
     for r in db.execute(
         select(s.village_id, s.authority, s.round_no, s.review_status,
-               s.submitted_at, s.reviewed_at)
+               s.submitted_at, s.reviewed_at, s.letter_number, s.letter_date)
         .where(s.village_id.in_(village_ids))
     ):
         out.setdefault((r.village_id, r.authority), []).append(J.RoundFact(
@@ -114,6 +114,8 @@ def _rounds(db: Session, village_ids: list[int]) -> dict[tuple[int, str], list[J
             review_status=r.review_status,
             submitted_on=tehran_day(r.submitted_at),
             reviewed_on=tehran_day(r.reviewed_at),
+            letter_number=r.letter_number,
+            letter_date=r.letter_date,
         ))
     return out
 

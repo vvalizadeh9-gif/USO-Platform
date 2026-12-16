@@ -1076,3 +1076,31 @@ def test_applying_a_removal_reads_both_payload_shapes(world):
     finally:
         db.rollback()
         db.close()
+
+
+def test_a_side_carries_its_latest_letter():
+    """UEP-57: the letter number and date of the latest live round."""
+    side = _side("Approved", approved=date(2026, 10, 4), rounds=[
+        J.RoundFact(1, "Returned", date(2026, 9, 20), date(2026, 9, 22), "L-1", date(2026, 9, 19)),
+        J.RoundFact(2, "Validated", date(2026, 9, 30), date(2026, 10, 4), "L-2", date(2026, 9, 29)),
+    ])
+    assert side["letter"] == {"number": "L-2", "date": date(2026, 9, 29)}
+    assert _side("NotFiled")["letter"] is None
+
+
+def test_cpm_seeds_the_assignment_of_a_done_drive_test():
+    """UEP-57: column AY dates the assignment of a site CPM reports Done."""
+    from app.models.reference import Contractor
+    from app.models.workitem import WorkItem
+    from app.services import cpm_columns as C
+    from app.services.cpm_import import CpmImportService
+
+    raw = [None] * 80
+    raw[C.COL_HISTORY["dt_assignment"]] = "2026-08-10"
+    seed = CpmImportService.__new__(CpmImportService)._seed_assignment
+    done = WorkItem(site_type="New Site", dt_status="Done", dt_sc_contractor=Contractor(name="X"))
+    seed(done, raw)
+    assert [a.assigned_at.date() for a in done.assignments] == [date(2026, 8, 10)]
+    open_ = WorkItem(site_type="New Site", dt_status="Problematic", dt_sc_contractor=Contractor(name="X"))
+    seed(open_, raw)
+    assert open_.assignments == []
