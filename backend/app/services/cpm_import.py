@@ -42,7 +42,9 @@ from app.models.acceptance import Acceptance, CpmChangeRequest, CpmImportBatch
 from app.services import acceptance_workflow
 from app.services.acceptance_workflow import SOURCE_APP as _APP_SOURCE
 from app.models.reference import Contractor, Province, Region
-from app.models.workitem import Site, Village, WorkItem
+from app.models.data_import import SOURCE_IMPORT
+from app.models.workitem import Assignment, Site, Village, WorkItem
+from app.services.acceptance_cases.sync import at_noon
 from app.services import acceptance_tokens as tokens
 from app.services import evidence_store
 from app.services import cpm_columns as C
@@ -331,6 +333,7 @@ class CpmImportService:
             if not self._seed_mode:
                 self._detect_requested_tech_change(wi, wi_key, incoming)
                 self._apply_non_tracked_fields(wi, incoming)
+            self._seed_assignment(wi, raw)  # UEP-57: fills a missing date, never replaces
             return wi, False, False
 
         # No work item for this (site, type). On a re-import, if the SITE
@@ -591,6 +594,23 @@ class CpmImportService:
         dt_sc = C.clean(self._get(raw, C.COL_HISTORY["dt_sc"]))
         if not C.is_status_word(dt_sc):
             wi.dt_sc_contractor = self._contractor(dt_sc, kind="drive_test")
+        self._seed_assignment(wi, raw)
+
+    def _seed_assignment(self, wi: WorkItem, raw: list) -> None:
+        """UEP-57: a drive test CPM reports Done gets the assignment it had
+        before UEP, dated from column AY, for its DT contractor (AV) -- the
+        same record Admin > Data import writes, so Explorer, the Drive test
+        pages and the dashboard all read one assignment date."""
+        day = self._date(self._get(raw, C.COL_HISTORY["dt_assignment"]))
+        if day is None or wi.dt_status != C.DT_STATUS_DONE or wi.dt_sc_contractor is None:
+            return
+        if wi.assignments:
+            return  # an assignment (app or import) always wins over CPM
+        wi.assignments.append(Assignment(
+            assignment_type="official", contractor=wi.dt_sc_contractor,
+            assigned_at=at_noon(day), remarks="CPM import", is_active=True,
+            source=SOURCE_IMPORT,
+        ))
 
     def _apply_site_contractor(self, wi: WorkItem, raw: list) -> None:
         """Set the site (execution) contractor from CPM column 31.

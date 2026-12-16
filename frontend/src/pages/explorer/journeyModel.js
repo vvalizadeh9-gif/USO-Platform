@@ -36,17 +36,21 @@ export function mainSteps(steps) {
   })
 }
 
+/** Whole days between two ISO dates; null when either is missing. */
+const between = (from, to) => (from && to ? daysSince(from, to) : null)
+const inDays = (n) => (n == null ? '' : ` · ${n} d`)
+
 function laneLine(key, record) {
   const sent = record.journey.steps.find((s) => s.key === 'sent_to_ict')
   if (key === 'ict') {
-    return sent?.state === 'done' ? `Sent to ICT${sent.date ? ` ${formatGregorian(sent.date)}` : ''}` : 'Not sent to ICT yet'
+    return sent?.state === 'done' ? `Sent to ICT${sent.date ? ` ${formatGregorian(sent.date)}` : ''}${inDays(sent.gap_days)}` : 'Not sent to ICT yet'
   }
   const waiting = record.journey.aging.oldest_pending
   return waiting && waiting.authority?.toLowerCase() === 'cra' ? `Waiting ${waiting.days} d` : ''
 }
 
 /** The ICT and CRA lanes. `started` false: acceptance has not begun. */
-export function lanes(record) {
+export function lanes(record, today) {
   const started = Boolean(record.acceptance_started)
   return ['ict', 'cra'].map((key) => {
     const lane = record.journey.lanes?.[key] || { approved: 0, total: 0, done_on: null }
@@ -60,7 +64,7 @@ export function lanes(record) {
       share: lane.total ? lane.approved / lane.total : 0,
       line: started ? laneLine(key, record) : '',
       count: started ? `${lane.approved} of ${lane.total}` : '—',
-      note: !started ? 'after drive test' : all ? `All approved${lane.done_on ? ` · ${formatGregorian(lane.done_on)}` : ''}` : 'approved',
+      note: !started ? 'after drive test' : all ? `All approved${lane.done_on ? ` · ${formatGregorian(lane.done_on)}` : ''}${inDays(between(record.general?.dt_date, lane.done_on))}` : `approved${inDays(between(record.general?.dt_date, today))}`,
       all,
     }
   })
@@ -105,6 +109,6 @@ export function story(record, today) {
 export function summary(record, today) {
   if (record.journey.steps[0].state !== 'done') return story(record, today)
   const parts = mainSteps(record.journey.steps).map((s) => `${s.name} ${s.sub}`)
-  lanes(record).forEach((l) => parts.push(`${l.label} ${l.started ? `${l.count} approved` : 'not started'}`))
+  lanes(record, today).forEach((l) => parts.push(`${l.label} ${l.started ? `${l.count} approved` : 'not started'}`))
   return parts.join('; ')
 }

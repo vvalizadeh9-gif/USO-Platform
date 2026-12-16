@@ -27,10 +27,11 @@ describe('journeyModel', () => {
   it('counts each lane on its own and marks a finished one', () => {
     const out = lanes({
       acceptance_started: true,
+      general: { dt_date: '2026-11-30' },
       journey: { steps, lanes: { ict: { approved: 3, total: 3, done_on: '2026-12-10' }, cra: { approved: 2, total: 3, done_on: null } }, aging: { oldest_pending: { authority: 'CRA', days: 6, villages: 1 } } },
     })
     expect(out[0]).toMatchObject({ count: '3 of 3', all: true, share: 1 })
-    expect(out[0].note).toMatch(/^All approved · /)
+    expect(out[0].note).toMatch(/^All approved · .* · 10 d$/)
     expect(out[1]).toMatchObject({ count: '2 of 3', all: false, line: 'Waiting 6 d' })
   })
 

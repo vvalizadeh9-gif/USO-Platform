@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **UEP-57: Explorer assignment dates, aging and letters.** User note: "Explorer shows assignment only for sites assigned inside UEP; add aging for each step; where do I see the ICT and CRA letter number and date?"
+  - **Rules.** CPM column AY (assignment date) now becomes a real assignment for a site CPM reports Drive test Done, for its DT contractor (AV), on every import. It fills a missing date only: a site that already has an assignment (app or Admin > Data import) is never changed. So Explorer, Drive test and the dashboard read one date.
+  - **Screen.** The Journey's ICT lane shows days from Drive test to Sent to ICT; each lane shows days from Drive test to all approved (or so far). In Acceptance by village, each side shows the letter number and date of its latest round under the status.
+  - **API.** Each village side in `GET /explorer/sites/{id}` has `letter: {number, date} | null`.
+  - **Deploy:** one image tag, no migration. Re-import the CPM file to fill existing sites.
+
 - **UEP-56: Status refinement.** User note: "refine Status, remove the oldest numbers, drive test area counted per work item, sorted big to small"
   - **Screen.** **Why not done** boxes group reasons by status (In progress, Problematic, Not started; Waiting, Rejected) with group counts, a "Biggest" line and a share of the stage; everything is sorted big to small. **Who holds it** has no Total or Oldest column; headings sort, default Drive test. **Against national** lists highest first. Oldest is gone everywhere, including the panel.
   - **API.** `oldest_days` is removed from the status and holders payloads; the holders `total` is removed.

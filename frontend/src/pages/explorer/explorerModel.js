@@ -69,6 +69,14 @@ export function stageCell(row) {
 /** The line under a side's status word: dates only, never an age
  * (UEP-28 §B5). Null when there is nothing dated to say. */
 export function sideLine(side) {
+  const line = sideDates(side)
+  const letter = side.letter?.number
+    ? `Letter ${side.letter.number}${side.letter.date ? ` · ${formatGregorian(side.letter.date)}` : ''}`
+    : null
+  return [line, letter].filter(Boolean).join(' · ') || null
+}
+
+function sideDates(side) {
   const filed = formatGregorian(side.filed_date)
   const decided = formatGregorian(side.decided_date)
   switch (side.phase) {

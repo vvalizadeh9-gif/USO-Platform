@@ -50,7 +50,7 @@ export default function JourneyRibbon({ record, today }) {
     <div role="img" aria-label={summary(record, today)}>
       <ol className="jy is-fork" style={{ '--n': main.length }}>
         {main.map((s, k) => <Step key={s.key} s={s} k={k} />)}
-        <li className="jy-lanes">{lanes(record).map((l, k) => <Lane key={l.key} lane={l} k={k + 4} />)}</li>
+        <li className="jy-lanes">{lanes(record, today).map((l, k) => <Lane key={l.key} lane={l} k={k + 4} />)}</li>
       </ol>
     </div>
   )

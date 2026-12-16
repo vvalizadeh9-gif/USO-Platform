@@ -213,6 +213,8 @@ class RoundFact:
     review_status: str
     submitted_on: date | None
     reviewed_on: date | None
+    letter_number: str | None = None
+    letter_date: date | None = None
 
 
 @dataclass(frozen=True)
@@ -283,6 +285,19 @@ def _filed_on(request: RequestFact) -> date:
 
 
 def side_status(facts: SideFacts, today: date) -> dict:
+    """:func:`_side_state` plus the letter of the latest live round (number
+    and date, as filed), or ``None`` when the side has no round in UEP."""
+    rounds = _live_rounds(facts)
+    latest = rounds[-1] if rounds else None
+    side = _side_state(facts, today)
+    side["letter"] = (
+        {"number": latest.letter_number, "date": latest.letter_date}
+        if latest is not None and latest.letter_number else None
+    )
+    return side
+
+
+def _side_state(facts: SideFacts, today: date) -> dict:
     """One village's ICT or CRA side, in the page's words.
 
     The state is My Work's (``my_work_status.display_status`` over the cached
