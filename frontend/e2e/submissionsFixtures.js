@@ -38,7 +38,7 @@ export function ready() {
       villages_ready: n,
       villages_total: n,
       villages: Array.from({ length: n }, (_, j) => ({
-        id: 1000 + i * 10 + j, code: String(374000 + i * 10 + j), name: `آبادی ${i}-${j}`, reason: REASONS[i % 4],
+        id: 1000 + i * 10 + j, code: String(374000 + i * 10 + j), name: `آبادی ${i}-${j}`, reason: REASONS[i % 4], ssv: true,
       })),
     }
   })
