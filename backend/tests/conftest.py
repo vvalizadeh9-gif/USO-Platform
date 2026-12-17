@@ -91,9 +91,13 @@ def _ssv_not_required(request, monkeypatch):
     tests are about other rules and send a date only, so the rule is off for
     them; test_dt_ssv.py turns it back on (marker ``ssv_required``)."""
     from app.services import dt_ssv
+    from app.services.submissions import package, ready
 
     if not request.node.get_closest_marker("ssv_required"):
         monkeypatch.setattr(dt_ssv, "SSV_REQUIRED", False)
+        # UEP-62: Ready = approved in UEP, and a batch needs SSVs with an ICT folder.
+        monkeypatch.setattr(ready, "UEP_ONLY", False)
+        monkeypatch.setattr(package, "SSV_REQUIRED", False)
     yield
 
 

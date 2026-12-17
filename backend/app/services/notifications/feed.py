@@ -18,7 +18,9 @@ Who hears what (the PM-approved list):
   tests sent back or confirmed;
 * basket team -- case events on the rejections in their basket (as UEP-37);
 * PM, coordinator -- contractor filings waiting to be checked, and drive tests
-  submitted or sent again.
+  submitted or sent again;
+* the Submissions owner -- a draft batch created (UEP-62), and a reminder when
+  it has no MTN letter number after 3 days.
 
 Never someone's own actions. Viewer and regional manager get nothing.
 """
@@ -49,15 +51,18 @@ from app.models.acceptance_workflow import (
     AcceptanceSubmission,
 )
 from app.models.reference import User
+from app.models.submission import BATCH_DRAFT, SubmissionBatch
 from app.models.workitem import DriveTest, Village
 from app.services.acceptance_cases import counts, history, scope
 from app.services.activity import sources
+from app.services.submissions import scope as submissions_scope
 from app.services.visibility import visible_work_item_ids
 
 DAYS = 30
 LIMIT = 60
 CASE_EVENTS = (EVENT_COMMENT, EVENT_APPROVED, EVENT_REJECTED, EVENT_FIXED, EVENT_BASKET_CHANGED)
 SENT_BACK = ("Returned", "Rejected")
+REMIND_AFTER = timedelta(days=3)
 
 #: Roles that check filings and drive tests.
 CHECKERS = (PM, COORDINATOR)
@@ -287,6 +292,26 @@ def dt_submitted_items(db: Session, user: User, since: datetime) -> list[Item]:
     return out
 
 
+def batch_items(db: Session, user: User, since: datetime, now: datetime) -> list[Item]:
+    """UEP-62: the owner hears of a new draft batch, and again after 3 days with no letter number."""
+    if not submissions_scope.is_owner(db, user):
+        return []
+    drafts = db.execute(select(SubmissionBatch).where(
+        SubmissionBatch.status == BATCH_DRAFT, SubmissionBatch.created_at >= since - REMIND_AFTER,
+    )).scalars()
+    out = []
+    for b in drafts:
+        target = {"page": "submission_batch", "number": b.number}
+        at = Item("", "", "", b.created_at).moment
+        if b.created_by != user.id and at >= since:
+            out.append(Item(f"batch:{b.id}:created", "batch_created", f"Batch #{b.number} is ready to send to ICT",
+                            at, None, "Download the package and issue the letter", target))
+        if not b.mtn_letter_no and now - at >= REMIND_AFTER:
+            out.append(Item(f"batch:{b.id}:remind", "batch_remind", f"Batch #{b.number} has no letter number",
+                            at + REMIND_AFTER, None, "3 days since it was created", target))
+    return out
+
+
 # --------------------------------------------------------------------------
 # The feed
 # --------------------------------------------------------------------------
@@ -307,6 +332,7 @@ def items(db: Session, user: User, now: datetime | None = None) -> list[Item]:
     else:
         found += to_check_items(db, user, since)
         found += dt_submitted_items(db, user, since)
+        found += batch_items(db, user, since, now)
     # An imported verdict is stamped at noon (Tehran) on its day, so before
     # noon it lies ahead of now; it is news once its moment has come. Kept
     # back until then, it can never outrank "Mark all as read".

@@ -91,7 +91,7 @@ a.sb-view:active { transform: scale(var(--uep-press-scale)); }
 .sb-scroll { flex: 1; min-height: 0; overflow-y: auto; }
 .sb-ready-row { grid-template-columns: 24px 28px 150px 90px minmax(0, 1fr) 130px 120px; }
 .sb-village-row {
-  grid-template-columns: 24px 28px 150px minmax(0, 1fr); min-height: var(--uep-sb-village-row);
+  grid-template-columns: 24px 28px 150px minmax(0, 1fr) auto; min-height: var(--uep-sb-village-row);
   padding-left: var(--uep-space-48); font-size: var(--uep-fs-small); background: var(--uep-surface-subtle); cursor: pointer;
 }
 .sb-batch-row { grid-template-columns: 80px 130px 90px 70px 130px minmax(0, 2fr) 110px 90px; }
@@ -269,3 +269,10 @@ html[data-uep-motion='reduce'] .sb-view,
 html[data-uep-motion='reduce'] .sb-seg i,
 html[data-uep-motion='reduce'] .sb-cycle-bar i,
 html[data-uep-motion='reduce'] .sb-region-bar i { animation: none; }
+
+/* UEP-62: the CPM-only list and the batch's package card. */
+.sb-cpm-row { grid-template-columns: 150px 120px minmax(0, 1fr) 140px 120px 190px; }
+.sb-package-body { display: flex; flex-direction: column; gap: 8px; padding: 16px; }
+.sb-package-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.sb-letter-text { margin: 0; padding: 8px; white-space: pre-wrap; font-family: var(--uep-font-persian); font-size: var(--uep-fs-small);
+  background: var(--uep-surface-subtle); border-radius: var(--uep-radius-control); max-height: 240px; overflow: auto; }

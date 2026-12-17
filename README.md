@@ -28,6 +28,12 @@ sites — is imported by an administrator. From that, UEP tracks each site throu
    for another round. Every round is kept. The filing and validating happens in
    **My Work**; where every village stands is read in
    **Reports → Acceptance Dashboard**.
+5. **Submissions to ICT** — every two weeks the DT-approved villages go to ICT
+   HQ as one batch: the 18-column Excel and, from UEP-62, a ZIP of each
+   village's SSV `ICT` folder by Persian province / Site ID / ICT / village,
+   downloaded from a 7-day link (PM and Submissions owner), with the Persian
+   letter text ready to paste into the MTN automation system. The first CPM
+   import counts every DT-done village as already sent.
 
 Who can see and do what is tightly controlled: contractors see only their own
 work, most staff see only their assigned provinces, and the roles that fix

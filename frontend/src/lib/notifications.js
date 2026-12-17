@@ -14,6 +14,8 @@ const TILES = {
   dt_confirmed: { tone: 'success', icon: 'checkmark' },
   filing_to_check: { tone: 'waiting', icon: 'time' },
   dt_submitted: { tone: 'waiting', icon: 'time' },
+  batch_created: { tone: 'waiting', icon: 'send' },
+  batch_remind: { tone: 'danger', icon: 'time' },
 }
 const NEUTRAL_TILE = { tone: 'neutral', icon: 'chat' }
 export const tileOf = (kind) => TILES[kind] || NEUTRAL_TILE
@@ -69,6 +71,7 @@ export function timeLabel(iso, now) {
  */
 export function targetPath(item, isContractor) {
   const t = item.target || {}
+  if (t.page === 'submission_batch') return `/submissions/batches/${t.number}`
   if (t.page === 'filing') return `/filing/${String(t.authority).toLowerCase()}?village=${t.village_id}`
   if (isContractor) {
     return item.kind === 'dt_confirmed' ? '/filing/ict' : `/my-drive-tests?tab=todo&item=${t.work_item_id}`

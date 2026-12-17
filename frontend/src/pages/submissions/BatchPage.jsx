@@ -156,6 +156,57 @@ function RegionCard({ regions }) {
   )
 }
 
+/** UEP-62: the 7-day package link (PM and owner) and the letter text to paste. */
+function PackageCard({ number, batch, canAct, onChanged }) {
+  const [error, setError] = useState('')
+  const [copied, setCopied] = useState('')
+  const link = batch.link
+  async function run(fn) {
+    setError('')
+    try { await fn(); onChanged() } catch (err) { setError(detailMessage(err, 'Not changed.')) }
+  }
+  function copy(text, what) {
+    navigator.clipboard?.writeText(text).then(() => setCopied(what), () => setError('Copy failed'))
+  }
+  return (
+    <article className="sb-card" aria-labelledby="sb-package-title">
+      <CardHead icon="send" title="Package for ICT" id="sb-package-title" />
+      <div className="sb-package-body">
+        {canAct && (link ? (
+          <>
+            {batch.parts.map((p) => (
+              <a key={p.part} className="sb-link" href={api.packageUrl(link.token, p.part)}>
+                <Icon name="download" size={16} />{p.name}
+              </a>
+            ))}
+            <span className="sb-muted">Link expires <ShamsiDay value={link.expires_at} /></span>
+            <div className="sb-package-actions">
+              <button type="button" className="uw-btn uw-btn-sm" onClick={() => copy(api.packageUrl(link.token), 'link')}>
+                <Icon name="copy" size={16} />{copied === 'link' ? 'Copied' : 'Copy link'}
+              </button>
+              <button type="button" className="uw-btn uw-btn-sm" onClick={() => run(() => api.revokeLink(number))}>
+                <Icon name="unlink" size={16} />Revoke
+              </button>
+            </div>
+          </>
+        ) : (
+          <button type="button" className="uw-btn uw-btn-sm uw-btn-primary" onClick={() => run(() => api.createLink(number))}>
+            <Icon name="link" size={16} />Make 7-day link
+          </button>
+        ))}
+        <div className="sb-package-actions">
+          <b>Letter text</b>
+          <button type="button" className="uw-btn uw-btn-sm" onClick={() => copy(batch.letter_text, 'letter')}>
+            <Icon name="copy" size={16} />{copied === 'letter' ? 'Copied' : 'Copy'}
+          </button>
+        </div>
+        <pre className="sb-letter-text" dir="rtl">{batch.letter_text}</pre>
+        {error && <span className="sb-error">{error}</span>}
+      </div>
+    </article>
+  )
+}
+
 export default function BatchPage() {
   const { number } = useParams()
   const navigate = useNavigate()
@@ -214,6 +265,7 @@ export default function BatchPage() {
         <div className="sb-draft">
           <VillageList batch={b} canRemove={canAct} onRemove={remove} />
           <div className="sb-side">
+            <PackageCard number={number} batch={b} canAct={canAct} onChanged={load} />
             {canAct && <SendCard number={number} onSent={load} />}
             <RegionCard regions={b.regions} />
           </div>
@@ -227,6 +279,7 @@ export default function BatchPage() {
             ))}
           </div>
           <MojriCard batch={b} asOf={summary?.mojri.as_of} />
+          <PackageCard number={number} batch={b} canAct={canAct} onChanged={load} />
           <VillageList batch={b} />
         </>
       )}

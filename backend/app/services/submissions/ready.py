@@ -12,8 +12,11 @@ Its reason, first match wins (UEP-21 §3.3):
 3. ``new_dt``         its site's drive test was approved in the app, and none
                       of the site's villages has an active item yet (the whole
                       site goes)
-4. ``missed``         everything else -- typically DT done by the first CPM
-                      import and never sent
+4. ``missed``         everything else
+
+UEP-62: Ready holds only villages whose drive test was approved in UEP (they
+carry an SSV report); a village counted as sent at the cut-over is left out
+unless UEP approved it. DT done through CPM alone is ``counted.cpm_rows``.
 """
 from __future__ import annotations
 
@@ -34,12 +37,14 @@ from app.models.submission import (
 )
 from app.models.workitem import DriveTest, Village, WorkItem
 from app.services.mojri_tracker import match_key
-from app.services.submissions import scope, sightings
+from app.services.submissions import package, scope, sightings
 
 #: The side panel's order.
 REASONS = (REASON_NEW_DT, REASON_MISSED, REASON_BECAME_TARGET, REASON_RESEND)
 
 APPROVED = "Approved"
+#: Switched off only by tests of the older reasons; the product never does.
+UEP_ONLY = True
 
 
 @dataclass(frozen=True)
@@ -56,6 +61,7 @@ class ReadyVillage:
     reason: str
     #: When it became ready: the latest of first seen, DT done and Send again.
     ready_since: date | None
+    ssv: bool = False
 
 
 def active_item_exists():
@@ -80,7 +86,7 @@ def _resent(db: Session, village_ids: list[int]) -> dict[int, datetime]:
     return dict(rows)
 
 
-def _approved_in_app(db: Session, work_item_ids: set[int]) -> set[int]:
+def approved_in_app(db: Session, work_item_ids: set[int]) -> set[int]:
     if not work_item_ids:
         return set()
     return set(
@@ -127,14 +133,19 @@ def _reason(row, resent: dict, sighted: set, new_dt_sites: set[int]) -> str:
 
 def ready_villages(db: Session, user: User) -> list[ReadyVillage]:
     """Every Ready village in the user's scope, with its reason."""
-    stmt = scope.village_select(Village.first_seen_at, WorkItem.dt_date_gregorian).where(
-        scope.universe(db), ~active_item_exists()
-    )
+    stmt = scope.village_select(
+        Village.first_seen_at, WorkItem.dt_date_gregorian,
+        Village.counted_as_sent_import_id.label("counted"),
+    ).where(scope.universe(db), ~active_item_exists())
     rows = db.execute(scope.in_scope(stmt, db, user)).all()
+    in_uep = approved_in_app(db, {r.work_item_id for r in rows})
+    rows = [r for r in rows if r.work_item_id in in_uep
+            or (not UEP_ONLY and r.counted is None)]
     sites = {r.work_item_id for r in rows}
     resent = _resent(db, [r.village_id for r in rows])
     sighted = sightings.known_keys(db)
-    new_dt_sites = _approved_in_app(db, sites) - _with_active_items(db, sites)
+    new_dt_sites = (in_uep & sites) - _with_active_items(db, sites)
+    reports = package.ssv_reports(db, [r.village_id for r in rows])
     out = []
     for r in rows:
         since = [d for d in (_as_date(r.first_seen_at), r.dt_date_gregorian,
@@ -147,6 +158,7 @@ def ready_villages(db: Session, user: User) -> list[ReadyVillage]:
                 cra_region=r.cra_region, dt_date=r.dt_date_gregorian,
                 reason=_reason(r, resent, sighted, new_dt_sites),
                 ready_since=max(since) if since else None,
+                ssv=r.village_id in reports,
             )
         )
     return out
@@ -172,7 +184,7 @@ def target_totals(db: Session, work_item_ids: set[int]) -> dict[int, int]:
 
 def _village_row(v: ReadyVillage) -> dict:
     return {"id": v.village_id, "code": v.village_code, "name": v.village_name,
-            "reason": v.reason}
+            "reason": v.reason, "ssv": v.ssv}
 
 
 def group_by_site(villages: list[ReadyVillage], totals: dict[int, int]) -> list[dict]:
