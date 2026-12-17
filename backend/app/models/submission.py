@@ -177,6 +177,19 @@ class SubmissionItem(Base):
     village = relationship("Village")
 
 
+class SubmissionPackageLink(Base):
+    """UEP-62: a 7-day link to a batch's ICT package. Downloads go to the audit log."""
+
+    __tablename__ = "submission_package_links"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    batch_id: Mapped[int] = mapped_column(ForeignKey("submission_batches.id"), nullable=False, index=True)
+    token: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class CpmVillageSighting(Base):
     """A non-هدف village key, the first time a CPM file listed it.
 

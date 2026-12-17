@@ -46,16 +46,18 @@ def _rows(db: Session, village_ids: list[int]) -> list:
     return sorted(rows, key=lambda r: (r.site_code or "", r.village_code or "", r.village_id))
 
 
-def _values(index: int, r) -> list:
+def _values(index: int, r, comment: str | None = None) -> list:
     return [
         index, r.village_code, r.province, r.county, r.district, r.rural_district,
         r.village_name, r.households, r.population, r.latitude, r.longitude,
         r.site_type, r.deployed_technology, r.region, r.cra_region, TARGET,
-        r.site_code, None,
+        r.site_code, comment,
     ]
 
 
-def build(db: Session, village_ids: list[int], sheet_number: int | str) -> bytes:
+def build(db: Session, village_ids: list[int], sheet_number: int | str,
+          comments: dict[int, str] | None = None) -> bytes:
+    """``comments``: the Comment cell per village (UEP-62: its folder in the package)."""
     workbook = Workbook()
     sheet = workbook.active
     sheet.title = f"#{sheet_number}"
@@ -65,7 +67,7 @@ def build(db: Session, village_ids: list[int], sheet_number: int | str) -> bytes
         cell.font = Font(bold=True)
     rows = _rows(db, village_ids)
     for index, row in enumerate(rows, start=1):
-        sheet.append(_values(index, row))
+        sheet.append(_values(index, row, (comments or {}).get(row.village_id)))
     last = get_column_letter(len(HEADERS))
     table = Table(displayName=f"Batch{str(sheet_number).replace('-', '_')}",
                   ref=f"A1:{last}{max(len(rows), 1) + 1}")

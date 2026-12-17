@@ -15,6 +15,7 @@ from __future__ import annotations
 from datetime import date
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -24,14 +25,17 @@ from app.core.database import get_db
 from app.core.deps import COORDINATOR, get_current_user
 from app.core.jalali import parse_day, tehran_today
 from app.models.reference import Province, Role, User
-from app.models.submission import SubmissionSettings
+from app.models.submission import SubmissionBatch, SubmissionSettings
 from app.services import evidence_store, kpi
 from app.services.audit import record_audit
 from app.services.submissions import (
     batches,
+    counted,
     counts,
     excel,
     follow_up,
+    links,
+    package,
     past_import,
     ready,
     scope,
@@ -135,7 +139,17 @@ def batch_list(db: Session = Depends(get_db), user: User = Depends(reader)) -> d
 
 @router.get("/batches/{number}")
 def batch_detail(number: int, db: Session = Depends(get_db), user: User = Depends(reader)) -> dict:
-    return batches.batch_detail(db, user, batches.get_batch(db, number))
+    batch = batches.get_batch(db, number)
+    items = package.entries(db, batches.batch_village_ids(db, batch))
+    acts = scope.can_act(db, user)
+    return {
+        **batches.batch_detail(db, user, batch),
+        "letter_text": package.letter_text(batch.number, items),
+        "link": links.out(links.live(db, batch)) if acts else None,
+        "parts": [{"part": i, "name": package.zip_name(batch.number, i, len(groups)),
+                   "provinces": sorted({e.province for e in g})}
+                  for groups in [package.parts(items)] for i, g in enumerate(groups, start=1)],
+    }
 
 
 @router.get("/batches/{number}/excel")
@@ -176,6 +190,33 @@ def follow_up_excel(db: Session = Depends(get_db), user: User = Depends(reader))
     return _xlsx(excel.build(db, ids, "FollowUp"), name)
 
 
+@router.get("/cpm-only")
+def cpm_only(db: Session = Depends(get_db), user: User = Depends(reader)) -> dict:
+    """UEP-62: DT done in CPM with no SSV in UEP, and the villages counted as sent."""
+    return counted.cpm_rows(db, user)
+
+
+@router.get("/packages/{token}")
+def package_download(token: str, part: int = 1, db: Session = Depends(get_db),
+                     user: User = Depends(reader)) -> StreamingResponse:
+    """UEP-62: a batch's ICT package (or one part of it), streamed, every download audited."""
+    _actor(db, user)
+    link = links.resolve(db, token)
+    batch = db.get(SubmissionBatch, link.batch_id)
+    items = package.entries(db, batches.batch_village_ids(db, batch))
+    groups = package.parts(items)
+    if not 1 <= part <= len(groups):
+        raise HTTPException(404, "No such part")
+    sheet = package.workbook(db, batch.number, items)
+    name = package.zip_name(batch.number, part, len(groups))
+    _audit(db, user, audit_actions.EVIDENCE_DOWNLOADED, batch.id, {"package": name, "link_id": link.id})
+    db.commit()
+    return StreamingResponse(
+        package.stream(batch.number, part, len(groups), sheet, groups[part - 1]),
+        media_type="application/zip", headers={"Content-Disposition": f'attachment; filename="{name}"'},
+    )
+
+
 # ----- Batch writes ----------------------------------------------------------
 
 
@@ -202,6 +243,41 @@ def remove_village(number: int, village_id: int, db: Session = Depends(get_db),
     _audit(db, user, audit_actions.UPDATED, batch.id, {"removed_village_id": village_id})
     db.commit()
     return {"status": "ok"}
+
+
+@router.post("/batches/{number}/link")
+def make_link(number: int, db: Session = Depends(get_db), user: User = Depends(reader)) -> dict:
+    _actor(db, user)
+    batch = batches.get_batch(db, number)
+    link = links.create(db, user, batch)
+    _audit(db, user, audit_actions.CREATED, batch.id, {"package_link": link.id})
+    db.commit()
+    return links.out(link)
+
+
+@router.delete("/batches/{number}/link")
+def revoke_link(number: int, db: Session = Depends(get_db), user: User = Depends(reader)) -> dict:
+    _actor(db, user)
+    batch = batches.get_batch(db, number)
+    n = links.revoke(db, batch)
+    _audit(db, user, audit_actions.UPDATED, batch.id, {"package_link": "revoked"})
+    db.commit()
+    return {"revoked": n}
+
+
+class VillagesIn(BaseModel):
+    village_ids: list[int] = Field(min_length=1, max_length=5000)
+
+
+@router.post("/counted/clear")
+def send_after_all(payload: VillagesIn, db: Session = Depends(get_db), user: User = Depends(reader)) -> dict:
+    """UEP-62 "Send to ICT after all": the villages are no longer counted as sent."""
+    _actor(db, user)
+    n = counted.clear(db, payload.village_ids)
+    _audit(db, user, audit_actions.UPDATED, None, {"send_to_ict_after_all": payload.village_ids},
+           entity_type="Village")
+    db.commit()
+    return {"cleared": n}
 
 
 @router.post("/batches/{number}/cancel")

@@ -21,6 +21,12 @@ export const fetchBatch = (number) => get(`/batches/${number}`)
 export const fetchFollowUp = () => get('/follow-up')
 export const fetchVillages = () => get('/villages')
 export const fetchOwnerCandidates = () => get('/owner/candidates')
+export const fetchCpmOnly = () => get('/cpm-only')
+export const sendAfterAll = (villageIds) => post('/counted/clear', { village_ids: villageIds })
+export const createLink = (number) => post(`/batches/${number}/link`)
+export const revokeLink = (number) => api.delete(`${BASE}/batches/${number}/link`)
+/** The package link: a plain URL the signed-in browser downloads with its cookie. */
+export const packageUrl = (token, part = 1) => `${window.location.origin}/api/v1${BASE}/packages/${token}?part=${part}`
 
 export const createDraft = (villageIds) => post('/batches', { village_ids: villageIds })
 export const removeVillage = (number, villageId) => api.delete(`${BASE}/batches/${number}/villages/${villageId}`)

@@ -34,7 +34,7 @@ from app.models.submission import (
 )
 from app.models.workitem import WorkItem
 from app.services import evidence_store
-from app.services.submissions import follow_up, ready, scope
+from app.services.submissions import follow_up, package, ready, scope
 
 #: Letter scans: PDF or an image, checked by magic bytes in the evidence store.
 LETTER_TYPES = frozenset({"pdf", "jpg", "jpeg", "png", "webp"})
@@ -105,6 +105,7 @@ def create_draft(db: Session, user: User, village_ids: list[int]) -> SubmissionB
         raise HTTPException(
             409, f"{len(locked)} of the selected villages are no longer ready. Refresh and try again."
         )
+    package.require_packable(db, [available[vid] for vid in wanted])
     batch = SubmissionBatch(number=next_number(db), status=BATCH_DRAFT, created_by=user.id)
     db.add(batch)
     sources = _resend_sources(db, wanted)

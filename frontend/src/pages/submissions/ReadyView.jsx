@@ -8,7 +8,20 @@ import { detailMessage } from '../../lib/apiError'
 import { formatNumber } from '../../lib/numbers'
 import * as api from './api'
 import { REASONS, cycleText, plural, shamsiInput } from './format'
-import { CardError, CardHead, GregorianDay, ShamsiDay, SkeletonRows } from './parts'
+import { CardError, CardHead, GregorianDay, ShamsiDay, SkeletonRows, Tag } from './parts'
+import CpmOnlyView from './CpmOnlyView'
+
+/** UEP-62: only a village with an SSV report can enter a batch. */
+const sendable = (villages) => villages.filter((v) => v.ssv).map((v) => v.id)
+
+function ListSwitch({ tab, onTab }) {
+  return (
+    <div className="sb-since" role="group" aria-label="List">
+      <button type="button" className="uw-btn uw-btn-sm" aria-pressed={tab === 'ready'} onClick={() => onTab('ready')}>Ready</button>
+      <button type="button" className="uw-btn uw-btn-sm" aria-pressed={tab === 'cpm'} onClick={() => onTab('cpm')}>DT done in CPM, no SSV</button>
+    </div>
+  )
+}
 
 function useReady(reason, since) {
   const [state, setState] = useState({ data: null, error: '' })
@@ -23,7 +36,7 @@ function useReady(reason, since) {
 }
 
 function SiteRow({ site, picked, open, onToggleOpen, onToggleSite, onToggleVillage, canAct }) {
-  const ids = site.villages.map((v) => v.id)
+  const ids = sendable(site.villages)
   const n = ids.filter((id) => picked.has(id)).length
   return (
     <>
@@ -32,7 +45,8 @@ function SiteRow({ site, picked, open, onToggleOpen, onToggleSite, onToggleVilla
           <input
             type="checkbox"
             aria-label={`Select site ${site.site_code}`}
-            checked={n === ids.length}
+            checked={ids.length > 0 && n === ids.length}
+            disabled={!ids.length}
             ref={(el) => { if (el) el.indeterminate = n > 0 && n < ids.length }}
             onChange={() => onToggleSite(ids, n !== ids.length)}
           />
@@ -49,11 +63,12 @@ function SiteRow({ site, picked, open, onToggleOpen, onToggleSite, onToggleVilla
       {open && site.villages.map((v) => (
         <label key={v.id} className="sb-row sb-village-row">
           {canAct ? (
-            <input type="checkbox" aria-label={`Select village ${v.code}`} checked={picked.has(v.id)} onChange={() => onToggleVillage(v.id)} />
+            <input type="checkbox" aria-label={`Select village ${v.code}`} checked={picked.has(v.id)} disabled={!v.ssv} onChange={() => onToggleVillage(v.id)} />
           ) : <span />}
           <span />
           <span className="sb-num">{v.code}</span>
           <span className="sb-fa">{v.name}</span>
+          {v.ssv ? <Tag tone="accent">SSV</Tag> : <Tag tone="danger">No SSV</Tag>}
         </label>
       ))}
     </>
@@ -102,6 +117,7 @@ function ReasonPanel({ counts, reason, onPick, cycle }) {
 
 export default function ReadyView({ summary, canAct, onChanged }) {
   const navigate = useNavigate()
+  const [tab, setTab] = useState('ready')
   const [reason, setReason] = useState('all')
   const [sinceOn, setSinceOn] = useState(false)
   const [since, setSince] = useState(() => shamsiInput(summary?.cycle?.last_date))
@@ -112,7 +128,7 @@ export default function ReadyView({ summary, canAct, onChanged }) {
   const [actionError, setActionError] = useState('')
 
   useEffect(() => {
-    if (data) setPicked(new Set(data.sites.flatMap((s) => s.villages.map((v) => v.id))))
+    if (data) setPicked(new Set(data.sites.flatMap((s) => sendable(s.villages))))
   }, [data])
   useEffect(() => { if (!since && summary?.cycle?.last_date) setSince(shamsiInput(summary.cycle.last_date)) }, [summary, since])
 
@@ -121,7 +137,7 @@ export default function ReadyView({ summary, canAct, onChanged }) {
   const toggleVillage = (id) => setPicked((p) => { const n = new Set(p); n.has(id) ? n.delete(id) : n.add(id); return n })
   const toggleSite = (ids, on) => setPicked((p) => { const n = new Set(p); ids.forEach((id) => (on ? n.add(id) : n.delete(id))); return n })
   const toggleOpen = (id) => setOpen((o) => { const n = new Set(o); n.has(id) ? n.delete(id) : n.add(id); return n })
-  const allIds = sites.flatMap((s) => s.villages.map((v) => v.id))
+  const allIds = sites.flatMap((s) => sendable(s.villages))
 
   async function create() {
     setBusy(true)
@@ -139,10 +155,13 @@ export default function ReadyView({ summary, canAct, onChanged }) {
   }
 
   const empty = data && !sites.length
+  const switcher = <ListSwitch tab={tab} onTab={setTab} />
+  if (tab === 'cpm') return <CpmOnlyView canAct={canAct} switcher={switcher} />
   return (
     <div className="sb-ready">
       <article className="sb-card sb-list" aria-labelledby="sb-ready-title">
         <CardHead icon="send" title="Ready to submit" id="sb-ready-title">
+          {switcher}
           <div className="sb-since">
             <button type="button" className="uw-btn uw-btn-sm" aria-pressed={sinceOn} onClick={() => setSinceOn((v) => !v)} disabled={!since}>
               <Icon name="time" size={16} />New since

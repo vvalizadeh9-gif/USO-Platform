@@ -17,6 +17,9 @@ Modules, each small:
 * ``past_import`` batches #1-#39 from their Excel files
 * ``sightings``   non-هدف village keys seen by CPM imports
 * ``counts``      **the single source** for the tiles, rail, side panel and Home
+* ``counted``     UEP-62: villages counted as sent at the cut-over, the CPM-only list
+* ``package``     UEP-62: the ICT package (Excel + ICT folders), letter text
+* ``links``       UEP-62: the 7-day package link
 
 Nothing here writes acceptance or drive tests, with one deliberate exception
 outside this package: a brand-new هدف village on a DT-done site reopens its
