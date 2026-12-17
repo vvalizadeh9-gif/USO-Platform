@@ -26,7 +26,8 @@ def upgrade() -> None:
     if COLUMN not in {c["name"] for c in insp.get_columns("villages")}:
         with op.batch_alter_table("villages") as batch:
             batch.add_column(sa.Column(COLUMN, sa.Integer(), sa.ForeignKey(
-                "cpm_import_batches.id", name="fk_villages_counted_as_sent_import_id"), nullable=True))
+                # the name create_all gives it, so fresh and repaired databases match
+                "cpm_import_batches.id", name="villages_counted_as_sent_import_id_fkey"), nullable=True))
     if LINKS not in insp.get_table_names():
         op.create_table(
             LINKS,
