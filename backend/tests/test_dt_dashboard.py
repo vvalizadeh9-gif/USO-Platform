@@ -200,3 +200,68 @@ def test_open_month_pending_at_end_matches_the_pending_tile(client, world):
         body = _get(client, world["admin"], **({"year": year} if year else {}))
         open_period = next(p for p in body["periods"] if p["is_open"])
         assert open_period["pending_end"] == body["totals"]["pending"], year
+
+
+def _export_rows(client, headers, **params):
+    """The data rows of a panel export (the table starts under row 5)."""
+    import io
+
+    from openpyxl import load_workbook
+
+    r = client.get(f"{URL}/drill/export", headers=headers, params=params)
+    assert r.status_code == 200, r.text
+    ws = load_workbook(io.BytesIO(r.content)).active
+    return ws["A2"].value, [row for row in ws.iter_rows(min_row=6, values_only=True) if row[0]]
+
+
+def test_drill_export_holds_exactly_the_panel_selection(client, world):
+    """Bug 19 Dec 2026: the DT done export wrote every done site (47) while the
+    month chart showed 18. The export now follows the panel: year, month and
+    every breadcrumb filter."""
+    from app.models.workitem import Site, WorkItem
+
+    db = SessionLocal()
+    site = db.query(Site).filter_by(site_code="DB-Y").one()
+    today = jalali.tehran_today()
+    db.add_all([
+        WorkItem(site_id=site.id, site_type=f"done-now-{n}", last_stage=ONAIR, current_stage="New",
+                 dt_status="Done", launch_date_gregorian=today, dt_date_gregorian=today)
+        for n in range(3)
+    ])
+    db.commit()
+    db.close()
+    y, m = jalali.current_shamsi_period()
+    month = f"{y}-{m:02d}"
+
+    cases = [
+        {"root": "dtdone"},
+        {"root": "dtdone", "f": [f"year_tested:{y}"]},
+        {"root": "dtdone", "f": [f"dt_month:{month}"]},
+        {"root": "dtdone", "year": "1400"},
+        {"root": "pending", "f": ["state:pr"]},
+        {"root": "dtdone", "province_id": world["kerman"]},
+    ]
+    for params in cases:
+        drill = client.get(f"{URL}/drill", headers=world["admin"], params=params).json()
+        _, rows = _export_rows(client, world["admin"], **params)
+        assert len(rows) == drill["count"]["sites"], params
+
+    described, rows = _export_rows(client, world["admin"], root="dtdone", f=[f"dt_month:{month}"])
+    assert len(rows) == 3
+    assert described.startswith("DT done › Done in ")
+
+
+def test_year_tested_is_drillable_and_not_repeated(client, world):
+    body = client.get(f"{URL}/drill", headers=world["admin"], params={"root": "dtdone"}).json()
+    section = next(s for s in body["sections"] if s["key"] == "year_tested")
+    assert section["drillable"] is True
+    year = section["rows"][0]["key"]
+    narrowed = client.get(f"{URL}/drill", headers=world["admin"],
+                          params={"root": "dtdone", "f": [f"year_tested:{year}"]}).json()
+    assert "year_tested" not in [s["key"] for s in narrowed["sections"]]
+    assert narrowed["count"]["sites"] == section["rows"][0]["sites"]
+
+
+def test_drill_export_refuses_unknown_filters(client, world):
+    r = client.get(f"{URL}/drill/export", headers=world["admin"], params={"root": "dtdone", "f": ["nope:1"]})
+    assert r.status_code == 422

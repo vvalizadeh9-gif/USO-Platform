@@ -122,14 +122,19 @@ def build_site_list_export(
     filters: dict[str, str],
     *,
     generated_on: date | None = None,
+    described: str | None = None,
 ) -> bytes:
-    """Build the .xlsx for a drill-through list. Returns the file bytes."""
+    """Build the .xlsx for a drill-through list. Returns the file bytes.
+
+    *described* replaces the filter line of the header block, for a list that
+    was not selected through ``filters`` (the dashboard panel's breadcrumb).
+    """
     wb = Workbook()
     ws = wb.active
     ws.title = "Drive Test Sites"
 
     stamp = jalali.format_shamsi(generated_on or date.today())
-    described = describe(filters)
+    described = described or describe(filters)
 
     ws["A1"] = "Drive Test — site list"
     ws["A1"].font = _TITLE_FONT

@@ -27,6 +27,7 @@ export default function DetailsPanel({ drill, setDrill, scope, unit, onClose, on
   const state = filters.find((f) => f.key === 'state')
   const color = state ? STATES[state.value].color : root.color
   const crumbs = [root.label, ...filters.map((f) => f.label)]
+  const listLink = open ? siteListFor(drill.root, filters, scope) : null
   const parentWord = filters.length ? crumbs[crumbs.length - 2].toLowerCase() : 'on air'
 
   return (
@@ -63,8 +64,10 @@ export default function DetailsPanel({ drill, setDrill, scope, unit, onClose, on
           {data && data.sections.length === 0 && <p className="note" style={{ padding: '12px 6px' }}>Nothing more to break down.</p>}
         </div>
         <div className="drf">
-          {open && <Link className="btn pri" to={siteListFor(drill.root, filters, scope)}>Open site list</Link>}
-          <button className="btn" onClick={() => onExport(siteListFor(drill.root, filters, scope))}>Export</button>
+          {listLink && <Link className="btn pri" to={listLink}>Open site list</Link>}
+          {/* The export is the panel's own selection (year, month and every
+              filter), so its row count is the Sites figure above. */}
+          <button className="btn" onClick={() => onExport(params)} disabled={!open}>Export</button>
         </div>
       </aside>
     </>

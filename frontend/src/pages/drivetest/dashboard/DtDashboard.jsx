@@ -13,6 +13,7 @@ import PendingList from './PendingList'
 import Toolbar from './Toolbar'
 import WaitingChart from './WaitingChart'
 import { useDashboardData } from './hooks'
+import { doneInMonth } from './model'
 
 const FIRST_YEAR = 1397
 
@@ -37,7 +38,7 @@ export default function DtDashboard() {
     const top = currentYear ?? FIRST_YEAR
     return Array.from({ length: top - FIRST_YEAR + 1 }, (_, i) => String(top - i))
   }, [currentYear])
-  const shownScope = { ...scope, year: scope.year ?? (currentYear ? String(currentYear) : '') }
+  const shownScope = { ...scope, year: scope.year ?? (currentYear ? String(currentYear) : ''), currentYear }
   const allYears = shownScope.year === 'all'
   const periods = useMemo(() => data?.periods ?? [], [data])
   const focusIndex = resolveFocus(focus, periods)
@@ -68,7 +69,7 @@ export default function DtDashboard() {
   const download = useCallback(async (path, params, fallback) => {
     setExporting(true)
     try {
-      const res = await api.get(path, { params, responseType: 'blob' })
+      const res = await api.get(path, { params, responseType: 'blob', paramsSerializer: { indexes: null } })
       saveBlob(res.data, filenameFrom(res.headers, fallback))
     } catch (err) {
       toast.error('Export failed', await describeBlobError(err))
@@ -77,7 +78,7 @@ export default function DtDashboard() {
     }
   }, [toast])
   const exportPage = () => download('/drive-test/export', scope.provinceId == null ? {} : { province_id: scope.provinceId }, 'dt-delivery.xlsx')
-  const exportList = (link) => download('/drive-test/sites/export', Object.fromEntries(new URLSearchParams(link.split('?')[1])), 'dt-sites.xlsx')
+  const exportList = (params) => download('/drive-test/dashboard/drill/export', params, 'dt-sites.xlsx')
 
   const openTile = (key, el) => {
     if (key === 'ongoing' || key === 'problematic') {
@@ -117,7 +118,8 @@ export default function DtDashboard() {
             </section>
             {periods[focusIndex] && !allYears ? (
               <MonthFocus period={periods[focusIndex]} today={data.today} unit={unit} showPlan={data.plan_available}
-                canPrev={focusIndex > 0} canNext={focusIndex < periods.length - 1} onPrev={() => step(-1)} onNext={() => step(1)} />
+                canPrev={focusIndex > 0} canNext={focusIndex < periods.length - 1} onPrev={() => step(-1)} onNext={() => step(1)}
+                onOpenDone={(p, el) => openDrill('dtdone', [doneInMonth(p)], el)} />
             ) : (
               <YearNote periods={periods} unit={unit} />
             )}
