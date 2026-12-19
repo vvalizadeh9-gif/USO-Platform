@@ -22,7 +22,7 @@ Signal is UEP's design system: **Untitled UI** structure (scales, shadows, compo
 | Motion | `--sg-ease` cubic-bezier(.2,0,0,1). 120ms hover, 200ms open/close, 320ms one page-load sequence. Never decorative loops. |
 
 ## 3. Colour roles
-- Canvas `bg-secondary` (gray-50), cards `bg-primary` (white).
+- Canvas `bg-canvas` #F2F3F5 (chosen 19 Dec), cards `bg-primary` (white), subtle fills `bg-secondary` (gray-50).
 - Text: primary gray-900, secondary gray-700, tertiary gray-600, quaternary gray-500 (minimum for any text).
 - Brand: solid fill brand-500 `#FFCC00` with **gray-900 text** (never white on yellow). Brand text, links and focus ring = brand-700 `#8A6A00`.
 - Status: late error-600, due soon warning-600, on time gray-600, no date gray-300, approved success-600. Soft fills use the -50 step with the -700 text.

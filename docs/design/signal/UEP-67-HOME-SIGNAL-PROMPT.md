@@ -11,7 +11,7 @@ Home page content and its header: `pages/Home.jsx`, `pages/home/*` (HomeOverview
 - Copy `signal-tokens.css` to `src/styles/` and import it once. Home CSS uses only `--sg-*` (no hex, no `--uep-*` colours).
 - Inter + Vazirmatn (already self-hosted in `fonts.css`). Drop IBM Plex on Home.
 - Sizes: nothing below 14px on Home. 14 body, 16 item labels, 20 counts, 30 and 48 figures. Tabular numbers.
-- Light only. Palette = **Light** (Vahid chose it, 19 Dec): canvas per Vahid's pick of the preview Background switch (default `--sg-bg-secondary` gray-50; options Whiter #FFFFFF, Darker #F2F3F5, Darkest #E9EAEB), white cards, plain `--sg-*` tokens, no overrides. The preview's Background switch is for comparing only and must not ship.
+- Light only. Palette = **Light** (Vahid chose it, 19 Dec): canvas `--sg-bg-canvas` = `#F2F3F5` (Vahid chose "Darker", 19 Dec; add this token to signal-tokens.css), white cards, plain `--sg-*` tokens, no overrides. The preview's Background switch is for comparing only and must not ship.
 
 ## 2. Layout (1366x768, no page scroll, one column below 1100px)
 Header 64px: greeting (first name, else just "Good evening"), date, stale-data badge, search, Export (unchanged behaviour). Body: left column (cards), right Apps panel 296px.

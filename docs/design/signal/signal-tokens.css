@@ -40,7 +40,8 @@
 
   /* ---------- Semantic: surfaces ---------- */
   --sg-bg-primary:   var(--sg-white);     /* cards, panels, inputs */
-  --sg-bg-secondary: var(--sg-gray-50);   /* page canvas */
+  --sg-bg-secondary: var(--sg-gray-50);   /* subtle fills */
+  --sg-bg-canvas:    #F2F3F5;             /* page canvas behind white cards */
   --sg-bg-tertiary:  var(--sg-gray-100);  /* hover rows, segmented track */
   --sg-bg-quaternary:var(--sg-gray-200);
   --sg-bg-brand-solid: var(--sg-brand-500);
