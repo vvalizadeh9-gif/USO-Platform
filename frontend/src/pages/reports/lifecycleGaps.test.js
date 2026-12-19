@@ -3,6 +3,7 @@ import {
   CARDS,
   GAPS,
   LENSES,
+  LENS_PICKER,
   checksum,
   dataNotes,
   drawerRows,
@@ -28,8 +29,9 @@ describe('the cards', () => {
     expect(CARDS.flatMap((card) => card.gaps).sort()).toEqual(Object.keys(GAPS).sort())
   })
 
-  it('offers the five lenses in the design order', () => {
-    expect(LENSES.map((lens) => lens.key)).toEqual(['coordinator', 'contractor', 'province', 'region', 'rm'])
+  it('offers the four picker lenses in the design order', () => {
+    expect(LENS_PICKER.map((lens) => lens.key)).toEqual(['province', 'coordinator', 'region', 'rm'])
+    expect(LENSES.map((lens) => lens.key)).toContain('contractor')
   })
 })
 

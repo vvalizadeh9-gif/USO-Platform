@@ -42,7 +42,7 @@ async function open(page, tab = 'gaps') {
     await expect(page.getByTestId('cov-map-ict')).toBeVisible()
   } else {
     await page.goto('/reports/lifecycle-gaps')
-    await expect(page.getByRole('heading', { name: 'Pending approval' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Waiting for approval' })).toBeVisible()
   }
   await page.waitForLoadState('networkidle')
 }

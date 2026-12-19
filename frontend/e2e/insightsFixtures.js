@@ -87,7 +87,7 @@ export function statusPanel(url) {
 export function rankedMap() {
   const approval = (f) => (f.reached ? Math.round(((f.reached - f.stopped) * 1000) / f.reached) / 10 : null)
   const rank = (rows) => {
-    for (const k of ['ict', 'cra']) {
+    for (const k of ['dt', 'ict', 'cra', 'both']) {
       const compared = rows.filter((r) => r[k].reached && !r[k].low_sample).sort((a, b) => approval(a[k]) - approval(b[k]))
       rows.forEach((r) => {
         const at = compared.indexOf(r)
@@ -96,10 +96,20 @@ export function rankedMap() {
     }
     return rows
   }
-  const copy = (rows) => rows.map((r) => ({ ...r }))
+  // UEP-63: Drive test (sites) and ICT + CRA ride on the same shapes.
+  const extra = (r) => ({
+    ...r,
+    dt: { stopped: Math.round(r.ict.reached * 0.1), reached: r.ict.reached, low_sample: r.ict.low_sample,
+      sites: { approved: Math.round(r.ict.reached * 0.45), reached: Math.round(r.ict.reached * 0.5) } },
+    both: { ...r.cra, stopped: Math.min(r.cra.reached, r.cra.stopped + Math.round(r.ict.stopped / 2)) },
+    detail: { ...r.detail, both: { approved: r.detail.cra.approved } },
+  })
+  const copy = (rows) => rows.map(extra)
+  const total = extra(gapsMap.total)
   return {
     ...gapsMap,
-    national: { ict: approval(gapsMap.total.ict), cra: approval(gapsMap.total.cra) },
+    total,
+    national: { dt: approval(total.dt), ict: approval(gapsMap.total.ict), cra: approval(gapsMap.total.cra), both: approval(total.both) },
     provinces: rank(copy(gapsMap.provinces)),
     regions: rank(copy(gapsMap.regions)),
   }

@@ -194,7 +194,7 @@ export function journey(detail) {
     { key: 'dt', label: 'Drive test done', tone: 'done', ...detail.delivery.dt },
     { key: 'ict', label: 'ICT approved', tone: 'f3', ...detail.ict.approved },
     { key: 'cra', label: 'CRA approved', tone: 'f4', ...detail.cra.approved },
-    { key: 'both', label: 'Approved by both', tone: 'f5', ...detail.both.approved },
+    ...(detail.both ? [{ key: 'both', label: 'Approved by both', tone: 'f5', ...detail.both.approved }] : []),
   ]
 }
 

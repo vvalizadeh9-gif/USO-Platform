@@ -90,9 +90,9 @@ function mock({ lenses = { selectable: true, options: {} }, overview = payload()
   })
 }
 
-function draw() {
+function draw(search = '?lens=coordinator') {
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[`/${search}`]}>
       <LifecycleGaps />
     </MemoryRouter>
   )
@@ -114,26 +114,29 @@ describe('the first screen', () => {
     draw()
     const hits = await tiles()
     expect(hits.map((hit) => hit.getAttribute('aria-label'))).toEqual([
-      'ICT Pending: 2,042 villages, 42% of 4,812 drive-tested — see who is holding it',
-      'CRA Pending: 2,257 villages, 47% of 4,812 drive-tested — see who is holding it',
-      'ICT Pending: 395 villages, 15% of 2,555 CRA-approved — see who is holding it',
-      'CRA Pending: 0 villages, 0% of 2,770 ICT-approved — see who is holding it',
-      'ICT Not in Mojri: 1,280 villages, 42% of 3,070 approved in UEP — see who is holding it',
-      'CRA Not in Mojri: 1,060 villages, 37% of 2,855 approved in UEP — see who is holding it',
+      'ICT pending: 2,042 villages, 42% of 4,812 drive-tested — see who is holding it',
+      'CRA pending: 2,257 villages, 47% of 4,812 drive-tested — see who is holding it',
+      'CRA signed, ICT waiting: 395 villages, 15% of 2,555 CRA-approved — see who is holding it',
+      'ICT signed, CRA waiting: 0 villages, 0% of 2,770 ICT-approved — see who is holding it',
+      'ICT, not in Mojri: 1,280 villages, 42% of 3,070 approved in UEP — see who is holding it',
+      'CRA, not in Mojri: 1,060 villages, 37% of 2,855 approved in UEP — see who is holding it',
     ])
-    for (const title of ['Pending approval', 'One approved, other pending', 'ICT vs CRA vs Mojri tracker']) {
+    for (const title of ['Waiting for approval', 'One signed, one waiting', 'Missing in Mojri']) {
       const card = screen.getByRole('heading', { name: title }).closest('section')
       const chips = within(card).getAllByText(/^(ICT|CRA)$/).map((chip) => chip.textContent)
       expect(chips).toEqual(['ICT', 'CRA'])
     }
   })
 
-  it('shows only the share of the base under each figure', async () => {
+  it('shows the share and what it is a share of under each figure', async () => {
     mock()
     draw()
     await tiles()
     const shares = screen.getAllByTestId('waffle-share').map((line) => line.textContent)
-    expect(shares).toEqual(['42%', '47%', '15%', '0%', '42%', '37%'])
+    expect(shares).toEqual([
+      '42% of drive-tested', '47% of drive-tested', '15% of CRA-approved', '0% of ICT-approved',
+      '42% of ICT-approved', '37% of CRA-approved',
+    ])
     for (const tile of screen.getAllByTestId('waffle-tile')) {
       expect(tile.textContent).not.toMatch(/ of [\d,]+ /)
       expect(tile.textContent).not.toMatch(/1 square/)
@@ -151,7 +154,7 @@ describe('the first screen', () => {
     const tile = hits[3].closest('[data-testid="waffle-tile"]')
     expect(within(tile).getByText('Nothing counted yet')).toBeInTheDocument()
     expect(hits[3]).toHaveAccessibleName(
-      'CRA Pending: 0 villages, — of 0 ICT-approved — see who is holding it'
+      'ICT signed, CRA waiting: 0 villages, — of 0 ICT-approved — see who is holding it'
     )
   })
 
@@ -255,28 +258,27 @@ describe('the drawer', () => {
     expect(dialog).not.toHaveTextContent('Adds up to')
   })
 
-  it('gives PM the five Group-by options, and re-asks the server for each', async () => {
+  it('gives PM the four Group-by options, and re-asks the server for each', async () => {
     mock()
     draw()
     await userEvent.click((await tiles())[0])
     const group = screen.getByRole('group', { name: 'Group by' })
     expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual([
-      'Coordinator',
-      'Contractor',
       'Province',
-      'CRA region',
-      'Regional manager',
+      'Coordinator',
+      'CRA',
+      'Reg. manager',
     ])
-    await userEvent.click(within(group).getByRole('button', { name: 'Contractor' }))
+    await userEvent.click(within(group).getByRole('button', { name: 'Reg. manager' }))
     await waitFor(() =>
-      expect(api.get).toHaveBeenCalledWith('/gaps/overview', { params: { lens: 'contractor' } })
+      expect(api.get).toHaveBeenCalledWith('/gaps/overview', { params: { lens: 'rm' } })
     )
     await waitFor(() =>
-      expect(screen.getByRole('dialog')).toHaveTextContent('3 contractors hold these')
+      expect(screen.getByRole('dialog')).toHaveTextContent('3 regional managers hold these')
     )
   })
 
-  it('gives a non-PM no Group-by control, only their own row', async () => {
+  it('gives a non-PM the same four Group-by options over their own villages', async () => {
     authUser.current = { role: { name: 'Coordinator' } }
     const own = payload({
       scoped: true,
@@ -285,14 +287,14 @@ describe('the drawer', () => {
       gaps: { ...payload().gaps, pending_ict: { count: 230, base: 300 } },
       rows: { ...payload().rows, pending_ict: [row('Hossein', 230, 300)] },
     })
-    mock({ lenses: { selectable: false, lens: 'coordinator', key: 'Hossein', options: {} }, overview: own })
+    mock({ overview: own })
     draw()
 
     await waitFor(() =>
       expect(api.get).toHaveBeenCalledWith('/gaps/overview', { params: { lens: 'coordinator' } })
     )
     await userEvent.click((await tiles())[0])
-    expect(screen.queryByRole('group', { name: 'Group by' })).not.toBeInTheDocument()
+    expect(within(screen.getByRole('group', { name: 'Group by' })).getAllByRole('button')).toHaveLength(4)
     expect(screen.getByRole('dialog')).toHaveTextContent('1 coordinator holds these 230 villages')
   })
 })
@@ -437,7 +439,7 @@ describe('the Mojri card by role', () => {
     mock({ lenses: { selectable: false, lens: 'rm', key: 'Allahyar', options: {} }, overview: withoutMojri() })
     const { container } = draw()
     expect(await tiles()).toHaveLength(4)
-    expect(screen.queryByRole('heading', { name: 'ICT vs CRA vs Mojri tracker' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Missing in Mojri' })).not.toBeInTheDocument()
     expect(screen.queryByTestId('mojri-empty')).not.toBeInTheDocument()
     expect(screen.queryByText(/Mojri/)).not.toBeInTheDocument()
     expect(container.querySelector('.gap-cards').style.getPropertyValue('--gap-cards')).toBe('2')
@@ -448,6 +450,6 @@ describe('the Mojri card by role', () => {
     mock()
     draw()
     expect(await tiles()).toHaveLength(6)
-    expect(screen.getByRole('heading', { name: 'ICT vs CRA vs Mojri tracker' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Missing in Mojri' })).toBeInTheDocument()
   })
 })

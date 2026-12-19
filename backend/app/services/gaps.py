@@ -621,7 +621,9 @@ def overview(db: Session, user, lens: str | None) -> dict:
     """The Gaps tab: six figures, and who is behind each one under one lens.
 
     Reads only. PM sees the country under any lens (province by default);
-    every other role sees only their own villages, under their own lens.
+    every other role sees only their own villages (UEP-63: under any lens --
+    their own cells regrouped, so they still add up to their own totals --
+    and under their own lens by default).
 
     The Mojri card's figures (its two gaps, their approved-in-UEP bases and
     the last import date) are sent only to roles in ``Area.MOJRI_SECTION``;
@@ -638,10 +640,10 @@ def overview(db: Session, user, lens: str | None) -> dict:
     if is_pm:
         lens = lens or LENS_PROVINCE
     else:
-        # The KPI page's rule: the lens and key are the account's own, and
-        # asking for another lens is a 403. Nothing the client sends widens it.
-        scope = kpi.resolve_scope(db, user, lens, None)
-        lens = scope.lens
+        # The KPI page's rule: the scope is the account's own. A lens only
+        # regroups those villages; nothing the client sends widens them.
+        scope = kpi.resolve_scope(db, user, None, None)
+        lens = lens or scope.lens
 
     grid = _gap_grid(db)
     mapping = _mapping(db)
@@ -655,7 +657,7 @@ def overview(db: Session, user, lens: str | None) -> dict:
         lambda province, contractor: _owner(lens, province, contractor, mapping),
         GapCell,
     )
-    if scope is not None and not owners:
+    if scope is not None and not owners and lens == scope.lens:
         # Nothing eligible yet: still their own row, reading zero, rather than
         # an empty list that reads like somebody else's page.
         owners = {(scope.key, OWNED): GapCell()}
@@ -677,9 +679,7 @@ def overview(db: Session, user, lens: str | None) -> dict:
         "scoped": not is_pm,
         "lens": lens,
         "key": None if is_pm else scope.key,
-        "lenses": [{"key": key, "label": LENS_LABELS[key]} for key in LENSES]
-        if is_pm
-        else [{"key": lens, "label": LENS_LABELS[lens]}],
+        "lenses": [{"key": key, "label": LENS_LABELS[key]} for key in LENSES],
         "totals": totals,
         "gaps": {gap.key: _gap_figure(total, gap) for gap in gaps_shown},
         "rows": {gap.key: _gap_rows(owners, gap, managers) for gap in gaps_shown},
