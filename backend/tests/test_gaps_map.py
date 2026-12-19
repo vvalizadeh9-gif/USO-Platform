@@ -63,13 +63,13 @@ ON_AIR = "راه_اندازی_دائم"
 #   villages       10 + 8 + 6 + 5 + 3 + 4 + 2 + 2 = 40
 #   ICT reached    10 + 8 + 6 + 0 + 3 + 4 + 2 + 0 = 33   (drive test done)
 #   ICT stopped     4 + 0 + 4 + 0 + 3 + 0 + 2 + 0 = 13   (done, not ICT approved)
-#   CRA reached     6 + 8 + 2 + 0 + 0 + 4 + 0 + 0 = 20   (ICT approved)
-#   CRA stopped     2 + 5 + 0 + 0 + 0 + 4 + 0 + 0 = 11   (ICT approved, not CRA)
+#   CRA reached    10 + 8 + 6 + 0 + 3 + 4 + 2 + 0 = 33   (drive test done, UEP-63)
+#   CRA stopped    10 + 5 + 4 + 0 + 3 + 0 + 0 + 0 = 22   (done, not CRA approved)
 COUNTRY_VILLAGES = 40
 COUNTRY_ICT_REACHED = 33
 COUNTRY_ICT_STOPPED = 13
-COUNTRY_CRA_REACHED = 20
-COUNTRY_CRA_STOPPED = 11
+COUNTRY_CRA_REACHED = 33
+COUNTRY_CRA_STOPPED = 22
 
 @pytest.fixture(scope="module")
 def client():
@@ -379,11 +379,11 @@ def test_each_province_carries_its_mapping_region(client, actors):
 #   Zanjan      WI4 drive test not done + WI8 not on air, no drive test
 #   Unknown     WI5 3 DT done, nothing approved
 MAP_BY_PROVINCE = {
-    "Tehran": (4, 14, 6, 10),
-    "Mazandaran": (2, 10, 5, 8),
-    "Ardabil": (4, 6, 0, 2),
+    "Tehran": (4, 14, 10, 14),
+    "Mazandaran": (2, 10, 5, 10),
+    "Ardabil": (4, 6, 4, 6),
     "Zanjan": (0, 0, 0, 0),
-    "Unknown province": (3, 3, 0, 0),
+    "Unknown province": (3, 3, 3, 3),
 }
 
 
@@ -523,13 +523,14 @@ def test_the_map_asset_has_every_province_and_region_and_nothing_else():
 #   CRA approved  7                1 / 11 (villages: 4+3+2+0+0+2)
 #   CRA pending   1 2 3 5 6        5 / 22
 #
-# The map's own stretches, in sites: ICT 2 of 6 DT-done sites; CRA 0 of the 2
-# sites every village of which is ICT-approved (WI2, WI6).
+# The map's own stretches, in sites: ICT 2 of 6 DT-done sites; CRA 1 of 6 and
+# ICT + CRA 0 of 6 (UEP-63).
 
 _DETAIL_SHAPE = {
     "delivery": {"assigned", "on_air", "dt"},
     "ict": {"approved", "pending"},
     "cra": {"approved", "pending"},
+    "both": {"approved"},
 }
 
 
@@ -572,6 +573,7 @@ def test_the_country_detail_is_the_hand_worked_one(client, actors):
         },
         "ict": {"approved": _fig(2, 20), "pending": _fig(4, 13)},
         "cra": {"approved": _fig(1, 11), "pending": _fig(5, 22)},
+        "both": {"approved": _fig(0, 9)},
     }
 
 
@@ -587,6 +589,7 @@ def test_a_province_detail_is_the_hand_worked_one(client, actors):
         },
         "ict": {"approved": _fig(1, 10), "pending": _fig(1, 4)},
         "cra": {"approved": _fig(0, 4), "pending": _fig(2, 10)},
+        "both": {"approved": _fig(0, 4)},
     }
     assert _named(rows, "Zanjan")["detail"]["delivery"] == {
         "assigned": _fig(1, 5),
@@ -598,7 +601,7 @@ def test_a_province_detail_is_the_hand_worked_one(client, actors):
 def test_the_tooltip_counts_sites_on_the_maps_stretches(client, actors):
     total = _map(client, actors["pm"])["total"]
     assert total["ict"]["sites"] == {"approved": 2, "reached": 6}
-    assert total["cra"]["sites"] == {"approved": 0, "reached": 2}
+    assert total["cra"]["sites"] == {"approved": 1, "reached": 6}
 
 
 def test_approved_and_pending_make_the_drive_tested_base(client, actors):
@@ -704,6 +707,7 @@ def test_a_scoped_detail_is_their_own_cells_only(client, actors):
         },
         "ict": {"approved": _fig(0, 6), "pending": _fig(1, 4)},
         "cra": {"approved": _fig(0, 4), "pending": _fig(1, 6)},
+        "both": {"approved": _fig(0, 4)},
     }
 
 
@@ -713,3 +717,17 @@ def test_a_shape_names_its_regional_managers(client, actors):
     assert tehran["managers"] == ["Allahyar"]
     north = next(r for r in payload["regions"] if r["name"] == "North")
     assert "Allahyar" in north["managers"] and "Nobakht" in north["managers"]
+
+
+def test_the_drive_test_and_both_stretches(client, actors):
+    """UEP-63: Drive test is work items (on-air sites that are drive-tested);
+    ICT + CRA is the villages both approved, over the drive-tested ones."""
+    payload = _map(client, actors["pm"])
+    total = payload["total"]
+    assert (total["dt"]["reached"], total["dt"]["stopped"]) == (7, 1)
+    assert total["dt"]["sites"] == {"approved": 6, "reached": 7}
+    assert (total["both"]["reached"], total["both"]["stopped"]) == (33, 24)
+    assert total["both"]["sites"] == {"approved": 0, "reached": 6}
+    assert set(payload["national"]) == {"dt", "ict", "cra", "both"}
+    for row in payload["provinces"]:
+        assert row["dt"]["reached"] >= row["dt"]["sites"]["approved"], row["name"]

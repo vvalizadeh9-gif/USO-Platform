@@ -125,14 +125,17 @@ _COUNTRY = "__country__"
 
 # ----- The coverage map's counters ----------------------------------------
 #
-# The map counts over every هدف village (no on-air rule) and reads each
-# authority on its own stretch: ICT is "drive test done, not ICT approved"
-# over "drive test done"; CRA is "ICT approved, not CRA approved" over "ICT
-# approved". This is the counting the map has always had, kept unchanged when
-# the Gaps tab moved to the overview.
+# The map counts over every هدف village (no on-air rule). UEP-63: four
+# stretches, the first in work items (sites), the other three over the
+# drive-tested villages: Drive test is "drive test done" over "on air" sites;
+# ICT, CRA and ICT + CRA are "approved" over "drive test done" villages, so
+# ICT + CRA is a real subset of each.
 
+STRETCH_DT = "dt"
 STRETCH_ICT = "ict"
 STRETCH_CRA = "cra"
+STRETCH_BOTH = "both"
+STRETCHES = (STRETCH_DT, STRETCH_ICT, STRETCH_CRA, STRETCH_BOTH)
 
 
 @dataclass(frozen=True)
@@ -148,6 +151,7 @@ class Stretch:
 _BY_KEY = {
     STRETCH_ICT: Stretch(STRETCH_ICT, reached="ict_reached", stopped="ict_stopped"),
     STRETCH_CRA: Stretch(STRETCH_CRA, reached="cra_reached", stopped="cra_stopped"),
+    STRETCH_BOTH: Stretch(STRETCH_BOTH, reached="ict_reached", stopped="both_stopped"),
 }
 
 
@@ -164,10 +168,13 @@ class Cell:
     ict_reached: int = 0
     #: Drive-test-done and not ICT-approved.
     ict_stopped: int = 0
-    #: ICT-approved, whatever happened next.
+    #: Drive-test-done, whatever happened next (UEP-63: CRA's base is the
+    #: drive-tested villages, as ICT's).
     cra_reached: int = 0
-    #: ICT-approved and not CRA-approved.
+    #: Drive-test-done and not CRA-approved.
     cra_stopped: int = 0
+    #: Drive-test-done and not approved by both ICT and CRA.
+    both_stopped: int = 0
 
     def add(self, other: Cell) -> None:
         for f in fields(self):
@@ -199,8 +206,9 @@ def _grid(db: Session) -> dict[tuple[str | None, str | None], Cell]:
             func.count(Village.id),
             kpi.count_if(dt_done),
             kpi.count_if(and_(dt_done, Village.ict_status != approved)),
-            kpi.count_if(ict_approved),
-            kpi.count_if(and_(ict_approved, Village.cra_status != approved)),
+            kpi.count_if(dt_done),
+            kpi.count_if(and_(dt_done, Village.cra_status != approved)),
+            kpi.count_if(and_(dt_done, or_(Village.ict_status != approved, Village.cra_status != approved))),
         )
         .select_from(Village)
         .join(WorkItem, Village.work_item_id == WorkItem.id)
@@ -311,6 +319,18 @@ def _fold(grid, key_of, empty=Cell) -> dict:
         key = key_of(province_fa, contractor)
         out.setdefault(key, empty()).add(cell)
     return out
+
+
+def _site_scored(site: "SiteCell") -> dict:
+    """The Drive test stretch, in work items: on-air sites that are drive-tested."""
+    reached, passed = site.dt_reached_sites, site.dt_passed_sites
+    return {
+        "stopped": reached - passed,
+        "reached": reached,
+        "rate": kpi.pct(reached - passed, reached),
+        "low_sample": reached < kpi.LOW_SAMPLE_DT_DONE,
+        "sites": {"approved": passed, "reached": reached},
+    }
 
 
 def _scored(cell: Cell, stretch: Stretch) -> dict:
@@ -1004,11 +1024,16 @@ class SiteCell:
     ict_pending_sites: int = 0
     cra_approved_sites: int = 0
     cra_pending_sites: int = 0
-    #: The map's stretches: reached and got past, in sites.
+    #: The map's stretches: reached and got past, in sites. Drive test is
+    #: on-air sites and those drive-tested; the rest are drive-tested sites
+    #: and those every village of which is approved.
+    dt_reached_sites: int = 0
+    dt_passed_sites: int = 0
     ict_reached_sites: int = 0
     ict_passed_sites: int = 0
     cra_reached_sites: int = 0
     cra_passed_sites: int = 0
+    both_passed_sites: int = 0
 
     def add(self, other: SiteCell) -> None:
         for f in fields(self):
@@ -1073,8 +1098,11 @@ def _site_grid(db: Session) -> dict[tuple[str | None, str | None], SiteCell]:
         "cra_pending_sites": and_(dt, s.cra_ok < s.villages),
         "ict_reached_sites": map_dt,
         "ict_passed_sites": and_(map_dt, every_ict),
-        "cra_reached_sites": every_ict,
-        "cra_passed_sites": s.both_ok == s.villages,
+        "cra_reached_sites": map_dt,
+        "cra_passed_sites": and_(map_dt, every_cra),
+        "dt_reached_sites": delivery["on_air"],
+        "dt_passed_sites": and_(delivery["on_air"], map_dt),
+        "both_passed_sites": and_(map_dt, s.both_ok == s.villages),
     }
     names = [
         *(f"{key}_{unit}" for key in delivery for unit in ("sites", "villages")),
@@ -1130,6 +1158,11 @@ def _detail(gap: GapCell, site: SiteCell) -> dict:
     }
 
 
+def _both_approved(cell: Cell, site: SiteCell) -> dict:
+    """UEP-63: drive-tested villages (and their sites) approved by ICT and CRA."""
+    return {"approved": _figure(site.both_passed_sites, cell.ict_reached - cell.both_stopped)}
+
+
 def coverage_map(db: Session, user) -> dict:
     """Every province and CRA region, with ICT and CRA figures. Reads only."""
     kpi.require_kpi_access(user)
@@ -1152,7 +1185,7 @@ def coverage_map(db: Session, user) -> dict:
     # they export exactly) and the sites.
     grids = (mine(_grid(db)), mine(_gap_grid(db)), mine(_site_grid(db)))
     empties = (Cell, GapCell, SiteCell)
-    ict, cra = _BY_KEY[STRETCH_ICT], _BY_KEY[STRETCH_CRA]
+    ict, cra, both = _BY_KEY[STRETCH_ICT], _BY_KEY[STRETCH_CRA], _BY_KEY[STRETCH_BOTH]
 
     def folded(key_of) -> tuple[dict, dict, dict]:
         return tuple(_fold(g, key_of, e) for g, e in zip(grids, empties, strict=True))
@@ -1169,7 +1202,12 @@ def coverage_map(db: Session, user) -> dict:
                 **_scored(cell, cra),
                 "sites": {"approved": site.cra_passed_sites, "reached": site.cra_reached_sites},
             },
-            "detail": _detail(gap, site),
+            "dt": _site_scored(site),
+            "both": {
+                **_scored(cell, both),
+                "sites": {"approved": site.both_passed_sites, "reached": site.ict_reached_sites},
+            },
+            "detail": {**_detail(gap, site), "both": _both_approved(cell, site)},
         }
 
     by_province = folded(lambda province_fa, _c: province_fa)
@@ -1230,7 +1268,7 @@ def coverage_map(db: Session, user) -> dict:
         "scoped": not is_pm,
         "lens_label": None if is_pm else LENS_LABELS[scope.lens],
         # UEP-48: the approval rate the map's panel compares every shape to.
-        "national": {key: _approval(total[key]) for key in (STRETCH_ICT, STRETCH_CRA)},
+        "national": {key: _approval(total[key]) for key in STRETCHES},
         "key": None if is_pm else scope.key,
         "last_cpm_import": kpi.last_cpm_import(db),
         "low_sample_threshold": kpi.LOW_SAMPLE_DT_DONE,
@@ -1252,7 +1290,7 @@ def _rank(rows: list[dict]) -> None:
     shapes the map compares (something reached, not a low sample). ``rank``
     and ``of`` go on each authority's figures; a shape not compared has
     ``rank: None``."""
-    for key in (STRETCH_ICT, STRETCH_CRA):
+    for key in STRETCHES:
         compared = [r for r in rows if r[key]["reached"] and not r[key]["low_sample"]]
         compared.sort(key=lambda r: (_approval(r[key]), r["name"] or ""))
         places = {id(r): n for n, r in enumerate(compared, start=1)}

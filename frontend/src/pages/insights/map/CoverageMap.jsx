@@ -65,7 +65,7 @@ export default function CoverageMap({ data, map, initial = null }) {
 
   return (
     <div className="ins-map">
-      <section className="ins-card ins-mcard ins-rise" aria-label={`${meta.authority} approval map`}>
+      <section className="ins-card ins-mcard ins-rise" aria-label={`${meta.authority} ${meta.verb} map`}>
         <h2 className="ins-h" data-testid="map-finding">{finding(shown, national, rows)}</h2>
         <Notes data={data} />
         <figure className="ins-mfig" data-testid={`cov-map-${shown}`}>
@@ -84,8 +84,8 @@ export default function CoverageMap({ data, map, initial = null }) {
           ))}
         </div>
         <div className="ins-mfoot">
-          <span><i className="ins-hx" aria-hidden="true" />Fewer than {data.low_sample_threshold} drive-tested villages: not compared</span>
-          <span>{shown === 'ict' ? 'ICT approved over drive-tested villages' : 'CRA approved over ICT-approved villages'}</span>
+          <span><i className="ins-hx" aria-hidden="true" />Fewer than {data.low_sample_threshold} {meta.unit === 'sites' ? 'on-air work items' : 'drive-tested villages'}: not compared</span>
+          <span>{meta.base}</span>
           <span className="ins-grow" />
           <span>Click a {meta.noun} for its detail · Esc clears it</span>
         </div>
@@ -157,7 +157,7 @@ function MapLayer({ rows, meta, picked, band, hoverId, onHover, onPick }) {
     <>
       <svg ref={svg} viewBox={iranMap.viewBox} className={classes} data-band={band ?? undefined} role="group"
         style={{ '--name': `${NAME_PX / scale}px`, '--figure': `${FIGURE_PX / scale}px` }}
-        aria-label={`${meta.authority} approval ${meta.label.replace(/^\w+ /, '')}`}>
+        aria-label={`${meta.authority} ${meta.verb} by ${meta.shape}`}>
         <defs>
           <pattern id="ins-hatch" patternUnits="userSpaceOnUse" width="8" height="8" patternTransform="rotate(45)">
             <rect width="8" height="8" className="ins-hatch-bg" />
@@ -174,7 +174,7 @@ function MapLayer({ rows, meta, picked, band, hoverId, onHover, onPick }) {
       </svg>
       {tipped && (
         <div className="ins-tip" style={{ transform: `translate(${tip.x}px, ${tip.y}px)` }} aria-hidden="true" data-testid="cov-tip">
-          {tipLines(tipped.name, tipped.entry?.figures, meta.authority).map((line, i) => (
+          {tipLines(tipped.name, tipped.entry?.figures, meta.authority, meta.unit, meta.verb).map((line, i) => (
             i === 0 ? <b key={line}>{line}</b> : <span key={line}>{line}</span>
           ))}
         </div>
@@ -231,7 +231,7 @@ function Shape({ d, meta, picked, hovered, onPick, onHover, onLeave }) {
   return (
     <path d={d.shape.path} fillRule="evenodd" className={cls} data-shape={d.id} data-state={state} data-band={entry?.band ?? undefined}
       role="button" tabIndex={figures ? 0 : -1} aria-pressed={picked}
-      aria-label={tipLines(d.name, figures, meta.authority).join(', ')}
+      aria-label={tipLines(d.name, figures, meta.authority, meta.unit, meta.verb).join(', ')}
       onClick={figures ? onPick : undefined}
       onMouseEnter={onHover} onMouseMove={onHover} onMouseLeave={onLeave}
       onKeyDown={(event) => {
