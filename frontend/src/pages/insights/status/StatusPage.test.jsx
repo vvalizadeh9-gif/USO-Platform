@@ -17,7 +17,7 @@ const StatusPage = (await import('./StatusPage.jsx')).default
 
 const ages = [{ key: 'lt_1m', label: 'Under 1 month', count: 3 }, { key: 'm1_3', label: '1 to 3 months', count: 2 },
   { key: 'm3_6', label: '3 to 6 months', count: 1 }, { key: 'gt_6m', label: 'Over 6 months', count: 1 }]
-const card = (key, villages, pct, national = null) => ({ key, label: key, villages, sites: villages, pct_total: pct, national_pct: national })
+const card = (key, villages, pct, national = null) => ({ key, label: key, villages, sites: villages, tile_pct: pct, national_pct: national })
 const column = (rows) => ({ pending: { villages: rows.reduce((s, r) => s + r.villages, 0), sites: rows.reduce((s, r) => s + r.villages, 0) }, base: { label: 'on air', villages: 90, sites: 90 }, rows, ages })
 const status = {
   as_of: '2026-12-11', own: false,

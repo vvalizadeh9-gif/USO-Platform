@@ -11,17 +11,19 @@ describe('Status display rules (UEP-48)', () => {
     expect(tabOf(null)).toBe('why')
   })
 
-  it('shows five chain cards as a share of the total, with vs national when scoped', () => {
+  it('shows six chain cards as a share of their base step, with vs national when scoped', () => {
     const chain = [
-      { key: 'assigned', villages: 100, pct_total: 100, national_pct: 100 },
-      { key: 'on_air', villages: 80, pct_total: 80, national_pct: 75.5 },
-      { key: 'dt_done', villages: 60, pct_total: 60, national_pct: null },
-      { key: 'ict_approved', villages: 30, pct_total: 30, national_pct: 40 },
-      { key: 'cra_approved', villages: 20, pct_total: 20, national_pct: 20 },
-      { key: 'both_approved', villages: 10, pct_total: 10, national_pct: 10 },
+      { key: 'assigned', villages: 100, tile_pct: null, national_pct: null },
+      { key: 'on_air', villages: 80, tile_pct: 80, base_label: 'assigned', national_pct: 75.5 },
+      { key: 'dt_done', villages: 60, tile_pct: 60, base_label: 'on air', national_pct: null },
+      { key: 'ict_approved', villages: 30, tile_pct: 30, base_label: 'DT done', national_pct: 40 },
+      { key: 'cra_approved', villages: 20, tile_pct: 20, base_label: 'DT done', national_pct: 20 },
+      { key: 'both_approved', villages: 10, tile_pct: 10, base_label: 'DT done', national_pct: 10 },
     ]
     const cards = chainCards(chain)
-    expect(cards.map((c) => c.label)).toEqual(['Total villages', 'On air', 'DT done', 'ICT approved', 'CRA approved'])
+    expect(cards.map((c) => c.label)).toEqual(['Total villages', 'On air', 'DT done', 'ICT approved', 'CRA approved', 'Approved by both'])
+    expect(cards[1].siteNoun).toBe('work items')
+    expect(cards[3].siteNoun).toBe('sites')
     expect(cards[1].vsNational).toBe(4.5)
     expect(cards[2].vsNational).toBeNull()
     expect(fmtVs(-10)).toBe('−10 vs national')

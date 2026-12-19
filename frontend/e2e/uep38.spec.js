@@ -104,7 +104,7 @@ for (const viewport of VIEWPORTS) {
       await expect(page.getByText('Ranked against national')).toBeVisible()
       await check(page, 'area', viewport)
       await page.goto('/reports/map')
-      await expect(page.getByTestId('cov-map-ict')).toBeVisible()
+      await expect(page.getByTestId('cov-map-dt')).toBeVisible()
       const tabs = page.getByRole('navigation', { name: 'Map' }).getByRole('link')
       const [ict, cra] = [await tabs.nth(0).boundingBox(), await tabs.nth(1).boundingBox()]
       expect(cra.y).toBe(ict.y)
@@ -123,7 +123,7 @@ for (const viewport of VIEWPORTS) {
       await signIn(page)
       await page.goto('/reports/lifecycle-gaps')
       const before = await page.locator('.uep-rail').boundingBox()
-      await page.getByRole('button', { name: /ICT Pending: 1,391 villages/ }).click()
+      await page.getByRole('button', { name: /ICT pending: 1,391 villages/ }).click()
       await expect(page.getByRole('dialog')).toBeVisible()
       await check(page, 'gaps-drawer', viewport, '[role="dialog"]')
       expect(await page.locator('.uep-rail').boundingBox()).toEqual(before)

@@ -118,6 +118,7 @@ button.ins-h-r:hover { color: var(--ink); text-decoration: underline; text-under
 .ins-bt i.is-mute { background: var(--mute); }
 .ins-bt i.is-f3 { background: var(--f3); }
 .ins-bt i.is-f4 { background: var(--f4); }
+.ins-bt i.is-f5 { background: var(--f5); }
 .ins-bt u { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--ink); border-radius: var(--uep-r-2); }
 
 /* How long they have waited: older is deeper on the red-to-grey scale. */

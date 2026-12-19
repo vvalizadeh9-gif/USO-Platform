@@ -16,20 +16,17 @@
 export const CARDS = [
   {
     key: 'pending',
-    title: 'Pending approval',
-    description: 'Drive-tested villages still waiting',
+    title: 'Waiting for approval',
     gaps: ['pending_ict', 'pending_cra'],
   },
   {
     key: 'remained',
-    title: 'One approved, other pending',
-    description: "One authority has signed, the other hasn't",
+    title: 'One signed, one waiting',
     gaps: ['ict_remained', 'cra_remained'],
   },
   {
     key: 'mojri',
-    title: 'ICT vs CRA vs Mojri tracker',
-    description: 'Every approved village (CPM + in-app) missing in Mojri',
+    title: 'Missing in Mojri',
     gaps: ['ict_missing_in_mojri', 'cra_missing_in_mojri'],
   },
 ]
@@ -48,29 +45,29 @@ export const CARDS = [
  */
 export const GAPS = {
   pending_ict: {
-    authority: 'ICT', card: 'pending', tileLabel: 'Pending', short: 'pending',
-    title: 'Pending ICT approval', baseName: 'drive-tested',
+    authority: 'ICT', card: 'pending', tileLabel: 'ICT pending', short: 'pending',
+    title: 'Pending ICT approval', baseName: 'drive-tested', shareOf: 'drive-tested',
   },
   pending_cra: {
-    authority: 'CRA', card: 'pending', tileLabel: 'Pending', short: 'pending',
-    title: 'Pending CRA approval', baseName: 'drive-tested',
+    authority: 'CRA', card: 'pending', tileLabel: 'CRA pending', short: 'pending',
+    title: 'Pending CRA approval', baseName: 'drive-tested', shareOf: 'drive-tested',
   },
   ict_remained: {
-    authority: 'ICT', card: 'remained', tileLabel: 'Pending', short: 'remained',
-    title: 'ICT pending, CRA approved', baseName: 'CRA-approved',
+    authority: 'ICT', card: 'remained', tileLabel: 'CRA signed, ICT waiting', short: 'remained',
+    title: 'ICT pending, CRA approved', baseName: 'CRA-approved', shareOf: 'CRA-approved',
   },
   cra_remained: {
-    authority: 'CRA', card: 'remained', tileLabel: 'Pending', short: 'remained',
-    title: 'CRA pending, ICT approved', baseName: 'ICT-approved',
+    authority: 'CRA', card: 'remained', tileLabel: 'ICT signed, CRA waiting', short: 'remained',
+    title: 'CRA pending, ICT approved', baseName: 'ICT-approved', shareOf: 'ICT-approved',
   },
   ict_missing_in_mojri: {
-    authority: 'ICT', card: 'mojri', tileLabel: 'Not in Mojri', short: 'not in Mojri',
-    title: 'ICT approved, missing in Mojri', baseName: 'approved in UEP',
+    authority: 'ICT', card: 'mojri', tileLabel: 'ICT, not in Mojri', short: 'not in Mojri',
+    title: 'ICT approved, missing in Mojri', baseName: 'approved in UEP', shareOf: 'ICT-approved',
     mojri: true, approvedGap: 'ict_approved_all',
   },
   cra_missing_in_mojri: {
-    authority: 'CRA', card: 'mojri', tileLabel: 'Not in Mojri', short: 'not in Mojri',
-    title: 'CRA approved, missing in Mojri', baseName: 'approved in UEP',
+    authority: 'CRA', card: 'mojri', tileLabel: 'CRA, not in Mojri', short: 'not in Mojri',
+    title: 'CRA approved, missing in Mojri', baseName: 'approved in UEP', shareOf: 'CRA-approved',
     mojri: true, approvedGap: 'cra_approved_all',
   },
 }
@@ -83,14 +80,17 @@ const EXPORT_TITLES = {
   cra_approved_all: 'CRA approved in UEP',
 }
 
-/** The drawer's "Group by" options, in the order the design gives them. */
+/** Every lens the API knows (a link may carry any of them). */
 export const LENSES = [
-  { key: 'coordinator', label: 'Coordinator' },
-  { key: 'contractor', label: 'Contractor' },
   { key: 'province', label: 'Province' },
-  { key: 'region', label: 'CRA region' },
-  { key: 'rm', label: 'Regional manager' },
+  { key: 'coordinator', label: 'Coordinator' },
+  { key: 'region', label: 'CRA' },
+  { key: 'rm', label: 'Reg. manager' },
+  { key: 'contractor', label: 'Contractor' },
 ]
+
+/** The drawer's "Group by" options (UEP-63): the same four for every role. */
+export const LENS_PICKER = LENSES.filter((option) => option.key !== 'contractor')
 
 const LENS_NOUNS = {
   province: ['province', 'provinces'],

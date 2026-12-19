@@ -5,9 +5,10 @@ Runs after the tracker statuses are written, inside the same transaction:
 * every **sent** item whose village now reads in Mojri gets
   ``mojri_confirmed_at`` (this is what closes a follow-up -- there is no
   manual resolve);
-* every village in Mojri with **no active item** gets one with no batch,
-  reason ``outside``, source ``mojri``, sent on the file's date: ICT HQ has it,
-  so it was sent, just not through UEP.
+* UEP-63: every DT-done village in Mojri with **no active item** is counted
+  as sent (``counted.recompute``: a flag with the run id, no item, no sent
+  date); marks the file no longer lists are cleared. A village in Mojri that
+  is not DT done is never sent: it shows in the mismatch list.
 
 The preview reports both counts before anything is written. Never touches
 acceptance.
@@ -17,15 +18,10 @@ from __future__ import annotations
 from datetime import date
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session
 
-from app.models.submission import (
-    REASON_OUTSIDE,
-    SOURCE_MOJRI,
-    SubmissionItem,
-)
-from app.models.workitem import Village, WorkItem
-from app.services.submissions import follow_up
+from app.models.submission import SubmissionItem
+from app.services.submissions import counted, follow_up
 
 
 def _active_items(db: Session, village_ids: set[int]) -> dict[int, SubmissionItem]:
@@ -50,33 +46,21 @@ def effects(db: Session, in_mojri_ids: set[int]) -> dict:
     """The preview's two lines, for villages the file reads as in Mojri."""
     active = _active_items(db, in_mojri_ids)
     late = _late_ids(db)
+    to_count, mismatch = counted.split(db, in_mojri_ids - set(active))
     return {
         "follow_ups_closed": sum(1 for item in active.values() if item.id in late),
-        "outside_uep": len(in_mojri_ids - set(active)),
+        "outside_uep": len(to_count), "mismatch": len(mismatch),
     }
 
 
-def apply(db: Session, in_mojri_ids: set[int], file_date: date) -> dict:
+def apply(db: Session, in_mojri_ids: set[int], file_date: date, run_id: int) -> dict:
     active = _active_items(db, in_mojri_ids)
     confirmed = 0
     for item in active.values():
         if item.sent_at is not None and item.mojri_confirmed_at is None:
             item.mojri_confirmed_at = file_date
             confirmed += 1
-    outside = in_mojri_ids - set(active)
-    villages = db.execute(
-        select(Village)
-        .where(Village.id.in_(outside))
-        .options(selectinload(Village.work_item).selectinload(WorkItem.site))
-    ).scalars() if outside else []
-    for village in villages:
-        wi = village.work_item
-        db.add(SubmissionItem(
-            batch_id=None, village_id=village.id,
-            site_code=wi.site.site_code if wi and wi.site else None,
-            site_type=wi.site_type if wi else None, village_code=village.village_code,
-            reason=REASON_OUTSIDE, source=SOURCE_MOJRI,
-            sent_at=file_date, mojri_confirmed_at=file_date,
-        ))
+    to_count, mismatch = counted.split(db, in_mojri_ids - set(active))
+    marks = counted.recompute(db, run_id, to_count)
     db.flush()
-    return {"confirmed": confirmed, "outside_uep": len(outside)}
+    return {"confirmed": confirmed, "outside_uep": len(to_count), "mismatch": len(mismatch), **marks}

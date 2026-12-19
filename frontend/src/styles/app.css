@@ -3035,6 +3035,25 @@ a.lifecycle-step:focus-visible { outline: 2px solid var(--uep-accent); outline-o
 .waffle-tile-line strong { color: var(--uep-text); font-weight: 600; }
 .waffle-tile-scale { font-size: var(--uep-fs-caption); line-height: var(--uep-lh-caption); color: var(--uep-text-3); }
 
+/* UEP-63: the Insights look. Plain card titles; each tile is text on the
+   left and its waffle on the right, one tile above the other; the squares
+   are the pending colour, the chip neutral; no authority colours. */
+.gap-page .gap-tiles { grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(0, 1fr); flex: 1 1 auto; margin-top: 0; }
+.gap-page .waffle { --auth: var(--uep-ins-pending); --auth-base: var(--uep-chrome-fill); }
+.gap-page .waffle-tile {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--uep-space-16); row-gap: var(--uep-space-4);
+  align-content: center; background: var(--uep-chrome-bg); border-color: var(--uep-chrome-line);
+}
+.gap-page .waffle-tile > :not(.waffle-tile-grid):not(.waffle-tile-hit) { grid-column: 1; }
+.gap-page .waffle-tile-grid { grid-column: 2; grid-row: 1 / span 5; align-self: center; width: clamp(120px, 11vw, 190px); max-width: none; margin: 0; }
+.gap-page .waffle-tile-head { flex-wrap: wrap; }
+.gap-page .waffle-tile-label { white-space: normal; font-weight: var(--uep-weight-regular); color: var(--uep-chrome-ink-2); }
+.gap-page .waffle-tile-figure { color: var(--uep-chrome-ink); }
+.gap-page .waffle-tile[data-selected] { background: var(--uep-chrome-hover); border: 1px solid var(--uep-chrome-ink); padding: var(--uep-ins-tile-pad); }
+.gap-page .auth-chip { height: 20px; background: var(--uep-chrome-fill); color: var(--uep-chrome-ink-2); }
+.gap-page .gap-swatch { background: var(--uep-ins-pending); }
+.gap-page .gap-swatch-base { background: var(--uep-chrome-fill); box-shadow: inset 0 0 0 1px var(--uep-chrome-line); }
+
 /* The one legend line under the cards. */
 .gap-legend {
   flex: none; padding-top: 10px; border-top: 1px solid var(--uep-border);

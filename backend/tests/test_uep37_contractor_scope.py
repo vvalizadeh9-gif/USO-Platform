@@ -208,8 +208,8 @@ def _drop_clock(value):
         return {k: _drop_clock(v) for k, v in value.items() if k not in ("generated_at", "as_of")}
     if isinstance(value, list | tuple):
         return [_drop_clock(v) for v in value]
-    if isinstance(value, str) and value.startswith(("Generated", "Exported")):
-        return ""
+    if isinstance(value, str) and (value.startswith(("Generated", "Exported")) or value.endswith(" UTC")):
+        return ""  # " UTC": the export's "Exported (Gregorian)" value cell, to the minute
     return value
 
 

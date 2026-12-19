@@ -604,7 +604,7 @@ def test_a_non_pm_gets_only_their_own_figures(
     assert payload["scoped"] is True
     assert payload["lens"] == lens
     assert payload["key"] == own
-    assert payload["lenses"] == [{"key": lens, "label": gaps.LENS_LABELS[lens]}]
+    assert [item["key"] for item in payload["lenses"]] == list(gaps.LENSES)
     assert payload["totals"]["eligible"] == eligible
     assert payload["gaps"]["pending_ict"]["count"] == pending_ict
     # The Mojri card is the Coordinator's (and PM's, Viewer's) only: a
@@ -630,11 +630,15 @@ def test_a_non_pm_gets_only_their_own_figures(
         ("contractor", "region"),
     ],
 )
-def test_a_non_pm_asking_for_another_lens_is_refused(client, actors, actor, lens):
-    response = client.get(
-        "/api/v1/gaps/overview", headers=actors[actor], params={"lens": lens}
-    )
-    assert response.status_code == 403
+def test_a_non_pm_may_regroup_their_own_villages_by_any_lens(client, actors, actor, lens):
+    """UEP-63: another lens regroups their own cells; nothing else appears."""
+    own = _overview(client, actors[actor])
+    other = _overview(client, actors[actor], lens=lens)
+    assert other["lens"] == lens and other["key"] == own["key"]
+    assert other["totals"] == own["totals"]
+    for key in own["gaps"]:
+        assert other["gaps"][key] == own["gaps"][key]
+        assert sum(row["count"] for row in other["rows"][key]) == own["gaps"][key]["count"], key
 
 
 def test_a_non_pm_asking_for_their_own_lens_gets_it(client, actors):

@@ -2,9 +2,10 @@
 // browser. Everything comes from one `/gaps/map` response and the committed
 // map asset (`iranMap.json`, built by `scripts/build-iran-map.py`), joined on
 // the province's Persian name, exactly as the `provinces` table stores it.
-// The rules are unchanged from UEP-13: ICT by province over drive-tested
-// villages, CRA by CRA region over ICT-approved villages, six fixed bands,
-// hatch for a low sample. Only the look changed.
+// Four tabs (UEP-63): Drive test (on-air work items that are drive-tested,
+// by province), ICT and ICT + CRA (approved over drive-tested villages, by
+// province) and CRA (the same, by CRA region). Six fixed bands, hatch for a
+// low sample.
 
 /**
  * The six approval bands, low to high. Fixed, not fitted to the data, so a
@@ -42,6 +43,7 @@ export function contrast(a, b) {
  */
 export function approvalRate(figures) {
   if (!figures || !figures.reached) return null
+  if (figures.approval_rate != null) return figures.approval_rate
   return ((figures.reached - figures.stopped) * 100) / figures.reached
 }
 
@@ -90,10 +92,17 @@ export function labelX(x, name, small, width) {
   return Math.min(Math.max(x, half), width - half)
 }
 
-/** The two maps, one at a time (the page header's tabs). */
+/** The four maps, one at a time (the page header's tabs). `unit` is what
+ * the figure counts, `verb` how the finding says it, `base` the footer. */
 export const MAPS = [
-  { key: 'ict', label: 'ICT by province', authority: 'ICT', shape: 'province', noun: 'province', many: 'provinces' },
-  { key: 'cra', label: 'CRA by region', authority: 'CRA', shape: 'region', noun: 'CRA region', many: 'CRA regions' },
+  { key: 'dt', label: 'Drive test', authority: 'Drive test', shape: 'province', noun: 'province', many: 'provinces',
+    unit: 'sites', verb: 'done', base: 'Drive-tested work items over on-air work items' },
+  { key: 'ict', label: 'ICT', authority: 'ICT', shape: 'province', noun: 'province', many: 'provinces',
+    unit: 'villages', verb: 'approved', base: 'ICT approved over drive-tested villages' },
+  { key: 'cra', label: 'CRA', authority: 'CRA', shape: 'region', noun: 'CRA region', many: 'CRA regions',
+    unit: 'villages', verb: 'approved', base: 'CRA approved over drive-tested villages' },
+  { key: 'both', label: 'ICT + CRA', authority: 'ICT + CRA', shape: 'province', noun: 'province', many: 'provinces',
+    unit: 'villages', verb: 'approved', base: 'Approved by both ICT and CRA over drive-tested villages' },
 ]
 export const mapOf = (key) => MAPS.find((m) => m.key === key) ?? MAPS[0]
 
@@ -105,11 +114,12 @@ export const PANEL_GAPS = {
 
 /** One row per shape for the chosen map: name, figures, rate and band. */
 export function rowsFor(data, map) {
-  const list = map === 'ict' ? (data?.provinces ?? []).filter((r) => r.key) : data?.regions ?? []
+  const byRegion = mapOf(map).shape === 'region'
+  const list = byRegion ? data?.regions ?? [] : (data?.provinces ?? []).filter((r) => r.key)
   return list.map((row) => {
     const figures = row[map]
     return {
-      id: map === 'ict' ? row.key : row.name,
+      id: byRegion ? row.name : row.key,
       name: row.name,
       row,
       figures,
@@ -142,7 +152,8 @@ export function bandCounts(rows) {
 export function finding(map, national, rows) {
   const authority = mapOf(map).authority
   const lowest = ranked(rows).find((r) => r.rank != null)
-  const head = national == null ? `${authority}: nothing approved yet` : `${authority}: ${wholePct(national)} approved nationally`
+  const verb = mapOf(map).verb
+  const head = national == null ? `${authority}: nothing ${verb} yet` : `${authority}: ${wholePct(national)} ${verb} nationally`
   return lowest ? `${head}; ${lowest.name} lowest at ${wholePct(lowest.rate)}` : head
 }
 
@@ -160,16 +171,17 @@ export function rankText(entry) {
   return entry.rank == null ? 'not compared' : `#${entry.rank} of ${entry.of}, lowest first`
 }
 
-/** The tooltip's lines: name and rate, then villages and sites. */
-export function tipLines(name, figures, authority) {
+/** The tooltip's lines: name and rate, then villages and sites (sites only
+ * on the Drive test map, which counts work items). */
+export function tipLines(name, figures, authority, unit = 'villages', verb = 'approved') {
   if (!figures) return [`${name} — outside your scope`]
   const approved = figures.reached - figures.stopped
   const sites = figures.sites ?? { approved: 0, reached: 0 }
   const n = (v) => Number(v ?? 0).toLocaleString('en-US')
   return [
-    `${name} · ${figures.low_sample ? 'not compared' : `${wholePct(approvalRate(figures))} ${authority} approved`}`,
-    `${n(approved)} of ${n(figures.reached)} villages`,
-    `${n(sites.approved)} of ${n(sites.reached)} sites`,
+    `${name} · ${figures.low_sample ? 'not compared' : `${wholePct(approvalRate(figures))} ${authority} ${verb}`}`,
+    ...(unit === 'sites' ? [] : [`${n(approved)} of ${n(figures.reached)} villages`]),
+    `${n(sites.approved)} of ${n(sites.reached)} ${unit === 'sites' ? 'work items' : 'sites'}`,
   ]
 }
 
@@ -182,6 +194,7 @@ export function journey(detail) {
     { key: 'dt', label: 'Drive test done', tone: 'done', ...detail.delivery.dt },
     { key: 'ict', label: 'ICT approved', tone: 'f3', ...detail.ict.approved },
     { key: 'cra', label: 'CRA approved', tone: 'f4', ...detail.cra.approved },
+    ...(detail.both ? [{ key: 'both', label: 'Approved by both', tone: 'f5', ...detail.both.approved }] : []),
   ]
 }
 

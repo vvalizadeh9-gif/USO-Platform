@@ -39,10 +39,10 @@ async function open(page, tab = 'gaps') {
     // map, and the old ?tab=map link lands there.
     await page.goto('/reports/gaps?tab=map')
     await expect(page).toHaveURL(/\/reports\/map/)
-    await expect(page.getByTestId('cov-map-ict')).toBeVisible()
+    await expect(page.getByTestId('cov-map-dt')).toBeVisible()
   } else {
     await page.goto('/reports/lifecycle-gaps')
-    await expect(page.getByRole('heading', { name: 'Pending approval' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Waiting for approval' })).toBeVisible()
   }
   await page.waitForLoadState('networkidle')
 }
@@ -79,7 +79,7 @@ for (const viewport of VIEWPORTS) {
       await open(page)
       const tile = page.getByTestId('waffle-tile').first()
       const before = await tile.boundingBox()
-      await page.getByRole('button', { name: /ICT Pending: 1,391 villages/ }).click()
+      await page.getByRole('button', { name: /ICT pending: 1,391 villages/ }).click()
       const drawer = page.getByRole('dialog', { name: 'ICT Pending ICT approval' })
       await expect(drawer).toBeVisible()
       await expect(drawer.locator('.gap-drawer-total')).toContainText('1,391')
@@ -107,7 +107,7 @@ for (const viewport of VIEWPORTS) {
       await expectNoPageScroll(page)
       await shoot(page, 'map-province', viewport)
 
-      await page.getByRole('link', { name: 'CRA by region' }).click()
+      await page.getByRole('navigation', { name: 'Map' }).getByRole('link', { name: 'CRA', exact: true }).click()
       await expect(page.getByRole('group', { name: 'CRA regions ranked, lowest first' })).toBeVisible()
       await page.locator('[data-shape="North"]').click({ force: true })
       await expect(page.getByRole('region', { name: 'North detail' })).toBeVisible()
@@ -140,14 +140,16 @@ test.describe('export behind every number', () => {
 
   test('a drawer row downloads its owner’s villages', async ({ page }) => {
     await open(page)
-    await page.getByRole('button', { name: /ICT Pending: 1,391 villages/ }).click()
-    const row = page.getByRole('dialog').getByRole('button', { name: /Coordinator V\. Hashemi\) to Excel$/ })
+    await page.getByRole('button', { name: /ICT pending: 1,391 villages/ }).click()
+    const row = page.getByRole('dialog').getByRole('button', { name: /Province Tehran\) to Excel$/ })
     const { clicked, rows } = await download(page, row)
     expect(rows).toBe(clicked)
   })
 
   test('a map panel figure downloads its villages in that province', async ({ page }) => {
     await open(page, 'map')
+    await page.getByRole('navigation', { name: 'Map' }).getByRole('link', { name: 'ICT', exact: true }).click()
+    await expect(page.getByTestId('cov-map-ict')).toBeVisible()
     await page.locator('[data-shape="تهران"]').click({ force: true })
     const panel = page.getByRole('region', { name: 'Tehran detail' })
     const button = panel.getByRole('button', { name: /^Export .* \(ICT pending · Tehran\)/ }).first()

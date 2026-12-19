@@ -19,6 +19,7 @@ const detail = () => ({
   delivery: { assigned: f(150, 480), on_air: f(140, 450), dt: f(130, 403) },
   ict: { approved: f(90, 285), pending: f(40, 118) },
   cra: { approved: f(60, 201), pending: f(70, 202) },
+  both: { approved: f(40, 150) },
 })
 const fig = (stopped, reached, low = false) => ({
   stopped, reached, low_sample: low, sites: { approved: 1, reached: 2 },
@@ -27,7 +28,7 @@ const fig = (stopped, reached, low = false) => ({
 
 /** The server's rank: lowest first among the compared shapes. */
 function rank(rows) {
-  for (const key of ['ict', 'cra']) {
+  for (const key of ['dt', 'ict', 'cra', 'both']) {
     const compared = rows.filter((r) => r[key].reached && !r[key].low_sample)
       .sort((a, b) => a[key].approval_rate - b[key].approval_rate)
     rows.forEach((r) => {
@@ -46,14 +47,14 @@ function payload() {
   const provinces = rank(Object.entries(iranMap.provinces).map(([key, shape], i) => ({
     key, name: shape.en, region: shape.region, provinces: [],
     ict: key === QOM ? fig(0, 3, true) : fig(i, 100),
-    cra: fig(40, 80),
+    cra: fig(40, 80), dt: fig(10, 90), both: fig(50, 100),
     detail: detail(),
   })))
   const regions = rank(Object.keys(iranMap.regions).map((name, i) => ({
     name, provinces: provinces.filter((p) => p.region === name).map((p) => p.key),
-    ict: fig(10, 100), cra: fig(10 * i, 100), detail: detail(),
+    ict: fig(10, 100), cra: fig(10 * i, 100), dt: fig(10, 100), both: fig(10, 100), detail: detail(),
   })))
-  return { scoped: false, low_sample_threshold: 10, national: { ict: 64, cra: 70 }, provinces, regions }
+  return { scoped: false, low_sample_threshold: 10, national: { dt: 80, ict: 64, cra: 70, both: 50 }, provinces, regions }
 }
 
 const shapes = (map) => screen.getByTestId(`cov-map-${map}`).querySelectorAll('path[data-shape]')
@@ -134,5 +135,16 @@ describe('picking a shape', () => {
     rerender(<CoverageMap data={payload()} map="cra" />)
     expect(screen.getByTestId('cov-map-cra')).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: /detail$/ })).toBeNull()
+  })
+})
+
+describe('the four tabs (UEP-63)', () => {
+  it('draws Drive test and ICT + CRA by province, with their own finding', () => {
+    for (const [key, text] of [['dt', /Drive test: 80% done nationally/], ['both', /ICT \+ CRA: 50% approved nationally/]]) {
+      const { unmount } = render(<CoverageMap data={payload()} map={key} />)
+      expect(shapes(key)).toHaveLength(31)
+      expect(screen.getByTestId('map-finding')).toHaveTextContent(text)
+      unmount()
+    }
   })
 })

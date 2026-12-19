@@ -1,6 +1,6 @@
-// UEP-62: villages DT done in CPM with no SSV in UEP (they cannot enter a
-// batch), and the villages counted as sent at the cut-over, each with
-// "Send to ICT after all".
+// UEP-62/63: villages DT done in CPM with no SSV in UEP (they cannot enter a
+// batch), the villages the Mojri tracker lists as sent (counted), each with
+// "Send to ICT after all", and the tracker villages not DT done (mismatch).
 import { useCallback, useEffect, useState } from 'react'
 import { detailMessage } from '../../lib/apiError'
 import { formatNumber } from '../../lib/numbers'
@@ -55,6 +55,20 @@ export default function CpmOnlyView({ canAct, switcher }) {
             </span>
           </div>
         ))}
+        {d?.mismatch?.length > 0 && (
+          <>
+            <div className="sb-thead" role="row"><span>In the Mojri tracker but not DT done ({formatNumber(d.mismatch.length)}), never sent</span></div>
+            {d.mismatch.map((r) => (
+              <div key={r.village_id} className="sb-row sb-cpm-row" role="row">
+                <span className="sb-strong">{r.site_code}</span>
+                <span className="sb-num">{r.village_code}</span>
+                <span className="sb-fa">{r.village_name}</span>
+                <span className="sb-fa">{r.province || '—'}</span>
+                <span /><span><Tag tone="danger">Mismatch</Tag></span>
+              </div>
+            ))}
+          </>
+        )}
       </div>
     </article>
   )

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router-dom'
-import { AlertTriangle, ClipboardList, Hourglass, Scale } from '../../components/carbon'
+import { AlertTriangle } from '../../components/carbon'
 import api from '../../api/client'
 import ExportNumber, { ExportFeedback } from '../../components/ExportNumber'
 import GapDrawer from '../../components/GapDrawer'
@@ -8,13 +8,14 @@ import Icon from '../../components/Icon'
 import PageFrame from '../../components/PageFrame'
 import WaffleTile from '../../components/WaffleTile'
 import { useAuth } from '../../context/AuthContext'
-import { canCompare, canSeeMojri } from '../../lib/roles'
+import { canSeeMojri } from '../../lib/roles'
 import { Banner, Card, EmptyState, PageBar } from '../../components/ui'
 import {
   ATTRIBUTION_NOTES,
   CARDS,
   GAPS,
   LENSES,
+  LENS_PICKER,
   dataNotes,
   drawerRows,
   fmt,
@@ -55,34 +56,18 @@ import '../../styles/insights.css'
  */
 export default function LifecycleGaps() {
   const { user } = useAuth()
-  // PM and Viewer choose the lens (Viewer read-only); everyone else is told.
-  const isPm = canCompare(user)
   // A Roles Performance breakdown row links here with the lens it was in.
   const [search] = useSearchParams()
   const askedLens = LENSES.some((l) => l.key === search.get('lens')) ? search.get('lens') : null
 
-  const [lens, setLens] = useState(null)
+  // UEP-63: every role groups its own villages by any of the four lenses.
+  const [lens, setLens] = useState(askedLens ?? LENS_PICKER[0].key)
   const [selected, setSelected] = useState(null)
   const [notesOpen, setNotesOpen] = useState(false)
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
 
-  // Which lens this account may ask for. PM chooses; every other role is told
-  // by the server, through the same endpoint the KPI page asks -- one scope
-  // rule, one answer, rather than a role list in the browser.
   useEffect(() => {
-    let live = true
-    api
-      .get('/kpi/lenses')
-      .then((r) => live && setLens(r.data.selectable ? askedLens ?? LENSES[0].key : r.data.lens))
-      .catch((err) => live && setError(readError(err, 'Could not work out your scope.')))
-    return () => {
-      live = false
-    }
-  }, [askedLens])
-
-  useEffect(() => {
-    if (!lens) return undefined
     let live = true
     setError('')
     api
@@ -149,7 +134,6 @@ export default function LifecycleGaps() {
           <GapsTab
             data={data}
             lens={lens}
-            isPm={isPm}
             canImport={can(user, FEATURE.MOJRI_UPLOAD, 'edit')}
             showMojri={canSeeMojri(user)}
             selected={selected}
@@ -162,8 +146,6 @@ export default function LifecycleGaps() {
   )
 }
 
-const CARD_ICONS = { pending: Hourglass, remained: Scale, mojri: ClipboardList }
-
 function readError(err, fallback) {
   const detail = err?.response?.data?.detail
   return typeof detail === 'string' ? detail : fallback
@@ -173,7 +155,7 @@ function readError(err, fallback) {
    The Gaps tab: three cards, six tiles, one legend line.
    --------------------------------------------------------------------------- */
 
-function GapsTab({ data, lens, isPm, canImport, showMojri, selected, onSelect, onLens }) {
+function GapsTab({ data, lens, canImport, showMojri, selected, onSelect, onLens }) {
   // The Mojri card is PM's, Coordinator's and Viewer's (the central
   // permission map). For everyone else it is not drawn at all and the other
   // two cards share the row: no gap, no placeholder.
@@ -184,10 +166,8 @@ function GapsTab({ data, lens, isPm, canImport, showMojri, selected, onSelect, o
         {cards.map((card) => (
           <Card
             key={card.key}
-            icon={CARD_ICONS[card.key]}
             title={card.title}
             titleAs="h3"
-            description={card.description}
             className="gap-card"
           >
             {card.key === 'mojri' && !card.gaps.some((key) => hasData(key, data)) ? (
@@ -228,7 +208,6 @@ function GapsTab({ data, lens, isPm, canImport, showMojri, selected, onSelect, o
           gapKey={selected}
           data={data}
           lens={lens}
-          isPm={isPm}
           onLens={onLens}
           onClose={() => onSelect(null)}
         />
@@ -248,7 +227,7 @@ function GapTile({ gapKey, data, selected, onOpen }) {
       label={meta.tileLabel}
       filled={waffleFilled(gap.count, gap.base)}
       figure={<GapFigure gap={gapKey} value={gap.count} className="waffle-tile-number" />}
-      share={<strong>{wholePct(gap.count, gap.base)}</strong>}
+      share={<><strong>{wholePct(gap.count, gap.base)}</strong>{gap.base ? ` of ${meta.shareOf}` : ''}</>}
       scale={gap.base ? null : 'Nothing counted yet'}
       breakdown={meta.mojri && ready ? mojriBreakdown(gap) : null}
       selected={selected}
@@ -256,9 +235,9 @@ function GapTile({ gapKey, data, selected, onOpen }) {
       emptyNote="No Mojri import yet"
       openLabel={
         ready
-          ? `${meta.authority} ${meta.tileLabel}: ${fmt(gap.count)} villages, ` +
+          ? `${meta.tileLabel}: ${fmt(gap.count)} villages, ` +
             `${shareSentence(gapKey, gap)} — see who is holding it`
-          : `${meta.authority} ${meta.tileLabel}: no Mojri import yet`
+          : `${meta.tileLabel}: no Mojri import yet`
       }
       onOpen={onOpen}
     />
@@ -305,7 +284,7 @@ function GapFigure({ gap, value, lens, keyValue, className }) {
    The drawer: who is holding the selected gap.
    --------------------------------------------------------------------------- */
 
-function HoldersDrawer({ gapKey, data, lens, isPm, onLens, onClose }) {
+function HoldersDrawer({ gapKey, data, lens, onLens, onClose }) {
   const meta = GAPS[gapKey]
   const gap = data.gaps[gapKey]
   const ready = hasData(gapKey, data)
@@ -333,8 +312,8 @@ function HoldersDrawer({ gapKey, data, lens, isPm, onLens, onClose }) {
             ? mojriStamp(data.last_mojri_import)
             : null,
       }}
-      lens={isPm ? lens : shownLens}
-      lensOptions={isPm ? LENSES : null}
+      lens={lens}
+      lensOptions={LENS_PICKER}
       onLens={onLens}
       rows={rows}
       renderCount={(row) => <GapFigure gap={gapKey} value={row.count} lens={shownLens} keyValue={row.name} />}
@@ -352,7 +331,7 @@ function HoldersDrawer({ gapKey, data, lens, isPm, onLens, onClose }) {
               title: 'Nothing to compare yet.',
               hint:
                 'Once the Mojri tracker is imported, the villages approved in UEP but missing ' +
-                `in Mojri are listed here by ${lensNoun(isPm ? lens : shownLens, 1)}.`,
+                `in Mojri are listed here by ${lensNoun(shownLens, 1)}.`,
             }
       }
     />

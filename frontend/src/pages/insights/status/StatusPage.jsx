@@ -9,7 +9,7 @@
 import { useCallback, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import PageHeader from '../../../components/PageHeader'
-import Icon from '../../../components/Icon'
+import DownloadIcon from '../../../components/DownloadIcon'
 import QueryTabs from '../../../components/insights/QueryTabs'
 import { useDownload, useInsights } from '../../../components/insights/useInsights'
 import { useAuth } from '../../../context/AuthContext'
@@ -28,6 +28,7 @@ import { TABS, nationalQuery, parseScope, scopeText, tabOf } from './model'
 import { useGroupBy } from './useGroupBy'
 import { useScopeFilter } from './useScopeFilter'
 import '../../../styles/insights.css'
+import '../../../styles/untitled-ui.css'
 
 export default function StatusPage() {
   const { user } = useAuth()
@@ -80,7 +81,7 @@ export default function StatusPage() {
         actions={canExport && (
           <button type="button" className="uep-page-header-btn" aria-label="Export to Excel" title="Export to Excel"
             onClick={exporter.run} disabled={exporter.busy} aria-busy={exporter.busy || undefined}>
-            <Icon name="download" size={16} />
+            <DownloadIcon />
           </button>
         )}
       />
