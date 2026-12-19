@@ -1,0 +1,124 @@
+/* =====================================================================
+   Signal — the UEP design system (v1.0, 19 Dec 2026)
+   Built on Untitled UI (structure, scales, shadows, component anatomy)
+   with the MTN Irancell theme (yellow brand scale). Light theme only.
+   Two layers: primitives (--sg-<hue>-<step>) and semantic roles
+   (--sg-bg-*, --sg-text-*, --sg-border-*, --sg-fg-*, --sg-status-*).
+   Components use semantic roles only. Never hard-code a hex in a page.
+   ===================================================================== */
+:root {
+  /* ---------- Primitives: brand (MTN Irancell yellow) ---------- */
+  --sg-brand-25:  #FFFDF0;
+  --sg-brand-50:  #FFFAE0;
+  --sg-brand-100: #FFF3B8;
+  --sg-brand-200: #FFE985;
+  --sg-brand-300: #FFDD4D;
+  --sg-brand-400: #FFD324;
+  --sg-brand-500: #FFCC00; /* solid brand fill; text on it is gray-900 */
+  --sg-brand-600: #F5C200; /* solid hover */
+  --sg-brand-700: #8A6A00; /* brand text, links, focus ring: 5.07:1 on white */
+  --sg-brand-800: #6B5200;
+  --sg-brand-900: #4D3B00;
+
+  /* ---------- Primitives: Untitled UI gray, error, warning, success ---------- */
+  --sg-gray-25:  #FDFDFD; --sg-gray-50:  #FAFAFA; --sg-gray-100: #F5F5F5;
+  --sg-gray-200: #E9EAEB; --sg-gray-300: #D5D7DA; --sg-gray-400: #A4A7AE;
+  --sg-gray-500: #717680; --sg-gray-600: #535862; --sg-gray-700: #414651;
+  --sg-gray-800: #252B37; --sg-gray-900: #181D27; --sg-gray-950: #0A0D12;
+  --sg-error-50:  #FEF3F2; --sg-error-100: #FEE4E2; --sg-error-200: #FECDCA;
+  --sg-error-300: #FDA29B; --sg-error-500: #F04438; --sg-error-600: #D92D20; --sg-error-700: #B42318;
+  --sg-warning-50:  #FFFAEB; --sg-warning-100: #FEF0C7; --sg-warning-200: #FEDF89;
+  --sg-warning-500: #F79009; --sg-warning-600: #DC6803; --sg-warning-700: #B54708;
+  --sg-success-50:  #ECFDF3; --sg-success-100: #DCFAE6;
+  --sg-success-500: #17B26A; --sg-success-600: #079455; --sg-success-700: #067647;
+  --sg-white: #FFFFFF;
+
+  /* ---------- Primitives: app identity (icon tiles ONLY) ---------- */
+  --sg-app-explorer: #1E40AF; --sg-app-drive-test: #0F766E; --sg-app-acceptance: #6D28D9;
+  --sg-app-monthly-plan: #B45309; --sg-app-insights: #0369A1; --sg-app-data: #475569;
+  --sg-app-admin: #57534E;
+
+  /* ---------- Semantic: surfaces ---------- */
+  --sg-bg-primary:   var(--sg-white);     /* cards, panels, inputs */
+  --sg-bg-secondary: var(--sg-gray-50);   /* page canvas */
+  --sg-bg-tertiary:  var(--sg-gray-100);  /* hover rows, segmented track */
+  --sg-bg-quaternary:var(--sg-gray-200);
+  --sg-bg-brand-solid: var(--sg-brand-500);
+  --sg-bg-brand-solid-hover: var(--sg-brand-600);
+  --sg-bg-brand-soft: var(--sg-brand-50);
+  --sg-bg-active:    var(--sg-gray-50);
+  --sg-bg-overlay:   rgba(10, 13, 18, .7);
+
+  /* ---------- Semantic: text and icons ---------- */
+  --sg-text-primary:    var(--sg-gray-900);
+  --sg-text-secondary:  var(--sg-gray-700);
+  --sg-text-tertiary:   var(--sg-gray-600);
+  --sg-text-quaternary: var(--sg-gray-500);  /* 4.6:1, smallest allowed for text */
+  --sg-text-placeholder:var(--sg-gray-500);
+  --sg-text-on-brand:   var(--sg-gray-900);
+  --sg-text-brand:      var(--sg-brand-700);
+  --sg-text-error:      var(--sg-error-600);
+  --sg-text-warning:    var(--sg-warning-700);
+  --sg-text-success:    var(--sg-success-700);
+  --sg-fg-secondary:    var(--sg-gray-700);
+  --sg-fg-quaternary:   var(--sg-gray-400);  /* decorative icons only */
+
+  /* ---------- Semantic: borders ---------- */
+  --sg-border-primary:   var(--sg-gray-300);
+  --sg-border-secondary: var(--sg-gray-200);
+  --sg-border-tertiary:  var(--sg-gray-100);
+  --sg-border-input:     #8D9199;            /* 3:1 against white */
+  --sg-border-brand:     var(--sg-brand-700);
+  --sg-border-error:     var(--sg-error-600);
+
+  /* ---------- Semantic: UEP work status (one meaning each, everywhere) ---------- */
+  --sg-status-late:      var(--sg-error-600);   /* act now */
+  --sg-status-late-soft: var(--sg-error-50);
+  --sg-status-due:       var(--sg-warning-600); /* due within 7 days */
+  --sg-status-due-soft:  var(--sg-warning-50);
+  --sg-status-ontime:    var(--sg-gray-600);    /* calm, not green */
+  --sg-status-nodate:    var(--sg-gray-300);
+  --sg-status-approved:  var(--sg-success-600); /* green = approved ONLY */
+
+  /* ---------- Type: Inter (Latin) + Vazirmatn (Persian) ---------- */
+  --sg-font: "Inter", "Vazirmatn", -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --sg-font-fa: "Vazirmatn", "Inter", Tahoma, sans-serif;
+  --sg-text-xs: 12px;  --sg-lh-xs: 18px;
+  --sg-text-sm: 14px;  --sg-lh-sm: 20px;   /* body */
+  --sg-text-md: 16px;  --sg-lh-md: 24px;
+  --sg-text-lg: 18px;  --sg-lh-lg: 28px;   /* card titles */
+  --sg-text-xl: 20px;  --sg-lh-xl: 30px;
+  --sg-display-xs: 24px; --sg-lh-display-xs: 32px; /* page title */
+  --sg-display-sm: 30px; --sg-lh-display-sm: 38px; /* metric value */
+  --sg-display-md: 36px; --sg-lh-display-md: 44px; --sg-track-display-md: -0.72px;
+  --sg-display-lg: 48px; --sg-lh-display-lg: 60px; --sg-track-display-lg: -0.96px; /* hero figure */
+  --sg-weight-regular: 400; --sg-weight-medium: 500; --sg-weight-semibold: 600; --sg-weight-bold: 700;
+
+  /* ---------- Space (4px grid), radius, shadow ---------- */
+  --sg-space-1: 4px;  --sg-space-2: 8px;  --sg-space-3: 12px; --sg-space-4: 16px;
+  --sg-space-5: 20px; --sg-space-6: 24px; --sg-space-8: 32px; --sg-space-10: 40px;
+  --sg-space-12: 48px; --sg-space-16: 64px;
+  --sg-radius-xs: 4px; --sg-radius-sm: 6px; --sg-radius-md: 8px;  /* controls */
+  --sg-radius-lg: 10px; --sg-radius-xl: 12px;                     /* cards */
+  --sg-radius-2xl: 16px; --sg-radius-3xl: 20px;                   /* panels, modals */
+  --sg-radius-full: 9999px;                                       /* badges, avatars */
+  --sg-shadow-xs: 0 1px 2px rgba(10, 13, 18, .05);
+  --sg-shadow-sm: 0 1px 3px rgba(10, 13, 18, .1), 0 1px 2px -1px rgba(10, 13, 18, .1);
+  --sg-shadow-md: 0 4px 6px -1px rgba(10, 13, 18, .1), 0 2px 4px -2px rgba(10, 13, 18, .06);
+  --sg-shadow-lg: 0 12px 16px -4px rgba(10, 13, 18, .08), 0 4px 6px -2px rgba(10, 13, 18, .03), 0 2px 2px -1px rgba(10, 13, 18, .04);
+  --sg-shadow-xl: 0 20px 24px -4px rgba(10, 13, 18, .08), 0 8px 8px -4px rgba(10, 13, 18, .03), 0 3px 3px -1.5px rgba(10, 13, 18, .04);
+  --sg-shadow-skeuo: inset 0 0 0 1px rgba(10, 13, 18, .18), inset 0 -2px 0 rgba(10, 13, 18, .05);
+  --sg-ring: 0 0 0 2px var(--sg-white), 0 0 0 4px var(--sg-brand-700);
+  --sg-ring-error: 0 0 0 2px var(--sg-white), 0 0 0 4px var(--sg-error-600);
+
+  /* ---------- Motion ---------- */
+  --sg-ease: cubic-bezier(.2, 0, 0, 1);
+  --sg-dur-fast: 120ms; --sg-dur: 200ms; --sg-dur-slow: 320ms;
+
+  /* ---------- Layout ---------- */
+  --sg-rail-collapsed: 64px; --sg-rail-open: 240px; --sg-header-h: 64px;
+  --sg-page-max: 1440px; --sg-gutter: 24px;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { --sg-dur-fast: 0ms; --sg-dur: 0ms; --sg-dur-slow: 0ms; }
+}
