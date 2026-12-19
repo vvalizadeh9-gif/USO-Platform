@@ -197,7 +197,6 @@ def _grid(db: Session) -> dict[tuple[str | None, str | None], Cell]:
     approved = kpi.APPROVED
 
     dt_done = WorkItem.dt_status.in_(done or [""])
-    ict_approved = Village.ict_status == approved
 
     stmt: Select = (
         select(
