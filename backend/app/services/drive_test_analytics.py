@@ -303,6 +303,10 @@ def effective_contractor_id(wi: WorkItem) -> int | None:
     return wi.dt_sc_contractor_id
 
 
+#: The problem category of a problematic site nobody named (UEP-64).
+UNCATEGORIZED = "Uncategorized"
+
+
 def effective_problem_category(wi: WorkItem) -> str:
     """Prefer the Admin/PM/Coordinator-selected category over CPM free
     text — the dropdown value is validated and app-controlled; the CPM
@@ -310,7 +314,7 @@ def effective_problem_category(wi: WorkItem) -> str:
     return (
         latest_problem_category_name(wi)
         or wi.dt_problem_category
-        or "Uncategorized"
+        or UNCATEGORIZED
     )
 
 

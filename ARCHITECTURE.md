@@ -800,6 +800,14 @@ blank and the importer does nothing with them. Should a stale cell ever appear
 in a future file, `acceptances.ict_source` / `cra_source` mark verdicts decided
 in the app and the importer will not overwrite them.
 
+Two CPM acceptance columns are still read (UEP-64). The ICT Status / CRA
+Status text (BA, BI) is kept on the village (`cpm_ict_status`, `cpm_cra_status`)
+and only labels a not-approved village in Status when UEP has no reason of its
+own; it never decides whether a village is approved. The letter dates (BG, BO)
+date a CPM approval that has no date yet, only within the last
+`LETTER_DATE_MONTHS` Shamsi months, so the monthly charts show recent months
+and older approvals stay in the opening balance.
+
 ---
 
 ## 5b. Roles Performance

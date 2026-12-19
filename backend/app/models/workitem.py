@@ -170,6 +170,13 @@ class Village(Base):
         ForeignKey("mojri_import_runs.id")
     )
 
+    # UEP-64: CPM's ICT Status / CRA Status cells (BA, BI) as typed: Reject,
+    # Pending, Remain, WF Letter... Not a verdict (that is ``acceptances``):
+    # Status shows it as the reason a village is not approved yet when UEP
+    # has no category. Refreshed by every CPM import; a blank cell keeps it.
+    cpm_ict_status: Mapped[str | None] = mapped_column(String(60))
+    cpm_cra_status: Mapped[str | None] = mapped_column(String(60))
+
     # Where this village stands with each authority, as the acceptance queue
     # reads it: Approved | Rejected | Returned | Pending | NotFiled.
     #

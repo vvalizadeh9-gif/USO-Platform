@@ -37,7 +37,7 @@ import numpy as np
 import pandas as pd
 from sqlalchemy.orm import Session, selectinload
 
-from app.core import audit_actions
+from app.core import audit_actions, jalali
 from app.models.acceptance import Acceptance, CpmChangeRequest, CpmImportBatch
 from app.services import acceptance_workflow
 from app.services.acceptance_workflow import SOURCE_APP as _APP_SOURCE
@@ -56,6 +56,34 @@ from app.services.performance import onair_history
 from app.services.submissions import sightings
 
 logger = logging.getLogger(__name__)
+
+
+#: UEP-64: how many Shamsi months back (this one included) a CPM letter date
+#: dates an approval. Older approvals stay in the undated opening balance.
+LETTER_DATE_MONTHS = 3
+
+
+def letter_cutoff(today: _date_cls) -> tuple[int, int]:
+    """The first Shamsi month whose letter dates are read: two before this
+    one when :data:`LETTER_DATE_MONTHS` is 3 (Mehr, Aban, Azar on 28 Azar)."""
+    period = jalali.to_shamsi(today)
+    for _ in range(LETTER_DATE_MONTHS - 1):
+        period = jalali.previous_period(*period)
+    return period
+
+
+def cpm_letter_day(value: object) -> _date_cls | None:
+    """One CPM letter date cell as a Gregorian day, whatever was typed: a real
+    date, an Excel day number, ISO text or Shamsi text (``1405-07-21``,
+    ``1405/06/31``). ``0``, "Depreciated" and anything unreadable give None."""
+    if isinstance(value, str):
+        try:
+            return jalali.parse_day(value.strip()[:10])
+        except ValueError:
+            return None
+    if isinstance(value, (int, float)) and not isinstance(value, bool) and value < 20000:
+        return None  # 0 and other non-dates (an Excel day 20000 is 1954)
+    return CpmImportService._date(value)
 
 
 class CpmImportService:
@@ -110,6 +138,9 @@ class CpmImportService:
         # Villages whose ICT/CRA status a workbook cell actually moved, so
         # the cached queue status can be rebuilt for them at the end.
         self._acceptance_touched: set = set()
+        # UEP-64: CPM letter dates are read only for the last few months.
+        self._today = jalali.tehran_today()
+        self._letter_cutoff = letter_cutoff(self._today)
 
     # ---- public API ----
     def import_file(
@@ -668,6 +699,11 @@ class CpmImportService:
         * Missing per-tech rows are created (defaulting to Pending) so all three
           technologies are always represented.
         """
+        self._apply_cpm_status(raw, village)
+        letter_days = {
+            "ict": self._recent_letter_day(self._get(raw, C.COL_HISTORY["ict_letter_date"])),
+            "cra": self._recent_letter_day(self._get(raw, C.COL_HISTORY["cra_letter_date"])),
+        }
         by_tech = {a.technology: a for a in village.acceptances}
         for tech, ict_key, cra_key in (
             ("2G", "ict_2g", "cra_2g"),
@@ -695,6 +731,37 @@ class CpmImportService:
             if cra_val is not None and acc.cra_source != _APP_SOURCE:
                 acc.cra_status = self._approval(cra_val, tech)
                 self._acceptance_touched.add(village)
+            for authority, day in letter_days.items():
+                self._date_approval(acc, authority, day, village)
+
+    def _apply_cpm_status(self, raw: list, village: Village) -> None:
+        """UEP-64: keep CPM's ICT Status / CRA Status text (BA, BI) for
+        Status's reasons. A blank cell keeps what an earlier file said."""
+        for field, key in (("cpm_ict_status", "ict_status"), ("cpm_cra_status", "cra_status")):
+            text = C.clean(self._get(raw, C.COL_HISTORY[key]))
+            if text is not None:
+                setattr(village, field, " ".join(text.split())[:60])
+
+    def _date_approval(self, acc: Acceptance, authority: str, day, village: Village) -> None:
+        """UEP-64: date a CPM approval from its letter date (BG / BO), so the
+        monthly charts place it in its month. Only an approval with no date
+        yet and not decided in the app; anything else is left alone."""
+        if day is None or getattr(acc, f"{authority}_status") != "Approved":
+            return
+        if getattr(acc, f"{authority}_source") == _APP_SOURCE or getattr(acc, f"{authority}_date"):
+            return
+        setattr(acc, f"{authority}_date", day)
+        self._acceptance_touched.add(village)
+
+    def _recent_letter_day(self, value: object):
+        """A CPM letter date cell as a day, only when it falls in the last
+        :data:`LETTER_DATE_MONTHS` Shamsi months (this one included). Older,
+        blank or unreadable cells give None: those approvals stay in the
+        opening balance, as before."""
+        day = cpm_letter_day(value)
+        if day is None or day > self._today:
+            return None
+        return day if jalali.to_shamsi(day) >= self._letter_cutoff else None
 
     # Values (case-insensitive) that a field team may type to mean approved or
     # rejected. Anything unrecognised falls through to Pending. Kept permissive

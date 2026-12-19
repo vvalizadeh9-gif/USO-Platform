@@ -849,3 +849,70 @@ def test_rollout_email_goes_out_once_on_monday_from_eight(client, actors):
         db.commit()
     finally:
         db.close()
+
+
+# ----- UEP-64: CPM categories ---------------------------------------------------
+
+
+def _set(model, filters: dict, **values):
+    from app.models import workitem as W
+
+    db = SessionLocal()
+    try:
+        query = db.query(getattr(W, model))
+        if model == "WorkItem":
+            query = query.join(W.Site).filter(W.Site.site_code == filters["site"])
+        else:
+            query = query.filter(W.Village.village_code == filters["village"])
+        for row in query:
+            for key, value in values.items():
+                setattr(row, key, value)
+        db.commit()
+    finally:
+        db.close()
+
+
+def test_a_cpm_problem_category_is_the_dashboards_category(client, actors):
+    before = _status(client, actors["pm"])["columns"]["dt"]
+    _set("WorkItem", {"site": "S-prob"}, dt_problem_category="CPG Project")
+    try:
+        dt = _status(client, actors["pm"])["columns"]["dt"]
+        rows = _rows({"columns": {"dt": dt}}, "dt")
+        assert rows["CPG Project"]["group"] == "Problematic"
+        assert rows["CPG Project"]["note"] == "from CPM"
+        assert "Problematic (from CPM, no category)" not in rows
+        assert dt["pending"] == before["pending"] and dt["groups"] == before["groups"]
+    finally:
+        _set("WorkItem", {"site": "S-prob"}, dt_problem_category=None)
+
+
+def test_cpm_acceptance_status_names_the_reason_and_uep_still_wins(client, actors):
+    before = _status(client, actors["pm"])["columns"]
+    _set("Village", {"village": "S-done-v3"}, cpm_ict_status="Pending", cpm_cra_status="Remain")
+    _set("Village", {"village": "S-done-v2"}, cpm_ict_status="Reject", cpm_cra_status="reject")
+    try:
+        columns = _status(client, actors["pm"])["columns"]
+        ict, cra = (_rows({"columns": columns}, k) for k in ("ict", "cra"))
+        # a4: CRA had no reason of its own, so CPM's names it.
+        assert cra["Remain"]["villages"] == 1 and cra["Remain"]["group"] == "Waiting"
+        assert cra["Remain"]["note"] == "from CPM"
+        # a4's ICT item was sent, a3 has a UEP category, a2's CRA is in validation:
+        # what UEP recorded beats the CPM cell.
+        assert ict["Sent, waiting for ICT"]["villages"] == 1
+        assert ict[NEW_REJECTION]["villages"] == 1
+        assert cra["In validation"]["villages"] == 1
+        assert "Reject" not in cra
+        for key in ("ict", "cra"):
+            assert columns[key]["pending"] == before[key]["pending"]
+    finally:
+        for code in ("S-done-v2", "S-done-v3"):
+            _set("Village", {"village": code}, cpm_ict_status=None, cpm_cra_status=None)
+
+
+def test_a_cpm_reject_is_rejected(client, actors):
+    _set("Village", {"village": "S-done-v3"}, cpm_cra_status="reject")
+    try:
+        cra = _rows(_status(client, actors["pm"]), "cra")
+        assert cra["Reject"]["group"] == "Rejected" and cra["Reject"]["tone"] == "bad"
+    finally:
+        _set("Village", {"village": "S-done-v3"}, cpm_cra_status=None)

@@ -389,8 +389,16 @@ def _cpm_place(row, site: F.SiteNow) -> Place:
     if dta.is_ongoing(row):
         return _with_contractor(G_PROGRESS, TONE_PROGRESS, R_ONGOING, site.on_air_day, NOTE_CPM)
     if dta.is_problematic(row):
-        return _staff(G_PROBLEMATIC, TONE_BAD, R_PROBLEMATIC_CPM, site.on_air_day, NOTE_CPM)
+        return _staff(G_PROBLEMATIC, TONE_BAD, _problem_category(row), site.on_air_day, NOTE_CPM)
     return _staff(G_PROGRESS, TONE_PROGRESS, R_NOT_STARTED, site.on_air_day, NOTE_CPM)
+
+
+def _problem_category(row) -> str:
+    """UEP-64: the category the Drive test dashboard's "Where the pending is"
+    shows (CPM column AX unless a health check named one), so the two pages
+    list the same reasons."""
+    category = dta.effective_problem_category(row)
+    return R_PROBLEMATIC_CPM if category == dta.UNCATEGORIZED else category
 
 
 # ----- ICT and CRA ----------------------------------------------------------
@@ -417,6 +425,8 @@ class _AcceptanceFacts:
     cases: dict[tuple[int, str], _Case]
     filings: dict[tuple[int, str], _Filing]
     sent: dict[int, tuple[bool, date | None]]
+    #: UEP-64: CPM's ICT Status / CRA Status text per village.
+    cpm: dict[tuple[int, str], str]
 
 
 def _only(stmt, column, ids: set[int] | None):
@@ -460,7 +470,14 @@ def _load_acceptance_facts(db: Session, ids: set[int] | None) -> _AcceptanceFact
                 SubmissionItem.village_id, ids)
         )
     }
-    return _AcceptanceFacts(cases, filings, sent)
+    cpm: dict[tuple[int, str], str] = {}
+    for vid, ict, cra in db.execute(
+        _only(select(Village.id, Village.cpm_ict_status, Village.cpm_cra_status)
+              .where((Village.cpm_ict_status.is_not(None)) | (Village.cpm_cra_status.is_not(None))),
+              Village.id, ids)
+    ):
+        cpm.update({(vid, a): t for a, t in ((AUTHORITY_ICT, ict), (AUTHORITY_CRA, cra)) if t})
+    return _AcceptanceFacts(cases, filings, sent, cpm)
 
 
 def _acceptance_columns(db: Session, done: list[F.VillageNow], ids: set[int] | None) -> dict[str, Column]:
@@ -480,8 +497,11 @@ def _acceptance_place(village: F.VillageNow, authority: str, facts: _AcceptanceF
     case = facts.cases.get((village.id, authority))
     since = case.since if case else village.site.dt_day
     note = NOTE_IMPORTED if case and case.legacy else None
+    cpm = facts.cpm.get((village.id, authority))
     if case is not None and case.state == STATE_REJECTED:
         if case.category is None:
+            if cpm is not None:
+                return _cpm_acceptance_place(cpm, OWNER_STAFF, ROLE_PM, since)
             return Place(G_REJECTED, TONE_BAD, R_NO_CATEGORY, OWNER_STAFF, ROLE_PM, since, note)
         owner = case.basket or OWNER_STAFF
         return Place(G_REJECTED, TONE_BAD, case.category, owner, owner, since, note)
@@ -493,8 +513,24 @@ def _acceptance_place(village: F.VillageNow, authority: str, facts: _AcceptanceF
         return Place(G_WAITING, TONE_WAITING, R_RETURNED, OWNER_CONTRACTOR, OWNER_CONTRACTOR,
                      filing.reviewed or since, note)
     if authority == AUTHORITY_ICT:
-        return _ict_waiting(village.id, facts, since, note)
+        place = _ict_waiting(village.id, facts, since, note)
+        if place.reason == R_NOT_SENT and cpm is not None:
+            return _cpm_acceptance_place(cpm, OWNER_STAFF, ROLE_PM, since)
+        return place
+    if cpm is not None:
+        return _cpm_acceptance_place(cpm, OWNER_CONTRACTOR, OWNER_CONTRACTOR, since)
     return Place(G_WAITING, TONE_WAITING, R_FEEDBACK, OWNER_CONTRACTOR, OWNER_CONTRACTOR, since, note)
+
+
+def _cpm_acceptance_place(text: str, owner: str, role: str, since: date | None) -> Place:
+    """UEP-64: where UEP has no reason of its own, CPM's ICT / CRA Status cell
+    is the reason (Reject, Pending, Remain, WF Letter...). A reject is
+    Rejected; anything else is still Waiting. Only the label and group come
+    from CPM: which villages are pending is unchanged."""
+    label = text[:1].upper() + text[1:] if text.islower() else text
+    if label.casefold().startswith("reject"):
+        return Place(G_REJECTED, TONE_BAD, label, owner, role, since, NOTE_CPM)
+    return Place(G_WAITING, TONE_WAITING, label, owner, role, since, NOTE_CPM)
 
 
 def _ict_waiting(village_id: int, facts: _AcceptanceFacts, since: date | None, note: str | None) -> Place:
