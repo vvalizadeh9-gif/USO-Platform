@@ -713,10 +713,10 @@ def test_columns_carry_four_age_bands_that_add_up(client, actors):
 def test_chain_shows_vs_national_only_when_scoped_and_never_to_a_contractor(client, actors):
     whole = _chain(_status(client, actors["pm"]))
     assert all(card["national_pct"] is None for card in whole.values())
-    assert whole["assigned"]["pct_total"] == 100.0
+    assert whole["assigned"]["tile_pct"] is None
     scoped = _chain(_status(client, actors["pm"], scope=f"contractor:{ALPHA}"))
     for key, card in scoped.items():
-        assert card["national_pct"] == whole[key]["pct_total"], key
+        assert card["national_pct"] == whole[key]["tile_pct"], key
     own = _chain(_status(client, actors["alpha"]))
     assert all(card["national_pct"] is None for card in own.values())
 

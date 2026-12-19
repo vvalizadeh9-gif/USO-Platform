@@ -155,7 +155,7 @@ class Status:
     #: The country's village count at each chain step, when the scope is
     #: narrower than the country and the reader is not a contractor (UEP-48
     #: "vs national"; UEP-37 keeps national figures from contractors).
-    national: dict[str, int] | None = None
+    national: dict[str, dict] | None = None
 
 
 def _age(since: date | None, today: date) -> int | None:
@@ -241,7 +241,7 @@ def build(db: Session, user, scope_text: str | None) -> Status:
     }
     national = None
     if not own and not scope.is_country:
-        national = {key: len(members) for key, members in _stages(facts.villages, own).items()}
+        national = stage_counts(facts.villages, own)
     return Status(today, scope, own, by_id, villages, stages, columns, national)
 
 
@@ -557,23 +557,26 @@ LABELS = {
 }
 #: How a card or column names the step it is a share of: "62% of on air".
 BASE_LABELS = {"assigned": "assigned", "on_air": "on air", "dt_done": "DT done"}
+#: UEP-63: a tile's On air and DT done are shares of work items (sites); the
+#: approvals are shares of the DT-done villages.
+WORK_ITEM_STEPS = ("on_air", "dt_done")
 
 
 def _chain(status_: Status) -> list[dict]:
     counts = stage_counts(status_.villages, status_.own)
-    total = counts["assigned"]["villages"]
     nat = status_.national
     items = []
     for key, base, authority in (OWN_CHAIN if status_.own else CHAIN):
         label = "Assigned to you" if key == "assigned" and status_.own else LABELS[key]
+        unit = "sites" if key in WORK_ITEM_STEPS else "villages"
         items.append({
             "key": key, "label": label, "authority": authority, **counts[key],
             "base": base, "base_label": BASE_LABELS.get(base),
             "pct": D.pct(counts[key]["villages"], counts[base]["villages"]) if base else None,
-            # UEP-48: every card as a share of the total villages, and the
-            # country's share beside it when the scope is narrower.
-            "pct_total": D.pct(counts[key]["villages"], total),
-            "national_pct": D.pct(nat[key], nat["assigned"]) if nat else None,
+            # What the tile shows (UEP-63), and the country's share on the same
+            # basis when the scope is narrower. Rollout today keeps ``pct``.
+            "tile_pct": D.pct(counts[key][unit], counts[base][unit]) if base else None,
+            "national_pct": D.pct(nat[key][unit], nat[base][unit]) if nat and base else None,
         })
     return items
 

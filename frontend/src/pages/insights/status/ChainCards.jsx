@@ -1,6 +1,6 @@
 // The five chain cards over every Status tab (UEP-51: the one stat tile of
-// Drive test and Acceptance): villages, sites under them, the share of the
-// total with its bar, and "+n vs national" when the scope is narrower than
+// Drive test and Acceptance): villages, sites under them, the share of its
+// base step with its bar, and "+n vs national" when the scope is narrower than
 // the country. A card whose villages are still waiting somewhere opens the
 // "who holds it" panel for the stage that holds them; the header Export
 // downloads the page.
@@ -29,13 +29,13 @@ export default function ChainCards({ chain, own, onOpen }) {
             label={card.label}
             value={card.villages}
             sub={<>
-              <strong>{card.sites.toLocaleString('en-US')}</strong> sites
+              <strong>{card.sites.toLocaleString('en-US')}</strong> {card.siteNoun}
               {card.vsNational != null && (
                 <> <span className={`ins-pill ${card.vsNational >= 0 ? 'is-ok' : 'is-bad'}`}>{fmtVs(Math.round(card.vsNational))}</span></>
               )}
             </>}
-            side={i === 0 || card.pct == null ? undefined : { value: `${Math.round(card.pct)}%`, caption: 'of total' }}
-            bar={i === 0 ? 1 : (card.pct ?? 0) / 100}
+            side={card.pct == null ? undefined : { value: `${Math.round(card.pct)}%`, caption: `of ${card.of}` }}
+            bar={card.pct == null ? 1 : card.pct / 100}
             data-testid={`chain-${card.key}`}
             onClick={open ? () => onOpen([{ key: 'col', value: box }]) : undefined}
             aria-label={open ? `${card.label}: ${card.villages.toLocaleString('en-US')} villages. Show who holds the rest` : undefined}

@@ -16,8 +16,10 @@ export const COLUMNS = [
 ]
 export const columnTitle = (key) => COLUMNS.find((c) => c.key === key)?.title ?? key
 
-/** The five chain cards (a contractor keeps the UEP-43a chain). */
-const STAFF_CHAIN = ['assigned', 'on_air', 'dt_done', 'ict_approved', 'cra_approved']
+/** The six chain cards (a contractor keeps the UEP-43a chain). */
+const STAFF_CHAIN = ['assigned', 'on_air', 'dt_done', 'ict_approved', 'cra_approved', 'both_approved']
+// UEP-63: these two are shares of work items, so their second figure says so.
+const WORK_ITEM_CARDS = ['on_air', 'dt_done']
 const CARD_LABELS = {
   assigned: 'Total villages', on_air: 'On air', dt_done: 'DT done',
   ict_approved: 'ICT approved', cra_approved: 'CRA approved', both_approved: 'Approved by both',
@@ -30,8 +32,10 @@ export function chainCards(chain = [], own = false) {
     label: own && c.key === 'assigned' ? c.label : CARD_LABELS[c.key] ?? c.label,
     villages: c.villages,
     sites: c.sites,
-    pct: c.pct_total,
-    vsNational: c.national_pct == null || c.pct_total == null ? null : Math.round((c.pct_total - c.national_pct) * 10) / 10,
+    pct: c.tile_pct,
+    of: c.base_label,
+    siteNoun: WORK_ITEM_CARDS.includes(c.key) ? 'work items' : 'sites',
+    vsNational: c.national_pct == null || c.tile_pct == null ? null : Math.round((c.tile_pct - c.national_pct) * 10) / 10,
   }))
 }
 
