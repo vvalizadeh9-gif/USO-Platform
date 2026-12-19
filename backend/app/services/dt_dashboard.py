@@ -81,7 +81,15 @@ TIME_ON_AIR_BANDS: tuple[tuple[int | None, str, str], ...] = (
 UNDATED = (0, 0)
 
 #: The drill filters the panel may send, in the order a breadcrumb reads.
-DRILL_KEYS = ("state", "category", "stage", "time_on_air", "province", "contractor")
+#: ``year_tested`` and ``dt_month`` narrow DT done to the year or Shamsi month
+#: its drive test is dated in, so "DT done in Azar 1405" -- the bar a reader
+#: sees on the month chart -- is a selection the panel and its export can hold.
+DRILL_KEYS = (
+    "state", "category", "stage", "time_on_air", "province", "contractor",
+    "year_tested", "dt_month",
+)
+#: The drill keys that only make sense on drive-tested sites.
+DONE_KEYS = frozenset({"year_tested", "dt_month"})
 ROOTS = ("onair", "dtdone", "pending")
 
 
@@ -424,11 +432,10 @@ class DriveTestDashboard:
 
     # ---- the details panel
     def drill(self, year: int | None, root: str, filters: list[tuple[str, str]]) -> dict:
+        base = self._drill_base(year, root)
+        subset = self._narrow(base, filters)
+        parent = self._narrow(base, filters[:-1])
         as_of = AsOf.for_year(year)
-        base = [wi for wi in self.items() if as_of.on_air(wi) and _in_root(root, wi, as_of)]
-        match = self._matcher()
-        subset = [wi for wi in base if all(match(wi, k, v) for k, v in filters)]
-        parent = [wi for wi in base if all(match(wi, k, v) for k, v in filters[:-1])]
         return {
             "root": root,
             "status_today_only": not as_of.is_today,
@@ -436,6 +443,33 @@ class DriveTestDashboard:
             "parent": self._tally(parent).as_dict(),
             "sections": self._sections(subset, {k for k, _ in filters}, root),
         }
+
+    def drill_items(
+        self, year: int | None, root: str, filters: list[tuple[str, str]]
+    ) -> list[WorkItem]:
+        """The work items behind one panel selection -- the rows its export
+        writes. The same two steps :meth:`drill` counts with, so the file
+        holds exactly the sites the panel says it does."""
+        return self._narrow(self._drill_base(year, root), filters)
+
+    def describe_drill(self, root: str, filters: list[tuple[str, str]]) -> list[str]:
+        """The panel's breadcrumb as text, for an export's header block."""
+        crumbs = [ROOT_LABELS[root]]
+        for key, value in filters:
+            wanted = None if value == "" else value
+            labels = self._labels(key, [_typed(key, wanted)])
+            crumbs.append(str(labels.get(_typed(key, wanted), value or "—")))
+        return crumbs
+
+    def _drill_base(self, year: int | None, root: str) -> list[WorkItem]:
+        as_of = AsOf.for_year(year)
+        return [wi for wi in self.items() if as_of.on_air(wi) and _in_root(root, wi, as_of)]
+
+    def _narrow(
+        self, items: list[WorkItem], filters: list[tuple[str, str]]
+    ) -> list[WorkItem]:
+        match = self._matcher()
+        return [wi for wi in items if all(match(wi, k, v) for k, v in filters)]
 
     def _tally(self, items: Iterable[WorkItem]) -> Tally:
         total = Tally()
@@ -462,6 +496,7 @@ class DriveTestDashboard:
             "contractor": effective_contractor_id,
             "age": lambda wi: wait_band(wi, state_of(wi), today),
             "year_tested": lambda wi: (dt_done_month(wi) or (None,))[0],
+            "dt_month": lambda wi: _month_key(dt_done_month(wi)),
         }
 
     def _sections(self, items: list[WorkItem], used: set[str], root: str = "") -> list[dict]:
@@ -508,6 +543,8 @@ class DriveTestDashboard:
             return {None: "No contractor", **self._names(Contractor, values)}
         if key == "year_tested":
             return {v: str(v) if v is not None else "No DT date" for v in values}
+        if key == "dt_month":
+            return {v: _month_label(v) for v in values}
         return {v: str(v) for v in values}
 
     def _names(self, model, ids: list) -> dict:
@@ -538,6 +575,28 @@ def contractor_options(db: Session, user) -> list[dict]:
     ]
 
 
+ROOT_LABELS = {"onair": "On air", "dtdone": "DT done", "pending": "Pending"}
+
+
+def _month_key(period: tuple[int, int] | None) -> str | None:
+    """``1405-09`` for Azar 1405; the value the panel sends for ``dt_month``."""
+    return None if period is None else f"{period[0]}-{period[1]:02d}"
+
+
+def _month_label(key: str | None) -> str:
+    if not key:
+        return "No DT date"
+    year, _, month = key.partition("-")
+    return f"Done in {jalali.month_name(int(month))} {year}"
+
+
+def _typed(key: str, value: str | None) -> object:
+    """A filter value back in the type its getter returns, for label lookup."""
+    if value is None or key not in {"province", "contractor", "year_tested"}:
+        return value
+    return int(value) if value.isdigit() else value
+
+
 def _key(value: object) -> str:
     """A bucket's key as the panel sends it back: text, empty for none."""
     return "" if value is None else str(value)
@@ -553,7 +612,9 @@ def _in_root(root: str, wi: WorkItem, as_of: AsOf) -> bool:
 
 def _single_state_sections(state: str, used: set[str]) -> list[tuple[str, str, bool]]:
     if state == STATE_DONE:
-        return [("year_tested", "By year tested", False)]
+        # Drillable since the export follows the panel: a reader who opens
+        # "1405" must be able to export the 1405 sites, not every done site.
+        return [] if used & DONE_KEYS else [("year_tested", "By year tested", True)]
     sub = {
         STATE_PROBLEMATIC: ("category", "By problem category"),
         STATE_NOT_STARTED: ("time_on_air", "By time on air"),

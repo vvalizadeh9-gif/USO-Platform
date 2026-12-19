@@ -483,6 +483,16 @@ def build_rows(db: Session, user, filters: Filters) -> list[dict]:
     return _sorted(rows, filters.sort)
 
 
+def rows_for(db: Session, items: list[WorkItem], bucket: str) -> list[dict]:
+    """List rows for work items another screen has already selected, sorted
+    the way *bucket*'s list sorts. The dashboard panel's export uses it so the
+    file is built from the panel's own selection, not re-derived from a URL.
+    """
+    context = _bulk(db, items)
+    today = date.today()
+    return _sorted([_row(w, context, today) for w in items], DEFAULT_SORTS[bucket])
+
+
 def _in_bucket(wi: WorkItem, filters: Filters) -> bool:
     """Which dashboard figure this work item is behind.
 

@@ -31,9 +31,16 @@ export const ROOTS = {
 
 const STATE_BUCKET = { ns: 'not_started', og: 'ongoing', pr: 'problematic', dn: 'done' }
 
-/** The existing site list, filtered the way the panel is. Filters the list
- * cannot take (time on air) are left off rather than guessed at. */
+/** Panel filters the site list has no parameter for. A link that dropped
+ * one would open a longer list than the panel counts, so there is none. */
+const UNLISTABLE = new Set(['time_on_air', 'year_tested'])
+
+/** The existing site list, filtered the way the panel is, or null when the
+ * list cannot show the same selection (a filter it cannot take, or a past
+ * year, whose cut the list does not make). */
 export function siteListFor(root, filters, scope) {
+  const pastYear = scope.year && scope.year !== 'all' && scope.currentYear && Number(scope.year) < scope.currentYear
+  if (pastYear || filters.some(({ key }) => UNLISTABLE.has(key))) return null
   const opts = {
     bucket: ROOTS[root].bucket,
     provinceId: scope.provinceId ?? undefined,
@@ -45,8 +52,17 @@ export function siteListFor(root, filters, scope) {
     if (key === 'stage') opts.stage = value
     if (key === 'province') opts.provinceId = value
     if (key === 'contractor') opts.contractorId = value === '' ? 'none' : value
+    if (key === 'dt_month') {
+      const [year, month] = value.split('-').map(Number)
+      Object.assign(opts, { bucket: 'delivered', year, month })
+    }
   }
   return siteListLink(opts)
+}
+
+/** The drill filter for "DT done in this month", as the server keys it. */
+export function doneInMonth(period) {
+  return { key: 'dt_month', value: `${period.year}-${String(period.month).padStart(2, '0')}`, label: `Done in ${period.label}` }
 }
 
 /** Query params for the dashboard endpoints. */

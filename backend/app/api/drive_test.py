@@ -857,6 +857,64 @@ def drive_test_dashboard_drill(
     return DrillPayload(**service.drill(_dashboard_year(year), root, filters))
 
 
+#: Which site-list bucket's columns and sort each panel root exports with.
+_DRILL_EXPORT_BUCKET = {"onair": "onair", "dtdone": "done", "pending": "remaining"}
+
+
+@router.get("/dashboard/drill/export", dependencies=[DASHBOARD_READER, EXPORTER])
+def export_drive_test_dashboard_drill(
+    root: str = Query(..., pattern="^(onair|dtdone|pending)$"),
+    f: list[str] = Query([], description="Filters as key:value, in breadcrumb order"),
+    year: str | None = Query(None),
+    province_id: int | None = Query(None),
+    contractor_id: int | None = Query(None),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> Response:
+    """The details panel's selection as an Excel file.
+
+    The rows are the work items :meth:`DriveTestDashboard.drill` counted for
+    the same parameters -- same year cut, province, contractor and every
+    breadcrumb filter -- so the file's row count is the panel's Sites figure.
+    Exporting through ``/sites/export`` instead dropped the year and the
+    filters the site list has no parameter for, and a DT done export came out
+    with every done site ever (Vahid, 19 Dec 2026: 47 rows against 18).
+    """
+    filters = [_drill_filter(item) for item in f]
+    shamsi_year = _dashboard_year(year)
+    service = _dashboard_service(db, user, province_id, contractor_id)
+    items = service.drill_items(shamsi_year, root, filters)
+    if len(items) > MAX_EXPORT_ROWS:
+        raise HTTPException(
+            400,
+            f"That is {len(items)} rows, more than the {MAX_EXPORT_ROWS} this "
+            "export holds. Narrow the selection and try again.",
+        )
+    rows = dt_site_list.rows_for(db, items, _DRILL_EXPORT_BUCKET[root])
+    crumbs = service.describe_drill(root, filters)
+    scope = [f"Shamsi year: {shamsi_year}" if shamsi_year else "All years"]
+    names = _scope_names(db, service.province_id, service.contractor_id)
+    content = dt_site_export.build_site_list_export(
+        rows, {}, described=" › ".join(crumbs) + " · " + " · ".join(scope + names)
+    )
+    name = dt_site_export.filename({"bucket": "-".join(crumbs)})
+    return Response(
+        content=content,
+        media_type=_XLSX_MEDIA_TYPE,
+        headers={"Content-Disposition": f'attachment; filename="{name}"'},
+    )
+
+
+def _scope_names(db: Session, province_id: int | None, contractor_id: int | None) -> list[str]:
+    """"Province: Kerman", "Contractor: Alfa" for the export's header block."""
+    names = []
+    if province_id is not None and (p := db.get(Province, province_id)) is not None:
+        names.append(f"Province: {p.name}")
+    if contractor_id is not None and (c := db.get(Contractor, contractor_id)) is not None:
+        names.append(f"Contractor: {c.name}")
+    return names
+
+
 def _drill_filter(item: str) -> tuple[str, str]:
     key, sep, value = item.partition(":")
     if not sep or key not in dt_dashboard.DRILL_KEYS:
