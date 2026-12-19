@@ -14,7 +14,7 @@ Signal is UEP's design system: **Untitled UI** structure (scales, shadows, compo
 | | Rule |
 |---|---|
 | Font | Inter (Latin), Vazirmatn (Persian). Weights 400 / 500 / 600 / 700. `font-variant-numeric: tabular-nums` on every figure. |
-| Type scale | xs 12/18 · sm 14/20 (body) · md 16/24 · lg 18/28 (card title) · xl 20/30 · display-xs 24/32 (page title) · display-sm 30/38 (metric) · display-md 36/44 · display-lg 48/60 (hero figure, −0.96 tracking). Nothing below 12px. |
+| Type scale | xs 12/18 · sm 14/20 (body) · md 16/24 · lg 18/28 (card title) · xl 20/30 · display-xs 24/32 (page title) · display-sm 30/38 (metric) · display-md 36/44 · display-lg 48/60 (hero figure, −0.96 tracking). Nothing below 12px, and on work pages (Home, queues) nothing below 14px: 14 body, 16 item labels, 20 counts, 12 only for table headers. |
 | Space | 4px grid: 4 8 12 16 20 24 32 40 48 64. Card padding 20–24, gap between cards 24. |
 | Radius | Controls 8, cards 12, panels and modals 16–20, badges and avatars full. |
 | Shadow | Cards `xs` + 1px `border-secondary`. Raised menus `lg`. Modals and side panels `xl`. Buttons `xs` + skeuomorphic inset. |
