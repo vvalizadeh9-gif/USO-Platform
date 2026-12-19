@@ -1,4 +1,5 @@
 import './dtx.css'
+import '../../../styles/untitled-ui.css'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import api from '../../../api/client'
 import { describeBlobError, filenameFrom, saveBlob } from '../../../lib/download'

@@ -1,4 +1,4 @@
-import Icon from '../../../components/Icon'
+import DownloadIcon from '../../../components/DownloadIcon'
 import PageHeader from '../../../components/PageHeader'
 import { scopeFilters } from './scopeFilters'
 
@@ -20,7 +20,7 @@ export default function Toolbar({ data, scope, setScope, unit, setUnit, years, o
       {...filters}
       actions={
         <button type="button" className="uep-page-header-btn" aria-label="Export" onClick={onExport} disabled={exporting}>
-          <Icon name="download" size={16} />
+          <DownloadIcon />
         </button>
       }
     />

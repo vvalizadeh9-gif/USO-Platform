@@ -53,7 +53,7 @@ from app.services.explorer_village_history import removed_code
 from app.services import lifecycle_stage  # noqa: F401 -- keeps the UEP-28 stage current
 from app.services.workflow import STAGE_DT_DONE, STAGE_NEW
 from app.services.performance import onair_history
-from app.services.submissions import counted, sightings
+from app.services.submissions import sightings
 
 logger = logging.getLogger(__name__)
 
@@ -154,8 +154,6 @@ class CpmImportService:
         if not is_first_import:
             self._detect_removed_villages()
             self._finalize_change_requests(batch)
-        else:
-            counted.cut_over(self._db, batch.id)  # UEP-62: counted as sent, once
 
         # ---- counters ----
         batch.total_rows = len(rows)

@@ -305,8 +305,11 @@ function Preview({ data, onConfirm, busy, fileDate, onFileDate }) {
                 {' · '}{fmtCount(data.submissions.outside_uep)} village
                 {data.submissions.outside_uep === 1 ? ' is' : 's are'} in Mojri but
                 {data.submissions.outside_uep === 1 ? ' was' : ' were'} never sent from
-                UEP. They will be recorded as sent outside UEP.
+                UEP. They will be counted as sent.
               </>
+            )}
+            {data.submissions.mismatch > 0 && (
+              <>{' · '}{fmtCount(data.submissions.mismatch)} in Mojri but not DT done (mismatch, not sent).</>
             )}
           </span>
         </div>

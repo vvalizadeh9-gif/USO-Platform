@@ -806,7 +806,7 @@ def commit(
     from app.services.submissions import mojri_link
 
     result["submissions_applied"] = mojri_link.apply(
-        db, _ict_in_tracker(_statuses_to_write(rows)), run.file_date
+        db, _ict_in_tracker(_statuses_to_write(rows)), run.file_date, run.id
     )
     result["import_run_id"] = run.id
     result["file_date"] = run.file_date

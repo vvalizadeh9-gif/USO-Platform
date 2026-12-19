@@ -358,8 +358,9 @@ def test_mark_raised_then_send_again_puts_the_village_back_as_resend(client, who
     assert _reasons(_ready(client, who["pm"]))[V["seeded1"]] == "resend"
 
 
-def test_mojri_commit_confirms_sent_items_and_records_outside_uep(client, who):
+def test_mojri_commit_confirms_sent_items_and_counts_outside_uep(client, who):
     from app.models.submission import SubmissionItem
+    from app.models.workitem import Village
     from app.services import mojri_tracker
 
     def filled(keys):
@@ -377,7 +378,7 @@ def test_mojri_commit_confirms_sent_items_and_records_outside_uep(client, who):
     content = filled([("S-seeded", "seeded-0"), ("S-sighted", "sighted-0")])
     files = {"file": ("m.xlsx", content, XLSX)}
     preview = client.post("/api/v1/mojri/import/preview", headers=who["pm"], files=files).json()
-    assert preview["submissions"] == {"follow_ups_closed": 1, "outside_uep": 1}
+    assert preview["submissions"] == {"follow_ups_closed": 1, "outside_uep": 1, "mismatch": 0}
     file_day = date.today() - timedelta(days=1)
     r = client.post("/api/v1/mojri/import/commit", headers=who["pm"], files=files,
                     data={"digest": preview["digest"], "file_date": file_day.isoformat()})
@@ -387,9 +388,9 @@ def test_mojri_commit_confirms_sent_items_and_records_outside_uep(client, who):
         sent = db.query(SubmissionItem).filter(
             SubmissionItem.village_id == V["seeded0"], SubmissionItem.superseded_at.is_(None)).one()
         assert sent.mojri_confirmed_at == file_day
-        outside = db.query(SubmissionItem).filter(SubmissionItem.village_id == V["sighted0"]).one()
-        assert (outside.batch_id, outside.reason, outside.source, outside.sent_at) == (
-            None, "outside", "mojri", file_day)
+        # UEP-63: counted as sent (a flag), no submission item
+        assert db.query(SubmissionItem).filter(SubmissionItem.village_id == V["sighted0"]).count() == 0
+        assert db.get(Village, V["sighted0"]).counted_as_sent_import_id is not None
     finally:
         db.close()
     late = client.get(f"{API}/follow-up", headers=who["pm"]).json()

@@ -1,0 +1,61 @@
+/* UEP-63: Untitled UI look, scoped to the Drive test dashboard and Status
+   (AppShell puts .uui on the shell main of those two pages only). Tokens
+   only: it re-points the chrome and Insights tokens those pages read, so
+   behaviour, counting and markup stay. Inter 400/500/600, sizes
+   12/14/16/18/20/24, Untitled greys, brand #7f56d9 = On air, teal = DT done
+   and PIP, orange = ongoing, red = problematic, grey = not started. */
+@import '@fontsource/inter/400.css';
+@import '@fontsource/inter/500.css';
+@import '@fontsource/inter/600.css';
+
+.uui {
+  --uep-font-sans: 'Inter', 'Segoe UI', sans-serif;
+  --uep-t-32: 24px; --uep-t-24: 24px; --uep-t-18: 18px;
+  --uep-r-16: 12px; --uep-r-control-8: 8px;
+  --uui-ring: 0 0 0 4px rgba(158, 119, 237, .24);
+}
+.uui, body.light .uui {
+  --uep-chrome-page: #fafafa; --uep-chrome-bg: #fff; --uep-chrome-fill: #f5f5f5;
+  --uep-chrome-ink: #181d27; --uep-chrome-ink-2: #414651; --uep-chrome-mute: #535862; --uep-chrome-text-3: #717680;
+  --uep-chrome-line: #e9eaeb; --uep-chrome-hover: #fafafa; --uui-edge: #d5d7da;
+  --uep-chrome-shadow: 0 1px 2px rgba(10, 13, 18, .05);
+  --uep-chrome-shadow-lift: 0 12px 16px -4px rgba(10, 13, 18, .08), 0 4px 6px -2px rgba(10, 13, 18, .03);
+  --uep-chrome-tip-bg: #0c0e12; --uep-chrome-tip-ink: #fff;
+  --uep-ins-card-shadow: 0 1px 3px rgba(10, 13, 18, .1), 0 1px 2px -1px rgba(10, 13, 18, .1);
+  --uep-ins-scrim: rgba(12, 14, 18, .5);
+  --uep-ins-air: #7f56d9;
+  --uep-ins-done: #0e9384; --uep-ins-done-2: #2ed3b7; --uep-ins-done-ink: #107569; --uep-ins-done-bg: #f0fdf9;
+  --uep-ins-pending: #dc6803; --uep-ins-pending-ink: #b54708; --uep-ins-pending-bg: #fffaeb;
+  --uep-ins-ns: #a4a7ae; --uep-ins-og: #f79009; --uep-ins-pr: #d92d20;
+  --uep-ins-pip: #0e9384; --uep-ins-cpip: #a4a7ae;
+}
+body.dark .uui {
+  --uep-chrome-page: #0c0e12; --uep-chrome-bg: #13161b; --uep-chrome-fill: #22262f;
+  --uep-chrome-ink: #f7f7f7; --uep-chrome-ink-2: #d5d7da; --uep-chrome-mute: #a4a7ae; --uep-chrome-text-3: #a4a7ae;
+  --uep-chrome-line: #22262f; --uep-chrome-hover: #22262f; --uui-edge: #373a41;
+  --uep-chrome-shadow: none; --uep-chrome-shadow-lift: 0 12px 16px -4px rgba(0, 0, 0, .5);
+  --uep-chrome-tip-bg: #f7f7f7; --uep-chrome-tip-ink: #0c0e12;
+  --uep-ins-card-shadow: none;
+  --uep-ins-scrim: rgba(0, 0, 0, .6);
+  --uep-ins-air: #d6bbfb;
+  --uep-ins-done: #15b79e; --uep-ins-done-2: #5fe9d0; --uep-ins-done-ink: #5fe9d0; --uep-ins-done-bg: #134e48;
+  --uep-ins-pending: #f79009; --uep-ins-pending-ink: #fec84b; --uep-ins-pending-bg: #4e1d09;
+  --uep-ins-ns: #61656c; --uep-ins-og: #f79009; --uep-ins-pr: #f04438;
+  --uep-ins-pip: #15b79e; --uep-ins-cpip: #61656c;
+}
+
+/* Shape: 12px cards with a 1px line, 8px 40px controls, pill badges, the
+   4px brand focus ring, a blurred scrim behind the panel. */
+.uui :focus-visible { outline: none; box-shadow: var(--uui-ring); border-radius: var(--uep-r-control-8); }
+.uui .uep-page-header-btn, .uui .seg button, .uui .ui-seg-option, .uui select { min-height: 40px; border-radius: 8px; }
+.uui .uep-page-header-btn {
+  width: 40px; height: 40px; background: var(--uep-chrome-bg); border: 1px solid var(--uui-edge);
+  box-shadow: inset 0 -2px 0 rgba(10, 13, 18, .05), 0 1px 2px rgba(10, 13, 18, .05);
+}
+.uui .seg, .uui .ui-seg { border: 1px solid var(--uui-edge); background: var(--uep-chrome-fill); }
+.uui .seg button.on { background: var(--uep-chrome-bg); color: var(--uep-chrome-ink); box-shadow: 0 1px 2px rgba(10, 13, 18, .1); }
+.uui .seg button, .uui .ui-seg-option { font-weight: var(--uep-weight-medium); }
+.uui .dpill, .uui .ins-pill, .uui .today-only, .uui .ins-tag, .uui .chip { border-radius: 999px; }
+.uui [class*='scrim'] { backdrop-filter: blur(8px); }
+.uui h2, .uui .ins-h, .uui .ch h2 { font-size: var(--uep-t-18); font-weight: var(--uep-weight-semibold); }
+.uui .uui-i { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.67; stroke-linecap: round; stroke-linejoin: round; }

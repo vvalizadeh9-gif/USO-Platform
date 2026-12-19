@@ -19,6 +19,8 @@ import { useMediaQuery } from './useMediaQuery'
 import { lastListSearch } from '../pages/explorer/listModel'
 import '../styles/shell.css'
 
+const UUI_PAGES = new Set(['/reports/drive-test', '/reports/status'])
+
 /**
  * Which page a URL belongs to, for the transition animation: the first path
  * segment (the second under Reports). Anything deeper is the page's own state
@@ -92,6 +94,8 @@ export default function AppShell() {
   // no page header (the page has no tabs, search or filters).
   const rollout = location.pathname === '/rollout'
   const isHome = location.pathname === '/home' || rollout
+  // UEP-63: the Untitled UI look, on these two pages only (styles/untitled-ui.css).
+  const uui = UUI_PAGES.has(location.pathname)
   // A page shared by two apps (a dashboard in its own app and in Insights)
   // stays in the app the user opened: the link's state says which, else the
   // app last shown (kept for the tab, so a reload keeps it too).
@@ -126,7 +130,7 @@ export default function AppShell() {
               apps={apps} user={user} home={isHome} pinned={rollout ? apps.find((a) => a.id === 'insights') : null}
               onSignOut={logout} />
           )}
-          <main className={`main main-${pageMode} uep-shell-main ${isHome ? 'is-home' : ''} ${skinned ? 'is-skin' : ''}`.trim()}>
+          <main className={`main main-${pageMode} uep-shell-main ${isHome ? 'is-home' : ''} ${skinned ? 'is-skin' : ''} ${uui ? 'uui' : ''}`.trim()}>
             {!phone && !rollout && headers === 0 && <PageHeader fallback title={page?.label ?? app?.name ?? 'Home'} />}
             <PageCrumbContext.Provider value={setPageCrumb}>
             <PageModeContext.Provider value={pageModeValue}>

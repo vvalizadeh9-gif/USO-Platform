@@ -139,8 +139,8 @@ def ready_villages(db: Session, user: User) -> list[ReadyVillage]:
     ).where(scope.universe(db), ~active_item_exists())
     rows = db.execute(scope.in_scope(stmt, db, user)).all()
     in_uep = approved_in_app(db, {r.work_item_id for r in rows})
-    rows = [r for r in rows if r.work_item_id in in_uep
-            or (not UEP_ONLY and r.counted is None)]
+    # UEP-63: counted = the Mojri tracker lists it as sent, so never Ready.
+    rows = [r for r in rows if r.counted is None and (r.work_item_id in in_uep or not UEP_ONLY)]
     sites = {r.work_item_id for r in rows}
     resent = _resent(db, [r.village_id for r in rows])
     sighted = sightings.known_keys(db)

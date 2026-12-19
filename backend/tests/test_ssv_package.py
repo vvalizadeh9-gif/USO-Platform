@@ -1,6 +1,6 @@
 """UEP-62: automatic SSV submission to ICT.
 
-Cut-over once (first CPM import), Ready = approved in UEP, the CPM-only list,
+UEP-63: counted as sent only when the Mojri tracker says so; Ready = approved in UEP, the CPM-only list,
 "Send to ICT after all", missing ICT folder, the package (Persian folders, ICT
 only, Comment = folder), the link (roles, expiry, revoke), the letter text.
 
@@ -116,6 +116,9 @@ def _seed() -> None:
         site("ict", _zip(**{"X__Ict__a.txt": "ict", "X__Ict__logs__b.txt": "log", "X__CRA__c.txt": "cra"}))
         site("noict", _zip(**{"X__CRA__c.txt": "cra"}))
         site("cpm")
+        site("notdt")
+        db.query(WorkItem).filter(WorkItem.id == db.get(Village, V["notdt"]).work_item_id).update(
+            {"dt_status": "Ongoing"})
         db.commit()
     finally:
         db.close()
@@ -134,24 +137,51 @@ def test_folder_names_are_persian_and_windows_safe():
     assert folder(' a/b\\c:*?"<>|d ') == "abcd"
 
 
-def test_cut_over_counts_dt_done_villages_once_and_sends_nothing(client, who):
-    if not who["imported"]:
-        pytest.skip("no CPM workbook available")
-    from app.models.submission import SubmissionItem
-    from app.models.workitem import Village
+def test_first_cpm_import_counts_nothing(client, who):
+    assert _counted() == 0
 
-    before = _counted()
+
+def _tracker(village_ids):
+    """A Mojri import run listing ``village_ids`` on the ICT side; returns what apply did."""
+    from app.models.mojri import IN_TRACKER, MojriImportRun, MojriTrackerStatus
+    from app.services.submissions import mojri_link
+
     with SessionLocal() as db:
-        assert db.execute(select(func.count(SubmissionItem.id))).scalar() == 0  # aging untouched
-        one = db.execute(select(Village.id).where(Village.counted_as_sent_import_id.isnot(None))).scalar()
-    if one is None:
-        pytest.skip("the sample CPM has no DT done village")
-    r = client.post(f"{API}/counted/clear", headers=who["owner"], json={"village_ids": [one]})
-    assert r.json() == {"cleared": 1}
-    _cpm_import(client, who["admin"])  # a later import counts nothing
-    assert _counted() == before - 1
-    assert V["cpm"] not in {r["village_id"] for r in client.get(f"{API}/cpm-only", headers=who["pm"]).json()["rows"]
-                            if r["counted"]}
+        db.query(MojriTrackerStatus).delete()
+        run = MojriImportRun(filename="m.xlsx", file_date=datetime.now().date())
+        db.add(run)
+        db.flush()
+        for vid in village_ids:
+            db.add(MojriTrackerStatus(village_id=vid, ict_status=IN_TRACKER, cra_status="not_in_tracker",
+                                      source_import_id=run.id))
+        db.flush()
+        out = mojri_link.apply(db, set(village_ids), run.file_date, run.id)
+        db.commit()
+        return out
+
+
+def _ready_ids(client, who):
+    return {v["id"] for s in client.get(f"{API}/ready", headers=who["pm"]).json()["sites"] for v in s["villages"]}
+
+
+def test_counted_as_sent_follows_the_mojri_tracker(client, who):
+    from app.models.submission import SubmissionItem
+
+    assert V["ict"] in _ready_ids(client, who)  # not in the tracker: Ready
+    out = _tracker([V["ict"], V["cpm"], V["notdt"]])
+    assert (out["outside_uep"], out["mismatch"]) == (2, 1)
+    assert V["ict"] not in _ready_ids(client, who)  # in the tracker: not Ready
+    with SessionLocal() as db:  # a flag only: no item, no sent date, aging unchanged
+        assert db.execute(select(func.count(SubmissionItem.id))).scalar() == 0
+    cpm = client.get(f"{API}/cpm-only", headers=who["pm"]).json()
+    assert {r["village_id"]: r["counted"] for r in cpm["rows"]}[V["cpm"]] is True
+    assert [r["village_id"] for r in cpm["mismatch"]] == [V["notdt"]]
+    out = _tracker([V["cpm"]])  # re-import re-computes
+    assert (out["counted"], out["uncounted"]) == (1, 1)
+    assert V["ict"] in _ready_ids(client, who)
+    r = client.post(f"{API}/counted/clear", headers=who["owner"], json={"village_ids": [V["cpm"]]})
+    assert r.json() == {"cleared": 1} and _counted() == 0
+    _tracker([])
 
 
 def test_ready_holds_only_villages_approved_in_uep_with_their_ssv(client, who):

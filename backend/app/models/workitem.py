@@ -164,10 +164,10 @@ class Village(Base):
     rural_district: Mapped[str | None] = mapped_column(String(120))
     latitude: Mapped[float | None] = mapped_column(Float)
     longitude: Mapped[float | None] = mapped_column(Float)
-    # UEP-62: the first CPM import's id on every village it found DT done. Such
-    # a village counts as already sent to ICT: no SubmissionItem, no sent date.
+    # UEP-63: the Mojri import run that lists this DT-done village as sent to
+    # ICT. Counted as already sent: no SubmissionItem, no sent date.
     counted_as_sent_import_id: Mapped[int | None] = mapped_column(
-        ForeignKey("cpm_import_batches.id")
+        ForeignKey("mojri_import_runs.id")
     )
 
     # Where this village stands with each authority, as the acceptance queue
