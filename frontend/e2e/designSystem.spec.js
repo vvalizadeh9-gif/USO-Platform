@@ -1,5 +1,5 @@
 // One design system (UEP-13 §3.16): every page renders in IBM Plex (Vazirmatn
-// for Persian data), never Inter; no element is painted in the retired Cobalt
+// for Persian data), never Inter (except inside .uui, UEP-63); no element is painted in the retired Cobalt
 // blues; every icon is Carbon. Then a committed screenshot of each page at
 // 1440×900, for PM and Contractor, so a drift shows up as a diff.
 import { expect, test } from '@playwright/test'
@@ -42,7 +42,7 @@ async function audit(page) {
     for (const el of document.querySelectorAll('body *')) {
       const cs = getComputedStyle(el)
       if (cs.display === 'none') continue
-      if (/\bInter\b/.test(cs.fontFamily)) out.inter.push(el.tagName)
+      if (/\bInter\b/.test(cs.fontFamily) && !el.closest('.uui')) out.inter.push(el.tagName)
       for (const prop of ['color', 'backgroundColor', 'borderTopColor', 'fill', 'stroke']) {
         if (oldBlues.includes(cs[prop])) out.oldBlue.push(`${el.tagName}.${el.className}:${prop}`)
       }
