@@ -11,7 +11,7 @@ Home page content and its header: `pages/Home.jsx`, `pages/home/*` (HomeOverview
 - Copy `signal-tokens.css` to `src/styles/` and import it once. Home CSS uses only `--sg-*` (no hex, no `--uep-*` colours).
 - Inter + Vazirmatn (already self-hosted in `fonts.css`). Drop IBM Plex on Home.
 - Sizes: nothing below 14px on Home. 14 body, 16 item labels, 20 counts, 30 and 48 figures. Tabular numbers.
-- Light only. Palette = **Light** (Vahid chose it, 19 Dec): canvas `--sg-bg-secondary` (gray-50), white cards, plain `--sg-*` tokens, no overrides. Ignore the preview's Colours switch (Warm, Ink): it is for comparing only and must not ship.
+- Light only. Palette = **Light** (Vahid chose it, 19 Dec): canvas per Vahid's pick of the preview Background switch (default `--sg-bg-secondary` gray-50; options Whiter #FFFFFF, Darker #F2F3F5, Darkest #E9EAEB), white cards, plain `--sg-*` tokens, no overrides. The preview's Background switch is for comparing only and must not ship.
 
 ## 2. Layout (1366x768, no page scroll, one column below 1100px)
 Header 64px: greeting (first name, else just "Good evening"), date, stale-data badge, search, Export (unchanged behaviour). Body: left column (cards), right Apps panel 296px.
@@ -24,7 +24,7 @@ Header 64px: greeting (first name, else just "Good evening"), date, stale-data b
 - **Stale data**: header badge "CPM data is N days old" (warning style) when `cpm_imported_at` is older than 14 days; none otherwise. The footer inside the Apps panel keeps health, CPM date, updated time.
 
 ## 3. Motion (all off under `prefers-reduced-motion`)
-Easing `cubic-bezier(.23,1,.32,1)`; UI changes <= 250ms. One load sequence: header line sweep, title words rise, cards and rows stagger (45-80ms), bar clip-path reveal, count-up (reuse `useCountUp`), trend badge pop. Filter: counts swap with a short blur-in, a highlight slides between legend items, chip scales in from 0.9. Late dots breathe. Hover only on fine pointers: card shadow, chevron nudge 3px, tile lift. **No transform or scale on any element that contains text** (it blurs while pressed); press feedback is a background change only.
+Easing `cubic-bezier(.23,1,.32,1)`; UI changes <= 250ms. One load sequence: header line sweep, title words rise, cards and rows stagger (45-80ms), bar clip-path reveal, count-up (reuse `useCountUp`), trend badge pop. Filter: counts swap with a short blur-in, a highlight slides between legend items, chip scales in from 0.9. Late dots breathe. Hover only on fine pointers: card shadow, chevron nudge 3px, app tile grows 40 to 44px by real width/height (never `transform: scale`, it blurs the icon). **No transform or scale on any element that contains text** (it blurs while pressed); press feedback is a background change only. Hover/press backgrounds are `--sg-gray-100` / `--sg-gray-200` (gray-50 was too faint).
 
 ## 4. Accessibility
 Text 4.5:1, parts 3:1 (verify the Warm To do card and badges). Focus ring `--sg-ring`. Targets 40px. Legend buttons stay real buttons. Sub-14px text nowhere.
