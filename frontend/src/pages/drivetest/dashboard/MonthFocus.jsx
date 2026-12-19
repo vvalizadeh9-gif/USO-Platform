@@ -2,7 +2,7 @@ import { useTween } from './hooks'
 import { fmt, pct, val } from './model'
 
 /** The month in focus: its pending movement, then its DT PIP. */
-export default function MonthFocus({ period, today, unit, canPrev, canNext, onPrev, onNext, showPlan }) {
+export default function MonthFocus({ period, today, unit, canPrev, canNext, onPrev, onNext, showPlan, onOpenDone }) {
   const open = period.is_open
   const name = `${period.label}${open ? ' · open' : period.future ? ' · upcoming' : ''}`
   return (
@@ -17,7 +17,7 @@ export default function MonthFocus({ period, today, unit, canPrev, canNext, onPr
       {period.future ? (
         <div className="steps"><div className="empty">This month has not started yet. Only its plan is set.</div></div>
       ) : (
-        <Steps period={period} unit={unit} />
+        <Steps period={period} unit={unit} onOpenDone={onOpenDone} />
       )}
       <div className="mpip">
         {showPlan ? <Pip period={period} today={today} /> : <div className="mph" style={{ color: 'var(--mute)' }}>The DT PIP is set per contractor, so it is not shown for one province.</div>}
@@ -26,7 +26,7 @@ export default function MonthFocus({ period, today, unit, canPrev, canNext, onPr
   )
 }
 
-function Steps({ period, unit }) {
+function Steps({ period, unit, onOpenDone }) {
   const target = [period.pending_start, period.on_air, period.dt_done, period.pending_end].map((c) => val(c, unit))
   const [a, on, dn, e] = useTween(target, 500)
   const max = Math.max(a + on, e, 1)
@@ -35,7 +35,12 @@ function Steps({ period, unit }) {
     <div className="steps">
       <div className="st"><span>Pending at start</span><span className="tr"><i style={{ left: 0, width: W(a), background: 'var(--pending)', opacity: 0.5 }} /></span><b>{fmt(a)}</b></div>
       <div className="st"><span>+ Went on air</span><span className="tr"><i style={{ left: W(a), width: W(on), background: 'var(--air)' }} /></span><b>+{fmt(on)}</b></div>
-      <div className="st"><span>− Drive-tested</span><span className="tr"><i style={{ left: W(a + on - dn), width: W(dn), background: 'var(--done)' }} /></span><b style={{ color: 'var(--done-ink)' }}>−{fmt(dn)}</b></div>
+      {/* Opens the sites drive-tested in this month, with Export, so the
+          figure here and the file agree. */}
+      <button type="button" className="st st-open" onClick={(e) => onOpenDone?.(period, e.currentTarget)} disabled={!period.dt_done?.sites}
+        aria-label={`Show the ${fmt(period.dt_done?.sites)} sites drive-tested in ${period.label}`}>
+        <span>− Drive-tested</span><span className="tr"><i style={{ left: W(a + on - dn), width: W(dn), background: 'var(--done)' }} /></span><b style={{ color: 'var(--done-ink)' }}>−{fmt(dn)}</b>
+      </button>
       <div className="st tot"><span>= Pending at end</span><span className="tr"><i style={{ left: 0, width: W(e), background: 'var(--pending)' }} /></span><b style={{ color: 'var(--pending-ink)' }}>{fmt(e)}</b></div>
     </div>
   )

@@ -173,3 +173,8 @@
   .dtx .tip { display: none; }
 }
 @media (max-width: 640px) { .dtx { padding: var(--uep-space-12); } .dtx .psel { grid-template-columns: 100px minmax(0, 1fr) 40px 34px; } }
+/* The month card's Drive-tested row opens that month's DT done sites. */
+.dtx button.st-open { width: 100%; padding: 0; margin: 0; border: 0; border-radius: var(--uep-r-4); background: none; font: inherit; text-align: start; cursor: pointer; }
+.dtx button.st-open:hover:not(:disabled) { background: var(--card2); }
+.dtx button.st-open:focus-visible { outline: 2px solid var(--done); outline-offset: 1px; }
+.dtx button.st-open:disabled { cursor: default; }
