@@ -11,11 +11,11 @@ Home page content and its header: `pages/Home.jsx`, `pages/home/*` (HomeOverview
 - Copy `signal-tokens.css` to `src/styles/` and import it once. Home CSS uses only `--sg-*` (no hex, no `--uep-*` colours).
 - Inter + Vazirmatn (already self-hosted in `fonts.css`). Drop IBM Plex on Home.
 - Sizes: nothing below 14px on Home. 14 body, 16 item labels, 20 counts, 30 and 48 figures. Tabular numbers.
-- Light only. Palette = **Warm** from the preview (canvas `#FBF7EA`, To do card `brand-100` with `#D9B800` border; borders `#EFE8CF`). If Vahid picks Light or Ink, change only the palette block.
+- Light only. Palette = **Light** (Vahid chose it, 19 Dec): canvas `--sg-bg-secondary` (gray-50), white cards, plain `--sg-*` tokens, no overrides. Ignore the preview's Colours switch (Warm, Ink): it is for comparing only and must not ship.
 
 ## 2. Layout (1366x768, no page scroll, one column below 1100px)
 Header 64px: greeting (first name, else just "Good evening"), date, stale-data badge, search, Export (unchanged behaviour). Body: left column (cards), right Apps panel 296px.
-- **Overview row**: To do card (2.8fr), Waiting on others, Done this week.
+- **Overview row**: To do card (2.8fr, white like the others), Waiting on others, Done this week.
   - To do: big figure (48/56), trend badge, status bar, legend (3 buttons: Late, Due soon, On time; each count + share %; hide a status with 0), hint line. Rename "Due in 1 week" to **Due soon**. Keep the filter logic, `aria-pressed`, Esc, the chip, and `todo-bar`/`todo-number`/`waiting`/`done-number` test ids.
   - Trend badge colour follows meaning: fewer To do = green, fewer Done = red; never by arrow direction.
   - Bar segments: min width 8px, clip-path reveal on load.
