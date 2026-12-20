@@ -425,8 +425,8 @@ button.ins-h-r:hover { color: var(--ink); text-decoration: underline; text-under
 .ins-measure button[aria-pressed='true'] { background: var(--ink); color: var(--card); font-weight: var(--uep-weight-semibold); }
 .ins-measure button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .ins-mcard[data-ramp='warm'] {
-  --f0: #fdf3dc; --f1: #fbd89a; --f2: #f5b25c; --f3: #e8832a; --f4: #c9531a; --f5: #8f2d0c;
-  --f-ink-0: #4a3300; --f-ink-1: #4a3300; --f-ink-2: #3d2700; --f-ink-3: #2b1500; --f-ink-4: #ffffff; --f-ink-5: #ffffff;
+  --f0: var(--uep-warm-f0); --f1: var(--uep-warm-f1); --f2: var(--uep-warm-f2); --f3: var(--uep-warm-f3); --f4: var(--uep-warm-f4); --f5: var(--uep-warm-f5);
+  --f-ink-0: var(--uep-warm-ink-0); --f-ink-1: var(--uep-warm-ink-1); --f-ink-2: var(--uep-warm-ink-2); --f-ink-3: var(--uep-warm-ink-3); --f-ink-4: var(--uep-warm-ink-4); --f-ink-5: var(--uep-warm-ink-5);
 }
 .ins-four { display: flex; gap: 8px; grid-column: 2 / -1; font-size: 12px; }
 .ins-four .is-on { color: var(--ink); font-weight: var(--uep-weight-semibold); }
