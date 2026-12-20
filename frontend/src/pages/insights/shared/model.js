@@ -18,7 +18,7 @@ const MOVED = {
   status: '/reports/status',
   ranking: '/reports/ranking',
   map: '/reports/map',
-  month: '/reports/month-book',
+  month: '/reports/status',
   area: '/reports/status',
   mapping: '/admin/province-owners',
 }

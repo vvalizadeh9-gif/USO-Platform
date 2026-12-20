@@ -36,7 +36,6 @@ const StatusPage = lazyPage(() => import('./pages/insights/status/StatusPage.jsx
 const MapPage = lazyPage(() => import('./pages/insights/map/MapPage.jsx'))
 const DaybookPage = lazyPage(() => import('./pages/insights/daybook/DaybookPage.jsx'))
 const RankingPage = lazyPage(() => import('./pages/insights/ranking/RankingPage.jsx'))
-const MonthBookPage = lazyPage(() => import('./pages/insights/monthbook/MonthBookPage.jsx'))
 const ActivityPage = lazyPage(() => import('./pages/admin/activity/ActivityPage.jsx'))
 const LifecycleGaps = lazyPage(() => import('./pages/reports/LifecycleGaps.jsx'))
 const MojriImport = lazyPage(() => import('./pages/mojri/MojriImport'))
@@ -218,8 +217,7 @@ export default function App() {
           <Route path="/reports/drive-test" element={<Protected need={AREA.INSIGHTS_DASHBOARDS}><DriveTestProject /></Protected>} />
           <Route path="/reports/acceptance" element={<Protected need={AREA.INSIGHTS_DASHBOARDS}><AcceptanceDashboard /></Protected>} />
           {/* Insights (UEP-48): a flat list of pages. Admin is refused every
-              KPI endpoint, so these are closed to it here as well. Month book
-              is PM and Viewer only. Acceptance baskets is gone; its address
+              KPI endpoint, so these are closed to it here as well. Acceptance baskets is gone; its address
               lands on Status. */}
           <Route path="/insights/acceptance-baskets" element={<Navigate to="/reports/status?tab=why" replace />} />
           {/* UEP-55: Viewer's landing; PM may open it too. */}
@@ -231,10 +229,6 @@ export default function App() {
           <Route path="/reports/map" element={<Protected need={AREA.ROLES_PERFORMANCE}><MapPage /></Protected>} />
           <Route path="/reports/daybook" element={<Protected need={AREA.ROLES_PERFORMANCE}><DaybookPage /></Protected>} />
           <Route path="/reports/ranking" element={<Protected need={AREA.ROLES_PERFORMANCE}><RankingPage /></Protected>} />
-          <Route
-            path="/reports/month-book"
-            element={<Protected need={{ all: [AREA.ROLES_PERFORMANCE, canCompare] }}><MonthBookPage /></Protected>}
-          />
           {/* Every old Roles performance address (/reports/kpi/<tab>, query
               kept) lands on its new page; /reports/kpi/mapping moved to
               Data › Province owners. */}

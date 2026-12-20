@@ -61,7 +61,6 @@ vi.mock('./pages/insights/status/StatusPage.jsx', () => located('status'))
 vi.mock('./pages/insights/map/MapPage.jsx', () => located('map'))
 vi.mock('./pages/insights/daybook/DaybookPage.jsx', () => located('daybook'))
 vi.mock('./pages/insights/ranking/RankingPage.jsx', () => located('ranking'))
-vi.mock('./pages/insights/monthbook/MonthBookPage.jsx', () => located('month-book'))
 vi.mock('./pages/admin/activity/ActivityPage.jsx', () => page('activity'))
 vi.mock('./pages/reports/KpiMapping', () => page('province-owners'))
 vi.mock('./pages/mojri/MojriImport', () => page('mojri'))
@@ -264,7 +263,7 @@ describe('role access matrix routes', () => {
   it.each([
     '/reports/drive-test', '/reports/acceptance', '/drive-test/sites', '/my-work', '/filing',
     '/monthly-plan', '/drive-test', '/health-check', '/validation/ict', '/admin/province-owners',
-    '/reports/month-book', '/admin/activity',
+    '/admin/activity',
   ])('shows a Regional Manager no access at %s', async (path) => {
     signedInAs('RegionalManager')
     expect(await landOn(path)).toBe('no-access')
@@ -279,7 +278,7 @@ describe('role access matrix routes', () => {
 
   it.each(FIVE.flatMap((role) => [
     [role, '/reports/status'], [role, '/reports/gaps'], [role, '/reports/drive-test'],
-    [role, '/reports/acceptance'], [role, '/reports/month-book'],
+    [role, '/reports/acceptance'],
   ]))('shows %s no access at %s', async (role, path) => {
     signedInAs(role)
     expect(await landOn(path)).toBe('no-access')
@@ -311,10 +310,8 @@ describe('role access matrix routes', () => {
     expect(screen.getByTestId('page').dataset.at).toBe('/reports/status?tab=why')
   })
 
-  it.each(['PM', 'Viewer'])('opens Month book and User activity for %s', async (role) => {
+  it.each(['PM', 'Viewer'])('opens User activity for %s', async (role) => {
     signedInAs(role)
-    expect(await landOn('/reports/month-book')).toBe('month-book')
-    cleanup()
     expect(await landOn('/admin/activity')).toBe('activity')
   })
 
@@ -328,10 +325,8 @@ describe('role access matrix routes', () => {
     expect(await landOn('/rollout')).toBe('no-access')
   })
 
-  it.each(['Coordinator', 'Contractor'])('keeps %s out of Month book and User activity', async (role) => {
+  it.each(['Coordinator', 'Contractor'])('keeps %s out of User activity', async (role) => {
     signedInAs(role)
-    expect(await landOn('/reports/month-book')).toBe('no-access')
-    cleanup()
     expect(await landOn('/admin/activity')).toBe('no-access')
   })
 
@@ -368,7 +363,7 @@ describe('old Roles performance links', () => {
     ['/reports/kpi/daybook', '/reports/daybook'],
     ['/reports/kpi/ranking?period=week', '/reports/ranking?period=week'],
     ['/reports/kpi/map', '/reports/map'],
-    ['/reports/kpi/month?month=1405-05', '/reports/month-book?month=1405-05'],
+    ['/reports/kpi/month?month=1405-05', '/reports/status?month=1405-05'],
     ['/reports/kpi/area?lens=rm&key=Nobakht&measure=dt', '/reports/status?measure=dt&scope=rm%3ANobakht&tab=national'],
   ])('sends %s to %s', async (from, to) => {
     signedInAs('PM')

@@ -20,7 +20,7 @@ describe('old Roles performance links (UEP-48)', () => {
     ['status', '?scope=rm:Nobakht', '/reports/status?scope=rm%3ANobakht'],
     ['ranking', '?mode=points', '/reports/ranking?mode=points'],
     ['map', '', '/reports/map'],
-    ['month', '?month=1405-07', '/reports/month-book?month=1405-07'],
+    ['month', '?month=1405-07', '/reports/status?month=1405-07'],
     ['mapping', '', '/admin/province-owners'],
     [undefined, '', '/reports/status'],
     ['performance', '?x=1', '/reports/status?x=1'],
