@@ -117,6 +117,7 @@ function Cells({ row, max, totals, filters, onOpen }) {
               onClick={() => open(c.key)}>
               {row[c.key].toLocaleString('en-US')}
               {totals && totals[c.key] > 0 && <small> {Math.round((row[c.key] * 100) / totals[c.key])}%</small>}
+              <i className="ins-hbar" aria-hidden="true" style={{ width: `${tintOf(row[c.key], max[c.key])}%` }} />
             </button>
           ) : <span className="ins-muted num">0</span>}
         </td>

@@ -77,9 +77,9 @@ export default function AcceptanceDashboard() {
   const pick = useCallback((i) => (allYears ? setScope({ year: String(periods[i].year) }) : setFocus(i)), [allYears, periods, setScope, setFocus])
   const onTab = useCallback((key) => { setSelected(null); update({ tab: key }) }, [update])
 
-  const openDrill = useCallback((root, filters, el) => {
+  const openDrill = useCallback((root, filters, el, stream = tab) => {
     opener.current = el ?? document.activeElement
-    setDrill({ root, stream: tab, filters })
+    setDrill({ root, stream, filters })
   }, [tab])
   const closeDrill = useCallback(() => {
     setDrill(null)
@@ -147,7 +147,7 @@ export default function AcceptanceDashboard() {
               <div className="dtx-two">
                 {[['ict', 'ICT not approved'], ['cra', 'CRA not approved']].map(([k, title]) => (
                   <RemainingList key={k} title={title} byCategory rows={remaining.by_authority[k]} unit={unit} selected={null}
-                    onSelect={() => {}} onOpen={(row, el) => openDrill('remaining', rowFilters(row), el)} todayOnly={data.status_today_only} />
+                    onSelect={() => {}} onOpen={(row, el) => openDrill('remaining', rowFilters(row), el, k)} todayOnly={data.status_today_only} />
                 ))}
               </div>
             ) : (

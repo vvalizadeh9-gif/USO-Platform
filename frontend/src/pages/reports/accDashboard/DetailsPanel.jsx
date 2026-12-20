@@ -56,7 +56,7 @@ export default function DetailsPanel({ drill, setDrill, scope, unit, onClose, on
         </div>
         <div className="drb" key={`${filters.length}-${list}`}>
           {error && <p className="err">Could not load the details. Try again.</p>}
-          {list ? <SiteList state={sites} narrowed={filters.some((f) => ['state', 'sub', 'reason'].includes(f.key))} /> : data?.sections.map((s) => (
+          {list ? <SiteList state={sites} narrowed={filters.some((f) => ['state', 'sub', 'reason', 'cat'].includes(f.key))} /> : data?.sections.map((s) => (
             <Section key={s.key} s={s} unit={unit} color={color} showAll={more[s.key]} onMore={() => setMore({ ...more, [s.key]: true })}
               onDrill={(row) => setDrill({ ...drill, filters: [...filters, { key: s.key, value: row.key, label: row.label }] })} />
           ))}

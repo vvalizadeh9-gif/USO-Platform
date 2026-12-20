@@ -140,6 +140,7 @@ function Running({ periods, s, geo }) {
       <line x1={cx(L)} x2={cx(L)} y1={y(s.cOn[L]) + 6} y2={y(s.cDn[L]) - 6} style={{ stroke: 'var(--pending)' }} strokeWidth="2" strokeDasharray="3 3" />
       <text x={tx} y={ym + 2} textAnchor={an} className="gapn" style={{ fill: 'var(--pending-ink)' }}>{fmt(s.pe[L])}</text>
       <text x={tx} y={ym + 17} textAnchor={an} className="ax" style={{ fill: 'var(--pending-ink)' }}>Gap today</text>
+      <text x={P.l - 8} y={P.t - 3} textAnchor="end" className="ax" style={{ fill: 'var(--pending-ink)' }}>Gap</text>
       {s.cOn.slice(0, L + 1).map((on, i) => (
         <text key={i} x={cx(i)} y={P.t - 3} textAnchor="middle" className="ax" data-testid={`gap-${i}`} style={{ fill: 'var(--pending-ink)' }}>{fmt(on - s.cDn[i])}</text>
       ))}

@@ -60,6 +60,8 @@ class AgeRow(BaseModel):
 class Remaining(BaseModel):
     rows: list[RemainingRow]
     ages: list[AgeRow]
+    # UEP-70: village stream only; ICT and CRA, each by that authority's category.
+    by_authority: dict[str, list[RemainingRow]] | None = None
 
 
 class AcceptanceDashboard(BaseModel):

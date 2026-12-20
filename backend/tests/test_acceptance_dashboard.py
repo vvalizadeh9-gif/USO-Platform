@@ -181,6 +181,19 @@ def test_drill_sections_add_up(client, world):
                       params={"root": "remaining", "f": ["bogus:1"]}).status_code == 422
 
 
+def test_a_category_row_opens_exactly_its_villages(client, world):
+    lists = _get(client, world["admin"])["remaining"]["village"]["by_authority"]
+    for authority in ("ict", "cra"):
+        rows = [r for r in lists[authority] if r["level"] == "sub"]
+        assert rows
+        for row in rows:
+            r = client.get(f"{URL}/drill", headers=world["admin"], params={
+                "root": "remaining", "stream": authority,
+                "f": [f"state:{row['group']}", f"cat:{row['label']}"]})
+            assert r.status_code == 200, r.text
+            assert r.json()["count"]["villages"] == row["villages"]
+
+
 def test_today_is_reported_in_shamsi(client, world):
     data = _get(client, world["admin"])
     year, month = jalali.current_shamsi_period()

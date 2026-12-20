@@ -93,7 +93,7 @@ AGE_BANDS: tuple[tuple[int | None, str, str], ...] = (
 NO_DATE, NO_DATE_LABEL = "no_date", "No start date"
 
 ROOTS = ("dtdone", "approved", "remaining", "waiting", "rejected")
-DRILL_KEYS = ("state", "sub", "reason", "province", "contractor")
+DRILL_KEYS = ("state", "sub", "reason", "province", "contractor", "cat")
 
 
 # ------------------------------------------------------------------ counting
@@ -474,9 +474,18 @@ class AcceptanceDashboard:
             "state": lambda i: st[i].state,
             "sub": lambda i: st[i].sub,
             "reason": lambda i: st[i].reason,
+            "cat": lambda i: self._category(stream, i),
             "province": lambda i: self.done[i].province_id,
             "contractor": lambda i: self.done[i].work_item.dt_sc_contractor_id,
         }
+
+    def _category(self, stream: str, i: int) -> str | None:
+        """UEP-70: the ICT or CRA category of a done village (the by-authority lists' rows)."""
+        if stream not in ("ict", "cra"):
+            return None
+        st = self.status[stream][i]
+        return (self._cpm.get((self.done[i].unit.village_id, stream.upper()))
+                or st.reason or SUB_LABELS[st.sub])
 
     def _sections(self, stream: str, idx: list[int], used: set[str]) -> list[dict]:
         st = self.status[stream]

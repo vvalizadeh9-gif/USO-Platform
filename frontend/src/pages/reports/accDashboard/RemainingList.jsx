@@ -26,7 +26,7 @@ export default function RemainingList({ rows, unit, selected, onSelect, onOpen, 
                 <b>{fmt(r[unit])}</b>
                 <em>{pct(r[unit], total)}</em>
               </button>
-              {!(byCategory && r.level === 'sub') && <button className="pgo" aria-label={`${r.label}: show details`} onClick={(e) => onOpen(r, e.currentTarget)}><ChevronIcon /></button>}
+              <button className="pgo" aria-label={`${r.label}: show details`} onClick={(e) => onOpen(r, e.currentTarget)}><ChevronIcon /></button>
             </div>
           )
         })}
