@@ -38,9 +38,9 @@ def test_letter_dates_read_every_shape_in_the_file(cell, expected):
     assert cpm_letter_day(cell) == expected
 
 
-def test_the_last_three_months_include_this_one():
-    assert letter_cutoff(TODAY) == (1405, 7)
-    assert letter_cutoff(jalali.from_shamsi_date(1405, 2, 5)) == (1404, 12)
+def test_letter_dates_are_read_from_the_start_of_this_shamsi_year():
+    assert letter_cutoff(TODAY) == (1405, 1)
+    assert letter_cutoff(jalali.from_shamsi_date(1405, 2, 5)) == (1405, 1)
 
 
 def _service() -> CpmImportService:
@@ -76,12 +76,12 @@ def test_a_recent_letter_dates_the_approval():
     service, village = _service(), _village()
     service._apply_acceptance(
         _row(ict_2g="2G", ict_3g="3G", ict_4g="4G", ict_letter_date="1405-07-21",
-             cra_2g="2G", cra_3g="3G", cra_4g="4G", cra_letter_date="1405-03-04"),
+             cra_2g="2G", cra_3g="3G", cra_4g="4G", cra_letter_date="1404-03-04"),
         village,
     )
     by_tech = {a.technology: a for a in village.acceptances}
     assert all(a.ict_date == MEHR_21 for a in by_tech.values())
-    # Older than three months: stays in the opening balance.
+    # Last year: stays in the opening balance.
     assert all(a.cra_date is None for a in by_tech.values())
 
 

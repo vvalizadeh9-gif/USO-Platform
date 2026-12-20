@@ -48,9 +48,11 @@ from app.core.deps import CONTRACTOR
 from app.models.acceptance_case import AcceptanceCase, AcceptanceRejectionCategory
 from app.models.monthly_plan import STREAM_ACCEPTANCE, STREAM_CRA, STREAM_ICT
 from app.models.reference import Contractor, Province
+from app.models.workitem import Village
 from app.services import acceptance_plan
 from app.services import acceptance_workflow as flow
 from app.services.acceptance_analytics import APPROVED, REJECTED, AcceptanceAnalytics
+from app.services.cpm_columns import cpm_label
 from app.services.dt_dashboard import FIRST_YEAR, contractor_options, year_end
 
 Period = tuple[int, int]
@@ -222,7 +224,22 @@ class AcceptanceDashboard:
             "cra": [authority_status(r, "CRA", cases) for r in self.done],
         }
         self.rep = {k: self._representatives(v) for k, v in self.status.items()}
+        self._cpm = self._cpm_status([r.unit.village_id for r in self.done])
         self._loaded = True
+
+    def _cpm_status(self, village_ids: list[int]) -> dict[tuple[int, str], str]:
+        """CPM's ICT / CRA Status cell per village, as a category label."""
+        out: dict[tuple[int, str], str] = {}
+        for start in range(0, len(village_ids), 5000):
+            chunk = village_ids[start : start + 5000]
+            for vid, ict, cra in self._db.execute(
+                select(Village.id, Village.cpm_ict_status, Village.cpm_cra_status)
+                .where(Village.id.in_(chunk))
+            ):
+                for authority, text in (("ICT", ict), ("CRA", cra)):
+                    if text:
+                        out[(vid, authority)] = cpm_label(text)
+        return out
 
     def _cases(self, village_ids: list[int]) -> dict[tuple[int, str], _Case]:
         out: dict[tuple[int, str], _Case] = {}
@@ -381,12 +398,38 @@ class AcceptanceDashboard:
                 ages.add((band, k), rep)
         return {
             "rows": self._rows(key, subs, reasons),
+            "by_authority": self._by_authority() if key == "village" else None,
             "ages": [
                 {"key": band, "label": label,
                  "counts": {k: t.as_dict() for (b, k), t in ages.by.items() if b == band}}
                 for band, label in [*((k, l) for _, k, l in AGE_BANDS), (NO_DATE, NO_DATE_LABEL)]
             ],
         }
+
+    def _by_authority(self) -> dict:
+        """UEP-70: what is left, once for ICT and once for CRA, by that
+        authority's own category (CPM's status cell first, else UEP's reason).
+        Approved villages are left out."""
+        out = {}
+        for key, authority in (("ict", "ICT"), ("cra", "CRA")):
+            groups: dict[str, _Buckets] = {WAITING: _Buckets(), REJ: _Buckets()}
+            for row, rep, st in zip(self.done, self.rep[key], self.status[key], strict=True):
+                if st.state == OK:
+                    continue
+                label = (self._cpm.get((row.unit.village_id, authority))
+                         or st.reason or SUB_LABELS[st.sub])
+                groups[st.state].add(label, rep)
+            rows = []
+            for state, title in ((WAITING, "Waiting"), (REJ, "Rejected")):
+                ranked = sorted(groups[state].by.items(), key=lambda kv: (-kv[1].villages, kv[0]))
+                total = Tally()
+                for _, t in ranked:
+                    total = total.plus(t)
+                rows.append({"key": state, "label": title, "group": state, "level": "grp", **total.as_dict()})
+                rows += [{"key": f"cat:{label}", "label": label, "group": state, "level": "sub", **t.as_dict()}
+                         for label, t in ranked]
+            out[key] = rows
+        return out
 
     @staticmethod
     def _rows(key: str, subs: _Buckets, reasons: _Buckets) -> list[dict]:
@@ -478,7 +521,7 @@ class AcceptanceDashboard:
         return {None: "No contractor" if key == "contractor" else "—", **names}
 
     def contractor_options(self) -> list[dict]:
-        return contractor_options(self._db, self._user)
+        return contractor_options(self._db, self._user, dt_only=False)
 
 
 # ------------------------------------------------------------------ helpers

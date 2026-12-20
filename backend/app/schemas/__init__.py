@@ -1838,13 +1838,9 @@ class AcceptanceOverview(BaseModel):
 
 
 class AcceptanceSiteRow(BaseModel):
-    """One site behind a dashboard figure, with the villages it counted on it.
-
-    ``villages`` is this site's share of the figure; the four counts under it
-    say what those villages are doing. They are counted over the same
-    selection, so they never exceed it — and for a figure that is already one
-    state (Approved, say) they are simply that state's own count.
-    """
+    """One village behind a dashboard figure, with its site (UEP-70: one row
+    per village, the site repeated). ``state`` is Approved, Rejected or Waiting
+    (empty before the drive test is done); the four counts are 0 or 1."""
 
     site_id: int | None = None
     site_code: str | None = None
@@ -1852,6 +1848,9 @@ class AcceptanceSiteRow(BaseModel):
     province: str = "—"
     villages: int
     village_names: list[str] = Field(default_factory=list)
+    village_name: str | None = None
+    village_code: str | None = None
+    state: str | None = None
     dt_done: int = 0
     approved: int = 0
     rejected: int = 0

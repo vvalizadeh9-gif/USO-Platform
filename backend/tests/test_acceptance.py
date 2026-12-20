@@ -705,7 +705,9 @@ def test_site_rows_count_the_villages_the_figure_counted(client):
         # it, and the village counts on the rows add back up to that headline.
         assert data["total"] == total, metric
         assert sum(row["villages"] for row in data["rows"]) == total, metric
-        assert data["site_count"] == len(data["rows"]), metric
+        # One row per village (UEP-70), so the site count is the distinct sites.
+        assert len(data["rows"]) == total, metric
+        assert data["site_count"] == len({row["site_id"] for row in data["rows"]}), metric
 
     # The rejected list is S3's alone (V6), and it names the site by its code.
     assert [r["site_code"] for r in lists["rejected"]["rows"]] == ["S3"]
@@ -768,3 +770,18 @@ def test_sites_endpoint_and_its_export(client):
     assert "acceptance-rejected" in r.headers["content-disposition"]
     # A real workbook, not an error page with the wrong content type.
     assert r.content[:2] == b"PK"
+
+
+def test_site_rows_are_one_row_per_village_with_the_site_repeated():
+    """UEP-70: the list and its export are village based."""
+    from app.services.acceptance_analytics import AcceptanceAnalytics
+    from app.services.snapshots import _SystemScope
+
+    db = SessionLocal()
+    try:
+        data = AcceptanceAnalytics(db, _SystemScope()).site_rows("onair")
+        assert len(data["rows"]) == data["total"]
+        assert all(r["villages"] == 1 for r in data["rows"])
+        assert {"village_name", "village_code", "state"} <= set(data["rows"][0])
+    finally:
+        db.close()

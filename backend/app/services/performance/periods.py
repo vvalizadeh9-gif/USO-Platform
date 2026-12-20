@@ -165,3 +165,10 @@ def tehran_day(moment: datetime | date | None) -> date | None:
             moment = moment.replace(tzinfo=timezone.utc)
         return moment.astimezone(jalali.TEHRAN).date()
     return moment
+
+
+def window_of(month: ShamsiMonth, today: date) -> Window:
+    """The whole month, or up to today for the running month."""
+    if month == ShamsiMonth.of(today):
+        return Window(month.start, today + timedelta(days=1))
+    return Window.whole(month)

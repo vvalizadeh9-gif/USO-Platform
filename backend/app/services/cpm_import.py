@@ -58,18 +58,12 @@ from app.services.submissions import sightings
 logger = logging.getLogger(__name__)
 
 
-#: UEP-64: how many Shamsi months back (this one included) a CPM letter date
-#: dates an approval. Older approvals stay in the undated opening balance.
-LETTER_DATE_MONTHS = 3
-
-
 def letter_cutoff(today: _date_cls) -> tuple[int, int]:
-    """The first Shamsi month whose letter dates are read: two before this
-    one when :data:`LETTER_DATE_MONTHS` is 3 (Mehr, Aban, Azar on 28 Azar)."""
-    period = jalali.to_shamsi(today)
-    for _ in range(LETTER_DATE_MONTHS - 1):
-        period = jalali.previous_period(*period)
-    return period
+    """UEP-70: the first Shamsi month whose CPM letter dates are read: the
+    first month (Farvardin) of the current Shamsi year, so a whole year of
+    monthly approvals fills from one import. Older approvals stay in the
+    undated opening balance."""
+    return (jalali.to_shamsi(today)[0], 1)
 
 
 def cpm_letter_day(value: object) -> _date_cls | None:
@@ -365,6 +359,7 @@ class CpmImportService:
                 self._detect_requested_tech_change(wi, wi_key, incoming)
                 self._apply_non_tracked_fields(wi, incoming)
             self._seed_assignment(wi, raw)  # UEP-57: fills a missing date, never replaces
+            self._apply_site_sc(wi, raw)
             return wi, False, False
 
         # No work item for this (site, type). On a re-import, if the SITE
@@ -387,6 +382,7 @@ class CpmImportService:
         wi = WorkItem(site=site, site_type=site_type, **incoming)
         if self._seed_mode:
             self._apply_dt_seed(wi, raw)
+        self._apply_site_sc(wi, raw)
         self._db.add(wi)
         self._work_items[wi_key] = wi
         self._villages[wi_key] = {}
@@ -627,6 +623,18 @@ class CpmImportService:
             wi.dt_sc_contractor = self._contractor(dt_sc, kind="drive_test")
         self._seed_assignment(wi, raw)
 
+    def _apply_site_sc(self, wi: WorkItem, raw: list) -> None:
+        """UEP-70: CPM DT SC (AV) = "Site SC" means the site contractor did
+        the drive test; it is kept as "Site SC", as typed, on every import.
+        A named DT contractor or an in-app assignment always wins."""
+        if wi.dt_sc_contractor is not None or wi.dt_sc_contractor_id is not None:
+            return
+        if not C.is_site_sc(self._get(raw, C.COL_HISTORY["dt_sc"])):
+            return
+        if any(a.is_active for a in wi.assignments):
+            return
+        wi.dt_sc_contractor = self._contractor(C.SITE_SC, kind="drive_test")
+
     def _seed_assignment(self, wi: WorkItem, raw: list) -> None:
         """UEP-57: a drive test CPM reports Done gets the assignment it had
         before UEP, dated from column AY, for its DT contractor (AV) -- the
@@ -755,7 +763,7 @@ class CpmImportService:
 
     def _recent_letter_day(self, value: object):
         """A CPM letter date cell as a day, only when it falls in the last
-        :data:`LETTER_DATE_MONTHS` Shamsi months (this one included). Older,
+        this Shamsi year (see :func:`letter_cutoff`). Older,
         blank or unreadable cells give None: those approvals stay in the
         opening balance, as before."""
         day = cpm_letter_day(value)

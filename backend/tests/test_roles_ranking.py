@@ -395,3 +395,26 @@ def test_the_drill_refuses_a_step_outside_the_period(client, actors):
     response = client.get(f"{API}/drill", headers=actors["pm"],
                           params={"group": "contractor", "person": ALPHA, "step": 500})
     assert response.status_code == 422
+
+
+# ----- Score (UEP-70) ---------------------------------------------------------
+
+
+def test_the_score_formula_ranks_a_small_and_a_big_portfolio_fairly():
+    from app.services.performance.ranking_score import score
+
+    amir = score(18, 20, 200, 180, 0.68, 2, 30)
+    zohreh = score(126, 120, 1200, 900, 0.68, 6, 150)
+    assert (amir["score"], zohreh["score"]) == (87.7, 89.0)
+    # No plan, no filings: the rest is rescaled, not rewarded or punished.
+    assert score(0, None, 100, 68, 0.68, 0, 0)["score"] == 68.0
+
+
+def test_the_score_board_gives_qty_and_score_per_person(client, actors):
+    response = client.get(f"{API}/score", headers=actors["pm"], params={"tech": "ict", "year": 1405, "month": 6})
+    assert response.status_code == 200, response.text
+    body = response.json()
+    alpha = _person(body, "contractor", ALPHA)
+    assert (alpha["qty"], alpha["villages"], alpha["filed"], alpha["returned"]) == (2, 3, 2, 0)
+    assert 0 < alpha["score"] <= 100
+    assert client.get(f"{API}/score", headers=actors["pm"], params={"tech": "dt", "year": 1405}).status_code == 422

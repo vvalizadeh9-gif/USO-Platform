@@ -38,16 +38,13 @@ _META_FONT = Font(color="666666", size=10)
 #: the file is opened to find.
 COLUMNS: list[tuple[str, str]] = [
     ("Site ID", "site_code"),
+    ("Village name", "village_name"),
+    ("Village code", "village_code"),
     ("Province", "province"),
-    ("Villages", "villages"),
-    ("Village names", "village_names"),
-    ("DT done", "dt_done"),
-    ("Approved", "approved"),
-    ("Rejected", "rejected"),
-    ("Waiting", "pending"),
+    ("Status", "state"),
 ]
 
-WIDTHS = [18, 18, 10, 44, 10, 11, 11, 10]
+WIDTHS = [18, 30, 16, 18, 12]
 
 
 def build_site_list_export(
@@ -63,15 +60,15 @@ def build_site_list_export(
     ws.title = "Acceptance Sites"
 
     stamp = jalali.format_shamsi(generated_on or date.today())
-    sites = len(rows)
+    sites = len({r.get("site_id") for r in rows})
 
-    ws["A1"] = "Acceptance — sites behind a figure"
+    ws["A1"] = "Acceptance — villages behind a figure"
     ws["A1"].font = _TITLE_FONT
     ws["A2"] = f"Figure: {label}"
     ws["A2"].font = _META_FONT
     ws["A3"] = (
-        f"Generated {stamp} · {sites} site{'' if sites == 1 else 's'} · "
-        f"{total} village row{'' if total == 1 else 's'}"
+        f"Generated {stamp} · {total} village row{'' if total == 1 else 's'} · "
+        f"{sites} site{'' if sites == 1 else 's'}"
     )
     ws["A3"].font = _META_FONT
     for row in (1, 2, 3):
@@ -92,7 +89,7 @@ def build_site_list_export(
     # reader with four hundred sites reads this file by filtering it.
     ws.freeze_panes = ws.cell(row=header_row + 1, column=1)
     ws.auto_filter.ref = (
-        f"A{header_row}:{get_column_letter(len(COLUMNS))}{header_row + sites}"
+        f"A{header_row}:{get_column_letter(len(COLUMNS))}{header_row + len(rows)}"
     )
 
     buf = io.BytesIO()

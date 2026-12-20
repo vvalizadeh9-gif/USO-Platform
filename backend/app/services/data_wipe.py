@@ -25,7 +25,6 @@ from sqlalchemy.orm import Session
 from app.models.access import ErrorEvent, SystemSnapshot
 from app.models.acceptance_case import AcceptanceCase, AcceptanceCaseEvent
 from app.models.action_center import ActionDailySnapshot, DigestLog
-from app.models.month_book import MonthBookSnapshot, MonthBookSnapshotHistory
 from app.models.notification_read import NotificationRead
 from app.models.stored_file import StoredFile
 from app.models.data_import import ImportBatch, ImportChange, ImportRow
@@ -165,8 +164,6 @@ def wipe_cpm_data(db: Session) -> dict[str, int]:
 #: Children before parents; ``stored_files`` and ``audit_logs`` go last because
 #: nothing points at them with a foreign key.
 ALL_DATA_EXTRA_ORDER: tuple[tuple[str, Table], ...] = (
-    ("month_book_snapshot_history", MonthBookSnapshotHistory.__table__),
-    ("month_book_snapshots", MonthBookSnapshot.__table__),
     ("notification_reads", NotificationRead.__table__),
     ("notifications", Notification.__table__),
     ("action_daily_snapshot", ActionDailySnapshot.__table__),
