@@ -190,12 +190,12 @@ export function gapPoints(rate, national) {
   return Math.round(rate - national)
 }
 
-/** "−11 pts" / "+4 pts" / "±0", and its tone: worse is red, better is accent. */
+/** "+4 above" / "11 below" / "On national", and its tone: worse is red, better is accent. */
 export function fmtGap(points) {
   if (points == null) return { text: '—', tone: 'flat' }
-  if (points === 0) return { text: '±0', tone: 'flat' }
+  if (points === 0) return { text: 'On national', tone: 'flat' }
   return {
-    text: `${points > 0 ? '+' : '−'}${Math.abs(points)} pts`,
+    text: points > 0 ? `+${points} above` : `${Math.abs(points)} below`,
     tone: points > 0 ? 'better' : 'worse',
   }
 }

@@ -112,23 +112,64 @@ export const PANEL_GAPS = {
   cra: { approved: 'cra_approved', pending: 'pending_cra' },
 }
 
-/** One row per shape for the chosen map: name, figures, rate and band. */
-export function rowsFor(data, map) {
+/** UEP-70: what the map colours by. Done and Pending, as a rate or a count. */
+export const MEASURES = [
+  { key: 'done_pct', label: 'Done %', pct: true, ramp: 'cool' },
+  { key: 'pending_pct', label: 'Pending %', pct: true, ramp: 'warm' },
+  { key: 'done_qty', label: 'Done qty', pct: false, ramp: 'cool' },
+  { key: 'pending_qty', label: 'Pending qty', pct: false, ramp: 'warm' },
+]
+export const measureOf = (key) => MEASURES.find((m) => m.key === key) ?? MEASURES[0]
+
+/** The four figures of one shape: done and pending, as counts and as rates. */
+export function four(figures) {
+  if (!figures || !figures.reached) return null
+  const done = figures.reached - figures.stopped
+  const donePct = approvalRate(figures)
+  return { done, donePct, pending: figures.stopped, pendingPct: 100 - donePct }
+}
+
+const VALUE = { done_pct: 'donePct', pending_pct: 'pendingPct', done_qty: 'done', pending_qty: 'pending' }
+
+/** A figure written for a measure: "70%" or "1,204". */
+export function fmtMeasure(value, measure) {
+  if (value == null) return '—'
+  return measureOf(measure).pct ? wholePct(value) : Math.round(value).toLocaleString('en-US')
+}
+
+/** One row per shape for the chosen map: name, figures, value and band. A
+ * rate falls in the fixed bands; a count in sixths of the largest. */
+export function rowsFor(data, map, measure = 'done_pct') {
   const byRegion = mapOf(map).shape === 'region'
   const list = byRegion ? data?.regions ?? [] : (data?.provinces ?? []).filter((r) => r.key)
-  return list.map((row) => {
+  const m = measureOf(measure)
+  const valueOf = (figures) => four(figures)?.[VALUE[m.key]] ?? null
+  const max = Math.max(0, ...list.map((row) => (row[map]?.low_sample ? 0 : valueOf(row[map]) ?? 0)))
+  const rows = list.map((row) => {
     const figures = row[map]
+    const value = valueOf(figures)
+    const compared = value != null && !figures.low_sample
+    let band = null
+    if (compared) band = m.pct ? bandOfRate(value) : Math.min(5, max ? Math.floor((value / max) * 6) : 0)
     return {
       id: byRegion ? row.name : row.key,
       name: row.name,
       row,
       figures,
-      rate: figures?.approval_rate ?? approvalRate(figures),
-      band: bandIndex(figures),
-      rank: figures?.rank ?? null,
+      rate: value,
+      value,
+      band,
+      all: four(figures),
+      rank: m.key === 'done_pct' ? figures?.rank ?? null : null,
       of: figures?.of ?? null,
     }
   })
+  if (m.key !== 'done_pct') {
+    // Lowest first, as the server ranks the rate.
+    const order = rows.filter((r) => r.band != null).sort((a, b) => a.value - b.value || a.name.localeCompare(b.name))
+    order.forEach((r, i) => { r.rank = i + 1; r.of = order.length })
+  }
+  return rows
 }
 
 /** Compared shapes lowest first (the server's rank), then the rest by name. */
@@ -182,6 +223,7 @@ export function tipLines(name, figures, authority, unit = 'villages', verb = 'ap
     `${name} · ${figures.low_sample ? 'not compared' : `${wholePct(approvalRate(figures))} ${authority} ${verb}`}`,
     ...(unit === 'sites' ? [] : [`${n(approved)} of ${n(figures.reached)} villages`]),
     `${n(sites.approved)} of ${n(sites.reached)} ${unit === 'sites' ? 'work items' : 'sites'}`,
+    `Done ${n(approved)} (${wholePct(approvalRate(figures))}) · Pending ${n(figures.stopped)} (${wholePct(100 - approvalRate(figures))})`,
   ]
 }
 

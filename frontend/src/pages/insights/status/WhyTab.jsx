@@ -28,6 +28,7 @@ export default function WhyTab({ columns, onOpen }) {
               </button>
             </h2>
             <p className="ins-sub">
+              {meta.key !== 'dt' && `By ${meta.short.split(' ')[0]} status · `}
               {base ? Math.round((total * 100) / base) : 0}% of {fmt(base)} {column.base.label} {meta.noun}
             </p>
             {biggest ? (

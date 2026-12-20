@@ -110,7 +110,7 @@ describe('picking a shape', () => {
     expect(shape('ict', 'تهران')).toHaveAttribute('aria-pressed', 'true')
     expect(panel()).toHaveTextContent('Tehran')
     expect(panel()).toHaveTextContent('The journey, in villages')
-    expect(panel()).toHaveTextContent(/pts vs national/)
+    expect(panel()).toHaveTextContent(/above national/)
     const before = panel().textContent.match(/#(\d+) of/)[1]
     await userEvent.click(screen.getByRole('button', { name: 'Previous, lower rate' }))
     expect(panel().textContent).toContain(`#${Number(before) - 1} of`)

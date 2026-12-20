@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { BANDS, bandIndex, contrast, finding, labelX, ranked, shortName, stepFrom } from './coverageMap'
+import { BANDS, bandIndex, contrast, finding, labelX, ranked, rowsFor, shortName, stepFrom } from './coverageMap'
 
 const css = readFileSync(resolve(process.cwd(), 'src/styles/uep-tokens.css'), 'utf-8')
 
@@ -70,5 +70,24 @@ describe('map wording', () => {
     expect(shortName('Tehran')).toBe('Tehran')
     expect(labelX(2, 'W. Azerbaijan', true, 1000)).toBeGreaterThan(40)
     expect(labelX(999, 'Khorasan', true, 1000)).toBeLessThan(1000)
+  })
+})
+
+describe('map measures (UEP-70)', () => {
+  const cell = (key, reached, stopped) => ({ key, name: key, ict: { reached, stopped, approval_rate: ((reached - stopped) * 100) / reached } })
+  const data = { provinces: [cell('a', 100, 10), cell('b', 1000, 500)], regions: [] }
+  const by = (measure) => Object.fromEntries(rowsFor(data, 'ict', measure).map((r) => [r.id, r.value]))
+
+  it('turns the same figures into done and pending, as a rate and a count', () => {
+    expect(by('done_pct')).toEqual({ a: 90, b: 50 })
+    expect(by('pending_pct')).toEqual({ a: 10, b: 50 })
+    expect(by('done_qty')).toEqual({ a: 90, b: 500 })
+    expect(by('pending_qty')).toEqual({ a: 10, b: 500 })
+  })
+  it('bands a count against the largest and ranks lowest first', () => {
+    const rows = rowsFor(data, 'ict', 'pending_qty')
+    expect(rows.find((r) => r.id === 'b').band).toBe(5)
+    expect(rows.find((r) => r.id === 'a').rank).toBe(1)
+    expect(rows[0].all).toEqual({ done: 90, donePct: 90, pending: 10, pendingPct: 10 })
   })
 })
