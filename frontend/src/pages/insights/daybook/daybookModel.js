@@ -7,7 +7,6 @@ export const PERIODS = [
   { key: 'day', label: 'Day' },
   { key: 'week', label: 'Week' },
   { key: 'month', label: 'Month' },
-  { key: 'year', label: 'Year' },
   { key: 'custom', label: 'Custom' },
 ]
 export const DEFAULT_PERIOD = 'day'

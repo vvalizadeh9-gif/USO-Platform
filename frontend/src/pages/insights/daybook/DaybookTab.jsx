@@ -17,7 +17,6 @@ import ActivityFeed from './ActivityFeed'
 import FilterChips from './FilterChips'
 import PerfHeader from '../shared/PerfHeader'
 import PeriodControls from './PeriodControls'
-import PeriodGauge from './PeriodGauge'
 import { useDaybookFeed } from './useDaybookFeed'
 import StatTile from '../../../components/StatTile'
 import { useExport, useRpData } from '../shared/hooks'
@@ -98,7 +97,6 @@ export default function DaybookTab() {
           {data ? (
             <>
               <div className="dbk-bar">
-                <PeriodGauge gauge={data.gauge} />
                 <FilterChips filters={asked.filters} empty={own ? 'Your company' : 'All provinces · everyone'}
                   onRemove={(lens) => go(removeFilter(state, lens))} onClear={() => go({ ...state, filters: {} })} />
               </div>
