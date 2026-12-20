@@ -41,3 +41,8 @@
 @media (max-width: 1400px) { .acx .psel { grid-template-columns: 180px minmax(0, 1fr) 48px 38px; } .acx .asof { display: none; } }
 @media (max-width: 1180px), (max-height: 660px) { .acx .psel { grid-template-columns: 140px minmax(0, 1fr) 44px 36px; } }
 @media (max-height: 820px) { .acx .pl { grid-auto-rows: minmax(24px, 1fr); } .acx .r4 > .card { gap: 4px; } .acx .pl .pn, .acx .pl b, .acx .pl em { font-size: var(--uep-t-12); } }
+
+/* UEP-70 */
+.dtx-two { display: grid; gap: 12px; grid-template-columns: 1fr 1fr; min-width: 0; }
+.cv-empty { position: absolute; inset-inline: 72px 14px; top: 12px; z-index: 1; margin: 0; padding: 8px 12px; border-radius: 8px; background: var(--card2, #f5f5f5); color: var(--ink2, #555); font-size: 13px; }
+.cv { position: relative; }

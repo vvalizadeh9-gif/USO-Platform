@@ -23,8 +23,14 @@ export default function MonthChart({ periods, progress, stream, unit, view, focu
   const part = (k) => v.slice(k * n, (k + 1) * n)
   const s = { ok: part(0), cOk: part(1), ip: part(2), cp: part(3), cIp: part(4) }
   const geo = layout(w, h, n)
+  const empty = view === 'm' && !allYears && periods.every((p) => !val(p.approved[stream], unit))
   return (
     <div className="cv" ref={ref} onMouseLeave={() => setTip(null)}>
+      {empty && (
+        <p className="cv-empty" role="status">
+          No approvals are dated this year yet. Dates come from the CPM letter dates (ICT BG, CRA BO) or from approvals made in UEP.
+        </p>
+      )}
       {w > 0 && h > 0 && (
         <svg width={w} height={h} role="img" aria-label={view === 'm'
           ? `${unit} approved each ${allYears ? 'year' : 'month'}, with the Internal and Contractor plans`

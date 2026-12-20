@@ -143,8 +143,17 @@ export default function AcceptanceDashboard() {
             )}
           </div>
           <div className="r4">
-            <RemainingList rows={remaining.rows} unit={unit} selected={selected} onSelect={setSelected}
-              onOpen={(row, el) => openDrill('remaining', rowFilters(row), el)} todayOnly={data.status_today_only} />
+            {remaining.by_authority ? (
+              <div className="dtx-two">
+                {[['ict', 'ICT not approved'], ['cra', 'CRA not approved']].map(([k, title]) => (
+                  <RemainingList key={k} title={title} byCategory rows={remaining.by_authority[k]} unit={unit} selected={null}
+                    onSelect={() => {}} onOpen={(row, el) => openDrill('remaining', rowFilters(row), el)} todayOnly={data.status_today_only} />
+                ))}
+              </div>
+            ) : (
+              <RemainingList rows={remaining.rows} unit={unit} selected={selected} onSelect={setSelected}
+                onOpen={(row, el) => openDrill('remaining', rowFilters(row), el)} todayOnly={data.status_today_only} />
+            )}
             <AgeChart ages={remaining.ages} unit={unit} selected={selected} onClear={() => setSelected(null)} />
           </div>
         </>
