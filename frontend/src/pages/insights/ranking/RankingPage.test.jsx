@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
+import { ToastProvider } from '../../../context/ToastContext'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../../../api/client', () => ({ default: { get: vi.fn() } }))
@@ -20,7 +21,7 @@ beforeEach(() => { api.get.mockReset(); api.get.mockResolvedValue({ data: payloa
 
 describe('Ranking page (UEP-70)', () => {
   it('shows three leagues with qty and score, and no Replay or Drive test', async () => {
-    render(<MemoryRouter><RankingPage /></MemoryRouter>)
+    render(<ToastProvider><MemoryRouter><RankingPage /></MemoryRouter></ToastProvider>)
     const contractors = await screen.findByRole('region', { name: 'Contractors' })
     const rows = within(contractors).getAllByRole('listitem')
     expect(rows[0]).toHaveTextContent('Zohreh')
@@ -32,8 +33,17 @@ describe('Ranking page (UEP-70)', () => {
     expect(screen.queryByText(/drive test/i)).toBeNull()
   })
 
+  it('opens the villages behind a qty', async () => {
+    api.get.mockImplementation((path) => Promise.resolve({
+      data: path === '/kpi/ranking/score/drill' ? { unit: 'villages', total: 1, villages: 1, sites: 1, items: [] } : payload,
+    }))
+    render(<ToastProvider><MemoryRouter><RankingPage /></MemoryRouter></ToastProvider>)
+    fireEvent.click(await screen.findByRole('button', { name: 'Zohreh: 126 villages approved. Show them' }))
+    await waitFor(() => expect(api.get.mock.calls.some(([p, c]) => p === '/kpi/ranking/score/drill' && c.params.person === 'Zohreh')).toBe(true))
+  })
+
   it('re-ranks by qty and asks for the year to date', async () => {
-    render(<MemoryRouter><RankingPage /></MemoryRouter>)
+    render(<ToastProvider><MemoryRouter><RankingPage /></MemoryRouter></ToastProvider>)
     await screen.findByRole('region', { name: 'Contractors' })
     fireEvent.click(screen.getByRole('button', { name: 'Year to date' }))
     await waitFor(() => expect(api.get.mock.calls.at(-1)[1].params.month).toBeUndefined())

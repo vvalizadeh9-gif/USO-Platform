@@ -30,7 +30,7 @@ from app.services.monthly_plan import approved_pip_in_force
 from app.services.performance import facts as F
 from app.services.performance.ownership import Ownership
 from app.services.performance.periods import tehran_day
-from app.services.performance.ranking import GROUPS, TECHS, _members, _owners
+from app.services.performance.ranking import GROUPS, TECHS, _members, _names, _owners
 
 PRIOR = 100
 W_PLAN, W_DONE, W_QUALITY = 40, 40, 20
@@ -145,3 +145,29 @@ def board(db: Session, tech: str, year: int, month: int | None) -> dict:
         groups[g] = people
     return {"tech": tech, "year": year, "month": month, "national_rate": round(national, 4),
             "from": start.isoformat(), "to": end.isoformat(), "groups": groups}
+
+
+def drill(db: Session, group: str, person: str, tech: str, year: int, month: int | None,
+          limit: int | None = None) -> dict:
+    """The villages behind one person's Qty approved: approved in the period."""
+    if group not in GROUPS or tech not in TECHS:
+        raise HTTPException(422, "group or tech is not one of the known values")
+    start, end, _ = _range(year, month, jalali.tehran_today())
+    rows = {r.id: r for r in dt_universe.load_all(db)}
+    who = _owners(Ownership.load(db))
+    wanted = person.casefold()
+    picked = []
+    for v in F.load(db, list(rows.values())).villages:
+        approved, day = _approval(v, tech)
+        if (v.site.dt_done and approved and day is not None and start <= day <= end
+                and (who(v)[group] or "").casefold() == wanted):
+            picked.append(v)
+    picked.sort(key=lambda v: (rows[v.site.id].site.site_code or "", v.id))
+    names = _names(db, [v.id for v in picked])
+    items = [{
+        "site_id": rows[v.site.id].site.site_code, "village_id": names.get(v.id, (None, None))[0],
+        "village_name": names.get(v.id, (None, None))[1], "province": v.site.province_fa,
+        "contractor": v.site.contractor, "state": "Approved", "days": None,
+    } for v in picked]
+    return {"unit": "villages", "total": len(items), "villages": len(items),
+            "sites": len({v.site.id for v in picked}), "items": items if limit is None else items[:limit]}

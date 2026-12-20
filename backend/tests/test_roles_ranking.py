@@ -418,3 +418,14 @@ def test_the_score_board_gives_qty_and_score_per_person(client, actors):
     assert (alpha["qty"], alpha["villages"], alpha["filed"], alpha["returned"]) == (2, 3, 2, 0)
     assert 0 < alpha["score"] <= 100
     assert client.get(f"{API}/score", headers=actors["pm"], params={"tech": "dt", "year": 1405}).status_code == 422
+
+
+def test_a_score_row_opens_exactly_its_qty(client, actors):
+    params = {"tech": "ict", "year": 1405, "month": 6}
+    body = client.get(f"{API}/score", headers=actors["pm"], params=params).json()
+    alpha = _person(body, "contractor", ALPHA)
+    drill = client.get(f"{API}/score/drill", headers=actors["pm"],
+                       params={**params, "group": "contractor", "person": ALPHA})
+    assert drill.status_code == 200, drill.text
+    assert drill.json()["total"] == alpha["qty"]
+    assert all(i["state"] == "Approved" for i in drill.json()["items"])

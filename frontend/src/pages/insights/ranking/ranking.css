@@ -28,6 +28,8 @@
 .rk-cols-head span:last-child { text-align: end; }
 .rk-list { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .rk-row { min-height: 36px; }
+.rk-qty { border: 0; background: none; padding: 0; color: inherit; font: inherit; cursor: pointer; }
+.rk-qty:disabled { cursor: default; }
 .rk-qty, .rk-score { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .rk-qty { flex-direction: row-reverse; justify-content: flex-end; }
 .rk-qty b, .rk-score b { flex: none; min-width: 3ch; }

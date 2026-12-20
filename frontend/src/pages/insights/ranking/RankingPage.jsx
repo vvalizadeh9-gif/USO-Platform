@@ -3,6 +3,9 @@
 // score is 40 plan + 40 completion + 20 quality; approvals only.
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { useAuth } from '../../../context/AuthContext'
+import { FEATURE, can } from '../../../lib/access'
+import DrillPanel from '../../home/DrillPanel'
 import { useFillPage } from '../../../components/pageMode'
 import { SHAMSI_MONTHS, currentShamsiPeriod } from '../../../lib/shamsi'
 import PerfHeader from '../shared/PerfHeader'
@@ -38,12 +41,13 @@ function MonthBar({ state, onPick }) {
   )
 }
 
-function Row({ person, best, index }) {
+function Row({ person, best, index, onOpen }) {
   const w = widths(person, best)
   return (
     <li className="rk-row" style={{ animationDelay: `${index * 35}ms` }} data-last={person.last ? '' : undefined} aria-label={`${person.rank}. ${person.name}: ${person.qty} villages approved, score ${person.score}. ${partsText(person)}`}>
-      <span className="rk-qty"><b className="tnum">{person.qty.toLocaleString('en-US')}</b>
-        <i className="rk-bar rk-bar-qty" style={{ width: `${w.qty}%` }} /></span>
+      <button type="button" className="rk-qty" disabled={!person.qty} onClick={onOpen}
+        aria-label={`${person.name}: ${person.qty} villages approved. Show them`}><b className="tnum">{person.qty.toLocaleString('en-US')}</b>
+        <i className="rk-bar rk-bar-qty" style={{ width: `${w.qty}%` }} /></button>
       <span className="rk-who"><span className="rk-rank tnum">{person.rank === 1 ? '★' : person.rank}</span>
         <span className="rk-name" dir="auto">{person.name}</span></span>
       <span className="rk-score" title={partsText(person)}>
@@ -56,7 +60,7 @@ function Row({ person, best, index }) {
   )
 }
 
-function League({ group, people, by }) {
+function League({ group, people, by, onOpen }) {
   const rows = rankPeople(people, by)
   const best = Math.max(0, ...rows.map((r) => r.qty))
   return (
@@ -64,7 +68,7 @@ function League({ group, people, by }) {
       <h2>{group.label}</h2>
       <div className="rk-cols-head"><span>Qty approved</span><span /><span>Score</span></div>
       {rows.length === 0 ? <p className="rk-empty">Nobody in this league yet.</p> : (
-        <ol className="rk-list">{rows.map((p, i) => <Row key={p.name} person={p} best={best} index={i} />)}</ol>
+        <ol className="rk-list">{rows.map((p, i) => <Row key={p.name} person={p} best={best} index={i} onOpen={() => onOpen(group, p)} />)}</ol>
       )}
     </section>
   )
@@ -90,12 +94,19 @@ function HowItWorks() {
 
 export default function RankingPage() {
   useFillPage()
+  const { user } = useAuth()
+  const [views, setViews] = useState([])
   const [params, setParams] = useSearchParams()
   const state = readState(params, NOW)
   const update = (patch) => setParams(writeState({ ...state, ...patch }, NOW))
   const { data, error, loading, retry } = useRpData('/kpi/ranking/score', {
     tech: state.tech, year: state.year, ...(state.month ? { month: state.month } : {}),
   })
+  const open = (group, person) => setViews([{
+    kind: 'status', title: person.name, crumb: group.label, unit: 'villages',
+    endpoint: '/kpi/ranking/score/drill', xlsx: '/kpi/ranking/score/drill.xlsx',
+    params: { group: group.key, person: person.name, tech: state.tech, year: state.year, ...(state.month ? { month: state.month } : {}) },
+  }])
   return (
     <div className="rp">
       <PerfHeader tab="ranking" />
@@ -108,10 +119,12 @@ export default function RankingPage() {
         </div>
         {data ? (
           <div className="rk-grid">
-            {GROUPS.map((g) => <League key={g.key} group={g} people={data.groups[g.key] ?? []} by={state.by} />)}
+            {GROUPS.map((g) => <League key={g.key} group={g} people={data.groups[g.key] ?? []} by={state.by} onOpen={open} />)}
           </div>
         ) : <RpCard label="Ranking" loading={loading} error={error} onRetry={retry} />}
       </div>
+      <DrillPanel views={views} canExport={can(user, FEATURE.EXPORTS)}
+        onPush={(v) => setViews((vs) => [...vs, v])} onBack={() => setViews((vs) => vs.slice(0, -1))} onClose={() => setViews([])} />
     </div>
   )
 }

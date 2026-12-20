@@ -336,6 +336,28 @@ def roles_ranking_score(
     return ranking_score.board(db, tech, year, month)
 
 
+@router.get("/ranking/score/drill")
+def roles_ranking_score_drill(
+    group: str = Query(...), person: str = Query(...), tech: str = Query("both"),
+    year: int = Query(...), month: int | None = Query(None),
+    db: Session = Depends(get_db), user: User = Depends(get_current_user),
+) -> dict:
+    """UEP-70: the villages behind one person's Qty approved."""
+    kpi.require_kpi_access(user)
+    return ranking_score.drill(db, group, person, tech, year, month, limit=500)
+
+
+@router.get("/ranking/score/drill.xlsx", dependencies=[EXPORTER])
+def roles_ranking_score_drill_xlsx(
+    group: str = Query(...), person: str = Query(...), tech: str = Query("both"),
+    year: int = Query(...), month: int | None = Query(None),
+    db: Session = Depends(get_db), user: User = Depends(get_current_user),
+) -> Response:
+    kpi.require_kpi_access(user)
+    payload = ranking_score.drill(db, group, person, tech, year, month)
+    return _xlsx(perf_export.ranking_drill(payload), perf_export.filename("ranking", person))
+
+
 @router.put("/ranking/rules")
 def put_ranking_rules(
     body: RankingRulesIn,
