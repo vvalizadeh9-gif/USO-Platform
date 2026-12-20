@@ -22,7 +22,7 @@ async function open(page, user, path) {
     return route.fulfill({ status: 200, contentType: 'application/octet-stream', body: 'x' })
   })
   await page.goto(path)
-  await expect(page.getByRole('progressbar')).toBeVisible({ timeout: 20000 })
+  await expect(page.getByRole('button', { name: /^DT done/ }).first()).toBeVisible({ timeout: 20000 })
   await expect(page.getByRole('list').first()).toBeVisible()
   await page.waitForLoadState('networkidle')
   await page.waitForTimeout(700)

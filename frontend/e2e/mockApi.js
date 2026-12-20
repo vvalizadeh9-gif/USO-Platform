@@ -101,7 +101,6 @@ const ROUTES = {
   '/submissions/villages': SB.yourVillages(),
   '/acceptance/inbox': casesInbox,
   '/acceptance/categories': casesCategories,
-  '/month-book/months': INS.monthBookStrip(),
   '/admin/activity/feed': INS.activityFeed(),
 }
 
@@ -130,7 +129,6 @@ const PATTERNS = [
   [/^\/kpi\/status$/, INS.insightsStatus],
   [/^\/kpi\/status\/holders$/, INS.statusHolders],
   [/^\/kpi\/status\/panel$/, INS.statusPanel],
-  [/^\/month-book\/\d{4}-\d{2}$/, INS.monthBookMonth],
   [/^\/admin\/activity\/summary$/, INS.activitySummary],
   [/^\/kpi\/status\/drill$/, rpStatusDrill],
   [/^\/pip\/revisions$/, (url) => pipRevisions(url)],
