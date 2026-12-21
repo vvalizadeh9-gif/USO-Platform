@@ -436,7 +436,7 @@ button.ins-h-r:hover { color: var(--ink); text-decoration: underline; text-under
 .dbk-hour { padding: 6px 0 2px; font-size: 12px; color: var(--ink2); font-weight: var(--uep-weight-semibold); }
 
 /* ---------- Map redesign (UEP-71): controls left, map, figures right ---------- */
-.mp { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: 184px minmax(0, 1fr) clamp(380px, 28vw, 440px); gap: var(--uep-ins-gap); }
+.mp { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: 172px minmax(0, 1fr) clamp(300px, 22vw, 340px); gap: var(--uep-ins-gap); }
 .mp > * { min-height: 0; }
 .mp-ctl { display: flex; flex-direction: column; gap: 14px; padding: 12px; overflow: auto; }
 .mp-g { display: flex; flex-direction: column; gap: 6px; }
@@ -532,3 +532,29 @@ button.ins-h-r:hover { color: var(--ink); text-decoration: underline; text-under
   .mp-panel, .mp-map, .mp-ctl { box-shadow: none; break-inside: avoid; }
   .mp::before { content: 'UEP Insights · Map'; grid-column: 1 / -1; font-weight: 600; }
 }
+
+/* Round 2: map first, a narrow icon panel, upright type, sea names. */
+.mp-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.mp i, .mp u, .mp em { font-style: normal; text-decoration: none; }
+.ins-sea text { font: var(--uep-weight-regular) 14px var(--uep-font-sans); fill: var(--mute); letter-spacing: .08em; text-transform: uppercase; }
+.ins-sea text tspan:nth-child(2) { text-transform: none; letter-spacing: 0; }
+.ins-ml .ins-pc.is-tight { fill: var(--ink); stroke: var(--card); stroke-width: 2.5px; paint-order: stroke; }
+.mp-panel { gap: 8px; padding: 12px; }
+.mp-kpi > b { font-size: 32px; }
+.mp-sec { display: flex; flex-direction: column; gap: 8px; }
+.mp-st { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 8px; align-items: start; }
+.mp-ic { color: var(--ink2); margin-top: 1px; }
+.mp-sb { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.mp-sl { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 15px; }
+.mp-sl b { font-size: 17px; }
+.mp-st.on .mp-sl span { font-weight: var(--uep-weight-semibold); }
+.mp-bar { display: block; height: 6px; border-radius: var(--uep-r-4); background: var(--card2); }
+.mp-bar i { display: block; height: 100%; border-radius: var(--uep-r-4); }
+.mp-bar i.is-air { background: var(--air); } .mp-bar i.is-done { background: var(--done); } .mp-bar i.is-mute { background: var(--mute); }
+.mp-bar i.is-f3 { background: var(--f3); } .mp-bar i.is-f4 { background: var(--f4); } .mp-bar i.is-f5 { background: var(--f5); }
+.mp-sm { display: flex; justify-content: space-between; font-size: var(--uep-t-12); color: var(--mute); }
+.mp-al { display: flex; gap: 8px; align-items: center; font-size: 15px; }
+.mp-al .num { margin-left: auto; font-size: 17px; font-weight: var(--uep-weight-semibold); }
+.mp-split { height: 26px; }
+.mp-at { font-size: 14px; }
+.mp-at .pc { min-width: 96px; }
