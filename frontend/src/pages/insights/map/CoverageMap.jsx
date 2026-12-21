@@ -84,7 +84,7 @@ export default function CoverageMap({ data, map, measure = 'done_pct', initial =
         <p className="mp-sr">Fewer than {data.low_sample_threshold} {meta.unit === 'sites' ? 'sites' : 'drive-tested villages'}: not compared (hatched).</p>
       </section>
       <aside className="ins-card mp-panel ins-rise" style={{ '--i': 1 }} aria-label="Detail">
-        <PanelHead entry={entry} map={map} meta={meta} count={rows.length} data={data}
+        <PanelHead entry={entry} map={map} meta={meta} data={data}
           onStep={(dir) => { const next = stepFrom(rows, entry.id, dir); if (next) setPicked(next) }}
           canStep={(dir) => stepFrom(rows, entry.id, dir) != null} onClose={() => setPicked(null)} />
         <div className="mp-tabs" role="tablist">
@@ -343,12 +343,11 @@ function Delta({ value, national }) {
   return <span className={`mp-dl ${d >= 0 ? 'is-ok' : 'is-bad'}`} title="Points against national">{d > 0 ? '▲' : d < 0 ? '▼' : '='} {Math.abs(d)}</span>
 }
 
-function PanelHead({ entry, map, meta, count, data, onStep, canStep, onClose }) {
+function PanelHead({ entry, map, meta, data, onStep, canStep, onClose }) {
   if (!entry) {
     return (
       <div className="mp-ph">
         <b className="mp-pn">{data.scoped ? 'Your scope' : 'Whole country'}</b>
-        <span className="ins-sub">{count} {meta.many} · as of today</span>
       </div>
     )
   }
