@@ -403,25 +403,35 @@ function Figures({ entry, map, data }) {
   const top = steps[0]?.villages || 1
   const nat = journey(natDetail)
   const natTop = nat[0]?.villages || 1
+  const topSites = steps[0]?.sites || 1
+  const natTopSites = nat[0]?.sites || 1
   const natStep = (key) => nat.find((n) => n.key === key) ?? null
   const scope = entry ? (mapOf(map).shape === 'province' ? `province:${entry.row.key}` : `region:${entry.row.name}`) : undefined
   if (!detail) return null
   return (
     <>
       <section className="mp-sec" aria-label="Journey">
+        <div className="mp-qh" aria-hidden="true"><span>Villages</span><span>Sites</span></div>
         {steps.map((s, i) => {
-          const p = (s.villages * 100) / top
           const ref = natStep(s.key)
+          const cells = [
+            { id: 'v', n: s.villages, p: (s.villages * 100) / top, np: ref ? (ref.villages * 100) / natTop : null },
+            { id: 's', n: s.sites, p: (s.sites * 100) / topSites, np: ref ? (ref.sites * 100) / natTopSites : null },
+          ]
           return (
             <div key={s.key} className={`mp-st${s.key === STEP_OF[map] ? ' on' : ''}`}>
               <StepIcon id={s.key} />
               <div className="mp-sb">
-                <div className="mp-sl"><span>{s.label}</span><b className="num">{s.villages.toLocaleString('en-US')}</b></div>
-                <span className="mp-bar"><i className={`is-${s.tone}`} style={{ width: `${Math.max(p, 1)}%` }} /></span>
-                <div className="mp-sm">
-                  <span className="num">{s.sites.toLocaleString('en-US')} sites</span>
-                  <span className="num">{i ? wholePct(p) : ''}{picked && i && ref ? <> <Delta value={p} national={(ref.villages * 100) / natTop} /></> : null}</span>
+                <div className="mp-sl">
+                  <span className="mp-sn">{s.label}</span>
+                  {cells.map((c) => (
+                    <span key={c.id} className="mp-q"><b className="num">{c.n.toLocaleString('en-US')}</b>
+                      <span className="num">{i ? wholePct(c.p) : ''}{picked && i ? <> <Delta value={c.p} national={c.np} /></> : null}</span></span>
+                  ))}
                 </div>
+                {cells.map((c) => (
+                  <span key={c.id} className="mp-bar"><i className={`is-${s.tone}`} style={{ width: `${Math.max(c.p, 1)}%` }} /></span>
+                ))}
               </div>
             </div>
           )

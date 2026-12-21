@@ -558,3 +558,15 @@ button.ins-h-r:hover { color: var(--ink); text-decoration: underline; text-under
 .mp-split { height: 26px; }
 .mp-at { font-size: 14px; }
 .mp-at .pc { min-width: 96px; }
+
+/* Villages and sites share one design: same type, same bar. */
+.mp-qh { display: grid; grid-template-columns: 22px minmax(0, 1fr) 74px 74px; gap: 8px; font-size: var(--uep-t-12); color: var(--mute); text-align: right; }
+.mp-qh span:first-child { grid-column: 3; }
+.mp-sl { display: grid; grid-template-columns: minmax(0, 1fr) 74px 74px; gap: 8px; align-items: start; }
+.mp-sn { font-size: 15px; padding-top: 1px; }
+.mp-q { display: flex; flex-direction: column; align-items: flex-end; font-size: var(--uep-t-12); color: var(--mute); }
+.mp-q b { font-size: 16px; color: var(--ink); font-weight: var(--uep-weight-semibold); }
+.mp-sb { gap: 4px; }
+.mp-sl { grid-template-columns: minmax(0, 1fr) 64px 64px; gap: 6px; }
+.mp-qh { grid-template-columns: 22px minmax(0, 1fr) 64px 64px; gap: 6px; }
+.mp-sn { font-size: 14px; white-space: nowrap; }
