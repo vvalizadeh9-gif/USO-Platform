@@ -15,38 +15,38 @@
 // anyone else sees only their own shapes coloured.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import ExportNumber from '../../../components/ExportNumber'
-import CountUp from '../../../components/insights/CountUp'
-import RateRing from '../../../components/insights/RateRing'
-import { gapPts } from '../../../components/insights/insightsModel'
+import api from '../../../api/client'
+import { describeBlobError, filenameFrom, saveBlob } from '../../../lib/download'
 import {
-  BANDS, PANEL_GAPS, bandCounts, bandOfRate, finding, fmtMeasure, journey, labelX, mapOf, measureOf, onePct, rankText,
-  ranked, regionDrift, rowsFor, shortName, stepFrom, tipLines, wholePct,
+  BANDS, MAPS, PANEL_GAPS, bandCounts, finding, fmtMeasure, four, journey, labelX, mapOf, measureOf, rankText,
+  regionDrift, rowsFor, shortName, stepFrom, tipLines, vsNational, wholePct,
 } from './coverageMap'
 import iranMap from './iranMap.json'
 
 const MAP_WIDTH = iranMap.viewBox.split(' ').map(Number)[2]
 /** Label sizes in screen pixels: the type scale's 12 and 14. */
 const NAME_PX = 12
-const FIGURE_PX = 14
+const FIGURE_PX = 13
 
-export default function CoverageMap({ data, map, measure = 'done_pct', initial = null }) {
-  const shown = map
+/** The measure key split into its two switches: Done | Pending and % | Qty. */
+const splitMeasure = (key) => [key.startsWith('done') ? 'done' : 'pending', key.endsWith('pct') ? 'pct' : 'qty']
+
+export default function CoverageMap({ data, map, measure = 'done_pct', initial = null, onMap = () => {}, onMeasure = () => {} }) {
   const [picked, setPicked] = useState(initial)
   const [lockedBand, setLockedBand] = useState(null)
   const [hoverId, setHoverId] = useState(null)
+  const [tab, setTab] = useState('fig')
+  const [sort, setSort] = useState({ key: 'pct', dir: 1 })
 
-  // ICT ↔ CRA: the pick clears (not on arrival: UEP-55 opens the map with a province picked).
+  // A new layer clears the pick and the sort (not on arrival: UEP-55 opens the map with a province picked).
   const arrivedOn = useRef(map)
   useEffect(() => {
     if (arrivedOn.current === map) return
     arrivedOn.current = map
     setPicked(null)
+    setSort({ key: 'pct', dir: 1 })
   }, [map])
-
-  // A pick (or clearing it) drops the hover a list row may have left behind.
-  useEffect(() => setHoverId(null), [picked])
-
-  // Esc clears the selection, wherever focus is.
+  useEffect(() => setHoverId(null), [picked, tab])
   useEffect(() => {
     if (!picked) return undefined
     const onKey = (event) => {
@@ -56,50 +56,43 @@ export default function CoverageMap({ data, map, measure = 'done_pct', initial =
     return () => document.removeEventListener('keydown', onKey)
   }, [picked])
 
-  const rows = useMemo(() => rowsFor(data, shown, measure), [data, shown, measure])
+  const rows = useMemo(() => rowsFor(data, map, measure), [data, map, measure])
   const m = measureOf(measure)
-  const meta = mapOf(shown)
-  const national = data.national?.[shown] ?? null
-  const counts = bandCounts(rows)
+  const meta = mapOf(map)
+  const national = data.national?.[map] ?? null
   const entry = rows.find((r) => r.id === picked) ?? null
   const pick = (id) => setPicked((now) => (now === id ? null : id))
+  const open = (id) => { setTab('fig'); setPicked(id) }
 
   return (
-    <div className="ins-map">
-      <section className="ins-card ins-mcard ins-rise" data-ramp={m.ramp} aria-label={`${meta.authority} ${meta.verb} map`}>
-        <h2 className="ins-h" data-testid="map-finding">{measure === 'done_pct' ? finding(shown, national, rows) : `${meta.authority} ${m.label.toLowerCase()} by ${meta.noun}`}</h2>
+    <div className="mp">
+      <Controls map={map} measure={measure} m={m} meta={meta} rows={rows} band={lockedBand}
+        onMap={onMap} onMeasure={onMeasure} onBand={(i) => setLockedBand((now) => (now === i ? null : i))} />
+      <section className="ins-card ins-mcard mp-map ins-rise" data-ramp={m.ramp} aria-label={`${meta.authority} ${meta.verb} map`}>
+        <h2 className="ins-h" data-testid="map-finding">{measure === 'done_pct' ? finding(map, national, rows) : `${meta.authority} ${m.label.toLowerCase()} by ${meta.noun}`}</h2>
+        <p className="mp-def">{meta.base}. {m.pct ? 'Colour = rate, fixed bands.' : 'Colour = count, sixths of the largest.'}</p>
         <Notes data={data} />
-        <figure className="ins-mfig" data-testid={`cov-map-${shown}`}>
-          <MapLayer key={shown} rows={rows} meta={meta} measure={measure} picked={picked} band={lockedBand} hoverId={hoverId}
+        <figure className="ins-mfig" data-testid={`cov-map-${map}`}>
+          <MapLayer key={map} rows={rows} meta={meta} measure={measure} picked={picked} band={lockedBand} hoverId={hoverId}
             onHover={setHoverId} onPick={pick} />
         </figure>
-        <div className="ins-scale" role="group" aria-label="Approval rate bands">
-          {bandLabels(m, rows).map((b, i) => (
-            <button key={b.label} type="button" className="ins-sb" aria-pressed={lockedBand === i}
-              onClick={() => setLockedBand((now) => (now === i ? null : i))}
-              aria-label={`${b.label}: ${counts[i]} ${counts[i] === 1 ? meta.noun : meta.many}`}>
-              <i className={`cov-f${i}`} aria-hidden="true" />
-              <span>{b.label}</span>
-              <b className="num">{counts[i]}</b>
-            </button>
-          ))}
-        </div>
-        <div className="ins-mfoot">
-          <span><i className="ins-hx" aria-hidden="true" />Fewer than {data.low_sample_threshold} {meta.unit === 'sites' ? 'on-air work items' : 'drive-tested villages'}: not compared</span>
-          <span>{meta.base}</span>
-          <span className="ins-grow" />
-          <span>Click a {meta.noun} for its detail · Esc clears it</span>
-        </div>
+        <p className="mp-foot">Click a {meta.noun} for its figures · Esc clears · Fewer than {data.low_sample_threshold} {meta.unit === 'sites' ? 'sites' : 'drive-tested villages'}: not compared (hatched)</p>
       </section>
-      <aside className="ins-card ins-mpanel ins-rise" style={{ '--i': 1 }} aria-label="Detail">
-        {entry ? (
-          <Detail key={`${shown}:${entry.id}`} entry={entry} map={shown} data={data}
-            onStep={(dir) => { const next = stepFrom(rows, entry.id, dir); if (next) setPicked(next) }}
-            canStep={(dir) => stepFrom(rows, entry.id, dir) != null}
-            onClose={() => setPicked(null)} />
-        ) : (
-          <Overview key={`${shown}:${measure}`} rows={rows} meta={meta} measure={measure} data={data} national={national} onPick={setPicked} onHover={setHoverId} />
-        )}
+      <aside className="ins-card mp-panel ins-rise" style={{ '--i': 1 }} aria-label="Detail">
+        <PanelHead entry={entry} map={map} meta={meta} count={rows.length} data={data}
+          onStep={(dir) => { const next = stepFrom(rows, entry.id, dir); if (next) setPicked(next) }}
+          canStep={(dir) => stepFrom(rows, entry.id, dir) != null} onClose={() => setPicked(null)} />
+        <div className="mp-tabs" role="tablist">
+          <button type="button" role="tab" aria-selected={tab === 'fig'} onClick={() => setTab('fig')}>Figures</button>
+          <button type="button" role="tab" aria-selected={tab === 'all'} onClick={() => setTab('all')}>
+            All {rows.length} {meta.many} · {meta.label}
+          </button>
+        </div>
+        <div className="mp-body" role="tabpanel">
+          {tab === 'all'
+            ? <AllTable rows={rows} meta={meta} map={map} data={data} sort={sort} onSort={setSort} onOpen={open} onHover={setHoverId} />
+            : <Figures entry={entry} map={map} data={data} />}
+        </div>
       </aside>
     </div>
   )
@@ -175,7 +168,7 @@ function MapLayer({ rows, meta, measure, picked, band, hoverId, onHover, onPick 
       </svg>
       {tipped && (
         <div className="ins-tip" style={{ transform: `translate(${tip.x}px, ${tip.y}px)` }} aria-hidden="true" data-testid="cov-tip">
-          {tipLines(tipped.name, tipped.entry?.figures, meta.authority, meta.unit, meta.verb).map((line, i) => (
+          {tipLines(meta.shape === 'province' && tipped.entry?.row?.key ? `${tipped.name} · ${tipped.entry.row.key}` : tipped.name, tipped.entry?.figures, meta.authority, meta.unit, meta.verb).map((line, i) => (
             i === 0 ? <b key={line}>{line}</b> : <span key={line}>{line}</span>
           ))}
         </div>
@@ -263,140 +256,230 @@ function Label({ d, measure, small, fit, picked }) {
   )
 }
 
-/* ---------- the side panel ---------- */
+/* ---------- the left column: every control ---------- */
 
-/** Nothing picked: the country's two rings, then every shape ranked. */
-function Overview({ rows, meta, measure, data, national, onPick, onHover }) {
-  const order = ranked(rows)
-  const pct = measureOf(measure).pct
-  const top = Math.max(1, ...rows.map((r) => r.value ?? 0))
+function Controls({ map, measure, m, meta, rows, band, onMap, onMeasure, onBand }) {
+  const [which, as] = splitMeasure(measure)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(null)
+  const counts = bandCounts(rows)
+  const labels = bandLabels(m, rows)
+  const excel = async () => {
+    setBusy(true)
+    setError(null)
+    try {
+      const res = await api.get('/gaps/map/export.xlsx', { responseType: 'blob' })
+      saveBlob(res.data, filenameFrom(res.headers, 'UEP-Map-figures.xlsx'))
+    } catch (err) {
+      setError(await describeBlobError(err, 'Could not export the map.'))
+    } finally {
+      setBusy(false)
+    }
+  }
   return (
-    <div className="ins-pin">
-      <div className="ins-ph">
-        <div>
-          <b className="ins-pn">{data.scoped ? 'Your scope' : 'Whole country'}</b>
-          <span className="ins-sub">{rows.length} {meta.many}, lowest first</span>
-        </div>
-      </div>
-      <div className="ins-rings">
-        <RateRing value={data.national?.ict} label="ICT approved" band={bandOfRate(data.national?.ict)} />
-        <RateRing value={data.national?.cra} label="CRA approved" band={bandOfRate(data.national?.cra)} />
-      </div>
-      <div className="ins-rk" role="group" aria-label={`${meta.many} ranked, lowest first`}>
-        {order.map((r) => (
-          <button key={r.id} type="button" className="ins-rkr" onClick={() => onPick(r.id)}
-            onMouseEnter={() => onHover(r.id)} onMouseLeave={() => onHover(null)}>
-            <span className="ins-muted num">{r.rank ?? ''}</span>
-            <span className="ins-nm" dir="auto">{r.name}</span>
-            <span className="ins-bt">
-              <i className={r.band == null ? 'cov-fx' : `cov-f${r.band}`} style={{ width: `${r.band == null ? 0 : Math.max(0, Math.min(100, pct ? r.value : (r.value * 100) / top))}%` }} />
-              {national != null && measure === 'done_pct' && <u style={{ left: `${national}%` }} />}
-            </span>
-            <b className="num">{r.band == null ? '—' : fmtMeasure(r.value, measure)}</b>
-            {r.all && <small className="ins-four ins-muted" aria-label="Done, done percent, pending, pending percent">
-              {['done_qty', 'done_pct', 'pending_qty', 'pending_pct'].map((k) => {
-                const v = { done_qty: r.all.done, done_pct: r.all.donePct, pending_qty: r.all.pending, pending_pct: r.all.pendingPct }[k]
-                return <span key={k} className={k === measure ? 'is-on' : undefined}>{fmtMeasure(v, k)}</span>
-              })}
-            </small>}
+    <aside className="ins-card mp-ctl ins-rise" aria-label="Map controls">
+      <div className="mp-g" role="group" aria-label="Layer">
+        <span className="mp-l">Layer</span>
+        {MAPS.map((x) => (
+          <button key={x.key} type="button" className="mp-layer" aria-pressed={map === x.key} onClick={() => onMap(x.key)}>
+            {x.label}<small>{x.unit}</small>
           </button>
         ))}
       </div>
-    </div>
+      <div className="mp-g" role="group" aria-label="Show">
+        <span className="mp-l">Show</span>
+        <div className="mp-seg">
+          {[['done', 'Done'], ['pending', 'Pending']].map(([k, label]) => (
+            <button key={k} type="button" aria-pressed={which === k} onClick={() => onMeasure(`${k}_${as}`)}>{label}</button>
+          ))}
+        </div>
+      </div>
+      <div className="mp-g" role="group" aria-label="As">
+        <span className="mp-l">As</span>
+        <div className="mp-seg">
+          {[['pct', '%'], ['qty', 'Qty']].map(([k, label]) => (
+            <button key={k} type="button" aria-pressed={as === k} onClick={() => onMeasure(`${which}_${k}`)}>{label}</button>
+          ))}
+        </div>
+      </div>
+      <div className="mp-g" role="group" aria-label="Approval rate bands">
+        <span className="mp-l">Colour scale <small>click to spotlight</small></span>
+        {labels.map((b, i) => (
+          <button key={b.label} type="button" className="mp-band" aria-pressed={band === i}
+            aria-label={`${b.label}: ${counts[i]} ${counts[i] === 1 ? meta.noun : meta.many}`} onClick={() => onBand(i)}>
+            <i className={`cov-f${i}`} aria-hidden="true" /><span>{b.label}</span><b className="num">{counts[i]}</b>
+          </button>
+        ))}
+      </div>
+      <div className="mp-g mp-exp" role="group" aria-label="Export this screen">
+        <span className="mp-l">Export this screen</span>
+        <button type="button" className="mp-pri" onClick={() => window.print()}>PDF</button>
+        <button type="button" disabled={busy} aria-busy={busy || undefined} onClick={excel}>Excel</button>
+        {error && <span className="mp-err" role="alert">{error}</span>}
+      </div>
+    </aside>
   )
 }
 
-/** One shape: rank and stepping, both rings against national, the journey
- * in villages, then ICT and CRA with exports (as before). */
-function Detail({ entry, map, data, onStep, canStep, onClose }) {
+/* ---------- the right panel ---------- */
+
+/** "▲ 3" / "▼ 7": points against national, with the arrow as well as the colour. */
+function Delta({ value, national }) {
+  const d = vsNational(value, national)
+  if (d == null) return null
+  return <span className={`mp-dl ${d >= 0 ? 'is-ok' : 'is-bad'}`} title="Points against national">{d > 0 ? '▲' : d < 0 ? '▼' : '='} {Math.abs(d)}</span>
+}
+
+function PanelHead({ entry, map, meta, count, data, onStep, canStep, onClose }) {
+  if (!entry) {
+    return (
+      <div className="mp-ph">
+        <b className="mp-pn">{data.scoped ? 'Your scope' : 'Whole country'}</b>
+        <span className="ins-sub">{count} {meta.many} · as of today</span>
+      </div>
+    )
+  }
   const { row } = entry
-  const meta = mapOf(map)
-  const where = meta.shape === 'province'
-    ? row.region && `${row.region} region`
-    : `${row.provinces.length} ${row.provinces.length === 1 ? 'province' : 'provinces'}`
-  const scope = meta.shape === 'province' ? `province:${row.key}` : `region:${row.name}`
-  const steps = journey(row.detail)
-  const top = steps[0]?.villages || 1
+  const where = meta.shape === 'province' ? row.region && `${row.region} region` : `${row.provinces.length} ${row.provinces.length === 1 ? 'province' : 'provinces'}`
+  const f = entry.all
+  const gap = vsNational(f?.donePct, data.national?.[map])
   return (
-    <div className="ins-pin" role="region" aria-label={`${row.name} detail`}>
-      <div className="ins-ph">
-        <div>
-          <b className="ins-pn" dir="auto">{row.name}</b>
-          <span className="ins-sub">{[where, rankText(entry)].filter(Boolean).join(' · ')}</span>
-        </div>
+    <div className="mp-ph" role="region" aria-label={`${row.name} detail`}>
+      <div className="mp-phr">
+        <b className="mp-pn" dir="auto">{row.name}</b>
         <div className="ins-nv">
           <button type="button" className="ins-ib" aria-label="Previous, lower rate" disabled={!canStep(-1)} onClick={() => onStep(-1)}>‹</button>
           <button type="button" className="ins-ib" aria-label="Next, higher rate" disabled={!canStep(1)} onClick={() => onStep(1)}>›</button>
           <button type="button" className="ins-ib" aria-label="Clear selection" onClick={onClose}>×</button>
         </div>
       </div>
-      <Headline rate={row[map]?.low_sample ? null : row[map]?.approval_rate ?? null} national={data.national?.[map]} band={entry.band} />
-      <div className="ins-rings">
-        {['ict', 'cra'].map((k) => {
-          const rate = row[k]?.low_sample ? null : row[k]?.approval_rate ?? null
-          return <RateRing key={k} value={rate} label={`${k.toUpperCase()} approved`} national={data.national?.[k]} band={bandOfRate(rate)} />
-        })}
-      </div>
-      <div className="ins-jr">
-        <span className="ins-label">The journey, in villages</span>
-        {steps.map((s) => (
-          <div key={s.key} className="ins-js">
-            <span>{s.label}</span>
-            <span className="ins-bt"><i className={`is-${s.tone}`} style={{ width: `${(s.villages * 100) / top}%` }} /></span>
-            <b className="num"><CountUp value={s.villages} /></b>
-            <span className="ins-muted num">{s.sites.toLocaleString('en-US')} sites</span>
-          </div>
-        ))}
-      </div>
-      {['ict', 'cra'].map((k) => (
-        <Stage key={k} stretch={k} figures={row.detail[k]} scope={scope} scopeLabel={row.name} />
-      ))}
-    </div>
-  )
-}
-
-/** The picked shape's own rate: the big figure, how far it sits from the
- * national rate, and its bar with the national tick. */
-function Headline({ rate, national, band }) {
-  const gap = gapPts(rate, national)
-  return (
-    <div className="ins-hl">
-      <b className="ins-big num">{wholePct(rate)}</b>
-      {gap != null && (
-        <span className={`ins-pill ${gap >= 0 ? 'is-ok' : 'is-bad'}`}>{gap >= 0 ? `+${gap} above` : `${Math.abs(gap)} below`} national</span>
-      )}
-      <span className="ins-bt">
-        <i className={band == null ? 'cov-fx' : `cov-f${band}`} style={{ width: `${rate == null ? 0 : Math.max(0, Math.min(100, rate))}%` }} />
-        {national != null && <u style={{ left: `${national}%` }} />}
-      </span>
-    </div>
-  )
-}
-
-function Stage({ stretch, figures, scope, scopeLabel }) {
-  const authority = stretch.toUpperCase()
-  const { approved, pending } = figures
-  const base = approved.villages + pending.villages
-  const share = (n) => (base ? `${(n * 100) / base}%` : '0%')
-  return (
-    <section className="ins-stg" aria-label={authority}>
-      <div className="ins-stg-h">
-        <span className="ins-chipa">{authority}</span>
-        <span className="ins-pill is-n">{base ? onePct((approved.villages * 100) / base) : '—'} of drive-tested</span>
-        <span className="ins-stg-cols"><span>Sites</span><span>Villages</span></span>
-      </div>
-      {[['Approved', 'ok', approved, PANEL_GAPS[stretch].approved], ['Pending', 'pe', pending, PANEL_GAPS[stretch].pending]].map(([label, dot, fig, gap]) => (
-        <div key={label} className="ins-fr">
-          <span><i className={`ins-dot is-${dot}`} aria-hidden="true" />{label}</span>
-          <b className="num">{fig.sites.toLocaleString('en-US')}</b>
-          <ExportNumber value={fig.villages} gap={gap} scope={scope} scopeLabel={scopeLabel} />
+      <span className="ins-sub">{[where, rankText(entry)].filter(Boolean).join(' · ')}</span>
+      {f && (
+        <div className="mp-kpi">
+          <b className="num">{wholePct(f.donePct)}</b>
+          <span>{meta.verb} · <span className="num">{f.done.toLocaleString('en-US')} of {(f.done + f.pending).toLocaleString('en-US')} {meta.unit}</span></span>
+          {gap != null && <span className={`mp-pill ${gap >= 0 ? 'is-ok' : 'is-bad'}`}>{gap >= 0 ? '▲' : '▼'} {Math.abs(gap)} vs national</span>}
         </div>
-      ))}
-      <div className="ins-split" aria-hidden="true">
-        <i style={{ width: share(approved.villages) }} />
-        <u style={{ width: share(pending.villages) }} />
-      </div>
-    </section>
+      )}
+    </div>
+  )
+}
+
+/** A bar that carries its own number: inside the fill when it is long enough, after it when not. */
+function NumBar({ pct, text, tone }) {
+  const inside = pct >= 48
+  return (
+    <span className="mp-nb">
+      <i className={`is-${tone}`} style={{ width: `${Math.max(pct, 1)}%` }}>{inside && <b className="num">{text}</b>}</i>
+      {!inside && <b className="num out" style={{ left: `calc(${pct}% + 6px)` }}>{text}</b>}
+    </span>
+  )
+}
+
+function Figures({ entry, map, data }) {
+  const detail = entry ? entry.row.detail : data.total?.detail
+  const natDetail = data.total?.detail
+  const picked = Boolean(entry)
+  const steps = journey(detail)
+  const top = steps[0]?.villages || 1
+  const natTop = journey(natDetail)[0]?.villages || 1
+  const nat = journey(natDetail)
+  const natStep = (key) => nat.find((n) => n.key === key) ?? null
+  const scope = entry ? (mapOf(map).shape === 'province' ? `province:${entry.row.key}` : `region:${entry.row.name}`) : undefined
+  if (!detail) return null
+  return (
+    <>
+      <section className="mp-sec" aria-label="Journey">
+        <div className="mp-sh"><b>Journey</b><span>% of assigned</span></div>
+        <div className={`mp-jh${picked ? ' w' : ''}`}><span /><span>Villages</span><span>Sites</span><span>%</span>{picked && <span>vs nat.</span>}</div>
+        {steps.map((s, i) => {
+          const p = (s.villages * 100) / top
+          return (
+            <div key={s.key} className={`mp-jq${picked ? ' w' : ''}${s.key === STEP_OF[map] ? ' on' : ''}`}>
+              <span className="mp-jl">{s.label}</span>
+              <NumBar pct={p} text={s.villages.toLocaleString('en-US')} tone={s.tone} />
+              <span className="num mp-js">{s.sites.toLocaleString('en-US')}</span>
+              <b className="num mp-jp">{i ? wholePct(p) : '—'}</b>
+              {picked && <span className="mp-jd">{i ? <Delta value={p} national={natStep(s.key) == null ? null : (natStep(s.key).villages * 100) / natTop} /> : null}</span>}
+            </div>
+          )
+        })}
+      </section>
+      <section className="mp-sec" aria-label="ICT and CRA">
+        <div className="mp-sh"><b>ICT and CRA</b><span>done | pending of DT-done villages</span></div>
+        {['ict', 'cra'].map((k) => {
+          const { approved, pending } = detail[k]
+          const base = approved.villages + pending.villages
+          const p = base ? (approved.villages * 100) / base : 0
+          const natBase = natDetail[k].approved.villages + natDetail[k].pending.villages
+          return (
+            <div key={k} className="mp-aq" aria-label={k.toUpperCase()}>
+              <span className="mp-al"><b>{k.toUpperCase()}</b><span className="num">{base ? wholePct(p) : '—'}</span>
+                {picked && base > 0 && <Delta value={p} national={natBase ? (natDetail[k].approved.villages * 100) / natBase : null} />}</span>
+              <div className="mp-split">
+                <i style={{ width: `${p}%` }}><ExportNumber value={approved.villages} gap={PANEL_GAPS[k].approved} scope={scope} scopeLabel={entry?.row.name} /></i>
+                <u><ExportNumber value={pending.villages} gap={PANEL_GAPS[k].pending} scope={scope} scopeLabel={entry?.row.name} /></u>
+              </div>
+              <span className="mp-as num"><span>{approved.sites.toLocaleString('en-US')} sites done</span><span>{pending.sites.toLocaleString('en-US')} sites pending</span></span>
+            </div>
+          )
+        })}
+      </section>
+    </>
+  )
+}
+
+/** The journey row the current layer is about. */
+const STEP_OF = { onair: 'on_air', dt: 'dt', ict: 'ict', cra: 'cra', both: 'both' }
+
+/** Every shape for the chosen layer: done, pending and %, sortable. */
+function AllTable({ rows, meta, map, data, sort, onSort, onOpen, onHover }) {
+  const cols = [
+    { key: 'name', label: meta.shape === 'region' ? 'CRA region' : 'Province' },
+    { key: 'done', label: meta.verb.charAt(0).toUpperCase() + meta.verb.slice(1) },
+    { key: 'pending', label: meta.pending ?? 'Pending' },
+    { key: 'pct', label: '%' },
+  ]
+  const value = (r, k) => (k === 'name' ? r.name : k === 'done' ? r.all.done : k === 'pending' ? r.all.pending : r.all.donePct)
+  const list = rows.filter((r) => r.all).sort((a, b) => {
+    const x = value(a, sort.key), y = value(b, sort.key)
+    return (typeof x === 'string' ? x.localeCompare(y) : x - y) * sort.dir
+  })
+  const nat = four(data.total?.[map])
+  const click = (k) => onSort((s) => (s.key === k ? { key: k, dir: -s.dir } : { key: k, dir: 1 }))
+  return (
+    <div className="mp-tw">
+      <table className="mp-at">
+        <thead>
+          <tr>
+            {cols.map((c) => (
+              <th key={c.key} aria-sort={sort.key === c.key ? (sort.dir > 0 ? 'ascending' : 'descending') : 'none'}>
+                <button type="button" onClick={() => click(c.key)}>{c.label}{sort.key === c.key ? (sort.dir > 0 ? ' ▲' : ' ▼') : ''}</button>
+              </th>
+            ))}
+          </tr>
+          {nat && (
+            <tr className="nat"><td>National</td><td className="num">{nat.done.toLocaleString('en-US')}</td><td className="num">{nat.pending.toLocaleString('en-US')}</td>
+              <td className="pc"><b className="num">{wholePct(nat.donePct)}</b></td></tr>
+          )}
+        </thead>
+        <tbody>
+          {list.map((r, i) => (
+            <tr key={r.id} onClick={() => onOpen(r.id)} onMouseEnter={() => onHover(r.id)} onMouseLeave={() => onHover(null)}>
+              <td><button type="button" className="mp-rowb" onClick={(e) => { e.stopPropagation(); onOpen(r.id) }}><span className="rk num">{i + 1}</span>{r.name}</button></td>
+              <td className="num"><b>{r.all.done.toLocaleString('en-US')}</b></td>
+              <td className="num">{r.all.pending.toLocaleString('en-US')}</td>
+              <td className="pc">
+                <span className="bar"><i className={r.band == null ? 'cov-fx' : `cov-f${r.band}`} style={{ width: `${r.all.donePct}%` }} />
+                  {nat && <u style={{ left: `${nat.donePct}%` }} />}</span>
+                <b className="num">{wholePct(r.all.donePct)}</b>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="mp-ft">Tick = national · click a header to sort, a row to open it</p>
+    </div>
   )
 }
 
