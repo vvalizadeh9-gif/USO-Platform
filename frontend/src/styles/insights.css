@@ -468,7 +468,7 @@ button.ins-h-r:hover { color: var(--ink); text-decoration: underline; text-under
 .mp-kpi { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
 .mp-kpi > b { font-size: 40px; line-height: 1; }
 .mp-pill, .mp-dl { font-weight: var(--uep-weight-semibold); }
-.mp-pill { padding: 2px 8px; border-radius: 999px; font-size: var(--uep-t-14); background: var(--card2); }
+.mp-pill { padding: 2px 8px; border-radius: var(--uep-dtx-r-round); font-size: var(--uep-t-14); background: var(--card2); }
 .mp-pill.is-ok, .mp-dl.is-ok { color: var(--done); }
 .mp-pill.is-bad, .mp-dl.is-bad { color: var(--og); }
 .mp-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); }
@@ -485,7 +485,7 @@ button.ins-h-r:hover { color: var(--ink); text-decoration: underline; text-under
 .mp-js { text-align: right; color: var(--ink2); }
 .mp-jp { text-align: right; font-size: 16px; }
 .mp-nb { position: relative; display: block; height: 26px; border-radius: var(--uep-r-4); background: var(--card2); }
-.mp-nb i { display: flex; align-items: center; justify-content: flex-end; height: 100%; padding-right: 6px; border-radius: var(--uep-r-4); color: #fff; }
+.mp-nb i { display: flex; align-items: center; justify-content: flex-end; height: 100%; padding-right: 6px; border-radius: var(--uep-r-4); color: var(--uep-on-accent); }
 .mp-nb .out { position: absolute; top: 50%; transform: translateY(-50%); font-weight: var(--uep-weight-semibold); }
 .mp-nb i.is-air { background: var(--air); } .mp-nb i.is-done { background: var(--done); } .mp-nb i.is-mute { background: var(--mute); }
 .mp-nb i.is-f3 { background: var(--f3); } .mp-nb i.is-f4 { background: var(--f4); } .mp-nb i.is-f5 { background: var(--f5); }
@@ -493,8 +493,8 @@ button.ins-h-r:hover { color: var(--ink); text-decoration: underline; text-under
 .mp-al { display: flex; gap: 10px; align-items: baseline; font-size: 16px; }
 .mp-split { display: flex; height: 30px; border-radius: var(--uep-r-4); overflow: hidden; background: var(--card2); }
 .mp-split i, .mp-split u { display: flex; align-items: center; justify-content: center; min-width: 0; text-decoration: none; font-weight: var(--uep-weight-semibold); }
-.mp-split i { background: var(--done); color: #fff; }
-.mp-split u { flex: 1 1 auto; background: var(--og); color: #fff; }
+.mp-split i { background: var(--done); color: var(--uep-on-accent); }
+.mp-split u { flex: 1 1 auto; background: var(--og); color: var(--uep-on-accent); }
 .mp-as { display: flex; justify-content: space-between; font-size: var(--uep-t-12); color: var(--mute); }
 
 .mp-tw { flex: 1 1 auto; min-height: 0; overflow: auto; display: flex; flex-direction: column; }
