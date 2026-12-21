@@ -570,3 +570,12 @@ button.ins-h-r:hover { color: var(--ink); text-decoration: underline; text-under
 .mp-sl { grid-template-columns: minmax(0, 1fr) 64px 64px; gap: 6px; }
 .mp-qh { grid-template-columns: 22px minmax(0, 1fr) 64px 64px; gap: 6px; }
 .mp-sn { font-size: 14px; white-space: nowrap; }
+.mp-at .pc { display: flex; flex-direction: column-reverse; align-items: stretch; gap: 3px; min-width: 64px; text-align: right; }
+.mp-at .bar { height: 6px; }
+.mp-rowb { align-items: baseline; }
+.mp-at { table-layout: fixed; }
+.mp-at th:nth-child(2), .mp-at td:nth-child(2) { width: 54px; text-align: right; }
+.mp-at th:nth-child(3), .mp-at td:nth-child(3) { width: 66px; text-align: right; }
+.mp-at th:nth-child(4), .mp-at td:nth-child(4) { width: 64px; }
+.mp-at th, .mp-at td { padding-left: 4px; padding-right: 4px; }
+.mp-at .pc { min-width: 0; }

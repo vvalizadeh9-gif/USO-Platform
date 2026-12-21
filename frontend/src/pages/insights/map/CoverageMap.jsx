@@ -181,9 +181,10 @@ function MapLayer({ rows, meta, measure, picked, band, hoverId, onHover, onPick 
       </svg>
       {tipped && (
         <div className="ins-tip" style={{ transform: `translate(${tip.x}px, ${tip.y}px)` }} aria-hidden="true" data-testid="cov-tip">
-          {tipLines(meta.shape === 'province' && tipped.entry?.row?.key ? `${tipped.name} · ${tipped.entry.row.key}` : tipped.name, tipped.entry?.figures, meta.authority, meta.unit, meta.verb).map((line, i) => (
+          {tipLines(tipped.name, tipped.entry?.figures, meta.authority, meta.unit, meta.verb).map((line, i) => (
             i === 0 ? <b key={line}>{line}</b> : <span key={line}>{line}</span>
           ))}
+          {meta.shape === 'province' && tipped.entry?.row?.key && <span dir="rtl">{tipped.entry.row.key}</span>}
         </div>
       )}
     </>
