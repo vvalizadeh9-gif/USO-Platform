@@ -56,7 +56,7 @@ export default function DetailsPanel({ drill, setDrill, scope, unit, onClose, on
         </div>
         <div className="drb" key={`${filters.length}-${list}`}>
           {error && <p className="err">Could not load the details. Try again.</p>}
-          {list ? <SiteList state={sites} narrowed={filters.some((f) => ['state', 'sub', 'reason'].includes(f.key))} /> : data?.sections.map((s) => (
+          {list ? <SiteList state={sites} narrowed={filters.some((f) => ['state', 'sub', 'reason', 'cat'].includes(f.key))} /> : data?.sections.map((s) => (
             <Section key={s.key} s={s} unit={unit} color={color} showAll={more[s.key]} onMore={() => setMore({ ...more, [s.key]: true })}
               onDrill={(row) => setDrill({ ...drill, filters: [...filters, { key: s.key, value: row.key, label: row.label }] })} />
           ))}
@@ -99,17 +99,16 @@ function SiteList({ state, narrowed }) {
   const d = state.data
   return (
     <section className="drs">
-      <h3>{fmt(d.total)} {d.label}<small>{fmt(d.site_count)} sites</small></h3>
+      <h3>{fmt(d.total)} {d.label}<small>{fmt(d.rows.length)} villages · {fmt(d.site_count)} sites</small></h3>
       {narrowed && <p className="note pad">The list shows the whole figure; status and reason are not list filters.</p>}
       {d.rows.map((r) => (
-        <div key={`${r.site_id}-${r.site_code}`} className="drr">
+        <div key={`${r.site_id}-${r.village_code ?? r.village_name}`} className="drr">
           <span className="pn">{r.site_code ?? '—'}<small className="sub-l">{r.province}</small></span>
-          <span className="vn">{r.village_names.slice(0, 3).join(', ')}</span>
-          <b>{fmt(r.villages)}</b>
-          <em>villages</em>
+          <span className="vn" dir="auto">{r.village_name ?? r.village_names?.join(', ')}</span>
+          <em>{r.state ?? ''}</em>
         </div>
       ))}
-      {d.site_count > d.rows.length && <p className="note pad">Showing {d.rows.length} of {fmt(d.site_count)} sites. Export for the rest.</p>}
+      {d.total > d.rows.length && <p className="note pad">Showing {d.rows.length} village rows. Export for the rest.</p>}
     </section>
   )
 }

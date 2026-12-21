@@ -412,3 +412,25 @@ button.ins-h-r:hover { color: var(--ink); text-decoration: underline; text-under
 :root[data-uep-motion='reduce'] :is(.ins, .dtx, .rp, .uep-tile, .gap-drawer, .uep-tile *, .ins *, .dtx *, .rp *, .gap-page *) {
   animation: none !important; transition: none !important;
 }
+
+/* UEP-70: Who holds it find box and summary line. */
+.ins-whotools { display: flex; align-items: center; gap: var(--uep-space-12); flex-wrap: wrap; margin: 8px 0; }
+.ins-find { height: 32px; min-width: 220px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--uep-r-control-8); background: var(--card); color: var(--ink); font: inherit; }
+.ins-find:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.ins-hcell small { color: var(--ink2); font-size: 12px; }
+
+/* UEP-70: Map measure switch and the warm ramp for Pending. */
+.ins-measure { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+.ins-measure button { height: 28px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--uep-r-control-8); background: var(--card); color: var(--ink2); cursor: pointer; font: inherit; }
+.ins-measure button[aria-pressed='true'] { background: var(--ink); color: var(--card); font-weight: var(--uep-weight-semibold); }
+.ins-measure button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.ins-mcard[data-ramp='warm'] {
+  --f0: var(--uep-warm-f0); --f1: var(--uep-warm-f1); --f2: var(--uep-warm-f2); --f3: var(--uep-warm-f3); --f4: var(--uep-warm-f4); --f5: var(--uep-warm-f5);
+  --f-ink-0: var(--uep-warm-ink-0); --f-ink-1: var(--uep-warm-ink-1); --f-ink-2: var(--uep-warm-ink-2); --f-ink-3: var(--uep-warm-ink-3); --f-ink-4: var(--uep-warm-ink-4); --f-ink-5: var(--uep-warm-ink-5);
+}
+.ins-four { display: flex; gap: 8px; grid-column: 2 / -1; font-size: 12px; }
+.ins-four .is-on { color: var(--ink); font-weight: var(--uep-weight-semibold); }
+
+.ins-hcell { position: relative; }
+.ins-hbar { position: absolute; inset-inline-start: 0; bottom: 0; height: 3px; border-radius: var(--uep-r-2); background: var(--pending); opacity: .6; }
+.dbk-hour { padding: 6px 0 2px; font-size: 12px; color: var(--ink2); font-weight: var(--uep-weight-semibold); }

@@ -32,6 +32,7 @@ export function rowColor(key) {
 export function rowFilters(row) {
   const state = { key: 'state', value: row.group, label: row.group === 'wt' ? 'Waiting' : 'Rejected' }
   if (row.level === 'grp') return [state]
+  if (row.key.startsWith('cat:')) return [state, { key: 'cat', value: row.key.slice(4), label: row.label }]
   if (row.key.startsWith('reason:')) return [state, { key: 'reason', value: row.key.slice(7), label: row.label }]
   return [state, { key: 'sub', value: row.key, label: row.label }]
 }

@@ -64,6 +64,7 @@ from app.models.reference import ProblemCategory, Role
 from app.models.submission import BATCH_SENT, SubmissionBatch, SubmissionItem
 from app.models.workitem import DriveTest, Village
 from app.services import dt_universe, kpi, sla_policy
+from app.services.cpm_columns import cpm_label
 from app.services import drive_test_analytics as dta
 from app.services import health_check as hc
 from app.services.acceptance_cases.rules import local_date
@@ -492,6 +493,19 @@ def _acceptance_columns(db: Session, done: list[F.VillageNow], ids: set[int] | N
 
 
 def _acceptance_place(village: F.VillageNow, authority: str, facts: _AcceptanceFacts) -> Place:
+    """UEP-70: CPM's ICT / CRA Status cell is the category when there is one
+    (Pending, Remain, Reject - X...); UEP's own reason (below) only where CPM
+    is blank. The owner and the clock stay UEP's."""
+    place = _uep_acceptance_place(village, authority, facts)
+    cpm = facts.cpm.get((village.id, authority))
+    if cpm is None:
+        return place
+    label = _cpm_acceptance_place(cpm, place.owner, place.owner_role, place.since)
+    return Place(label.group, label.tone, label.reason, place.owner, place.owner_role,
+                 place.since, NOTE_CPM)
+
+
+def _uep_acceptance_place(village: F.VillageNow, authority: str, facts: _AcceptanceFacts) -> Place:
     """Read a village's position from its case and its latest filing. A
     village with no case yet waits from its drive test date."""
     case = facts.cases.get((village.id, authority))
@@ -527,7 +541,7 @@ def _cpm_acceptance_place(text: str, owner: str, role: str, since: date | None) 
     is the reason (Reject, Pending, Remain, WF Letter...). A reject is
     Rejected; anything else is still Waiting. Only the label and group come
     from CPM: which villages are pending is unchanged."""
-    label = text[:1].upper() + text[1:] if text.islower() else text
+    label = cpm_label(text)
     if label.casefold().startswith("reject"):
         return Place(G_REJECTED, TONE_BAD, label, owner, role, since, NOTE_CPM)
     return Place(G_WAITING, TONE_WAITING, label, owner, role, since, NOTE_CPM)

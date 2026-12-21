@@ -574,45 +574,36 @@ class AcceptanceAnalytics:
         predicate = metric_predicate(metric, authority)
         selected = [r for r in self._load_rows() if predicate(r)]
 
-        by_site: dict[tuple, dict] = {}
-        for row in selected:
-            key = (row.site_id, row.site_code)
-            entry = by_site.get(key)
-            if entry is None:
-                entry = by_site[key] = {
-                    "site_id": row.site_id,
-                    "site_code": row.site_code,
-                    "province_id": row.province_id,
-                    "villages": 0,
-                    "village_names": [],
-                    "dt_done": 0,
-                    "approved": 0,
-                    "rejected": 0,
-                    "pending": 0,
-                }
-            entry["villages"] += 1
-            if row.village_name:
-                entry["village_names"].append(row.village_name)
-            unit = row.unit
-            if unit is None:
-                continue
-            entry["dt_done"] += 1
-            if unit.bucket == flow.BUCKET_CLOSED:
-                entry["approved"] += 1
-            elif REJECTED in (unit.ict, unit.cra):
-                entry["rejected"] += 1
-            else:
-                entry["pending"] += 1
-
-        names = self._province_names([e["province_id"] for e in by_site.values()])
+        # UEP-70: one row per village, its site repeated on each row.
+        names = self._province_names([r.province_id for r in selected])
         rows = []
-        for entry in by_site.values():
-            entry["province"] = names.get(entry["province_id"], "—")
-            rows.append(entry)
-        # By site code, which is the order a reader scans a list of ids in. A
-        # site with no code sorts last rather than first, where it would be
-        # the first thing read and the least useful.
-        rows.sort(key=lambda r: (r["site_code"] is None, r["site_code"] or "", r["site_id"] or 0))
+        for row in selected:
+            unit = row.unit
+            state = (
+                None if unit is None
+                else "Approved" if unit.bucket == flow.BUCKET_CLOSED
+                else "Rejected" if REJECTED in (unit.ict, unit.cra)
+                else "Waiting"
+            )
+            rows.append({
+                "site_id": row.site_id,
+                "site_code": row.site_code,
+                "province_id": row.province_id,
+                "province": names.get(row.province_id, "—"),
+                "villages": 1,
+                "village_names": [row.village_name] if row.village_name else [],
+                "village_name": row.village_name,
+                "village_code": getattr(row.village, "village_code", None),
+                "state": state,
+                "dt_done": int(unit is not None),
+                "approved": int(state == "Approved"),
+                "rejected": int(state == "Rejected"),
+                "pending": int(state == "Waiting"),
+            })
+        # By site code, which is the order a reader scans a list of ids in (a
+        # site with no code last), then by village.
+        rows.sort(key=lambda r: (r["site_code"] is None, r["site_code"] or "", r["site_id"] or 0,
+                                 r["village_name"] or "", r["village_code"] or ""))
         label = METRIC_LABEL[metric]
         if authority is not None and metric in AUTHORITY_METRICS:
             label = f"{authority} {label}"
@@ -620,7 +611,7 @@ class AcceptanceAnalytics:
             "metric": metric,
             "label": label,
             "total": len(selected),
-            "site_count": len(rows),
+            "site_count": len({r["site_id"] for r in rows}),
             "rows": rows,
         }
 

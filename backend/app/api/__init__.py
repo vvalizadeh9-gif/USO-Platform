@@ -18,7 +18,6 @@ from app.api import (
     home,
     kpi,
     misc,
-    month_book,
     mojri,
     monthly_plan,
     my_work,
@@ -48,7 +47,6 @@ api_router.include_router(my_work.router)
 api_router.include_router(acceptance_cases.router)
 api_router.include_router(validation.router)
 api_router.include_router(kpi.router)
-api_router.include_router(month_book.router)
 api_router.include_router(daybook.router)
 api_router.include_router(gaps.router)
 api_router.include_router(mojri.router)

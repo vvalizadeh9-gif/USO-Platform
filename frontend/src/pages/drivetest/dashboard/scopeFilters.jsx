@@ -43,7 +43,7 @@ export function scopeFilters({ data, scope, setScope, unit, setUnit, years, unit
   if (showContractor) {
     groups.push({
       id: 'contractor',
-      label: 'Contractor',
+      label: 'Drive test contractor',
       options: [{ value: null, label: 'All contractors' }, ...contractors.map((c) => ({ value: c.id, label: c.name }))],
       value: scope.contractorId ?? null,
       onChange: (contractorId) => setScope({ contractorId }),

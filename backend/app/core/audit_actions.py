@@ -134,8 +134,3 @@ CONTRACTOR_VISIBILITY_CHANGED = "contractor.visibility_changed"
 REASON_CREATED = "reason.created"
 REASON_CHANGED = "reason.changed"
 
-# UEP-48: Month book. A month frozen at its end (by the daily job or the
-# one-off backfill), its PM note changed, and a frozen month reopened.
-MONTH_BOOK_FROZEN = "month_book.frozen"
-MONTH_BOOK_NOTE_CHANGED = "month_book.note_changed"
-MONTH_BOOK_REOPENED = "month_book.reopened"

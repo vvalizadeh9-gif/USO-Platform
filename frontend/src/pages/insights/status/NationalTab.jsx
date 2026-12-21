@@ -10,6 +10,13 @@ import { nationalQuery } from './model'
 
 const NATIONAL_MEASURES = AREA_MEASURES.map((m) => (m.key === 'full' ? { ...m, label: 'Fully accepted' } : m))
 const ORDER = ['onair', 'dt', 'ict', 'cra', 'full']
+/** "12 of 40 villages": the count behind a rate, and what it was divided by. */
+function outOf(row, measure) {
+  const m = row.measures?.[measure]
+  if (!m || !m.rate) return ''
+  return `${m.count.toLocaleString('en-US')} of ${Math.round((m.count * 100) / m.rate).toLocaleString('en-US')} villages`
+}
+
 const MEASURES = ORDER.map((key) => NATIONAL_MEASURES.find((m) => m.key === key))
 
 export default function NationalTab({ scope, own, onPick }) {
@@ -34,13 +41,13 @@ export default function NationalTab({ scope, own, onPick }) {
   return (
     <section className="ins-area">
       <div className="ins-card ins-rise" style={{ '--i': 5 }}>
-        <h2 className="ins-h">Ranked against national</h2>
-        <p className="ins-note">Pick a breakdown and a measure. Every member is ranked highest first against the national rate.</p>
-        <span className="ins-label">Breakdown</span>
-        <SegmentedControl label="Breakdown" value={data.breakdown}
+        <h2 className="ins-h">Compare</h2>
+        <p className="ins-note">Pick what to compare and on which measure. Every member is ranked highest first against the national rate.</p>
+        <span className="ins-label">Compare</span>
+        <SegmentedControl label="Compare" value={data.breakdown}
           options={data.breakdowns.map((key) => ({ key, label: BREAKDOWNS[key].label }))}
           onChange={(key) => set('breakdown', key)} />
-        <span className="ins-label">Measure</span>
+        <span className="ins-label">on</span>
         <SegmentedControl label="Measure" value={measure}
           options={measures.map((m) => ({ key: m.key, label: m.label }))}
           onChange={(key) => set('measure', key)} />
@@ -50,6 +57,12 @@ export default function NationalTab({ scope, own, onPick }) {
           {info.label} by {noun.one}{national != null ? `, against national ${fmtRate(national)}` : ', highest first'}
           <span className="ins-h-r">{compared.length + low.length} {compared.length + low.length === 1 ? noun.one : noun.many}</span>
         </h2>
+        {national != null && (
+          <p className="ins-top" role="status">
+            <span>National</span><b className="num">{fmtRate(national)}</b>
+            <span>{compared.filter((r) => r.gap > 0).length} above · {compared.filter((r) => r.gap < 0).length} below</span>
+          </p>
+        )}
         <div className="ins-rows" role="group" aria-label={`${info.label} by ${noun.one}`}>
           {[...compared, ...low.map((r) => ({ ...r, rate: r.measures[measure].rate, gap: null, small: true }))].map((row, n) => {
             const gap = fmtGap(row.gap)
@@ -63,7 +76,7 @@ export default function NationalTab({ scope, own, onPick }) {
                   <i style={{ width: `${Math.max(0, Math.min(100, row.rate ?? 0))}%` }} />
                   {national != null && <u style={{ left: `${national}%` }} />}
                 </span>
-                <b className="num">{fmtRate(row.rate)}</b>
+                <b className="num">{fmtRate(row.rate)}<small className="ins-muted"> {outOf(row, measure)}</small></b>
                 {national != null && !row.small
                   ? <span className={`ins-pill ${gap.tone === 'worse' ? 'is-bad' : 'is-ok'}`}>{gap.text}</span>
                   : <span />}

@@ -20,12 +20,11 @@ from app.models.reference import User
 from app.models.rollout import RolloutSubscription
 from app.services import kpi
 from app.services.mailer import MailNotConfigured, Mailer, Message, SmtpMailer
-from app.services.month_book.compute import window_of
 from app.services.performance import definitions as D
 from app.services.performance import facts as F
 from app.services.performance import status
 from app.services.performance.common import comparison
-from app.services.performance.periods import ShamsiMonth, Window, compare, last_months
+from app.services.performance.periods import ShamsiMonth, Window, compare, last_months, window_of
 
 log = logging.getLogger("uep.rollout")
 

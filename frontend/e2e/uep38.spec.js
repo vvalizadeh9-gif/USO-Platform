@@ -101,7 +101,7 @@ for (const viewport of VIEWPORTS) {
     test('contractor: Against national and the map', async ({ page }) => {
       await asContractor(page)
       await page.goto('/reports/status?tab=national')
-      await expect(page.getByText('Ranked against national')).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'Compare' })).toBeVisible()
       await check(page, 'area', viewport)
       await page.goto('/reports/map')
       await expect(page.getByTestId('cov-map-dt')).toBeVisible()

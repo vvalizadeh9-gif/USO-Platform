@@ -15,7 +15,6 @@ const PM_PAGES = [
   { name: 'status', path: '/reports/status' },
   { name: 'status-national', path: '/reports/status?tab=national' },
   { name: 'map', path: '/reports/map' },
-  { name: 'month-book', path: '/reports/month-book' },
   { name: 'lifecycle-gaps', path: '/reports/gaps' },
   { name: 'user-activity', path: '/admin/activity' },
   { name: 'explorer', path: '/explorer' },

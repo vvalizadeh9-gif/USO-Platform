@@ -66,10 +66,11 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers())
 
 describe('the page', () => {
-  it('draws the gauge, four tiles, the rows and the activity from the server', async () => {
+  it('draws four tiles (no clock bar), the rows and the activity from the server', async () => {
     renderAt('/reports/daybook')
-    const gauge = await screen.findByRole('progressbar')
-    expect(gauge).toHaveAccessibleName(/^14:58, 77 percent of the period passed, 2 h left/)
+    await screen.findAllByRole('button', { name: /^DT done/ })
+    expect(screen.queryByRole('progressbar')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Year' })).toBeNull()
     for (const name of ['DT done', 'Filed', 'ICT approved', 'CRA approved']) {
       expect(screen.getByRole('button', { name: new RegExp(`^${name}`), pressed: false })).toBeTruthy()
     }
@@ -81,12 +82,6 @@ describe('the page', () => {
     expect(calls('/kpi/daybook/summary')[0][1].params).toEqual({ period: 'day', lens: 'contractor' })
   })
 
-  it('shows a Friday gauge as the weekend', async () => {
-    summary = summaryPayload({ gauge: { title: 'Friday · weekend', pct: null, left: '', ticks: [], fill: 0, from: '08:00', to: '17:00', weekend: true } })
-    renderAt('/reports/daybook')
-    expect(await screen.findByRole('progressbar', { name: 'Friday · weekend' })).toBeTruthy()
-  })
-
   it('shows the empty state for a period before UEP recorded', async () => {
     summary = summaryPayload({ period: { ...summaryPayload().period, recorded: false }, rows: [], quiet: [], idle: [] })
     renderAt('/reports/daybook')
@@ -96,7 +91,7 @@ describe('the page', () => {
   it('hides the contractor lens from a contractor and asks for province', async () => {
     summary = summaryPayload({ lens: 'province' })
     renderAt('/reports/daybook', 'Contractor')
-    await screen.findByRole('progressbar')
+    await screen.findAllByRole('button', { name: /^DT done/ })
     const group = screen.getByRole('group', { name: 'Group by' })
     expect(within(group).queryByRole('button', { name: 'Contractor' })).toBeNull()
     expect(calls('/kpi/daybook/summary')[0][1].params.lens).toBe('province')
@@ -108,7 +103,7 @@ describe('periods', () => {
   it('switches the period in the URL and asks again', async () => {
     const user = userEvent.setup()
     renderAt('/reports/daybook')
-    await screen.findByRole('progressbar')
+    await screen.findAllByRole('button', { name: /^DT done/ })
     await user.click(screen.getByRole('button', { name: 'Week' }))
     expect(where()).toBe('/reports/daybook?period=week')
     await waitFor(() => expect(lastParams('/kpi/daybook/summary').period).toBe('week'))
@@ -119,7 +114,7 @@ describe('periods', () => {
   it('steps to the previous period and cannot step past today', async () => {
     const user = userEvent.setup()
     renderAt('/reports/daybook')
-    await screen.findByRole('progressbar')
+    await screen.findAllByRole('button', { name: /^DT done/ })
     expect(screen.getByRole('button', { name: 'Next period' })).toBeDisabled()
     await user.click(screen.getByRole('button', { name: 'Previous period' }))
     expect(where()).toBe('/reports/daybook?from=2026-12-01')
@@ -128,7 +123,7 @@ describe('periods', () => {
 
   it('keeps a custom range in the URL and refuses an end before the start', async () => {
     renderAt('/reports/daybook?period=custom&from=2026-11-01&to=2026-11-20')
-    await screen.findByRole('progressbar')
+    await screen.findAllByRole('button', { name: /^DT done/ })
     expect(lastParams('/kpi/daybook/summary')).toMatchObject({ period: 'custom', from: '2026-11-01', to: '2026-11-20' })
     const before = calls('/kpi/daybook/summary').length
     const to = screen.getByLabelText('To')
@@ -144,7 +139,7 @@ describe('filters', () => {
   it('a tile filters the activity list by type, and clearing shows all', async () => {
     const user = userEvent.setup()
     renderAt('/reports/daybook')
-    await screen.findByRole('progressbar')
+    await screen.findAllByRole('button', { name: /^DT done/ })
     await user.click(screen.getByRole('button', { name: /^ICT approved/, pressed: false }))
     expect(where()).toBe('/reports/daybook?type=ict')
     await waitFor(() => expect(lastParams('/kpi/daybook/feed').type).toBe('ict'))
@@ -156,7 +151,7 @@ describe('filters', () => {
   it('a row adds a chip, rows stack, and Clear all removes every chip', async () => {
     const user = userEvent.setup()
     renderAt('/reports/daybook')
-    await screen.findByRole('progressbar')
+    await screen.findAllByRole('button', { name: /^DT done/ })
     await user.click(screen.getByRole('button', { name: 'Filter by Contractor PCOM' }))
     expect(where()).toBe('/reports/daybook?contractor=PCOM')
     await waitFor(() => expect(lastParams('/kpi/daybook/feed').contractor).toBe('PCOM'))
@@ -173,7 +168,7 @@ describe('filters', () => {
   it('removes one chip with its own button', async () => {
     const user = userEvent.setup()
     renderAt('/reports/daybook?contractor=PCOM&province=Tehran')
-    await screen.findByRole('progressbar')
+    await screen.findAllByRole('button', { name: /^DT done/ })
     await user.click(screen.getByRole('button', { name: 'Remove filter Tehran' }))
     expect(where()).toBe('/reports/daybook?contractor=PCOM')
   })
@@ -183,7 +178,7 @@ describe('quiet rows', () => {
   it('shows who did nothing, what waits, and hides the idle behind a toggle', async () => {
     const user = userEvent.setup()
     renderAt('/reports/daybook')
-    await screen.findByRole('progressbar')
+    await screen.findAllByRole('button', { name: /^DT done/ })
     expect(screen.getByText(/No activity · 38 sites waiting DT · last action/)).toBeTruthy()
     expect(screen.queryByText('Old Co')).toBeNull()
     await user.click(screen.getByRole('button', { name: '+ 1 with no activity and nothing waiting' }))
@@ -210,7 +205,7 @@ describe('live', () => {
 
   it('counts what arrived every minute and inserts it only on click', async () => {
     renderAt('/reports/daybook')
-    await screen.findByRole('progressbar')
+    await screen.findAllByRole('button', { name: /^DT done/ })
     expect(screen.getByText('Live')).toBeTruthy()
     expect(screen.queryByText(/new activit/)).toBeNull()
     newCount = 3
@@ -227,7 +222,7 @@ describe('live', () => {
 
   it('does not poll on another period', async () => {
     renderAt('/reports/daybook?period=week')
-    await screen.findByRole('progressbar')
+    await screen.findAllByRole('button', { name: /^DT done/ })
     expect(screen.queryByText('Live')).toBeNull()
     await act(async () => { await vi.advanceTimersByTimeAsync(120_000) })
     expect(calls('/kpi/daybook/feed/new')).toHaveLength(0)
@@ -238,7 +233,7 @@ describe('every number opens its villages', () => {
   it('a tile figure opens the panel with the same filters, and exports the same query', async () => {
     const user = userEvent.setup()
     renderAt('/reports/daybook?province=Tehran')
-    await screen.findByRole('progressbar')
+    await screen.findAllByRole('button', { name: /^DT done/ })
     await user.click(screen.getByRole('button', { name: 'ICT approved: 8 villages. Show them' }))
     const panel = await screen.findByRole('dialog')
     expect(lastParams('/kpi/daybook/drill')).toEqual({ period: 'day', province: 'Tehran', metric: 'approved', authority: 'ICT' })
@@ -253,7 +248,7 @@ describe('every number opens its villages', () => {
   it('the numbers under a tile open their own authority', async () => {
     const user = userEvent.setup()
     renderAt('/reports/daybook')
-    await screen.findByRole('progressbar')
+    await screen.findAllByRole('button', { name: /^DT done/ })
     await user.click(screen.getByRole('button', { name: 'CRA filed: 6. Show them' }))
     await screen.findByRole('dialog')
     expect(lastParams('/kpi/daybook/drill')).toMatchObject({ metric: 'filed', authority: 'CRA' })
@@ -262,7 +257,7 @@ describe('every number opens its villages', () => {
   it('a row number opens that row as one more filter; an empty cell opens nothing', async () => {
     const user = userEvent.setup()
     renderAt('/reports/daybook')
-    await screen.findByRole('progressbar')
+    await screen.findAllByRole('button', { name: /^DT done/ })
     await user.click(screen.getByRole('button', { name: 'PCOM, DT done (sites): 7. Show them' }))
     await screen.findByRole('dialog')
     expect(lastParams('/kpi/daybook/drill')).toMatchObject({ metric: 'dt', contractor: 'PCOM' })
@@ -273,7 +268,7 @@ describe('every number opens its villages', () => {
   it('the Excel button asks for the page query, lens and type included', async () => {
     const user = userEvent.setup()
     renderAt('/reports/daybook?period=week&type=dt&lens=province&region=Fars')
-    await screen.findByRole('progressbar')
+    await screen.findAllByRole('button', { name: /^DT done/ })
     await user.click(screen.getByRole('button', { name: 'Export' }))
     await waitFor(() => expect(calls('/kpi/daybook/export.xlsx')).toHaveLength(1))
     expect(calls('/kpi/daybook/export.xlsx')[0][1].params)

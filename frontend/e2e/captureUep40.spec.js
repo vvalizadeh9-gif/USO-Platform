@@ -87,7 +87,7 @@ test.describe('UEP-40 screenshots', () => {
     test(`pipeline with pending rows, ${name}`, async ({ page }) => {
       await signIn(page, who)
       await page.goto('/reports/status?tab=national')
-      await expect(page.getByText('Ranked against national').first()).toBeVisible({ timeout: 20000 })
+      await expect(page.getByRole('heading', { name: 'Compare' }).first()).toBeVisible({ timeout: 20000 })
       await settle(page)
       await shot(page, `pipeline-${name}`)
     })

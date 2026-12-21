@@ -1,6 +1,6 @@
-// Day · Week · Month · Year · Custom, and the stepper (or the two dates) that
+// Day · Week · Month · Custom, and the stepper (or the two dates) that
 // moves through them (UEP-43b). The period's label comes from the server:
-// English for day and week, Shamsi for month and year.
+// English for day and week, Shamsi for month.
 import Icon from '../../../components/Icon'
 import { PERIODS } from './daybookModel'
 

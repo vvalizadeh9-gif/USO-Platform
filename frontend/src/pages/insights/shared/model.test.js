@@ -20,7 +20,7 @@ describe('old Roles performance links (UEP-48)', () => {
     ['status', '?scope=rm:Nobakht', '/reports/status?scope=rm%3ANobakht'],
     ['ranking', '?mode=points', '/reports/ranking?mode=points'],
     ['map', '', '/reports/map'],
-    ['month', '?month=1405-07', '/reports/month-book?month=1405-07'],
+    ['month', '?month=1405-07', '/reports/status?month=1405-07'],
     ['mapping', '', '/admin/province-owners'],
     [undefined, '', '/reports/status'],
     ['performance', '?x=1', '/reports/status?x=1'],
@@ -82,9 +82,9 @@ describe('the ranking against national', () => {
   })
 
   it('writes the gap signed, red only when worse', () => {
-    expect(fmtGap(gapPoints(40, 51))).toEqual({ text: '−11 pts', tone: 'worse' })
-    expect(fmtGap(4)).toEqual({ text: '+4 pts', tone: 'better' })
-    expect(fmtGap(0)).toEqual({ text: '±0', tone: 'flat' })
+    expect(fmtGap(gapPoints(40, 51))).toEqual({ text: '11 below', tone: 'worse' })
+    expect(fmtGap(4)).toEqual({ text: '+4 above', tone: 'better' })
+    expect(fmtGap(0)).toEqual({ text: 'On national', tone: 'flat' })
   })
 
   it('labels a bar in words', () => {

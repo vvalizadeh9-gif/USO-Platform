@@ -61,9 +61,6 @@ VERBS: dict[str, tuple[str, str]] = {
     A.CONTRACTOR_VISIBILITY_CHANGED: ("Showed or hid", KIND_CHANGE),
     A.REASON_CREATED: ("Added", KIND_CHANGE),
     A.REASON_CHANGED: ("Changed", KIND_CHANGE),
-    A.MONTH_BOOK_FROZEN: ("Froze", KIND_CHANGE),
-    A.MONTH_BOOK_NOTE_CHANGED: ("Wrote the note of", KIND_CHANGE),
-    A.MONTH_BOOK_REOPENED: ("Reopened", KIND_CHANGE),
 }
 
 #: entity_type -> noun
@@ -104,7 +101,6 @@ NOUNS: dict[str, str] = {
     "BackupConfirmation": "a backup",
     "ActionQueueSla": "a queue SLA",
     "Repair": "a repair",
-    "MonthBookSnapshot": "a Month book month",
 }
 
 

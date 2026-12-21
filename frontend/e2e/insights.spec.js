@@ -9,8 +9,6 @@ import { signIn } from './mockApi.js'
 const PAGES = [
   { name: 'map-ict', path: '/reports/map', ready: (page) => page.getByTestId('map-finding') },
   { name: 'map-cra', path: '/reports/map?tab=cra', ready: (page) => page.getByTestId('map-finding') },
-  { name: 'month-book', path: '/reports/month-book', ready: (page) => page.getByText('Who delivered it') },
-  { name: 'month-book-compare', path: '/reports/month-book?month=1405-08&compare=1405-07', ready: (page) => page.getByText('Compared with Mehr 1405') },
   { name: 'user-activity', path: '/admin/activity', ready: (page) => page.getByText('Quiet users').first() },
   { name: 'user-activity-30', path: '/admin/activity?range=30', ready: (page) => page.getByText('Quiet users').first() },
 ]

@@ -115,45 +115,6 @@ export function rankedMap() {
   }
 }
 
-const MONTHS = ['Farvardin', 'Ordibehesht', 'Khordad', 'Tir', 'Mordad', 'Shahrivar', 'Mehr', 'Aban', 'Azar', 'Dey', 'Bahman', 'Esfand']
-const monthKeys = () => {
-  const out = []
-  for (let y = 1404; y <= 1405; y += 1) {
-    for (let m = 1; m <= 12; m += 1) {
-      if (y === 1405 && m > 9) break
-      out.push({ year: y, month: m, key: `${y}-${String(m).padStart(2, '0')}`, label: `${MONTHS[m - 1]} ${y}` })
-    }
-  }
-  return out
-}
-const MEASURES = [['on_air', 'On air', 'sites'], ['dt_done', 'DT done', 'sites'], ['ict_approved', 'ICT approved', 'villages'],
-  ['cra_approved', 'CRA approved', 'villages'], ['fully_approved', 'Fully accepted', 'villages']]
-
-export function monthBookStrip() {
-  const months = monthKeys().map((m, i, all) => ({
-    ...m, label_fa: m.label, last_day: '2026-11-21', frozen: i < all.length - 1, open: i === all.length - 1,
-    backfilled: i < all.length - 3, frozen_at: '2026-12-01T00:00:00Z',
-    flow: Object.fromEntries(MEASURES.map(([k], j) => [k, 80 + ((i * 41 + j * 17) % 220)])),
-  }))
-  return { measures: MEASURES.map(([key, label, unit]) => ({ key, label, unit })), months, current: months.at(-1).key }
-}
-
-export function monthBookMonth(url) {
-  const key = url.match(/month-book\/(\d{4}-\d{2})/)[1]
-  const meta = monthKeys().find((m) => m.key === key) ?? monthKeys().at(-2)
-  const open = key === monthKeys().at(-1).key
-  return {
-    schema_version: 1, month: { ...meta, label_fa: meta.label, last_day: '2026-11-21' }, computed_on: '2026-11-22',
-    frozen: !open, open, backfilled: false, frozen_at: open ? null : '2026-11-21T20:29:00Z', note: null, note_at: null, can_edit: true,
-    tiles: MEASURES.map(([k, label, unit], j) => ({ key: k, label, unit, value: 300 + j * 40, villages: unit === 'sites' ? 900 + j * 50 : null,
-      recorded: true, pip: k === 'on_air' ? null : 320 + j * 30, gap: k === 'on_air' ? null : -20 + j * 10 })),
-    running: MEASURES.map(([k, label, unit], j) => ({ key: k, label, unit, actual: 4000 - j * 400, pip: k === 'on_air' ? null : 4200 - j * 380, gap: k === 'on_air' ? null : -200 + j * 20 })),
-    delivered: CONTRACTORS.map((name, i) => ({ name, dt: 40 - i * 2, approvals: 90 - i * 5, points: 400 - i * 25 })),
-    coordinators: COORDINATORS.map((name, i) => ({ name, filed: 60 - i * 7, validated: 50 - i * 6 })),
-    owners_by: {}, points_rules: [],
-  }
-}
-
 const USERS = [['Vahid', 'PM'], ['GM office', 'Viewer'], ...COORDINATORS.map((n) => [n, 'Coordinator']),
   ...RMS.map((n) => [n, 'RegionalManager']), ...CONTRACTORS.map((n) => [n, 'Contractor']), ['NWG R&D desk', 'NwgPlanning'],
   ['CPG Power desk', 'CpgPower'], ['MS desk', 'ManagedService'], ['Huawei desk', 'HuaweiCleanup'], ['Admin', 'Admin']]

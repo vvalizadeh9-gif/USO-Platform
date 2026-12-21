@@ -244,35 +244,33 @@ function AcceptanceDrillPanel({ focus, scope, onClose }) {
                 ))}
               </div>
             ) : rows.length === 0 ? (
-              <div className="dt-empty">No sites match this figure.</div>
+              <div className="dt-empty">No villages match this figure.</div>
             ) : (
               <table className="dt-drill-table">
                 <thead>
                   <tr>
+                    <th scope="col">Village name</th>
                     <th scope="col">Site ID</th>
                     <th scope="col">Province</th>
-                    <th scope="col">Villages</th>
-                    <th scope="col">Approved</th>
-                    <th scope="col">Rejected</th>
+                    <th scope="col">Status</th>
                   </tr>
                 </thead>
                 <tbody>
                   {rows.map((row) => (
-                    <tr key={`${row.site_id}-${row.site_code}`}>
+                    <tr key={`${row.site_id}-${row.village_code ?? row.village_name}`}>
+                      <td className="dt-farsi" dir="auto">{row.village_name || '—'}</td>
                       <td className="tnum">{row.site_code || '—'}</td>
                       <td className="dt-farsi">{row.province || '—'}</td>
-                      <td className="tnum">{row.villages}</td>
-                      <td className="tnum">{row.approved}</td>
-                      <td className="tnum">{row.rejected}</td>
+                      <td>{row.state || '—'}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             )}
 
-            {siteCount > rows.length && (
+            {total > rows.length && (
               <p className="dt-note">
-                Showing the first {fmtCount(rows.length)} of {fmtCount(siteCount)} sites.
+                Showing the first {fmtCount(rows.length)} village rows ({fmtCount(siteCount)} sites).
                 The export holds all of them.
               </p>
             )}

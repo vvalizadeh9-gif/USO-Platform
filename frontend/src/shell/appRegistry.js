@@ -13,7 +13,7 @@
  * endpoint re-checks them server-side.
  */
 import { FEATURE as F, meets } from '../lib/access'
-import { canCompare, canFile, canOpenMonthlyPlan, isTeamBasketRole } from '../lib/roles'
+import { canFile, canOpenMonthlyPlan, isTeamBasketRole } from '../lib/roles'
 
 /**
  * @typedef {'rollout' | 'planning' | 'insights' | 'platform'} AppGroup
@@ -210,10 +210,6 @@ export const APPS = Object.freeze([
       { id: 'map', label: 'Map', route: '/reports/map', need: F.ROLES_PERFORMANCE, icon: 'map', description: 'ICT and CRA approval on the map' },
       { id: 'daybook', label: 'Daybook', route: '/reports/daybook', need: F.ROLES_PERFORMANCE, icon: 'calendar', description: 'The work done, day by day' },
       { id: 'ranking', label: 'Ranking', route: '/reports/ranking', need: F.ROLES_PERFORMANCE, icon: 'trophy', description: 'Approvals, league by league' },
-      {
-        id: 'month-book', label: 'Month book', route: '/reports/month-book', need: { all: [F.ROLES_PERFORMANCE, canCompare] }, icon: 'book',
-        description: 'Every month, frozen at month end',
-      },
       {
         id: 'gaps', label: 'Lifecycle gaps', route: '/reports/gaps', need: F.LIFECYCLE_GAPS, icon: 'hourglass',
         description: 'Where approvals are still waiting',

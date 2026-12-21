@@ -132,14 +132,18 @@ function Running({ periods, s, geo }) {
     <>
       <Grid geo={geo} max={max} />
       <polygon points={`${pts(s.cDn).join(' ')} ${cx(L)},${y(0)} ${cx(0)},${y(0)}`} style={{ fill: 'var(--done)', fillOpacity: 0.12 }} />
-      <polygon points={`${pts(s.cOn).join(' ')} ${pts(s.cDn).reverse().join(' ')}`} style={{ fill: 'var(--pending)', fillOpacity: 0.16 }} />
+      <polygon points={`${pts(s.cOn).join(' ')} ${pts(s.cDn).reverse().join(' ')}`} style={{ fill: 'var(--pending)', fillOpacity: 0.3 }} />
       <polyline points={pts(s.cOn).join(' ')} fill="none" style={{ stroke: 'var(--air)' }} strokeWidth="2" strokeLinejoin="round" />
       <polyline points={pts(s.cDn).join(' ')} fill="none" style={{ stroke: 'var(--done)' }} strokeWidth="2" strokeLinejoin="round" />
       <circle cx={cx(L)} cy={y(s.cOn[L])} r="4" style={{ fill: 'var(--card)', stroke: 'var(--air)' }} strokeWidth="2" />
       <circle cx={cx(L)} cy={y(s.cDn[L])} r="4" style={{ fill: 'var(--card)', stroke: 'var(--done)' }} strokeWidth="2" />
       <line x1={cx(L)} x2={cx(L)} y1={y(s.cOn[L]) + 6} y2={y(s.cDn[L]) - 6} style={{ stroke: 'var(--pending)' }} strokeWidth="2" strokeDasharray="3 3" />
       <text x={tx} y={ym + 2} textAnchor={an} className="gapn" style={{ fill: 'var(--pending-ink)' }}>{fmt(s.pe[L])}</text>
-      <text x={tx} y={ym + 17} textAnchor={an} className="ax" style={{ fill: 'var(--pending-ink)' }}>pending (the gap)</text>
+      <text x={tx} y={ym + 17} textAnchor={an} className="ax" style={{ fill: 'var(--pending-ink)' }}>Gap today</text>
+      <text x={P.l - 8} y={P.t - 3} textAnchor="end" className="ax" style={{ fill: 'var(--pending-ink)' }}>Gap</text>
+      {s.cOn.slice(0, L + 1).map((on, i) => (
+        <text key={i} x={cx(i)} y={P.t - 3} textAnchor="middle" className="ax" data-testid={`gap-${i}`} style={{ fill: 'var(--pending-ink)' }}>{fmt(on - s.cDn[i])}</text>
+      ))}
       <text x={tx} y={y(s.cOn[L]) - 8} textAnchor={an} className="axb">{fmt(s.cOn[L])} on air</text>
       <text x={tx} y={y(s.cDn[L]) + 18} textAnchor={an} className="axb" style={{ fill: 'var(--done-ink)' }}>{fmt(s.cDn[L])} tested</text>
     </>

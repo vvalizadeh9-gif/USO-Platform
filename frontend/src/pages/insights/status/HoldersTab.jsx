@@ -15,6 +15,7 @@ export default function HoldersTab({ scopeParam, onOpen }) {
   const [groupBy, setGroupBy] = useGroupBy()
   const [sort, setSort] = useState({ key: 'dt', dir: -1 })
   const [open, setOpen] = useState(() => new Set())
+  const [find, setFind] = useState('')
   const query = { group_by: groupBy, ...(scopeParam ? { scope: scopeParam } : {}) }
   const { data, error, loading, retry } = useInsights('/kpi/status/holders', query)
 
@@ -22,6 +23,12 @@ export default function HoldersTab({ scopeParam, onOpen }) {
     return <RpCard label="Who holds it" loading={loading} error={error} onRetry={retry} />
   }
   const rows = sortRows(data.rows, sort.key, sort.dir)
+    .filter((r) => !find.trim() || r.label.toLowerCase().includes(find.trim().toLowerCase()))
+  const topShare = (key) => {
+    const total = data.totals[key]
+    const top = sortRows(data.rows, key, -1).slice(0, 3)
+    return total ? Math.round((top.reduce((n, r) => n + (r[key] || 0), 0) * 100) / total) : 0
+  }
   const max = Object.fromEntries(COLUMNS.map((c) => [c.key, columnMax(data.rows, c.key)]))
   const toggle = (key) => setOpen((s) => {
     const next = new Set(s)
@@ -41,6 +48,13 @@ export default function HoldersTab({ scopeParam, onOpen }) {
             options={data.groupings.map((g) => ({ key: g.key, label: g.label }))}
             onChange={(key) => { setOpen(new Set()); setGroupBy(key) }} />
         )}
+      </div>
+      <div className="ins-whotools">
+        <input type="search" className="ins-find" value={find} onChange={(e) => setFind(e.target.value)}
+          placeholder={`Find a ${NOUN[groupBy]}`} aria-label={`Find a ${NOUN[groupBy]}`} />
+        <p className="ins-top" role="status">
+          Top 3 {NOUN[groupBy]}s hold {topShare(sort.key)}% of {COLUMNS.find((c) => c.key === sort.key)?.short.toLowerCase()}
+        </p>
       </div>
       <div className="ins-tbl">
         <table className="ins-table">
@@ -72,9 +86,9 @@ export default function HoldersTab({ scopeParam, onOpen }) {
                       <span className="ins-muted ins-meta">{[row.meta.coordinator, row.meta.rm].filter(Boolean).join(' · ')}</span>
                     )}
                   </td>
-                  <Cells row={row} max={max} filters={base} onOpen={onOpen} />
+                  <Cells row={row} max={max} totals={data.totals} filters={base} onOpen={onOpen} />
                 </tr>,
-                expanded && <SubRows key={`${row.key}-sub`} province={row.key} scopeParam={scopeParam} max={max} onOpen={onOpen} />,
+                expanded && <SubRows key={`${row.key}-sub`} province={row.key} scopeParam={scopeParam} max={max} totals={data.totals} onOpen={onOpen} />,
               ]
             })}
           </tbody>
@@ -91,7 +105,7 @@ export default function HoldersTab({ scopeParam, onOpen }) {
   )
 }
 
-function Cells({ row, max, filters, onOpen }) {
+function Cells({ row, max, totals, filters, onOpen }) {
   const open = (column) => onOpen([{ key: 'col', value: column }, ...Object.entries(filters).map(([key, value]) => ({ key, value }))])
   return (
     <>
@@ -102,6 +116,8 @@ function Cells({ row, max, filters, onOpen }) {
               aria-label={`${row.label}, ${c.title}: ${row[c.key]} villages. Open who holds them`}
               onClick={() => open(c.key)}>
               {row[c.key].toLocaleString('en-US')}
+              {totals && totals[c.key] > 0 && <small> {Math.round((row[c.key] * 100) / totals[c.key])}%</small>}
+              <i className="ins-hbar" aria-hidden="true" style={{ width: `${tintOf(row[c.key], max[c.key])}%` }} />
             </button>
           ) : <span className="ins-muted num">0</span>}
         </td>
@@ -110,7 +126,7 @@ function Cells({ row, max, filters, onOpen }) {
   )
 }
 
-function SubRows({ province, scopeParam, max, onOpen }) {
+function SubRows({ province, scopeParam, max, totals, onOpen }) {
   const { data } = useInsights('/kpi/status/holders', { group_by: 'province', expand: province, ...(scopeParam ? { scope: scopeParam } : {}) })
   if (!data) {
     return <tr className="ins-sub"><td colSpan={4} className="ins-muted"><span className="ins-tree" />Loading contractors…</td></tr>
@@ -118,7 +134,7 @@ function SubRows({ province, scopeParam, max, onOpen }) {
   return sortRows(data.rows, 'total', -1).map((sub) => (
     <tr key={sub.key} className="ins-sub">
       <td><span className="ins-tree" aria-hidden="true" />{sub.label}</td>
-      <Cells row={sub} max={max} filters={{ province, contractor: sub.key }} onOpen={onOpen} />
+      <Cells row={sub} max={max} totals={totals} filters={{ province, contractor: sub.key }} onOpen={onOpen} />
     </tr>
   ))
 }

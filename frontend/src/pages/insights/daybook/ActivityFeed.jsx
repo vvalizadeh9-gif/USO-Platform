@@ -10,7 +10,7 @@ import {
 
 const ICONS = { dt: 'cell-tower', filed: 'document', approved: 'checkmark--outline', rejected: 'misuse' }
 
-function Row({ item, period, fresh }) {
+function Row({ item, period, fresh, hour }) {
   const [open, setOpen] = useState(false)
   const letter = item.kind === 'letter'
   const body = (
@@ -49,6 +49,7 @@ function Row({ item, period, fresh }) {
   }
   return (
     <div role="listitem" className={fresh ? 'dbk-feed-item is-new' : 'dbk-feed-item'}>
+      {hour && <div className="dbk-hour" aria-hidden="true">{hour}</div>}
       {head}
       {letter && open && (
         <div className="dbk-feed-chips">
@@ -60,6 +61,13 @@ function Row({ item, period, fresh }) {
       )}
     </div>
   )
+}
+
+/** On a day, the first activity of each hour carries its hour ("14:00"). */
+function hourStart(items, i, period) {
+  if (period !== 'day') return null
+  const hour = (item) => timeLabel(item.at, 'day').slice(0, 2)
+  return i === 0 || hour(items[i - 1]) !== hour(items[i]) ? `${hour(items[i])}:00` : null
 }
 
 export default function ActivityFeed({ feed, period, live, type, onClearType }) {
@@ -87,7 +95,10 @@ export default function ActivityFeed({ feed, period, live, type, onClearType }) 
           </div>
         )}
         <div role="list">
-          {feed.items.map((item) => <Row key={item.key} item={item} period={period} fresh={fresh.has(item.key)} />)}
+          {feed.items.map((item, i) => (
+            <Row key={item.key} item={item} period={period} fresh={fresh.has(item.key)}
+              hour={hourStart(feed.items, i, period)} />
+          ))}
         </div>
         {feed.error && <p className="dbk-empty" role="alert">{feed.error} <button type="button" className="dbk-link" onClick={feed.retry}>Try again</button></p>}
         {!feed.loading && !feed.error && !feed.items.length && <p className="dbk-empty">No activity for this filter.</p>}

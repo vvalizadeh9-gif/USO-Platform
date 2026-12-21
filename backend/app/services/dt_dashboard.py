@@ -28,7 +28,7 @@ from sqlalchemy.orm import Session
 
 from app.core import jalali
 from app.models.reference import Contractor, Province
-from app.models.workitem import Village, WorkItem
+from app.models.workitem import Assignment, Village, WorkItem
 from app.services import cpm_columns as C
 from app.services.drive_test_analytics import (
     AGE_BAND_KEY_BY_LABEL,
@@ -559,19 +559,26 @@ class DriveTestDashboard:
         return contractor_options(self._db, self._user)
 
 
-def contractor_options(db: Session, user) -> list[dict]:
+def contractor_options(db: Session, user, *, dt_only: bool = True) -> list[dict]:
     """The contractors a caller may filter by: their own for a contractor
-    account, else every active one. Shared with the Acceptance dashboard."""
+    account, else every active one. The Drive test dashboard (``dt_only``)
+    lists only companies that drive-tested for someone (a CPM DT SC or a drive
+    test assignment), plus "Site SC"; Acceptance keeps the full list."""
     stmt = select(Contractor.id, Contractor.name).order_by(Contractor.name)
     own = own_contractor_id(user)
     if own is not None:
         stmt = stmt.where(Contractor.id == own)
     else:
         stmt = stmt.where(Contractor.active.is_(True))
+        if dt_only:
+            used = select(WorkItem.dt_sc_contractor_id).where(
+                WorkItem.dt_sc_contractor_id.is_not(None)
+            ).union(select(Assignment.contractor_id))
+            stmt = stmt.where(Contractor.id.in_(used))
     return [
         {"id": cid, "name": name}
         for cid, name in db.execute(stmt).all()
-        if not C.is_status_word(name)
+        if not C.is_status_word(name) or (dt_only and name == C.SITE_SC)
     ]
 
 

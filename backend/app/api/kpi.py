@@ -41,6 +41,7 @@ from app.services.performance import export as perf_export
 from app.services.performance import holders as perf_holders
 from app.services.performance import month as perf_month
 from app.services.performance import ranking as perf_ranking
+from app.services.performance import ranking_score
 from app.services.performance import ranking_rules as perf_rules
 from app.services.performance import status as perf_status
 from app.services.audit import record_audit
@@ -320,6 +321,41 @@ def roles_ranking(
     """Every step of every group, both modes, in one response."""
     kpi.require_kpi_access(user)
     return perf_ranking.payload(db, user, from_, to)
+
+
+@router.get("/ranking/score")
+def roles_ranking_score(
+    tech: str = Query("both", description="ict, cra or both"),
+    year: int = Query(..., description="Shamsi year"),
+    month: int | None = Query(None, description="Shamsi month; empty for the year to date"),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> dict:
+    """UEP-70: every person's qty approved and 0-100 score for one period."""
+    kpi.require_kpi_access(user)
+    return ranking_score.board(db, tech, year, month)
+
+
+@router.get("/ranking/score/drill")
+def roles_ranking_score_drill(
+    group: str = Query(...), person: str = Query(...), tech: str = Query("both"),
+    year: int = Query(...), month: int | None = Query(None),
+    db: Session = Depends(get_db), user: User = Depends(get_current_user),
+) -> dict:
+    """UEP-70: the villages behind one person's Qty approved."""
+    kpi.require_kpi_access(user)
+    return ranking_score.drill(db, group, person, tech, year, month, limit=500)
+
+
+@router.get("/ranking/score/drill.xlsx", dependencies=[EXPORTER])
+def roles_ranking_score_drill_xlsx(
+    group: str = Query(...), person: str = Query(...), tech: str = Query("both"),
+    year: int = Query(...), month: int | None = Query(None),
+    db: Session = Depends(get_db), user: User = Depends(get_current_user),
+) -> Response:
+    kpi.require_kpi_access(user)
+    payload = ranking_score.drill(db, group, person, tech, year, month)
+    return _xlsx(perf_export.ranking_drill(payload), perf_export.filename("ranking", person))
 
 
 @router.put("/ranking/rules")

@@ -5,19 +5,19 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 import * as F from './fixtures.js'
-import { rankingDrill, rankingPayload } from './rankingFixtures.js'
 import { signIn } from './mockApi.js'
+
+const person = (name, qty, score) => ({
+  name, qty, score, villages: 100, done: 60, plan: 30, returned: 2, filed: 20, parts: { plan: 30, completion: 30, quality: 18 },
+})
+const names = (prefix, n) => Array.from({ length: n }, (_, i) => person(`${prefix} ${i + 1}`, 120 - i * 17, 90 - i * 6))
+const scorePayload = () => ({ groups: { contractor: names('Contractor', 6), coordinator: names('Coordinator', 6), regional_manager: names('RM', 4) } })
 
 const json = (route, body) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
 
 async function open(page, user, path) {
   await signIn(page, user)
-  await page.route('**/api/v1/kpi/ranking**', (route) => {
-    const p = new URL(route.request().url()).pathname
-    if (p.endsWith('.xlsx')) return route.fulfill({ status: 200, contentType: 'application/octet-stream', body: 'x' })
-    if (p.endsWith('/drill')) return json(route, rankingDrill())
-    return json(route, rankingPayload())
-  })
+  await page.route('**/api/v1/kpi/ranking/score**', (route) => json(route, scorePayload()))
   await page.goto(path)
   await expect(page.getByRole('region', { name: 'Contractors' })).toBeVisible({ timeout: 20000 })
   await page.waitForLoadState('networkidle')
@@ -25,8 +25,8 @@ async function open(page, user, path) {
 }
 
 const CASES = [
-  { name: 'both-approved', user: F.PM, path: '/reports/ranking?step=9' },
-  { name: 'ict-remaining', user: F.PM, path: '/reports/ranking?tech=ict&show=remaining&step=9' },
+  { name: 'both-approved', user: F.PM, path: '/reports/ranking' },
+  { name: 'ict-by-qty', user: F.PM, path: '/reports/ranking?tech=ict&by=qty' },
 ]
 
 for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]) {
@@ -44,13 +44,6 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768
         expect(doc.sw).toBeLessThanOrEqual(doc.iw)
         const [sh, ch] = await page.locator('.rp-body').evaluate((el) => [el.scrollHeight, el.clientHeight])
         expect(sh).toBeLessThanOrEqual(ch)
-        if (viewport.height === 900) {
-          // Real group sizes fit without the lists scrolling.
-          for (const el of await page.locator('.rk-list').all()) {
-            const [s, h] = await el.evaluate((n) => [n.scrollHeight, n.clientHeight])
-            expect(s).toBeLessThanOrEqual(h)
-          }
-        }
         if (process.env.SCREENSHOTS && viewport.width === 1440) {
           await page.screenshot({ path: `${process.env.SCREENSHOTS}/ranking-${c.name}-1440.png` })
         }
@@ -67,20 +60,3 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768
     }
   })
 }
-
-test('plays from the first step to the last (recorded)', async ({ browser }) => {
-  test.setTimeout(60000)
-  const dir = process.env.SCREENSHOTS || 'test-results'
-  const context = await browser.newContext({
-    baseURL: 'http://localhost:4173', viewport: { width: 1440, height: 900 }, recordVideo: { dir: `${dir}/video`, size: { width: 1440, height: 900 } },
-  })
-  const page = await context.newPage()
-  await signIn(page, F.PM)
-  await page.route('**/api/v1/kpi/ranking**', (route) => json(route, rankingPayload()))
-  await page.goto('/reports/ranking')
-  await expect(page.getByRole('region', { name: 'Contractors' })).toBeVisible({ timeout: 20000 })
-  await expect(page.getByRole('button', { name: 'Replay' })).toBeVisible({ timeout: 40000 })
-  await expect(page.getByRole('region', { name: 'Contractors' }).getByText('Paused · W10')).toBeVisible()
-  await page.waitForTimeout(1500)
-  await context.close()
-})

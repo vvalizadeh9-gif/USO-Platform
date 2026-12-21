@@ -886,7 +886,7 @@ def test_a_cpm_problem_category_is_the_dashboards_category(client, actors):
         _set("WorkItem", {"site": "S-prob"}, dt_problem_category=None)
 
 
-def test_cpm_acceptance_status_names_the_reason_and_uep_still_wins(client, actors):
+def test_cpm_acceptance_status_names_the_reason_and_wins_over_uep(client, actors):
     before = _status(client, actors["pm"])["columns"]
     _set("Village", {"village": "S-done-v3"}, cpm_ict_status="Pending", cpm_cra_status="Remain")
     _set("Village", {"village": "S-done-v2"}, cpm_ict_status="Reject", cpm_cra_status="reject")
@@ -896,12 +896,11 @@ def test_cpm_acceptance_status_names_the_reason_and_uep_still_wins(client, actor
         # a4: CRA had no reason of its own, so CPM's names it.
         assert cra["Remain"]["villages"] == 1 and cra["Remain"]["group"] == "Waiting"
         assert cra["Remain"]["note"] == "from CPM"
-        # a4's ICT item was sent, a3 has a UEP category, a2's CRA is in validation:
-        # what UEP recorded beats the CPM cell.
-        assert ict["Sent, waiting for ICT"]["villages"] == 1
-        assert ict[NEW_REJECTION]["villages"] == 1
-        assert cra["In validation"]["villages"] == 1
-        assert "Reject" not in cra
+        # UEP-70: the CPM cell is the reason wherever it has one; UEP's own
+        # reason only fills the blanks.
+        assert ict["Pending"]["villages"] == 1
+        assert ict["Reject"]["villages"] == 1
+        assert cra["Reject"]["villages"] == 1
         for key in ("ict", "cra"):
             assert columns[key]["pending"] == before[key]["pending"]
     finally:

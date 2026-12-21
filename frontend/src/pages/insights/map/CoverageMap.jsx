@@ -19,7 +19,7 @@ import CountUp from '../../../components/insights/CountUp'
 import RateRing from '../../../components/insights/RateRing'
 import { gapPts } from '../../../components/insights/insightsModel'
 import {
-  BANDS, PANEL_GAPS, bandCounts, bandOfRate, finding, journey, labelX, mapOf, onePct, rankText,
+  BANDS, PANEL_GAPS, bandCounts, bandOfRate, finding, fmtMeasure, journey, labelX, mapOf, measureOf, onePct, rankText,
   ranked, regionDrift, rowsFor, shortName, stepFrom, tipLines, wholePct,
 } from './coverageMap'
 import iranMap from './iranMap.json'
@@ -29,7 +29,7 @@ const MAP_WIDTH = iranMap.viewBox.split(' ').map(Number)[2]
 const NAME_PX = 12
 const FIGURE_PX = 14
 
-export default function CoverageMap({ data, map, initial = null }) {
+export default function CoverageMap({ data, map, measure = 'done_pct', initial = null }) {
   const shown = map
   const [picked, setPicked] = useState(initial)
   const [lockedBand, setLockedBand] = useState(null)
@@ -56,7 +56,8 @@ export default function CoverageMap({ data, map, initial = null }) {
     return () => document.removeEventListener('keydown', onKey)
   }, [picked])
 
-  const rows = useMemo(() => rowsFor(data, shown), [data, shown])
+  const rows = useMemo(() => rowsFor(data, shown, measure), [data, shown, measure])
+  const m = measureOf(measure)
   const meta = mapOf(shown)
   const national = data.national?.[shown] ?? null
   const counts = bandCounts(rows)
@@ -65,15 +66,15 @@ export default function CoverageMap({ data, map, initial = null }) {
 
   return (
     <div className="ins-map">
-      <section className="ins-card ins-mcard ins-rise" aria-label={`${meta.authority} ${meta.verb} map`}>
-        <h2 className="ins-h" data-testid="map-finding">{finding(shown, national, rows)}</h2>
+      <section className="ins-card ins-mcard ins-rise" data-ramp={m.ramp} aria-label={`${meta.authority} ${meta.verb} map`}>
+        <h2 className="ins-h" data-testid="map-finding">{measure === 'done_pct' ? finding(shown, national, rows) : `${meta.authority} ${m.label.toLowerCase()} by ${meta.noun}`}</h2>
         <Notes data={data} />
         <figure className="ins-mfig" data-testid={`cov-map-${shown}`}>
-          <MapLayer key={shown} rows={rows} meta={meta} picked={picked} band={lockedBand} hoverId={hoverId}
+          <MapLayer key={shown} rows={rows} meta={meta} measure={measure} picked={picked} band={lockedBand} hoverId={hoverId}
             onHover={setHoverId} onPick={pick} />
         </figure>
         <div className="ins-scale" role="group" aria-label="Approval rate bands">
-          {BANDS.map((b, i) => (
+          {bandLabels(m, rows).map((b, i) => (
             <button key={b.label} type="button" className="ins-sb" aria-pressed={lockedBand === i}
               onClick={() => setLockedBand((now) => (now === i ? null : i))}
               aria-label={`${b.label}: ${counts[i]} ${counts[i] === 1 ? meta.noun : meta.many}`}>
@@ -97,7 +98,7 @@ export default function CoverageMap({ data, map, initial = null }) {
             canStep={(dir) => stepFrom(rows, entry.id, dir) != null}
             onClose={() => setPicked(null)} />
         ) : (
-          <Overview key={shown} rows={rows} meta={meta} data={data} national={national} onPick={setPicked} onHover={setHoverId} />
+          <Overview key={`${shown}:${measure}`} rows={rows} meta={meta} measure={measure} data={data} national={national} onPick={setPicked} onHover={setHoverId} />
         )}
       </aside>
     </div>
@@ -125,7 +126,7 @@ function Notes({ data }) {
 
 /* ---------- the map ---------- */
 
-function MapLayer({ rows, meta, picked, band, hoverId, onHover, onPick }) {
+function MapLayer({ rows, meta, measure, picked, band, hoverId, onHover, onPick }) {
   const [tip, setTip] = useState(null)
   const svg = useRef(null)
   const { scale, fit } = useLabelFit(svg, rows, meta.shape)
@@ -169,7 +170,7 @@ function MapLayer({ rows, meta, picked, band, hoverId, onHover, onPick }) {
             onPick={() => onPick(d.id)} onHover={(e) => showTip(d, e)} onLeave={hideTip} />)}
         </g>
         <g className="ins-labels" pointerEvents="none" aria-hidden="true">
-          {drawn.map((d) => <Label key={d.id} d={d} small={small} fit={fit[d.id] ?? 2} picked={picked === d.id} />)}
+          {drawn.map((d) => <Label key={d.id} d={d} measure={measure} small={small} fit={fit[d.id] ?? 2} picked={picked === d.id} />)}
         </g>
       </svg>
       {tipped && (
@@ -243,7 +244,7 @@ function Shape({ d, meta, picked, hovered, onPick, onHover, onLeave }) {
   )
 }
 
-function Label({ d, small, fit, picked }) {
+function Label({ d, measure, small, fit, picked }) {
   const { entry } = d
   const name = shortName(d.name)
   const x = labelX(d.shape.label[0], name, small, MAP_WIDTH)
@@ -255,7 +256,7 @@ function Label({ d, small, fit, picked }) {
       <tspan x={x} dy="-0.15em" className={fit < 2 ? 'is-off' : undefined}>{name}</tspan>
       {entry?.figures && (
         <tspan x={x} dy="1.2em" className={fit < 1 ? 'ins-pc is-off' : 'ins-pc'}>
-          {entry.band == null ? '—' : wholePct(entry.rate)}
+          {entry.band == null ? '—' : fmtMeasure(entry.value, measure)}
         </tspan>
       )}
     </text>
@@ -265,8 +266,10 @@ function Label({ d, small, fit, picked }) {
 /* ---------- the side panel ---------- */
 
 /** Nothing picked: the country's two rings, then every shape ranked. */
-function Overview({ rows, meta, data, national, onPick, onHover }) {
+function Overview({ rows, meta, measure, data, national, onPick, onHover }) {
   const order = ranked(rows)
+  const pct = measureOf(measure).pct
+  const top = Math.max(1, ...rows.map((r) => r.value ?? 0))
   return (
     <div className="ins-pin">
       <div className="ins-ph">
@@ -286,10 +289,16 @@ function Overview({ rows, meta, data, national, onPick, onHover }) {
             <span className="ins-muted num">{r.rank ?? ''}</span>
             <span className="ins-nm" dir="auto">{r.name}</span>
             <span className="ins-bt">
-              <i className={r.band == null ? 'cov-fx' : `cov-f${r.band}`} style={{ width: `${r.band == null ? 0 : Math.max(0, Math.min(100, r.rate))}%` }} />
-              {national != null && <u style={{ left: `${national}%` }} />}
+              <i className={r.band == null ? 'cov-fx' : `cov-f${r.band}`} style={{ width: `${r.band == null ? 0 : Math.max(0, Math.min(100, pct ? r.value : (r.value * 100) / top))}%` }} />
+              {national != null && measure === 'done_pct' && <u style={{ left: `${national}%` }} />}
             </span>
-            <b className="num">{r.band == null ? '—' : wholePct(r.rate)}</b>
+            <b className="num">{r.band == null ? '—' : fmtMeasure(r.value, measure)}</b>
+            {r.all && <small className="ins-four ins-muted" aria-label="Done, done percent, pending, pending percent">
+              {['done_qty', 'done_pct', 'pending_qty', 'pending_pct'].map((k) => {
+                const v = { done_qty: r.all.done, done_pct: r.all.donePct, pending_qty: r.all.pending, pending_pct: r.all.pendingPct }[k]
+                return <span key={k} className={k === measure ? 'is-on' : undefined}>{fmtMeasure(v, k)}</span>
+              })}
+            </small>}
           </button>
         ))}
       </div>
@@ -354,7 +363,7 @@ function Headline({ rate, national, band }) {
     <div className="ins-hl">
       <b className="ins-big num">{wholePct(rate)}</b>
       {gap != null && (
-        <span className={`ins-pill ${gap >= 0 ? 'is-ok' : 'is-bad'}`}>{gap >= 0 ? '+' : '−'}{Math.abs(gap)} pts vs national</span>
+        <span className={`ins-pill ${gap >= 0 ? 'is-ok' : 'is-bad'}`}>{gap >= 0 ? `+${gap} above` : `${Math.abs(gap)} below`} national</span>
       )}
       <span className="ins-bt">
         <i className={band == null ? 'cov-fx' : `cov-f${band}`} style={{ width: `${rate == null ? 0 : Math.max(0, Math.min(100, rate))}%` }} />
@@ -389,4 +398,11 @@ function Stage({ stretch, figures, scope, scopeLabel }) {
       </div>
     </section>
   )
+}
+
+/** The legend's bands: the fixed rate bands, or sixths of the largest count. */
+function bandLabels(m, rows) {
+  if (m.pct) return BANDS
+  const max = Math.max(0, ...rows.map((r) => r.value ?? 0))
+  return BANDS.map((_, i) => ({ label: `${Math.round((max * i) / 6).toLocaleString('en-US')}${i === 5 ? '+' : ''}` }))
 }

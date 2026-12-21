@@ -5,6 +5,7 @@ Keeping this in one constant means a future CPM layout change is a
 single-file edit (maintainability).
 """
 
+import re
 import functools
 
 # ----- Master block (A..AT) : refreshed monthly by import -----
@@ -207,6 +208,23 @@ def normalize_dt_status(value: object) -> str | None:
     if low == "problematical":
         return DT_STATUS_PROBLEMATIC
     return text  # unknown — keep as-is rather than dropping data
+
+
+#: CPM's DT SC (AV) says this when the site contractor did the drive test. It
+#: is shown as typed, as the drive test contractor (UEP-70).
+SITE_SC = "Site SC"
+
+
+def cpm_label(text: str) -> str:
+    """A CPM ICT / CRA Status cell as a category label: first letter capital,
+    "Reject - X" read as "Reject · X" (UEP-70)."""
+    label = text[:1].upper() + text[1:] if text.islower() else text
+    return re.sub(r"\s+[-\u2013\u2014]\s+", " \u00b7 ", label)
+
+
+def is_site_sc(value: object) -> bool:
+    text = clean(value)
+    return text is not None and " ".join(text.split()).lower() == SITE_SC.lower()
 
 
 def is_status_word(value: object) -> bool:

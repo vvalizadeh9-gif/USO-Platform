@@ -14,7 +14,7 @@ const COORDINATOR = { id: 3, username: 'coord', full_name: 'Sara Karimi', role: 
 const CASES = [
   { name: 'pm-why', user: F.PM, path: '/reports/status', ready: 'Drive test not done' },
   { name: 'pm-holders', user: F.PM, path: '/reports/status?tab=holders', ready: 'What is left, by province' },
-  { name: 'pm-national', user: F.PM, path: '/reports/status?tab=national', ready: 'Ranked against national' },
+  { name: 'pm-national', user: F.PM, path: '/reports/status?tab=national', ready: 'Compare' },
   { name: 'coordinator', user: COORDINATOR, path: '/reports/status', lenses: coordinatorLenses, ready: 'Drive test not done' },
   { name: 'contractor', user: F.CONTRACTOR, path: '/reports/status', ready: 'Drive test not done' },
 ]

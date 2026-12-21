@@ -100,13 +100,13 @@
 .dtx .prow.on { background: var(--hov); box-shadow: inset 3px 0 0 var(--c); }
 .dtx .prow.dim .pn, .dtx .prow.dim b, .dtx .prow.dim em { color: var(--mute); }
 .dtx .prow.grp { box-shadow: inset 0 1px 0 var(--line); border-radius: 0 0 var(--uep-r-control-8) var(--uep-r-control-8); }
-.dtx .psel { display: grid; grid-template-columns: 150px minmax(0, 1fr) 52px 40px; align-items: center; gap: var(--uep-space-12); border: 0; background: none; padding: 0 4px 0 10px; text-align: start; min-height: 0; }
+.dtx .psel { display: grid; grid-template-columns: minmax(160px, 1.1fr) minmax(0, 0.7fr) 52px 40px; align-items: center; gap: var(--uep-space-12); border: 0; background: none; padding: 0 4px 0 10px; text-align: start; min-height: 0; }
 .dtx .prow.sub .pn { padding-inline-start: 18px; color: var(--ink2); }
 .dtx .prow.grp .pn { font-weight: var(--uep-weight-semibold); }
 .dtx .pgo { border: 0; background: none; border-radius: var(--uep-r-control-8); color: var(--mute); display: grid; place-items: center; opacity: .55; transition: opacity var(--uep-m-150), background-color var(--uep-m-150), color var(--uep-m-150); }
 .dtx .prow:hover .pgo, .dtx .pgo:focus-visible { opacity: 1; }
 .dtx .pgo:hover { background: var(--card); color: var(--ink); }
-.dtx .pn { display: flex; align-items: center; gap: var(--uep-space-8); font-size: var(--uep-t-14); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dtx .pn { display: flex; align-items: center; gap: var(--uep-space-8); font-size: var(--uep-t-14); color: var(--ink); white-space: normal; overflow-wrap: anywhere; line-height: 1.25; }
 .dtx .pn i { width: 8px; height: 8px; border-radius: var(--uep-r-2); flex: none; }
 .dtx .tr2 { height: 8px; border-radius: var(--uep-r-4); background: var(--card2); overflow: hidden; }
 .dtx .tr2 u { display: block; height: 100%; border-radius: var(--uep-r-4); transform-origin: left; transition: width var(--uep-m-240) var(--uep-m-ease); animation: ins-grow var(--uep-m-240) var(--uep-m-ease) backwards; animation-delay: calc(var(--i, 0) * var(--uep-m-bar-stagger)); }

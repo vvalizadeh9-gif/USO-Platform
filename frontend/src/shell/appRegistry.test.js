@@ -151,7 +151,7 @@ describe('Drive test rail without Dashboard', () => {
   it('labels and orders the Insights rail', () => {
     const insights = appsFor('PM').find((a) => a.id === 'insights')
     expect(insights.pages.map((p) => p.label)).toEqual([
-      'Drive test', 'Acceptance', 'Status', 'Map', 'Daybook', 'Ranking', 'Month book', 'Lifecycle gaps',
+      'Drive test', 'Acceptance', 'Status', 'Map', 'Daybook', 'Ranking', 'Lifecycle gaps',
     ])
   })
 })
@@ -233,11 +233,11 @@ describe('role access matrix in the registry', () => {
     expect(appGroupsFor(role).map((g) => g.id)).not.toContain('insights')
   })
 
-  // UEP-48: a flat Insights list; Month book is PM and Viewer only.
+  // UEP-48: a flat Insights list.
   const STAFF = ['dashboards', 'acceptance-dashboard', 'status', 'map', 'daybook', 'ranking']
   it.each([
-    ['PM', [...STAFF, 'month-book', 'gaps']],
-    ['Viewer', [...STAFF, 'month-book', 'gaps']],
+    ['PM', [...STAFF, 'gaps']],
+    ['Viewer', [...STAFF, 'gaps']],
     ['Coordinator', [...STAFF, 'gaps']],
     ['Contractor', [...STAFF, 'gaps']],
   ])('gives %s the flat Insights list', (role, pages) => {
