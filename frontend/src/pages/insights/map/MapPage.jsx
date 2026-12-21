@@ -1,15 +1,14 @@
-// Insights › Map (UEP-48): the page around the coverage map. The header's
-// tabs switch Drive test / ICT / CRA / ICT + CRA (?tab=dt|ict|cra|both).
+// Insights › Map (UEP-71): the page around the coverage map. The layer, Show
+// and As switches live in the map's left column and write ?tab= / ?measure=.
 import { useSearchParams } from 'react-router-dom'
 import PageHeader from '../../../components/PageHeader'
-import QueryTabs from '../../../components/insights/QueryTabs'
 import { useInsights } from '../../../components/insights/useInsights'
 import { pageNote } from '../../../components/insights/insightsModel'
 import { useAuth } from '../../../context/AuthContext'
 import { useFillPage } from '../../../components/pageMode'
 import { RpCard } from '../shared/parts'
 import CoverageMap from './CoverageMap'
-import { MAPS, MEASURES, mapOf, measureOf } from './coverageMap'
+import { mapOf, measureOf } from './coverageMap'
 import '../../../styles/insights.css'
 
 export default function MapPage() {
@@ -18,28 +17,28 @@ export default function MapPage() {
   const [params, setParams] = useSearchParams()
   const map = mapOf(params.get('tab')).key
   const measure = measureOf(params.get('measure')).key
-  const pickMeasure = (key) => setParams((prev) => {
+  const write = (change) => setParams((prev) => {
     const next = new URLSearchParams(prev)
-    if (key === 'done_pct') next.delete('measure')
-    else next.set('measure', key)
+    change(next)
     return next
   }, { replace: true })
+  const pickMap = (key) => write((next) => {
+    if (key === 'dt') next.delete('tab')
+    else next.set('tab', key)
+    next.delete('province')
+  })
+  const pickMeasure = (key) => write((next) => {
+    if (key === 'done_pct') next.delete('measure')
+    else next.set('measure', key)
+  })
   const { data, error, loading, retry } = useInsights('/gaps/map')
   return (
     <div className="ins ins-mappage">
-      <PageHeader
-        title="Map"
-        note={pageNote(user, 'approval rate on the map')}
-        tabs={<QueryTabs tabs={MAPS.map((m) => ({ id: m.key, label: m.label }))} value={map} label="Map" />}
-      />
+      <PageHeader title="Map" note={pageNote(user, 'approval rate on the map')} />
       <main className="ins-main">
-        <div className="ins-measure" role="group" aria-label="Measure">
-          <span className="ins-label">Measure</span>
-          {MEASURES.map((m) => (
-            <button key={m.key} type="button" aria-pressed={measure === m.key} onClick={() => pickMeasure(m.key)}>{m.label}</button>
-          ))}
-        </div>
-        {data ? <CoverageMap data={data} map={map} measure={measure} initial={params.get('province')} /> : <RpCard label="Map" loading={loading} error={error} onRetry={retry} />}
+        {data
+          ? <CoverageMap data={data} map={map} measure={measure} initial={params.get('province')} onMap={pickMap} onMeasure={pickMeasure} />
+          : <RpCard label="Map" loading={loading} error={error} onRetry={retry} />}
       </main>
     </div>
   )

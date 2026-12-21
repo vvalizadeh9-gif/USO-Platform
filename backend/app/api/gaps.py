@@ -17,7 +17,7 @@ from app.core.access import Feature as F, require_access
 from app.core.database import get_db
 from app.core.deps import get_current_user
 from app.models.reference import User
-from app.services import gap_export, gaps
+from app.services import gap_export, gaps, map_export
 
 _XLSX_MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
@@ -52,6 +52,22 @@ def gap_map(
     CRA region, for the coverage map. PM sees the country; every other role
     sees only the villages that roll up to their own key."""
     return gaps.coverage_map(db, user)
+
+
+@router.get("/map/export.xlsx", dependencies=[EXPORTER])
+def gap_map_export(
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """UEP-71: the map's figures (country, provinces, CRA regions) as Excel,
+    same payload and same scope as ``/gaps/map``."""
+    content = map_export.build(gaps.coverage_map(db, user))
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%d")
+    return Response(
+        content=content,
+        media_type=_XLSX_MEDIA_TYPE,
+        headers={"Content-Disposition": f'attachment; filename="UEP-Map-figures-{stamp}.xlsx"'},
+    )
 
 
 @router.get("/villages.xlsx", dependencies=[EXPORTER])

@@ -567,7 +567,7 @@ def test_the_removed_fields_are_gone(client, actors):
 def test_the_country_detail_is_the_hand_worked_one(client, actors):
     assert _map(client, actors["pm"])["total"]["detail"] == {
         "delivery": {
-            "assigned": _fig(6, 34),
+            "assigned": _fig(8, 40),
             "on_air": _fig(7, 38),
             "dt": _fig(6, 33),
         },
@@ -583,7 +583,7 @@ def test_a_province_detail_is_the_hand_worked_one(client, actors):
     rows = _map(client, actors["pm"])["provinces"]
     assert _named(rows, "Tehran")["detail"] == {
         "delivery": {
-            "assigned": _fig(1, 10),
+            "assigned": _fig(2, 14),
             "on_air": _fig(2, 14),
             "dt": _fig(2, 14),
         },
@@ -592,7 +592,7 @@ def test_a_province_detail_is_the_hand_worked_one(client, actors):
         "both": {"approved": _fig(0, 4)},
     }
     assert _named(rows, "Zanjan")["detail"]["delivery"] == {
-        "assigned": _fig(1, 5),
+        "assigned": _fig(2, 7),
         "on_air": _fig(1, 5),
         "dt": _fig(0, 0),
     }
@@ -728,6 +728,37 @@ def test_the_drive_test_and_both_stretches(client, actors):
     assert total["dt"]["sites"] == {"approved": 6, "reached": 7}
     assert (total["both"]["reached"], total["both"]["stopped"]) == (33, 24)
     assert total["both"]["sites"] == {"approved": 0, "reached": 6}
-    assert set(payload["national"]) == {"dt", "ict", "cra", "both"}
+    assert set(payload["national"]) == {"onair", "dt", "ict", "cra", "both"}
     for row in payload["provinces"]:
         assert row["dt"]["reached"] >= row["dt"]["sites"]["approved"], row["name"]
+
+
+def test_every_step_is_a_subset_of_the_one_above_it(client, actors):
+    """UEP-71: assignment is every live target site, so on air never exceeds it."""
+    payload = _map(client, actors["pm"])
+    for row in [*payload["provinces"], *payload["regions"], payload["total"]]:
+        d = row["detail"]["delivery"]
+        for unit in ("sites", "villages"):
+            assert d["assigned"][unit] >= d["on_air"][unit], row.get("name")
+            assert d["on_air"][unit] >= d["dt"][unit], row.get("name")
+
+
+def test_the_on_air_stretch_is_assigned_sites_that_are_on_air(client, actors):
+    total = _map(client, actors["pm"])["total"]
+    assert total["onair"]["sites"] == {"approved": 7, "reached": 8}
+    assert (total["onair"]["reached"], total["onair"]["stopped"]) == (8, 1)
+
+
+def test_the_map_export_is_a_workbook_of_the_same_figures(client, actors):
+    from io import BytesIO
+
+    from openpyxl import load_workbook
+
+    response = client.get("/api/v1/gaps/map/export.xlsx", headers=actors["pm"])
+    assert response.status_code == 200, response.text
+    book = load_workbook(BytesIO(response.content))
+    assert book.sheetnames == ["Summary", "Provinces", "CRA regions"]
+    summary = list(book["Summary"].iter_rows(values_only=True))
+    assert summary[0][0] == "Name" and summary[1][0] == "National"
+    assert summary[1][1] == 8 and summary[1][3] == 40
+    assert len(list(book["Provinces"].iter_rows())) > 2

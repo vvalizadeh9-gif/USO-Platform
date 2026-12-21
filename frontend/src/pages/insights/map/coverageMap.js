@@ -95,6 +95,8 @@ export function labelX(x, name, small, width) {
 /** The four maps, one at a time (the page header's tabs). `unit` is what
  * the figure counts, `verb` how the finding says it, `base` the footer. */
 export const MAPS = [
+  { key: 'onair', label: 'On air', authority: 'On air', shape: 'province', noun: 'province', many: 'provinces',
+    unit: 'sites', verb: 'on air', pending: 'Not on air', base: 'On-air sites over assigned sites' },
   { key: 'dt', label: 'Drive test', authority: 'Drive test', shape: 'province', noun: 'province', many: 'provinces',
     unit: 'sites', verb: 'done', base: 'Drive-tested work items over on-air work items' },
   { key: 'ict', label: 'ICT', authority: 'ICT', shape: 'province', noun: 'province', many: 'provinces',
@@ -104,7 +106,7 @@ export const MAPS = [
   { key: 'both', label: 'ICT + CRA', authority: 'ICT + CRA', shape: 'province', noun: 'province', many: 'provinces',
     unit: 'villages', verb: 'approved', base: 'Approved by both ICT and CRA over drive-tested villages' },
 ]
-export const mapOf = (key) => MAPS.find((m) => m.key === key) ?? MAPS[0]
+export const mapOf = (key) => MAPS.find((m) => m.key === key) ?? MAPS.find((m) => m.key === 'dt')
 
 /** The export key behind each panel village count. */
 export const PANEL_GAPS = {
@@ -247,4 +249,10 @@ export function regionDrift(provinces, asset) {
     .filter((row) => row.key && asset.provinces[row.key] && row.region)
     .filter((row) => asset.provinces[row.key].region !== row.region)
     .map((row) => ({ name: row.name, now: row.region, drawn: asset.provinces[row.key].region }))
+}
+
+/** Points above (+) or below (-) the national rate, rounded; null when either is missing. */
+export function vsNational(value, national) {
+  if (value == null || national == null) return null
+  return Math.round(value - national)
 }

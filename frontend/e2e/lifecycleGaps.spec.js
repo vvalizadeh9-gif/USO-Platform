@@ -99,7 +99,7 @@ for (const viewport of VIEWPORTS) {
 
     test('the coverage map fits, empty and with a shape selected', async ({ page }) => {
       await open(page, 'map')
-      await expect(page.getByRole('group', { name: 'provinces ranked, lowest first' })).toBeVisible()
+      await expect(page.getByRole('tab', { name: /^All \d+ provinces/ })).toBeVisible()
       await expectNoPageScroll(page)
 
       await page.locator('[data-shape="تهران"]').click({ force: true })
@@ -107,8 +107,8 @@ for (const viewport of VIEWPORTS) {
       await expectNoPageScroll(page)
       await shoot(page, 'map-province', viewport)
 
-      await page.getByRole('navigation', { name: 'Map' }).getByRole('link', { name: 'CRA', exact: true }).click()
-      await expect(page.getByRole('group', { name: 'CRA regions ranked, lowest first' })).toBeVisible()
+      await page.getByRole('group', { name: 'Layer' }).getByRole('button', { name: /^CRA/ }).click()
+      await expect(page.getByRole('tab', { name: /^All \d+ CRA regions/ })).toBeVisible()
       await page.locator('[data-shape="North"]').click({ force: true })
       await expect(page.getByRole('region', { name: 'North detail' })).toBeVisible()
       await expectNoPageScroll(page)
@@ -148,10 +148,10 @@ test.describe('export behind every number', () => {
 
   test('a map panel figure downloads its villages in that province', async ({ page }) => {
     await open(page, 'map')
-    await page.getByRole('navigation', { name: 'Map' }).getByRole('link', { name: 'ICT', exact: true }).click()
+    await page.getByRole('group', { name: 'Layer' }).getByRole('button', { name: /^ICT/ }).first().click()
     await expect(page.getByTestId('cov-map-ict')).toBeVisible()
     await page.locator('[data-shape="تهران"]').click({ force: true })
-    const panel = page.getByRole('region', { name: 'Tehran detail' })
+    const panel = page.getByRole('complementary', { name: 'Detail' })
     const button = panel.getByRole('button', { name: /^Export .* \(ICT pending · Tehran\)/ }).first()
     const { clicked, rows } = await download(page, button)
     expect(rows).toBe(clicked)

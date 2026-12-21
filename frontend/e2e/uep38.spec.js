@@ -105,9 +105,6 @@ for (const viewport of VIEWPORTS) {
       await check(page, 'area', viewport)
       await page.goto('/reports/map')
       await expect(page.getByTestId('cov-map-dt')).toBeVisible()
-      const tabs = page.getByRole('navigation', { name: 'Map' }).getByRole('link')
-      const [ict, cra] = [await tabs.nth(0).boundingBox(), await tabs.nth(1).boundingBox()]
-      expect(cra.y).toBe(ict.y)
       await check(page, 'map', viewport)
     })
 

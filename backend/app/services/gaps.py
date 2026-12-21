@@ -131,11 +131,12 @@ _COUNTRY = "__country__"
 # ICT, CRA and ICT + CRA are "approved" over "drive test done" villages, so
 # ICT + CRA is a real subset of each.
 
+STRETCH_ONAIR = "onair"
 STRETCH_DT = "dt"
 STRETCH_ICT = "ict"
 STRETCH_CRA = "cra"
 STRETCH_BOTH = "both"
-STRETCHES = (STRETCH_DT, STRETCH_ICT, STRETCH_CRA, STRETCH_BOTH)
+STRETCHES = (STRETCH_ONAIR, STRETCH_DT, STRETCH_ICT, STRETCH_CRA, STRETCH_BOTH)
 
 
 @dataclass(frozen=True)
@@ -323,6 +324,18 @@ def _fold(grid, key_of, empty=Cell) -> dict:
 def _site_scored(site: "SiteCell") -> dict:
     """The Drive test stretch, in work items: on-air sites that are drive-tested."""
     reached, passed = site.dt_reached_sites, site.dt_passed_sites
+    return {
+        "stopped": reached - passed,
+        "reached": reached,
+        "rate": kpi.pct(reached - passed, reached),
+        "low_sample": reached < kpi.LOW_SAMPLE_DT_DONE,
+        "sites": {"approved": passed, "reached": reached},
+    }
+
+
+def _onair_scored(site: "SiteCell") -> dict:
+    """UEP-71, the On air stretch, in sites: assigned sites that are on air."""
+    reached, passed = site.assigned_sites, site.on_air_sites
     return {
         "stopped": reached - passed,
         "reached": reached,
@@ -1010,8 +1023,8 @@ class SiteCell:
     """Site counts, and the villages of those sites, for one (province,
     contractor) cell."""
 
-    #: Delivery, over every live هدف village: a DT SC contractor assigned, on
-    #: air (temporary or permanent launch), drive test done.
+    #: Delivery, over every live هدف village: assigned (every live site), on air
+    #: (temporary or permanent launch, inside assigned), drive test done.
     assigned_sites: int = 0
     assigned_villages: int = 0
     on_air_sites: int = 0
@@ -1086,7 +1099,9 @@ def _site_grid(db: Session) -> dict[tuple[str | None, str | None], SiteCell]:
     every_ict = s.ict_ok == s.villages
     every_cra = s.cra_ok == s.villages
     delivery = {
-        "assigned": s.dt_sc.is_not(None),
+        # UEP-71: assignment is the whole programme (every live target site),
+        # so on air, drive test and approvals are each a subset of it.
+        "assigned": s.villages > 0,
         "on_air": s.stage.in_(kpi.onair_values(db) or [""]),
         "dt": dt,
     }
@@ -1201,6 +1216,7 @@ def coverage_map(db: Session, user) -> dict:
                 **_scored(cell, cra),
                 "sites": {"approved": site.cra_passed_sites, "reached": site.cra_reached_sites},
             },
+            "onair": _onair_scored(site),
             "dt": _site_scored(site),
             "both": {
                 **_scored(cell, both),

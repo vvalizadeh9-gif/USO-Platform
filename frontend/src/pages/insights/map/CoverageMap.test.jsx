@@ -28,7 +28,7 @@ const fig = (stopped, reached, low = false) => ({
 
 /** The server's rank: lowest first among the compared shapes. */
 function rank(rows) {
-  for (const key of ['dt', 'ict', 'cra', 'both']) {
+  for (const key of ['onair', 'dt', 'ict', 'cra', 'both']) {
     const compared = rows.filter((r) => r[key].reached && !r[key].low_sample)
       .sort((a, b) => a[key].approval_rate - b[key].approval_rate)
     rows.forEach((r) => {
@@ -47,14 +47,14 @@ function payload() {
   const provinces = rank(Object.entries(iranMap.provinces).map(([key, shape], i) => ({
     key, name: shape.en, region: shape.region, provinces: [],
     ict: key === QOM ? fig(0, 3, true) : fig(i, 100),
-    cra: fig(40, 80), dt: fig(10, 90), both: fig(50, 100),
+    cra: fig(40, 80), dt: fig(10, 90), both: fig(50, 100), onair: fig(5, 95),
     detail: detail(),
   })))
   const regions = rank(Object.keys(iranMap.regions).map((name, i) => ({
     name, provinces: provinces.filter((p) => p.region === name).map((p) => p.key),
-    ict: fig(10, 100), cra: fig(10 * i, 100), dt: fig(10, 100), both: fig(10, 100), detail: detail(),
+    ict: fig(10, 100), cra: fig(10 * i, 100), dt: fig(10, 100), both: fig(10, 100), onair: fig(10, 100), detail: detail(),
   })))
-  return { scoped: false, low_sample_threshold: 10, national: { dt: 80, ict: 64, cra: 70, both: 50 }, provinces, regions }
+  return { scoped: false, low_sample_threshold: 10, national: { onair: 90, dt: 80, ict: 64, cra: 70, both: 50 }, total: { detail: detail(), onair: fig(10, 100), dt: fig(20, 100), ict: fig(36, 100), cra: fig(30, 100), both: fig(50, 100) }, provinces, regions }
 }
 
 const shapes = (map) => screen.getByTestId(`cov-map-${map}`).querySelectorAll('path[data-shape]')
@@ -96,12 +96,24 @@ describe('the map', () => {
 })
 
 describe('picking a shape', () => {
-  it('ranks every shape in the panel until one is picked', async () => {
+  it('lists every shape on the All tab, lowest first, and opens one on click', async () => {
     render(<CoverageMap data={payload()} map="ict" />)
-    const list = screen.getByRole('group', { name: 'provinces ranked, lowest first' })
-    expect(within(list).getAllByRole('button')[0]).toHaveTextContent(last[1].en)
-    await userEvent.click(within(list).getAllByRole('button')[0])
-    expect(panel()).toHaveTextContent(`#1 of 30, lowest first`)
+    await userEvent.click(screen.getByRole('tab', { name: /^All 31 provinces · ICT/ }))
+    const rows = screen.getAllByRole('row')
+    expect(rows.some((r) => r.textContent.startsWith('National'))).toBe(true)
+    const body = rows.filter((r) => r.querySelector('.mp-rowb'))
+    expect(body[0]).toHaveTextContent(last[1].en)
+    await userEvent.click(within(body[0]).getByRole('button'))
+    expect(panel()).toHaveTextContent('#1 of 30, lowest first')
+  })
+
+  it('sorts the All tab by a clicked header', async () => {
+    render(<CoverageMap data={payload()} map="ict" />)
+    await userEvent.click(screen.getByRole('tab', { name: /^All 31/ }))
+    const head = screen.getByRole('columnheader', { name: /^%/ })
+    expect(head).toHaveAttribute('aria-sort', 'ascending')
+    await userEvent.click(within(head).getByRole('button'))
+    expect(head).toHaveAttribute('aria-sort', 'descending')
   })
 
   it('lifts the picked shape; ‹ › step by rate; Esc and × clear', async () => {
@@ -109,8 +121,10 @@ describe('picking a shape', () => {
     await userEvent.click(shape('ict', 'تهران'))
     expect(shape('ict', 'تهران')).toHaveAttribute('aria-pressed', 'true')
     expect(panel()).toHaveTextContent('Tehran')
-    expect(panel()).toHaveTextContent('The journey, in villages')
-    expect(panel()).toHaveTextContent(/above national/)
+    const side = screen.getByRole('complementary', { name: 'Detail' })
+    expect(side).toHaveTextContent('Journey')
+    expect(side).toHaveTextContent(/vs national/)
+    expect(side).toHaveTextContent('Approved by both')
     const before = panel().textContent.match(/#(\d+) of/)[1]
     await userEvent.click(screen.getByRole('button', { name: 'Previous, lower rate' }))
     expect(panel().textContent).toContain(`#${Number(before) - 1} of`)
@@ -146,5 +160,33 @@ describe('the four tabs (UEP-63)', () => {
       expect(screen.getByTestId('map-finding')).toHaveTextContent(text)
       unmount()
     }
+  })
+})
+
+describe('the left column (UEP-71)', () => {
+  it('has an On air layer that counts on-air sites over assigned', () => {
+    render(<CoverageMap data={payload()} map="onair" />)
+    expect(shapes('onair')).toHaveLength(31)
+    expect(screen.getByTestId('map-finding')).toHaveTextContent(/On air: 90% on air nationally/)
+  })
+
+  it('asks for a layer, and for Show and As, through the callbacks', async () => {
+    const onMap = vi.fn()
+    const onMeasure = vi.fn()
+    render(<CoverageMap data={payload()} map="dt" measure="done_pct" onMap={onMap} onMeasure={onMeasure} />)
+    const layers = within(screen.getByRole('group', { name: 'Layer' }))
+    await userEvent.click(layers.getByRole('button', { name: /^CRA/ }))
+    expect(onMap).toHaveBeenCalledWith('cra')
+    await userEvent.click(within(screen.getByRole('group', { name: 'Show' })).getByRole('button', { name: 'Pending' }))
+    expect(onMeasure).toHaveBeenCalledWith('pending_pct')
+    await userEvent.click(within(screen.getByRole('group', { name: 'As' })).getByRole('button', { name: 'Qty' }))
+    expect(onMeasure).toHaveBeenCalledWith('done_qty')
+  })
+
+  it('offers PDF and Excel export', () => {
+    render(<CoverageMap data={payload()} map="dt" />)
+    const exp = within(screen.getByRole('group', { name: 'Export this screen' }))
+    expect(exp.getByRole('button', { name: 'PDF' })).toBeInTheDocument()
+    expect(exp.getByRole('button', { name: 'Excel' })).toBeInTheDocument()
   })
 })
