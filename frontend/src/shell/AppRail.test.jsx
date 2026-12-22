@@ -1,5 +1,5 @@
-// UEP-31 §1.2: the four pipeline steps show no rail count (the strip shows it);
-// Remediation and Submissions keep theirs, and Home's counts are unchanged.
+// UEP-83: every step of the Drive test app shows how much waits in it, as
+// Home counts it.
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -15,11 +15,13 @@ beforeEach(() => localStorage.clear())
 const COUNTS = { hc_assign: 48, hc_review: 12, dt_assign: 38, dt_review: 7, hc_reroutes: 3, submit_to_ict: 9 }
 
 describe('the Drive test rail', () => {
-  it('hides the counts the flow strip already shows', () => {
+  it('shows what waits in every step', () => {
     const app = appsFor(userWithAccess({ role: { name: 'PM' } })).find((a) => a.id === 'drive-test')
     render(<MemoryRouter><AppRail app={app} activePage={app.pages[1]} counts={COUNTS} /></MemoryRouter>)
-    for (const n of ['48', '12', '38', '7']) expect(screen.queryByText(n)).toBeNull()
-    expect(screen.getByRole('link', { name: /Problematic basket/ })).toHaveTextContent('3')
+    expect(screen.getAllByRole('link', { name: /Assign/ }).map((link) => link.textContent)).toEqual([expect.stringContaining('48'), expect.stringContaining('38')])
+    expect(screen.getByRole('link', { name: /Results/ })).toHaveTextContent('12')
+    expect(screen.getByRole('link', { name: /Review/ })).toHaveTextContent('7')
+    expect(screen.getByRole('link', { name: /Problematic/ })).toHaveTextContent('3')
     expect(screen.getByRole('link', { name: /Submissions/ })).toHaveTextContent('9')
     // Home still adds every queue up.
     expect(appCount(app, COUNTS)).toBe(48 + 12 + 38 + 7 + 3 + 9)
@@ -127,6 +129,6 @@ describe('the Design C rail', () => {
     expect(localStorage.getItem('uep-rail')).toBe('collapsed')
     for (const link of within(rail).getAllByRole('link')) expect(link).toHaveAttribute('data-tip')
     // The labels stay for screen readers.
-    expect(screen.getByRole('link', { name: /Problematic basket/ })).toHaveAttribute('data-tip', 'Problematic basket')
+    expect(screen.getByRole('link', { name: /Problematic/ })).toHaveAttribute('data-tip', 'Problematic')
   })
 })

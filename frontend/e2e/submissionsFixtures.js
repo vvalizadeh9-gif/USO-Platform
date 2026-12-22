@@ -120,11 +120,11 @@ export function cpmOnly() {
 
 /** POST /submissions/share: the package of a selection. */
 export function share() {
-  const head = ['ردیف', 'استان', 'کد آبادی', 'نام آبادی', 'Site ID', 'آبادی های تحت پوشش']
+  const head = ['ردیف', 'کد آبادی', 'استان', 'آبادی های تحت پوشش', 'Site ID', 'Comment']
   return {
     villages: 64, sites: 41, reports: 61, size_bytes: 74000000, excel_name: 'MTN_Irancell_Drive_Test_40.xlsx',
     parts: [{ part: 1, name: 'MTN_Irancell_Drive_Test_40.zip', provinces: PROVINCES }],
-    table: [head, ...Array.from({ length: 5 }, (_, i) => [i + 1, PROVINCES[i % 5], String(252000 + i), `آبادی ${i}`, `E${8500 + i}`, ''])],
+    table: [head, ...Array.from({ length: 5 }, (_, i) => [i + 1, String(252000 + i), PROVINCES[i % 5], `آبادی ${i}`, `E${8500 + i}`, ''])],
     link: null,
   }
 }
