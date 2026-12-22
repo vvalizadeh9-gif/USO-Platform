@@ -1,11 +1,15 @@
-import PipelinePage from './pipeline/PipelinePage'
+import { Navigate } from 'react-router-dom'
+import AssignPage from './dtapp/AssignPage'
+import ProblematicPage from './dtapp/ProblematicPage'
+import ResultsPage from './dtapp/ResultsPage'
+import { useAddress } from './dtapp/useAddress'
 
-/**
- * Health check: steps 1–3 of the site pipeline and the Remediation and
- * Re-routes loops (UEP-06). The same page as Drive test, on its own steps;
- * see pages/pipeline/PipelinePage.jsx and lib/pipelineSteps.js for the URLs,
- * including the legacy `?tab=basket`, `results`, `dt-assign` and `dt-review`.
- */
+/** /health-check: Assign, Results, and the Problematic basket (UEP-83). */
 export default function HealthCheck() {
-  return <PipelinePage page="hc" />
+  const { address, redirect, onView, onBatch } = useAddress('hc')
+  if (redirect) return <Navigate to={redirect} replace />
+  const { tab, view, find, late, batch } = address
+  if (tab === 'checks') return <ResultsPage key={find} view={view} onView={onView} find={find} late={late} batchId={batch} onBatch={onBatch} />
+  if (tab === 'remediation') return <ProblematicPage key={find} view={view} onView={onView} find={find} late={late} />
+  return <AssignPage key={find} process="hc" find={find} late={late} />
 }

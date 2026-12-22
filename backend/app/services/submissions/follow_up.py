@@ -135,6 +135,7 @@ def late_rows(db: Session, user: User, c: MojriClock | None = None) -> list[dict
     return [
         {
             "item_id": r.id, "batch_number": r.number, "village_id": r.village_id,
+            "work_item_id": r.work_item_id,
             "site_code": r.site_code, "site_type": r.site_type,
             "village_code": r.village_code, "village_name": r.village_name,
             "province": r.province, "cra_region": r.cra_region,

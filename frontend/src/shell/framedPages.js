@@ -16,6 +16,14 @@ const FRAMED_PAGES = [
   '/filing/:authority/letter',
   '/validation/:authority',
   '/acceptance/basket',
+  // Drive test (UEP-83)
+  '/health-check',
+  '/drive-test',
+  '/submissions',
+  '/submissions/batches/:number',
+  '/my-health-check',
+  '/my-drive-tests',
+  '/my-submissions',
 ]
 
 export const isFramedPage = (pathname) => FRAMED_PAGES.some((pattern) => matchPath(pattern, pathname))

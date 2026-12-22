@@ -990,6 +990,7 @@ body.dark .uui {
   --uep-ik-air: #1e40af;         /* drive-tested */
   --uep-ik-air-pale: #9db2e6;
   --uep-ik-done: #0b7a5b;        /* accepted */
+  --uep-ik-done-soft: #def1e8;   /* behind a green icon */
   --uep-ik-wait: #e0a100;        /* waiting, in review */
   --uep-ik-wait-ink: #855b00;
   --uep-ik-bad: #c02a30;         /* rejected, missed, gap */

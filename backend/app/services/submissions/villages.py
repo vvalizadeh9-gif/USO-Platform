@@ -50,7 +50,7 @@ def your_villages(db: Session, user: User) -> list[dict]:
     for r in db.execute(scope.in_scope(stmt, db, user)).all():
         status, days = _status(r, c)
         rows.append({
-            "village_id": r.village_id, "site_code": r.site_code, "site_type": r.site_type,
+            "work_item_id": r.work_item_id, "village_id": r.village_id, "site_code": r.site_code, "site_type": r.site_type,
             "village_code": r.village_code, "village_name": r.village_name,
             "province": r.province, "cra_region": r.cra_region,
             "status": status, "days": days, "batch_number": r.number,
