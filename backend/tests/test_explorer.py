@@ -225,7 +225,7 @@ def test_response_shape(world):
 
     assert set(body) == {
         "id", "site_code", "status", "general", "journey", "acceptance_started",
-        "villages", "counts", "village_history", "workflow",
+        "villages", "counts", "letters", "village_history", "workflow",
     }
     assert body["site_code"] == "W4318"
     assert set(body["general"]) == {
@@ -239,7 +239,7 @@ def test_response_shape(world):
     assert body["general"]["site_type"] == "Greenfield"
     assert set(body["villages"][0]["ict"]) == {
         "status", "phase", "filed_date", "decided_date", "days", "round", "filed", "refiled",
-        "case",
+        "case", "letter_id",
     }
     assert body["general"]["dt_date"] == "2026-09-30"
 
@@ -589,6 +589,7 @@ def test_list_shape_and_default_order(world):
     assert _codes(body) == ["W0001", "W0002", "W4318", "W5000", "WQ001", "WQ020"]
     assert body["total"] == 6 and body["next_cursor"] is None
     row = next(r for r in body["items"] if r["site_code"] == "W4318")
+    assert row.pop("stage_late_days") == row["stage_days"] - 14
     assert row == {
         "id": world["main"], "site_code": "W4318", "province": world["home_name"],
         "type": "Greenfield", "requested_technology": ["3G", "4G"], "hadaf_villages": 3,

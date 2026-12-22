@@ -22,21 +22,23 @@ from __future__ import annotations
 
 import base64
 import json
+from collections import defaultdict
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 
 from sqlalchemy import (
     ColumnElement,
     Select,
     and_,
     case,
+    false,
     func,
     literal,
     or_,
     select,
 )
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from app.core import jalali
 from app.core.digits import to_latin
@@ -44,9 +46,17 @@ from app.models.reference import Contractor, Province, User
 from app.models.workitem import Site, Village, WorkItem
 from app.services import kpi
 from app.services import lifecycle_stage as LS
-from app.services.explorer_journey import STAGE_DONE, days_between
-from app.services.cpm_columns import normalize_persian
+from app.services import my_work_status as S
+from app.services.acceptance_requests import open_request_clause
+from app.services.cpm_columns import DT_STATUS_DONE, normalize_persian
 from app.services.explorer import raise_missing
+from app.services.explorer_journey import (
+    SIDE_APPROVED,
+    SIDE_PENDING,
+    SIDE_REJECTED,
+    STAGE_DONE,
+    days_between,
+)
 from app.services.tech_parser import KNOWN_TECHNOLOGIES, parse_technologies
 from app.services.visibility import explorer_work_item_ids
 
@@ -78,6 +88,9 @@ class ListQuery:
     types: tuple[str, ...] = ()
     techs: tuple[str, ...] = ()
     dt_contractors: tuple[int, ...] = ()
+    dt_unassigned: bool = False  # sites with no DT contractor, beside the chosen ones
+    stages: tuple[str, ...] = ()
+    late: bool = False
     sort: str = SORT_SITE
     direction: str = "asc"
     ids: tuple[int, ...] = ()  # an export of a selection
@@ -105,7 +118,7 @@ def _like(term: str) -> str:
 
 
 def _hadaf(db: Session) -> ColumnElement[bool]:
-    """A live هدف village: the record page's rule (``explorer._hadaf_villages``)."""
+    """A live هدف village: the record page's rule (``explorer.hadaf_villages``)."""
     return and_(
         Village.deleted_at.is_(None),
         Village.target_classification.in_(kpi.target_values(db) or [""]),
@@ -145,6 +158,7 @@ def _base(db: Session, user: User, hadaf: ColumnElement[bool]) -> tuple[Select, 
         .group_by(Village.work_item_id)
         .subquery()
     )
+    builder = aliased(Contractor)
     cols = _Columns(hadaf_count=func.coalesce(counts.c.n, 0))
     stmt = (
         select(
@@ -156,6 +170,7 @@ def _base(db: Session, user: User, hadaf: ColumnElement[bool]) -> tuple[Select, 
             cols.hadaf_count.label("hadaf_villages"),
             Contractor.id.label("dt_contractor_id"),
             Contractor.name.label("dt_contractor_name"),
+            builder.name.label("site_contractor"),
             WorkItem.lifecycle_stage,
             WorkItem.lifecycle_stage_since,
         )
@@ -163,6 +178,7 @@ def _base(db: Session, user: User, hadaf: ColumnElement[bool]) -> tuple[Select, 
         .join(Site, WorkItem.site_id == Site.id)
         .outerjoin(Province, Site.province_id == Province.id)
         .outerjoin(Contractor, WorkItem.dt_sc_contractor_id == Contractor.id)
+        .outerjoin(builder, WorkItem.site_contractor_id == builder.id)
         .outerjoin(counts, counts.c.work_item_id == WorkItem.id)
         .where(WorkItem.deleted_at.is_(None))
         .where(WorkItem.id.in_(explorer_work_item_ids(user, db)))
@@ -170,7 +186,25 @@ def _base(db: Session, user: User, hadaf: ColumnElement[bool]) -> tuple[Select, 
     return stmt, cols
 
 
-def _narrow(stmt: Select, query: ListQuery, hadaf: ColumnElement[bool]) -> Select:
+def _late_clause(limits: dict[str, int | None], today: date) -> ColumnElement[bool]:
+    """``lifecycle_stage.is_late`` in SQL: open longer than the stage's SLA."""
+    since = WorkItem.lifecycle_stage_since
+    return or_(false(), *(
+        and_(WorkItem.lifecycle_stage == LS.stage_index(stage), since < today - timedelta(days=limit))
+        for stage, limit in limits.items() if limit is not None and stage != STAGE_DONE
+    ))
+
+
+def _by_contractor(query: ListQuery) -> ColumnElement[bool] | None:
+    column = WorkItem.dt_sc_contractor_id
+    wanted = [column.in_(query.dt_contractors)] if query.dt_contractors else []
+    if query.dt_unassigned:
+        wanted.append(column.is_(None))
+    return or_(*wanted) if wanted else None
+
+
+def _narrow(stmt: Select, query: ListQuery, hadaf: ColumnElement[bool],
+            limits: dict[str, int | None], today: date) -> Select:
     """Search and filters. Applied inside the scope, so they only narrow it."""
     term = query.term
     if term:
@@ -189,8 +223,13 @@ def _narrow(stmt: Select, query: ListQuery, hadaf: ColumnElement[bool]) -> Selec
         stmt = stmt.where(or_(*(
             WorkItem.requested_technology.ilike(f"%{t}%") for t in query.techs
         )))
-    if query.dt_contractors:
-        stmt = stmt.where(WorkItem.dt_sc_contractor_id.in_(query.dt_contractors))
+    by_contractor = _by_contractor(query)
+    if by_contractor is not None:
+        stmt = stmt.where(by_contractor)
+    if query.stages:
+        stmt = stmt.where(WorkItem.lifecycle_stage.in_([LS.stage_index(s) for s in query.stages]))
+    if query.late:
+        stmt = stmt.where(_late_clause(limits, today))
     if query.ids:
         stmt = stmt.where(WorkItem.id.in_(query.ids))
     return stmt
@@ -281,7 +320,9 @@ def _stage(r, today: date, limits: dict[str, int | None]) -> dict:
     """The row's stage, days in it and lateness, from the cached columns."""
     stage = LS.stage_key(r.lifecycle_stage)
     days = days_between(r.lifecycle_stage_since, today) if stage != STAGE_DONE else None
-    return {"stage": stage, "stage_days": days, "stage_late": LS.is_late(limits, stage, days)}
+    late = LS.is_late(limits, stage, days)
+    return {"stage": stage, "stage_days": days, "stage_late": late,
+            "stage_late_days": days - limits[stage] if late else 0}
 
 
 def _row(r, today: date, limits: dict[str, int | None]) -> dict:
@@ -296,6 +337,7 @@ def _row(r, today: date, limits: dict[str, int | None]) -> dict:
             {"id": r.dt_contractor_id, "name": r.dt_contractor_name}
             if r.dt_contractor_id is not None else None
         ),
+        "site_contractor": r.site_contractor,
         "village_match": None,
         **_stage(r, today, limits),
     }
@@ -326,8 +368,9 @@ def list_sites(db: Session, user: User, query: ListQuery, *,
     """One page of the list, its total, and the cursor for the next page."""
     today = today or jalali.tehran_today()
     hadaf = _hadaf(db)
+    limits = LS.stage_limits(db)
     stmt, cols = _base(db, user, hadaf)
-    stmt = _narrow(stmt, query, hadaf)
+    stmt = _narrow(stmt, query, hadaf, limits, today)
     total = db.execute(select(func.count()).select_from(stmt.subquery())).scalar_one()
 
     keys = _keys(cols, query)
@@ -339,7 +382,6 @@ def list_sites(db: Session, user: User, query: ListQuery, *,
 
     more = len(rows) > limit
     rows = rows[:limit]
-    limits = LS.stage_limits(db)
     items = [_row(r, today, limits) for r in rows]
     hits = _village_hits(db, [i["id"] for i in items], query.term, hadaf)
     for item in items:
@@ -355,6 +397,41 @@ def list_sites(db: Session, user: User, query: ListQuery, *,
 def export_rows(db: Session, user: User, query: ListQuery, limit: int) -> list[dict]:
     """The rows the list shows for ``query``, in its order, for a spreadsheet."""
     return list_sites(db, user, query, limit=limit)["items"]
+
+
+def _export_side(stored: str | None, asked: bool) -> str:
+    """A side as the record page calls it: a rejection already asked for again
+    waits for its new answer (``explorer_journey.side_status``)."""
+    display = S.display_status(stored)
+    if display == S.APPROVED:
+        return SIDE_APPROVED
+    return SIDE_REJECTED if display == S.REJECTED and not asked else SIDE_PENDING
+
+
+def export_villages(db: Session, user: User, query: ListQuery, rows: list[dict]) -> list[dict]:
+    """One row per هدف village of the exported ``rows``, in their order, with
+    its site's columns. One query, whatever the number of sites. ICT and CRA
+    stay empty until the site's drive test is done, as on the record page."""
+    hadaf = _hadaf(db)
+    stmt, _cols = _base(db, user, hadaf)
+    sites = _narrow(stmt, query, hadaf, LS.stage_limits(db), jalali.tehran_today())
+    villages: dict[int, list[dict]] = defaultdict(list)
+    for v in db.execute(
+        select(Village.work_item_id, Village.village_code, Village.village_name,
+               Village.ict_status, Village.cra_status, WorkItem.dt_status,
+               open_request_clause(Village.id, ("ICT",)).label("ict_asked"),
+               open_request_clause(Village.id, ("CRA",)).label("cra_asked"))
+        .join(WorkItem, Village.work_item_id == WorkItem.id)
+        .where(hadaf, Village.work_item_id.in_(sites.with_only_columns(WorkItem.id)))
+        .order_by(Village.village_code, Village.id)
+    ):
+        tested = v.dt_status == DT_STATUS_DONE
+        villages[v.work_item_id].append({
+            "village_code": v.village_code, "village_name": v.village_name,
+            "ict": _export_side(v.ict_status, v.ict_asked) if tested else None,
+            "cra": _export_side(v.cra_status, v.cra_asked) if tested else None,
+        })
+    return [{**row, **village} for row in rows for village in villages[row["id"]]]
 
 
 # --------------------------------------------------------------------------

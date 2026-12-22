@@ -30,6 +30,7 @@ from app.services import cpm_columns as C
 from app.services import dt_ssv
 from app.services import explorer_journey as J
 from app.services import my_work_status as S
+from app.services.explorer_letters import attach_letters
 from app.services.explorer_village_history import village_history
 from app.services.submissions import journey as submission_journey
 from app.services.drive_test_analytics import is_dt_done
@@ -88,11 +89,11 @@ def raise_missing(db: Session, work_item_id: int) -> None:
     raise SiteNotFound(work_item_id)
 
 
-def _hadaf_villages(db: Session, wi: WorkItem) -> list[Village]:
+def hadaf_villages(db: Session, work_item_id: int) -> list[Village]:
     """The site's live هدف villages, acceptance rows attached, in code order."""
     rows = db.execute(
         select(Village)
-        .where(Village.work_item_id == wi.id, Village.deleted_at.is_(None))
+        .where(Village.work_item_id == work_item_id, Village.deleted_at.is_(None))
         .options(selectinload(Village.acceptances))
         .order_by(Village.village_code, Village.id)
     ).scalars().all()
@@ -298,11 +299,12 @@ def site_record(
     """The whole record page for one site. Raises :class:`SiteNotFound`."""
     today = today or jalali.tehran_today()
     wi = _work_item(db, user, work_item_id)
-    hadaf = _hadaf_villages(db, wi)
+    hadaf = hadaf_villages(db, wi.id)
     ids = [v.id for v in hadaf]
     rounds, requests = _rounds(db, ids), _requests(db, ids)
     villages = [_village(v, wi, rounds, requests, today) for v in hadaf]
     _attach_cases(db, user, villages)
+    letters = attach_letters(db, villages)
 
     accepting = is_dt_done(wi)
     sends = submission_journey.site_sends(db, wi.id)
@@ -321,6 +323,7 @@ def site_record(
         "acceptance_started": accepting,
         "villages": villages,
         "counts": J.counts(villages),
+        "letters": letters,
         "village_history": village_history(db, wi.id, {v.village_code: v.village_name for v in hadaf}),
         "workflow": _workflow(wi),
     }
