@@ -2,8 +2,8 @@
    totals, the three cards of Why not done, the Who holds it table and the
    Against national ranking. Every colour and radius is a token. */
 
-/* The three states' colours, as in the kit's own charts. */
-:is(.st-hold i, .st-rank i) {
+/* The states' colours, as in the kit's own charts. */
+.st-rank i {
   &.is-waiting { background: var(--uep-ik-wait); }
   &.is-rejected { background: var(--uep-ik-bad); }
   &.is-notFiled { background: var(--uep-ik-none); }
@@ -41,40 +41,16 @@
 
 /* ---- Who holds it: one line each, three bars ---- */
 .ik-card.is-holders { flex: 1; }
-.st-table { flex: 1; min-height: 0; margin: 0 -8px; overflow: auto; border-radius: var(--uep-hm-r-tile); scrollbar-width: thin; scrollbar-color: var(--uep-ik-scrollbar) transparent; }
-.uep-shell :is(.st-table, .st-ranks):focus-visible { outline: 2px solid var(--uep-hm-ink); outline-offset: -2px; }
-.st-table table { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; }
-.st-table :is(th, td) { padding: 0; border: 0; color: inherit; font-size: 14px; font-weight: var(--uep-weight-regular); letter-spacing: 0; text-align: left; text-transform: none; }
-.st-table thead th { position: sticky; z-index: 2; top: 0; height: 36px; border-bottom: 1px solid var(--uep-hm-line); background: var(--uep-hm-card); }
-.st-table thead th:first-child { width: 27%; }
-.st-table tfoot :is(th, td) { position: sticky; z-index: 2; bottom: 0; height: 40px; border-top: 1px solid var(--uep-hm-line); background: var(--uep-hm-card); }
-.st-table :is(thead button, .st-open, .st-again, button.st-hold) { border: 0; background: none; transition: background-color var(--uep-hm-fast); }
-.st-table thead button { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px; border-radius: var(--uep-hm-r-label); font-weight: var(--uep-weight-semibold); }
-.st-table thead button:hover { background: var(--uep-hm-fill); }
-.st-table thead small { color: var(--uep-hm-sub); font-size: 14px; font-weight: var(--uep-weight-regular); }
-.st-way { opacity: 0; rotate: 90deg; }
-.st-way.is-ascending { rotate: -90deg; }
-:is(.st-way.is-ascending, .st-way.is-descending, .st-table thead button:hover .st-way) { opacity: 1; }
-.st-table tbody :is(th, td) { height: 40px; }
-.st-table tbody tr:hover :is(th, td) { background: var(--uep-hm-fill); }
-.st-table tbody th { border-radius: var(--uep-hm-r-tile) 0 0 var(--uep-hm-r-tile); }
-.st-table tbody td:last-child { border-radius: 0 var(--uep-hm-r-tile) var(--uep-hm-r-tile) 0; }
-.st-plain { display: block; padding: 0 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.uep-shell .st-ranks:focus-visible { outline: 2px solid var(--uep-hm-ink); outline-offset: -2px; }
+.ik-table :is(.st-open, .st-again) { border: 0; background: none; transition: background-color var(--uep-hm-fast); }
 .st-open { display: flex; align-items: center; gap: 8px; width: 100%; height: 36px; padding: 0 8px; border-radius: var(--uep-hm-r-chip); white-space: nowrap; }
 .st-open svg { transition: rotate 240ms var(--uep-ease-calm); }
 .st-open[aria-expanded='true'] svg { rotate: 90deg; }
 .st-open small { overflow: hidden; color: var(--uep-hm-sub); font-size: 14px; text-overflow: ellipsis; }
-.st-hold { box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr) 48px; align-items: center; gap: 10px; width: 100%; height: 36px; padding: 0 24px 0 8px; border-radius: var(--uep-hm-r-chip); }
-.st-table button.st-hold:hover { background: var(--uep-hm-soft); }
-.st-hold s { text-decoration: none; }
-.st-hold u { display: flex; gap: 2px; min-width: 4px; height: 18px; }
-.st-hold i { flex-basis: 0; min-width: 3px; border-radius: var(--uep-ik-r-bar); }
-.st-hold b { font-size: 16px; font-variant-numeric: tabular-nums; text-align: right; }
-.st-hold.is-nil b { color: var(--uep-hm-sub); font-weight: var(--uep-weight-regular); }
 .is-sub th span, .is-sub td[colspan] { padding-left: 32px; color: var(--uep-hm-sub); }
 .is-sub th span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.is-sub .st-hold u { height: 10px; }
-.is-sub .st-hold b { font-size: 14px; font-weight: var(--uep-weight-medium); }
+.is-sub .ik-held u { height: 10px; }
+.is-sub .ik-held b { font-size: 14px; font-weight: var(--uep-weight-medium); }
 .st-again { padding: 0; font-weight: var(--uep-weight-semibold); }
 
 /* ---- Against national: ranked in columns of at most eleven ---- */
@@ -96,7 +72,7 @@
 /* ---- Motion: a view slides in, its bars grow with the kit's charts ---- */
 @keyframes st-turn { from { opacity: 0; transform: translateX(12px); } }
 .ik-page:not(.is-entering) :is(.st-stops, .is-holders, .is-rank) { animation: st-turn 300ms var(--uep-ease-calm); }
-.ik-page:is(.is-entering, .is-regrowing) :is(.st-hold u, .st-rank i) { transform-origin: left; animation: ik-growx 700ms var(--uep-ease-calm) backwards; }
+.ik-page:is(.is-entering, .is-regrowing) .st-rank i { transform-origin: left; animation: ik-growx 700ms var(--uep-ease-calm) backwards; }
 .ik-page.is-entering .is-stop:nth-child(2) { animation-delay: 60ms; }
 .ik-page.is-entering .is-stop:nth-child(3) { animation-delay: 120ms; }
 
@@ -135,7 +111,6 @@
   .st-stops { max-height: none; grid-template-columns: minmax(0, 1fr); }
   .ik-card.is-stop > .ik-lines { flex: none; grid-template-rows: none; grid-auto-rows: 36px; }
   .ik-card:is(.is-holders, .is-rank) > header { flex-wrap: wrap; }
-  .st-table table { min-width: 720px; }
   .ik-card.is-holders { flex: none; height: 560px; }
   .st-ranks { grid-template-columns: minmax(0, 1fr); }
   .st-ranks ol { grid-auto-rows: 36px; }

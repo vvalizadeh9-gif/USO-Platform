@@ -11,20 +11,17 @@ drive test of on-air sites, approvals of drive-tested villages.
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Iterable
+from collections.abc import Iterable
 from dataclasses import dataclass
 from io import BytesIO
 
 from fastapi import HTTPException
 from openpyxl import Workbook
-from openpyxl.cell import WriteOnlyCell
-from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
-from openpyxl.utils import get_column_letter
 from sqlalchemy.orm import Session
 
 from app.core import jalali
-from app.core.spreadsheet import formula_safe
 from app.services import gaps, kpi
+from app.services.insights_sheet import DEFAULT_WIDTH, Column, add_sheet, filter_on, open_sheet
 from app.services.performance import groupings
 from app.services.performance.export import village_table
 from app.services.performance.village_rows import place_villages
@@ -32,13 +29,7 @@ from app.services.performance.village_rows import place_villages
 SHEET_PROVINCES, SHEET_REGIONS, SHEET_VILLAGES = "Provinces", "CRA regions", "Villages"
 NATIONAL, OWN_AREA, NO_PROVINCE = "National", "Your area", "No province"
 _PERCENT = "0%"
-_HEADER_FONT = Font(bold=True, color="1A1A1A")
-_HEADER_FILL = PatternFill("solid", fgColor="FFCC00")
-_HEADER_ALIGN = Alignment(vertical="center", wrap_text=True)
-_TOTAL_FONT = Font(bold=True)
-_TOTAL_BORDER = Border(top=Side(style="thin"))
-_HEADER_HEIGHT = 32
-_NAME_WIDTH, _WIDTH = 26, 14
+_NAME_WIDTH, _WIDTH = 26, DEFAULT_WIDTH
 
 
 @dataclass(frozen=True, slots=True)
@@ -58,14 +49,6 @@ STEPS = (
     Step(gaps.STRETCH_CRA, "CRA approved", "CRA pending", "villages"),
     Step(gaps.STRETCH_BOTH, "Both approved", "Both pending", "villages"),
 )
-
-
-@dataclass(frozen=True, slots=True)
-class Column:
-    header: str
-    read: Callable[[dict], object]
-    width: int = _WIDTH
-    number_format: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -107,8 +90,8 @@ def _place_columns(label: str, *, with_region: bool) -> list[Column]:
     ]
 
 
-def _place_rows(rows: Iterable[dict], total: dict) -> list[dict]:
-    """The places by name, then what has no place, then the total."""
+def _place_rows(rows: Iterable[dict]) -> list[dict]:
+    """The places by name, then what has no place."""
     placed, unplaced = [], []
     for row in rows:
         if row["attribution"] == gaps.OWNED:
@@ -117,57 +100,18 @@ def _place_rows(rows: Iterable[dict], total: dict) -> list[dict]:
             unplaced.append({**row, "name": NO_PROVINCE})
         else:
             unplaced.append(row)
-    return [*sorted(placed, key=lambda r: r["name"].casefold()), *unplaced, total]
+    return [*sorted(placed, key=lambda r: r["name"].casefold()), *unplaced]
 
 
 # ----- Sheets -----------------------------------------------------------------
 
 
-def _header_cell(ws, text: str) -> WriteOnlyCell:
-    cell = WriteOnlyCell(ws, value=text)
-    cell.font, cell.fill, cell.alignment = _HEADER_FONT, _HEADER_FILL, _HEADER_ALIGN
-    return cell
-
-
-def _open_sheet(book: Workbook, title: str, headers: list[str], widths: Iterable[int]):
-    """A sheet with the yellow header; header and first column stay in view."""
-    ws = book.create_sheet(title)
-    ws.freeze_panes = "B2"
-    ws.row_dimensions[1].height = _HEADER_HEIGHT
-    for index, width in enumerate(widths, start=1):
-        ws.column_dimensions[get_column_letter(index)].width = width
-    ws.append([_header_cell(ws, text) for text in headers])
-    return ws
-
-
-def _filter_on(ws, columns: int, rows: int) -> None:
-    ws.auto_filter.ref = f"A1:{get_column_letter(columns)}{rows + 1}"
-
-
-def _place_cell(ws, column: Column, row: dict, *, is_total: bool) -> WriteOnlyCell:
-    cell = WriteOnlyCell(ws, value=formula_safe(column.read(row)))
-    if column.number_format:
-        cell.number_format = column.number_format
-    if is_total:
-        cell.font, cell.border = _TOTAL_FONT, _TOTAL_BORDER
-    return cell
-
-
-def _add_places(book: Workbook, title: str, columns: list[Column], rows: list[dict]) -> None:
-    ws = _open_sheet(book, title, [c.header for c in columns], (c.width for c in columns))
-    last = len(rows) - 1
-    for index, row in enumerate(rows):
-        ws.append([_place_cell(ws, c, row, is_total=index == last) for c in columns])
-    # The total stays out of the filter, so sorting never moves it.
-    _filter_on(ws, len(columns), last)
-
-
 def _add_villages(book: Workbook, villages: dict) -> None:
     header, lines = village_table(villages["rows"], villages["own"])
-    ws = _open_sheet(book, SHEET_VILLAGES, header, (_WIDTH + 4 for _ in header))
+    ws = open_sheet(book, SHEET_VILLAGES, header, (_WIDTH + 4 for _ in header))
     for line in lines:
         ws.append(line)
-    _filter_on(ws, len(header), len(villages["rows"]))
+    filter_on(ws, len(header), len(villages["rows"]))
 
 
 # ----- The file ---------------------------------------------------------------
@@ -207,10 +151,10 @@ def build(db: Session, user, *, province: str | None = None, region: str | None 
     total = {**payload["total"], "name": OWN_AREA if payload["scoped"] else NATIONAL}
 
     book = Workbook(write_only=True)
-    _add_places(book, SHEET_PROVINCES, _place_columns("Province", with_region=True),
-                _place_rows(payload["provinces"], total))
-    _add_places(book, SHEET_REGIONS, _place_columns("CRA region", with_region=False),
-                _place_rows(payload["regions"], total))
+    add_sheet(book, SHEET_PROVINCES, _place_columns("Province", with_region=True),
+              _place_rows(payload["provinces"]), total)
+    add_sheet(book, SHEET_REGIONS, _place_columns("CRA region", with_region=False),
+              _place_rows(payload["regions"]), total)
     _add_villages(book, place_villages(db, user, *(place or ())))
     buffer = BytesIO()
     book.save(buffer)

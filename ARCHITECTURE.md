@@ -818,7 +818,7 @@ in 1405. Since UEP-09 it answers two questions, one tab each:
 
 | Question | Tab |
 |---|---|
-| Who did what, by day, week, month, year or custom range? | **Daybook** (everyone, UEP-43b) |
+| Who did what, by day, week or month? | **Activity** (everyone, UEP-43b, UEP-78) |
 | Where does everything stand right now, and why isn't the rest done? | **Status** (everyone, UEP-43a) |
 | What happened in a month, and who does it belong to? | **Month** (PM, Viewer) |
 | Where do things stand today, against national? | **Area** (PM, Viewer) / **My area** (everyone else) |
@@ -830,11 +830,11 @@ links land on the role's first tab with `?lens=&key=` kept.
 
 | Role | Tabs, in order | Lands on |
 |---|---|---|
-| PM | Daybook · Status · Ranking · Month · Area · Map | Month |
-| Viewer | Daybook · Status · Ranking · Month · Area · Map (read-only) | Month |
-| Regional Manager | Daybook · Status · Ranking · My area · Map | My area |
-| Coordinator | Daybook · Status · Ranking · My area · Map | My area |
-| Contractor | Daybook · Status · Ranking · My area · Map | My area |
+| PM | Activity · Status · Ranking · Month · Area · Map | Month |
+| Viewer | Activity · Status · Ranking · Month · Area · Map (read-only) | Month |
+| Regional Manager | Activity · Status · Ranking · My area · Map | My area |
+| Coordinator | Activity · Status · Ranking · My area · Map | My area |
+| Contractor | Activity · Status · Ranking · My area · Map | My area |
 | Admin | none: 403 on every route | n/a |
 
 Both tabs share one layout: a **measure list** on the left (`MeasureList.jsx`,
@@ -1072,7 +1072,7 @@ villages" for every scope; for a contractor it is the sites of their in-app
 assignments, as in UEP-40.
 
 **"DT done" on Status** is Area's measure (`is_dt_done`: it includes
-CPM-imported Done sites), which differs from the Daybook's "DT done today" (an
+CPM-imported Done sites), which differs from Activity's "DT done today" (an
 event on a day). A site counts as **approved** only if it has at least one
 village and **all** its villages are approved (`definitions.site_approved`).
 
@@ -1127,12 +1127,12 @@ step in the query.
   response; `PUT /kpi/ranking/rules` (PM, Admin; 403 otherwise);
   `GET /kpi/ranking/drill` and `/drill.xlsx`.
 
-### Daybook (UEP-43b)
+### Activity (UEP-43b as Daybook, UEP-78)
 
-Who did what, on a day, week, month, year or custom range. **Nothing is
+Who did what, on a day, in a week or in a month (`/reports/activity`). **Nothing is
 stored**: `app/services/activity/` derives events from the domain records
-each time, and the same events feed every number, the activity list, the drill
-panel and the Excel file, so a number and the file behind it cannot differ.
+each time, and the same events feed every number, the activity list and the
+Excel files, so a number and the file behind it cannot differ.
 
 | Event | Source and time | Credit |
 |---|---|---|
@@ -1149,41 +1149,41 @@ letter number or "N/A" is never folded. Counting dedupes: a drive test by its
 site, anything else once per (authority, village) in the period.
 **Imports are never events** (`imports.py`): drive tests, assignments and
 submissions with `source` "import", and case events carrying `import_batch`
-or `backfill`. They show only as a note under "Who is moving".
-Daybook covers target villages only, like Month.
+or `backfill`. Activity covers target villages only, like Month.
 
-`GET /kpi/daybook/summary` (gauge, four tiles with "vs usual", rows, quiet
-rows), `/feed` (30 per page, `before` key) and `/feed/new?since=` (the live
-count) take `period`, `from`, `to`, `lens`, `contractor`, `coordinator`,
-`province`, `region` and `type`; `/drill` and `/drill.xlsx` add `metric` and
-`authority`; `/export.xlsx` writes the page. Event keys are
-`<epoch ms>:<source>:<id>`, so they sort by time. Weeks are Saturday to Friday,
-Friday is the weekend, "today" is Tehran's, and periods before Mehr 1405 are
-`recorded: false`. "vs usual" (`periods.py`) compares with the same weekday of
-the last four weeks (Day), the last four full weeks (Week), the previous month
-or year cut to the days elapsed (Month, Year; a year needs a full recorded
-year), or the same length before (Custom). Below eight usual activities the
-delta is a plain difference; from +100% it is "x2.3"; it is red only when 20%
-or more below usual. A custom range is at most 800 days.
+`counting.py` turns events into the four figures (`dt`, `filed`, `ict`, `cra`).
+A unit counted twice belongs to the owner of its latest record, so every
+grouping adds up to the totals. The **coordinator** of a unit is the coordinator
+of its province on that day, not who pressed the button. Work without an owner is
+a last row ("No contractor", "No coordinator", "No province").
+
+| Endpoint (`/kpi/daybook/...`, the paths kept their name) | Answer |
+|---|---|
+| `summary?period=&from=&lens=` | the period with its `prev` and `next`, the totals, everyone of the grouping |
+| `feed?period=&from=&type=&contractor=&coordinator=&province=&before=` | 30 activities, their count and the figures of the filter |
+| `feed/new?since=` | how many are newer (same filters) |
+| `export.xlsx` | one sheet per grouping, and Activity by village |
+| `feed.xlsx` | Activity by village, as the list is filtered |
+
+`type` is one of the four figures; `ict` and `cra` include the rejected ones.
+Event keys are `<epoch ms>:<source>:<id>`, so they sort by time. `periods.py`:
+weeks are Saturday to Friday, months Shamsi, "today" is Tehran's, and nothing
+goes before Mehr 1405 or past today.
 
 Scope is the Roles Performance scope, enforced on the server: PM and Viewer
-everything; a coordinator or regional manager their provinces and regions with
-all the people in them; a contractor their own company only (the contractor
-lens is hidden, and lens=contractor or another company is 403); basket teams
-none. The quiet rows ("No activity, 38 sites waiting DT, last action 6 days
-ago") reuse the Status entries.
+everything; a coordinator or regional manager their provinces with all the
+people in them; a contractor its own company, by province only (another lens or
+company is 403); basket teams none. Both files need the Exports permission.
 
 Migration `d7a2c4e8b1f5` adds three indexes (`drive_tests.coordinator_reviewed_at`,
 `acceptance_submissions.submitted_at`, `acceptance_case_events.created_at`).
 
-Frontend: `DaybookTab` with `PeriodControls`, `PeriodGauge`, `FilterChips`,
-`ActivityFeed` and `useDaybookFeed`; the rules (URL state, wording, drill
-requests) are in `daybookModel.js`. The whole view is in the URL
-(`/reports/kpi/daybook?period=&from=&to=&lens=&province=&type=`). The Home
-`DrillPanel` (`kind: 'status'`) takes `endpoint`, `xlsx` and a fixed `unit`
-for Daybook. The feed polls `/feed/new` every 60 s while the page is visible
-and on focus (Day, today only) and inserts nothing until the person clicks
-"N new activities".
+Frontend: `pages/insights/activity/`. `useActivityView` holds the view in the
+URL (`?period=&from=&lens=&type=&<lens>=`; an old `year`, `custom` or `region`
+link opens the nearest view), `useActivityFeed` the list. A number filters the
+list only. `/feed/new` is asked every 60 s while the page is visible and on
+focus, when the period holds today; nothing changes until the person clicks
+"N new, show", which reads the cards, the table and the list again.
 
 ### Code layout
 

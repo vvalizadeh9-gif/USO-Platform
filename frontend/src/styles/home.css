@@ -6,7 +6,7 @@
       the empty card (.hw-empty), the skeleton (.h-skel) and the footer
       (.hf-footer), used by the work pages, Explorer and Admin.
    2. Home itself: .uep-home-page and the uh- classes. Light only.
-   3. The right-side panel (.hd-), shared with Ranking and Daybook.
+   3. The right-side panel (.hd-), shared with Ranking.
    =================================================================== */
 
 .uep-home {

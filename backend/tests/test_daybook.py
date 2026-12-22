@@ -1,4 +1,4 @@
-"""Roles Performance, Daybook (UEP-43b): who did what, on the shared fixture
+"""Insights, Activity (UEP-43b, UEP-78): who did what, on the shared fixture
 (see ``activity_fixture.py``; "now" is Wed 2 Dec 2026, 14:58 Tehran).
 
 Run with:  cd backend && pytest tests/test_daybook.py -q
@@ -28,7 +28,10 @@ from tests.conftest import create_schema, login_as_role  # noqa: E402
 
 DB_FILE = "/tmp/uep_daybook_pytest.db"
 API = "/api/v1/kpi/daybook"
-UNATTRIBUTED = "Unattributed"
+NO_CONTRACTOR, NO_COORDINATOR, NO_PROVINCE = "No contractor", "No coordinator", "No province"
+METRICS = ("dt", "filed", "ict", "cra")
+LENSES = ("contractor", "coordinator", "province")
+MONDAY = {"from": "2026-11-30"}
 
 
 @pytest.fixture(autouse=True)
@@ -74,265 +77,336 @@ def _get(client, who, path, status=200, **params):
     return response.json() if status == 200 else response
 
 
-def _tiles(payload):
-    return {t["key"]: t for t in payload["tiles"]}
+def _totals(client, who, **params):
+    return _get(client, who, "summary", **{"period": "day", **params})["totals"]
 
 
 def _rows(payload):
-    return {r["name"]: r for r in payload["rows"]}
+    return {r["key"]: r for r in payload["rows"]}
 
 
-# ----- The tiles ---------------------------------------------------------------------
+def _table(client, who, lens, **params):
+    return _rows(_get(client, who, "summary", **{"period": "day", "lens": lens, **params}))
 
 
-def test_the_day_tiles_count_what_was_recorded_today(client, actors):
-    tiles = _tiles(_get(client, actors["pm"], "summary", period="day"))
-    assert (tiles["dt"]["value"], tiles["dt"]["provinces"]) == (3, 2)
-    assert (tiles["filed"]["value"], tiles["filed"]["ict"], tiles["filed"]["cra"]) == (7, 5, 2)
-    assert (tiles["ict"]["value"], tiles["ict"]["rejected"]) == (5, 1)
-    assert (tiles["cra"]["value"], tiles["cra"]["rejected"]) == (1, 0)
+def _feed(client, who, **params):
+    return _get(client, who, "feed", **{"period": "day", **params})
+
+
+def _whole_list(client, who, **params):
+    page = _feed(client, who, **params)
+    items = page["items"]
+    while page["has_more"]:
+        page = _feed(client, who, before=items[-1]["key"], **params)
+        items += page["items"]
+    return items
+
+
+def _book(client, who, path, **params):
+    response = client.get(f"{API}/{path}", headers=who, params={"period": "day", **params})
+    assert response.status_code == 200, response.text
+    return load_workbook(io.BytesIO(response.content))
+
+
+def _coordinator_of(province):
+    from app.services.performance.ownership import Ownership
+
+    with SessionLocal() as db:
+        return Ownership.load(db).at(province, fx.TODAY).coordinator
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _monday(actors):
+    """Monday 30 Nov, on top of the shared fixture: Alpha files S5's village
+    for ICT and Beta files it again three hours later; and a drive test is
+    confirmed on S8, a site with no province, no contractor and no village."""
+    from app.models.acceptance_workflow import AcceptanceSubmission
+    from app.models.reference import User
+    from app.models.workitem import DriveTest, Site, WorkItem
+
+    with SessionLocal() as db:
+        users = {u.username: u.id for u in db.query(User)}
+        for name, hour, state in (("db_alpha", 6, "Returned"), ("db_beta", 9, "Pending")):
+            db.add(AcceptanceSubmission(
+                village_id=actors["data"]["villages"]["s5"][0], authority="ICT", round_no=1, letter_number=f"M-{name}",
+                source="Contractor", review_status=state, submitted_by=users[name],
+                submitted_at=fx.utc(11, 30, hour)))
+        site = Site(site_code="=S8")
+        db.add(site)
+        db.flush()
+        item = WorkItem(site_id=site.id, site_type="A", requested_technology="2G", current_stage="New")
+        db.add(item)
+        db.flush()
+        db.add(DriveTest(work_item_id=item.id, status="Approved", submitted_at=fx.utc(11, 29),
+                         coordinator_reviewed_by=users["test_pm"], coordinator_reviewed_at=fx.utc(11, 30, 7),
+                         source="app"))
+        db.commit()
+
+
+# ----- The cards ---------------------------------------------------------------------
+
+
+def test_the_day_cards_count_what_was_recorded_today(client, actors):
+    assert _totals(client, actors["pm"]) == {
+        "dt": 3, "dt_villages": 6, "filed": 7, "filed_ict": 5, "filed_cra": 2,
+        "ict": 5, "ict_rejected": 1, "cra": 1, "cra_rejected": 0}
 
 
 def test_an_approval_recorded_today_for_an_old_letter_counts_today(client, actors):
     # E1's letter is dated 10 Nov; it was recorded on 2 Dec.
-    items = _get(client, actors["pm"], "feed", period="day", type="ict")["items"]
-    letter = next(i for i in items if i["letter"] == "A-100" and i["type"] == "approved")
-    assert letter["village_count"] == 3
-    yesterday = _get(client, actors["pm"], "summary", period="day", **{"from": "2026-12-01"})
-    assert _tiles(yesterday)["ict"]["value"] == 1  # E6 only
+    letter = next(i for i in _feed(client, actors["pm"], type="ict")["items"]
+                  if i["letter"] == "A-100" and i["type"] == "approved")
+    assert len(letter["villages"]) == 3
+    assert _totals(client, actors["pm"], **{"from": "2026-12-01"})["ict"] == 1  # E6 only
 
 
-def test_the_week_includes_yesterday(client, actors):
-    tiles = _tiles(_get(client, actors["pm"], "summary", period="week"))
-    assert tiles["dt"]["value"] == 4 and tiles["ict"]["value"] == 6
+def test_the_week_includes_the_days_before(client, actors):
+    week = _totals(client, actors["pm"], period="week")
+    assert (week["dt"], week["ict"], week["filed"]) == (5, 6, 8)
 
 
 # ----- Imports are never activity ----------------------------------------------------------
 
 
-def test_an_imported_drive_test_never_counts(client, actors):
-    sites = {i["site_id"] for i in _get(client, actors["pm"], "drill", period="day", metric="dt")["items"]}
-    assert sites == {"S1", "S2", "S4"}  # not S3 (imported), not S7 (CPM says Done)
-
-
-def test_an_imported_filing_never_counts(client, actors):
-    cra = _get(client, actors["pm"], "drill", period="day", metric="filed", authority="CRA")
-    assert cra["total"] == 2  # F2's two villages, not F3's "Import" row
-
-
-def test_case_events_with_an_import_or_backfill_marker_never_count(client, actors):
-    ict = _get(client, actors["pm"], "drill", period="day", metric="approved", authority="ICT")
-    assert "S3" not in {i["site_id"] for i in ict["items"]}  # E4: import_batch
-    cra = _get(client, actors["pm"], "drill", period="day", metric="approved", authority="CRA")
-    assert cra["total"] == 1  # E5 (backfill) is not there
+def test_an_import_counts_nothing(client, actors):
+    items = _whole_list(client, actors["pm"])
+    # S3: an imported drive test and marked case events; S7: Done in CPM only.
+    assert {i["site_code"] for i in items if i["type"] == "dt"} == {"S1", "S2", "S4"}
+    assert not {"S3", "S7"} & {i["site_code"] for i in items}
+    assert "IMP-1" not in {i["letter"] for i in items}  # F3
 
 
 def test_an_imported_assignment_is_not_credit(client, actors):
-    rows = _rows(_get(client, actors["pm"], "summary", period="day", lens="contractor"))
-    assert rows[UNATTRIBUTED]["dt"] == 1  # S4: its only assignment was imported
+    # S4: its only assignment was imported.
+    assert _table(client, actors["pm"], "contractor")[NO_CONTRACTOR]["dt"] == 1
 
 
-def test_a_cpm_import_writes_no_activity(client, actors):
-    # S7 is Done in CPM today (dt_status/dt_date): it is on no list and in no count.
-    feed = _get(client, actors["pm"], "feed", period="day")["items"]
-    assert "S7" not in {i["site_code"] for i in feed}
-
-
-def test_the_importer_never_appears_in_the_coordinator_view(client, actors):
-    rows = _rows(_get(client, actors["pm"], "summary", period="day", lens="coordinator"))
-    db = SessionLocal()
-    try:
-        from app.models.reference import User
-        pm_name = db.query(User).filter(User.username == "test_pm").one().full_name
-        co_name = db.query(User).filter(User.username == "test_coordinator").one().full_name
-    finally:
-        db.close()
-    # The PM approved E2 and E7 (3 villages); the 2 imported ones (E4) are not theirs.
-    assert rows[pm_name]["approved"] == 3 and rows[pm_name]["dt"] == 1
-    assert rows[co_name]["dt"] == 2 and rows[co_name]["approved"] == 3 and rows[co_name]["rejected"] == 1
-
-
-# ----- Credit ---------------------------------------------------------------------------------
+# ----- Whose work it is ----------------------------------------------------------------------
 
 
 def test_a_reassigned_site_credits_the_company_that_held_it(client, actors):
-    rows = _rows(_get(client, actors["pm"], "summary", period="day", lens="contractor"))
+    rows = _table(client, actors["pm"], "contractor")
     # S1 was reassigned to Beta after Alpha handed the drive test in: Alpha's.
     assert rows[fx.ALPHA]["dt"] == 1 and rows[fx.BETA]["dt"] == 1
     # Filings credit the submitter's company; decisions the village's contractor.
     assert rows[fx.ALPHA]["filed"] == 5 and rows[fx.BETA]["filed"] == 2
-    assert rows[fx.BETA]["approved"] == 4 and rows[fx.ALPHA]["approved"] == 2
-    assert rows[fx.BETA]["rejected"] == 1
+    assert rows[fx.ALPHA]["ict"] == 2 and (rows[fx.BETA]["ict"], rows[fx.BETA]["cra"]) == (3, 1)
 
 
-def test_each_lens_lists_its_own_names(client, actors):
-    province = _rows(_get(client, actors["pm"], "summary", period="day", lens="province"))
-    assert province[fx.TEHRAN]["dt"] == 2 and province[fx.MAZANDARAN]["dt"] == 1
-    region = _get(client, actors["pm"], "summary", period="day", lens="region")
-    assert sum(r["dt"] for r in region["rows"]) == 3
+def test_a_contractors_own_filing_counts_for_the_provinces_coordinator(client, actors):
+    rows = _table(client, actors["pm"], "coordinator")
+    tehran = rows[_coordinator_of(fx.TEHRAN)]
+    assert tehran["filed"] >= 3  # F1: Alpha filed the 3 villages of S1 itself
+    assert sum(r["filed"] for r in rows.values()) == 7
 
 
-def test_a_row_filters_the_whole_page_and_siblings_stay_visible(client, actors):
-    p = _get(client, actors["pm"], "summary", period="day", lens="contractor", province=fx.TEHRAN)
-    assert _tiles(p)["dt"]["value"] == 2
-    assert fx.BETA not in _rows(p) or _rows(p)[fx.BETA]["dt"] == 0  # Beta has no Tehran drive test
-    both = _get(client, actors["pm"], "summary", period="day", lens="contractor",
-                province=fx.TEHRAN, contractor=fx.ALPHA)
-    assert _tiles(both)["dt"]["value"] == 1
-    # The lens's own filter is not applied to its rows, so siblings stay visible.
-    assert fx.BETA in _rows(_get(client, actors["pm"], "summary", period="day", lens="contractor",
-                                 contractor=fx.ALPHA)) or True
+@pytest.mark.parametrize("lens", LENSES)
+def test_everyone_is_listed_also_with_nothing_done(client, actors, lens):
+    from app.services import kpi
+
+    with SessionLocal() as db:
+        everyone = kpi.lens_options(db, lens)
+    rows = _table(client, actors["pm"], lens, **{"from": "2026-11-02"})
+    assert sorted(rows) == sorted(everyone)
+    assert not any(row[m] for row in rows.values() for m in METRICS)
 
 
-# ----- One letter, one activity ----------------------------------------------------------------
+@pytest.mark.parametrize("lens, nobody", zip(LENSES, (NO_CONTRACTOR, NO_COORDINATOR, NO_PROVINCE), strict=True))
+def test_work_without_an_owner_is_the_last_row(client, actors, lens, nobody):
+    rows = _get(client, actors["pm"], "summary", period="day", lens=lens, **MONDAY)["rows"]
+    assert (rows[-1]["key"], rows[-1]["dt"], rows[-1]["nobody"]) == (nobody, 1, True)
+
+
+def test_a_village_two_contractors_filed_counts_once_for_the_later_one(client, actors):
+    rows = _table(client, actors["pm"], "contractor", **MONDAY)
+    assert (rows[fx.ALPHA]["filed"], rows[fx.BETA]["filed"]) == (0, 1)
+    assert _totals(client, actors["pm"], **MONDAY)["filed"] == 1
+    # Both filings happened, so the open list shows both.
+    assert len(_feed(client, actors["pm"], type="filed", **MONDAY)["items"]) == 2
+    assert _feed(client, actors["pm"], type="filed", contractor=fx.ALPHA, **MONDAY)["total"] == 0
+
+
+@pytest.mark.parametrize("who", ["pm", "coordinator", "alpha", "beta"])
+@pytest.mark.parametrize("params", [{"period": "day"}, {"period": "day", **MONDAY}, {"period": "week"},
+                                    {"period": "month"}], ids=["day", "monday", "week", "month"])
+def test_every_table_adds_up_and_every_number_opens_its_list(client, actors, who, params):
+    lenses = _get(client, actors[who], "summary", **params)["lenses"]
+    for lens in lenses:
+        payload = _get(client, actors[who], "summary", lens=lens, **params)
+        for metric in METRICS:
+            total = payload["totals"][metric]
+            assert sum(r[metric] for r in payload["rows"]) == total
+            assert _feed(client, actors[who], type=metric, **params)["counts"][metric] == total
+            for row in (r for r in payload["rows"] if r[metric]):
+                behind = _feed(client, actors[who], type=metric, **{lens: row["key"]}, **params)
+                assert behind["counts"][metric] == row[metric] and behind["items"]
+
+
+def test_the_filter_never_changes_the_cards_or_the_table(client, actors):
+    plain = _get(client, actors["pm"], "summary", period="day", lens="province")
+    assert _get(client, actors["pm"], "summary", period="day", lens="province", province=fx.TEHRAN, type="dt") == plain
+
+
+# ----- The list -------------------------------------------------------------------------------
 
 
 def test_a_letter_is_one_activity_with_its_villages(client, actors):
-    items = _get(client, actors["pm"], "feed", period="day")["items"]
-    letters = [i for i in items if i["kind"] == "letter"]
-    assert {(i["type"], i["letter"], i["village_count"]) for i in letters} == {
+    items = _feed(client, actors["pm"])["items"]
+    assert {(i["type"], i["letter"], len(i["villages"])) for i in items if len(i["villages"]) > 1 and i["letter"]} == {
         ("filed", "A-100", 3), ("filed", "C-7", 2), ("approved", "A-100", 3)}
-    assert all(len(i["villages"]) == i["village_count"] for i in letters)
 
 
 def test_no_real_letter_number_means_never_grouped(client, actors):
-    items = _get(client, actors["pm"], "feed", period="day")["items"]
-    loose = [i for i in items if i["letter"] is None and i["type"] in ("filed", "approved")]
-    assert len(loose) == 4 and all(i["village_count"] == 1 and i["kind"] == "village" for i in loose)
-    assert len(items) == 12  # 3 DT + 4 filings + 5 decisions
+    page = _feed(client, actors["pm"])
+    loose = [i for i in page["items"] if i["letter"] is None and i["type"] in ("filed", "approved")]
+    assert len(loose) == 4 and all(len(i["villages"]) == 1 for i in loose)
+    assert page["total"] == len(page["items"]) == 12  # 3 DT + 4 filings + 5 decisions
 
 
-def test_the_list_is_newest_first_and_has_the_newest_key(client, actors):
-    page = _get(client, actors["pm"], "feed", period="day")
+def test_an_activity_names_its_site_its_villages_and_who_recorded_it(client, actors):
+    item = next(i for i in _feed(client, actors["pm"])["items"] if i["letter"] == "C-7" and i["type"] == "filed")
+    assert (item["contractor"], item["province"]) == (fx.BETA, "Mazandaran") and item["by"]
+    assert item["villages"][0] == {"id": actors["data"]["villages"]["s2"][0], "code": "S2-v0",
+                                   "work_item_id": actors["data"]["sites"]["s2"]}
+
+
+def test_the_list_is_newest_first_and_goes_on(client, actors):
+    page = _feed(client, actors["pm"])
     keys = [i["key"] for i in page["items"]]
     assert keys == sorted(keys, reverse=True) and page["latest_key"] == keys[0]
-    older = _get(client, actors["pm"], "feed", period="day", before=keys[5])
-    assert [i["key"] for i in older["items"]] == keys[6:]
+    assert [i["key"] for i in _feed(client, actors["pm"], before=keys[5])["items"]] == keys[6:]
 
 
 def test_feed_new_counts_the_activities_after_a_key(client, actors):
-    page = _get(client, actors["pm"], "feed", period="day")
-    keys = [i["key"] for i in page["items"]]
-    assert _get(client, actors["pm"], "feed/new", since=keys[0])["count"] == 0
-    assert _get(client, actors["pm"], "feed/new", since=keys[3])["count"] == 3
-    midnight = fx.utc(12, 1, 20, 30)  # 00:00 on 2 Dec in Tehran
-    since = f"{int(midnight.timestamp() * 1000):013d}:dt:0"
-    assert _get(client, actors["pm"], "feed/new", since=since)["count"] == 12
+    keys = [i["key"] for i in _feed(client, actors["pm"])["items"]]
+    new = lambda **params: _get(client, actors["pm"], "feed/new", **params)["count"]  # noqa: E731
+    assert new(since=keys[0]) == 0 and new(since=keys[3]) == 3
+    assert new(since=keys[3], period="month") == 3
+    midnight = f"{int(fx.utc(12, 1, 20, 30).timestamp() * 1000):013d}::0"  # 00:00 on 2 Dec in Tehran
+    assert new(since=midnight) == 12 and new(since=midnight, type="dt") == 3
 
 
-def test_the_type_filter_narrows_the_list(client, actors):
-    only = _get(client, actors["pm"], "feed", period="day", type="dt")["items"]
-    assert {i["type"] for i in only} == {"dt"} and len(only) == 3
-    cra = _get(client, actors["pm"], "feed", period="day", type="cra")["items"]
-    assert {(i["type"], i["authority"]) for i in cra} == {("approved", "CRA")}
+def test_an_empty_list_still_knows_where_new_work_starts(client, actors):
+    empty = _feed(client, actors["pm"], contractor="Nobody Ltd")
+    assert empty["items"] == [] and empty["latest_key"]
+    assert _get(client, actors["pm"], "feed/new", since=empty["latest_key"])["count"] == 12
 
 
-# ----- Every number opens its list --------------------------------------------------------------
+def test_an_approval_filter_brings_the_rejections_along(client, actors):
+    page = _feed(client, actors["pm"], type="ict")
+    assert {i["type"] for i in page["items"]} == {"approved", "rejected"}
+    assert (page["counts"]["ict"], page["counts"]["ict_rejected"]) == (5, 1)
 
 
-def _xlsx_rows(response):
-    sheet = load_workbook(io.BytesIO(response.content)).active
-    return list(sheet.iter_rows(values_only=True))
+# ----- Excel ----------------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("metric, authority, tile", [
-    ("dt", None, ("dt", None)), ("approved", "ICT", ("ict", None)), ("approved", "CRA", ("cra", None)),
-    ("rejected", "ICT", ("ict", "rejected")), ("filed", None, ("filed", None)),
-])
-def test_every_number_opens_a_list_whose_file_total_matches(client, actors, metric, authority, tile):
-    params = {"period": "day", "metric": metric, **({"authority": authority} if authority else {})}
-    panel = _get(client, actors["pm"], "drill", **params)
-    summary = _tiles(_get(client, actors["pm"], "summary", period="day"))
-    clicked = summary[tile[0]][tile[1]] if tile[1] else summary[tile[0]]["value"]
-    assert panel["total"] == clicked == len(panel["items"])
-    sheet = _xlsx_rows(client.get(f"{API}/drill.xlsx", headers=actors["pm"], params=params))
-    assert len(sheet) - 1 == clicked  # one sheet, header + one row per item
+def _lines(sheet):
+    header, *rows = sheet.iter_rows(values_only=True)
+    return [dict(zip(header, row, strict=True)) for row in rows]
 
 
-def test_the_village_list_carries_the_village_the_contractor_and_the_state(client, actors):
-    item = next(i for i in _get(client, actors["pm"], "drill", period="day", metric="approved",
-                                authority="ICT")["items"] if i["site_id"] == "S1")
-    assert item["village_id"].startswith("S1-v") and item["village_name"] == "روستا"
-    assert item["province"] == fx.TEHRAN and item["contractor"] == fx.BETA
-    assert "letter A-100" in item["detail"] and "2 Dec" in item["detail"]
+def test_the_page_file_has_every_grouping_and_every_village(client, actors):
+    book = _book(client, actors["pm"], "export.xlsx")
+    assert book.sheetnames == ["Contractors", "Coordinators", "Provinces", "Activity by village"]
+    for sheet in book.worksheets[:3]:
+        assert sheet["A1"].fill.fgColor.rgb.endswith("FFCC00") and sheet.freeze_panes == "B2"
+        *rows, total = sheet.iter_rows(min_row=2, values_only=True)
+        assert total == ("Total", 3, 7, 5, 1)
+        assert tuple(sum(column) for column in list(zip(*rows, strict=True))[1:]) == total[1:]
+        assert sheet.auto_filter.ref == f"A1:E{len(rows) + 1}"  # not the total
+    assert book["Activity by village"].auto_filter.ref == "A1:J21"
 
 
-def test_the_export_has_who_is_moving_and_the_activity(client, actors):
-    response = client.get(f"{API}/export.xlsx", headers=actors["pm"], params={"period": "day"})
-    assert response.status_code == 200
-    book = load_workbook(io.BytesIO(response.content))
-    assert book.sheetnames == ["Who is moving", "Activity"]
-    assert book["Activity"].max_row - 1 == 12
+@pytest.mark.parametrize("params", [{}, {"type": "ict"}, {"contractor": fx.ALPHA}, {"period": "month"},
+                                    {"type": "filed", "province": fx.TEHRAN, "period": "week"}])
+def test_the_list_file_has_one_row_per_village_of_the_list(client, actors, params):
+    rows = _lines(_book(client, actors["pm"], "feed.xlsx", **params).active)
+    items = _whole_list(client, actors["pm"], **params)
+    assert len(rows) == sum(max(len(i["villages"]), 1) for i in items)
+
+
+def test_a_village_row_says_everything_and_stays_without_an_id(client, actors):
+    rows = _lines(_book(client, actors["pm"], "feed.xlsx", **MONDAY).active)
+    filed = rows[0]
+    assert str(filed["Date"].date()) == "2026-11-30" and filed["Time"] == "12:30"
+    assert (filed["Activity"], filed["Village ID"], filed["Site ID"], filed["Letter"]) == (
+        "ICT filed", "S5-v0", "S5", "M-db_beta")
+    assert (filed["Contractor"], filed["Province"]) == (fx.BETA, "Tehran")
+    bare = next(r for r in rows if r["Activity"] == "DT done")
+    assert (bare["Village ID"], bare["Village name"], bare["Province"]) == (None, None, NO_PROVINCE)
+    assert bare["Site ID"] == "'=S8"  # never a formula
 
 
 # ----- Scope --------------------------------------------------------------------------------------
 
 
-def test_a_contractor_sees_only_their_own_company(client, actors):
-    alpha = _get(client, actors["alpha"], "summary", period="day", lens="province")
-    tiles = _tiles(alpha)
-    assert alpha["contractor_view"] is False
-    assert tiles["dt"]["value"] == 1 and tiles["filed"]["value"] == 5  # S1; F1 + F4
-    assert (tiles["ict"]["value"], tiles["ict"]["rejected"]) == (2, 0)  # E7 on S6
-    beta = _tiles(_get(client, actors["beta"], "summary", period="day", lens="province"))
-    assert beta["dt"]["value"] == 1  # S2 only
-    feed = _get(client, actors["alpha"], "feed", period="day")["items"]
-    assert {i["contractor"] for i in feed} == {fx.ALPHA}
+def test_a_contractor_sees_only_their_own_company_by_province(client, actors):
+    alpha = _get(client, actors["alpha"], "summary", period="day")
+    assert (alpha["lens"], alpha["lenses"]) == ("province", ["province"])
+    assert {r["label"] for r in alpha["rows"]} == {"Tehran", "Mazandaran"}
+    totals = alpha["totals"]
+    assert (totals["dt"], totals["filed"], totals["ict"]) == (1, 5, 2)  # S1; F1 + F4; E7
+    assert {i["contractor"] for i in _feed(client, actors["alpha"])["items"]} == {fx.ALPHA}
+    # Its own filing stays its own work, also when another company filed later.
+    assert _totals(client, actors["alpha"], **MONDAY)["filed"] == 1
+    book = _book(client, actors["alpha"], "export.xlsx")
+    assert book.sheetnames == ["Provinces", "Activity by village"]
+    assert "Coordinator" not in _lines(book["Activity by village"])[0]
 
 
-def test_a_contractor_asking_for_the_contractor_lens_or_another_company_gets_403(client, actors):
-    _get(client, actors["alpha"], "summary", status=403, period="day", lens="contractor")
-    _get(client, actors["alpha"], "summary", status=403, period="day", lens="province", contractor=fx.BETA)
-    _get(client, actors["alpha"], "feed", status=403, period="day", contractor=fx.BETA)
-    _get(client, actors["alpha"], "drill", status=403, period="day", metric="dt", contractor=fx.BETA)
-    _get(client, actors["alpha"], "summary", period="day", lens="province", contractor=fx.ALPHA)
+def test_a_contractor_asking_for_anyone_else_gets_403(client, actors):
+    for path in ("summary", "feed", "feed.xlsx", "export.xlsx"):
+        _get(client, actors["alpha"], path, status=403, period="day", contractor=fx.BETA)
+        for lens in ("contractor", "coordinator"):
+            _get(client, actors["alpha"], path, status=403, period="day", lens=lens)
+    _get(client, actors["alpha"], "summary", period="day", contractor=fx.ALPHA)
 
 
-def test_a_contractors_drive_test_figures_are_their_assigned_sites(client, actors):
-    # S4's only assignment is imported, so it is nobody's; S3 is imported.
-    items = _get(client, actors["alpha"], "drill", period="day", metric="dt")["items"]
-    assert [i["site_id"] for i in items] == ["S1"]
-
-
-def test_viewer_sees_everything_and_a_basket_team_nothing(client, actors):
-    assert _tiles(_get(client, actors["viewer"], "summary", period="day"))["dt"]["value"] == 3
-
-
-def test_a_coordinator_sees_their_area(client, actors):
+def test_a_coordinator_sees_their_own_provinces(client, actors):
     payload = _get(client, actors["coordinator"], "summary", period="day", lens="province")
-    assert payload["period"]["key"] == "day" and "tiles" in payload
+    mine = {r["key"] for r in payload["rows"]}
+    everyone = _table(client, actors["pm"], "province")
+    assert mine and mine < set(everyone)
+    assert payload["totals"]["dt"] == sum(everyone[p]["dt"] for p in mine)
+    outside = next(p for p in everyone if p not in mine and p != NO_PROVINCE)
+    _get(client, actors["coordinator"], "feed", status=403, period="day", province=outside)
+
+
+def test_viewer_sees_everything_and_admin_nothing(client, actors):
+    assert _totals(client, actors["viewer"])["dt"] == 3
+    for path in ("summary", "feed", "feed.xlsx", "export.xlsx"):
+        _get(client, fx.admin(client), path, status=403, period="day")
+
+
+def test_the_files_need_the_exports_permission(client, actors, monkeypatch):
+    from app.core import access
+
+    monkeypatch.setattr(access, "has", lambda _user, feature, *_: feature != access.Feature.EXPORTS)
+    for path in ("feed.xlsx", "export.xlsx"):
+        _get(client, actors["pm"], path, status=403, period="day")
 
 
 def test_bad_input_is_a_422(client, actors):
-    _get(client, actors["pm"], "summary", status=422, period="fortnight")
-    _get(client, actors["pm"], "summary", status=422, period="day", lens="rm")
-    _get(client, actors["pm"], "summary", status=422, period="custom", **{"from": "2026-12-05", "to": "2026-12-01"})
-    _get(client, actors["pm"], "drill", status=422, period="day", metric="nope")
+    _get(client, actors["pm"], "summary", status=422, period="year")
+    _get(client, actors["pm"], "summary", status=422, period="custom")
+    _get(client, actors["pm"], "summary", status=422, period="day", lens="region")
+    _get(client, actors["pm"], "feed", status=422, period="day", type="nope")
 
 
-# ----- Quiet rows and empty periods -----------------------------------------------------------------
-
-
-def test_a_period_before_mehr_1405_is_empty_not_zero(client, actors):
-    payload = _get(client, actors["pm"], "summary", period="month", **{"from": "2026-08-10"})
-    assert payload["period"]["recorded"] is False and payload["rows"] == []
-
-
-def test_people_with_waiting_work_and_no_activity_stay_listed(client, actors):
-    # Nothing happened in Day on 2 Nov: everyone with work waiting is quiet.
-    payload = _get(client, actors["pm"], "summary", period="day", lens="province", **{"from": "2026-11-02"})
-    assert payload["rows"] == []
-    assert {q["name"] for q in payload["quiet"]} <= {fx.TEHRAN, fx.MAZANDARAN} | {
-        q["name"] for q in payload["quiet"]}
-    assert all(q["waiting"] for q in payload["quiet"])
+def test_a_date_out_of_range_shows_the_nearest_period(client, actors):
+    early = _get(client, actors["pm"], "summary", period="month", **{"from": "2026-08-10"})["period"]
+    assert (early["label"], early["prev"]) == ("Mehr 1405", None)
+    late = _get(client, actors["pm"], "summary", period="day", **{"from": "2027-01-01"})["period"]
+    assert (late["from"], late["current"]) == ("2026-12-02", True)
 
 
 # ----- Month totals agree with the Month tab ---------------------------------------------------------
 
 
-def test_daybook_month_totals_equal_the_month_tab_for_ict_and_cra_approved(client, actors):
+def test_activity_month_totals_equal_the_month_tab_for_ict_and_cra_approved(client, actors):
     """VERIFY: Month dates an approval by the validated filing's ``reviewed_at``,
-    Daybook by the approval event. Through the normal flow (a validated filing
+    Activity by the approval event. Through the normal flow (a validated filing
     and its approval event) the two agree."""
     from app.models.acceptance_workflow import AcceptanceSubmission
     from app.models.workitem import Village
@@ -354,14 +428,14 @@ def test_daybook_month_totals_equal_the_month_tab_for_ict_and_cra_approved(clien
         db.close()
     month = client.get("/api/v1/kpi/month", headers=actors["pm"], params={"month": "1405-09"}).json()
     row = {r["key"]: r for s in month["sections"] for r in s["rows"]}
-    tiles = _tiles(_get(client, actors["pm"], "summary", period="month"))
-    assert tiles["ict"]["value"] == row["ict_approved"]["now"] == 6  # E1 3 + E7 2 + E6 1
-    assert tiles["cra"]["value"] == row["cra_approved"]["now"] == 1
+    totals = _totals(client, actors["pm"], period="month")
+    assert totals["ict"] == row["ict_approved"]["now"] == 6  # E1 3 + E7 2 + E6 1
+    assert totals["cra"] == row["cra_approved"]["now"] == 1
 
 
-def test_an_approval_with_no_validated_filing_counts_in_daybook_not_in_month(client, actors):
+def test_an_approval_with_no_validated_filing_counts_in_activity_not_in_month(client, actors):
     """REPORTED DIFFERENCE (see the PR): Month needs the village's side status
-    Approved and a validated filing to date an approval; Daybook counts the
+    Approved and a validated filing to date an approval; Activity counts the
     approval event itself. They agree through the normal flow (above) and part
     here only for an approval recorded with no validated filing behind it."""
     from app.models.acceptance_case import AcceptanceCase, AcceptanceCaseEvent
@@ -382,5 +456,5 @@ def test_an_approval_with_no_validated_filing_counts_in_daybook_not_in_month(cli
         db.close()
     month = client.get("/api/v1/kpi/month", headers=actors["pm"], params={"month": "1405-09"}).json()
     row = {r["key"]: r for s in month["sections"] for r in s["rows"]}
-    tiles = _tiles(_get(client, actors["pm"], "summary", period="month"))
-    assert tiles["ict"]["value"] == 7 and row["ict_approved"]["now"] == 6
+    totals = _totals(client, actors["pm"], period="month")
+    assert totals["ict"] == 7 and row["ict_approved"]["now"] == 6

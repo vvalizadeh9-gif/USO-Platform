@@ -67,7 +67,7 @@ test.describe('Regional manager', () => {
     await expect(page.getByTestId('home-scope')).toHaveText('Your provinces: 3')
     await expect(page.getByRole('region', { name: 'Your numbers' })).toHaveCount(0)
     await expect(page.getByRole('heading', { name: 'Your work' })).toHaveCount(0)
-    expect(await appsPanelNames(page)).toEqual(['Explorer', 'Status', 'Map', 'Daybook', 'Ranking', 'Lifecycle gaps'])
+    expect(await appsPanelNames(page)).toEqual(['Explorer', 'Status', 'Map', 'Activity', 'Ranking', 'Lifecycle gaps'])
     expect(await launcherNames(page)).toEqual(['Home', 'Explorer', 'Insights'])
   })
 

@@ -1,23 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import AgeColumns from '../../../components/insights-kit/AgeColumns'
 import Glyph from '../../../components/insights-kit/Glyph'
 import InsightsCard, { Legend, RoundButton } from '../../../components/insights-kit/InsightsCard'
 import RankedLines from '../../../components/insights-kit/RankedLines'
 import { fmtCount } from '../../../components/insights-kit/format'
+import { useEscape } from '../../../components/insights-kit/useEscape'
 import { STOPS, amount, legendOf, reasonsOf, unitWord, waitingOf, wordsOf } from './model'
-
-/** Esc shows every reason again; not from a list or the panel, which close
- * themselves. */
-function useEscape(active, onEscape) {
-  useEffect(() => {
-    if (!active) return undefined
-    const onKey = (e) => {
-      if (e.key === 'Escape' && !e.defaultPrevented && !e.target.closest?.('[role="dialog"], [role="listbox"], [role="combobox"]')) onEscape()
-    }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [active, onEscape])
-}
 
 /** Why not done: one card per stop, its reasons and how long they have waited. */
 export default function WhyView({ columns, own, onOpen }) {

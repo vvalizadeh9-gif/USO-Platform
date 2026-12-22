@@ -15,7 +15,7 @@ function PageIcon({ page }) {
 }
 const PAGE_GLYPH = {
   dashboards: 'drive-test', 'acceptance-dashboard': 'acceptance', status: 'status', map: 'map',
-  daybook: 'daybook', ranking: 'ranking', gaps: 'gaps',
+  activity: 'activity', ranking: 'ranking', gaps: 'gaps',
 }
 
 /**

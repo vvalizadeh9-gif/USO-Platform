@@ -1,9 +1,10 @@
 // The rules Status draws by (UEP-76).
+import { nextSort, sortRows } from '../../../components/insights-kit/tableSort'
 import { describe, expect, it } from 'vitest'
 import { national, status } from '../../../../e2e/statusFixtures.js'
 import {
-  OTHERS, STOPS, columnsOf, groupOf, groupOptions, legendOf, measureOf, measuresFor, nextSort, panelFilters, parseScope,
-  rankingOf, reasonsOf, scopeText, sortRows, totalsOf, viewOf, viewsFor, waitingOf, wordsOf,
+  OTHERS, STOPS, columnsOf, groupOf, groupOptions, legendOf, measureOf, measuresFor, panelFilters, parseScope,
+  rankingOf, reasonsOf, scopeText, totalsOf, viewOf, viewsFor, waitingOf, wordsOf,
 } from './model'
 
 const sum = (list) => list.reduce((a, b) => a + b, 0)

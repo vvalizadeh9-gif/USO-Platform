@@ -172,16 +172,6 @@ export function groupOf(asked, options, scope) {
   return has(usual) ? usual : options[0]?.value ?? 'province'
 }
 
-export function sortRows(rows, { key, dir }) {
-  const byName = (a, b) => a.label.localeCompare(b.label)
-  if (key === 'name') return [...rows].sort((a, b) => dir * byName(a, b))
-  return [...rows].sort((a, b) => dir * (a[key] - b[key]) || byName(a, b))
-}
-/** Press a title: largest first (names from A), and again to turn it round. */
-export const nextSort = (sort, key) => (sort.key === key
-  ? { key, dir: -sort.dir }
-  : { key, dir: key === 'name' ? 1 : -1 })
-
 // ----- Against national ---------------------------------------------------
 
 export const MEASURES = [

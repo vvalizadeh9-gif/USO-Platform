@@ -637,7 +637,7 @@
 
 /* ---------- Insights pages (UEP-45/46/48, restyled by UEP-50) ----------
    Drive test (.dtx), Acceptance (.dtx.acx), Status, Map, Month book, User
-   activity (.ins), Daybook and Ranking (.rp). Neutrals are the UEP-49 chrome
+   activity (.ins), Ranking (.rp). Neutrals are the UEP-49 chrome
    tokens, so light and dark follow body.dark. "One data colour": on air is
    neutral grey; done, approved and the map are one teal; what waits is the
    UEP-49 red-to-grey scale (not started grey, ongoing soft red, problematic
