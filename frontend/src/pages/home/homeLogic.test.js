@@ -1,34 +1,38 @@
 import { describe, expect, it } from 'vitest'
 import {
-  ageBar, cardSections, caseMeta, changeOf, compactCount, groupByDay, legendParts, metaText, openUrl,
-  rowCount, submissionMeta, ticketParts, todoParts, unitFor,
+  ageBar, cardSections, lateByApp, openUrl, ownTotal, rowCount, rowStatus, statusLabel, statusParts, unitFor,
 } from './homeLogic'
 
 const TOTALS = { todo: 20, todo_late: 4, todo_due_soon: 6, todo_on_time: 10, todo_no_date: 0 }
 const ticket = (over) => ({ queue_key: 'q', holder: 'self', count: 10, late: 2, due_soon: 3, on_time: 4, no_date: 1, ...over })
 
-describe('the To do bar (UEP-27)', () => {
-  it('has a part per status with items, in bar order, sized by count', () => {
-    expect(todoParts(TOTALS).map((p) => [p.key, p.count])).toEqual([['late', 4], ['due_soon', 6], ['on_time', 10]])
+describe('the key numbers (UEP-73)', () => {
+  it('keeps every status, and No date only above zero', () => {
+    expect(statusParts(TOTALS).map((p) => p.key)).toEqual(['late', 'due_soon', 'on_time'])
+    expect(statusParts({ ...TOTALS, todo_no_date: 3, todo_late: 0 }).map((p) => p.key)).toEqual(['late', 'due_soon', 'on_time', 'no_date'])
   })
 
-  it('keeps every status in the legend except No date at zero', () => {
-    expect(legendParts(TOTALS).map((p) => p.key)).toEqual(['late', 'due_soon', 'on_time'])
-    expect(legendParts({ ...TOTALS, todo_no_date: 3, todo_late: 0 }).map((p) => p.key)).toEqual(['late', 'due_soon', 'on_time', 'no_date'])
+  it('adds up to To do', () => {
+    const totals = { todo: 23, todo_late: 4, todo_due_soon: 6, todo_on_time: 10, todo_no_date: 3 }
+    expect(statusParts(totals).reduce((n, p) => n + p.count, 0)).toBe(totals.todo)
   })
 
-  it('words a change, red only when it went the wrong way', () => {
-    expect(changeOf(12)).toEqual({ text: '12 vs 7 days ago', dir: 'up', worse: true })
-    expect(changeOf(-3)).toEqual({ text: '3 vs 7 days ago', dir: 'down', worse: false })
-    expect(changeOf(0).text).toBe('No change vs 7 days ago')
-    expect(changeOf(null)).toBeNull()
-    expect(changeOf(-5, { vs: 'vs last week', upIsWorse: false })).toMatchObject({ worse: true, text: '5 vs last week' })
+  it('says Due soon', () => {
+    expect(statusLabel('due_soon')).toBe('Due soon')
   })
 })
 
-describe('a queue row (UEP-27)', () => {
-  it('draws a strip of its own four parts, zero parts left out', () => {
-    expect(ticketParts(ticket({ due_soon: 0 })).map((p) => p.key)).toEqual(['late', 'on_time', 'no_date'])
+describe('a queue row', () => {
+  it('says late, else On time, and No date only when nothing in it has one', () => {
+    expect(rowStatus(ticket(), null)).toEqual({ text: '2 late', late: true })
+    expect(rowStatus(ticket({ late: 0 }), null)).toEqual({ text: 'On time', late: false })
+    expect(rowStatus(ticket({ late: 0, no_date: 10 }), null)).toEqual({ text: 'No date', late: false })
+  })
+
+  it('names the part it counts under a status filter', () => {
+    expect(rowStatus(ticket(), 'late').text).toBe('2 late')
+    expect(rowStatus(ticket(), 'due_soon')).toEqual({ text: 'Due soon', late: false })
+    expect(rowStatus(ticket({ holder: 'others' }), 'waiting').text).toBe('2 late')
   })
 
   it('shows only the filtered part, and 0 for rows someone else holds', () => {
@@ -50,10 +54,32 @@ describe('a queue row (UEP-27)', () => {
     expect(s.theirs.map((t) => t.queue_key)).toEqual(['ict'])
   })
 
+  it('leaves out rows with nothing in the filtered part', () => {
+    const rows = [
+      ticket({ queue_key: 'dt', late: 0 }), ticket({ queue_key: 'hc' }), ticket({ queue_key: 'ict', holder: 'others' }),
+      ticket({ queue_key: 'mojri', holder: 'reminder', count: 1, mojri: { age_days: 9, stale: true } }),
+    ]
+    expect(cardSections(rows, 'late').mine.map((t) => t.queue_key)).toEqual(['hc', 'mojri'])
+    expect(cardSections(rows, 'late').theirs).toEqual([])
+    expect(cardSections(rows, 'waiting')).toMatchObject({ mine: [], theirs: [{ queue_key: 'ict' }] })
+  })
+
   it('agrees its unit with its number', () => {
     expect(unitFor(1, 'sites')).toBe('site')
     expect(unitFor(2, 'villages')).toBe('villages')
     expect(unitFor(1, 'fixes')).toBe('fix')
+  })
+})
+
+describe('what a card and the Apps list add up', () => {
+  const groups = [
+    { key: 'drive_test', tickets: [ticket(), ticket({ late: 5 }), ticket({ holder: 'others', late: 9 })] },
+    { key: 'acceptance', tickets: [ticket({ holder: 'others', late: 7 })] },
+  ]
+  it('counts only the viewer’s own items', () => {
+    expect(ownTotal(groups[0].tickets)).toBe(20)
+    expect(lateByApp(groups)).toEqual({ 'drive-test': 7, acceptance: 0 })
+    expect(lateByApp(undefined)).toEqual({})
   })
 })
 
@@ -64,57 +90,8 @@ describe('the list panel (UEP-27)', () => {
     expect(ageBar({ status: 'no_date', age_days: null, sla_days: null })).toEqual({ width: 100, tick: null })
   })
 
-  it('writes app badges in "1k" style above 999', () => {
-    expect(compactCount(999)).toBe('999')
-    expect(compactCount(1450)).toBe('1k')
-  })
-
   it('carries the filter and search to the queue page', () => {
     expect(openUrl('/drive-test?tab=assign', { status: 'late', q: ' TEH ' })).toBe('/drive-test?tab=assign&status=late&q=TEH')
     expect(openUrl('/filing', { status: 'all', q: '' })).toBe('/filing')
-  })
-
-  it('groups this week’s acts by day, newest first, today named', () => {
-    const now = new Date(2026, 10, 26, 12)
-    const groups = groupByDay([
-      { id: 'a', closed_at: new Date(2026, 10, 26, 9).toISOString() },
-      { id: 'b', closed_at: new Date(2026, 10, 24, 9).toISOString() },
-    ], now)
-    expect(groups.map((g) => g.label)).toEqual(['Today', 'Tuesday'])
-  })
-})
-
-
-describe('queue meta line', () => {
-  it('counts owners, never names them', () => {
-    const t = { oldest_days: 21, owners_total: 5, owner_type: 'contractors', owners: ['A', 'B'] }
-    expect(metaText(t)).toBe('Oldest 21 days · 5 contractors')
-    expect(metaText({ ...t, owners_total: 1 })).toBe('Oldest 21 days · 1 contractor')
-    expect(metaText({ oldest_days: 1, owners_total: 0, owner_type: null })).toBe('Oldest 1 day')
-  })
-})
-
-describe('Submissions rows on Home (UEP-21)', () => {
-  const row = (due) => ({ queue_key: 'submit_to_ict', count: 64, submission: { next_number: 40, due_in: due, sites: 41, oldest_days: null } })
-  it('says the batch, its due date and the sites', () => {
-    expect(submissionMeta(row(5))).toEqual({ due: 'Batch #40 due in 5 days', tone: null, text: '41 sites' })
-    expect(submissionMeta(row(3)).tone).toBe('pending')
-    expect(submissionMeta(row(-1))).toMatchObject({ due: 'Batch #40 overdue 1 day', tone: 'danger' })
-  })
-  it('says late and oldest for the follow-up row', () => {
-    const t = { queue_key: 'ict_mojri_follow_up', count: 9, submission: { next_number: 40, due_in: 3, sites: 0, oldest_days: 41 } }
-    expect(submissionMeta(t)).toEqual({ late: 9, text: 'Oldest 41 days' })
-  })
-  it('leaves every other row alone', () => {
-    expect(submissionMeta({ queue_key: 'ict_pending', count: 3 })).toBeNull()
-  })
-})
-
-
-describe('caseMeta (UEP-22)', () => {
-  it('says over SLA and no comment, and nothing for other rows', () => {
-    expect(caseMeta({ acceptance: { count: 9, over_sla: 3, no_comment: 2 } })).toEqual({ overSla: '3 over SLA', noComment: '2 no comment' })
-    expect(caseMeta({ acceptance: { count: 9, over_sla: 0, no_comment: 0 } })).toEqual({ overSla: null, noComment: null })
-    expect(caseMeta({ queue_key: 'hc_assign' })).toBeNull()
   })
 })

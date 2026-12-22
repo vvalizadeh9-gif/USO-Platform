@@ -26,6 +26,7 @@ from app.services.action_queues.types import (
     COORDINATOR,
     PM,
     PROBLEM_OWNER,
+    HOME_HIDDEN,
     HOME_ONLY,
     HOME_QUEUES,
     RAIL_QUEUES,
@@ -214,16 +215,18 @@ def queues_for(role: str, *, home_only: bool = False) -> list[QueueDefinition]:
 
 
 def rail_queues_for(role: str) -> list[QueueDefinition]:
-    """This role's rail-only queues (:data:`types.RAIL_QUEUES`): counted with
-    Home, shown on no card."""
-    return [q for q in QUEUES if q.key in RAIL_QUEUES and role in q.roles]
+    """This role's queues counted with Home but shown on no card: the rail-only
+    ones (:data:`types.RAIL_QUEUES`) and those hidden from Home
+    (:data:`types.HOME_HIDDEN`), whose own page still shows the number."""
+    keys = {*RAIL_QUEUES, *HOME_HIDDEN}
+    return [q for q in QUEUES if q.key in keys and role in q.roles]
 
 
 def home_queues_for(role: str) -> list[QueueDefinition]:
     """The queues this role's Home shows, by :data:`HOME_QUEUES`: a card with
     a key list shows those queues in that order, any other card every board
-    queue of its stages."""
-    mine = queues_for(role, home_only=True)
+    queue of its stages. :data:`types.HOME_HIDDEN` queues are on no card."""
+    mine = [q for q in queues_for(role, home_only=True) if q.key not in HOME_HIDDEN]
     shown = []
     for queue in mine:
         keys = HOME_QUEUES[STAGE_GROUP[queue.stage]]

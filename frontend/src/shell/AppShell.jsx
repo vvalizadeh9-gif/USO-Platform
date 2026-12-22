@@ -65,8 +65,8 @@ const SKINNED_APPS = new Set(['explorer', 'drive-test'])
  * Every signed-in page (UEP-47, Design C): the rail on the left holds the app
  * chrome; the page draws its own 52px PageHeader, fed the breadcrumb and the
  * apps through ShellContext. A page with no PageHeader yet gets a plain one
- * from the shell, so search is reachable everywhere. On a phone the old slim
- * header and the bottom bar stay. See docs/design/navigation.md.
+ * from the shell, so search is reachable everywhere. Home has neither rail nor
+ * page header (UEP-73). On a phone the old slim header and the bottom bar stay. See docs/design/navigation.md.
  */
 export default function AppShell() {
   const { user, logout, mustChangePassword } = useAuth()
@@ -76,7 +76,10 @@ export default function AppShell() {
   const [pageCrumb, setPageCrumb] = useState(null)
   const pageModeValue = useMemo(() => ({ setMode: setPageMode }), [])
   useSessionKeepAlive(Boolean(user))
-  useApplyTheme()
+  // UEP-73: Home has its own top bar on its band (no rail, no page header)
+  // and is light only, with everything that opens from it.
+  const onHome = location.pathname === '/home'
+  useApplyTheme(onHome ? 'light' : null)
   const phone = useMediaQuery(PHONE)
   const [headers, setHeaders] = useState(0)
   const registerHeader = useCallback(() => {
@@ -93,7 +96,7 @@ export default function AppShell() {
   // UEP-55: Rollout today is the Viewer's home: the same collapsed rail, and
   // no page header (the page has no tabs, search or filters).
   const rollout = location.pathname === '/rollout'
-  const isHome = location.pathname === '/home' || rollout
+  const isHome = onHome || rollout
   // UEP-63: the Untitled UI look, on these two pages only (styles/untitled-ui.css).
   const uui = UUI_PAGES.has(location.pathname)
   // A page shared by two apps (a dashboard in its own app and in Insights)
@@ -118,20 +121,20 @@ export default function AppShell() {
     () => crumbsFor(location.pathname, app, pageCrumb, pageCrumb ? lastListSearch() : ''),
     [location.pathname, app, pageCrumb],
   )
-  const shell = useMemo(() => ({ apps, crumbs, registerHeader }), [apps, crumbs, registerHeader])
+  const shell = useMemo(() => ({ apps, crumbs, phone, registerHeader }), [apps, crumbs, phone, registerHeader])
 
   return (
     <div className="uep-shell">
       {phone && <AppHeader user={user} apps={apps} crumbs={crumbs} onSignOut={logout} />}
       <ShellContext.Provider value={shell}>
         <div className="uep-shell-body">
-          {!phone && (
-            <AppRail app={isHome ? null : app} activePage={page} counts={counts} late={late}
-              apps={apps} user={user} home={isHome} pinned={rollout ? apps.find((a) => a.id === 'insights') : null}
+          {!phone && !onHome && (
+            <AppRail app={rollout ? null : app} activePage={page} counts={counts} late={late}
+              apps={apps} user={user} home={rollout} pinned={rollout ? apps.find((a) => a.id === 'insights') : null}
               onSignOut={logout} />
           )}
           <main className={`main main-${pageMode} uep-shell-main ${isHome ? 'is-home' : ''} ${skinned ? 'is-skin' : ''} ${uui ? 'uui' : ''}`.trim()}>
-            {!phone && !rollout && headers === 0 && <PageHeader fallback title={page?.label ?? app?.name ?? 'Home'} />}
+            {!phone && !isHome && headers === 0 && <PageHeader fallback title={page?.label ?? app?.name ?? 'UEP'} />}
             <PageCrumbContext.Provider value={setPageCrumb}>
             <PageModeContext.Provider value={pageModeValue}>
               <motion.div

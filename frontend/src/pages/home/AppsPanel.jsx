@@ -1,103 +1,62 @@
-import { useId } from 'react'
 import { Link } from 'react-router-dom'
-import AppTile from '../../shell/AppTile'
-import { appCount, appGroupsFor, appRoute, appState } from '../../shell/appRegistry'
+import AppGlyph from '../../components/AppGlyph'
+import { appRoute, appState, appsFor } from '../../shell/appRegistry'
 import { formatNumber } from '../../lib/numbers'
-import { compactCount } from './homeLogic'
 
-/** The grid's columns: a group spans as many as it has apps, so small groups
- * share a row (Planning + Insights). */
-export const GRID_COLUMNS = 3
+/** What each app is for, short enough for one line of the list. */
+const ABOUT = {
+  explorer: 'Sites, villages and records',
+  'drive-test': 'Health checks and tests',
+  acceptance: 'ICT and CRA per village',
+  'monthly-plan': 'Internal and contractor PIP',
+  insights: 'Dashboards and gaps',
+  data: 'Imports and reconciliation',
+  admin: 'Users and settings',
+}
+
+/** From this many entries the rows take their smaller height. */
+const MANY = 7
 
 /**
- * A group's entries. Normally one per app. An app named in `expand` is listed
- * page by page instead -- the region landing shows Roles performance and
- * Lifecycle gaps as two apps, because they are a Regional manager's whole
- * Insights. Each page keeps its app's tile.
+ * The list's entries. Normally one per app. An app named in `expand` is listed
+ * page by page instead -- the region landing shows the Insights pages as apps
+ * of their own, because they are a Regional manager's whole Insights. Each
+ * page keeps its app's tile.
  */
 // eslint-disable-next-line react-refresh/only-export-components -- tested on its own
 export function panelEntries(apps, expand = []) {
   return apps.flatMap((app) => {
-    if (!expand.includes(app.id)) return [{ key: app.id, app, name: app.name, description: app.description, to: appRoute(app) }]
+    if (!expand.includes(app.id)) return [{ key: app.id, app, name: app.name, about: ABOUT[app.id], to: appRoute(app) }]
     return app.pages.map((page) => ({
-      key: `${app.id}:${page.id}`,
-      app,
-      name: page.label,
-      description: page.description || app.description,
-      to: page.route,
-      single: true,
+      key: `${app.id}:${page.id}`, app, name: page.label, about: page.description || ABOUT[app.id], to: page.route,
     }))
   })
 }
 
-function AppEntry({ entry, count, late, onOpenBadge, index }) {
-  const descId = useId()
+/** Every app this user may open, in one list (UEP-73). `late` is the viewer's
+ * own late items by app id, summed from Home's cards (homeLogic lateByApp), so
+ * the label always says what the card says. */
+export default function AppsPanel({ user, late = {}, expand }) {
+  const entries = panelEntries(appsFor(user), expand)
   return (
-    <div className="ha-tile-wrap" style={{ '--a': index }}>
-      <Link
-        to={entry.to}
-        state={appState(entry.app)}
-        className="ha-app"
-        data-app={entry.key}
-        data-tip={entry.description}
-        aria-describedby={descId}
-      >
-        <AppTile app={entry.app} size={44} />
-        <span className="ha-app-name">{entry.name}</span>
-        <span id={descId} className="sr-only">{entry.description}</span>
-      </Link>
-      {count > 0 && (
-        <button
-          type="button"
-          className={`ha-badge${late ? ' is-late' : ''}`}
-          data-testid={`badge-${entry.key}`}
-          aria-label={`${entry.name}: ${formatNumber(count)} pending, show list`}
-          onClick={(e) => onOpenBadge?.(entry.app, e.currentTarget)}
-        >
-          <span className="ha-badge-dot">{compactCount(count)}</span>
-        </button>
-      )}
-    </div>
-  )
-}
-
-/** Every app this user may open, as a tile grid by group, each with its
- * pending count, red when any is late (UEP-27 §4.3, UEP-49 §4). A count
- * opens the app's to-do summary. */
-export default function AppsPanel({ user, counts, late = {}, expand, onOpenBadge }) {
-  let index = 0
-  return (
-    <aside className="ha-panel" aria-labelledby="home-apps">
-      <h2 id="home-apps">Apps</h2>
-      <div className="ha-grid">
-        {appGroupsFor(user).map((group) => {
-          const entries = panelEntries(group.apps, expand)
-          const span = Math.min(entries.length, GRID_COLUMNS)
-          return (
-            <section
-              key={group.id}
-              className="ha-group"
-              aria-label={group.label}
-              data-group={group.id}
-              style={{ gridColumn: `span ${span}`, '--n': span }}
-            >
-              <h3>{group.label}</h3>
-              <div className="ha-tiles">
-                {entries.map((entry) => (
-                  <AppEntry
-                    key={entry.key}
-                    entry={entry}
-                    index={index++}
-                    count={entry.single ? 0 : appCount(entry.app, counts)}
-                    late={!entry.single && appCount(entry.app, late) > 0}
-                    onOpenBadge={onOpenBadge}
-                  />
-                ))}
-              </div>
-            </section>
-          )
-        })}
-      </div>
+    <aside className="uh-apps" aria-labelledby="home-apps">
+      <h2 id="home-apps" className="uh-heading">Apps</h2>
+      <ul className={`uh-card uh-app-list${entries.length >= MANY ? ' is-many' : ''}`}>
+        {entries.map((entry) => (
+          <li key={entry.key}>
+            <Link to={entry.to} state={appState(entry.app)} className="uh-app" data-app={entry.key}>
+              <AppGlyph app={entry.app} />
+              <span className="uh-app-text">
+                <span className="uh-app-line">
+                  <b className="uh-app-name">{entry.name}</b>
+                  {late[entry.key] > 0 && <em className="uh-late">{formatNumber(late[entry.key])} late</em>}
+                </span>
+                <small>{entry.about}</small>
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
     </aside>
   )
 }

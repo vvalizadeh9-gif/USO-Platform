@@ -1,226 +1,241 @@
-// UEP Home in a real browser: a PM signing in lands on it, and the document
-// never scrolls at the three office resolutions (long cards scroll inside
-// themselves at the smaller two). At 1440×900 every row of every card is in
-// view, so the headline is never more than what the cards visibly show.
+// UEP Home in a real browser (UEP-73): a PM signing in lands on it, the page
+// never scrolls at the four office sizes with everyday numbers, a number
+// filters the cards, a row opens its list, and axe finds nothing in any state.
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
-import { HOME_ROLES, serveHome } from './homeRoles.js'
+import { homeSummaryPm } from './fixtures.js'
+import { HOME_ROLES, REGIONAL_MANAGER, serveHome } from './homeRoles.js'
 import { signIn } from './mockApi.js'
+import { rpArea } from './rolesFixtures.js'
 
+const DESKTOP = { width: 1440, height: 900 }
 const VIEWPORTS = [
-  { width: 1440, height: 900 },
-  { width: 1366, height: 768 },
   { width: 1280, height: 800 },
+  { width: 1366, height: 768 },
+  DESKTOP,
+  { width: 1920, height: 1080 },
 ]
+const CORE_ROLES = HOME_ROLES.filter(([name]) => ['pm', 'coordinator', 'contractor'].includes(name))
+const EMPTY = { ...homeSummaryPm, groups: [], totals: { ...homeSummaryPm.totals, todo: 0, todo_late: 0, todo_due_soon: 0, todo_on_time: 0, waiting: 0 } }
+
+const numbers = (page) => page.getByRole('region', { name: 'Your numbers' })
+const status = (page, key) => page.locator(`.uh-number[data-status="${key}"]`)
+const queue = (page, key) => page.locator(`[data-queue="${key}"]`)
+const box = (page, sel) => page.locator(sel).first().evaluate((el) => el.getBoundingClientRect().toJSON())
+
+async function openHome(page) {
+  await page.goto('/home')
+  await expect(page.locator('.uh-cards')).toBeVisible()
+  await page.waitForLoadState('networkidle')
+}
+
+/** The page's own scroll: the document, and the outlet that holds Home. */
+async function expectNoScroll(page) {
+  const over = await page.evaluate(() => [document.scrollingElement, document.querySelector('.page-outlet')]
+    .map((el) => [el.scrollHeight - el.clientHeight, el.scrollWidth - el.clientWidth]))
+  for (const [down, across] of over) {
+    expect(down).toBeLessThanOrEqual(0)
+    expect(across).toBeLessThanOrEqual(0)
+  }
+}
 
 for (const viewport of VIEWPORTS) {
   test.describe(`${viewport.width}×${viewport.height}`, () => {
     test.use({ viewport })
 
-    test('a PM lands on Home, and the page does not scroll', async ({ page }) => {
+    test('a PM lands on Home, and everything is on the first screen', async ({ page }) => {
       await signIn(page)
       await page.goto('/')
       await expect(page).toHaveURL(/\/home$/)
       await expect(page.getByRole('heading', { name: 'Your work' })).toBeVisible()
       await page.waitForLoadState('networkidle')
-      await page.waitForTimeout(300)
-
-      const m = await page.evaluate(() => ({
-        sh: document.scrollingElement.scrollHeight,
-        sw: document.scrollingElement.scrollWidth,
-        h: window.innerHeight,
-        w: window.innerWidth,
-      }))
-      expect(m.sh).toBeLessThanOrEqual(m.h)
-      expect(m.sw).toBeLessThanOrEqual(m.w)
-      // Everything on the first screen: the figures, the cards' buttons, the
-      // Apps panel and the footer.
-      await expect(page.getByRole('region', { name: 'Your numbers' })).toBeInViewport()
-      await expect(page.getByRole('complementary', { name: 'Apps' })).toBeInViewport()
-      await expect(page.locator('.hf-footer')).toBeInViewport()
-      for (const row of await page.locator('.hw-qrow').all()) {
-        await expect(row).toBeInViewport()
-      }
+      await expectNoScroll(page)
+      for (const sel of ['.uh-numbers', '.hf-footer']) await expect(page.locator(sel).first()).toBeInViewport({ ratio: 1 })
+      for (const row of await page.locator('.uh-row, .uh-app').all()) await expect(row).toBeInViewport({ ratio: 1 })
     })
+
+    for (const [name, who, summary] of CORE_ROLES) {
+      test(`${name}: the work and the Apps list line up, and nothing scrolls`, async ({ page }) => {
+        await signIn(page, who)
+        await serveHome(page, summary)
+        await page.emulateMedia({ reducedMotion: 'reduce' })
+        await openHome(page)
+        const [card, apps] = await Promise.all([box(page, '.uh-work .uh-card'), box(page, '.uh-app-list')])
+        expect(Math.abs(card.top - apps.top)).toBeLessThanOrEqual(1)
+        await expectNoScroll(page)
+      })
+    }
   })
 }
 
-test('at 1440×900 no row hides below a card’s fold', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 })
-  await signIn(page)
-  await page.goto('/home')
-  await expect(page.getByRole('heading', { name: 'Your work' })).toBeVisible()
-  await page.waitForTimeout(500)
-  const clipped = await page.$$eval('.hw-rows', (lists) =>
-    lists.filter((el) => el.scrollHeight > el.clientHeight + 1).length,
-  )
-  expect(clipped).toBe(0)
-})
+test.describe('Home', () => {
+  test.use({ viewport: DESKTOP })
 
-// UEP-27: every number on the overview is a button that names what it opens.
-test('the overview figures are named buttons, not links', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 })
-  await signIn(page)
-  await page.goto('/home')
-  const overview = page.getByRole('region', { name: 'Your numbers' })
-  await expect(overview.getByRole('link')).toHaveCount(0)
-  await expect(overview.getByRole('button', { name: /^To do: \d+, show list$/ })).toBeVisible()
-  await expect(overview.getByRole('button', { name: /^Done this week: \d+, show list$/ })).toBeVisible()
-})
-
-// UEP-49: 32px at every size.
-for (const [viewport, size] of [[{ width: 1440, height: 900 }, '32px'], [{ width: 1366, height: 768 }, '32px']]) {
-  test(`${viewport.width}×${viewport.height}: the To do figure is ${size}`, async ({ page }) => {
-    await page.setViewportSize(viewport)
+  test('has its own top bar and no side bar', async ({ page }) => {
     await signIn(page)
-    await page.goto('/home')
-    const figure = page.getByTestId('todo-number')
-    await expect(figure).toBeVisible()
-    expect(await figure.evaluate((el) => getComputedStyle(el).fontSize)).toBe(size)
+    await openHome(page)
+    await expect(page.getByTestId('home-top-bar')).toBeVisible()
+    await expect(page.locator('.uep-rail')).toHaveCount(0)
+    await expect(page.getByTestId('page-header')).toHaveCount(0)
+    await expect(page.getByTestId('shell-header')).toHaveCount(0)
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^Good (morning|afternoon|evening)/)
   })
-}
 
-// UEP-49 §1: five sizes only on Home.
-test('Home uses only the UEP font sizes', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 })
-  await signIn(page)
-  await page.goto('/home')
-  await expect(page.getByRole('heading', { name: 'Your work' })).toBeVisible()
-  await page.waitForTimeout(1200)
-  const sizes = await page.$$eval('.uep-home-page *', (els) => [...new Set(
-    els.filter((el) => el.childNodes.length && [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()))
-      .map((el) => getComputedStyle(el).fontSize),
-  )])
-  const allowed = ['12px', '14px', '16px', '20px', '32px']
-  expect(sizes.filter((size) => !allowed.includes(size))).toEqual([])
-})
+  test('is always light, and the stored dark theme returns on the next page', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('uep-theme', 'dark'))
+    await signIn(page)
+    await openHome(page)
+    await expect(page.locator('body')).toHaveClass(/light/)
+    await page.locator('.uh-app[data-app="explorer"]').click()
+    await expect(page.getByRole('complementary', { name: 'Side bar' })).toBeVisible()
+    await expect(page.locator('body')).toHaveClass(/dark/)
+  })
 
-// UEP-27 §9: the PM's journey from a part of the bar to the file.
-test('a PM filters to Late, opens DT assignment, sees late sites first and exports them', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 })
-  await signIn(page)
-  await page.goto('/home')
-  const overview = page.getByRole('region', { name: 'Your numbers' })
-  await overview.locator('.ho-lg[data-status="late"]').click()
-  await expect(page.getByTestId('filter-chip')).toHaveText(/Showing late/)
-  await expect(page.getByTestId('count-dt_assign')).toHaveText(/^1/)
-  await expect(page.getByTestId('count-ict_pending').locator('..')).toHaveClass(/is-dim/)
-
-  await page.locator('[data-queue="dt_assign"]').click()
-  const panel = page.getByRole('dialog')
-  await expect(panel.getByRole('heading', { level: 2 })).toContainText('DT assignment')
-  await expect(panel.getByRole('button', { name: /^Late/, pressed: true })).toBeVisible()
-  const statuses = await panel.locator('.hd-item').evaluateAll((els) => els.map((el) => el.dataset.status))
-  expect(statuses.length).toBeGreaterThan(0)
-  expect(statuses.every((s) => s === 'late')).toBe(true)
-  await expect(panel.locator('.hd-track u').first()).toBeVisible()
-
-  const download = page.waitForEvent('download')
-  await panel.getByRole('button', { name: 'Export to Excel' }).click()
-  expect((await download).suggestedFilename()).toMatch(/^UEP_.+\.xlsx$/)
-
-  await page.keyboard.press('Escape')
-  await expect(panel).toHaveCount(0)
-  await expect(page.locator('[data-queue="dt_assign"]')).toBeFocused()
-})
-
-test('the panel never makes the page scroll; its list scrolls inside', async ({ page }) => {
-  await page.setViewportSize({ width: 1366, height: 768 })
-  await signIn(page)
-  await page.goto('/home')
-  await page.locator('[data-queue="ict_pending"]').click()
-  await expect(page.locator('.hd-item').first()).toBeVisible()
-  const sh = await page.evaluate(() => document.scrollingElement.scrollHeight - window.innerHeight)
-  expect(sh).toBeLessThanOrEqual(0)
-  const inner = await page.locator('.hd-list').evaluate((el) => el.scrollHeight > el.clientHeight)
-  expect(inner).toBe(true)
-})
-
-// UEP-49: the greeting is in the page header; the Apps panel shares the
-// overview card's top edge and sizes to its content, as the cards do.
-for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]) {
-  for (const [name, who, summary] of HOME_ROLES.filter(([n]) => ['pm', 'coordinator', 'contractor'].includes(n))) {
-    test(`${viewport.width}×${viewport.height} ${name}: the Apps panel lines up with the overview and the work cards`, async ({ page }) => {
+  test('is never scaled or zoomed, at any width', async ({ page }) => {
+    await signIn(page)
+    const sizes = []
+    for (const viewport of [DESKTOP, { width: 2560, height: 1440 }]) {
       await page.setViewportSize(viewport)
-      await signIn(page, who)
-      await serveHome(page, summary)
-      await page.goto('/home')
-      await expect(page.locator('.hw-grid')).toBeVisible()
-      await page.waitForLoadState('networkidle')
-      await page.waitForTimeout(500)
+      await openHome(page)
+      sizes.push(await page.evaluate(() => ['h1', '.uh-row b', '.uh-count', '.uh-number b'].map((sel) => {
+        const css = getComputedStyle(document.querySelector(`.uep-home-page ${sel}`))
+        return [css.fontSize, css.zoom]
+      })))
+    }
+    expect(sizes[1]).toEqual(sizes[0])
+  })
 
-      const box = (sel) => page.locator(sel).first().evaluate((el) => el.getBoundingClientRect().toJSON())
-      const [apps, strip, title] = await Promise.all([box('.ha-panel'), box('.ho-card'), box('.ha-panel h2')])
-      expect(Math.abs(apps.top - strip.top)).toBeLessThanOrEqual(1)
-      await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^Good (morning|afternoon|evening)/)
-      // Contents stay at the top: the title sits one padding under the frame.
-      expect(title.top - apps.top).toBeLessThan(24)
-      // The panel never scrolls: the bottom edge goes as low as the apps need.
-      const inner = await page.locator('.ha-panel').evaluate((el) => el.scrollHeight - el.clientHeight)
-      expect(inner).toBeLessThanOrEqual(0)
+  test('below 1100px the Apps list drops under the work cards', async ({ page }) => {
+    await page.setViewportSize({ width: 1024, height: 900 })
+    await signIn(page)
+    await openHome(page)
+    const [apps, cards] = await Promise.all([box(page, '.uh-app-list'), box(page, '.uh-cards')])
+    expect(apps.top).toBeGreaterThan(cards.bottom)
+  })
 
-      const sh = await page.evaluate(() => document.scrollingElement.scrollHeight - window.innerHeight)
-      expect(sh).toBeLessThanOrEqual(0)
+  test('the entrance plays once: a refresh and a filter never replay it', async ({ page }) => {
+    await page.clock.install()
+    let loads = 0
+    page.on('request', (req) => { if (req.url().endsWith('/api/v1/me/home')) loads += 1 })
+    await signIn(page)
+    await openHome(page)
+    await page.clock.runFor(3000)
+    await page.waitForTimeout(1500)
+    await page.evaluate(() => {
+      window.started = []
+      document.addEventListener('animationstart', (e) => window.started.push(e.animationName))
     })
-  }
-}
+    const before = loads
+    await page.clock.runFor(61000)
+    await expect.poll(() => loads).toBeGreaterThan(before)
+    await status(page, 'late').click()
+    await expect(page.getByTestId('filter-chip')).toBeVisible()
+    await page.waitForTimeout(400)
+    const entrance = await page.evaluate(() => window.started.filter((n) => ['uh-drop', 'uh-word', 'uh-rise'].includes(n)))
+    expect(entrance).toEqual([])
+  })
 
-test('below 1100px the Apps panel drops under the work cards at natural height', async ({ page }) => {
-  await page.setViewportSize({ width: 1024, height: 900 })
-  await signIn(page)
-  await page.goto('/home')
-  await expect(page.locator('.hw-grid')).toBeVisible()
-  const [apps, grid] = await Promise.all(
-    ['.ha-panel', '.hw-grid'].map((sel) => page.locator(sel).evaluate((el) => el.getBoundingClientRect().toJSON())),
-  )
-  expect(apps.top).toBeGreaterThan(grid.bottom)
-  const inner = await page.locator('.ha-panel').evaluate((el) => el.scrollHeight - el.clientHeight)
-  expect(inner).toBeLessThanOrEqual(0)
+  test('with reduced motion nothing runs and there is no pause button', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await signIn(page)
+    await openHome(page)
+    const running = await page.evaluate(() => document.getAnimations()
+      .filter((a) => a.playState === 'running' && a.effect.target.closest('.uep-home-page')).length)
+    expect(running).toBe(0)
+    await expect(page.getByRole('button', { name: /background motion/ })).toBeHidden()
+  })
+
+  // UEP-27 §9: the PM's journey from a number to the file.
+  test('a PM filters to Late, opens DT assignment, sees late sites first and exports them', async ({ page }) => {
+    await signIn(page)
+    await openHome(page)
+    await status(page, 'late').click()
+    await expect(page.getByTestId('filter-chip')).toContainText('Late only')
+    await expect(page.getByTestId('count-dt_assign')).toHaveText(/^1/)
+    await expect(queue(page, 'ict_pending')).toHaveCount(0)
+
+    await queue(page, 'dt_assign').click()
+    const panel = page.getByRole('dialog')
+    await expect(panel.getByRole('heading', { level: 2 })).toContainText('DT assignment')
+    await expect(panel.getByRole('button', { name: /^Late/, pressed: true })).toBeVisible()
+    await expect(panel.locator('.hd-item').first()).toBeVisible()
+    const statuses = await panel.locator('.hd-item').evaluateAll((els) => els.map((el) => el.dataset.status))
+    expect(statuses.every((s) => s === 'late')).toBe(true)
+
+    const download = page.waitForEvent('download')
+    await panel.getByRole('button', { name: 'Export to Excel' }).click()
+    expect((await download).suggestedFilename()).toMatch(/^UEP_.+\.xlsx$/)
+
+    await page.keyboard.press('Escape')
+    await expect(panel).toHaveCount(0)
+    await expect(queue(page, 'dt_assign')).toBeFocused()
+  })
+
+  test('the panel never makes the page scroll; its list scrolls inside', async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 768 })
+    await signIn(page)
+    await openHome(page)
+    await queue(page, 'ict_pending').click()
+    await expect(page.locator('.hd-item').first()).toBeVisible()
+    await expectNoScroll(page)
+    expect(await page.locator('.hd-list').evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true)
+  })
 })
 
-test('the Apps grid puts Planning and Insights on one row, descriptions as tooltips', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 })
-  await signIn(page)
-  await page.goto('/home')
-  const panel = page.getByRole('complementary', { name: 'Apps' })
-  await expect(panel.getByRole('region', { name: 'Insights' })).toBeVisible()
-  // Both read in one frame, after the panel's entrance: two reads during the
-  // rise would compare two positions of a moving panel.
-  await panel.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)))
-  const tops = await panel.evaluate((el) => ['Planning', 'Insights'].map(
-    (name) => el.querySelector(`[aria-label="${name}"]`).getBoundingClientRect().top,
-  ))
-  expect(Math.abs(tops[0] - tops[1])).toBeLessThanOrEqual(1)
-  const tile = panel.locator('.ha-app').first()
-  await expect(tile).toHaveAttribute('data-tip', /.+/)
-})
-
-// UEP-27 §8: axe, no serious issues -- the page, with a filter on, and the panel.
-async function serious(page, include) {
-  await page.waitForTimeout(1200) // entrance animations finished: axe reads final colours
-  const { violations } = await new AxeBuilder({ page }).include(include)
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze()
-  return violations.filter((v) => ['serious', 'critical'].includes(v.impact))
-    .map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(', ')}`)
+// Every state, as the person sees it: axe finds nothing at all.
+async function violations(page, include) {
+  await page.waitForTimeout(1500) // the entrance has finished: axe reads final colours
+  const { violations: found } = await new AxeBuilder({ page }).include(include)
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
+  return found.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(', ')}`)
 }
+
+const STATES = [
+  { name: 'a normal day', ready: '.uh-cards' },
+  { name: 'filtered to Late', ready: '.uh-cards', act: (page) => status(page, 'late').click() },
+  { name: 'filtered to With others', ready: '.uh-cards', act: (page) => status(page, 'waiting').click() },
+  { name: 'all caught up', ready: '.uh-message', prepare: (page) => serveHome(page, EMPTY) },
+  { name: 'loading', ready: '.uh-bones', prepare: (page) => page.route('**/api/v1/me/home', () => {}) },
+  {
+    name: 'failed',
+    ready: '.uh-message.is-bad',
+    prepare: (page) => page.route('**/api/v1/me/home', (r) => r.fulfill({ status: 500, body: '{}' })),
+  },
+  {
+    name: 'no access',
+    ready: '.uh-message',
+    prepare: (page) => page.route('**/api/v1/me/home', (r) => r.fulfill({ status: 403, contentType: 'application/json', body: '{"detail":"No"}' })),
+  },
+  {
+    name: 'the region landing',
+    who: REGIONAL_MANAGER,
+    ready: '[data-measure]',
+    prepare: (page) => page.route('**/api/v1/kpi/area**', (r) => r.fulfill({
+      status: 200, contentType: 'application/json', body: JSON.stringify(rpArea(r.request().url())),
+    })),
+  },
+  { name: 'the account menu', ready: '.uh-cards', act: (page) => page.getByRole('button', { name: 'Account menu' }).click() },
+  { name: 'the list panel', ready: '.uh-cards', include: '.hd-panel', act: (page) => queue(page, 'dt_assign').click() },
+]
 
 test.describe('Home accessibility', () => {
-  test.use({ viewport: { width: 1440, height: 900 } })
+  test.use({ viewport: DESKTOP })
+  for (const { name, who, ready, prepare, act, include = '.uep-home-page' } of STATES) {
+    test(`${name}: no axe violations`, async ({ page }) => {
+      await signIn(page, who)
+      await prepare?.(page)
+      await page.goto('/home')
+      await expect(page.locator(ready).first()).toBeVisible()
+      await act?.(page)
+      expect(await violations(page, include)).toEqual([])
+    })
+  }
 
-  test('Home has no serious axe violations, with or without a filter', async ({ page }) => {
+  test('the numbers are named, pressable buttons', async ({ page }) => {
     await signIn(page)
-    await page.goto('/home')
-    await expect(page.getByRole('heading', { name: 'Your work' })).toBeVisible()
-    expect(await serious(page, '.uep-home-page')).toEqual([])
-    await page.locator('.ho-lg[data-status="late"]').click()
-    expect(await serious(page, '.uep-home-page')).toEqual([])
-  })
-
-  test('the list panel has no serious axe violations', async ({ page }) => {
-    await signIn(page)
-    await page.goto('/home')
-    await page.locator('[data-queue="dt_assign"]').click()
-    await expect(page.locator('.hd-item').first()).toBeVisible()
-    expect(await serious(page, '.hd-panel')).toEqual([])
+    await openHome(page)
+    await expect(numbers(page).getByRole('link')).toHaveCount(0)
+    await expect(numbers(page).getByRole('button', { name: /^\d+ To do$/, pressed: true })).toBeVisible()
+    await expect(numbers(page).getByRole('button', { name: /^\d+ With others$/ })).toBeVisible()
   })
 })

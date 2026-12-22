@@ -307,7 +307,8 @@ def build(db: Session, user: User, now: datetime | None = None) -> dict:
         "app_badges": _badges(tickets),
         "cpm_imported_at": _cpm_imported_at(db),
         # Counted like a card's rows, shown on none: a page's own number for
-        # its rail badge and header (types.RAIL_QUEUES; UEP-16 Filing).
+        # its rail badge and header (types.RAIL_QUEUES; UEP-16 Filing), and
+        # the queues hidden from Home (types.HOME_HIDDEN; UEP-73 Assign).
         "rail_tickets": _case_meta_on(ctx, [_ticket(_rail_row(q, ctx, days[q.key], window)) for q in rail_queues]),
     }
 

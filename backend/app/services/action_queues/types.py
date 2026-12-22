@@ -84,6 +84,11 @@ HOME_ONLY: tuple[str, ...] = ("submit_to_ict", "ict_mojri_follow_up")
 #: UEP-37: a contractor's ICT/CRA filing badges, which overlap their Home rows.
 RAIL_QUEUES: tuple[str, ...] = ("acceptance_filing", "ict_case_filing", "cra_case_filing")
 
+#: UEP-73: board queues left off Home and out of its totals, because the backlog
+#: of unassigned sites drowns the day's work. Unlike :data:`RAIL_QUEUES` they stay
+#: on the board and in the digest; their own page still reads their count.
+HOME_HIDDEN: tuple[str, ...] = ("hc_assign",)
+
 #: Cards that show their queues even at zero. None since UEP-02: an empty
 #: queue's row is hidden, and a card with no rows is hidden.
 HOME_KEEPS_EMPTY: frozenset[HomeGroup] = frozenset()
