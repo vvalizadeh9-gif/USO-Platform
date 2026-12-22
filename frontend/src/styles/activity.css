@@ -1,0 +1,101 @@
+/* Insights > Activity (UEP-78), on the Insights kit (insights-kit.css): the
+   date with its arrows, the four totals, the table and the list beside it.
+   Every colour and radius is a token. */
+
+/* ---- The date: a fixed width, so the arrows never move under the mouse ---- */
+.act-when { display: flex; align-items: center; height: 40px; border-radius: var(--uep-hm-r-box); background: var(--uep-ik-field); }
+.act-when output { width: 196px; font-weight: var(--uep-weight-semibold); text-align: center; }
+.ik-page :is(.act-when button, .act-today) { height: 40px; border: 0; border-radius: var(--uep-hm-r-box); background: none; transition: background-color var(--uep-hm-fast); }
+.act-when button { display: grid; place-items: center; width: 40px; padding: 0; }
+.ik-page .act-when button:not(:disabled):hover { background: var(--uep-hm-card); }
+.ik-page .act-when button:disabled { opacity: .35; cursor: default; }
+.ik-page .act-today { padding: 0 14px; font-weight: var(--uep-weight-semibold); }
+.ik-page .act-today:hover { background: var(--uep-ik-field); }
+
+/* ---- Totals: no share, so a lower card ---- */
+.ik-totals.act-totals { grid-template-columns: repeat(4, minmax(0, 1fr)); height: 104px; }
+.act-totals .ik-total { padding-bottom: 14px; }
+.act-totals .is-bad { color: var(--uep-ik-bad); font-weight: var(--uep-weight-semibold); }
+.act-totals .ik-total[aria-pressed='true'] { --card: var(--uep-hm-soft); }
+.act-totals .ik-total[aria-pressed='true']:hover { --card: var(--uep-ik-soft-over); }
+
+/* ---- The table takes the height of its rows, the list all there is ---- */
+.act-board { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: var(--gap); }
+.ik-card.is-who { align-self: start; max-height: 100%; }
+.ik-bones.is-who { height: min(100%, 392px); }
+.is-who .ik-table { flex: 0 1 auto; }
+.is-who .ik-table thead th:first-child { width: 24%; }
+.is-who .ik-table tfoot :is(th, td) { height: 44px; }
+.is-who .ik-held { padding-right: 20px; }
+.is-who tfoot .ik-held { grid-template-columns: 1fr; }
+.is-who tfoot s { display: none; }
+.is-who .is-roomy tbody :is(th, td) { height: 52px; }
+.is-who .is-roomy .ik-held u { height: 24px; }
+.ik-page .act-name { display: block; width: 100%; height: 36px; padding: 0 8px; border: 0; border-radius: var(--uep-hm-r-chip); background: none; font-weight: var(--uep-weight-semibold); line-height: 18px; text-align: left; white-space: normal; transition: background-color var(--uep-hm-fast); }
+.ik-page .act-name:is(:hover, [aria-pressed='true']), .ik-table .ik-held[aria-pressed='true'] { background: var(--uep-hm-soft); }
+.uep-shell .is-who tbody button:focus-visible { outline-offset: -3px; }
+.act-empty { display: grid; justify-items: center; gap: 4px; padding: 48px 0 56px; color: var(--uep-hm-sub); }
+.act-empty b { color: var(--uep-hm-ink); font-size: 16px; line-height: 24px; }
+
+/* ---- The activity list ---- */
+.is-feed > header > div { flex: 1; }
+.is-feed h2:focus-visible { outline: 0; }
+.is-feed .ik-icon-button:disabled { opacity: .35; cursor: default; }
+.is-feed .ik-chip { flex: none; align-self: flex-start; max-width: 100%; height: 32px; margin-bottom: 8px; }
+.ik-page .act-news { flex: none; align-self: center; height: 36px; margin-bottom: 8px; padding: 0 16px; border: 0; border-radius: var(--uep-hm-r-tile); background: var(--uep-hm-yellow); font-weight: var(--uep-weight-semibold); animation: ik-fade 240ms; }
+.ik-page .act-news:hover { background: var(--uep-ik-soft-over); }
+.act-scroll { flex: 1; min-height: 0; margin: 0 -12px; overflow: auto; border-radius: var(--uep-hm-r-tile); scrollbar-width: thin; scrollbar-color: var(--uep-ik-scrollbar) transparent; }
+.uep-shell .act-scroll:focus-visible { outline: 2px solid var(--uep-hm-ink); outline-offset: -2px; }
+.uep-shell .act-scroll :is(button, a):focus-visible { outline-offset: -3px; }
+.act-scroll > p { padding: 12px; white-space: normal; }
+.act-scroll h3 { padding: 12px 12px 0; font: var(--uep-weight-semibold) 14px/20px var(--uep-font-text); letter-spacing: 0; }
+.act-scroll ul { list-style: none; }
+.act-scroll .is-fresh { border-radius: var(--uep-hm-r-tile); background: var(--uep-hm-soft); }
+.act-scroll .ik-second-button { display: flex; margin: 12px auto; }
+.ik-page .act-entry { box-sizing: border-box; display: grid; grid-template-columns: 36px minmax(0, 1fr) auto 16px; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 8px 12px; border: 0; border-radius: var(--uep-hm-r-tile); background: none; color: inherit; text-align: left; text-decoration: none; transition: background-color var(--uep-hm-fast); }
+.ik-page .act-entry:hover { background: var(--uep-hm-fill); }
+.act-entry .ik-tile { --tile: 36px; }
+.act-entry .ik-tone-waiting { --ink: var(--uep-ik-wait-ink); --ik-tile: var(--uep-ik-soft-over); }
+.act-what small { display: block; color: var(--uep-hm-sub); font-size: 14px; }
+.act-entry time { color: var(--uep-hm-sub); font-variant-numeric: tabular-nums; }
+.act-entry > svg { rotate: 90deg; transition: rotate 240ms var(--uep-ease-calm); }
+.act-entry[aria-expanded='true'] > svg { rotate: -90deg; }
+.act-villages { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 12px 10px 60px; }
+.act-villages span { width: 100%; color: var(--uep-hm-sub); }
+.act-villages a { padding: 4px 8px; border-radius: var(--uep-hm-r-label); background: var(--uep-hm-fill); color: inherit; font-variant-numeric: tabular-nums; text-decoration: none; }
+.act-villages a:hover { background: var(--uep-hm-soft); }
+.ik-page .act-again { padding: 0; border: 0; background: none; font-weight: var(--uep-weight-semibold); }
+
+.ik-page.is-entering .is-who { animation-delay: 200ms; }
+.ik-page.is-entering .is-feed { animation-delay: 260ms; }
+
+/* ---- Screen sizes ---- */
+@media (max-width: 1700px) {
+  .act-note, .is-who thead small, .is-who .ik-way:not(.is-ascending, .is-descending) { display: none; }
+  .is-who .ik-table thead button { gap: 2px; padding: 0 4px 0 8px; }
+}
+@media (max-width: 1500px) {
+  .is-who tbody .ik-held { grid-template-columns: minmax(0, 1fr) 46px; gap: 4px; }
+  .is-who .ik-held { padding-right: 8px; }
+  .act-board { grid-template-columns: minmax(0, 1fr) 340px; }
+  .ik-page .act-entry { gap: 10px; padding-right: 8px; }
+}
+@media (max-width: 1340px) {
+  .act-board { grid-template-columns: minmax(0, 1fr) 316px; }
+}
+@media (min-width: 1500px) and (min-height: 900px) {
+  .ik-totals.act-totals { height: 116px; }
+}
+@media (max-height: 740px) {
+  .is-who .is-roomy tbody :is(th, td) { height: 48px; }
+}
+
+/* ---- Tablet and phone: the page scrolls and the cards stack ---- */
+@media (max-width: 1180px) {
+  .ik-totals.act-totals { grid-template-columns: repeat(2, minmax(0, 1fr)); height: auto; }
+  .act-totals .ik-total { height: 104px; }
+  .act-board { flex: none; grid-template-columns: minmax(0, 1fr); }
+  .is-who > header { flex-wrap: wrap; }
+  .ik-card.is-who { max-height: 560px; }
+  .ik-card.is-feed { height: 560px; }
+}

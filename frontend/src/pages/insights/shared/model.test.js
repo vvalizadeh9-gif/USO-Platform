@@ -13,7 +13,7 @@ import {
 
 describe('old Roles performance links (UEP-48)', () => {
   it.each([
-    ['daybook', '?period=week&lens=contractor', '/reports/daybook?period=week&lens=contractor'],
+    ['daybook', '?period=week&lens=contractor', '/reports/activity?period=week&lens=contractor'],
     ['status', '?scope=rm:Nobakht', '/reports/status?scope=rm%3ANobakht'],
     ['ranking', '?mode=points', '/reports/ranking?mode=points'],
     ['map', '', '/reports/map'],

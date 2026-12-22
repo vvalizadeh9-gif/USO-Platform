@@ -14,7 +14,7 @@ export function insightsNote(user) {
 
 /** Where each old Roles performance tab lives now (UEP-48). */
 const MOVED = {
-  daybook: '/reports/daybook',
+  daybook: '/reports/activity',
   status: '/reports/status',
   ranking: '/reports/ranking',
   map: '/reports/map',

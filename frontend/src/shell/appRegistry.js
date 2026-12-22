@@ -208,7 +208,7 @@ export const APPS = Object.freeze([
         description: 'Why the rest is not done, and who holds it',
       },
       { id: 'map', label: 'Map', route: '/reports/map', need: F.ROLES_PERFORMANCE, icon: 'map', description: 'ICT and CRA approval on the map' },
-      { id: 'daybook', label: 'Daybook', route: '/reports/daybook', need: F.ROLES_PERFORMANCE, icon: 'calendar', description: 'The work done, day by day' },
+      { id: 'activity', label: 'Activity', route: '/reports/activity', need: F.ROLES_PERFORMANCE, icon: 'calendar', description: 'The work done, day by day' },
       { id: 'ranking', label: 'Ranking', route: '/reports/ranking', need: F.ROLES_PERFORMANCE, icon: 'trophy', description: 'Approvals, league by league' },
       {
         id: 'gaps', label: 'Lifecycle gaps', route: '/reports/gaps', need: F.LIFECYCLE_GAPS, icon: 'hourglass',

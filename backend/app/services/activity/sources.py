@@ -1,8 +1,8 @@
-"""The raw queries behind both the notification bell (UEP-41) and Daybook
+"""The raw queries behind both the notification bell (UEP-41) and Activity
 (UEP-43b): the selects and their filters, and nothing else.
 
 Each side builds its own items from them -- the bell its ready-made
-sentences, Daybook its events -- so a drive test confirmed or a filing
+sentences, Activity its events -- so a drive test confirmed or a filing
 submitted is found one way, in one place.
 """
 from __future__ import annotations
@@ -65,7 +65,7 @@ def drive_test_rows(db: Session, *where, limit: int) -> list[tuple[DriveTest, st
     ).all())
 
 
-# ----- Daybook ---------------------------------------------------------------
+# ----- Activity ---------------------------------------------------------------
 def _live_village(db: Session):
     """Target villages of live sites: the villages the programme counts."""
     return (

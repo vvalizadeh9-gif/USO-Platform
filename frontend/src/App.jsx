@@ -34,7 +34,7 @@ const AcceptanceDashboard = lazyPage(() => import('./pages/reports/AcceptanceDas
 const RolloutToday = lazyPage(() => import('./pages/rollout/RolloutToday.jsx'))
 const StatusPage = lazyPage(() => import('./pages/insights/status/StatusPage.jsx'))
 const MapPage = lazyPage(() => import('./pages/insights/map/MapPage.jsx'))
-const DaybookPage = lazyPage(() => import('./pages/insights/daybook/DaybookPage.jsx'))
+const InsightsActivity = lazyPage(() => import('./pages/insights/activity/ActivityPage.jsx'))
 const RankingPage = lazyPage(() => import('./pages/insights/ranking/RankingPage.jsx'))
 const ActivityPage = lazyPage(() => import('./pages/admin/activity/ActivityPage.jsx'))
 const LifecycleGaps = lazyPage(() => import('./pages/reports/LifecycleGaps.jsx'))
@@ -112,10 +112,10 @@ const ADMIN_PAGE = {
 // { any: [...] } or a function of the user. Read from GET /me/access, so a
 // tick in Admin › Access opens or closes the page without a deploy.
 /** UEP-48: an old /reports/kpi/<tab> link, query kept, to its new page. */
-function LegacyKpiRedirect() {
+function LegacyKpiRedirect({ page }) {
   const { tab } = useParams()
   const { search } = useLocation()
-  return <Navigate to={legacyKpiTarget(tab, search)} replace />
+  return <Navigate to={legacyKpiTarget(page ?? tab, search)} replace />
 }
 
 function Protected({ children, need }) {
@@ -227,7 +227,8 @@ export default function App() {
           />
           <Route path="/reports/status" element={<Protected need={AREA.ROLES_PERFORMANCE}><StatusPage /></Protected>} />
           <Route path="/reports/map" element={<Protected need={AREA.ROLES_PERFORMANCE}><MapPage /></Protected>} />
-          <Route path="/reports/daybook" element={<Protected need={AREA.ROLES_PERFORMANCE}><DaybookPage /></Protected>} />
+          <Route path="/reports/activity" element={<Protected need={AREA.ROLES_PERFORMANCE}><InsightsActivity /></Protected>} />
+          <Route path="/reports/daybook" element={<LegacyKpiRedirect page="daybook" />} />
           <Route path="/reports/ranking" element={<Protected need={AREA.ROLES_PERFORMANCE}><RankingPage /></Protected>} />
           {/* Every old Roles performance address (/reports/kpi/<tab>, query
               kept) lands on its new page; /reports/kpi/mapping moved to

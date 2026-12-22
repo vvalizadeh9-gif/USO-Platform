@@ -13,7 +13,7 @@ question. UEP-48 makes it one flat list of eight pages (Vahid, 10–11 Dec 2026)
 | 2 | Acceptance | `/reports/acceptance` | Where are ICT and CRA, month by month? (UEP-46, UEP-75) | `insights_dashboards` |
 | 3 | Status | `/reports/status` | Why is the rest not done, who holds it, and who is behind the country? (UEP-76) | `roles_performance` |
 | 4 | Map | `/reports/map` | Which province or CRA region is behind, at which step? (UEP-77) | `roles_performance` |
-| 5 | Daybook | `/reports/daybook` | Who did what, by day? (UEP-43b) | `roles_performance` |
+| 5 | Activity | `/reports/activity` | Who did what, by day, week or month? (UEP-78) | `roles_performance` |
 | 6 | Ranking | `/reports/ranking` | Who is ahead of their peers? (UEP-44) | `roles_performance` |
 | 7 | Month book | `/reports/month-book` | What did each month deliver, frozen as it was? | `roles_performance`, PM and Viewer |
 | 8 | Lifecycle gaps | `/reports/gaps` | Kept for now; to be removed later | `lifecycle_gaps` |
@@ -25,8 +25,8 @@ retired: its page is gone, its endpoints answer 410, and its feature row stays
 (labelled retired) so existing grants keep loading. Overview (Pulse) is paused
 and not built.
 
-Every old `/reports/kpi/<tab>` link redirects with its query: `daybook`,
-`status`, `ranking`, `map` to their new route; `area` to
+Every old `/reports/kpi/<tab>` link redirects with its query: `daybook` (and
+`/reports/daybook`) to `/reports/activity`; `status`, `ranking`, `map` to their new route; `area` to
 `/reports/status?tab=national` with `lens`/`key` folded into `scope`; `month` to
 `/reports/month-book`; `mapping` to `/admin/province-owners`.
 
@@ -40,7 +40,8 @@ frontend/src/pages/insights/
               useMapView (the URL), useMapExport, mapPdf.js, coverageMap.js
               (selection, bands), mapLabels.js (which labels fit)
   monthbook/  MonthBookPage, model.js
-  daybook/    the UEP-43b tab, moved as is
+  activity/   ActivityPage, PeriodStepper, ActivityTotals, ActivityTable,
+              ActivityList, useActivityView (the URL), useActivityFeed, model.js
   ranking/    the UEP-44 tab, moved as is
 frontend/src/pages/admin/activity/   ActivityPage, model.js
 frontend/src/components/insights-kit/ the shared parts of the redesigned pages

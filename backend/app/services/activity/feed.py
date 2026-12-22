@@ -1,10 +1,10 @@
-"""Daybook's events: one shape, one function per source (UEP-43b A1, A2).
+"""Activity's events: one shape, one function per source (UEP-43b A1, A2).
 
 Nothing is stored twice. Each source reads the domain records through
 :mod:`sources` and gives :class:`Event` -- one per village at first (so every
 count and every lens can credit each village to its own contractor and
-province), then :func:`letters` folds the villages of one letter into the one
-activity the list shows.
+province), then :func:`letters` gathers the villages of one letter into the
+one activity the list shows.
 
     DT done        a drive test confirmed in UEP         credit: the company
                    that held the site when it was handed in; recorded by the
@@ -21,8 +21,8 @@ from __future__ import annotations
 
 import re
 from collections import defaultdict
-from dataclasses import dataclass, replace
-from datetime import date, datetime, timezone
+from dataclasses import dataclass
+from datetime import datetime, timezone
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -31,11 +31,8 @@ from app.models.acceptance_case import EVENT_APPROVED
 from app.models.reference import Contractor, User
 from app.services.activity import sources
 from app.services.performance.ownership import Ownership
-from app.services.performance.periods import tehran_day
 
 T_DT, T_FILED, T_APPROVED, T_REJECTED = "dt", "filed", "approved", "rejected"
-TYPES = (T_DT, T_FILED, T_APPROVED, T_REJECTED)
-UNATTRIBUTED = "Unattributed"
 _PLACEHOLDERS = {"n/a", "na", "none", "null"}
 
 
@@ -48,7 +45,6 @@ class Event:
     actor_user_id: int | None
     contractor_id: int | None
     province: str | None
-    cra_region: str | None
     coordinator_user_id: int | None
     site_code: str | None
     village_ids: tuple[int, ...]
@@ -73,20 +69,12 @@ class Directory:
         entry = self.users.get(user_id)
         return user_id if entry is not None and entry[1] is None else None
 
-    def company_of(self, user_id: int | None) -> int | None:
-        entry = self.users.get(user_id)
-        return entry[1] if entry else None
-
     def name(self, user_id: int | None) -> str | None:
         entry = self.users.get(user_id)
         return entry[0] if entry else None
 
-    def contractor_name(self, contractor_id: int | None) -> str:
-        return self.contractors.get(contractor_id) or UNATTRIBUTED
-
-    def region(self, province: str | None, day: date | None) -> str | None:
-        owners = self.ownership.at(province, day)
-        return owners.region if owners else None
+    def contractor_name(self, contractor_id: int | None) -> str | None:
+        return self.contractors.get(contractor_id)
 
 
 def aware(moment: datetime) -> datetime:
@@ -115,9 +103,8 @@ def _minute(moment: datetime) -> str:
 def _event(people: Directory, *, key, type_, authority, at, actor, contractor, province, site_code,
            villages, letter=None, work_item_id=None, group=None, recorder=None) -> Event:
     staff = people.staff(recorder if recorder is not None else actor)
-    return Event(key, type_, authority, aware(at), actor, contractor, province,
-                 people.region(province, tehran_day(at)), staff, site_code, tuple(villages),
-                 letter, work_item_id, group)
+    return Event(key, type_, authority, aware(at), actor, contractor, province, staff,
+                 site_code, tuple(villages), letter, work_item_id, group)
 
 
 # ----- One function per source ----------------------------------------------------
@@ -174,28 +161,12 @@ def load(db: Session, people: Directory, start: datetime, end: datetime) -> list
 # ----- One letter, one activity ---------------------------------------------------
 
 
-def _same(values: list):
-    return values[0] if len(set(values)) == 1 else None
-
-
-def letters(events: list[Event]) -> list[Event]:
-    """Fold the villages of one letter (same authority, letter number, person
-    and save) into one event. A filing or decision without a real letter
-    number is never folded: each village is its own activity. Newest first."""
-    folded: dict[tuple, list[Event]] = defaultdict(list)
-    loose: list[Event] = []
-    for event in events:
-        (folded[event.group] if event.group is not None else loose).append(event)
-    out = list(loose)
-    for members in folded.values():
-        ordered = sorted(members, key=lambda e: e.key)
-        out.append(replace(
-            ordered[-1],
-            village_ids=tuple(dict.fromkeys(v for m in ordered for v in m.village_ids)),
-            contractor_id=_same([m.contractor_id for m in members]),
-            province=_same([m.province for m in members]),
-            cra_region=_same([m.cra_region for m in members]),
-            site_code=_same([m.site_code for m in members]),
-        ))
-    out.sort(key=lambda e: e.key, reverse=True)
-    return out
+def letters(events: list[Event]) -> list[list[Event]]:
+    """The activities of the list: the villages of one letter (same authority,
+    letter number, person and save) are one. A filing or decision without a
+    real letter number is never folded: each village is its own activity.
+    Newest first, also inside an activity."""
+    folded: dict[object, list[Event]] = defaultdict(list)
+    for event in sorted(events, key=lambda e: e.key, reverse=True):
+        folded[event.group or event.key].append(event)
+    return sorted(folded.values(), key=lambda members: members[0].key, reverse=True)

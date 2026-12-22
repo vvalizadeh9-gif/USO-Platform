@@ -1,5 +1,5 @@
 /* The shared frame of the Insights pages that came out of Roles performance
-   (Daybook, Ranking), on the Insights palette (.rp in uep-tokens.css,
+   (Ranking), on the Insights palette (.rp in uep-tokens.css,
    UEP-50). The page never scrolls; only inner lists do. */
 
 .rp {

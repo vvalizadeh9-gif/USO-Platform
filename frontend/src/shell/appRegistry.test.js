@@ -151,7 +151,7 @@ describe('Drive test rail without Dashboard', () => {
   it('labels and orders the Insights rail', () => {
     const insights = appsFor('PM').find((a) => a.id === 'insights')
     expect(insights.pages.map((p) => p.label)).toEqual([
-      'Drive test', 'Acceptance', 'Status', 'Map', 'Daybook', 'Ranking', 'Lifecycle gaps',
+      'Drive test', 'Acceptance', 'Status', 'Map', 'Activity', 'Ranking', 'Lifecycle gaps',
     ])
   })
 })
@@ -223,7 +223,7 @@ describe('role access matrix in the registry', () => {
   const pagesBy = (role) => Object.fromEntries(appsFor(role).map((a) => [a.id, a.pages.map((p) => p.id)]))
 
   it('offers a Regional Manager exactly Explorer and the Insights pages of Roles performance', () => {
-    expect(pagesBy('RegionalManager')).toEqual({ explorer: ['explorer'], insights: ['status', 'map', 'daybook', 'ranking', 'gaps'] })
+    expect(pagesBy('RegionalManager')).toEqual({ explorer: ['explorer'], insights: ['status', 'map', 'activity', 'ranking', 'gaps'] })
   })
 
   it.each(FIVE)('offers %s no Insights, Explorer, and only the Drive test pages it had', (role) => {
@@ -234,7 +234,7 @@ describe('role access matrix in the registry', () => {
   })
 
   // UEP-48: a flat Insights list.
-  const STAFF = ['dashboards', 'acceptance-dashboard', 'status', 'map', 'daybook', 'ranking']
+  const STAFF = ['dashboards', 'acceptance-dashboard', 'status', 'map', 'activity', 'ranking']
   it.each([
     ['PM', [...STAFF, 'gaps']],
     ['Viewer', [...STAFF, 'gaps']],

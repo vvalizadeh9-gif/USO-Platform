@@ -40,7 +40,7 @@ async function fits(page) {
     const outside = [...document.querySelectorAll('.ik-card, .ik-total, .ik-head')].flatMap((card) => {
       const box = card.getBoundingClientRect()
       return [...card.querySelectorAll('button, h1, h2, h3, p, b, small, li, span:not(.sr-only)')]
-        .filter((el) => !el.closest('.ik-share, .st-table tbody') && el.getClientRects().length)
+        .filter((el) => !el.closest('.ik-share, .ik-table tbody') && el.getClientRects().length)
         .filter((el) => { const r = el.getBoundingClientRect(); return r.right > box.right + 1 || r.left < box.left - 1 || r.bottom > box.bottom + 1 })
         .map((el) => el.textContent.trim())
     })
@@ -136,7 +136,7 @@ test.describe('Status', () => {
     await page.getByRole('button', { name: /^Alborz/, expanded: false }).click()
     await expect(page.getByRole('row').nth(2)).toContainText('Arvand Tel')
     await shot(page, 'unfolded')
-    await page.locator('.st-table').evaluate((el) => { el.scrollTop = el.scrollHeight })
+    await page.locator('.ik-table').evaluate((el) => { el.scrollTop = el.scrollHeight })
     await expect(page.getByRole('columnheader', { name: /^ICT/ })).toBeInViewport()
     await expect(page.getByRole('rowheader', { name: 'Total' })).toBeInViewport()
     await page.getByRole('button', { name: /^Yazd, CRA not approved/ }).click()

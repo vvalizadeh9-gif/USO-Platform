@@ -59,7 +59,7 @@ vi.mock('./pages/reports/AcceptanceDashboard', () => page('acceptance'))
 vi.mock('./pages/rollout/RolloutToday.jsx', () => page('rollout'))
 vi.mock('./pages/insights/status/StatusPage.jsx', () => located('status'))
 vi.mock('./pages/insights/map/MapPage.jsx', () => located('map'))
-vi.mock('./pages/insights/daybook/DaybookPage.jsx', () => located('daybook'))
+vi.mock('./pages/insights/activity/ActivityPage.jsx', () => located('insights-activity'))
 vi.mock('./pages/insights/ranking/RankingPage.jsx', () => located('ranking'))
 vi.mock('./pages/admin/activity/ActivityPage.jsx', () => page('activity'))
 vi.mock('./pages/reports/KpiMapping', () => page('province-owners'))
@@ -339,12 +339,12 @@ describe('role access matrix routes', () => {
   })
 
   it.each(['PM', 'Coordinator', 'Viewer', 'Contractor'])(
-    'keeps %s on the dashboards, Status, Map, Daybook, Ranking and Lifecycle gaps',
+    'keeps %s on the dashboards, Status, Map, Activity, Ranking and Lifecycle gaps',
     async (role) => {
       signedInAs(role)
       for (const [path, expected] of [
         ['/reports/drive-test', 'dt-dashboard'], ['/reports/acceptance', 'acceptance'],
-        ['/reports/status', 'status'], ['/reports/map', 'map'], ['/reports/daybook', 'daybook'],
+        ['/reports/status', 'status'], ['/reports/map', 'map'], ['/reports/activity', 'insights-activity'],
         ['/reports/ranking', 'ranking'], ['/reports/gaps', 'gaps'], ['/explorer', 'explorer'],
       ]) {
         cleanup()
@@ -360,7 +360,8 @@ describe('old Roles performance links', () => {
   it.each([
     ['/reports/kpi', '/reports/status'],
     ['/reports/kpi/status?scope=rm:Nobakht', '/reports/status?scope=rm%3ANobakht'],
-    ['/reports/kpi/daybook', '/reports/daybook'],
+    ['/reports/kpi/daybook', '/reports/activity'],
+    ['/reports/daybook', '/reports/activity'],
     ['/reports/kpi/ranking?period=week', '/reports/ranking?period=week'],
     ['/reports/kpi/map', '/reports/map'],
     ['/reports/kpi/month?month=1405-05', '/reports/status?month=1405-05'],

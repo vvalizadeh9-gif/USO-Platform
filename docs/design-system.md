@@ -80,7 +80,7 @@ Example: https://claude.ai/artifact/QaiPjYrGaGxYVwgRHRn5wG, source `../home-unit
 **Start every next screen from this section.** Copy the frame, then fill it with the new page's own content.
 
 - Live example: https://claude.ai/artifact/U8DDfZqxaJGdsrS5XoQfMR
-- Code: `frontend/src/components/insights-kit/` (the frame, filters, cards, charts and details drawer), `src/shell/InsightsSideBar.jsx`, `src/styles/insights-kit.css`, tokens `--uep-ik-*`. A page joins by adding its route to `FRAMED_PAGES` in `src/shell/AppShell.jsx` and rendering `InsightsPage`. Pages: Acceptance (UEP-75), Status (UEP-76).
+- Code: `frontend/src/components/insights-kit/` (the frame, filters, cards, charts and details drawer), `src/shell/InsightsSideBar.jsx`, `src/styles/insights-kit.css`, tokens `--uep-ik-*`. A page joins by adding its route to `FRAMED_PAGES` in `src/shell/AppShell.jsx` and rendering `InsightsPage`. Pages: Acceptance (UEP-75), Status (UEP-76), Map (UEP-77), Activity (UEP-78).
 
 ### Rules Vahid set
 1. A newcomer understands a card in one look. If it needs a sentence, change the drawing.

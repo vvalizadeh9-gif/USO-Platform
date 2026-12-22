@@ -47,10 +47,11 @@ const ICONS = {
   remaining: [Calendar, CLOCK],
   waiting: [Paper, CLOCK],
   rejected: [Paper, 'm20.4 20.4 5.2 5.2M25.6 20.4l-5.2 5.2'],
+  filed: [Paper, 'M23 26.6v-7M19.8 22.6l3.2-3.2 3.2 3.2'],
   notFiled: [Paper, 'M19.8 23h6.4'],
 }
 
-/** @param {{ name: 'all'|'onAir'|'both'|'tested'|'accepted'|'remaining'|'waiting'|'rejected'|'notFiled' }} props */
+/** @param {{ name: 'all'|'onAir'|'both'|'tested'|'accepted'|'remaining'|'waiting'|'rejected'|'filed'|'notFiled' }} props */
 export default function StatusIcon({ name }) {
   const [Shape, mark] = ICONS[name]
   return (

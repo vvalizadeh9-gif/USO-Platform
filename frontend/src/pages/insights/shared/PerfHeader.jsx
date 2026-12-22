@@ -1,5 +1,5 @@
 // The Design C page header (UEP-47) for the Insights pages that came out of
-// Roles performance (UEP-48): Daybook and Ranking. Insights is a flat list
+// Roles performance (UEP-48): Ranking. Insights is a flat list
 // now, so there are no tabs between them; the title is the page's own name
 // and the breadcrumb says whose figures these are.
 import PageHeader from '../../../components/PageHeader'
@@ -8,7 +8,7 @@ import { useAuth } from '../../../context/AuthContext'
 import { canCompare } from '../../../lib/roles'
 import { insightsNote } from './model'
 
-const PAGE_TITLES = { daybook: 'Daybook', ranking: 'Ranking' }
+const PAGE_TITLES = { ranking: 'Ranking' }
 
 export default function PerfHeader({
   tab,
