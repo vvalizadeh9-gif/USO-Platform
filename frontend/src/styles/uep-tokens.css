@@ -381,7 +381,7 @@
   --uep-signin-under-inset: 40px;
   --uep-signin-under-drop: 18px;
   --uep-signin-gutter: clamp(16px, 4vw, 48px);
-  --uep-signin-card-width: 500px;
+  --uep-signin-card-width: 512px;  /* room for the footer on one line where text is drawn wider */
   --uep-signin-card-pad-y: 32px;
   --uep-signin-card-pad-x: 40px;
   --uep-signin-radius-check: 7px;
