@@ -8,10 +8,12 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import date, datetime
 
 from openpyxl import Workbook
 from sqlalchemy.orm import Session
 
+from app.core import jalali
 from app.models.reference import User
 from app.services import dt_workflow, gap_export, hc_queues, health_check, site_history_list
 from app.services.insights_sheet import Column, add_sheet
@@ -24,6 +26,10 @@ _COMMON = (
 )
 _TYPE = Column("Site type", lambda r: r.get("site_type"), 14)
 _WAITING = Column("Waiting days", lambda r: r.get("days_waiting"), 14)
+
+
+def _tehran_day(at: datetime | None) -> date | None:
+    return at.astimezone(jalali.TEHRAN).date() if at else None
 
 
 def _technologies(row: dict) -> str:
@@ -89,7 +95,7 @@ _HISTORY = (
     Column("Times rejected", lambda r: r["rejected"], 15),
     Column("Now", lambda r: site_history_list.STEP_WORDS[r["step"]], 28),
     Column("Owning team", lambda r: ", ".join(r["teams"]), 30),
-    Column("Changed", lambda r: r["changed_at"], 14),
+    Column("Changed", lambda r: _tehran_day(r["changed_at"]), 14),
 )
 
 #: How the app names the teams that own a problem (as frontend/src/lib/roles.js).

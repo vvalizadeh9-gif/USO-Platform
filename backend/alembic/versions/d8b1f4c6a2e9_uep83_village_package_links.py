@@ -8,14 +8,14 @@ the village links first (they mean nothing without their villages), then makes
 ``batch_id`` required again.
 
 Revision ID: d8b1f4c6a2e9
-Revises: a7d3c1e9f4b2
+Revises: c5e8b2d7f1a3
 Create Date: 2026-12-22
 """
 import sqlalchemy as sa
 from alembic import op
 
 revision = "d8b1f4c6a2e9"
-down_revision = "a7d3c1e9f4b2"
+down_revision = "c5e8b2d7f1a3"
 branch_labels = None
 depends_on = None
 

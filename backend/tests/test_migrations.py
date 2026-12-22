@@ -501,7 +501,7 @@ def test_village_package_links_round_trip_with_links_of_both_kinds(engine):
         return next(c["nullable"] for c in columns if c["name"] == "batch_id")
 
     _wipe(engine)
-    _upgrade(engine, "a7d3c1e9f4b2")
+    _upgrade(engine, "c5e8b2d7f1a3")
     assert not nullable()
     add = "INSERT INTO submission_package_links (batch_id, token, expires_at) VALUES ({}, '{}', now())"
     with engine.begin() as conn:
@@ -520,7 +520,7 @@ def test_village_package_links_round_trip_with_links_of_both_kinds(engine):
         link = conn.execute(sa.text(add.format("NULL", "villages") + " RETURNING id")).scalar()
         conn.execute(sa.text("INSERT INTO submission_package_link_villages (link_id, village_id)"
                              f" VALUES ({link}, {village})"))
-    _downgrade(engine, "a7d3c1e9f4b2")
+    _downgrade(engine, "c5e8b2d7f1a3")
     assert not nullable()
     with engine.connect() as conn:
         assert conn.execute(sa.text("SELECT token FROM submission_package_links")).scalars().all() == ["batch"]
