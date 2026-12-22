@@ -180,7 +180,7 @@
 .ik-words button[aria-pressed='true'], .ik-words button[aria-pressed='true']:hover { background: var(--uep-hm-ink); color: var(--uep-hm-card); }
 
 .ik-select { position: relative; }
-.ik-field {
+button.ik-field {
   box-sizing: border-box;
   display: flex;
   align-items: center;
@@ -471,7 +471,7 @@
 .ik-pile i { min-height: 4px; flex-basis: 0; border-radius: var(--uep-ik-r-bar); }
 .is-wait .ik-quiet.is-count { display: none; }
 .is-wait > .ik-legend { height: 28px; padding-top: 6px; }
-.ik-chip { display: flex; align-items: center; gap: 6px; min-width: 0; height: 26px; padding: 0 10px; border: 0; border-radius: var(--uep-hm-r-label); background: var(--uep-hm-soft); font-weight: var(--uep-weight-semibold); white-space: nowrap; }
+button.ik-chip { display: flex; align-items: center; gap: 6px; min-width: 0; height: 26px; padding: 0 10px; border: 0; border-radius: var(--uep-hm-r-label); background: var(--uep-hm-soft); font-weight: var(--uep-weight-semibold); white-space: nowrap; }
 .ik-page .ik-chip { color: var(--uep-hm-ink); }
 .ik-chip > span:first-child { overflow: hidden; text-overflow: ellipsis; }
 .ik-chip:hover { background: var(--uep-ik-soft-over); }

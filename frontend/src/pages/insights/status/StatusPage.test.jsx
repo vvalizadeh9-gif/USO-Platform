@@ -1,145 +1,253 @@
-// Status (UEP-48): three tabs over one chain; Who holds it expands and sorts;
-// every click opens one panel whose rows add filters and whose chips remove
-// them (removing the last closes it).
+// Status (UEP-48, UEP-76): what each control asks the server for, and what
+// each role may do. The layout is checked in e2e/insightsStatus.spec.js.
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { ToastProvider } from '../../../context/ToastContext'
+import { coordinatorLenses, holders, national, panel, panelVillages, staffLenses, status } from '../../../../e2e/statusFixtures.js'
+import { userWithAccess } from '../../../test/seededAccess'
 
 vi.mock('../../../api/client', () => ({ default: { get: vi.fn() } }))
-const authUser = vi.hoisted(() => ({ current: { role: { name: 'PM' } } }))
-vi.mock('../../../context/AuthContext', () => ({
-  useAuth: () => globalThis.withSeededAccess({ user: authUser.current }),
-}))
+vi.mock('../../../context/ToastContext', () => ({ useToast: () => ({ error: vi.fn() }) }))
+vi.mock('../../../components/NotificationCenter', () => ({ default: () => null }))
+vi.mock('../../../lib/download', () => ({ saveBlob: vi.fn(), filenameFrom: () => 'f.xlsx', describeBlobError: vi.fn() }))
+const auth = vi.hoisted(() => ({ user: null }))
+vi.mock('../../../context/AuthContext', () => ({ useAuth: () => ({ user: auth.user, logout: vi.fn() }) }))
+
 const api = (await import('../../../api/client')).default
 const StatusPage = (await import('./StatusPage.jsx')).default
 
-const ages = [{ key: 'lt_1m', label: 'Under 1 month', count: 3 }, { key: 'm1_3', label: '1 to 3 months', count: 2 },
-  { key: 'm3_6', label: '3 to 6 months', count: 1 }, { key: 'gt_6m', label: 'Over 6 months', count: 1 }]
-const card = (key, villages, pct, national = null) => ({ key, label: key, villages, sites: villages, tile_pct: pct, national_pct: national })
-const column = (rows) => ({ pending: { villages: rows.reduce((s, r) => s + r.villages, 0), sites: rows.reduce((s, r) => s + r.villages, 0) }, base: { label: 'on air', villages: 90, sites: 90 }, rows, ages })
-const status = {
-  as_of: '2026-12-11', own: false,
-  chain: [card('assigned', 100, 100), card('on_air', 90, 90), card('dt_done', 70, 70), card('ict_approved', 50, 50), card('cra_approved', 30, 30)],
-  columns: {
-    dt: column([{ group: 'Not started', reason: 'Not started', villages: 12, sites: 12, tone: 'neutral' }, { group: 'In progress', reason: 'Ongoing', villages: 8, sites: 8 }]),
-    ict: column([{ group: 'Waiting', reason: 'In review', villages: 20, sites: 20 }]),
-    cra: column([{ group: 'Waiting', reason: 'Not filed yet', villages: 40, sites: 40 }]),
-  },
+const ANSWERS = {
+  '/kpi/status': status, '/kpi/status/holders': holders, '/kpi/status/national': national,
+  '/kpi/status/panel': panel, '/kpi/status/panel/villages': panelVillages,
 }
-const row = (key, dt, ict, cra, meta = null) => ({ key, label: key, meta, dt, ict, cra })
-const holders = {
-  group_by: 'province',
-  groupings: [{ key: 'province', label: 'Province' }, { key: 'contractor', label: 'Contractor' }],
-  rows: [row('Tehran', 5, 10, 20, { coordinator: 'A. Karimi', rm: 'H. Sadeghi' }), row('Qom', 15, 10, 20)],
-  totals: row('total', 20, 20, 40),
-}
-const sub = { ...holders, rows: [row('RP-Alpha', 3, 4, 5), row('RP-Beta', 2, 6, 15)] }
-const panelFor = (f = []) => ({
-  filters: f.map((x) => { const [key, value] = x.split(':'); return { key, value, label: value } }),
-  total: 12, sites: 6, ages,
-  sections: [{ key: 'contractor', title: 'By contractor', rows: [{ key: 'RP-Alpha', label: 'RP-Alpha', count: 7 }, { key: 'RP-Beta', label: 'RP-Beta', count: 5 }] }],
-})
-
-beforeEach(() => {
+function serve({ lenses = staffLenses, view = 'staff', ...changed } = {}) {
   api.get.mockReset()
-  api.get.mockImplementation((path, config) => {
-    const p = config?.params ?? {}
-    if (path === '/kpi/status') return Promise.resolve({ data: status })
-    if (path === '/kpi/status/holders') return Promise.resolve({ data: p.expand ? sub : { ...holders, group_by: p.group_by } })
-    if (path === '/kpi/status/panel') return Promise.resolve({ data: panelFor(p.f) })
-    if (path === '/kpi/lenses') return Promise.resolve({ data: { selectable: true, options: { province: ['Tehran'] }, past: {}, labels: { province: {} } } })
-    return Promise.reject(new Error(`unexpected ${path}`))
+  api.get.mockImplementation((path, { params = {} } = {}) => {
+    if (path === '/kpi/lenses') return Promise.resolve({ data: lenses })
+    if (path.endsWith('.xlsx')) return Promise.resolve({ data: new Blob(), headers: {} })
+    const query = new URLSearchParams()
+    for (const [key, value] of Object.entries(params)) for (const one of [value].flat()) query.append(key, one)
+    const answer = changed[path] ?? ANSWERS[path]
+    return answer ? Promise.resolve({ data: answer(`http://x/?${query}`, view) }) : Promise.reject(new Error(path))
   })
-})
+}
+const asked = (path) => api.get.mock.calls.filter(([p]) => p === path).map(([, config]) => config.params)
+const signedInAs = (name) => { auth.user = userWithAccess({ full_name: 'Test User', role: { name } }) }
 
 function Where() {
-  const l = useLocation()
-  return <output data-testid="where">{l.pathname + l.search}</output>
+  return <output data-testid="where">{decodeURIComponent(useLocation().search.replaceAll('+', ' '))}</output>
 }
-function renderAt(path) {
-  return render(
-    <ToastProvider>
-      <MemoryRouter initialEntries={[path]}>
-        <Routes><Route path="/reports/status" element={<><StatusPage /><Where /></>} /></Routes>
-      </MemoryRouter>
-    </ToastProvider>,
-  )
+async function open(search = '') {
+  render(<MemoryRouter initialEntries={[`/reports/status${search}`]}><StatusPage /><Where /></MemoryRouter>)
+  await screen.findByTestId('total-assigned')
 }
-const panelCalls = () => api.get.mock.calls.filter(([p]) => p === '/kpi/status/panel')
-const lastFilters = () => panelCalls().at(-1)[1].params.f
+const where = () => screen.getByTestId('where').textContent
+const card = (name) => screen.getByRole('region', { name })
 
-describe('Status', () => {
-  it('opens on Why not done with five chain cards and three boxes', async () => {
-    renderAt('/reports/status')
-    expect(await screen.findByText('Drive test not done')).toBeInTheDocument()
-    expect(screen.getByText('Total villages')).toBeInTheDocument()
-    expect(screen.getByText('CRA approved')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Why not done' })).toHaveAttribute('aria-current', 'page')
-    expect(screen.getAllByText(/How long these .* have waited/)).toHaveLength(3)
+beforeEach(() => {
+  signedInAs('PM')
+  serve()
+})
+
+describe('the scope', () => {
+  it('opens the members once a kind is chosen, and stays on the country until one is', async () => {
+    await open()
+    await userEvent.click(await screen.findByRole('button', { name: 'Look at: Whole country' }))
+    await userEvent.click(screen.getByRole('option', { name: 'Regional manager' }))
+    expect(screen.getByRole('listbox', { name: 'Regional manager' })).toHaveFocus()
+    expect(screen.getByRole('button', { name: 'Regional manager: Choose a regional manager' })).toBeInTheDocument()
+    expect(where()).toBe('')
+    await userEvent.click(screen.getByRole('option', { name: 'Nobakht' }))
+    expect(where()).toBe('?scope=rm:Nobakht')
+    await waitFor(() => expect(asked('/kpi/status').at(-1)).toEqual({ scope: 'rm:Nobakht' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Back to the whole country' }))
+    expect(where()).toBe('')
+    expect(screen.getByRole('button', { name: 'Look at: Whole country' })).toBeInTheDocument()
   })
 
-  it('opens the panel from a reason; a row adds a filter, a chip removes it, the last chip closes it', async () => {
-    renderAt('/reports/status')
-    await userEvent.click(await screen.findByRole('button', { name: /^Not started/ }))
-    await waitFor(() => expect(lastFilters()).toEqual(['col:dt', 'reason:Not started']))
-    const panel = await screen.findByRole('dialog', { name: 'Who holds it, and for how long' })
-    await userEvent.click(within(panel).getByRole('button', { name: /RP-Alpha/ }))
-    await waitFor(() => expect(lastFilters()).toEqual(['col:dt', 'reason:Not started', 'contractor:RP-Alpha']))
-    await userEvent.click(within(panel).getByRole('button', { name: 'Remove dt' }))
-    await waitFor(() => expect(lastFilters()).toEqual(['contractor:RP-Alpha']))
-    await userEvent.click(screen.getByRole('button', { name: 'Remove RP-Alpha' }))
-    expect(screen.queryByRole('dialog')).toBeNull()
+  it('still offers people who own nothing any more, and names a province in English', async () => {
+    await open('?scope=province:فارس')
+    expect(await screen.findByRole('button', { name: 'Province: Fars' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Look at: Province' }))
+    await userEvent.click(screen.getByRole('option', { name: 'Coordinator' }))
+    expect(screen.getByRole('option', { name: 'Former Coordinator' })).toBeInTheDocument()
   })
 
-  it('opens the panel from a chain card: on air hands over to the drive test box', async () => {
-    renderAt('/reports/status')
-    await userEvent.click(await screen.findByTestId('chain-on_air'))
-    await waitFor(() => expect(lastFilters()).toEqual(['col:dt']))
-    expect(screen.queryByTestId('chain-cra_approved').tagName).toBe('DIV')
+  it('of a coordinator is the own area, or one contractor in it', async () => {
+    signedInAs('Coordinator')
+    serve({ lenses: coordinatorLenses })
+    await open()
+    expect(screen.queryByRole('button', { name: /^Look at/ })).toBeNull()
+    await userEvent.click(await screen.findByRole('button', { name: 'Contractor working there: My area' }))
+    await userEvent.click(screen.getByRole('option', { name: 'Pishro Fan' }))
+    expect(where()).toBe('?scope=contractor:Pishro Fan')
+  })
+})
+
+describe('Why not done', () => {
+  it('filters the waiting time of its own card, by one reason at a time', async () => {
+    await open()
+    const dt = card('Drive test not done')
+    await userEvent.click(within(dt).getByRole('button', { name: /^Not started/ }))
+    expect(within(dt).getByRole('button', { name: 'Not started, show every reason again' })).toBeInTheDocument()
+    expect(within(card('ICT not approved')).queryByRole('button', { name: /show every reason again/ })).toBeNull()
+    await userEvent.click(within(dt).getByRole('button', { name: /show every reason again/ }))
+    expect(within(dt).getByRole('button', { name: /^See who holds/ })).toHaveFocus()
+    expect(within(dt).getByText('21 with no date')).toBeInTheDocument()
   })
 
-  it('closes the panel on Esc', async () => {
-    renderAt('/reports/status')
-    await userEvent.click(await screen.findByRole('button', { name: /^Not started/ }))
-    await screen.findByRole('dialog')
+  it('opens the panel for the card, or for the chosen reason with every reason of Others', async () => {
+    await open()
+    const dt = card('Drive test not done')
+    await userEvent.click(within(dt).getByRole('button', { name: 'See who holds the 2,074 sites' }))
+    expect(await screen.findByRole('dialog', { name: 'Drive test not done' })).toBeInTheDocument()
     await userEvent.keyboard('{Escape}')
-    expect(screen.queryByRole('dialog')).toBeNull()
+    await userEvent.click(within(dt).getByRole('button', { name: /^Others/ }))
+    await userEvent.click(within(dt).getByRole('button', { name: /^See who holds/ }))
+    await screen.findByRole('dialog', { name: 'Drive test: Others' })
+    expect(asked('/kpi/status/panel').map((p) => p.f)).toEqual([
+      ['col:dt'], ['col:dt', 'reason:Handed back', 'reason:Permit', 'reason:Waiting for review', 'reason:Access road'],
+    ])
+  })
+
+  it('says so when nothing is waiting', async () => {
+    serve({ '/kpi/status': (url, view) => {
+      const data = status(url, view)
+      return { ...data, columns: { ...data.columns, cra: { ...data.columns.cra, pending: { villages: 0, sites: 0 }, rows: [] } } }
+    } })
+    await open()
+    const cra = card('CRA not approved')
+    expect(within(cra).getByText('Nothing is waiting here')).toBeInTheDocument()
+    expect(within(cra).queryByRole('button')).toBeNull()
+  })
+})
+
+describe('the panel', () => {
+  it('opens a part, steps back, lists the villages and exports exactly the selection', async () => {
+    await open('?scope=rm:Nobakht')
+    await userEvent.click(screen.getByTestId('total-dt_done'))
+    const root = await screen.findByRole('dialog', { name: 'Drive test done' })
+    await userEvent.click(await within(root).findByRole('button', { name: /^Kavir Towers/ }))
+    const part = await screen.findByRole('dialog', { name: 'Kavir Towers' })
+    const params = { scope: 'rm:Nobakht', f: ['col:dt_done', 'contractor:Kavir Towers'] }
+    await userEvent.click(within(part).getByRole('button', { name: 'Export' }))
+    expect(asked('/kpi/status/panel/villages.xlsx')).toEqual([params])
+    await userEvent.click(within(part).getByRole('button', { name: 'Open village list' }))
+    expect(await within(part).findByRole('list', { name: 'Villages' })).toBeInTheDocument()
+    expect(asked('/kpi/status/panel/villages')).toEqual([{ ...params, limit: 100, offset: 0 }])
+    await userEvent.click(within(part).getByRole('button', { name: 'Drive test done' }))
+    expect(await screen.findByRole('dialog', { name: 'Drive test done' })).toBeInTheDocument()
   })
 })
 
 describe('Who holds it', () => {
-  it('sorts by Drive test not done, largest first, and flips on a second click', async () => {
-    renderAt('/reports/status?tab=holders')
-    await screen.findByText('What is left, by province · open a province to see its contractors')
-    const names = () => screen.getAllByRole('row').slice(1, -1).map((r) => within(r).getAllByRole('cell')[0].textContent)
-    expect(names()[0]).toMatch(/^›?Qom/)
-    await userEvent.click(screen.getByRole('button', { name: /^DT not done/ }))
-    expect(names()[0]).toMatch(/Tehran/)
-    await userEvent.click(screen.getByRole('button', { name: /^ICT not approved/ }))
-    expect(names()[0]).toMatch(/Qom|Tehran/)
-    expect(screen.getByText('A. Karimi · H. Sadeghi')).toBeInTheDocument()
-    expect(screen.getByText('A village waiting for both ICT and CRA is counted in both columns.', { exact: false })).toBeInTheDocument()
+  const names = () => screen.getAllByRole('row').slice(1, -1).map((r) => within(r).getByRole('rowheader').querySelector('b, span').textContent)
+
+  it('sorts by drive test, and by any title', async () => {
+    await open('?tab=holders')
+    await screen.findByRole('rowheader', { name: 'Total' })
+    const [first] = holders('http://x/?group_by=province', 'staff').rows.sort((a, b) => b.dt - a.dt || a.label.localeCompare(b.label))
+    expect(names()[0]).toBe(first.label)
+    expect(screen.getByRole('columnheader', { name: /^Drive test/ })).toHaveAttribute('aria-sort', 'descending')
+    await userEvent.click(screen.getByRole('button', { name: 'Province' }))
+    expect(names()[0]).toBe('Alborz')
+    await userEvent.click(screen.getByRole('button', { name: 'Province' }))
+    expect(names()[0]).toBe('Zanjan')
   })
 
-  it('expands a province into its contractors, several at once', async () => {
-    renderAt('/reports/status?tab=holders')
-    await userEvent.click(await screen.findByRole('button', { name: "Open Tehran's contractors" }))
-    await userEvent.click(screen.getByRole('button', { name: "Open Qom's contractors" }))
-    expect(await screen.findAllByText('RP-Alpha')).toHaveLength(2)
-    expect(screen.getByRole('button', { name: "Close Tehran's contractors" })).toHaveAttribute('aria-expanded', 'true')
+  it("opens a province into its contractors, and a contractor's bar opens the panel", async () => {
+    await open('?tab=holders')
+    await userEvent.click(await screen.findByRole('button', { name: /^Tehran\s?Amir/ }))
+    const cell = await screen.findByRole('button', { name: /^Tehran, Arvand Tel, ICT not approved/ })
+    expect(asked('/kpi/status/holders').at(-1)).toEqual({ group_by: 'province', expand: 'تهران' })
+    await userEvent.click(cell)
+    expect(await screen.findByRole('dialog', { name: 'Tehran, Arvand Tel: ICT not approved' })).toBeInTheDocument()
+    expect(asked('/kpi/status/panel').at(-1).f).toEqual(['col:ict', 'province:تهران', 'contractor:Arvand Tel'])
   })
 
-  it('opens the panel for a cell, filtered by column and holder', async () => {
-    renderAt('/reports/status?tab=holders')
-    await userEvent.click(await screen.findByRole('button', { name: /^Qom, CRA not approved: 20 villages/ }))
-    await waitFor(() => expect(lastFilters()).toEqual(['col:cra', 'province:Qom']))
+  it('groups by contractor inside a province, and keeps ?by=', async () => {
+    await open('?tab=holders&scope=province:تهران')
+    expect(await screen.findByRole('button', { name: 'Group by: By contractor' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /^Group by/ }))
+    expect(screen.queryByRole('option', { name: 'By province' })).toBeNull()
+    await userEvent.click(screen.getByRole('option', { name: 'By CRA region' }))
+    expect(where()).toContain('by=region')
+  })
+})
+
+describe('Against national', () => {
+  it('reads an old link, and a row sets the scope and opens Why not done', async () => {
+    await open('?tab=national&measure=ict&breakdown=rm')
+    expect(screen.getByRole('button', { name: 'Measure: ICT approved' })).toBeInTheDocument()
+    expect(asked('/kpi/status/national')).toEqual([{ group_by: 'rm' }])
+    await userEvent.click(await screen.findByRole('button', { name: /^Nobakht: / }))
+    expect(where()).toContain('tab=why')
+    expect(where()).toContain('scope=rm:Nobakht')
+    expect(card('Drive test not done')).toBeInTheDocument()
   })
 
-  it('keeps the tab and the grouping in the URL', async () => {
-    renderAt('/reports/status?tab=holders')
-    await userEvent.click(await screen.findByRole('button', { name: 'Contractor' }))
-    expect(screen.getByTestId('where').textContent).toBe('/reports/status?tab=holders&by=contractor')
+  it('lets a regional manager open a contractor, but no province', async () => {
+    signedInAs('RegionalManager')
+    serve({ lenses: coordinatorLenses })
+    await open('?tab=national')
+    expect(await screen.findByRole('img', { name: /^Tehran: / })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Show why/ })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: /^Group by/ }))
+    await userEvent.click(screen.getByRole('option', { name: 'By contractor' }))
+    expect(await screen.findByRole('button', { name: /^Zagros Netco: .*Show why/ })).toBeInTheDocument()
+  })
+})
+
+describe('the export and the states', () => {
+  it('exports every village in scope, on any view', async () => {
+    await open('?tab=national&scope=rm:Nobakht')
+    await userEvent.click(screen.getByRole('button', { name: 'Export' }))
+    expect(asked('/kpi/status.xlsx')).toEqual([{ scope: 'rm:Nobakht' }])
+  })
+
+  it('has no export for a role without that right', async () => {
+    auth.user = { ...auth.user, access: { ...auth.user.access, features: [] } }
+    await open()
+    expect(screen.queryByRole('button', { name: 'Export' })).toBeNull()
+  })
+
+  it('says when it did not load, and tries again', async () => {
+    api.get.mockImplementation(() => Promise.reject(new Error('down')))
+    render(<MemoryRouter initialEntries={['/reports/status']}><StatusPage /></MemoryRouter>)
+    expect(await screen.findByText('Status did not load')).toBeInTheDocument()
+    serve()
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByTestId('total-assigned')).toBeInTheDocument()
+  })
+})
+
+describe('a contractor', () => {
+  beforeEach(() => {
+    signedInAs('Contractor')
+    serve({ view: 'contractor' })
+  })
+
+  it('reads its own name and five totals, and never asks for the pickers', async () => {
+    await open()
+    expect(screen.getByRole('status', { name: 'Contractor' })).toHaveTextContent('Kavir Towers')
+    expect(screen.getByText('Assigned to you')).toBeInTheDocument()
+    expect(screen.queryByText('On air')).toBeNull()
+    expect(within(card('Drive test not done')).getByRole('button', { name: /^Handed in/ })).toBeInTheDocument()
+    expect(asked('/kpi/lenses')).toEqual([])
+  })
+
+  it('sees its provinces beside nobody', async () => {
+    await open('?tab=national')
+    const provinces = await screen.findByRole('region', { name: 'Your provinces' })
+    expect(await within(provinces).findByRole('img', { name: /^Kerman: \d+%/ })).toBeInTheDocument()
+    expect(within(provinces).queryByRole('button', { name: /Group by|Show why/ })).toBeNull()
+    expect(provinces).not.toHaveTextContent(/national/i)
+  })
+
+  it('cannot open its provinces into contractors', async () => {
+    await open('?tab=holders')
+    expect(await screen.findByRole('rowheader', { name: 'Kerman' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { expanded: false, name: /^Kerman/ })).toBeNull()
   })
 })

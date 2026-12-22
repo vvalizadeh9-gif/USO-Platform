@@ -17,6 +17,8 @@ from openpyxl.cell import WriteOnlyCell
 from openpyxl.styles import Font
 
 from app.core import jalali
+from app.core.spreadsheet import formula_safe
+from app.services.dt_site_export import cell_value
 from app.services.gap_export import BuiltWorkbook
 
 _BOLD = Font(bold=True)
@@ -167,20 +169,29 @@ def area(payload: dict) -> BuiltWorkbook:
 
 # ----- Status -----------------------------------------------------------------
 
-_STATUS_COLUMNS = (("dt", "Drive test"), ("ict", "ICT"), ("cra", "CRA"))
+#: Column header -> the row key it reads (:mod:`village_rows`).
+_VILLAGE_COLUMNS = (
+    ("Village ID", "village_id"), ("Village name", "village_name"), ("Site ID", "site_id"),
+    ("Province", "province"), ("CRA region", "region"), ("Contractor", "contractor"),
+    ("Coordinator", "coordinator"), ("Regional manager", "rm"), ("On air", "on_air"),
+    ("Drive test status", "dt_status"), ("Drive test reason", "dt_reason"),
+    ("ICT status", "ict_status"), ("ICT reason", "ict_reason"),
+    ("CRA status", "cra_status"), ("CRA reason", "cra_reason"),
+    ("Drive test days waiting", "dt_days"), ("ICT days waiting", "ict_days"),
+    ("CRA days waiting", "cra_days"),
+)
+#: Left out of a contractor's file (UEP-76).
+_STAFF_ONLY = {"coordinator", "rm"}
 
 
-def status(payload: dict) -> BuiltWorkbook:
-    """One row per row the screen shows, in its column and group."""
-    header = ["Column", "Group", "Reason", "Owner", "Villages", "Sites"]
-
-    def rows():
-        for key, label in _STATUS_COLUMNS:
-            for r in payload["columns"][key]["rows"]:
-                yield [label, r["group"], r["reason"], r["owner"],
-                       r["villages"], r["sites"]]
-
-    return _write([("Status", header, rows())])
+def status_villages(payload: dict) -> BuiltWorkbook:
+    """Every Status file (UEP-76): one row per village, whichever number or
+    button it came from."""
+    columns = [(h, k) for h, k in _VILLAGE_COLUMNS if not (payload["own"] and k in _STAFF_ONLY)]
+    rows = ([formula_safe(cell_value(item[key])) for _h, key in columns] for item in payload["rows"])
+    about = _about([("Scope", payload["scope"]), ("Selection", payload["selection"]),
+                    ("Rows", "One per village")])
+    return _write([("Villages", [h for h, _k in columns], rows), about])
 
 
 def status_drill(payload: dict) -> BuiltWorkbook:
@@ -196,23 +207,6 @@ def status_drill(payload: dict) -> BuiltWorkbook:
         rows = ([i["site_id"], i["village_id"], i["village_name"], i["province"],
                  i["contractor"], i["state"], i["days"]] for i in items)
     return _write([("Status", header, rows)])
-
-
-def holders(payload: dict) -> BuiltWorkbook:
-    """Status › Who holds it (UEP-48): one row per holder as the table shows
-    it, then the totals row. Province rows carry their coordinator and RM."""
-    header = ["Holder", "Coordinator", "Regional manager", "DT not done (work items)", "ICT not approved",
-              "CRA not approved"]
-
-    def line(r: dict) -> list:
-        meta = r.get("meta") or {}
-        return [r["label"], meta.get("coordinator"), meta.get("rm"), r["dt"], r["ict"], r["cra"]]
-
-    rows = [line(r) for r in payload["rows"]]
-    about = _about([("Group by", payload["group_by"]), ("Province", payload.get("expand") or "All"),
-                    ("Rule", "Drive test is counted in work items, ICT and CRA in villages. "
-                             "A village waiting for both ICT and CRA is counted in both columns.")])
-    return _write([("Who holds it", header, [*rows, line(payload["totals"])]), about])
 
 
 def ranking_drill(payload: dict) -> BuiltWorkbook:

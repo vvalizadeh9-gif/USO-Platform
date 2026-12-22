@@ -1,86 +1,12 @@
-// Insights (UEP-48): payloads for Status's Who holds it and its side panel,
-// the Map's ranks, Month book and Admin › User activity, at production size
+// Insights (UEP-48): payloads for the Map's ranks, Month book and Admin › User activity, at production size
 // (31 provinces, a dozen contractors, 21 months, 30 users) so "the page never
 // scrolls, the lists do" is tested with more rows than fit.
 import { gapsMap } from './fixtures.js'
-import { rpStatus } from './statusFixtures.js'
 
-const AGES = (n) => [
-  { key: 'lt_1m', label: 'Under 1 month', count: Math.round(n * 0.4) },
-  { key: 'm1_3', label: '1 to 3 months', count: Math.round(n * 0.3) },
-  { key: 'm3_6', label: '3 to 6 months', count: Math.round(n * 0.2) },
-  { key: 'gt_6m', label: 'Over 6 months', count: n - Math.round(n * 0.4) - Math.round(n * 0.3) - Math.round(n * 0.2) },
-]
-
-/** Status as the server sends it since UEP-48: each card's share of the
- * total, the country's share when scoped, and each box's age bands. */
-export function insightsStatus(url, view) {
-  const base = rpStatus(url, view)
-  const scoped = new URL(url).searchParams.get('scope')
-  const total = base.chain[0].villages
-  const chain = base.chain.map((c) => ({
-    ...c,
-    pct_total: Math.round((c.villages * 1000) / total) / 10,
-    national_pct: scoped ? Math.round((c.villages * 1000) / total) / 10 - 3 : null,
-  }))
-  const columns = Object.fromEntries(Object.entries(base.columns).map(([k, c]) => [k, { ...c, ages: AGES(c.pending.villages) }]))
-  return { ...base, chain, columns }
-}
-
-const PROVINCES = ['Tehran', 'Isfahan', 'Razavi Khorasan', 'Fars', 'Khuzestan', 'East Azerbaijan', 'Mazandaran',
-  'Kerman', 'West Azerbaijan', 'Gilan', 'Sistan & Baluchestan', 'Kermanshah', 'Hormozgan', 'Lorestan', 'Hamadan',
-  'Kurdistan', 'Golestan', 'Markazi', 'Ardabil', 'Qazvin', 'Zanjan', 'Bushehr', 'Yazd', 'Semnan', 'Chaharmahal & Bakhtiari',
-  'Ilam', 'Kohgiluyeh & Boyer-Ahmad', 'North Khorasan', 'South Khorasan', 'Alborz', 'Qom']
 const CONTRACTORS = ['RP-Alpha', 'Pishro Fan', 'Tavan Ertebat', 'Sepehr Net', 'Arya Tel', 'Navid Com', 'Mehr Link',
   'Pars Tower', 'Kaveh Net', 'Saba Tel', 'Rayan Com', 'Atlas Wave']
 const COORDINATORS = ['A. Karimi', 'M. Rahimi', 'S. Ahmadi', 'R. Jafari', 'N. Moradi']
 const RMS = ['H. Sadeghi', 'F. Nouri', 'Pirayesh', 'Nobakht']
-
-const holderRow = (key, i, meta = null) => {
-  const dt = 40 + ((i * 37) % 120)
-  const ict = 20 + ((i * 53) % 90)
-  const cra = 30 + ((i * 29) % 140)
-  return { key, label: key, meta, dt, ict, cra, total: dt + ict + cra, oldest_days: 20 + ((i * 47) % 260) }
-}
-
-export function statusHolders(url) {
-  const q = new URL(url).searchParams
-  const groupBy = q.get('group_by') ?? 'province'
-  const keys = q.get('expand') ? CONTRACTORS.slice(0, 5)
-    : { province: PROVINCES, region: ['Azar', 'Central', 'North', 'North East', 'North West', 'South', 'South East', 'South West', 'West'],
-      contractor: CONTRACTORS, coordinator: COORDINATORS, rm: RMS }[groupBy]
-  const rows = keys.map((k, i) => holderRow(k, i, groupBy === 'province' && !q.get('expand')
-    ? { coordinator: COORDINATORS[i % 5], rm: RMS[i % 4] } : null))
-  const sum = (f) => rows.reduce((s, r) => s + r[f], 0)
-  return {
-    as_of: '2026-12-11', group_by: groupBy, expand: q.get('expand'),
-    groupings: [['province', 'Province'], ['region', 'CRA region'], ['contractor', 'Contractor'], ['coordinator', 'Coordinator'], ['rm', 'Regional manager']]
-      .map(([key, label]) => ({ key, label })),
-    rows,
-    totals: { key: 'total', label: 'Total', meta: null, dt: sum('dt'), ict: sum('ict'), cra: sum('cra'), total: sum('total'), oldest_days: 279 },
-  }
-}
-
-export function statusPanel(url) {
-  const f = new URL(url).searchParams.getAll('f')
-  const fixed = new Set(f.map((x) => x.split(':')[0]))
-  const section = (key, title, names) => ({
-    key, title, rows: names.map((n, i) => ({ key: n, label: n, count: 120 - i * 9, oldest_days: 200 - i * 11 })),
-  })
-  const sections = [
-    !fixed.has('col') && section('stage', 'Stage', ['Drive test not done', 'ICT not approved', 'CRA not approved']),
-    fixed.has('col') && !fixed.has('reason') && section('reason', 'Reason', ['Not started', 'Ongoing', 'In review']),
-    !fixed.has('contractor') && section('contractor', 'By contractor', CONTRACTORS),
-    !fixed.has('coordinator') && section('coordinator', 'By coordinator', COORDINATORS),
-    !fixed.has('rm') && section('rm', 'By regional manager', RMS),
-    !fixed.has('province') && section('province', 'By province', PROVINCES),
-  ].filter(Boolean)
-  return {
-    as_of: '2026-12-11',
-    filters: f.map((x) => { const [key, ...v] = x.split(':'); return { key, value: v.join(':'), label: v.join(':') } }),
-    total: 684, sites: 301, oldest_days: 279, ages: AGES(684), sections,
-  }
-}
 
 /** The map with the server's UEP-48 additions: each shape's approval rate
  * and rank (lowest first), and the national rates. */

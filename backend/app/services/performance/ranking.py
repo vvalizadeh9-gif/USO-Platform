@@ -48,7 +48,7 @@ from app.services.performance import facts as F
 from app.services.performance import ranking_rules as R
 from app.services.performance.ownership import UNATTRIBUTED, Ownership
 from app.services.performance.periods import tehran_day
-from app.services.performance.status import _names
+from app.services.performance.status import village_names
 
 GROUPS = ("contractor", "coordinator", "regional_manager")
 GROUP_LENS = {
@@ -413,7 +413,7 @@ def drill(db: Session, group: str, person: str, step: int, mode: str, item: str 
          if c.key in keys and c.start <= step < c.until and (c.who[group] or "").casefold() == wanted),
         key=lambda c: (keys.index(c.key), led.rows[_site_of(c.entity).id].site.site_code or "", c.entity.id),
     )
-    names = _names(db, [c.entity.id for c in picked if isinstance(c.entity, F.VillageNow)])
+    names = village_names(db, [c.entity.id for c in picked if isinstance(c.entity, F.VillageNow)])
     items = [_item(led, c, names, mode) for c in picked]
     villages = {c.entity.id for c in picked if isinstance(c.entity, F.VillageNow)}
     sites = {_site_of(c.entity).id for c in picked}
