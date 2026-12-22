@@ -32,7 +32,7 @@ from sqlalchemy import JSON  # noqa: E402
 _pg.JSONB = JSON
 
 from fastapi.testclient import TestClient  # noqa: E402
-from openpyxl import load_workbook  # noqa: E402
+from openpyxl import Workbook, load_workbook  # noqa: E402
 
 from app.services import gap_export, gaps  # noqa: E402
 from tests.conftest import create_schema  # noqa: E402
@@ -203,14 +203,16 @@ def test_the_villages_sheet_has_the_columns_a_filter_and_a_frozen_header(client,
     header = [cell.value for cell in sheet[1]]
     assert header == [title for title, _, _ in gap_export.COLUMNS]
     assert all(cell.font.bold for cell in sheet[1])
-    assert sheet.freeze_panes == "A2"
-    assert sheet.auto_filter.ref == f"A1:M{GAPS['pending_cra']['count'] + 1}"
+    assert all(cell.fill.fgColor.rgb == "00FFCC00" for cell in sheet[1])
+    assert sheet.freeze_panes == "B2"
+    assert sheet.auto_filter.ref == f"A1:O{GAPS['pending_cra']['count'] + 1}"
 
 
 def test_the_row_says_who_owns_the_village_and_where_it_stands(client, actors):
     _, book = _export(client, actors["pm"], gap="cra_remained", lens="province", key="Mazandaran")
     [row] = _villages(book)
     assert row["Village ID"] == "V2-0"
+    assert (row["Site ID"], row["Drive test"]) == ("S-MAZ", "Done")
     assert row["Province"] == "Mazandaran"
     assert row["CRA region"] == "North"
     assert row["Regional manager"] == "Nobakht"
@@ -306,3 +308,146 @@ def test_a_non_pm_may_narrow_within_their_own_villages(client, actors):
 )
 def test_a_malformed_request_is_refused(client, actors, params):
     assert client.get(URL, headers=actors["pm"], params=params).status_code == 422
+
+
+# ----- The list in the side panel (GET /gaps/villages) --------------------
+
+LIST_URL = "/api/v1/gaps/villages"
+PAGE_URL = "/api/v1/gaps/export.xlsx"
+
+
+def _list(client, headers, **params) -> dict:
+    response = client.get(LIST_URL, headers=headers, params=params)
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+@pytest.mark.parametrize("lens", gaps.LENSES)
+def test_every_owner_row_lists_exactly_its_count(client, actors, lens):
+    """The number clicked, the list's total and the rows it gives are one
+    figure, rows that belong to nobody included."""
+    payload = _overview(client, actors["pm"], lens=lens)
+    for gap in gaps.GAP_KEYS:
+        assert _list(client, actors["pm"], gap=gap)["total"] == payload["gaps"][gap]["count"]
+        for row in payload["rows"][gap]:
+            listed = _list(client, actors["pm"], gap=gap, lens=lens, key=row["name"])
+            assert (listed["total"], len(listed["rows"])) == (row["count"], row["count"]), (gap, row)
+
+
+def test_the_pages_of_a_list_are_the_file_in_its_order(client, actors):
+    _, book = _export(client, actors["pm"], gap="pending_cra")
+    pages = [
+        _list(client, actors["pm"], gap="pending_cra", limit=4, offset=offset)
+        for offset in range(0, 16, 4)
+    ]
+    rows = [row for page in pages for row in page["rows"]]
+    assert [len(page["rows"]) for page in pages] == [4, 4, 3, 0]
+    assert {page["total"] for page in pages} == {GAPS["pending_cra"]["count"]}
+    assert len({row["id"] for row in rows}) == len(rows)
+    assert [row["village_code"] for row in rows] == [row["Village ID"] for row in _villages(book)]
+
+
+def test_a_listed_village_has_its_site_and_where_it_stands(client, actors):
+    [row] = _list(client, actors["pm"], gap="cra_remained", lens="province", key="Mazandaran")["rows"]
+    assert (row["village_code"], row["site_code"], row["province"]) == ("V2-0", "S-MAZ", "Mazandaran")
+    assert (row["contractor"], row["ict_status"], row["cra_status"]) == ("DT-Beta", "Approved", "Pending")
+    assert row["work_item_id"]
+    assert "mojri" not in row
+
+
+@pytest.mark.parametrize("gap", ["ict_missing_in_mojri", "cra_missing_in_mojri"])
+def test_a_mojri_list_says_missing_or_unclear(client, actors, gap):
+    states = [row["mojri"] for row in _list(client, actors["pm"], gap=gap)["rows"]]
+    assert states.count("needs_look") == GAPS[gap]["needs_look"]
+    assert set(states) == {"needs_look", "not_in_tracker"}
+
+
+@pytest.mark.parametrize(
+    "actor, params, status",
+    [
+        ("admin", {}, 403),
+        ("rm", {"lens": "rm", "key": "Pirayesh"}, 403),
+        ("rm", {"lens": "province", "key": "Mazandaran"}, 403),
+        ("contractor", {"lens": "contractor", "key": "DT-Beta"}, 403),
+        ("rm", {"gap": "ict_missing_in_mojri"}, 403),
+        ("contractor", {"gap": "cra_missing_in_mojri"}, 403),
+        ("pm", {"gap": "everything"}, 422),
+        ("pm", {"limit": 101}, 422),
+        ("pm", {"offset": -1}, 422),
+        ("pm", {"lens": "rm"}, 422),
+    ],
+)
+def test_the_list_refuses_what_the_file_refuses(client, actors, actor, params, status):
+    response = client.get(LIST_URL, headers=actors[actor], params={"gap": "pending_ict", **params})
+    assert response.status_code == status, response.text
+
+
+def test_a_non_pm_lists_only_their_own_villages(client, actors):
+    assert _list(client, actors["rm"], gap="pending_ict")["total"] == 9
+    assert _list(client, actors["coordinator"], gap="pending_ict", lens="province", key="Mazandaran")["total"] == 1
+
+
+# ----- The page's own file (GET /gaps/export.xlsx) ------------------------
+
+
+def _page(client, headers):
+    response = client.get(PAGE_URL, headers=headers)
+    assert response.status_code == 200, response.text
+    return response, load_workbook(io.BytesIO(response.content))
+
+
+_LENS_SHEETS = {"province": "Provinces", "coordinator": "Coordinators", "region": "CRA regions",
+                "rm": "Regional managers"}
+
+
+@pytest.mark.parametrize("actor", ["pm", "rm", "coordinator", "contractor"])
+def test_the_page_file_totals_are_the_cards(client, actors, actor):
+    _, book = _page(client, actors[actor])
+    assert book.sheetnames == [*_LENS_SHEETS.values(), "Villages"]
+    for lens, name in _LENS_SHEETS.items():
+        payload = _overview(client, actors[actor], lens=lens)
+        shown = list(payload["gaps"])
+        header, *rows, total = book[name].iter_rows(values_only=True)
+        assert list(header[1:]) == [gaps.EXPORT_TITLES[gap] for gap in shown]
+        assert total == ("Total", *(payload["gaps"][gap]["count"] for gap in shown))
+        for column, gap in enumerate(shown, start=1):
+            held = {row["name"]: row["count"] for row in payload["rows"][gap] if row["count"]}
+            assert {row[0]: row[column] for row in rows if row[column]} == held, (lens, gap)
+        # The total stays under the rows when they are sorted.
+        assert book[name].auto_filter.ref.endswith(str(len(rows) + 1))
+
+
+def test_the_page_file_lists_each_open_village_once(client, actors):
+    response, book = _page(client, actors["pm"])
+    rows = _villages(book)
+    ids = {
+        row["id"] for gap in gaps.GAP_KEYS for row in _list(client, actors["pm"], gap=gap)["rows"]
+    }
+    assert len(rows) == len(ids) == int(response.headers["x-village-count"])
+    # An approved village is compared with Mojri before its drive test, too.
+    assert {row["Drive test"] for row in rows} == {"Done", "Not done"}
+    assert any("unclear in file" in row["Mojri status"] for row in rows)
+
+
+def test_the_page_file_leaves_mojri_out_for_a_role_without_it(client, actors):
+    _, book = _page(client, actors["rm"])
+    headers = [cell.value for sheet in book for cell in sheet[1]]
+    assert not [text for text in headers if "Mojri" in text]
+
+
+def test_the_page_file_leaves_mojri_out_before_an_import(client, actors, monkeypatch):
+    monkeypatch.setattr(gaps, "last_mojri_import", lambda db: None)
+    _, book = _page(client, actors["pm"])
+    headers = [cell.value for sheet in book for cell in sheet[1]]
+    assert not [text for text in headers if "Mojri" in text]
+
+
+def test_the_page_file_is_refused_to_admin(client, actors):
+    assert client.get(PAGE_URL, headers=actors["admin"]).status_code == 403
+
+
+def test_no_cell_is_read_as_a_formula(client, actors):
+    book = Workbook(write_only=True)
+    gap_export.add_villages(book, [{"village_code": "=1+1", "village_name": "=2+2"}])
+    sheet = load_workbook(gap_export.finish(book, 1).file)["Villages"]
+    assert [cell.data_type for cell in sheet[2][:2]] == ["s", "s"]

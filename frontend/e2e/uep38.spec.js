@@ -116,14 +116,14 @@ for (const viewport of VIEWPORTS) {
       await check(page, 'home-drawer', viewport, '[role="dialog"]')
     })
 
-    test('Lifecycle gaps drawer never cuts the rail', async ({ page }) => {
+    test('Lifecycle gaps drawer never cuts the side bar', async ({ page }) => {
       await signIn(page)
       await page.goto('/reports/lifecycle-gaps')
-      const before = await page.locator('.uep-rail').boundingBox()
-      await page.getByRole('button', { name: /ICT pending: 1,391 villages/ }).click()
+      const before = await page.locator('.ik-side').boundingBox()
+      await page.getByRole('button', { name: /^ICT pending 1,391/ }).click()
       await expect(page.getByRole('dialog')).toBeVisible()
       await check(page, 'gaps-drawer', viewport, '[role="dialog"]')
-      expect(await page.locator('.uep-rail').boundingBox()).toEqual(before)
+      expect(await page.locator('.ik-side').boundingBox()).toEqual(before)
     })
 
     test('Drive test dashboard never cuts the rail', async ({ page }) => {

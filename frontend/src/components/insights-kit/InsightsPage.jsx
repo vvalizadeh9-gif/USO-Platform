@@ -31,10 +31,10 @@ function useStageMotion(view) {
   return motion
 }
 
-function ExportButton({ busy, onExport }) {
+function ExportButton({ busy, disabled, onExport }) {
   const label = busy ? 'Preparing the export' : 'Export'
   return (
-    <button type="button" className="ik-icon-button" aria-label={label} title={label} aria-busy={busy} onClick={busy ? undefined : onExport}>
+    <button type="button" className="ik-icon-button" aria-label={label} title={label} aria-busy={busy} disabled={disabled} onClick={busy ? undefined : onExport}>
       <Icon name="download" size={20} />
     </button>
   )
@@ -51,11 +51,13 @@ function ExportButton({ busy, onExport }) {
  * - `onExport`: absent when the user may not export.
  * - `exports`: when there is more than one file, `[{ key, name, hint }]`; the
  *   button then says "Export" and opens a menu, and `onExport` gets the key.
+ * - `exportOff`: the single export button is there, but not to be pressed yet.
+ * - `aside`: a line of text at the right of the title row, in place of filters.
  * - `here`: what the search finds on this page itself (see GlobalSearch).
  * - `view`: a string of everything that is filtered; the charts grow again
  *   when it changes.
  */
-export default function InsightsPage({ title, switcher, filters, onExport, exports, exporting = false, here, view = '', children }) {
+export default function InsightsPage({ title, switcher, filters, onExport, exports, exporting = false, exportOff = false, aside, here, view = '', children }) {
   useFillPage()
   useRegisterHeader()
   const { apps, phone } = useShell()
@@ -64,7 +66,7 @@ export default function InsightsPage({ title, switcher, filters, onExport, expor
   const signOut = useCallback(() => logout(), [logout])
   const exportButton = onExport && (exports
     ? <ExportMenu files={exports} busy={exporting} onPick={onExport} />
-    : <ExportButton busy={exporting} onExport={onExport} />)
+    : <ExportButton busy={exporting} disabled={exportOff} onExport={onExport} />)
   return (
     <TipProvider>
       <div className={`ik-page ${motion}`.trim()}>
@@ -84,6 +86,7 @@ export default function InsightsPage({ title, switcher, filters, onExport, expor
             {phone && exportButton}
             {switcher}
             {filters && <div className="ik-filters" role="group" aria-label="Filters">{filters}</div>}
+            {aside && <p className="ik-aside">{aside}</p>}
           </header>
           {children}
         </div>

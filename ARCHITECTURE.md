@@ -1312,19 +1312,20 @@ The second reporting page over the same villages, and it asks the opposite
 question to the one above it. Roles Performance asks "how is this owner doing?"
 Lifecycle Gaps asks **"where are villages stuck, and whose villages are they?"**
 
-`/reports/gaps` (Performance → Lifecycle Gaps; `/reports/lifecycle-gaps`
-redirects there), two tabs:
+`/reports/gaps` (Insights → Lifecycle gaps; `/reports/lifecycle-gaps`
+redirects there, and the old `?tab=map` to `/reports/map`) is served by:
 
-* **Gaps**, served by `GET /gaps/overview`;
-* **Coverage map**, served by `GET /gaps/map`;
+* `GET /gaps/overview`: the six gaps, their totals and who holds them;
+* `GET /gaps/villages`: the villages of one gap or one holder, a page at a time;
+* `GET /gaps/villages.xlsx`: the same villages as a file;
+* `GET /gaps/export.xlsx`: the whole page as a file.
 
-and behind every village count on either tab, `GET /gaps/villages.xlsx`.
-
-All three live in `services/gaps.py` (the workbook itself in
-`services/gap_export.py`). A pure read: no table, no migration, nothing
+`GET /gaps/map` serves the Insights Map (below). All of them live in
+`services/gaps.py`, the workbooks in `services/gap_export.py` and
+`services/gap_page_export.py`. A pure read: no table, no migration, nothing
 written.
 
-> The Gaps tab used to be "the road": four stretches drawn in sequence (ICT →
+> This page used to be "the road": four stretches drawn in sequence (ICT →
 > CRA → Mojri tracker → depreciation), served by `GET /gaps/road`. It was
 > retired with the redesign, together with its endpoint, its tests and the
 > `gap_road_precheck` script. The road assumed ICT came before CRA; the
@@ -1383,7 +1384,7 @@ dashboard's "remained" (rejected + pending).
 | ICT / CRA missing in Mojri | approved (drive test done or not), and Mojri's status for that authority is not `in_tracker` | approved (drive test done or not) |
 
 No `mojri_tracker_status` row reads as not in the tracker; `needs_look` counts
-as missing, and its count travels separately (not shown on the page yet). No
+as missing, and its count travels separately (the amber squares, "unclear in file"). No
 de-duplication, as everywhere in acceptance counting.
 
 Every figure is counted directly in the one GROUP BY (`_gap_grid`), not derived
@@ -1414,9 +1415,9 @@ Two groupings of one result set cannot disagree about their total.
 `tests/test_gaps_overview.py` asserts it for every lens against every figure
 anyway.
 
-The page then does the same sum **in the browser**: the drawer's footer adds up
-the rows it received ("Adds up to 1,391 ✓") and says so loudly when they do not
-balance. A check that only shows when it passes is decoration.
+The page then does the same sum **in the browser**: the side panel's Total adds
+up the rows it received, and warns in red not to act on the list when they do
+not make the gap's number.
 
 ### Villages nobody owns are named, never dropped
 
@@ -1427,8 +1428,8 @@ work item has a DT SC (nullable too), and every province has a current
 province", "Unmapped province", "Unassigned" — carrying an `attribution` the page
 flags. Dropping them would break the sum above, which is the same reason the KPI
 heatmap shows an "Unknown province" row. Villages without a province and
-provinces without an owner are also counted under `data_quality`, and the page
-shows them behind its "data note" button.
+provinces without an owner are also counted under `data_quality`. The side panel
+puts these rows last, each with its reason.
 
 ### Who sees what
 
@@ -1441,40 +1442,30 @@ own villages**: totals, gaps and bases are all computed over the cells that
 roll up to their own key, and their one row therefore adds up to the totals they
 see. Asking for another lens is a 403, and the endpoint takes no key at all.
 
-### The page
+### The page (UEP-80)
 
-Clean first, detail on demand. At 1440 × 900 and 1280 × 800 the browser page
-does not scroll on either tab, with the drawer open or closed (a `PageFrame`
-under a `PageBar`; `e2e/lifecycleGaps.spec.js` measures it).
+`pages/insights/gaps/` on `components/insights-kit/`, always light; one screen
+from 1280 × 585 with nothing scrolling (`e2e/lifecycleGaps.spec.js`).
 
-**Gaps tab.** At rest, six numbers in three cards (Pending approval · One
-approved, other pending · ICT vs CRA vs Mojri tracker), **ICT always left and
-CRA always right**. Each is a `WaffleTile`: a 10 × 10 waffle whose 100 squares
-are that gap's own base, `round(100 × gap ÷ base)` of them filled, and under
-the figure only the share of that base ("13%"; "—" over a base of 0). The
-base itself ("13% of 4,433 drive-tested") is spoken in the tile's accessible
-name rather than printed. Authority tokens (`--ict`, `--cra`) colour data only;
-cobalt marks the tile whose drawer is open. Before any Mojri import the two
-Mojri tiles show a dotted grid, "—" and the approved-in-UEP count instead of a
-guessed gap.
+**The cards.** Three cards (Waiting for approval · One approved, one waiting ·
+Missing in Mojri), **ICT over CRA** in each. A gap is its number, its share of
+its own base and 100 squares (`model.squaresOf`): one square is one percent, and
+a part above 0 has at least one, so one village is still seen. A share under 1%
+reads "<1%". The tooltip names every part, under the mouse or on keyboard focus.
+A gap of 0 is no button. Without `mojri_section` there are two cards; before the
+first import the third says so, with *Import tracker* for those who may import.
 
-**The drawer.** Clicking a tile opens `GapDrawer`, a right-side modal dialog
-over a scrim — fixed to the viewport, so the page behind never moves (the
-earlier docked panel re-laid the chart out on every click). The hero figure,
-then "Group by" (Coordinator · Contractor · Province · CRA region · Regional
-manager; PM only, re-asking `/gaps/overview` for the lens), then **every** owner
-row — the list scrolls inside the drawer, nothing is folded into "N more" — each
-with a 20-square mark of its share of the gap, its count and that share, and
-coordinators with their regional manager(s) (`managers` on the coordinator
-rows, from the same current mapping). Attribution rows stay named. The footer
-is the checksum.
+**The side panel.** A gap opens the kit's `DetailsDrawer`: "Group by" (Province ·
+Coordinator · CRA region · Reg. manager, re-asking `/gaps/overview` for the
+lens), then every holder, largest first, and the Total. A holder opens its
+villages (`GET /gaps/villages`), each with the other authority's state and a link
+to its Explorer record. Back returns to the row, and closing to the gap. `?lens=`
+in the address chooses the first grouping; `contractor` still works in a link.
 
-### Exports: the villages behind a figure (`GET /gaps/villages.xlsx`)
+### The villages behind a figure (`GET /gaps/villages`, `/gaps/villages.xlsx`)
 
-**Every number that counts villages is a button that downloads exactly those
-villages**: the tile figures, the Mojri tiles' approved-in-UEP counts, the
-drawer's hero and every drawer row, and every count in the coverage map's
-panel. Percentages are not exportable. Parameters: `gap` (the six gaps, plus
+The list and the file take the same selection (`_select_villages`), so they
+cannot differ. The file needs the Exports feature. Parameters: `gap` (the six gaps, plus
 `ict_approved` / `cra_approved` and the Mojri bases `ict_approved_all` /
 `cra_approved_all`), optionally `lens` + `key` (one owner, named
 as its row names it) and `scope` (`province:<Persian name>` or
@@ -1484,10 +1475,10 @@ as its row names it) and `scope` (`province:<Persian name>` or
 count, so the export is not a second query that is supposed to agree with the
 overview. Three pieces are defined once and shared:
 
-* `_universe()` — joins and filters (هدف, not deleted, on air *or* approved).
-  The grid aggregates over it; the export selects rows from it.
+* `_universe()` — joins and filters (هدف, not deleted, drive-tested *or*
+  approved). The grid aggregates over it; the list and the files select rows from it.
 * `_counter_conditions()` — each counter as the SQL condition a village meets
-  to count in it, on-air included for cards 1–2. The grid counts each one; the
+  to count in it, drive test done included for cards 1–2. The grid counts each one; the
   export filters by one.
 * `_owner()` / `_owned_by()` — which owner a (province, contractor) cell rolls
   up to under each lens, attribution rows included. The folds group by it, a
@@ -1503,15 +1494,19 @@ person under their own lens is a 403). A non-PM may narrow further — by anothe
 lens or a map scope — only to owners inside their own villages; anything else
 is a 403, never an empty file that reads like "nothing pending".
 
-**The workbook** (`services/gap_export.py`, following
-`acceptance_site_export.py`): a *Villages* sheet (village ID and Farsi name,
-province, CRA region, RM, coordinator, contractor, ICT and CRA status and
-Jalali date, Mojri standing, attribution; bold frozen header, autofilter) and a
-*Summary* sheet (the figure, the filter, the count, exported-at in Jalali and
-Gregorian, who). The filename is `uep-<gap>-<filter>-<jalali date>.xlsx`,
-ASCII-safe (a Farsi name becomes a short hash). Rows are streamed from the
-database into an openpyxl write-only workbook in a spooled temporary file, and
-over 20,000 villages the response is streamed in chunks.
+**The workbook** (`services/gap_export.py`): a *Villages* sheet (village ID and
+Farsi name, site ID, province, CRA region, RM, coordinator, contractor, drive
+test, ICT and CRA status and Jalali date, Mojri standing, attribution; frozen
+header, autofilter) and a *Summary* sheet (the figure, the filter, the count,
+exported-at in Jalali and Gregorian, who). The filename is
+`uep-<gap>-<filter>-<jalali date>.xlsx`, ASCII-safe (a Farsi name becomes a short
+hash). Rows are streamed into a write-only workbook in a spooled temporary file,
+and over 20,000 villages the response is streamed in chunks.
+
+**The page file** (`services/gap_page_export.py`): *Provinces*, *Coordinators*,
+*CRA regions* and *Regional managers* with every gap, a Total row
+under each, and *Villages*, one row per village that is in any gap. The Mojri
+columns are left out for a role without the section and before the first import.
 
 ### The coverage map (`GET /gaps/map`)
 

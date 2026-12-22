@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import api from '../../api/client'
 import { fmtCount } from './format'
 
@@ -25,12 +26,17 @@ function useVillages(path, params) {
 
 const waited = (days) => (days == null ? '' : `${fmtCount(days)} ${days === 1 ? 'day' : 'days'}`)
 
+const focusLine = (item) => (item?.querySelector('a') ?? item)?.focus()
+
 /**
  * One village per line, the same rows as the Excel file, a page at a time.
  *
  * @param {{ path: string, params: object, describe: (village: object) =>
- *   { code: string | null, site: string | null, days: number | null, note: string } }} props
+ *   { code: string | null, site: string | null, days?: number | null, note?: string,
+ *     place?: string, aside?: string, to?: string } }} props
  *   path answers `{ rows, total }` to `limit` and `offset`; `describe` reads one of its rows.
+ *   place: beside the site, instead of the province. aside: at the right, instead of the days.
+ *   to: the page the line opens.
  */
 export default function VillageList({ path, params, describe }) {
   const { rows, total, loading, error, more } = useVillages(path, params)
@@ -39,23 +45,26 @@ export default function VillageList({ path, params, describe }) {
   const listRef = useRef(null)
   const shown = useRef(0)
   useEffect(() => {
-    if (shown.current > 0 && rows.length > shown.current) listRef.current?.children[shown.current]?.focus()
+    if (shown.current > 0 && rows.length > shown.current) focusLine(listRef.current?.children[shown.current])
     shown.current = rows.length
   }, [rows.length])
   return (
     <>
       <ul ref={listRef} className="ik-villages" aria-label="Villages">
         {rows.map((village) => {
-          const { code, site, days, note } = describe(village)
-          return (
-            <li key={village.id} tabIndex={-1}>
+          const { code, site, days, note, place = village.province, aside = waited(days), to } = describe(village)
+          const line = (
+            <>
               <b dir="auto">{village.village_name || 'No name'}</b>
               <b>{code || 'No village ID'}</b>
-              <span>{[site, village.province].filter(Boolean).join(' · ')}</span>
-              <span>{waited(days)}</span>
+              <span>{[site, place].filter(Boolean).join(' · ')}</span>
+              <span>{aside}</span>
               <span>{note}</span>
-            </li>
+            </>
           )
+          return to
+            ? <li key={village.id}><Link to={to}>{line}</Link></li>
+            : <li key={village.id} tabIndex={-1}>{line}</li>
         })}
       </ul>
       {error && <p role="alert">Could not load the village list.</p>}

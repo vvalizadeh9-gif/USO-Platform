@@ -1,0 +1,93 @@
+/* Insights > Lifecycle gaps (UEP-80), on the Insights kit (insights-kit.css):
+   three cards with two gaps each, and the side panel's lists. Every colour and
+   radius is a token. */
+
+/* ---- The cards: no boxes inside, one thin line between the two gaps ---- */
+.gaps-cards { --air: 20px; flex: 0 1 auto; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / repeat(var(--n), minmax(0, 1fr)); gap: var(--gap); }
+.gaps-cards.is-bones { flex: 0 1 535px; }
+.gaps-cards > .is-gaps { padding: 12px 8px 8px; animation: ik-rise 600ms var(--uep-ease-calm) backwards; }
+.gaps-cards > .is-gaps:nth-child(2) { animation-delay: 80ms; }
+.gaps-cards > .is-gaps:nth-child(3) { animation-delay: 160ms; }
+.is-gaps > header { margin: 0; padding: 0 12px; }
+
+.ik-page .gaps-tile { position: relative; flex: 1 0 auto; box-sizing: border-box; display: flex; flex-direction: column; width: 100%; padding: var(--air) 12px; border: 0; border-radius: var(--uep-hm-r-box); background: none; font-size: 14px; line-height: 20px; text-align: left; transition: background-color var(--uep-hm-fast); }
+.ik-page button.gaps-tile:hover { background: var(--uep-hm-soft); }
+.uep-shell .gaps-tile:active { transform: none; }
+.ik-page .gaps-tile + .gaps-tile { margin-top: 9px; }
+.gaps-tile + .gaps-tile::before { content: ''; position: absolute; inset: -5px 12px auto; border-top: 1px solid var(--uep-hm-line); }
+
+.gaps-name { display: flex; align-items: center; justify-content: space-between; font-size: 16px; font-weight: var(--uep-weight-semibold); line-height: 22px; }
+.gaps-name i { display: grid; place-items: center; width: 24px; height: 24px; margin-block: -1px; border-radius: var(--uep-radius-pill); color: var(--uep-hm-sub); transition: background-color var(--uep-hm-fast), color var(--uep-hm-fast); }
+.gaps-tile:is(:hover, :focus-visible) .gaps-name i { background: var(--uep-hm-ink); color: var(--uep-hm-card); }
+.gaps-figures { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; color: var(--uep-hm-sub); white-space: nowrap; }
+.gaps-figures b { color: var(--uep-hm-ink); font-size: 16px; }
+.gaps-number { color: var(--uep-hm-ink); font: var(--uep-weight-semibold) 32px/44px var(--uep-font-title); font-variant-numeric: tabular-nums; letter-spacing: -0.03em; }
+
+.gaps-squares { display: block; margin: 8px -1px 10px; }
+.gaps-squares svg { display: block; width: 100%; }
+.gaps-squares rect { transition: opacity var(--uep-hm-fast); }
+.gaps-squares .is-rejected { fill: var(--uep-ik-bad); }
+.gaps-squares .is-waiting { fill: var(--uep-ik-wait); }
+.gaps-squares .is-rest { fill: var(--uep-ik-rest); }
+.gaps-squares .is-dim { opacity: .3; }
+.gaps-squares rect[style] { transform-box: fill-box; transform-origin: center; animation: gaps-fill 360ms calc(400ms + var(--at) * 70ms) var(--uep-ease-calm) backwards; }
+@keyframes gaps-fill { from { opacity: 0; transform: scale(.4); } }
+.gaps-key { display: flex; justify-content: space-between; gap: 12px; color: var(--uep-hm-sub); white-space: nowrap; }
+.gaps-key > span { display: flex; align-items: center; gap: 8px; }
+.ik-key.is-rest { background: var(--uep-ik-rest); }
+
+.gaps-empty { flex: 1; display: grid; align-content: center; justify-items: center; gap: 4px; padding: 24px 12px; color: var(--uep-hm-sub); text-align: center; }
+.gaps-empty b { color: var(--uep-hm-ink); font-size: 16px; line-height: 24px; }
+.ik-page .gaps-empty .ik-second-button { margin-top: 12px; color: var(--uep-hm-ink); text-decoration: none; }
+
+/* ---- The side panel ---- */
+.gaps-tabs { flex: none; margin: 0 20px 8px; }
+.gaps-tabs .ik-words.is-small button { padding: 0 12px; }
+.gaps-holders { list-style: none; }
+.gaps-holders[aria-busy='true'] { opacity: .5; }
+.gaps-holders button { box-sizing: border-box; display: grid; grid-template-columns: 176px minmax(0, 1fr) 44px 16px; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 0 12px; border: 0; border-radius: var(--uep-hm-r-tile); background: none; text-align: left; transition: background-color var(--uep-hm-fast); }
+.gaps-holders button:hover { background: var(--uep-hm-soft); }
+.ik-drawer-root .gaps-holders button:focus-visible { outline-offset: -3px; }
+.gaps-holders button > span > * { display: block; }
+.gaps-holders small { padding-bottom: 6px; color: var(--uep-hm-sub); font-size: 12px; line-height: 16px; }
+.gaps-holders u i { display: block; height: 18px; border-radius: var(--uep-ik-r-bar); background: var(--uep-ik-bad); transform-origin: left; transition: width 600ms var(--uep-ease-calm); animation: ik-growx 600ms calc(var(--i) * 20ms) var(--uep-ease-calm) backwards; }
+.gaps-holders b, .gaps-total b { font-size: 16px; font-variant-numeric: tabular-nums; text-align: right; }
+.gaps-holders svg { color: var(--uep-hm-sub); }
+.gaps-total { flex: none; margin: 0 24px; border-top: 1px solid var(--uep-hm-line); }
+.gaps-total p { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding-right: 26px; font-weight: var(--uep-weight-semibold); }
+.gaps-total [role='alert'] { padding: 0 0 12px; color: var(--uep-ik-bad); }
+.gaps-view > p { padding: 0 12px 8px; }
+.gaps-view > .ik-second-button { display: flex; margin: 12px auto 0; }
+/* The content moves 12px in the direction of the step. */
+.is-deeper:is(.gaps-view, .gaps-tabs, .gaps-total) { animation: gaps-deeper 300ms var(--uep-ease-calm); }
+.is-back:is(.gaps-view, .gaps-tabs, .gaps-total) { animation: gaps-back 300ms var(--uep-ease-calm); }
+@keyframes gaps-deeper { from { opacity: 0; transform: translateX(12px); } }
+@keyframes gaps-back { from { opacity: 0; transform: translateX(-12px); } }
+
+/* ---- Screen sizes ---- */
+/* Side by side the two notes are as wide as the card: the colour of the squares above says red. */
+@media (max-width: 1440px) { .gaps-key:has(.is-waiting) .is-rejected { display: none; } }
+@media (max-width: 1340px) {
+  .is-gaps h2 { font-size: 18px; }
+  .is-gaps > header { padding: 0 10px; }
+  .ik-page .gaps-tile { padding-inline: 10px; }
+  .gaps-number { font-size: 28px; line-height: 38px; }
+  .gaps-figures, .gaps-key { gap: 8px; }
+  /* The tooltip says it whole. */
+  .gaps-where { display: none; }
+}
+@media (max-height: 660px) {
+  .gaps-cards { --air: 8px; }
+  .gaps-squares { margin-block: 4px 6px; }
+  .gaps-number { line-height: 34px; }
+}
+@media (min-height: 850px) {
+  .gaps-cards { --air: 32px; }
+  .gaps-squares { margin-block: 16px; }
+}
+@media (min-width: 1700px) and (min-height: 850px) { .gaps-number { font-size: 40px; line-height: 56px; } }
+@media (max-width: 1180px) { .gaps-cards { grid-template: none / minmax(0, 1fr); } }
+@media (max-width: 480px) {
+  .gaps-tabs .ik-words { flex-wrap: wrap; }
+  .gaps-holders button { grid-template-columns: minmax(0, 1fr) 72px 44px 16px; }
+}

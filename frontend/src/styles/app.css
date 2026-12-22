@@ -2887,20 +2887,7 @@ a.lifecycle-step:focus-visible { outline: 2px solid var(--uep-accent); outline-o
 }
 .kpi-dialog { max-width: 440px; width: 100%; }
 
-/* ----- Loading ----- */
-.kpi-skeleton { display: flex; flex-direction: column; gap: 10px; }
-.kpi-skeleton span {
-  display: block; height: 46px; border-radius: var(--uep-radius-card);
-  background: linear-gradient(90deg, var(--uep-track) 25%, var(--uep-surface-subtle) 37%, var(--uep-track) 63%);
-  background-size: 400% 100%;
-  animation: kpi-shimmer 1.4s ease infinite;
-}
-@keyframes kpi-shimmer {
-  0% { background-position: 100% 50%; }
-  100% { background-position: 0 50%; }
-}
 @media (prefers-reduced-motion: reduce) {
-  .kpi-skeleton span { animation: none; }
   .kpi-fill, .kpi-progress-fill { transition: none; }
 }
 
@@ -2909,62 +2896,6 @@ a.lifecycle-step:focus-visible { outline: 2px solid var(--uep-accent); outline-o
   .kpi-mapping { grid-template-columns: minmax(0, 1fr); }
   .kpi-legend { margin-left: 0; }
 }
-
-/* ---------------------------------------------------------------------------
-   Lifecycle Gaps (Performance → /reports/gaps)
-
-   Built on the shared Cobalt components (PageFrame, PageBar, Tabs, Card,
-   Banner, SegmentedControl) and three of its own: WaffleTile, GapDrawer and
-   ExportNumber. Authority colours (--uep-ict, --uep-cra) are data only; cobalt marks
-   the tile whose drawer is open and nothing else. The page never scrolls:
-   the drawer is fixed over a scrim and only its list scrolls. See
-   docs/design-system.md.
-   --------------------------------------------------------------------------- */
-/* The page: PageBar over a PageFrame body, padded 20 32. */
-.gap-page .page-body { padding: var(--uep-ins-page-pad); }
-/* UEP-50: Insights cards, 16 radius, 16/18 padding, 16px titles, rise on load. */
-.gap-page .ui-card { border-radius: var(--uep-r-16); box-shadow: var(--uep-ins-card-shadow); animation: ins-up var(--uep-m-240) var(--uep-m-ease) backwards; }
-.gap-page .ui-card:nth-child(2) { animation-delay: var(--uep-m-step); }
-.gap-page .ui-card:nth-child(3) { animation-delay: calc(var(--uep-m-step) * 2); }
-.gap-page .ui-card-title { font-size: var(--uep-t-16); line-height: var(--uep-lh-title); }
-
-/* The "1 data note" button: warning banner colours, 36 high. */
-.gap-note-btn {
-  display: inline-flex; align-items: center; gap: 8px;
-  height: 36px; padding: 0 12px; border-radius: var(--uep-radius-control);
-  background: var(--uep-banner-warning-bg); border: 1px solid var(--uep-banner-warning-border);
-  color: var(--uep-banner-warning-text); font-size: var(--uep-fs-body); line-height: var(--uep-lh-control); font-weight: 600;
-}
-.gap-note-btn svg { color: var(--uep-banner-warning-icon); }
-.gap-note-btn:focus-visible { outline: 2px solid var(--uep-accent); outline-offset: 2px; }
-
-/* The PageBar's total: "4,433 villages with drive test done". */
-.gap-total {
-  font-size: var(--uep-fs-body); line-height: var(--uep-lh-control); color: var(--uep-text-2); white-space: nowrap;
-}
-.gap-total strong { color: var(--uep-text); font-weight: 600; }
-
-/* ----- The Gaps tab: three cards in one row, two tiles in each ----- */
-.gap-tab { display: flex; flex-direction: column; gap: 12px; min-height: 0; flex: 1 1 auto; }
-/* Full height (UEP-13 §3.11): the three cards stretch to the bottom, the
-   legend is the footer row of the cards area. */
-.gap-cards { display: grid; grid-template-columns: repeat(var(--gap-cards, 3), minmax(0, 1fr)); gap: 12px; flex: 1 1 auto; min-height: 0; }
-.gap-card.ui-card { padding: var(--uep-ins-card-pad); gap: var(--uep-ins-card-gap); min-width: 0; }
-.gap-card .ui-card-desc { font-size: var(--uep-t-12); line-height: var(--uep-lh-meta); }
-/* Bottom-aligned, so a card whose description wraps keeps its tiles level
-   with its neighbours' (every card stretches to the tallest). */
-.gap-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: auto; }
-.gap-mojri-empty {
-  flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: var(--uep-space-8); padding: var(--uep-space-24); text-align: center;
-}
-.gap-mojri-empty-tile {
-  display: grid; place-items: center; width: 40px; height: 40px;
-  border-radius: var(--uep-radius-tile); background: var(--uep-divider); color: var(--uep-text-3);
-}
-.gap-mojri-empty-title { margin: 0; font-size: var(--uep-fs-body); font-weight: var(--uep-weight-semibold); color: var(--uep-text); }
-.gap-mojri-empty-line { margin: 0 0 var(--uep-space-4); font-size: var(--uep-t-12); color: var(--uep-text-3); }
-@media (max-width: 900px) { .gap-cards { grid-template-columns: minmax(0, 1fr); } }
 
 /* The authority chip (ui.jsx AuthorityChip): soft fill, authority ink. CRA
    text is --uep-cra, never --uep-cra. */
@@ -2975,207 +2906,7 @@ a.lifecycle-step:focus-visible { outline: 2px solid var(--uep-accent); outline-o
 .auth-chip[data-authority="ict"] { background: var(--uep-ict-soft); color: var(--uep-ict); }
 .auth-chip[data-authority="cra"] { background: var(--uep-cra-soft); color: var(--uep-cra); }
 
-/* ----- Waffle (components/Waffle.jsx): squares of a whole ----- */
-.waffle {
-  display: grid; grid-template-columns: repeat(var(--waffle-cols, 10), minmax(0, 1fr));
-  gap: 4px; flex: none;
-}
-.waffle[data-authority="ict"] { --auth: var(--uep-ict); --auth-base: var(--uep-ict-base); }
-.waffle[data-authority="cra"] { --auth: var(--uep-cra); --auth-base: var(--uep-cra-base); }
-.waffle i { display: block; aspect-ratio: 1; border-radius: var(--uep-radius-sm); background: var(--auth-base); }
-.waffle i.on { background: var(--auth); }
-.waffle[data-empty] i { background: transparent; border: 1px dotted var(--uep-border-strong); }
-/* Square cells that grow with the height: 14px cells at 1440×900, 8px at
-   1280×720 (10 cells + 9 gaps of 4px). */
-.waffle-tile-grid { width: 100%; max-width: clamp(116px, calc(116px + (100vh - 720px) / 3), 176px); }
-.waffle-size-hero { grid-template-columns: repeat(var(--waffle-cols, 10), 7px); gap: 2px; }
-.waffle-size-hero i { border-radius: var(--uep-radius-sm); }
-.waffle-size-mark { grid-template-columns: repeat(var(--waffle-cols, 20), 5px); gap: 1px; }
-.waffle-size-mark i { border-radius: var(--uep-radius-sm); }
-
-/* ----- WaffleTile (components/WaffleTile.jsx): a selectable tile ----- */
-.waffle-tile {
-  position: relative; min-width: 0;
-  display: flex; flex-direction: column; align-items: flex-start; gap: 8px;
-  padding: var(--uep-ins-tile-pad); background: var(--uep-surface-subtle);
-  border: 1px solid var(--uep-track); border-radius: var(--uep-r-16);
-  transition: box-shadow var(--uep-m-160) var(--uep-m-ease), transform var(--uep-m-160) var(--uep-m-ease);
-}
-.waffle-tile[data-authority="ict"] { --auth-ink: var(--uep-ict); }
-.waffle-tile[data-authority="cra"] { --auth-ink: var(--uep-cra); }
-.waffle-tile:hover { box-shadow: var(--uep-shadow-popover); transform: translateY(var(--uep-m-lift)); }
-.waffle-tile:active { transform: scale(var(--uep-press-scale)); }
-/* Selected: the wash and a 2px accent border; the padding gives back the
-   extra pixel so nothing inside moves. */
-.waffle-tile[data-selected] { background: var(--uep-accent-wash); border: 2px solid var(--uep-accent); padding: 13px 15px; }
-/* The stretched button under everything opens the tile. Everything drawn on
-   top lets clicks through to it, except the figure and a live line, which
-   hold their own buttons. Never a button inside a button. */
-.waffle-tile > :not(.waffle-tile-hit) { position: relative; z-index: 1; pointer-events: none; }
-.waffle-tile-hit {
-  position: absolute; inset: 0; z-index: 0;
-  border: 0; border-radius: inherit; background: transparent; cursor: pointer;
-}
-.waffle-tile-hit:focus-visible { outline: 2px solid var(--uep-accent); outline-offset: 2px; }
-.waffle-tile-figure :is(button, a), .waffle-tile-live :is(button, a) { pointer-events: auto; }
-.waffle-tile-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.waffle-tile-label {
-  font-size: var(--uep-t-14); line-height: var(--uep-lh-title); font-weight: 600; color: var(--uep-text);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.waffle-tile-grid { margin-top: 4px; }
-.waffle-tile-figure {
-  font-size: var(--uep-t-32); line-height: var(--uep-lh-figure); font-weight: 600; color: var(--auth-ink);
-}
-.waffle-tile-none { color: var(--uep-text-3); }
-.waffle-tile-line {
-  font-size: var(--uep-t-12); line-height: var(--uep-lh-meta); color: var(--uep-text-2);
-  font-variant-numeric: tabular-nums;
-}
-.waffle-tile-line strong { color: var(--uep-text); font-weight: 600; }
-.waffle-tile-scale { font-size: var(--uep-fs-caption); line-height: var(--uep-lh-caption); color: var(--uep-text-3); }
-
-/* UEP-63: the Insights look. Plain card titles; each tile is text on the
-   left and its waffle on the right, one tile above the other; the squares
-   are the pending colour, the chip neutral; no authority colours. */
-.gap-page .gap-tiles { grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(0, 1fr); flex: 1 1 auto; margin-top: 0; }
-.gap-page .waffle { --auth: var(--uep-ins-pending); --auth-base: var(--uep-chrome-fill); }
-.gap-page .waffle-tile {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--uep-space-16); row-gap: var(--uep-space-4);
-  align-content: center; background: var(--uep-chrome-bg); border-color: var(--uep-chrome-line);
-}
-.gap-page .waffle-tile > :not(.waffle-tile-grid):not(.waffle-tile-hit) { grid-column: 1; }
-.gap-page .waffle-tile-grid { grid-column: 2; grid-row: 1 / span 5; align-self: center; width: clamp(120px, 11vw, 190px); max-width: none; margin: 0; }
-.gap-page .waffle-tile-head { flex-wrap: wrap; }
-.gap-page .waffle-tile-label { white-space: normal; font-weight: var(--uep-weight-regular); color: var(--uep-chrome-ink-2); }
-.gap-page .waffle-tile-figure { color: var(--uep-chrome-ink); }
-.gap-page .waffle-tile[data-selected] { background: var(--uep-chrome-hover); border: 1px solid var(--uep-chrome-ink); padding: var(--uep-ins-tile-pad); }
-.gap-page .auth-chip { height: 20px; background: var(--uep-chrome-fill); color: var(--uep-chrome-ink-2); }
-.gap-page .gap-swatch { background: var(--uep-ins-pending); }
-.gap-page .gap-swatch-base { background: var(--uep-chrome-fill); box-shadow: inset 0 0 0 1px var(--uep-chrome-line); }
-
-/* The one legend line under the cards. */
-.gap-legend {
-  flex: none; padding-top: 10px; border-top: 1px solid var(--uep-border);
-  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px;
-  font-size: var(--uep-t-12); line-height: var(--uep-lh-meta); color: var(--uep-text-3);
-}
-.gap-legend span { display: inline-flex; align-items: center; gap: 6px; }
-.gap-legend-hint { margin-inline-start: auto; }
-.gap-swatch {
-  display: inline-block; width: 12px; height: 12px; border-radius: var(--uep-radius-sm);
-  background: linear-gradient(90deg, var(--uep-ict) 50%, var(--uep-cra) 50%);
-}
-.gap-swatch-base { background: linear-gradient(90deg, var(--uep-ict-base) 50%, var(--uep-cra-base) 50%); }
-
-/* ----- GapDrawer (components/GapDrawer.jsx): who is holding it ----- */
-.gap-drawer {
-  position: fixed; top: 0; bottom: 0; inset-inline-end: 0; z-index: var(--z-drawer);
-  width: min(620px, 100vw);
-  display: flex; flex-direction: column; gap: 16px;
-  padding: 20px 24px 16px;
-  background: var(--uep-surface); box-shadow: var(--uep-shadow-popover);
-  border-start-start-radius: var(--uep-r-16); border-end-start-radius: var(--uep-r-16);
-  overflow: hidden; animation: ins-slide var(--uep-m-220) var(--uep-m-ease);
-}
-@media (max-width: 640px) { .gap-drawer { border-radius: 0; padding: 16px; } }
-.gap-drawer[data-authority="ict"] { --auth-ink: var(--uep-ict); }
-.gap-drawer[data-authority="cra"] { --auth-ink: var(--uep-cra); }
-.gap-drawer-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex: none; }
-.gap-drawer-titles { min-width: 0; }
-.gap-drawer-title {
-  display: flex; align-items: center; gap: 8px; margin-top: 2px;
-  font-size: var(--uep-fs-card-title); line-height: var(--uep-lh-heading); font-weight: 600;
-}
-.gap-drawer-close {
-  width: 32px; height: 32px; padding: 0; flex: none;
-  display: inline-grid; place-items: center; border-radius: var(--uep-radius-control);
-}
-.gap-drawer-figure {
-  font-size: var(--uep-t-32); line-height: var(--uep-lh-figure); font-weight: 600; color: var(--auth-ink);
-}
-.gap-drawer-note { font-size: var(--uep-fs-caption); line-height: var(--uep-lh-caption); color: var(--uep-text-3); }
-.gap-drawer-lenses { align-self: flex-start; flex-wrap: nowrap; flex: none; max-width: 100%; }
-.gap-drawer-lenses .ui-seg-option { padding: 0 12px; }
-.gap-drawer-summary {
-  flex: none; font-size: var(--uep-fs-body); line-height: var(--uep-lh-control); color: var(--uep-text-2);
-  font-variant-numeric: tabular-nums;
-}
-.gap-drawer-summary strong { color: var(--uep-text); font-weight: 600; }
-.gap-drawer-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; transition: opacity var(--uep-m-150) var(--uep-m-ease); }
-.gap-drawer-scroll[data-loading] { opacity: 0.55; }
-.gap-drawer-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-.gap-drawer-table th, .gap-drawer-table td {
-  padding: 8px; text-align: start; vertical-align: middle;
-  border-bottom: 1px solid var(--uep-divider);
-  font-size: var(--uep-fs-body); line-height: var(--uep-lh-control);
-}
-.gap-drawer-table thead th {
-  position: sticky; top: 0; z-index: 1; background: var(--uep-surface);
-  font-size: var(--uep-fs-caption); line-height: var(--uep-lh-caption); font-weight: 600; color: var(--uep-text-3);
-  text-transform: none; letter-spacing: 0;
-  border-bottom: 1px solid var(--uep-border);
-}
-.gap-drawer-table .num { text-align: end; white-space: nowrap; }
-.gap-drawer-name { font-weight: 400; min-width: 0; }
-.gap-drawer-name > span:first-child { display: block; }
-.gap-drawer-name .text-farsi { font-weight: 400; }
-.gap-drawer-sub {
-  display: block; font-size: var(--uep-fs-caption); line-height: var(--uep-lh-caption); font-weight: 400; color: var(--uep-text-3);
-}
-.gap-drawer-table tr.is-unowned .gap-drawer-name > span:first-child { font-style: italic; color: var(--uep-text-2); }
-.gap-drawer-table td:nth-child(3) { font-weight: 600; }
-.gap-drawer-share { color: var(--uep-text-2); }
-.gap-drawer-empty { flex: 1 1 auto; min-height: 0; display: grid; place-items: center; }
-
-/* ----- ExportNumber (components/ExportNumber.jsx): a count that exports ----
-   At rest the number with a dotted underline; hover and focus give the
-   accent-soft fill, a solid underline and the download icon. The icon's
-   14px is always reserved, so showing it moves nothing. */
-.export-number {
-  display: inline-flex; align-items: center;
-  margin-inline: -4px; padding: 0 4px;
-  border: 0; border-radius: var(--uep-radius-control); background: transparent;
-  color: inherit; font: inherit; letter-spacing: inherit; cursor: pointer;
-}
-.export-number > .tnum {
-  text-decoration: underline dotted var(--uep-border-strong);
-  text-decoration-thickness: 2px; text-underline-offset: 0.16em;
-}
-.export-number:hover, .export-number:focus-visible, .export-number[aria-busy] { background: var(--uep-accent-tint); }
-.export-number:hover > .tnum, .export-number:focus-visible > .tnum {
-  text-decoration-style: solid; text-decoration-color: currentColor;
-}
-.export-number:focus-visible { outline: 2px solid var(--uep-accent); outline-offset: 1px; z-index: 1; }
-.export-number:disabled { cursor: progress; }
-/* The icon sits just past the number, over whatever follows, so it takes no
-   room at rest: showing it moves nothing, and an inline count ("285 of 403")
-   has no gap after it. */
-.export-number { position: relative; }
-.export-number-icon {
-  position: absolute; inset-block: 0; inset-inline-start: 100%;
-  display: grid; place-items: center; width: 20px;
-  border-start-end-radius: var(--uep-radius-control); border-end-end-radius: var(--uep-radius-control);
-  background: var(--uep-accent-tint); color: var(--uep-accent-hover); visibility: hidden;
-}
-.export-number:hover, .export-number:focus-visible, .export-number[aria-busy] {
-  border-start-end-radius: 0; border-end-end-radius: 0;
-}
-.export-number:hover .export-number-icon,
-.export-number:focus-visible .export-number-icon,
-.export-number[aria-busy] .export-number-icon { visibility: visible; }
-.export-number-icon .spinner { width: 12px; height: 12px; border-width: 2px; }
-
-/* The export results: Cobalt banners in a fixed corner, above the drawer,
-   outside the page's layout. */
-.export-feedback {
-  position: fixed; bottom: 24px; inset-inline-end: 24px; z-index: 80;
-  display: flex; flex-direction: column; gap: 8px;
-  width: min(380px, calc(100vw - 32px)); pointer-events: none;
-}
-.export-feedback .banner { pointer-events: auto; box-shadow: var(--uep-shadow-popover); }
-
-/* Kept for Mojri Import, which borrows this page's worked-example line. */
+/* Mojri Import's worked-example line. */
 .gap-example {
   background: var(--uep-surface-subtle); border-radius: var(--uep-radius-control);
   padding: 10px 14px; margin: 0 0 12px;
@@ -3298,7 +3029,6 @@ a.lifecycle-step:focus-visible { outline: 2px solid var(--uep-accent); outline-o
 .cov-dot.is-approved, .cov-split-approved { background: var(--uep-status-success-dot); }
 .cov-dot.is-pending, .cov-split-pending { background: var(--uep-status-pending-dot); }
 .cov-fig-num { text-align: end; font-size: var(--uep-fs-page-title); line-height: 30px; font-weight: 600; color: var(--uep-text); }
-.cov-fig-num .export-number { font: inherit; }
 .cov-split { display: flex; gap: 2px; height: 6px; margin: 2px 0 6px; border-radius: var(--uep-radius-sm); overflow: hidden; background: var(--uep-track); }
 .cov-split > span { display: block; height: 100%; }
 .cov-pill {
@@ -3739,10 +3469,3 @@ a.lifecycle-step:focus-visible { outline: 2px solid var(--uep-accent); outline-o
 .cov-map-head .cov-by { margin-inline-end: auto; white-space: nowrap; font-size: var(--uep-fs-small); color: var(--uep-text-2); }
 .cov-scope { margin: 0; flex: none; font-size: var(--uep-fs-small); color: var(--uep-text-3); }
 
-/* UEP-38: a gap's owners: one thin solid bar for each share. */
-.gap-drawer-total { flex: none; margin: 0; font-size: var(--uep-fs-small); color: var(--uep-text-2); }
-.gap-drawer-total .gap-drawer-figure { display: inline-block; margin-inline-end: var(--uep-space-8); }
-.gap-drawer-share-cell { display: flex; align-items: center; justify-content: flex-end; gap: var(--uep-space-8); }
-.gap-drawer-bar { width: 96px; height: 4px; border-radius: var(--uep-radius-pill); background: var(--uep-divider); overflow: hidden; }
-.gap-drawer-bar i { display: block; height: 100%; background: var(--auth-ink); }
-.gap-drawer-share-value { min-width: 48px; text-align: end; }

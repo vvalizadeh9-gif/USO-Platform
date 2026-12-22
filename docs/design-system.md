@@ -80,7 +80,7 @@ Example: https://claude.ai/artifact/QaiPjYrGaGxYVwgRHRn5wG, source `../home-unit
 **Start every next screen from this section.** Copy the frame, then fill it with the new page's own content.
 
 - Live example: https://claude.ai/artifact/U8DDfZqxaJGdsrS5XoQfMR
-- Code: `frontend/src/components/insights-kit/` (the frame, filters, cards, charts and details drawer), `src/shell/InsightsSideBar.jsx`, `src/styles/insights-kit.css`, tokens `--uep-ik-*`. A page joins by adding its route to `FRAMED_PAGES` in `src/shell/AppShell.jsx` and rendering `InsightsPage`. Pages: Acceptance (UEP-75), Status (UEP-76), Map (UEP-77), Activity (UEP-78), Ranking (UEP-79).
+- Code: `frontend/src/components/insights-kit/` (the frame, filters, cards, charts and details drawer), `src/shell/InsightsSideBar.jsx`, `src/styles/insights-kit.css`, tokens `--uep-ik-*`. A page joins by adding its route to `FRAMED_PAGES` in `src/shell/AppShell.jsx` and rendering `InsightsPage`. Pages: Acceptance (UEP-75), Status (UEP-76), Map (UEP-77), Activity (UEP-78), Ranking (UEP-79), Lifecycle gaps (UEP-80).
 
 ### Rules Vahid set
 1. A newcomer understands a card in one look. If it needs a sentence, change the drawing.
@@ -828,7 +828,7 @@ Everything stops under `prefers-reduced-motion`; no animation blocks input.
 ## Insights pages (UEP-50)
 
 Every Insights page uses the UEP-49 chrome tokens through the scoped palette in
-`uep-tokens.css` (`.dtx`, `.ins`, `.rp`, `.gap-page`), so light and dark follow
+`uep-tokens.css` (`.dtx`, `.ins`, `.rp`), so light and dark follow
 `body.dark`. Rules:
 
 - Type: IBM Plex Sans, weights 400 and 600, sizes 12/14/16/20/32 only.
@@ -836,5 +836,5 @@ Every Insights page uses the UEP-49 chrome tokens through the scoped palette in
   bar, delta, onClick). No page draws its own tile.
 - Cards 16px radius, padding 16/18; rows 36px with an 8px-radius hover fill.
 - Data colours: on air grey, done/approved teal, pending red-to-grey
-  (`--uep-ins-*`). Lifecycle gaps keeps the ICT/CRA authority colours.
+  (`--uep-ins-*`).
 - Motion: `--uep-m-*` tokens; one reduced-motion rule in `styles/insights.css`.

@@ -5,8 +5,8 @@ const GAP = 6
 const EDGE = 12
 
 /**
- * @typedef {{ label: string, value?: string, mark?: string }} TipRow  mark: a legend mark's name
- * @typedef {{ title: string, rows: TipRow[], under?: boolean }} TipContent  under: below a wide mark, not beside it
+ * @typedef {{ label: string, value?: string, share?: string, mark?: string, dim?: boolean }} TipRow  mark: a legend mark's name
+ * @typedef {{ title?: string, rows: TipRow[], under?: boolean }} TipContent  under: below a wide mark, not beside it
  */
 
 const TipContext = createContext(() => {})
@@ -47,17 +47,22 @@ function Tip({ rect, content }) {
   }, [rect, content])
   return (
     <div ref={ref} className="ik-tip" aria-hidden="true">
-      <b>{content.title}</b>
+      {content.title && <b>{content.title}</b>}
       {content.rows.map((row) => (
-        <p key={row.label}>
+        <p key={row.label} className={row.dim ? 'is-dim' : undefined}>
           {row.mark && <i className={`ik-key is-${row.mark}`} />}
           {row.label}
           {row.value != null && <strong>{row.value}</strong>}
+          {row.share && <span>{row.share}</span>}
         </p>
       ))}
     </div>
   )
 }
+
+/** Shows `content` beside an element or a box, and hides it with `null`, for a
+ * chart with its own rules. @returns {(at: Element | object | null, content?: TipContent) => void} */
+export const useShowTip = () => useContext(TipContext)
 
 /** Handlers that show `content` beside the element they are put on.
  * @returns {(content: TipContent) => object} */

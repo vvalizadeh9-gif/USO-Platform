@@ -321,6 +321,44 @@ export function gapsOverview(url) {
   }
 }
 
+/** The same page after a Mojri import: every approved village is compared. */
+export function gapsOverviewImported(url) {
+  const before = gapsOverview(url)
+  const figures = {
+    ict_missing_in_mojri: { count: 426, base: 3069, in_tracker: 2643, needs_look: 108 },
+    cra_missing_in_mojri: { count: 900, base: 3886, in_tracker: 2986, needs_look: 119 },
+  }
+  const names = GAP_OWNERS[before.lens]
+  const rows = Object.fromEntries(Object.entries(figures).map(([key, { count, base }]) => {
+    const bases = split(base, names.length)
+    return [key, split(count, names.length).map((n, i) => ({ name: names[i], count: n, base: bases[i], attribution: 'owned' }))]
+  }))
+  return {
+    ...before,
+    last_mojri_import: '2026-12-03T08:00:00Z',
+    totals: { ...before.totals, ict_approved_all: 3069, cra_approved_all: 3886 },
+    gaps: { ...before.gaps, ...figures },
+    rows: { ...before.rows, ...rows },
+  }
+}
+
+/** One page of the villages behind a gap, as many as its number says. */
+export function gapVillages(url) {
+  const q = new URL(url).searchParams
+  const total = exportCount(url)
+  const offset = Number(q.get('offset'))
+  const size = Math.max(0, Math.min(Number(q.get('limit')), total - offset))
+  const rows = Array.from({ length: size }, (_, i) => {
+    const n = offset + i
+    return {
+      id: n + 1, village_code: String(2310400 + n * 37), village_name: `روستای ${n + 1}`, site_code: `S${1001 + Math.floor(n / 2)}`,
+      work_item_id: 100 + Math.floor(n / 2), province: 'Tehran', contractor: ['Kavir Towers', 'Zagros Netco'][n % 2],
+      ict_status: 'Pending', cra_status: ['Approved', 'Pending'][n % 2],
+    }
+  })
+  return { rows, total }
+}
+
 export const kpiLenses = { selectable: true, options: {} }
 
 // ----- Lifecycle Gaps: the coverage map ------------------------------------
