@@ -320,9 +320,9 @@ def _stage(r, today: date, limits: dict[str, int | None]) -> dict:
     """The row's stage, days in it and lateness, from the cached columns."""
     stage = LS.stage_key(r.lifecycle_stage)
     days = days_between(r.lifecycle_stage_since, today) if stage != STAGE_DONE else None
-    late = LS.is_late(limits, stage, days)
-    return {"stage": stage, "stage_days": days, "stage_late": late,
-            "stage_late_days": days - limits[stage] if late else 0}
+    late_days = LS.days_late(limits, stage, days)
+    return {"stage": stage, "stage_days": days, "stage_late": late_days > 0,
+            "stage_late_days": late_days}
 
 
 def _row(r, today: date, limits: dict[str, int | None]) -> dict:

@@ -45,9 +45,14 @@ export function ImageView({ src, zoom, alt }) {
   )
 }
 
+/** Where the acceptance workspaces read a letter's files. */
+const MY_WORK_FILES = { fetchEmail, attachmentUrl, downloadEvidence, downloadAttachment }
+
 /** The email as plain text: headers, body, attachments. Its HTML never
- * reaches the page -- the server sends text only, drawn here as text. */
-export function EmailView({ file, letter }) {
+ * reaches the page -- the server sends text only, drawn here as text.
+ * `source` is where the file is read from (Explorer has its own routes);
+ * `letter` is left out when its date is already on screen. */
+export function EmailView({ file, letter, source = MY_WORK_FILES }) {
   const [mail, setMail] = useState(null)
   const [error, setError] = useState(null)
   const [opened, setOpened] = useState(null)
@@ -56,18 +61,18 @@ export function EmailView({ file, letter }) {
     setMail(null)
     setError(null)
     setOpened(null)
-    fetchEmail(file.id)
+    source.fetchEmail(file.id)
       .then((data) => { if (live) setMail(data) })
       .catch((err) => { if (live) setError(detailMessage(err, 'This email could not be read')) })
     return () => { live = false }
-  }, [file.id])
+  }, [file.id, source])
 
   if (error) {
     return (
       <div className="ev-state" role="alert">
         <Icon name="warning--alt" size={20} />
         <span>{error}</span>
-        <button type="button" className="vl-btn" onClick={() => downloadEvidence(file).catch(() => {})}>
+        <button type="button" className="vl-btn" onClick={() => source.downloadEvidence(file).catch(() => {})}>
           <Icon name="download" size={16} /> Download
         </button>
       </div>
@@ -75,7 +80,7 @@ export function EmailView({ file, letter }) {
   }
   if (!mail) return <div className="ev-state" aria-busy="true">Loading the email…</div>
   if (opened) {
-    const src = attachmentUrl(file.id, opened.index)
+    const src = source.attachmentUrl(file.id, opened.index)
     return (
       <div className="ev-attachment">
         <button type="button" className="vl-btn" onClick={() => setOpened(null)}>
@@ -98,10 +103,12 @@ export function EmailView({ file, letter }) {
           <dt>Date</dt>
           <dd>{mail.date ? new Date(mail.date).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : '—'}</dd>
         </div>
-        <div>
-          <dt>Letter</dt>
-          <dd><LetterDate shamsi={letter.letter_date_shamsi} iso={letter.letter_date} /></dd>
-        </div>
+        {letter && (
+          <div>
+            <dt>Letter</dt>
+            <dd><LetterDate shamsi={letter.letter_date_shamsi} iso={letter.letter_date} /></dd>
+          </div>
+        )}
       </dl>
       <pre className="ev-email-body" dir="auto">{mail.text_body || 'No text in this email.'}</pre>
       {mail.attachments.length > 0 && (
@@ -116,7 +123,7 @@ export function EmailView({ file, letter }) {
                   <Icon name="view" size={16} /> Open
                 </button>
               )}
-              <button type="button" className="vl-btn" onClick={() => downloadAttachment(file.id, a).catch(() => {})}>
+              <button type="button" className="vl-btn" onClick={() => source.downloadAttachment(file.id, a).catch(() => {})}>
                 <Icon name="download" size={16} /> Download
               </button>
             </li>

@@ -22,6 +22,7 @@ const HealthCheck = lazyPage(() => import('./pages/HealthCheck'))
 const MyHealthCheck = lazyPage(() => import('./pages/MyHealthCheck'))
 const MyDriveTests = lazyPage(() => import('./pages/MyDriveTests'))
 const MyFixQueue = lazyPage(() => import('./pages/MyFixQueue'))
+const ExplorerFrame = lazyPage(() => import('./pages/explorer/ExplorerFrame'))
 const ExplorerList = lazyPage(() => import('./pages/explorer/ExplorerList'))
 const SiteRecord = lazyPage(() => import('./pages/explorer/SiteRecord'))
 const Home = lazyPage(() => import('./pages/Home'))
@@ -275,8 +276,10 @@ export default function App() {
               </Protected>
             }
           />
-          <Route path="/explorer" element={<Protected need={AREA.EXPLORER}><ExplorerList /></Protected>} />
-          <Route path="/explorer/sites/:workItemId" element={<Protected need={AREA.EXPLORER}><SiteRecord /></Protected>} />
+          <Route path="/explorer" element={<Protected need={AREA.EXPLORER}><ExplorerFrame /></Protected>}>
+            <Route index element={<ExplorerList />} />
+            <Route path="sites/:workItemId" element={<SiteRecord />} />
+          </Route>
           <Route path="/work-items" element={<WorkItemsRedirect />} />
           <Route path="/work-items/:id" element={<WorkItemRedirect />} />
           {/* The Action Center was removed (UEP-05): Home shows each user's

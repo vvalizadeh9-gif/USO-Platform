@@ -39,9 +39,9 @@ async function signInAsOwner(page, who, fixes = 7) {
 const appsPanelNames = (page) =>
   page.getByRole('complementary', { name: 'Apps' }).locator('.uh-app-name').allTextContents()
 
-/** The launcher is in the side bar, which every page but Home has (UEP-73). */
+/** The launcher is in the side bar, which Home and the framed pages do not have. */
 async function launcherNames(page) {
-  await page.goto('/explorer')
+  await page.goto('/reports/drive-test')
   await page.getByRole('button', { name: 'App launcher' }).click()
   const names = await page.getByRole('dialog', { name: 'Apps' }).locator('.uep-launcher-tile > span:last-child').allTextContents()
   await page.keyboard.press('Escape')
@@ -148,7 +148,7 @@ test.describe('problem-category owners', () => {
   test('Explorer opens any site read-only: no Take action, no Open in My Work', async ({ page }) => {
     await signInAsOwner(page, PROBLEM_OWNERS[3][1])
     await page.goto('/explorer/sites/7')
-    await expect(page.locator('.ex-header h1')).toBeVisible()
+    await expect(page.locator('.xp-head h1')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Take action' })).toHaveCount(0)
     await expect(page.getByRole('link', { name: 'Open in My Work' })).toHaveCount(0)
     await expect(page.getByRole('link', { name: 'File letter' })).toHaveCount(0)

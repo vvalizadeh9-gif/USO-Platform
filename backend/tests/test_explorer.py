@@ -365,7 +365,7 @@ def test_steps_in_process_order_with_gaps(world):
         ("sent_to_ict", "in_progress", None, 14),
         ("acceptance", "upcoming", None, None),
     ]
-    assert record["status"] == {"step": "sent_to_ict", "state": "in_progress"}
+    assert record["status"] == {"step": "sent_to_ict", "state": "in_progress", "late_days": 0}
 
 
 def test_aging(world):
@@ -385,7 +385,7 @@ def test_no_dates_means_no_numbers(world):
 
 def test_acceptance_done_dates_the_last_approval(world):
     record = _record(world, "done")
-    assert record["status"] == {"step": "acceptance", "state": "done"}
+    assert record["status"] == {"step": "acceptance", "state": "done", "late_days": 0}
     last = record["journey"]["steps"][-1]
     assert (last["state"], last["date"], last["gap_days"]) == ("done", date(2026, 9, 12), 23)
     # UEP-28: no health check date, so no total (it no longer starts at on air).

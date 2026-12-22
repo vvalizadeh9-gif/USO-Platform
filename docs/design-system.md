@@ -381,13 +381,10 @@ Add an icon by importing its two glyphs in `components/icons.js`.
   corner.
 - Animate `transform` and `opacity` only.
 
-**Lists and cards rising in (UEP-11a).** On Explorer, list rows rise 6px
-and fade in over 360ms (`--uep-ease-grow`), 24ms apart, on the first load and
-after a new search, filter or sort; only the first 20 rows, and rows that
-arrive by scrolling appear without it. The record page's cards do the same,
-Journey 60ms after General information. Popovers and chips fade and slide 4px
-in 160ms; an opening strip takes 200ms, a bulk bar 220ms. No count-ups, no
-pulsing.
+**Lists and cards rising in.** A list or a card plays its entrance once, when
+the page opens; a filter, a sort, a new page or coming back does not play it
+again. Popovers and chips fade and slide 4px in 160ms, a bulk bar 220ms. No
+count-ups.
 
 **Full-height pages: one scroll region (UEP-11a Part A).** In a column that
 fills the height under the shell, every fixed row (title row, tool bar, header
@@ -616,147 +613,31 @@ A 360px batch list (`--uep-inbox-list`, `role="listbox"`, Up / Down move, Enter 
 
 All of it stops under `prefers-reduced-motion` (and `data-uep-motion="reduce"`); none blocks input.
 
-## Explorer: type scale and colour roles (UEP-28)
+## Explorer (UEP-81)
 
-The list (`pages/explorer/ExplorerList.jsx`, `.exl-*`) and the record
-(`SiteRecord.jsx`, `.ex-*`, `.exp-*`, `.exj-*`, `.exr-*`, `.exa-*`, `.exh-*`)
-share one stylesheet (`styles/explorer.css`), its tokens (the Explorer block in
-`uep-tokens.css`) and its motion. No page scroll at 1440×900 or 1366×768:
-only the list body, the village table and the history panel scroll.
+Explorer is a framed page (`shell/framedPages.js`) without a side bar: the
+yellow band, its own top bar with its own search, and white cards, light only.
+The frame, lists, cards and drawers are the insights kit's (`insights-kit.css`);
+`styles/explorer-pages.css` (`.xp-*`) holds only what the kit does not have.
+`styles/explorer.css` is what My drive tests still shares with the older look
+(the village chip and the technology tiles).
 
-| Role | Size |
-|---|---|
-| Site ID on the record | 32/600 |
-| List title | 24/600 |
-| Card titles | 16/600 |
-| Section titles | 14/600 |
-| Data | 14 |
-| Labels and second lines | 13 |
-| Codes only (village IDs, list column headers) | 12 (village IDs: Plex Sans 12/500, tabular, .02em) |
-| Big numbers (journey numbers) | 20/600 |
-
-ICT/CRA chips are 13/700 everywhere on Explorer (`auth-chip ex-auth`). No size
-outside 12/13/14/16/20/24/32; `explorerTypeScale.test.js` resolves every
-`font-size` in the stylesheet and `e2e/explorer.spec.js` walks the computed
-styles. Colours: cobalt for the journey, actions, links, selection and focus;
-green approved only, yellow waiting, red rejected or late only; ICT plum and
-CRA blue, never green. Every colour is a token. Dates on Explorer are Gregorian
-("6 Oct 2026", `formatGregorian`).
-
-### Filter pills
-
-Province, Site type, Technology, DT contractor as 34px pills beside the search
-(`FilterPills.jsx`, `.exf-*`). Empty: a dashed outline and a chevron. One click
-opens a 240px menu of values (Province gets a search box); one click chooses.
-Chosen: solid, cobalt tint, "Province **کرمان**" with a × to remove it.
-"Clear filters" appears at the right while any filter is set. Escape or a
-click outside closes; focus returns to the pill.
-
-### Stage mini-bar
-
-The list's Stage cell (`StageCell` in `SiteRows.jsx`): a 72×6 bar (steps done
-out of six in cobalt, the open step as a striped light-cobalt segment), the
-open step's short name, then "· {n} d". Days turn red with a `warning--alt`
-mark only over that step's SLA. Done: a green check and "Accepted", no days.
-One accessible name per cell: "Drive test, 14 days, over SLA".
-
-### List rows and the village match
-
-44px rows: checkbox, site code (14/600) with its type tag ("New" / "Add tech",
-12px neutral outline), province (Vazirmatn), the villages pill ("—" when 0),
-technology chips, DT contractor ("Not assigned" muted), Stage, and the chevron
-that slides in on hover. No row icons. When the search matched a village, a
-38px line under the row shows it (connector mark, "Village", name and ID with
-the match marked, "+n" for more) and **Open record**, which lands on that
-village (`?village=`). The title row sits on the page background, aligned with
-the card: the Explorer app tile, "Explorer" and the count pill ("97 of 4,201
-sites" in cobalt tint while narrowed, a polite live region). No footer; the
-keyboard hints are the search box's tooltip, and `/` focuses the search.
-
-### Site passport
-
-One card in four cells (`SitePassport.jsx`): **Province** (a 112px map of Iran
-from `iranMini.json` — built by `scripts/build-iran-mini.py`: integer
-coordinates, points under 4 units apart dropped, centroids precomputed — with
-only this province filled in Explorer cobalt and a pin on its centre, then the
-name at 16/600 Vazirmatn on a soft cobalt wash; the "Province" heading is
-visually hidden); **Target villages** (grey count pill, "History · {n} changes"
-in words — "1 change", or just "History" — village chips on at most two lines
-then "+n more"; a chip highlights its table row and is disabled before
-acceptance starts); **Site type** (plain text) over **Technology** (44×30
-soft-blue tiles, requested technologies only, one line, the group named
-"Requested technology: 3G, 4G"); **Contractors** (two rows 10px apart: a 30×30
-grey icon tile — `cell-tower` for the site contractor, `car` for DT — then
-name over role; "Not assigned" muted). No CRA region. On air and DT dates are
-on the ribbon instead.
-
-One text rule (UEP-30): section titles 14/600 `--uep-text` in a 28px row so the
-four line up; values 14/500; second lines 13/400 muted; cells padded 14×18 and
-top-aligned (Province centred). Columns `.75fr / 1.95fr / .9fr / .9fr` (220px
-minimum for Province); the card stays about 140px at 1440×900 and 1366×768.
-
-### Village chip
-
-`VillageChip.jsx` (`.exv`), the same in the passport, the list's villages strip
-and the history panel: 30px high, 8px radius, name Vazirmatn 14/500, ID Plex
-Sans 12/500 with tabular figures and .02em tracking, centred. No numbers on
-chips. The acceptance table and the list match line use the same ID style.
-
-### Journey ribbon
-
-`JourneyRibbon.jsx` draws `ribbonModel.layoutRibbon` at its real pixel width
-(re-laid out by a `ResizeObserver`):
-
-- finished steps on a real time scale: a segment's length is its days, never
-  under 124px (164px for the first, whose label is left-aligned); the others
-  shrink proportionally; thin white cuts mark each step;
-- the open step is a light-cobalt segment up to a dashed **Today** marker;
-  days sit above the line ("8 d"; "16 d so far" in cobalt 13/600), names
-  (14/600) and dates (13) below; **On air** and **DT done** are the big pins
-  (filled dot, date 16/600 cobalt);
-- from DT done the line forks into an **ICT lane (plum)** and a **CRA lane
-  (blue)**, 6px tracks filled by approved ÷ villages, ending in the chip and
-  "**2** of 3 approved" or "All approved · 21 Nov 2026" in green; Sent to ICT is
-  a pin on the ICT lane;
-- steps still to come are a dashed grey tail with hollow dots ("Acceptance ·
-  ICT · CRA").
-
-The drawing is `aria-hidden`; the container is `role="img"` with every step's
-date or "in progress, N days so far" and both lanes in its name.
-
-### Acceptance by village: one table
-
-Village (27%) | ICT | CRA, for every site. A sticky 46px header: each
-authority cell has a 3px plum/blue top edge, the chip and "**2** approved ·
-**1** pending · **0** rejected" (13, coloured numbers, grey at zero). 58px rows
-(52px under 820px of height): name 14/600 Vazirmatn and ID Plex Sans 12/500, then each
-side's mark, word, Re-filed tag and one dated 13px line — dates only, never an
-age. Worst first (rejected, pending, approved), then village code. The box
-ends where its rows end; only its body scrolls. Before acceptance: a dashed
-box, "Acceptance starts when drive test is done."
-
-### Side panel with export
-
-The village history (`VillageHistoryPanel.jsx`): 460px from the right over a
-scrim, focus trapped (`useDialogFocus`), Esc closes and returns focus. Header:
-title, "{site} · {n} target villages", **Export to Excel** (with the Exports
-feature) and close. Body: current villages as chips, then a vertical timeline,
-newest first: "Village added" (plus) or "Village removed" (minus, name struck
-through once applied), "CPM import · {date}", the chips, and "Applied by {name}
-on {date}" or "Ignored by {name} on {date} · still on this site" in yellow.
-
-### Motion
-
-Off under `prefers-reduced-motion` and `data-uep-motion="reduce"`. List: rows
-rise (6px + fade, 360ms, 24ms stagger, first 20), stage bars grow (450ms),
-pills and menus pop (160ms), the match line and the villages strip open
-(220ms, grid rows 0fr → 1fr), the bulk bar rises (220ms). Record: the passport
-then the Journey card rise; the province fills (500ms) and the pin drops
-(420ms, expressive ease); chips cascade (50ms); the ribbon reveals left to
-right (clip-path, 950ms) with each label fading in as the line reaches it;
-the lanes fill; table rows rise (30ms stagger) after the ribbon. History
-panel: slides in (260ms), events rise in turn. Hover and focus 120–150ms. No
-count-ups, pulsing or loops.
+- **Moving background.** On the pages without a side bar (Home, Explorer) the
+  waves of the band keep moving, so there is a Pause button in the top bar. On
+  the Insights pages they still stop after 5 seconds. Pause also stops the
+  signal on the journey and the pulse of the open step and of the map.
+- **Entrances play once**, when a page or a panel opens. Never after a filter,
+  a sort, more rows, coming back, or a letter closed on top of the history.
+- **Stage.** Six marks and the stage in words: ink for done, yellow for the
+  open one, red with "4 days late" over its time limit, green for Accepted.
+- **Journey.** Four steps joined by a line with its days, then a fork into ICT
+  and CRA. These are always two lines, whatever their state. One block per
+  village: green approved, red rejected, grey waiting.
+- **Letters and history** share one side panel: 760px for a letter, 480px for
+  the history. Going from the history to a letter and back does not move the
+  sheet and keeps the place.
+- Only the tables and the panel scroll, from 1280x720 up; no word is cut.
+  `e2e/explorer.spec.js` holds this at five sizes. Dates are Gregorian.
 
 ## Roles Performance: measure list and deviation bar (UEP-09)
 

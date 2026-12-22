@@ -7,44 +7,57 @@
  * server's (GET /explorer/sites); nothing here recounts anything.
  */
 
+import { STAGE_KEYS, stageName } from './explorerModel'
+
 export const PAGE_SIZE = 50
 
-/** The columns that sort, in display order (UEP-28 §A3). */
-export const COLUMNS = Object.freeze([
-  { key: 'site', label: 'Site' },
-  { key: 'province', label: 'Province' },
-  { key: 'villages', label: 'Villages' },
-  { key: 'tech', label: 'Technology' },
-  { key: 'dt_contractor', label: 'DT contractor' },
-  { key: 'stage', label: 'Stage' },
+const COLUMNS = Object.freeze([
+  { key: 'site', label: 'Site', width: 15 },
+  { key: 'province', label: 'Province', width: 17 },
+  { key: 'villages', label: 'Villages', width: 11 },
+  { key: 'tech', label: 'Technology', width: 13 },
+  { key: 'dt_contractor', label: 'DT contractor', width: 16 },
+  { key: 'stage', label: 'Stage', width: 28 },
 ])
 const SORT_KEYS = new Set(COLUMNS.map((c) => c.key))
 
-/**
- * The filter fields: label, URL parameter, the /filters key holding the
- * values, and how a value is named. Province and DT contractor travel as ids.
- */
-export const FILTER_FIELDS = Object.freeze([
-  { key: 'province', label: 'Province', optionsKey: 'provinces', byId: true, persian: true },
-  { key: 'type', label: 'Site type', optionsKey: 'types' },
-  { key: 'tech', label: 'Technology', optionsKey: 'technologies' },
-  { key: 'dt_contractor', label: 'DT contractor', optionsKey: 'dt_contractors', byId: true, persian: true },
-])
-
-/** Every option of a field as { value, label }, values as URL strings. */
-export function fieldOptions(field, options) {
-  const list = options?.[field.optionsKey] || []
-  return list.map((o) => (field.byId ? { value: String(o.id), label: o.name } : { value: o, label: o }))
+/** The columns that sort, in display order, with widths that fill the row. A
+ * contractor sees its own sites only, so it has no DT contractor column. */
+export function columnsFor(isContractor) {
+  const shown = COLUMNS.filter((c) => !(isContractor && c.key === 'dt_contractor'))
+  const whole = shown.reduce((sum, c) => sum + c.width, 0)
+  return shown.map((c) => ({ ...c, width: `${((c.width / whole) * 100).toFixed(2)}%` }))
 }
+
+/** DT contractor's own choice: the sites without one. */
+const NOT_ASSIGNED = 'none'
+const same = (values = []) => values.map((v) => ({ value: v, label: v }))
+const named = (values = []) => values.map((v) => ({ value: String(v.id), label: v.name }))
+
+/** The filters: the URL parameter, the label, what "everything" is called, and
+ * the choices (from GET /explorer/sites/filters, or fixed). */
+const FILTER_FIELDS = Object.freeze([
+  { key: 'stage', label: 'Stage', all: 'All stages', choices: () => STAGE_KEYS.map((k) => ({ value: k, label: stageName(k) })) },
+  { key: 'province', label: 'Province', all: 'All provinces', choices: (o) => named(o?.provinces) },
+  { key: 'type', label: 'Site type', all: 'All types', choices: (o) => (o?.types ?? []).map((t) => ({ value: t, label: typeLabel(t) })) },
+  { key: 'tech', label: 'Technology', all: 'All technologies', choices: (o) => same(o?.technologies) },
+  { key: 'dt_contractor', label: 'DT contractor', all: 'All contractors', choices: (o) => [...named(o?.dt_contractors), { value: NOT_ASSIGNED, label: 'Not assigned' }] },
+])
+export const filterFieldsFor = (isContractor) =>
+  FILTER_FIELDS.filter((f) => !(isContractor && f.key === 'dt_contractor'))
+
+/** A stage the list does not know (an old link) is no filter. */
+const isKnown = (key, value) => Boolean(value) && (key !== 'stage' || STAGE_KEYS.includes(value))
 
 /** What the URL asks the list for. Unknown sorts fall back to the default. */
 export function readListState(params) {
   const sort = SORT_KEYS.has(params.get('sort')) ? params.get('sort') : 'site'
   const filters = {}
-  for (const f of FILTER_FIELDS) {
-    const value = params.get(f.key)
-    if (value) filters[f.key] = value
+  for (const { key } of FILTER_FIELDS) {
+    const value = params.get(key)
+    if (isKnown(key, value)) filters[key] = value
   }
+  if (params.get('late') === 'true') filters.late = 'true'
   return { q: params.get('q') || '', filters, sort, dir: params.get('dir') === 'desc' ? 'desc' : 'asc' }
 }
 
@@ -52,10 +65,16 @@ export function readListState(params) {
 export function listParams({ q, filters, sort, dir }) {
   const out = {}
   if (q) out.q = q
-  for (const f of FILTER_FIELDS) if (filters[f.key]) out[f.key] = filters[f.key]
+  for (const key of [...FILTER_FIELDS.map((f) => f.key), 'late']) if (filters[key]) out[key] = filters[key]
   if (sort !== 'site') out.sort = sort
   if (dir === 'desc') out.dir = 'desc'
   return out
+}
+
+/** The state as the list's own query string, without anything else in the URL. */
+export function listSearch(state) {
+  const query = new URLSearchParams(listParams(state)).toString()
+  return query ? `?${query}` : ''
 }
 
 /** The request parameters for GET /explorer/sites and its export. */
@@ -74,12 +93,6 @@ export function typeLabel(type) {
   if (!type) return null
   const lower = type.toLowerCase()
   return lower.charAt(0).toUpperCase() + lower.slice(1)
-}
-
-/** The list's small type tag beside a site code: "New" or "Add tech". */
-export function typeTag(type) {
-  const label = typeLabel(type)
-  return label === 'New site' ? 'New' : label
 }
 
 /**
@@ -128,7 +141,10 @@ export function recallList(search, now = Date.now()) {
   return remembered
 }
 
-/** Where the record page's breadcrumb goes: the list as it was left. */
+/** The list as it was left, for the walk to the next site, whatever its age. */
+export const keptList = () => remembered
+
+/** Where the site page goes back to: the list as it was left. */
 export function lastListSearch() {
   return remembered?.search || ''
 }

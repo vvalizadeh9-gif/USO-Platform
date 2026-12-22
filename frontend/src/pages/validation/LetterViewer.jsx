@@ -25,7 +25,8 @@ const FIT_COLUMNS = 10
 
 const ZOOMS = ['fit', 125, 150, 200]
 
-function SheetGrid({ file, villageCode }) {
+/** An Excel file's first sheet, read-only. `load` reads it (Explorer has its own route). */
+export function SheetGrid({ file, villageCode, load = fetchSheet }) {
   const [sheet, setSheet] = useState(null)
   const [error, setError] = useState(null)
   const hit = useRef(null)
@@ -33,11 +34,11 @@ function SheetGrid({ file, villageCode }) {
     let live = true
     setSheet(null)
     setError(null)
-    fetchSheet(file.id)
+    load(file.id)
       .then((data) => { if (live) setSheet(data) })
       .catch((err) => { if (live) setError(detailMessage(err, 'The workbook could not be read')) })
     return () => { live = false }
-  }, [file.id])
+  }, [file.id, load])
   const row = matchRow(sheet, villageCode)
   useEffect(() => { hit.current?.scrollIntoView?.({ block: 'nearest' }) }, [row])
 

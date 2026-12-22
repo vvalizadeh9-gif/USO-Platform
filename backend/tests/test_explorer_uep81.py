@@ -205,6 +205,8 @@ def test_late_days_are_counted_from_the_sla(world):
     db.close()
     row = _get(world, "", q="L-CHECK-LATE").json()["items"][0]
     assert row["stage_late_days"] == row["stage_days"] - limit == 400 - limit
+    # The site page counts the same days.
+    assert _get(world, f"/{row['id']}").json()["status"]["late_days"] == row["stage_late_days"]
 
 
 def test_late_agrees_with_is_late_on_the_last_day_and_the_day_after(world):

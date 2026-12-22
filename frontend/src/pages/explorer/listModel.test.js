@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import {
-  apiParams, fieldOptions, FILTER_FIELDS, countText, forgetList, isFiltered, lastListSearch, typeTag,
+  apiParams, columnsFor, filterFieldsFor, countText, forgetList, isFiltered, lastListSearch, listSearch,
   listParams, nextSort, readListState, recallList, rememberList, splitMatch, typeLabel,
 } from './listModel'
 
@@ -27,6 +27,11 @@ describe('the list’s URL', () => {
     expect(apiParams(read(''))).toEqual({ sort: 'site', dir: 'asc' })
   })
 
+  it('carries the stage and late filters, and drops a stage it does not know', () => {
+    expect(listSearch(read('stage=assigned&late=true&view=history'))).toBe('?stage=assigned&late=true')
+    expect(read('stage=Assigned&late=1').filters).toEqual({})
+  })
+
   it('toggles a column’s direction, and starts a new column ascending', () => {
     expect(nextSort({ sort: 'site', dir: 'asc' }, 'site')).toEqual({ sort: 'site', dir: 'desc' })
     expect(nextSort({ sort: 'site', dir: 'desc' }, 'site')).toEqual({ sort: 'site', dir: 'asc' })
@@ -42,14 +47,11 @@ describe('the list’s URL', () => {
 })
 
 describe('the list’s words', () => {
-  it('names the site types in sentence case, and tags a row "New" or "Add tech"', () => {
+  it('names the site types in sentence case', () => {
     expect(typeLabel('New Site')).toBe('New site')
     expect(typeLabel('Add Tech')).toBe('Add tech')
     expect(typeLabel('Repeater')).toBe('Repeater')
     expect(typeLabel(null)).toBeNull()
-    expect(typeTag('New Site')).toBe('New')
-    expect(typeTag('Add Tech')).toBe('Add tech')
-    expect(typeTag(null)).toBeNull()
   })
 
   it('splits text around the first match, case-insensitively', () => {
@@ -68,12 +70,14 @@ describe('the list’s words', () => {
     expect(countText(null, null, true)).toBeNull()
   })
 
-  it('names filter values by id for province and contractor', () => {
-    const options = { provinces: [{ id: 3, name: 'کرمان' }], types: ['New Site'] }
-    const [province, type] = FILTER_FIELDS
-    expect(fieldOptions(province, options)).toEqual([{ value: '3', label: 'کرمان' }])
-    expect(fieldOptions(type, options)).toEqual([{ value: 'New Site', label: 'New Site' }])
-    expect(fieldOptions(type, null)).toEqual([])
+  it('offers the stages and ids, and leaves the contractor out for a contractor', () => {
+    const [stage, province, type] = filterFieldsFor(false)
+    expect(stage.choices(null).map((c) => c.label)).toEqual(['Not on air', 'Health check', 'Assignment', 'Drive test', 'Not sent to ICT', 'Acceptance', 'Accepted'])
+    expect(province.choices({ provinces: [{ id: 3, name: 'کرمان' }] })).toEqual([{ value: '3', label: 'کرمان' }])
+    expect(type.choices(null)).toEqual([])
+    expect(filterFieldsFor(true).map((f) => f.key)).toEqual(['stage', 'province', 'type', 'tech'])
+    expect(columnsFor(true).map((c) => c.label)).toEqual(['Site', 'Province', 'Villages', 'Technology', 'Stage'])
+    expect(columnsFor(false)).toHaveLength(6)
   })
 })
 

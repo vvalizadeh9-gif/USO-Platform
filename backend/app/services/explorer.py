@@ -29,6 +29,7 @@ from app.services import acceptance_workflow as flow
 from app.services import cpm_columns as C
 from app.services import dt_ssv
 from app.services import explorer_journey as J
+from app.services import lifecycle_stage
 from app.services import my_work_status as S
 from app.services.explorer_letters import attach_letters
 from app.services.explorer_village_history import village_history
@@ -290,6 +291,14 @@ def _workflow(wi: WorkItem) -> dict:
     }
 
 
+def _late_days(db: Session, steps: list[dict]) -> int:
+    """Days the open step is over its SLA, as the list counts them."""
+    current = next((s for s in steps if s["state"] == J.STATE_IN_PROGRESS), None)
+    if current is None:
+        return 0
+    return lifecycle_stage.days_late(lifecycle_stage.stage_limits(db), current["key"], current["gap_days"])
+
+
 # --------------------------------------------------------------------------
 # Entry point
 # --------------------------------------------------------------------------
@@ -312,7 +321,7 @@ def site_record(
     return {
         "id": wi.id,
         "site_code": wi.site.site_code if wi.site else None,
-        "status": J.site_status(steps),
+        "status": {**J.site_status(steps), "late_days": _late_days(db, steps)},
         "general": _general(wi, len(hadaf)),
         "journey": {
             "steps": steps,

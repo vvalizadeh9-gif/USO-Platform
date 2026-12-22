@@ -23,6 +23,8 @@ SidePhase = Literal[
 class SiteStatusOut(BaseModel):
     step: StepKey
     state: Literal["done", "in_progress"]
+    #: UEP-81: whole days over the open step's SLA; 0 when it is not late.
+    late_days: int = 0
 
 
 class GeneralOut(BaseModel):
@@ -190,6 +192,8 @@ class WorkflowOut(BaseModel):
     dt_submission_date: date | None
     #: UEP-40: the latest drive test was sent back; resending needs a comment.
     dt_sent_back: bool = False
+    #: UEP-52: villages whose SSV report from an earlier round stands.
+    ssv_kept: list[int] = []
 
 
 class EventLetterOut(BaseModel):
