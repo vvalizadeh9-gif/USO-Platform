@@ -80,7 +80,7 @@ Example: https://claude.ai/artifact/QaiPjYrGaGxYVwgRHRn5wG, source `../home-unit
 **Start every next screen from this section.** Copy the frame, then fill it with the new page's own content.
 
 - Live example: https://claude.ai/artifact/U8DDfZqxaJGdsrS5XoQfMR
-- Code: `frontend/src/components/insights-kit/` (the frame, filters, cards, charts and details drawer), `src/shell/InsightsSideBar.jsx`, `src/styles/insights-kit.css`, tokens `--uep-ik-*`. A page joins by adding its route to `FRAMED_PAGES` in `src/shell/AppShell.jsx` and rendering `InsightsPage`. First page: Acceptance (UEP-75).
+- Code: `frontend/src/components/insights-kit/` (the frame, filters, cards, charts and details drawer), `src/shell/InsightsSideBar.jsx`, `src/styles/insights-kit.css`, tokens `--uep-ik-*`. A page joins by adding its route to `FRAMED_PAGES` in `src/shell/AppShell.jsx` and rendering `InsightsPage`. Pages: Acceptance (UEP-75), Status (UEP-76).
 
 ### Rules Vahid set
 1. A newcomer understands a card in one look. If it needs a sentence, change the drawing.
@@ -166,8 +166,24 @@ Rings and donuts as main charts, bright tiles, percentages on totals, filter pop
 - A switch beside the title (ICT and CRA, ICT, CRA) changes the whole page.
 - Narrow screens: from 1180px down the page scrolls and the cards stack; under 768px they are one column and the app's phone header and bottom bar stay.
 
+### Status (UEP-76): what differs
+- Yellow is ongoing or waiting, red a problem or a rejection, grey not started or not sent, in every chart.
+- The totals carry percentages, each a share of the step before; the three approvals share one card because they share one base.
+- The scope is two lists: the kind, then the member (`SelectField` with `placeholder` and `startOpen`).
+- Page styles: `src/styles/status.css`.
+
+## Tables and comparisons (decided on the Status page, 22 December 2026)
+
+Code: `frontend/src/pages/insights/status/` (`HoldersTable`, `NationalView`).
+
+- **Table:** rows 40px, no lines between them, a pale hover. One thin line under the header and one above the total. Header and total stay in view, only the rows scroll.
+- **Header:** 14px semibold, unit in grey beside it. It sorts; the arrow shows only on the sorted column. Largest first.
+- **Numbers in a table** are a bar and a number: bar 18px, split by state with 2px gaps, number Inter 600 16px on the right. A sub-row has a 10px bar.
+- **Against a national rate:** green bar = done, 2px ink line = national, pale red = the gap, percentage in red when behind. At most eleven rows per column, then a second and third column. Too few to compare: grey, last.
+- **List inside a card title:** the same field as the filters, on the pale fill, at the right end.
+
 ## Not decided yet
-Forms inside work pages and tables. Decide them on the next page and add them here.
+Forms inside work pages. Decide them on the next page and add them here.
 
 ## KPI cards and status colours (closed by Vahid, 22 Dec 2026)
 

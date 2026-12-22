@@ -1,12 +1,6 @@
 // Display rules shared by the Insights pages (UEP-48). Nothing here counts a
 // measure: the server sends every number.
 
-/** The age bands with each one's share of their total, in whole percent. */
-export function bandShares(bands = []) {
-  const total = bands.reduce((sum, b) => sum + (b.count || 0), 0)
-  return bands.map((b) => ({ ...b, count: b.count || 0, pct: total ? Math.round(((b.count || 0) * 100) / total) : 0 }))
-}
-
 /** A rate against national, in whole points; null when either is missing. */
 export function gapPts(value, national) {
   return value == null || national == null ? null : Math.round(value - national)

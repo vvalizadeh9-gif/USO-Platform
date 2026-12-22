@@ -24,7 +24,8 @@ a state recorded in UEP always beats a CPM column::
     3 With contractor         active assignment, nothing handed in
     4 Health check            an open health-check task
     5 Awaiting triage         failed, no category yet
-    6 <problem category>      Fix in progress, one row per open category
+    6 <problem category>      Fix in progress: the category opened first (UEP-76;
+                              the lists behind the row still name them all)
     7 Waiting for re-check    every fix closed: another health check is due
     8 Ready for drive test    Health check passed, no assignment
     9-11 from CPM             Ongoing / Problematic / Not started
@@ -70,6 +71,7 @@ from app.services import health_check as hc
 from app.services.acceptance_cases.rules import local_date
 from app.services.performance import definitions as D
 from app.services.performance import facts as F
+from app.services.performance import groupings
 from app.services.performance.common import scope_dict, scope_for
 from app.services.performance import waiting
 from app.services.performance.ownership import Ownership
@@ -80,6 +82,11 @@ COLUMNS = (COLUMN_DT, COLUMN_ICT, COLUMN_CRA)
 #: Chain steps a number can be clicked on, besides the three columns.
 STAGES = ("assigned", "on_air", "dt_done", "ict_approved", "cra_approved", "both_approved")
 DRILL_UNITS = ("villages", "sites")
+
+#: The three states every count on Status is split by (UEP-76): moving or
+#: waiting, a problem or a rejection, not started or not sent.
+STATE_MOVING, STATE_PROBLEM, STATE_NOT_STARTED = "og", "pr", "ns"
+STATES = (STATE_MOVING, STATE_PROBLEM, STATE_NOT_STARTED)
 
 TONE_PROGRESS, TONE_WAITING, TONE_BAD = "progress", "waiting", "bad"
 G_PROGRESS, G_PROBLEMATIC = "In progress", "Problematic"
@@ -112,6 +119,10 @@ R_NO_CATEGORY = "Rejected · no category"
 R_NOT_SENT = "Not sent to ICT yet"
 R_SENT = "Sent, waiting for ICT"
 OWNER_ICT = "ICT authority"
+#: How :func:`cpm_columns.cpm_label` writes CPM's "Reject - Coverage".
+REJECT_PREFIX = "Reject · "
+#: Nothing has begun on these (or, handed in, nothing is left for the reader).
+NOT_STARTED_REASONS = frozenset({R_NOT_STARTED, R_NOT_SENT, R_HANDED_IN})
 
 
 @dataclass(frozen=True, slots=True)
@@ -126,11 +137,35 @@ class Place:
     since: date | None = None
     note: str | None = None
     late: bool = False
+    #: Other open problem categories of the same site, named in lists only.
+    also: tuple[str, ...] = ()
+
+    @property
+    def state(self) -> str:
+        if self.tone == TONE_BAD:
+            return STATE_PROBLEM
+        return STATE_NOT_STARTED if self.reason in NOT_STARTED_REASONS else STATE_MOVING
+
+    @property
+    def label(self) -> str:
+        """The reason as Status shows it: the state is said by the colour (or
+        the file's status), so "Reject · Coverage" is "Coverage", and a
+        contractor's province has its English name."""
+        if self.group == G_YOURS:
+            return kpi.province_label(self.reason)
+        if self.reason == R_HANDED_IN:
+            return G_HANDED_IN
+        return self.reason.removeprefix(REJECT_PREFIX)
+
+    @property
+    def labels(self) -> str:
+        """Every reason of the village or site, the counted one first."""
+        return " · ".join((self.label, *self.also))
 
 
 @dataclass(frozen=True, slots=True)
 class Entry:
-    """One village in one row."""
+    """One village in one row. A village has one entry per column (UEP-76)."""
 
     village: F.VillageNow
     place: Place
@@ -153,13 +188,12 @@ class Status:
     villages: list[F.VillageNow]
     stages: dict[str, list[F.VillageNow]]
     columns: dict[str, Column]
-    #: The country's village count at each chain step, when the scope is
-    #: narrower than the country and the reader is not a contractor (UEP-48
-    #: "vs national"; UEP-37 keeps national figures from contractors).
-    national: dict[str, dict] | None = None
+    #: The whole country's villages, for Against national. None for a
+    #: contractor, who is shown no national figure (UEP-37).
+    country: list[F.VillageNow] | None = None
 
 
-def _age(since: date | None, today: date) -> int | None:
+def age_days(since: date | None, today: date) -> int | None:
     return None if since is None else max((today - since).days, 0)
 
 
@@ -240,10 +274,8 @@ def build(db: Session, user, scope_text: str | None) -> Status:
                           _dt_entries(db, dt_pending, by_id, own, today)),
         **_acceptance_columns(db, done, ids),
     }
-    national = None
-    if not own and not scope.is_country:
-        national = stage_counts(facts.villages, own)
-    return Status(today, scope, own, by_id, villages, stages, columns, national)
+    return Status(today, scope, own, by_id, villages, stages, columns,
+                  None if own else facts.villages)
 
 
 def _stages(villages: list[F.VillageNow], own: bool) -> dict[str, list[F.VillageNow]]:
@@ -262,13 +294,24 @@ def _stages(villages: list[F.VillageNow], own: bool) -> dict[str, list[F.Village
 # ----- Drive test -----------------------------------------------------------
 
 
+@dataclass(frozen=True, slots=True)
+class _Fix:
+    """One open fix of a site's failed health check."""
+
+    id: int
+    task_id: int
+    category: str
+    role: str | None
+    opened: datetime
+
+
 @dataclass
 class _DtFacts:
     submitted: dict[int, datetime]
     busy: set[int]
     checking_since: dict[int, datetime]
     latest: dict[int, HcTask]
-    fixes: dict[int, list[tuple[int, str, str | None, datetime]]]
+    fixes: dict[int, list[_Fix]]
     sla_days: int
 
 
@@ -285,15 +328,15 @@ def _load_dt_facts(db: Session) -> _DtFacts:
         .join(HcAssignment, HcAssignment.id == HcTask.hc_assignment_id)
         .where(HcTask.completed_at.is_(None))
     ).all())
-    fixes: dict[int, list] = defaultdict(list)
-    for wid, task_id, name, role, opened in db.execute(
-        select(HcRemediation.work_item_id, HcRemediation.hc_task_id, ProblemCategory.name,
-               Role.name, HcRemediation.opened_at)
+    fixes: dict[int, list[_Fix]] = defaultdict(list)
+    for wid, *fix in db.execute(
+        select(HcRemediation.work_item_id, HcRemediation.id, HcRemediation.hc_task_id,
+               ProblemCategory.name, Role.name, HcRemediation.opened_at)
         .join(ProblemCategory, ProblemCategory.id == HcRemediation.problem_category_id)
         .outerjoin(Role, Role.id == ProblemCategory.owner_role_id)
         .where(HcRemediation.closed_at.is_(None))
     ):
-        fixes[wid].append((task_id, name, role, opened))
+        fixes[wid].append(_Fix(*fix))
     return _DtFacts(
         submitted=submitted,
         busy=hc.work_item_ids_in_open_hc(db),
@@ -306,14 +349,14 @@ def _load_dt_facts(db: Session) -> _DtFacts:
 
 def _dt_entries(db, pending, by_id, own: bool, today: date) -> list[Entry]:
     facts = _load_dt_facts(db)
-    place_of = _contractor_place if own else _staff_places
-    cache: dict[int, list[Place]] = {}
+    place_of = _contractor_place if own else _staff_place
+    cache: dict[int, Place] = {}
     entries = []
     for village in pending:
         site_id = village.site.id
         if site_id not in cache:
-            cache[site_id] = list(place_of(by_id[site_id], village.site, facts, today))
-        entries.extend(Entry(village, place) for place in cache[site_id])
+            cache[site_id] = place_of(by_id[site_id], village.site, facts, today)
+        entries.append(Entry(village, cache[site_id]))
     return entries
 
 
@@ -321,17 +364,17 @@ def _active(row):
     return next((a for a in row.assignments if a.is_active), None)
 
 
-def _contractor_place(row, site: F.SiteNow, facts: _DtFacts, today: date) -> list[Place]:
+def _contractor_place(row, site: F.SiteNow, facts: _DtFacts, today: date) -> Place:
     """A contractor's column adds up with two rows, and never shows a health
     check, a problem or an on-air total (PM decision, UEP-43a 0.2)."""
     submitted = facts.submitted.get(row.id)
     if submitted is not None:
-        return [Place(G_HANDED_IN, TONE_WAITING, R_HANDED_IN, OWNER_STAFF, ROLE_PM, _day(submitted))]
+        return Place(G_HANDED_IN, TONE_WAITING, R_HANDED_IN, OWNER_STAFF, ROLE_PM, _day(submitted))
     active = _active(row)
     since = _day(active.assigned_at) if active is not None else None
-    late = since is not None and _age(since, today) > facts.sla_days
-    return [Place(G_YOURS, TONE_PROGRESS, site.province_fa or UNKNOWN_PROVINCE,
-                  OWNER_CONTRACTOR, OWNER_CONTRACTOR, since, late=late)]
+    late = since is not None and age_days(since, today) > facts.sla_days
+    return Place(G_YOURS, TONE_PROGRESS, site.province_fa or UNKNOWN_PROVINCE,
+                  OWNER_CONTRACTOR, OWNER_CONTRACTOR, since, late=late)
 
 
 def _staff(group: str, tone: str, reason: str, since, note=None) -> Place:
@@ -342,46 +385,51 @@ def _with_contractor(group: str, tone: str, reason: str, since, note=None) -> Pl
     return Place(group, tone, reason, OWNER_CONTRACTOR, OWNER_CONTRACTOR, since, note)
 
 
-def _staff_places(row, site: F.SiteNow, facts: _DtFacts, today: date) -> list[Place]:
-    """The one row (or, for open fixes in several categories, each row) a
-    pending site sits in. The first match wins."""
+def _staff_place(row, site: F.SiteNow, facts: _DtFacts, today: date) -> Place:
+    """The one row a pending site sits in. The first match wins."""
     submitted = facts.submitted.get(row.id)
     if submitted is not None:
-        return [_staff(G_PROGRESS, TONE_PROGRESS, R_REVIEW, _day(submitted))]
+        return _staff(G_PROGRESS, TONE_PROGRESS, R_REVIEW, _day(submitted))
     active = _active(row)
     if active is not None and active.returned_at is not None:
-        return [_staff(G_PROGRESS, TONE_PROGRESS, R_HANDED_BACK, _day(active.returned_at))]
+        return _staff(G_PROGRESS, TONE_PROGRESS, R_HANDED_BACK, _day(active.returned_at))
     if active is not None:
-        return [_with_contractor(G_PROGRESS, TONE_PROGRESS, R_WITH_CONTRACTOR, _day(active.assigned_at))]
+        return _with_contractor(G_PROGRESS, TONE_PROGRESS, R_WITH_CONTRACTOR, _day(active.assigned_at))
 
     task = facts.latest.get(row.id)
     state = hc.HC_STATE_IN_PROGRESS if row.id in facts.busy else hc._state_of(task)
     finished = _day(task.completed_at) if task is not None else None
     if state == hc.HC_STATE_IN_PROGRESS:
-        return [_with_contractor(G_PROGRESS, TONE_PROGRESS, R_HEALTH_CHECK,
-                                 _day(facts.checking_since.get(row.id)))]
+        return _with_contractor(G_PROGRESS, TONE_PROGRESS, R_HEALTH_CHECK,
+                                 _day(facts.checking_since.get(row.id)))
     if state == hc.HC_STATE_AWAITING_TRIAGE:
-        return [_staff(G_PROGRESS, TONE_PROGRESS, R_TRIAGE, finished)]
+        return _staff(G_PROGRESS, TONE_PROGRESS, R_TRIAGE, finished)
     if state == hc.HC_STATE_FIXING:
-        fixes = _fix_places(row.id, task, facts)
-        if fixes:
-            return fixes
+        place = _fix_place(row.id, task, facts)
+        if place is not None:
+            return place
     if state == hc.HC_STATE_READY_FOR_RECHECK:
         closed = [r.closed_at for r in task.remediations if r.closed_at is not None]
-        return [_staff(G_PROGRESS, TONE_PROGRESS, R_RECHECK, _day(max(closed)) if closed else finished)]
+        return _staff(G_PROGRESS, TONE_PROGRESS, R_RECHECK, _day(max(closed)) if closed else finished)
     if state == hc.HC_STATE_PASSED:
-        return [_staff(G_PROGRESS, TONE_PROGRESS, R_READY, finished)]
-    return [_cpm_place(row, site)]
+        return _staff(G_PROGRESS, TONE_PROGRESS, R_READY, finished)
+    return _cpm_place(row, site)
 
 
-def _fix_places(work_item_id: int, task: HcTask, facts: _DtFacts) -> list[Place]:
-    """One row per open problem category: the names and owners are the
+def _fix_place(work_item_id: int, task: HcTask, facts: _DtFacts) -> Place | None:
+    """The open fix opened first is the site's reason, so the reasons add up
+    to the sites; the others go along by name. Names and owners are the
     ``problem_categories`` table's, never a list in code."""
-    return [
-        Place(G_PROBLEMATIC, TONE_BAD, name, role or OWNER_STAFF, role or ROLE_PM, _day(opened))
-        for task_id, name, role, opened in facts.fixes.get(work_item_id, ())
-        if task_id == task.id
-    ]
+    fixes = sorted(
+        (fix for fix in facts.fixes.get(work_item_id, ()) if fix.task_id == task.id),
+        key=lambda fix: (fix.opened, fix.id),
+    )
+    if not fixes:
+        return None
+    first = fixes[0]
+    others = dict.fromkeys(fix.category for fix in fixes[1:] if fix.category != first.category)
+    return Place(G_PROBLEMATIC, TONE_BAD, first.category, first.role or OWNER_STAFF,
+                 first.role or ROLE_PM, _day(first.opened), also=tuple(others))
 
 
 def _cpm_place(row, site: F.SiteNow) -> Place:
@@ -559,12 +607,18 @@ def _ict_waiting(village_id: int, facts: _AcceptanceFacts, since: date | None, n
 # ----- Payload --------------------------------------------------------------
 
 
-def _count(villages) -> dict:
+def count(villages) -> dict:
     """Villages and sites, each counted once however many rows list them."""
     return {
         "villages": len({v.id for v in villages}),
         "sites": len({v.site.id for v in villages}),
     }
+
+
+def counted_id(stage: str, village: F.VillageNow) -> int:
+    """What one village adds to a stage's count: its site for the drive test
+    column, itself everywhere else (UEP-56)."""
+    return village.site.id if stage == COLUMN_DT else village.id
 
 
 def _approved_sites(villages, test) -> int:
@@ -579,7 +633,7 @@ def stage_counts(villages: list[F.VillageNow], own: bool = False) -> dict[str, d
     today's, UEP-55)."""
     out = {}
     for key, members in _stages(villages, own).items():
-        counts = _count(members)
+        counts = count(members)
         if key in APPROVED_TESTS:
             counts["sites"] = _approved_sites(villages, APPROVED_TESTS[key])
         out[key] = counts
@@ -612,47 +666,58 @@ BASE_LABELS = {"assigned": "assigned", "on_air": "on air", "dt_done": "DT done"}
 WORK_ITEM_STEPS = ("on_air", "dt_done")
 
 
+def share(counts: dict[str, dict], key: str, base: str) -> dict:
+    """A step as its tile shows it: on air and drive test are shares of sites
+    (UEP-63), the approvals of villages. Against national ranks on the same."""
+    unit = "sites" if key in WORK_ITEM_STEPS else "villages"
+    done, of = counts[key][unit], counts[base][unit]
+    return {"unit": unit, "count": done, "of": of, "pct": D.pct(done, of)}
+
+
+def chain_steps(own: bool) -> tuple:
+    return OWN_CHAIN if own else CHAIN
+
+
 def _chain(status_: Status) -> list[dict]:
     counts = stage_counts(status_.villages, status_.own)
-    nat = status_.national
     items = []
-    for key, base, authority in (OWN_CHAIN if status_.own else CHAIN):
+    for key, base, authority in chain_steps(status_.own):
         label = "Assigned to you" if key == "assigned" and status_.own else LABELS[key]
-        unit = "sites" if key in WORK_ITEM_STEPS else "villages"
+        tile = share(counts, key, base) if base else None
         items.append({
             "key": key, "label": label, "authority": authority, **counts[key],
             "base": base, "base_label": BASE_LABELS.get(base),
             "pct": D.pct(counts[key]["villages"], counts[base]["villages"]) if base else None,
-            # What the tile shows (UEP-63), and the country's share on the same
-            # basis when the scope is narrower. Rollout today keeps ``pct``.
-            "tile_pct": D.pct(counts[key][unit], counts[base][unit]) if base else None,
-            "national_pct": D.pct(nat[key][unit], nat[base][unit]) if nat and base else None,
+            # What the tile shows (UEP-63). Rollout today keeps ``pct``.
+            "tile_pct": tile["pct"] if tile else None,
+            "tile": tile,
         })
     return items
 
 
 def village_ages(entries: list[Entry], today: date) -> dict[int, int | None]:
-    """Each village's wait in one column: from the earliest start among its
-    rows (a village in two rows has waited since the first)."""
-    since: dict[int, date | None] = {}
-    for e in entries:
-        current = since.get(e.village.id, e.place.since)
-        if e.place.since is not None and (current is None or e.place.since < current):
-            current = e.place.since
-        since[e.village.id] = current
-    return {vid: _age(day, today) for vid, day in since.items()}
+    """Each village's wait in one column."""
+    return {e.village.id: age_days(e.place.since, today) for e in entries}
 
 
 def _summary(members: list[Entry], today: date) -> dict:
     """What every row (and every owner) shows: villages and sites counted once
     each, and how many sites are over their SLA."""
     return {
-        **_count([e.village for e in members]),
+        **count([e.village for e in members]),
         "over_sla": len({e.village.site.id for e in members if e.place.late}),
     }
 
 
-def _rows(entries: list[Entry], today: date) -> list[dict]:
+def _waits(column: str, entries: list[Entry], today: date) -> list[int | None]:
+    """One wait per thing the column counts: drive test per site (its villages
+    share one place), ICT and CRA per village."""
+    return list({counted_id(column, e.village): age_days(e.place.since, today) for e in entries}.values())
+
+
+def _rows(column: str, entries: list[Entry], today: date) -> list[dict]:
+    """The column's rows. ``ages`` splits each row's own count over the age
+    bands, so the page can show the wait of any reason or state."""
     grouped: dict[tuple, list[Entry]] = defaultdict(list)
     for e in entries:
         p = e.place
@@ -662,8 +727,10 @@ def _rows(entries: list[Entry], today: date) -> list[dict]:
         notes = {e.place.note for e in members}
         rows.append({
             "group": group, "tone": tone, "reason": reason, "owner": owner, "owner_role": role,
+            "label": members[0].place.label, "state": members[0].place.state,
             **_summary(members, today),
             "note": notes.pop() if len(notes) == 1 else None,
+            "ages": waiting.counts(_waits(column, members, today)),
         })
     rows.sort(key=lambda r: (GROUP_ORDER.index(r["group"]), -r["villages"], r["reason"]))
     return rows
@@ -693,8 +760,7 @@ def _owners(entries: list[Entry], today: date) -> list[dict]:
 
 
 def _groups(entries: list[Entry]) -> list[dict]:
-    """A group's villages, counted once each: a site with open fixes in two
-    categories sits in both rows but is one village here."""
+    """A group's villages, counted once each."""
     by_group: dict[str, set[int]] = defaultdict(set)
     for e in entries:
         by_group[e.place.group].add(e.village.id)
@@ -702,29 +768,17 @@ def _groups(entries: list[Entry]) -> list[dict]:
 
 
 def _column(status_: Status, column: Column, counts: dict) -> dict:
-    pending = _count(column.pending)
+    pending = count(column.pending)
     base = counts[column.base_key]
     return {
         "pending": pending,
         "base": {"key": column.base_key, "label": BASE_LABELS[column.base_key], **base},
         "share": D.pct(pending["villages"], base["villages"]),
         "groups": _groups(column.entries),
-        "rows": _rows(column.entries, status_.today),
+        "rows": _rows(column.key, column.entries, status_.today),
         "owners": _owners(column.entries, status_.today),
-        "ages": waiting.bands(_wait_ages(column, status_.today)),
+        "ages": waiting.bands(_waits(column.key, column.entries, status_.today)),
     }
-
-
-def _wait_ages(column: Column, today: date):
-    """Drive test counts work items, so each waits as long as its longest-waiting
-    village; ICT and CRA count villages."""
-    ages = village_ages(column.entries, today)
-    if column.key != COLUMN_DT:
-        return ages.values()
-    by_site: dict[int, list[int | None]] = defaultdict(list)
-    for e in column.entries:
-        by_site[e.village.site.id].append(ages[e.village.id])
-    return [max((a for a in v if a is not None), default=None) for v in by_site.values()]
 
 
 def payload(db: Session, user, scope_text: str | None) -> dict:
@@ -734,6 +788,8 @@ def payload(db: Session, user, scope_text: str | None) -> dict:
         "as_of": s.today.isoformat(),
         "scope": scope_dict(s.scope),
         "own": s.own,
+        # Who holds it and Against national may group by these.
+        "groupings": groupings.offered(user),
         "chain": _chain(s),
         "columns": {key: _column(s, col, counts) for key, col in s.columns.items()},
     }
@@ -753,31 +809,22 @@ def _progress_state(village: F.VillageNow) -> str:
 
 
 def _state_text(place: Place) -> str:
-    return place.reason if place.note is None else f"{place.reason} · {place.note}"
+    return " · ".join(filter(None, (place.reason, *place.also, place.note)))
 
 
 def _selected(s: Status, column: str, reason: str | None, owner: str | None) -> list[tuple]:
     """``(village, state text, since)`` for the figure that was clicked, one
-    entry per village: a village in two rows (open fixes in two categories)
-    is listed once, so the list adds up to the number clicked."""
+    entry per village."""
     if column in STAGES:
         return [(v, _progress_state(v), None) for v in s.stages[column]]
-    merged: dict[int, list] = {}
-    for e in s.columns[column].entries:
-        if (reason is not None and e.place.reason != reason) or (
-            owner is not None and e.place.owner != owner
-        ):
-            continue
-        item = merged.setdefault(e.village.id, [e.village, [], None])
-        state = _state_text(e.place)
-        if state not in item[1]:
-            item[1].append(state)
-        if e.place.since is not None and (item[2] is None or e.place.since < item[2]):
-            item[2] = e.place.since
-    return [(v, " · ".join(states), since) for v, states, since in merged.values()]
+    return [
+        (e.village, _state_text(e.place), e.place.since)
+        for e in s.columns[column].entries
+        if (reason is None or e.place.reason == reason) and (owner is None or e.place.owner == owner)
+    ]
 
 
-def _names(db: Session, ids: list[int]) -> dict[int, tuple]:
+def village_names(db: Session, ids: list[int]) -> dict[int, tuple]:
     out: dict[int, tuple] = {}
     for start in range(0, len(ids), 1000):
         chunk = ids[start:start + 1000]
@@ -819,7 +866,7 @@ def drill(db: Session, user, scope_text: str | None, column: str, reason: str | 
         groups = _holders([v for v, _, _ in picked], holder)
         if group_key is not None:
             picked = [p for p in picked if holder(p[0]).casefold() == group_key.casefold()]
-    villages = _count([v for v, _, _ in picked])
+    villages = count([v for v, _, _ in picked])
     items = _site_items(s, picked) if unit == "sites" else _village_items(db, s, picked, limit)
     if unit == "sites":
         total = villages["sites"]
@@ -837,7 +884,7 @@ def _holders(villages: list[F.VillageNow], holder) -> list[dict]:
     by_name: dict[str, list[F.VillageNow]] = defaultdict(list)
     for v in villages:
         by_name[holder(v)].append(v)
-    rows = [{"name": name, **_count(members)} for name, members in by_name.items()]
+    rows = [{"name": name, **count(members)} for name, members in by_name.items()]
     return sorted(rows, key=lambda r: (-r["villages"], r["name"].casefold()))
 
 
@@ -854,10 +901,10 @@ def _village_items(db, s: Status, picked: list[tuple], limit: int | None) -> lis
     ordered = sorted(picked, key=lambda p: (str(_where(s, p[0])["site_id"]), p[0].id, p[1]))
     if limit is not None:
         ordered = ordered[:limit]
-    names = _names(db, [v.id for v, _, _ in ordered])
+    names = village_names(db, [v.id for v, _, _ in ordered])
     return [
         {**_where(s, v), "village_id": names.get(v.id, (None, None))[0],
-         "village_name": names.get(v.id, (None, None))[1], "state": state, "days": _age(since, s.today)}
+         "village_name": names.get(v.id, (None, None))[1], "state": state, "days": age_days(since, s.today)}
         for v, state, since in ordered
     ]
 
@@ -869,7 +916,7 @@ def _site_items(s: Status, picked: list[tuple]) -> list[dict]:
         item["villages"] += 1
         if state not in item["states"]:
             item["states"].append(state)
-        age = _age(since, s.today)
+        age = age_days(since, s.today)
         if age is not None:
             item["days"] = max(item["days"] or 0, age)
     items = [{**i, "state": " · ".join(i.pop("states"))} for i in by_site.values()]

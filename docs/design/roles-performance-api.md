@@ -157,31 +157,49 @@ Anyone else gets their own lens and key only.
 Roles performance became the flat Insights menu (docs/design/insights.md). The
 routes above keep their contracts; these are new.
 
+### `GET /kpi/status?scope=` (UEP-43a, UEP-76)
+
+* `chain`: the steps, each with `villages`, `sites` and `tile` (`unit`, `count`,
+  `of`), the share `tile_pct` is made of. A contractor has no `on_air`.
+* `columns`: `dt`, `ict`, `cra`, each with `pending` and `rows`. A row has
+  `reason`, its `label` on screen, `state` (`og` ongoing or waiting, `pr` problem
+  or rejected, `ns` not started or not sent), `villages`, `sites` and `ages`
+  (`lt_1m`, `m1_3`, `m3_6`, `gt_6m`, `no_date`; sites for `dt`, villages otherwise).
+* `groupings`: what this user may group by.
+
+`/kpi/status.xlsx` is every village in the scope, one row each.
+
 ### `GET /kpi/status/holders?group_by=&expand=&scope=`
 
 "Who holds it": what is left by `province` (default), `region`, `contractor`,
-`coordinator` or `rm`. Each row has `dt`, `ict`, `cra`, `total` and
-`oldest_days`; the footer equals Status's three columns. With
-`group_by=province`, `expand=<province>` adds that province's contractor rows.
-PM and Viewer get every grouping; a coordinator or RM gets `province`,
-`region` and `contractor` over their own provinces; a contractor gets
-`province` and `region` over their own work. Another grouping is a **403**.
-`/kpi/status/holders.xlsx` is the same table.
+`coordinator` or `rm`. Each row has `dt` (sites), `ict` and `cra` (villages) and
+`states`, each split by `og`, `pr` and `ns`; `totals` equals Status's three
+columns. With `group_by=province`, `expand=<province>` answers that province's
+contractor rows instead. PM and Viewer get every grouping, a coordinator or RM
+`province` and `contractor`, a contractor `province` only (and no `expand`).
+Another grouping is a **403**.
+
+### `GET /kpi/status/national?group_by=&scope=`
+
+"Against national": per row and measure (`onair`, `dt`, `ict`, `cra`, `full`)
+`unit`, `count`, `of` and `pct`, and the same for the country in `national`,
+which is `null` for a contractor. `low_sample_threshold` is the smallest base
+that is compared. Same groupings as holders. The country's figures equal the
+totals of `/kpi/status` for the whole country.
 
 ### `GET /kpi/status/panel?f=key:value&f=…&scope=`
 
-The side panel for any click on Status. `f` is repeated; keys are `col`
-(`dt|ict|cra`), `reason`, `province`, `region`, `contractor`, `coordinator`,
-`rm`. It returns the total (the same count as the number clicked), the age
-bands, the oldest wait and, for every key not filtered on, who holds them.
-`/kpi/status/panel/villages` lists the first 500 villages behind the total;
-`/kpi/status/panel/villages.xlsx` is the whole list.
+The details panel for any figure on Status. `f` is repeated. Exactly one `col`
+is needed: a stop (`dt`, `ict`, `cra`) or a chain step (`assigned`, `on_air`,
+`dt_done`, `ict_approved`, `cra_approved`, `both_approved`). The others narrow
+it: `reason` (a row's `label`), `age` (a key of `ages`), `province`, `region`,
+`contractor`, `coordinator`, `rm`. A key given twice means either value. It
+returns `unit`, `villages`, `sites` (the count of the figure clicked) and
+`sections`, one per key that still splits the selection.
 
-### `GET /kpi/status` additions
-
-Each reason row now carries `ages` (the four bands plus `none` when not zero)
-and `oldest_days`; each chain card carries `pct_total` and, except for a
-contractor, `national_pct`.
+`/kpi/status/panel/villages?limit=&offset=` is the selection's villages
+(`{total, rows}`, 100 at a time) and `/kpi/status/panel/villages.xlsx` all of
+them, once each. A file needs the Exports permission.
 
 ### Rollout today (UEP-55), under `/api/v1/kpi/rollout`
 
