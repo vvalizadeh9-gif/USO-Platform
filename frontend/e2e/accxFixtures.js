@@ -8,7 +8,7 @@ const DT = [210, 236, 251, 262, 270, 281, 290, 296, 140]
 const OK = { village: [160, 190, 214, 236, 248, 262, 275, 288, 118], ict: [190, 214, 240, 251, 262, 270, 282, 291, 131], cra: [175, 200, 222, 240, 252, 266, 279, 290, 124] }
 const IP = [220, 230, 240, 250, 260, 270, 280, 290, 300, 300, 300, 300]
 const CP = [200, 215, 230, 240, 250, 262, 270, 285, 290, 295, 300, 305]
-const START = { dt: 9800, ok: { village: 8600, ict: 9000, cra: 8800 } }
+const START = { dt: 9800, ok: { village: 9236, ict: 9096, cra: 9179 } }
 
 function periods() {
   let cumDt = START.dt
@@ -29,6 +29,10 @@ function periods() {
   })
 }
 
+// What each authority rejected: more reasons than the card has lines for.
+const REASONS = [['Coverage gap', 62], ['Signal quality', 55], ['Missing documents', 41], ['Site access', 28], ['Wrong location', 21], ['Power', 16], ['Uncategorized', 11], ['Late letter', 8]]
+const reasonRow = ([label, n]) => [`cat:${label}`, label, n]
+
 const AGE_BANDS = [['le_2w', '≤ 2 wk'], ['w2_4', '2–4 wk'], ['m1_2', '1–2 mo'], ['m2_3', '2–3 mo'], ['m3_6', '3–6 mo'], ['gt_6m', '> 6 mo'], ['no_date', 'No start date']]
 const WT_AGE = [120, 96, 140, 88, 70, 41, 12]
 const RJ_AGE = [18, 22, 40, 51, 66, 45, 0]
@@ -40,7 +44,7 @@ function remaining(stream) {
     : [['nf', 'Not filed yet', 248], ['ir', 'In review', 319]]
   const rejected = village
     ? [['r_ict', 'Rejected by ICT', 120], ['r_cra', 'Rejected by CRA', 84], ['r_both', 'Rejected by both', 38]]
-    : [['reason:Signal quality', 'Signal quality', 96], ['reason:Missing documents', 'Missing documents', 72], ['reason:Coverage gap', 'Coverage gap', 46], ['reason:Uncategorized', 'Uncategorized', 28]]
+    : REASONS.map(reasonRow)
   const row = (key, label, group, level, n) => ({ key, label, group, level, ...c(n) })
   const sum = (rows) => rows.reduce((s, r) => s + r[2], 0)
   const rows = [
@@ -56,7 +60,8 @@ function remaining(stream) {
       ...Object.fromEntries(rejected.map(([k, , n]) => [k, share(n, sum(rejected), RJ_AGE[i])])),
     },
   }))
-  return { rows, ages }
+  const authority = REASONS.map(reasonRow).map(([k, l, n]) => row(k, l, 'rj', 'sub', n))
+  return { rows, ages, by_authority: village ? { ict: authority, cra: authority } : null }
 }
 
 function stream(key) {
@@ -70,7 +75,7 @@ function stream(key) {
 export const accxDashboard = {
   year: 1405, as_of_today: true, status_today_only: false,
   today: { year: 1405, month: 9, day: 18, days_in_month: 30 },
-  totals: { on_air: c(13400), streams: { village: stream('village'), ict: stream('ict'), cra: stream('cra') } },
+  totals: { on_air: c(13400), dt_done_today: c(12036), streams: { village: stream('village'), ict: stream('ict'), cra: stream('cra') } },
   periods: periods(),
   remaining: { village: remaining('village'), ict: remaining('ict'), cra: remaining('cra') },
   plans_available: true,
@@ -84,9 +89,26 @@ export const accxDrill = {
   root: 'remaining', stream: 'village', count: c(809), parent: c(12200),
   sections: [
     { key: 'state', title: 'By status', drillable: true, rows: [['wt', 'Waiting', 567], ['rj', 'Rejected', 242]].map(([key, label, n]) => ({ key, label, ...c(n) })) },
+    { key: 'sub', title: 'Where it is stuck', drillable: true, rows: [['w_both', 'Waiting for both', 260], ['r_ict', 'Rejected by ICT', 120]].map(([key, label, n]) => ({ key, label, ...c(n) })) },
+    { key: 'age', title: 'How long it has waited', drillable: true, rows: [['le_2w', '≤ 2 wk', 138], ['gt_6m', '> 6 mo', 86], ['no_date', 'No start date', 12]].map(([key, label, n]) => ({ key, label, ...c(n) })) },
     { key: 'province', title: 'By province', drillable: true, rows: Array.from({ length: 14 }, (_, i) => ({ key: String(i + 1), label: `Province ${i + 1}`, ...c(120 - i * 8) })) },
     { key: 'contractor', title: 'By contractor', drillable: true, rows: [['1', 'Kavir Towers', 420], ['2', 'Zagros Netco', 389]].map(([key, label, n]) => ({ key, label, ...c(n) })) },
   ],
+}
+
+/** GET /acceptance/dashboard/villages: 230 villages, a page at a time. */
+export function accxVillages(url) {
+  const query = new URL(url, 'http://localhost').searchParams
+  const [limit, offset] = [Number(query.get('limit') ?? 100), Number(query.get('offset') ?? 0)]
+  const total = 230
+  return {
+    total,
+    rows: Array.from({ length: Math.min(limit, total - offset) }, (_, i) => offset + i + 1).map((n) => ({
+      id: n, village_code: `V-${1000 + n}`, village_name: `Village ${n}`, site_code: `KRM-${200 + n}`, province: 'Kerman',
+      contractor: 'Kavir Towers', dt_date: '1405/05/12', ict_status: 'Approved', ict_reason: null, ict_date: '1405/06/20',
+      cra_status: 'In review', cra_reason: null, cra_date: null, days_waiting: 300 - n,
+    })),
+  }
 }
 
 function planStream(i, key) {
