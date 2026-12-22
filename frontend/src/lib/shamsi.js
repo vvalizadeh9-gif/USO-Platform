@@ -2,22 +2,22 @@
  * The Shamsi (Jalali) facts the interface needs on its own.
  *
  * The platform's rule is that one calendar implementation converts dates, and
- * it is the server's (core/jalali.py) — two implementations that must agree
- * is a bug waiting to happen, and it is why ShamsiDate is three selects rather
- * than a calendar widget. Nothing here breaks that rule: no date entered by a
- * user and no date coming back from the server is converted in the browser.
+ * it is the server's (core/jalali.py): two implementations that must agree is
+ * a bug waiting to happen. So the browser converts for display only, with the
+ * platform's own Intl, and the server reads and judges every date a person
+ * enters.
  *
- * What is here is the month *names*, which are a list rather than a
- * conversion, and today's Shamsi month, which the screens that are organised
- * by month need in order to open on the right one. That single conversion is
- * asked of the platform's own Intl, not of a date library, and it decides a
- * default the user can change — never a value that is stored.
+ * One exception (UEP-83): a calendar to pick a day from has to know how its
+ * months lie. That arithmetic is at the end of this file and serves
+ * ShamsiDateField alone. It never sends a converted date: the field still
+ * sends "1405/10/01" and the server still decides. Both sides are tested
+ * against shamsiMonths.json for every day of 1395 to 1410.
  */
 
 // Shamsi month names in order, index 0 = month 1. The same list as
 // core/jalali.SHAMSI_MONTHS; a name that disagreed would be a label, not a
 // permission, and the server's name is what a response carries.
-import { toPersianDigits } from './persianDigits'
+import { toLatinDigits, toPersianDigits } from './persianDigits'
 
 export const SHAMSI_MONTHS = [
   'فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور',
@@ -207,4 +207,86 @@ export function shamsiLongLabel(isoShamsi) {
   if (!m) return null
   const [, year, month, day] = m
   return toPersianDigits(`${Number(day)} ${shamsiMonthName(Number(month))} ${year}`)
+}
+
+/* ---- Calendar arithmetic, for ShamsiDateField only (see the top) ----
+ *
+ * A day is a whole number: days since Saturday 1 January 1600. Adding days
+ * and finding a weekday are then plain sums, with no time zone in sight.
+ */
+
+const DAY_MS = 86400000
+const DAY_ZERO = Date.UTC(1600, 0, 1)
+/** 1 Farvardin 979, from which the 33-year leap cycle counts. */
+const BASE_YEAR = 979
+const BASE_DAY = 79
+/** Days of the year before each month: six of 31, then of 30. */
+const daysBefore = (month) => (month <= 7 ? (month - 1) * 31 : 186 + (month - 7) * 30)
+
+/** The day number of 1 Farvardin. */
+function newYear(year) {
+  const y = year - BASE_YEAR
+  return BASE_DAY + 365 * y + Math.floor(y / 33) * 8 + Math.floor((((y % 33) + 33) % 33 + 3) / 4)
+}
+
+/** @returns {number} the day number of a Shamsi date */
+export const shamsiToDay = (year, month, day) => newYear(year) + daysBefore(month) + day - 1
+
+/** @returns {{ year: number, month: number, day: number }} */
+export function dayToShamsi(number) {
+  let year = BASE_YEAR + Math.floor((number - BASE_DAY) / 365.2425)
+  while (newYear(year + 1) <= number) year += 1
+  while (newYear(year) > number) year -= 1
+  const rest = number - newYear(year)
+  const month = rest < 186 ? Math.floor(rest / 31) + 1 : Math.floor((rest - 186) / 30) + 7
+  return { year, month, day: rest - daysBefore(month) + 1 }
+}
+
+/** 29, 30 or 31; Esfand has 30 in a leap year. */
+export function shamsiMonthLength(year, month) {
+  const next = nextPeriod(year, month)
+  return shamsiToDay(next.year, next.month, 1) - shamsiToDay(year, month, 1)
+}
+
+/** 0 for Saturday, the first day of the week, to 6 for Friday. */
+export const weekdayOf = (number) => ((number % 7) + 7) % 7
+
+/** The same day `months` later (or earlier); a day that month does not have
+ * becomes its last one. */
+export function addShamsiMonths(number, months) {
+  const { year, month, day } = dayToShamsi(number)
+  const at = year * 12 + month - 1 + months
+  const to = { year: Math.floor(at / 12), month: (at % 12) + 1 }
+  return shamsiToDay(to.year, to.month, Math.min(day, shamsiMonthLength(to.year, to.month)))
+}
+
+/** The day number of an ISO (Gregorian) day, such as Tehran's today. */
+export const isoToDay = (iso) => Math.round((Date.parse(`${iso}T00:00:00Z`) - DAY_ZERO) / DAY_MS)
+
+const two = (n) => String(n).padStart(2, '0')
+
+/** "1405/10/01": how a Shamsi day is typed, shown in a field and sent. */
+export function formatShamsiInput(number) {
+  const { year, month, day } = dayToShamsi(number)
+  return `${year}/${two(month)}/${two(day)}`
+}
+
+/** What was typed, as the field shows it: Latin digits and slashes only. */
+export const tidyShamsiInput = (text) => toLatinDigits(text).replace(/[-.]/g, '/').replace(/[^\d/]/g, '')
+
+/** The day number of "1405/10/01", or null when no such day exists. */
+export function parseShamsiInput(text) {
+  const found = /^(1[34]\d\d)\/(\d{1,2})\/(\d{1,2})$/.exec(tidyShamsiInput(text ?? ''))
+  if (!found) return null
+  const [year, month, day] = found.slice(1).map(Number)
+  if (month < 1 || month > 12 || day < 1 || day > shamsiMonthLength(year, month)) return null
+  return shamsiToDay(year, month, day)
+}
+
+/** What is wrong with a typed day, or '' (also for an empty field). */
+export function shamsiInputError(text, today) {
+  if (!text?.trim()) return ''
+  const day = parseShamsiInput(text)
+  if (day === null) return 'Write it as 1405/10/01'
+  return day > today ? 'This day is in the future' : ''
 }
