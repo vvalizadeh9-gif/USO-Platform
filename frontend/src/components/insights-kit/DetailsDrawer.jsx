@@ -1,32 +1,59 @@
-import { useEffect, useId, useRef } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useDialogFocus } from '../useDialogFocus'
 import Icon from '../Icon'
 import Glyph from './Glyph'
+import { reducedMotion } from '../../lib/motionPreference'
+
+/** As long as ik-side-out in insights-kit.css. */
+const LEAVE_MS = 180
+
+/** Closing, after the sheet has slid out when it leaves by the side. */
+function useLeave(bySide, onClose) {
+  const [leaving, setLeaving] = useState(false)
+  const closeRef = useRef(onClose)
+  closeRef.current = onClose
+  useEffect(() => {
+    if (!leaving) return undefined
+    const timer = setTimeout(() => closeRef.current(), LEAVE_MS)
+    return () => clearTimeout(timer)
+  }, [leaving])
+  const close = useCallback(() => {
+    if (bySide && !reducedMotion()) setLeaving(true)
+    else closeRef.current()
+  }, [bySide])
+  return { leaving, close }
+}
 
 /**
  * The details of one figure: a white sheet at the right, over the page. Esc
  * and the scrim close it, and focus goes back to the card it came from.
  *
  * @param {{ path: { key: string, name: string }[], onStep: (i: number) => void, summary: React.ReactNode,
- *   onClose: () => void, footer: React.ReactNode, children: React.ReactNode }} props
+ *   onClose: () => void, footer: React.ReactNode, children: React.ReactNode, onBack?: () => void,
+ *   top?: React.ReactNode, bottom?: React.ReactNode, bySide?: boolean }} props
  *   path: the steps to here; the last one is the title.
  *   footer: its buttons; left out when there are none.
+ *   onBack: an arrow before the title, instead of a path of steps.
+ *   top, bottom: what stays in view above and below the part that scrolls.
+ *   bySide: the sheet slides in from the side, and out again.
  */
-export default function DetailsDrawer({ path, onStep, summary, onClose, footer, children }) {
+export default function DetailsDrawer({ path, onStep, summary, onClose, footer, children, onBack, top, bottom, bySide = false }) {
   const id = useId()
   const panelRef = useRef(null)
   const titleRef = useRef(null)
-  useDialogFocus(true, panelRef, onClose)
+  const { leaving, close } = useLeave(bySide, onClose)
+  useDialogFocus(true, panelRef, close)
   // The row that was pressed is gone after a step, so the title takes focus.
   const here = path.map((step) => step.key).join('/')
   useEffect(() => titleRef.current?.focus(), [here])
   const back = path.slice(0, -1)
   return createPortal(
-    <div className="ik-drawer-root">
-      <div className="ik-scrim" onClick={onClose} data-testid="scrim" />
+    <div className={`ik-drawer-root${bySide ? ' is-by-side' : ''}${leaving ? ' is-leaving' : ''}`}>
+      <div className="ik-scrim" onClick={close} data-testid="scrim" />
       <aside ref={panelRef} className="ik-drawer" role="dialog" aria-modal="true" aria-labelledby={id}>
         <header>
+          {onBack && <button type="button" className="ik-icon-button" aria-label="Back" title="Back" onClick={onBack}><Glyph name="left" /></button>}
           <div>
             {back.length > 0 && (
               <nav aria-label="Path">
@@ -41,9 +68,11 @@ export default function DetailsDrawer({ path, onStep, summary, onClose, footer, 
             <h2 id={id} ref={titleRef} tabIndex={-1}>{path[path.length - 1].name}</h2>
             <p>{summary}</p>
           </div>
-          <button type="button" className="ik-icon-button" aria-label="Close" onClick={onClose}><Glyph name="close" /></button>
+          <button type="button" className="ik-icon-button" aria-label="Close" onClick={close}><Glyph name="close" /></button>
         </header>
+        {top}
         <div className="ik-drawer-body" tabIndex={0} role="region" aria-labelledby={id}>{children}</div>
+        {bottom}
         {footer && <footer>{footer}</footer>}
       </aside>
     </div>,

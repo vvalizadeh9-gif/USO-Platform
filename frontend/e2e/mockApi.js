@@ -67,6 +67,7 @@ const ROUTES = {
   '/kpi/month': rpMonth,
   '/kpi/area': rpArea,
   '/gaps/overview': F.gapsOverview,
+  '/gaps/villages': F.gapVillages,
   '/gaps/map': INS.rankedMap(),
   '/acceptance/overview': F.accOverview,
   '/acceptance/progress': accxProgress,
@@ -169,6 +170,14 @@ export async function signIn(page, user = F.PM) {
         status: 200,
         contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         headers: { 'content-disposition': 'attachment; filename="UEP_status-villages.xlsx"' },
+        body: villagesXlsx(60),
+      })
+    }
+    if (path === '/gaps/export.xlsx') {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        headers: { 'content-disposition': 'attachment; filename="UEP-Lifecycle-gaps-1405-10-01.xlsx"' },
         body: villagesXlsx(60),
       })
     }

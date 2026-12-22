@@ -1,5 +1,5 @@
 // The keyboard contract every dialog and drawer shares (Modal, Drawer,
-// GapDrawer). Kept out of ui.jsx so that file exports components only.
+// DetailsDrawer). Kept out of ui.jsx so that file exports components only.
 import { useEffect, useRef } from 'react'
 
 const FOCUSABLE =

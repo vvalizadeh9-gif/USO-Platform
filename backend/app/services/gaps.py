@@ -645,6 +645,30 @@ def _gap_figure(cell: GapCell, gap: Gap) -> dict:
     return figure
 
 
+def _own_scope(db: Session, user) -> kpi.Scope | None:
+    """The viewer's own lens and key, or ``None`` for a role that sees the
+    country. The KPI page's rule: nothing the client sends widens it."""
+    return None if kpi.may_compare(user) else kpi.resolve_scope(db, user, None, None)
+
+
+def _scoped_grid(db: Session, scope: kpi.Scope | None, mapping) -> dict:
+    """:func:`_gap_grid`, less the cells outside the viewer's own scope."""
+    grid = _gap_grid(db)
+    if scope is None:
+        return grid
+    mine = _owned_by(scope.lens, scope.key, mapping)
+    return {cell_key: cell for cell_key, cell in grid.items() if mine(*cell_key)}
+
+
+def _by_owner(grid: dict, lens: str, mapping) -> dict[tuple[str, str], GapCell]:
+    return _fold(grid, lambda province, contractor: _owner(lens, province, contractor, mapping), GapCell)
+
+
+def _country(grid: dict) -> GapCell:
+    """The whole grid as one cell: the totals every lens adds up to."""
+    return _fold(grid, lambda _p, _c: _COUNTRY, GapCell).get(_COUNTRY, GapCell())
+
+
 def overview(db: Session, user, lens: str | None) -> dict:
     """The Gaps tab: six figures, and who is behind each one under one lens.
 
@@ -663,35 +687,18 @@ def overview(db: Session, user, lens: str | None) -> dict:
     if lens is not None and lens not in LENSES:
         raise HTTPException(422, f"lens must be one of {', '.join(LENSES)}")
 
-    is_pm = kpi.may_compare(user)
-    scope = None
-    if is_pm:
-        lens = lens or LENS_PROVINCE
-    else:
-        # The KPI page's rule: the scope is the account's own. A lens only
-        # regroups those villages; nothing the client sends widens them.
-        scope = kpi.resolve_scope(db, user, None, None)
-        lens = lens or scope.lens
+    scope = _own_scope(db, user)
+    is_pm = scope is None
+    lens = lens or (LENS_PROVINCE if is_pm else scope.lens)
 
-    grid = _gap_grid(db)
     mapping = _mapping(db)
-
-    if scope is not None:
-        mine = _owned_by(scope.lens, scope.key, mapping)
-        grid = {cell_key: cell for cell_key, cell in grid.items() if mine(*cell_key)}
-
-    owners = _fold(
-        grid,
-        lambda province, contractor: _owner(lens, province, contractor, mapping),
-        GapCell,
-    )
+    grid = _scoped_grid(db, scope, mapping)
+    owners = _by_owner(grid, lens, mapping)
     if scope is not None and not owners and lens == scope.lens:
         # Nothing eligible yet: still their own row, reading zero, rather than
         # an empty list that reads like somebody else's page.
         owners = {(scope.key, OWNED): GapCell()}
-    total = _fold(grid, lambda _p, _c: (_COUNTRY, OWNED), GapCell).get(
-        (_COUNTRY, OWNED), GapCell()
-    )
+    total = _country(grid)
 
     provinces = {province for province, _ in grid if province is not None}
     managers = (
@@ -733,10 +740,11 @@ def visible_gaps(user) -> tuple[Gap, ...]:
     return tuple(gap for gap in GAPS if gap.authority is None)
 
 
-# ----- Export: the villages behind a figure ------------------------------
+# ----- The villages behind a figure ---------------------------------------
 #
-# ``GET /gaps/villages.xlsx``. Every village count on the page is a button
-# that downloads exactly the villages it counts. The rows come from the same
+# ``GET /gaps/villages`` lists them in the side panel, a page at a time, and
+# ``GET /gaps/villages.xlsx`` is the same list as a file: one selection
+# (:func:`_select_villages`), two ways to read it. The rows come from the same
 # selection the overview folds (:func:`_universe`), filtered by the
 # same counter condition (:func:`_counter_conditions`) and narrowed to an
 # owner by the same function the folds group by (:func:`_owner`, through
@@ -758,8 +766,8 @@ EXPORTS: dict[str, str] = {
 EXPORT_TITLES = {
     "pending_ict": "Pending ICT approval",
     "pending_cra": "Pending CRA approval",
-    "ict_remained": "ICT pending, CRA approved",
-    "cra_remained": "CRA pending, ICT approved",
+    "ict_remained": "CRA approved, ICT waiting",
+    "cra_remained": "ICT approved, CRA waiting",
     "ict_missing_in_mojri": "ICT approved, missing in Mojri",
     "cra_missing_in_mojri": "CRA approved, missing in Mojri",
     "ict_approved": "ICT approved",
@@ -777,7 +785,7 @@ MOJRI_EXPORTS = frozenset(
 SCOPE_PROVINCE = "province"
 SCOPE_REGION = "region"
 
-_MOJRI_WORDS = {IN_TRACKER: "in tracker", NOT_IN_TRACKER: "missing", NEEDS_LOOK: "needs a look"}
+_MOJRI_WORDS = {IN_TRACKER: "in tracker", NOT_IN_TRACKER: "missing", NEEDS_LOOK: "unclear in file"}
 
 
 @dataclass(frozen=True)
@@ -797,22 +805,28 @@ class VillageExport:
     omit: frozenset[str] = frozenset()
 
 
-def export_villages(
-    db: Session,
-    user,
-    *,
-    gap: str,
-    lens: str | None = None,
-    key: str | None = None,
-    scope: str | None = None,
-) -> VillageExport:
-    """The villages behind one figure, for the spreadsheet.
+@dataclass(frozen=True)
+class _Selection:
+    """One figure's villages, checked: the counter they are in, and what else
+    each one's (province, contractor) cell must meet."""
+
+    counter: str
+    tests: list
+    #: The tests in words: "PSO Coordinator = Amir".
+    labels: list[str]
+    mapping: dict[str, dict[str, str]]
+
+
+def _select_villages(
+    db: Session, user, *, gap: str, lens: str | None, key: str | None, scope: str | None = None
+) -> _Selection:
+    """Which villages a figure is, for this viewer.
 
     Access is the overview's: :func:`kpi.require_kpi_access` (Admin is a 403)
     and :func:`kpi.resolve_scope` (a non-PM is confined to their own villages,
     and naming another person under their own lens is a 403). A non-PM may
     narrow further -- by another lens or a map scope -- only to owners inside
-    their own villages; naming anybody else is a 403 too, never an empty file
+    their own villages; naming anybody else is a 403 too, never an empty list
     that reads like "nothing pending".
 
     Everything is validated before the first row is read, so a refusal is a
@@ -822,8 +836,7 @@ def export_villages(
     counter = EXPORTS.get(gap)
     if counter is None:
         raise HTTPException(422, f"gap must be one of {', '.join(EXPORTS)}")
-    mojri = allows(user, Area.MOJRI_SECTION)
-    if gap in MOJRI_EXPORTS and not mojri:
+    if gap in MOJRI_EXPORTS:
         check(user, Area.MOJRI_SECTION)
     if lens is not None and lens not in LENSES:
         raise HTTPException(422, f"lens must be one of {', '.join(LENSES)}")
@@ -855,15 +868,117 @@ def export_villages(
         scope_test, scope_label = _scope_filter(scope, mapping)
         tests.append(scope_test)
         labels.append(scope_label)
+    return _Selection(counter, tests, labels, mapping)
 
+
+def _hidden_columns(user) -> frozenset[str]:
+    return frozenset() if allows(user, Area.MOJRI_SECTION) else frozenset({"mojri"})
+
+
+def export_villages(
+    db: Session,
+    user,
+    *,
+    gap: str,
+    lens: str | None = None,
+    key: str | None = None,
+    scope: str | None = None,
+) -> VillageExport:
+    """The villages behind one figure, for the spreadsheet."""
+    chosen = _select_villages(db, user, gap=gap, lens=lens, key=key, scope=scope)
+    condition = _counter_conditions(db)[chosen.counter]
     return VillageExport(
         gap=gap,
         title=EXPORT_TITLES[gap],
-        filter_text=" · ".join(labels) or "All villages",
-        file_key=_file_key(lens, key, scope),
-        rows=_village_rows(db, counter, tests, mapping),
-        omit=frozenset() if mojri else frozenset({"mojri"}),
+        filter_text=" · ".join(chosen.labels) or "All villages",
+        file_key=_file_key(lens, key.strip() if key else None, scope),
+        rows=_village_rows(db, condition, chosen.tests, chosen.mapping),
+        omit=_hidden_columns(user),
     )
+
+
+_LISTED = ("id", "village_code", "village_name", "site_code", "work_item_id", "province",
+           "contractor", "ict_status", "cra_status")
+_MOJRI_GAPS = {gap.key: gap.authority for gap in GAPS if gap.authority}
+
+
+def list_villages(
+    db: Session, user, *, gap: str, lens: str | None, key: str | None, limit: int, offset: int
+) -> dict:
+    """One page of the villages behind a figure, for the side panel.
+
+    The file's villages in the file's order; ``total`` is all of them, so it
+    is the number that was clicked. A Mojri gap's rows also say whether the
+    village is missing there (``not_in_tracker``) or unclear (``needs_look``).
+    """
+    chosen = _select_villages(db, user, gap=gap, lens=lens, key=key)
+    condition = _counter_conditions(db)[chosen.counter]
+    ids = _village_ids(db, condition, chosen.tests)
+    page = ids[offset:offset + limit]
+    # The page is already chosen, so its rows need no test of their own.
+    rows = _village_rows(db, Village.id.in_(page), [], chosen.mapping) if page else ()
+    authority = _MOJRI_GAPS.get(gap)
+    listed = []
+    for row in rows:
+        item = {name: row[name] for name in _LISTED}
+        if authority:
+            item["mojri"] = row[f"{authority}_mojri"]
+        listed.append(item)
+    return {"rows": listed, "total": len(ids)}
+
+
+# ----- The whole page, for its Excel file ---------------------------------
+
+
+@dataclass(frozen=True)
+class PageFigures:
+    """Everything the page's file holds. ``owners`` has, per grouping of the
+    side panel, every owner with a village in some gap: name -> counters."""
+
+    gaps: tuple[Gap, ...]
+    owners: dict[str, list[tuple[str, GapCell]]]
+    total: GapCell
+    villages: object  # Iterator[dict]
+    omit: frozenset[str]
+
+
+#: The groupings the side panel offers, in its order.
+PAGE_LENSES = (LENS_PROVINCE, kpi.LENS_COORDINATOR, kpi.LENS_REGION, kpi.LENS_RM)
+
+
+def page_figures(db: Session, user) -> PageFigures:
+    """The page's gaps under every grouping, and every village in one of them.
+
+    The Mojri gaps are left out as on the page: for a role outside
+    ``Area.MOJRI_SECTION``, and until Mojri has been imported once.
+    """
+    check(user, Area.LIFECYCLE_GAPS)
+    compared = last_mojri_import(db) is not None
+    gaps_shown = tuple(gap for gap in visible_gaps(user) if compared or gap.authority is None)
+    scope = _own_scope(db, user)
+    mapping = _mapping(db)
+    grid = _scoped_grid(db, scope, mapping)
+    conditions = _counter_conditions(db)
+    in_any = or_(*(conditions[gap.count] for gap in gaps_shown))
+    tests = [] if scope is None else [_owned_by(scope.lens, scope.key, mapping)]
+    return PageFigures(
+        gaps=gaps_shown,
+        owners={lens: _holders(_by_owner(grid, lens, mapping), gaps_shown) for lens in PAGE_LENSES},
+        total=_country(grid),
+        villages=_village_rows(db, in_any, tests, mapping),
+        omit=_hidden_columns(user) if compared else frozenset({"mojri"}),
+    )
+
+
+def _holders(owners: dict[tuple[str, str], GapCell], gaps_shown: tuple[Gap, ...]) -> list[tuple[str, GapCell]]:
+    """Owners with a village in some gap: largest first gap on top, the
+    villages nobody owns last."""
+    held = [
+        (name, attribution, cell) for (name, attribution), cell in owners.items()
+        if any(getattr(cell, gap.count) for gap in gaps_shown)
+    ]
+    held.sort(key=lambda h: (h[1] != OWNED, -getattr(h[2], gaps_shown[0].count), h[0]))
+    return [(name, cell) for name, _attribution, cell in held]
 
 
 def _require_own_owner(db: Session, lens: str, key: str, tests: list, mapping) -> None:
@@ -876,7 +991,7 @@ def _require_own_owner(db: Session, lens: str, key: str, tests: list, mapping) -
             _owner(lens, province_fa, contractor, mapping)[0].casefold() == wanted
         ):
             return
-    raise HTTPException(403, "You may only export your own villages")
+    raise HTTPException(403, "You may only see your own villages")
 
 
 def _scope_filter(scope: str, mapping) -> tuple:
@@ -914,10 +1029,27 @@ def _slug(text: str) -> str:
     return hashlib.sha1(text.encode("utf-8")).hexdigest()[:8]
 
 
-def _village_rows(db: Session, counter: str, tests: list, mapping):
-    """The universe's villages in ``counter``, narrowed by ``tests``, one dict per
-    village, in province then village order. A generator: rows are read in
-    batches as the workbook is written."""
+_VILLAGE_ORDER = (Province.name, Village.village_code, Village.id)
+
+
+def _village_ids(db: Session, condition: ColumnElement[bool], tests: list) -> list[int]:
+    """The villages :func:`_village_rows` lists, in its order, as ids only:
+    what a page of them is cut from."""
+    stmt = (
+        _universe(db, select(Village.id, Province.name, Contractor.name))
+        .where(condition)
+        .order_by(*_VILLAGE_ORDER)
+    )
+    return [
+        village_id for village_id, province_fa, contractor in db.execute(stmt)
+        if all(test(province_fa, contractor) for test in tests)
+    ]
+
+
+def _village_rows(db: Session, condition: ColumnElement[bool], tests: list, mapping):
+    """The universe's villages that meet ``condition``, narrowed by ``tests``,
+    one dict per village, in province then village order. A generator: rows are
+    read in batches as the workbook is written."""
     tracked = last_mojri_import(db) is not None
     ict_date = (
         select(func.max(Acceptance.ict_date))
@@ -933,48 +1065,49 @@ def _village_rows(db: Session, counter: str, tests: list, mapping):
         _universe(
             db,
             select(
-                Province.name,
-                Contractor.name,
+                Province.name.label("province_fa"),
+                Contractor.name.label("contractor"),
+                Village.id,
                 Village.village_code,
                 Village.village_name,
+                Village.work_item_id,
+                Site.site_code,
+                WorkItem.dt_status,
                 Village.ict_status,
-                ict_date,
+                ict_date.label("ict_date"),
                 Village.cra_status,
-                cra_date,
-                MojriTrackerStatus.ict_status,
-                MojriTrackerStatus.cra_status,
+                cra_date.label("cra_date"),
+                func.coalesce(MojriTrackerStatus.ict_status, NOT_IN_TRACKER).label("ict_mojri"),
+                func.coalesce(MojriTrackerStatus.cra_status, NOT_IN_TRACKER).label("cra_mojri"),
             ),
         )
-        .where(_counter_conditions(db)[counter])
-        .order_by(Province.name, Village.village_code, Village.id)
+        .where(condition)
+        .order_by(*_VILLAGE_ORDER)
         .execution_options(yield_per=2000)
     )
-    for (
-        province_fa, contractor, code, name, ict, ict_on, cra, cra_on, ict_m, cra_m
-    ) in db.execute(stmt):
+    for row in db.execute(stmt).mappings():
+        province_fa, contractor = row["province_fa"], row["contractor"]
         if not all(test(province_fa, contractor) for test in tests):
             continue
+
+        def owner(lens: str, cell=(province_fa, contractor)) -> str:
+            return _owner(lens, *cell, mapping)[0]
+
         yield {
-            "village_code": code,
-            "village_name": name,
+            **row,
+            "dt": "Done" if row["dt_status"] == acceptance_universe.DT_DONE else "Not done",
             "province": kpi.province_label(province_fa),
-            "region": _owner(kpi.LENS_REGION, province_fa, contractor, mapping)[0],
-            "rm": _owner(kpi.LENS_RM, province_fa, contractor, mapping)[0],
-            "coordinator": _owner(kpi.LENS_COORDINATOR, province_fa, contractor, mapping)[0],
-            "contractor": _owner(kpi.LENS_CONTRACTOR, province_fa, contractor, mapping)[0],
-            "ict_status": ict,
-            "ict_date": ict_on,
-            "cra_status": cra,
-            "cra_date": cra_on,
-            "mojri": _mojri_words(ict_m, cra_m) if tracked else "No Mojri import yet",
+            "region": owner(kpi.LENS_REGION),
+            "rm": owner(kpi.LENS_RM),
+            "coordinator": owner(kpi.LENS_COORDINATOR),
+            "contractor": owner(kpi.LENS_CONTRACTOR),
+            "mojri": _mojri_words(row["ict_mojri"], row["cra_mojri"]) if tracked else "No Mojri import yet",
             "attribution": _attribution(province_fa, contractor, mapping),
         }
 
 
-def _mojri_words(ict: str | None, cra: str | None) -> str:
-    ict_word = _MOJRI_WORDS.get(ict or NOT_IN_TRACKER, ict)
-    cra_word = _MOJRI_WORDS.get(cra or NOT_IN_TRACKER, cra)
-    return f"ICT {ict_word} · CRA {cra_word}"
+def _mojri_words(ict: str, cra: str) -> str:
+    return f"ICT {_MOJRI_WORDS.get(ict, ict)} · CRA {_MOJRI_WORDS.get(cra, cra)}"
 
 
 def _attribution(province_fa: str | None, contractor: str | None, mapping) -> str:

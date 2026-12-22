@@ -1,6 +1,6 @@
 """Lifecycle Gaps endpoints.
 
-Three routes, all read-only. Permission and scope are the KPI page's, called rather
+All read-only. Permission and scope are the KPI page's, called rather
 than copied: Admin is refused, a non-PM is confined to their own lens and their
 own key, and asking for somebody else's is a 403 rather than an empty list.
 See ``services/gaps.py`` and ``services/kpi.py``.
@@ -17,7 +17,7 @@ from app.core.access import Feature as F, require_access
 from app.core.database import get_db
 from app.core.deps import get_current_user
 from app.models.reference import User
-from app.services import gap_export, gaps, map_export
+from app.services import gap_export, gap_page_export, gaps, map_export
 
 _XLSX_MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
@@ -25,6 +25,20 @@ router = APIRouter(prefix="/gaps", tags=["gaps"])
 
 #: UEP-25: every export also needs the "Export to Excel" feature.
 EXPORTER = Depends(require_access(F.EXPORTS))
+
+
+def _workbook(built: gap_export.BuiltWorkbook, filename: str) -> Response:
+    """The file, whole when it is small and in chunks when it is not."""
+    headers = {
+        "Content-Disposition": f'attachment; filename="{filename}"',
+        "X-Village-Count": str(built.rows),
+    }
+    if built.rows > gap_export.STREAM_THRESHOLD_ROWS:
+        return StreamingResponse(built.chunks(), media_type=_XLSX_MEDIA_TYPE, headers=headers)
+    try:
+        return Response(content=built.read(), media_type=_XLSX_MEDIA_TYPE, headers=headers)
+    finally:
+        built.file.close()
 
 
 @router.get("/overview")
@@ -111,15 +125,30 @@ def gap_villages_export(
             omit=export.omit,
         ),
     )
-    headers = {
-        "Content-Disposition": (
-            f'attachment; filename="{gap_export.filename(export.gap, export.file_key)}"'
-        ),
-        "X-Village-Count": str(built.rows),
-    }
-    if built.rows > gap_export.STREAM_THRESHOLD_ROWS:
-        return StreamingResponse(built.chunks(), media_type=_XLSX_MEDIA_TYPE, headers=headers)
-    try:
-        return Response(content=built.read(), media_type=_XLSX_MEDIA_TYPE, headers=headers)
-    finally:
-        built.file.close()
+    return _workbook(built, gap_export.filename(export.gap, export.file_key))
+
+
+@router.get("/villages")
+def gap_villages(
+    gap: str = Query(..., description="One of the page's six gaps; see /gaps/villages.xlsx"),
+    lens: str | None = Query(None, description="With key: only this owner's villages."),
+    key: str | None = Query(None, description="The owner's name, as the row shows it."),
+    limit: int = Query(100, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> dict:
+    """The villages behind one figure, a page at a time: ``{rows, total}``.
+    The same villages, order, access and refusals as ``/gaps/villages.xlsx``."""
+    return gaps.list_villages(db, user, gap=gap, lens=lens, key=key, limit=limit, offset=offset)
+
+
+@router.get("/export.xlsx", dependencies=[EXPORTER])
+def gap_page_as_excel(
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """The page as Excel (UEP-80): every gap by province, coordinator, CRA
+    region and regional manager, then every village in one of them."""
+    built = gap_page_export.build(db, user)
+    return _workbook(built, gap_page_export.filename())

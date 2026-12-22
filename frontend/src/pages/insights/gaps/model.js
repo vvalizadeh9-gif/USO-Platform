@@ -1,0 +1,126 @@
+// Insights > Lifecycle gaps (UEP-80): the words of the six gaps, and the
+// arithmetic the page does on one `/gaps/overview` answer.
+import { fmtCount } from '../../../components/insights-kit/format'
+
+/**
+ * One entry per gap of the API. `name` is on the card, `title` heads the side
+ * panel, `open` and `rest` name the red and the grey squares, `base` says what
+ * the gap is counted from. `other` is the authority whose state stands beside
+ * a village; the two "one approved" gaps say it in their title already.
+ */
+export const GAPS = Object.freeze({
+  pending_ict: { name: 'ICT pending', title: 'Pending ICT approval', open: 'ICT pending', rest: 'ICT approved', base: 'drive-tested', other: 'cra' },
+  pending_cra: { name: 'CRA pending', title: 'Pending CRA approval', open: 'CRA pending', rest: 'CRA approved', base: 'drive-tested', other: 'ict' },
+  ict_remained: { name: 'CRA approved, ICT waiting', title: 'CRA approved, ICT waiting', open: 'ICT waiting', rest: 'Both approved', base: 'CRA-approved' },
+  cra_remained: { name: 'ICT approved, CRA waiting', title: 'ICT approved, CRA waiting', open: 'CRA waiting', rest: 'Both approved', base: 'ICT-approved' },
+  // Mojri is compared with every approved village, drive test done or not.
+  ict_missing_in_mojri: { name: 'ICT, not in Mojri', title: 'ICT approved, missing in Mojri', open: 'Missing', rest: 'In Mojri', base: 'ICT-approved', mojri: true },
+  cra_missing_in_mojri: { name: 'CRA, not in Mojri', title: 'CRA approved, missing in Mojri', open: 'Missing', rest: 'In Mojri', base: 'CRA-approved', mojri: true },
+})
+
+/** The three cards, ICT over CRA in each. */
+const CARDS = [
+  { key: 'waiting', title: 'Waiting for approval', gaps: ['pending_ict', 'pending_cra'] },
+  { key: 'one', title: 'One approved, one waiting', gaps: ['ict_remained', 'cra_remained'] },
+  { key: 'mojri', title: 'Missing in Mojri', gaps: ['ict_missing_in_mojri', 'cra_missing_in_mojri'], mojri: true },
+]
+
+/** The cards of a user; the Mojri one only for a role with that section. */
+export const cardsFor = (seesMojri) => CARDS.filter((card) => seesMojri || !card.mojri)
+
+/** "Group by" in the side panel. A link may also ask for the contractor. */
+export const GROUPINGS = [
+  { value: 'province', label: 'Province' },
+  { value: 'coordinator', label: 'Coordinator' },
+  { value: 'region', label: 'CRA region' },
+  { value: 'rm', label: 'Reg. manager' },
+]
+const LENSES = [...GROUPINGS.map(({ value }) => value), 'contractor']
+
+export const lensOf = (asked) => (LENSES.includes(asked) ? asked : LENSES[0])
+
+export const villages = (n) => `${fmtCount(n)} ${n === 1 ? 'village' : 'villages'}`
+
+/** A share in whole percent. A few villages are never shown as 0%. */
+export function shareText(n, base) {
+  if (!base || !n) return '0%'
+  return n / base < 0.01 ? '<1%' : `${Math.round((n / base) * 100)}%`
+}
+
+const SQUARES = 100
+
+/** How many villages one square stands for. */
+export function scaleText(base) {
+  if (!base) return 'Nothing counted yet'
+  if (base < SQUARES) return '1 square = 1%'
+  return `1 square ${base % SQUARES ? '≈' : '='} ${villages(Math.round(base / SQUARES))}`
+}
+
+/**
+ * What a gap's squares are made of: the gap, the cells of Mojri's file nobody
+ * could read (they count as part of the gap), and the rest of the base.
+ *
+ * @returns {{ mark: string, label: string, n: number }[]} the rest comes last
+ */
+export function partsOf(key, { count, base, needs_look: unclear = 0 }) {
+  const { open, rest } = GAPS[key]
+  return [
+    { mark: 'rejected', label: open, n: count - unclear },
+    { mark: 'waiting', label: 'Unclear in file', n: unclear },
+    { mark: 'rest', label: rest, n: base - count },
+  ]
+}
+
+/**
+ * Which part each of the 100 squares belongs to, as an index into `parts`.
+ * One square is one percent, and a part above 0 has at least one square.
+ */
+export function squaresOf(parts) {
+  const total = parts.reduce((sum, part) => sum + part.n, 0)
+  const last = parts.length - 1
+  if (!total) return Array(SQUARES).fill(last)
+  let sum = 0
+  let end = 0
+  const ends = parts.map(({ n }, i) => {
+    sum += n
+    const later = parts.slice(i + 1).filter((part) => part.n).length
+    if (n) end = Math.min(SQUARES - later, Math.max(end + 1, Math.round((sum / total) * SQUARES)))
+    return end
+  })
+  return Array.from({ length: SQUARES }, (_, square) => ends.findIndex((at) => square < at))
+}
+
+const OWNED = 'owned'
+
+/** Who holds a gap: largest first, holders with none left out, and the
+ * villages that belong to nobody last. */
+export function holdersOf(rows) {
+  const held = rows.filter((row) => row.count > 0)
+  const isOwned = (row) => row.attribution === OWNED
+  return [...held.filter(isOwned), ...held.filter((row) => !isOwned(row))]
+}
+
+/** Why nobody owns a row's villages, or '' for a real holder. */
+export function whyNobody(attribution, unmapped = []) {
+  if (attribution === 'unknown_province') return 'The CPM province cell matched none of the 31.'
+  if (attribution === 'unmapped') return `No current owner in the province mapping${unmapped.length ? `: ${unmapped.join(', ')}` : ''}.`
+  if (attribution === 'unassigned') return 'No DT SC contractor on the work item.'
+  return ''
+}
+
+export const sumOf = (rows) => rows.reduce((sum, row) => sum + row.count, 0)
+
+/** Said out loud when the rows do not make the gap's number; '' when they do. */
+export function sumWarning(sum, count) {
+  if (sum === count) return ''
+  return `The rows add up to ${fmtCount(sum)}, not ${fmtCount(count)}. Do not act on this list until it is fixed.`
+}
+
+const STATES = { Approved: 'approved', Rejected: 'rejected', NotFiled: 'not filed' }
+
+/** What stands beside a village: only what the title does not say yet. */
+export function stateOf(key, village) {
+  if (GAPS[key].mojri) return village.mojri === 'needs_look' ? 'Unclear in file' : 'Missing'
+  const { other } = GAPS[key]
+  return other ? `${other.toUpperCase()} ${STATES[village[`${other}_status`]] ?? 'pending'}` : ''
+}

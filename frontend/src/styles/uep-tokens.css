@@ -449,8 +449,6 @@
      moved onto the UEP blue. */
   --uep-surface-subtle: #F6F8FB;
   --uep-accent-wash: #F3F6FD;
-  --uep-ict-base: #EBD3E4;
-  --uep-cra-base: #BAE0F7;
   --uep-banner-info-bg: #E8EEFC;
   --uep-banner-info-border: #C5D5F5;
   --uep-banner-info-text: #1E40AF;
@@ -657,25 +655,6 @@
   /* Acceptance "approved" is the same teal (UEP-50 §4). */
   --ok: var(--uep-ins-done); --ok2: var(--uep-ins-done-2); --ok-ink: var(--uep-ins-done-ink); --ok-bg: var(--uep-ins-done-bg);
   --pip: var(--uep-ins-pip); --cpip: var(--uep-ins-cpip);
-}
-/* Lifecycle gaps is built on the house components, so its neutrals are
-   pointed at the same chrome tokens: it follows light and dark too. The
-   selected tile is marked in ink, as every pressed control in Insights. */
-.gap-page, .gap-drawer {
-  --uep-page: var(--uep-chrome-page); --uep-surface: var(--uep-chrome-bg); --uep-surface-subtle: var(--uep-chrome-fill);
-  --uep-text: var(--uep-chrome-ink); --uep-text-2: var(--uep-chrome-ink-2); --uep-text-3: var(--uep-chrome-mute);
-  --uep-border: var(--uep-chrome-line); --uep-divider: var(--uep-chrome-line); --uep-track: var(--uep-chrome-line);
-  --uep-border-strong: var(--uep-chrome-mute); --uep-row-hover: var(--uep-chrome-hover);
-  --uep-accent: var(--uep-chrome-ink); --uep-accent-wash: var(--uep-chrome-bg);
-  --uep-shadow-popover: var(--uep-chrome-pop);
-  background: var(--uep-chrome-page); color: var(--uep-chrome-ink);
-}
-.gap-drawer { background: var(--uep-chrome-bg); }
-/* Dark: the authority colours lifted to read on charcoal (≥4.5:1 on the card),
-   their base squares and chips sunk into it. */
-body.dark .gap-page, body.dark .gap-drawer {
-  --uep-ict: #e09acb; --uep-ict-soft: #43283b; --uep-ict-base: #4a3043;
-  --uep-cra: #7cc3ee; --uep-cra-soft: #1d3646; --uep-cra-base: #24404f;
 }
 :root, body.light {
   --uep-ins-air: #404040;
@@ -1018,6 +997,7 @@ body.dark .uui {
   --uep-ik-none: #85857d;        /* not filed */
   --uep-ik-start: #c4c4bc;
   --uep-ik-basket: #d4d4ce;
+  --uep-ik-rest: #e4e4de;         /* the part that is fine, behind a gap */
   --uep-ik-later: #8e8e86;       /* the plan of months still to come */
   --uep-ik-level: #b9b9b1;       /* the level carried between two steps */
   --uep-ik-track: rgba(26, 26, 26, .08);

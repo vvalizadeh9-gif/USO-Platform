@@ -25,7 +25,7 @@ const UUI_PAGES = new Set(['/reports/drive-test'])
 /** UEP-75: the Insights pages drawn in the UEP design system's own frame
  * (InsightsSideBar here, components/insights-kit/InsightsPage in the page).
  * Light only. A page joins by adding its route when it is redesigned. */
-const FRAMED_PAGES = new Set(['/reports/acceptance', '/reports/status', '/reports/map', '/reports/activity', '/reports/ranking'])
+const FRAMED_PAGES = new Set(['/reports/acceptance', '/reports/status', '/reports/map', '/reports/activity', '/reports/ranking', '/reports/gaps'])
 
 /**
  * Which page a URL belongs to, for the transition animation: the first path

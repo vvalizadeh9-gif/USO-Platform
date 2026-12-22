@@ -65,7 +65,7 @@ vi.mock('./pages/admin/activity/ActivityPage.jsx', () => page('activity'))
 vi.mock('./pages/reports/KpiMapping', () => page('province-owners'))
 vi.mock('./pages/mojri/MojriImport', () => page('mojri'))
 vi.mock('./pages/Admin', () => page('admin'))
-vi.mock('./pages/reports/LifecycleGaps.jsx', () => page('gaps'))
+vi.mock('./pages/insights/gaps/GapsPage.jsx', () => page('gaps'))
 vi.mock('./pages/drivetest/SiteList', () => page('dt-sites'))
 // The standard no-access screen, which every refused route now shows.
 vi.mock('./components/NoAccess', () => page('no-access'))

@@ -5,7 +5,7 @@ this module only writes them. Two sheets:
 
 * **Villages** -- one row per village, with who owns it under every lens, both
   authorities' standing and dates, Mojri's standing and why nobody owns it
-  when nobody does. Bold frozen header, a filter on every column.
+  when nobody does. The look of every Insights file (``insights_sheet.py``).
 * **Summary** -- what the file is a list *of*: the figure, the filter, how
   many villages, when and by whom it was exported. A column of village ids
   with no statement of what they are is the file that gets misread a week
@@ -25,20 +25,23 @@ from datetime import date, datetime, timezone
 from openpyxl import Workbook
 from openpyxl.cell import WriteOnlyCell
 from openpyxl.styles import Alignment, Font
-from openpyxl.utils import get_column_letter
 
 from app.core import jalali
+from app.core.spreadsheet import formula_safe
 from app.services.dt_site_export import cell_value
+from app.services.insights_sheet import filter_on, open_sheet
 
 #: Column header -> the row key it reads, and its width.
 COLUMNS: list[tuple[str, str, int]] = [
     ("Village ID", "village_code", 14),
     ("Village name", "village_name", 28),
+    ("Site ID", "site_code", 14),
     ("Province", "province", 18),
     ("CRA region", "region", 16),
     ("Regional manager", "rm", 18),
     ("Coordinator", "coordinator", 18),
     ("Contractor", "contractor", 22),
+    ("Drive test", "dt", 12),
     ("ICT status", "ict_status", 12),
     ("ICT date", "ict_date", 12),
     ("CRA status", "cra_status", 12),
@@ -97,32 +100,27 @@ class BuiltWorkbook:
 def build(rows: Iterable[dict], meta: ExportMeta) -> BuiltWorkbook:
     """Write the Villages and Summary sheets; return the rewound file."""
     wb = Workbook(write_only=True)
-    columns = [c for c in COLUMNS if c[1] not in meta.omit]
-    count = _write_villages(wb.create_sheet("Villages"), rows, columns)
+    count = add_villages(wb, rows, meta.omit)
     _write_summary(wb.create_sheet("Summary"), meta, count)
+    return finish(wb, count)
 
+
+def finish(wb: Workbook, count: int) -> BuiltWorkbook:
     target = tempfile.SpooledTemporaryFile(max_size=_SPOOL_BYTES)
     wb.save(target)
     target.seek(0)
     return BuiltWorkbook(file=target, rows=count)
 
 
-def _write_villages(ws, rows: Iterable[dict], columns: list[tuple[str, str, int]]) -> int:
-    # Set before the first row: write-only sheets emit their view and column
-    # settings ahead of the data.
-    ws.freeze_panes = "A2"
-    for index, (_, _, width) in enumerate(columns, start=1):
-        ws.column_dimensions[get_column_letter(index)].width = width
-
-    ws.append([_header(ws, title) for title, _, _ in columns])
+def add_villages(wb: Workbook, rows: Iterable[dict], omit: frozenset[str] = frozenset()) -> int:
+    """The Villages sheet, one line per row; answers how many there are."""
+    columns = [c for c in COLUMNS if c[1] not in omit]
+    ws = open_sheet(wb, "Villages", [title for title, _, _ in columns], (width for _, _, width in columns))
     count = 0
     for row in rows:
         ws.append([_cell(ws, key, row.get(key)) for _, key, _ in columns])
         count += 1
-
-    # The filter covers the header and every row: a reader with a thousand
-    # villages reads this file by filtering it.
-    ws.auto_filter.ref = f"A1:{get_column_letter(len(columns))}{count + 1}"
+    filter_on(ws, len(columns), count)
     return count
 
 
@@ -136,10 +134,10 @@ def _cell(ws, key: str, value):
     if key in _DATE_KEYS:
         return jalali.format_shamsi(value) if value else None
     if key in _RTL_KEYS and value:
-        cell = WriteOnlyCell(ws, value=cell_value(value))
+        cell = WriteOnlyCell(ws, value=formula_safe(cell_value(value)))
         cell.alignment = _RTL
         return cell
-    return cell_value(value)
+    return formula_safe(cell_value(value))
 
 
 def _write_summary(ws, meta: ExportMeta, count: int) -> None:
@@ -155,7 +153,7 @@ def _write_summary(ws, meta: ExportMeta, count: int) -> None:
         ("Exported by", meta.exported_by),
     ]
     for label, value in lines:
-        ws.append([_header(ws, label), value])
+        ws.append([_header(ws, label), formula_safe(value)])
 
 
 def filename(gap: str, file_key: str, *, generated_on: date | None = None) -> str:

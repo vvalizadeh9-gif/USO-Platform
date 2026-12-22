@@ -145,7 +145,8 @@
 }
 .ik-icon-button:hover { background: var(--uep-hm-fill); }
 :is(.ik-top, .ik-head) :is(.ik-icon-button, .uep-icon-btn):is(:hover, .is-open) { background: var(--uep-hm-pale); }
-.ik-icon-button[aria-busy='true'] { opacity: .5; }
+.ik-icon-button:is([aria-busy='true'], :disabled) { opacity: .5; }
+.ik-page .ik-icon-button:disabled { background: none; cursor: default; }
 .ik-top .uep-bell-dot { top: 2px; right: 2px; border-color: var(--uep-ik-band); background: var(--uep-hm-ink); color: var(--uep-hm-card); }
 .ik-top .ik-avatar { background: var(--uep-hm-ink); color: var(--uep-hm-card); font-weight: var(--uep-weight-semibold); }
 .ik-top .ik-avatar:hover { background: var(--uep-hm-ink-over); }
@@ -158,6 +159,8 @@
 .ik-head h1 { font-size: 32px; line-height: 40px; letter-spacing: -0.025em; }
 .ik-head h1 i { display: inline-block; }
 .ik-filters { display: flex; align-items: center; gap: 8px; min-width: 0; margin-left: auto; }
+.ik-head .ik-aside { margin-left: auto; }
+.ik-aside b { font-size: 16px; font-variant-numeric: tabular-nums; }
 .ik-filters > *, .ik-head > :not(.ik-filters) { flex: none; }
 /* With a long name on a laptop, only this field gives way. */
 .ik-filters > .ik-select.is-grow { flex: 0 1 auto; min-width: 96px; }
@@ -178,6 +181,11 @@
 .ik-words.is-small button { height: 36px; padding: 0 14px; border-radius: var(--uep-hm-r-tile); color: var(--uep-hm-sub); }
 .ik-words.is-small button:hover { background: var(--uep-hm-fill); color: var(--uep-hm-ink); }
 .ik-words button[aria-pressed='true'], .ik-words button[aria-pressed='true']:hover { background: var(--uep-hm-ink); color: var(--uep-hm-card); }
+
+/* The pill of a sliding switch, behind the words. */
+.ik-words.is-sliding { position: relative; isolation: isolate; }
+.ik-words.is-sliding > i { position: absolute; z-index: -1; inset: 0 auto 0 0; border-radius: var(--uep-hm-r-tile); background: var(--uep-hm-ink); transition: transform 300ms var(--uep-ease-calm), width 300ms var(--uep-ease-calm); }
+.ik-words.is-sliding button[aria-pressed='true'], .ik-words.is-sliding button[aria-pressed='true']:hover { background: none; }
 
 .ik-select { position: relative; }
 button.ik-field {
@@ -549,10 +557,18 @@ button.ik-chip { display: flex; align-items: center; gap: 6px; min-width: 0; hei
 .ik-villages b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ik-villages span { color: var(--uep-hm-sub); }
 .ik-villages :is(b, span):nth-child(even) { text-align: right; white-space: nowrap; }
+.ik-villages li:has(> a) { display: block; padding: 0; }
+.ik-villages a { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; padding: 10px 12px; border-radius: var(--uep-hm-r-tile); color: inherit; text-decoration: none; }
+.ik-villages a:hover { background: var(--uep-hm-soft); }
+.ik-villages a b:first-child { text-align: left; }
+.ik-drawer-root .ik-villages a:focus-visible { outline: 3px solid var(--uep-hm-ink); outline-offset: -3px; }
+.ik-drawer > header:has(> .ik-icon-button:first-child) { padding-left: 12px; }
 .ik-drawer-body > .ik-second-button { display: flex; margin: 12px auto 0; }
 
 .ik-tip { position: fixed; z-index: 55; min-width: 150px; padding: 10px 14px; border-radius: var(--uep-hm-r-box); background: var(--uep-hm-ink); color: var(--uep-hm-card); font: var(--uep-weight-regular) 14px/20px var(--uep-font-text); pointer-events: none; }
 .ik-tip p { display: flex; align-items: center; gap: 8px; }
+.ik-tip p > span { min-width: 36px; text-align: right; font-variant-numeric: tabular-nums; }
+.ik-tip .is-dim { opacity: .65; }
 .ik-tip strong { margin-left: auto; padding-left: 16px; font-weight: var(--uep-weight-semibold); }
 
 .ik-bones { gap: 16px; }
@@ -568,6 +584,9 @@ button.ik-chip { display: flex; align-items: center; gap: 6px; min-width: 0; hei
 /* ---- 8. Motion: one entrance; the charts grow again when a filter changes. ---- */
 @keyframes ik-open { from { opacity: 0; transform: translateY(-6px); } }
 @keyframes ik-slide { from { opacity: 0; transform: translateY(-6px); } }
+@keyframes ik-side-in { from { opacity: 0; transform: translateX(24px); } }
+@keyframes ik-side-out { to { opacity: 0; transform: translateX(24px); } }
+@keyframes ik-fade-out { to { opacity: 0; } }
 @keyframes ik-fade { from { opacity: 0; } }
 @keyframes ik-pulse { from { opacity: .5; } }
 @keyframes ik-drop { from { clip-path: inset(0 0 100%); } to { clip-path: inset(0 0 -20px); } }
@@ -578,6 +597,9 @@ button.ik-chip { display: flex; align-items: center; gap: 6px; min-width: 0; hei
 @keyframes ik-wipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
 @keyframes ik-tap { 0% { opacity: 0; transform: scale(.6); } }
 
+.is-by-side .ik-drawer { animation-name: ik-side-in; }
+.is-leaving .ik-drawer { animation: ik-side-out 180ms var(--uep-ease-calm) forwards; }
+.is-leaving .ik-scrim { animation: ik-fade-out 180ms forwards; }
 .ik-total:hover .ik-badge-mark { animation: ik-tap 500ms var(--uep-ease-calm); }
 .ik-page.is-entering {
   .ik-band { animation: ik-drop 800ms var(--uep-ease-calm) backwards; }

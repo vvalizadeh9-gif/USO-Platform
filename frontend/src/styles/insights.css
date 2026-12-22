@@ -178,7 +178,7 @@ button.ins-h-r:hover { color: var(--ink); text-decoration: underline; text-under
 /* One rule for every Insights page: with reduced motion on (the system
    setting or ?motion=reduce, both written to <html data-uep-motion>), nothing
    moves. */
-:root[data-uep-motion='reduce'] :is(.ins, .dtx, .rp, .uep-tile, .gap-drawer, .uep-tile *, .ins *, .dtx *, .rp *, .gap-page *) {
+:root[data-uep-motion='reduce'] :is(.ins, .dtx, .rp, .uep-tile, .uep-tile *, .ins *, .dtx *, .rp *) {
   animation: none !important; transition: none !important;
 }
 

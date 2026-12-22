@@ -155,6 +155,18 @@ export function monthProgress(year, month, now = new Date()) {
  * moment, so the board and the email never name different days.
  */
 export function shamsiDayLabel(value) {
+  const day = shamsiDay(value)
+  return day && toPersianDigits(`${day.year}/${day.month}/${day.day}`)
+}
+
+/** "12 Azar 1405": the same day in English, for the Insights pages. */
+export function shamsiDayLabelEn(value) {
+  const day = shamsiDay(value)
+  return day && `${Number(day.day)} ${SHAMSI_MONTHS_EN[Number(day.month) - 1]} ${day.year}`
+}
+
+/** A moment's Shamsi day in Tehran, month and day in two digits, or null. */
+function shamsiDay(value) {
   if (value == null) return null
   const moment = value instanceof Date ? value : new Date(value)
   if (Number.isNaN(moment.getTime())) return null
@@ -172,7 +184,7 @@ export function shamsiDayLabel(value) {
   const part = (type) => parts.find((p) => p.type === type)?.value
   const year = Number(part('year'))
   if (!(year >= FIRST_SHAMSI_YEAR && year <= LAST_SHAMSI_YEAR)) return null
-  return toPersianDigits(`${year}/${part('month')}/${part('day')}`)
+  return { year, month: part('month'), day: part('day') }
 }
 
 /**
