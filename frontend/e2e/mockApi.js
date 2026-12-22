@@ -9,7 +9,7 @@ import { myWorkList, myWorkSuggestions, myWorkVillage } from './myWorkFixtures.j
 import { validationEmail, validationGroup, validationList, validationSheet, validationVillages } from './validationFixtures.js'
 import { pipMy, pipRevisions } from './planFixtures.js'
 import { rpArea, rpMonth } from './rolesFixtures.js'
-import { rpStatusDrill } from './statusFixtures.js'
+import * as ST from './statusFixtures.js'
 import * as INS from './insightsFixtures.js'
 import { explorerSite, explorerSites } from './explorerFixtures.js'
 import * as SB from './submissionsFixtures.js'
@@ -127,11 +127,13 @@ const PATTERNS = [
   [/^\/explorer\/sites\/\d+$/, explorerSite],
   [/^\/submissions\/batches\/\d+$/, (url) => SB.batch(Number(url.split('/').pop()))],
   [/^\/hc\/batches\/\d+$/, (url) => W.hcBatchDetail(Number(url.split('/').pop()))],
-  [/^\/kpi\/status$/, INS.insightsStatus],
-  [/^\/kpi\/status\/holders$/, INS.statusHolders],
-  [/^\/kpi\/status\/panel$/, INS.statusPanel],
+  [/^\/kpi\/status$/, ST.status],
+  [/^\/kpi\/status\/holders$/, ST.holders],
+  [/^\/kpi\/status\/national$/, ST.national],
+  [/^\/kpi\/status\/panel$/, ST.panel],
+  [/^\/kpi\/status\/panel\/villages$/, ST.panelVillages],
   [/^\/admin\/activity\/summary$/, INS.activitySummary],
-  [/^\/kpi\/status\/drill$/, rpStatusDrill],
+  [/^\/kpi\/status\/drill$/, ST.rpStatusDrill],
   [/^\/pip\/revisions$/, (url) => pipRevisions(url)],
   [/^\/pip\/my$/, (url) => pipMy(url)],
   [/^\/me\/queues\/[^/]+\/items$/, (url) => F.queueItems(url)],
@@ -160,6 +162,14 @@ export async function signIn(page, user = F.PM) {
         contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         headers: { 'content-disposition': 'attachment; filename="UEP_acceptance-villages.xlsx"' },
         body: villagesXlsx(230),
+      })
+    }
+    if (path === '/kpi/status.xlsx' || path === '/kpi/status/panel/villages.xlsx') {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        headers: { 'content-disposition': 'attachment; filename="UEP_status-villages.xlsx"' },
+        body: villagesXlsx(60),
       })
     }
     if (path === '/gaps/villages.xlsx') {

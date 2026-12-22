@@ -25,17 +25,21 @@ function useTypeAhead(options) {
  * arrows, Home, End, letters, Enter, Escape.
  *
  * @param {{ label: string, options: {value: string, label: string}[], value: string,
- *   onChange: (value: string) => void, changed?: boolean, grow?: boolean }} props
+ *   onChange: (value: string) => void, changed?: boolean, grow?: boolean,
+ *   placeholder?: string, startOpen?: boolean }} props
  *   changed: the filter is not at its default, so the field is white.
  *   grow: this field gives way when the row is full.
+ *   placeholder: what the field reads while nothing is chosen (no option has `value`).
+ *   startOpen: open as soon as it appears, for a field that follows from another one.
  */
-export default function SelectField({ label, options, value, onChange, changed = false, grow = false }) {
+export default function SelectField({ label, options, value, onChange, changed = false, grow = false, placeholder, startOpen = false }) {
   const id = useId()
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(startOpen)
   const boxRef = useRef(null)
   const buttonRef = useRef(null)
-  const chosen = Math.max(0, options.findIndex((o) => o.value === value))
-  const name = options[chosen]?.label ?? label
+  const found = options.findIndex((o) => o.value === value)
+  const chosen = placeholder ? found : Math.max(0, found)
+  const name = options[chosen]?.label ?? placeholder ?? label
 
   const close = useCallback((refocus) => {
     setOpen(false)
@@ -81,7 +85,7 @@ export default function SelectField({ label, options, value, onChange, changed =
 }
 
 function OptionList({ id, label, options, chosen, onTake, onClose }) {
-  const [at, setAt] = useState(chosen)
+  const [at, setAt] = useState(Math.max(0, chosen))
   const listRef = useRef(null)
   // The list follows the keyboard only, so it never moves under the mouse.
   const byKey = useRef(true)
