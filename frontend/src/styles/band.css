@@ -37,6 +37,11 @@
 }
 .uep-band-ring:last-child { animation-delay: calc(var(--uep-band-ring-cycle) / 2); }
 
+/* A work page (UEP-75): one movement, over in under 5 seconds, then rest. */
+.uep-band-waves.is-once .uep-band-arc { animation: uep-band-breathe var(--uep-band-once-arc) ease-in-out; }
+.uep-band-waves.is-once .uep-band-ring { animation: uep-band-travel var(--uep-band-once-ring) ease-out; }
+.uep-band-waves.is-once .uep-band-ring:last-child { animation-delay: var(--uep-band-once-delay); }
+
 .uep-band-waves.is-paused circle { animation-play-state: paused; }
 
 .uep-band-pause {

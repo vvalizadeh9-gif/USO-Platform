@@ -94,7 +94,7 @@ for (const viewport of VIEWPORTS) {
     test('contractor: Acceptance dashboard', async ({ page }) => {
       await asContractor(page)
       await page.goto('/reports/acceptance')
-      await expect(page.getByText('In acceptance').first()).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'Where it is stuck' })).toBeVisible()
       await check(page, 'acceptance', viewport)
     })
 

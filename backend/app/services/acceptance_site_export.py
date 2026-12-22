@@ -55,16 +55,37 @@ def build_site_list_export(
     generated_on: date | None = None,
 ) -> bytes:
     """Build the .xlsx for one figure's site list. Returns the file bytes."""
+    return build_village_sheet(
+        rows,
+        columns=COLUMNS,
+        widths=WIDTHS,
+        label=label,
+        total=total,
+        sites=len({r.get("site_id") for r in rows}),
+        generated_on=generated_on,
+    )
+
+
+def build_village_sheet(
+    rows: list[dict],
+    *,
+    columns: list[tuple[str, str]],
+    widths: list[int],
+    label: str,
+    total: int,
+    sites: int,
+    generated_on: date | None = None,
+) -> bytes:
+    """One village per row under the header block every acceptance file has."""
     wb = Workbook()
     ws = wb.active
     ws.title = "Acceptance Sites"
 
     stamp = jalali.format_shamsi(generated_on or date.today())
-    sites = len({r.get("site_id") for r in rows})
 
     ws["A1"] = "Acceptance — villages behind a figure"
     ws["A1"].font = _TITLE_FONT
-    ws["A2"] = f"Figure: {label}"
+    ws["A2"] = cell_value(f"Figure: {label}")
     ws["A2"].font = _META_FONT
     ws["A3"] = (
         f"Generated {stamp} · {total} village row{'' if total == 1 else 's'} · "
@@ -75,21 +96,21 @@ def build_site_list_export(
         ws.cell(row=row, column=1).alignment = Alignment(vertical="center")
 
     header_row = 5
-    for col_idx, (header, _) in enumerate(COLUMNS, start=1):
+    for col_idx, (header, _) in enumerate(columns, start=1):
         cell = ws.cell(row=header_row, column=col_idx, value=header)
         cell.fill = _HEADER_FILL
         cell.font = _HEADER_FONT
-        ws.column_dimensions[get_column_letter(col_idx)].width = WIDTHS[col_idx - 1]
+        ws.column_dimensions[get_column_letter(col_idx)].width = widths[col_idx - 1]
 
     for offset, row in enumerate(rows, start=header_row + 1):
-        for col_idx, (_, key) in enumerate(COLUMNS, start=1):
+        for col_idx, (_, key) in enumerate(columns, start=1):
             ws.cell(row=offset, column=col_idx, value=cell_value(row.get(key)))
 
     # The header stays put while scrolling and every column gets a filter: a
     # reader with four hundred sites reads this file by filtering it.
     ws.freeze_panes = ws.cell(row=header_row + 1, column=1)
     ws.auto_filter.ref = (
-        f"A{header_row}:{get_column_letter(len(COLUMNS))}{header_row + len(rows)}"
+        f"A{header_row}:{get_column_letter(len(columns))}{header_row + len(rows)}"
     )
 
     buf = io.BytesIO()

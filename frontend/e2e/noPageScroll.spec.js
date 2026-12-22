@@ -21,9 +21,9 @@ const PAGES = [
   // The Monthly Plan tabs: monthlyPlan.spec.js.
   // The Health check, Drive test and Explorer list pages: workPages.spec.js.
   // Explorer's site record page: explorer.spec.js.
-  { name: 'Acceptance Fully accepted', path: '/reports/acceptance', ready: 'Month by month', fits: true, body: '.dtx' },
-  { name: 'Acceptance ICT', path: '/reports/acceptance?tab=ict', ready: 'Month by month', fits: true, body: '.dtx' },
-  { name: 'Acceptance CRA', path: '/reports/acceptance?tab=cra', ready: 'Month by month', fits: true, body: '.dtx' },
+  { name: 'Acceptance Fully accepted', path: '/reports/acceptance', ready: 'Month by month', fits: true, body: '.ik-stage' },
+  { name: 'Acceptance ICT', path: '/reports/acceptance?tab=ict', ready: 'Month by month', fits: true, body: '.ik-stage' },
+  { name: 'Acceptance CRA', path: '/reports/acceptance?tab=cra', ready: 'Month by month', fits: true, body: '.ik-stage' },
   // UEP-21 Submissions: all three views and a batch (1366×768 in submissions.spec.js).
   { name: 'Submissions Ready', path: '/submissions', ready: 'Ready to submit', fits: true },
   { name: 'Submissions Batches', path: '/submissions?view=batches', ready: 'All batches', fits: true },

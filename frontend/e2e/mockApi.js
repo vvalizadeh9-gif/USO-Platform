@@ -13,7 +13,7 @@ import { rpStatusDrill } from './statusFixtures.js'
 import * as INS from './insightsFixtures.js'
 import { explorerSite, explorerSites } from './explorerFixtures.js'
 import * as SB from './submissionsFixtures.js'
-import { accxDashboard, accxDrill, accxProgress } from './accxFixtures.js'
+import { accxDashboard, accxDrill, accxProgress, accxVillages } from './accxFixtures.js'
 import { dtxDashboard, dtxDrill } from './dtxFixtures.js'
 import { casesCase, casesCategories, casesHistory, casesInbox } from './casesFixtures.js'
 import { FILTER_OPTIONS, siteVillages } from '../src/pages/explorer/fixtures.js'
@@ -72,6 +72,7 @@ const ROUTES = {
   '/acceptance/progress': accxProgress,
   '/acceptance/dashboard': accxDashboard,
   '/acceptance/dashboard/drill': accxDrill,
+  '/acceptance/dashboard/villages': accxVillages,
   '/reference/provinces': [],
   '/drive-test/pipeline/summary': W.pipelineSummary,
   '/hc/contractors/load': W.contractorLoad,
@@ -151,6 +152,14 @@ export async function signIn(page, user = F.PM) {
         contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         headers: { 'content-disposition': 'attachment; filename="UEP_DT-assignment_26-Nov-2026.xlsx"' },
         body: villagesXlsx(3),
+      })
+    }
+    if (path === '/acceptance/dashboard/export') {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        headers: { 'content-disposition': 'attachment; filename="UEP_acceptance-villages.xlsx"' },
+        body: villagesXlsx(230),
       })
     }
     if (path === '/gaps/villages.xlsx') {

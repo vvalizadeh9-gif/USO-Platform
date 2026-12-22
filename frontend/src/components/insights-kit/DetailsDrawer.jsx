@@ -1,0 +1,87 @@
+import { useEffect, useId, useRef } from 'react'
+import { createPortal } from 'react-dom'
+import { useDialogFocus } from '../useDialogFocus'
+import Icon from '../Icon'
+import Glyph from './Glyph'
+
+/**
+ * The details of one figure: a white sheet at the right, over the page. Esc
+ * and the scrim close it, and focus goes back to the card it came from.
+ *
+ * @param {{ path: { key: string, name: string }[], onStep: (i: number) => void, summary: React.ReactNode,
+ *   onClose: () => void, footer: React.ReactNode, children: React.ReactNode }} props
+ *   path: the steps to here; the last one is the title.
+ */
+export default function DetailsDrawer({ path, onStep, summary, onClose, footer, children }) {
+  const id = useId()
+  const panelRef = useRef(null)
+  const titleRef = useRef(null)
+  useDialogFocus(true, panelRef, onClose)
+  // The row that was pressed is gone after a step, so the title takes focus.
+  const here = path.map((step) => step.key).join('/')
+  useEffect(() => titleRef.current?.focus(), [here])
+  const back = path.slice(0, -1)
+  return createPortal(
+    <div className="ik-drawer-root">
+      <div className="ik-scrim" onClick={onClose} data-testid="scrim" />
+      <aside ref={panelRef} className="ik-drawer" role="dialog" aria-modal="true" aria-labelledby={id}>
+        <header>
+          <div>
+            {back.length > 0 && (
+              <nav aria-label="Path">
+                {back.map((step, i) => (
+                  <span key={step.key}>
+                    {i > 0 && <span aria-hidden="true">/</span>}
+                    <button type="button" onClick={() => onStep(i)}>{step.name}</button>
+                  </span>
+                ))}
+              </nav>
+            )}
+            <h2 id={id} ref={titleRef} tabIndex={-1}>{path[path.length - 1].name}</h2>
+            <p>{summary}</p>
+          </div>
+          <button type="button" className="ik-icon-button" aria-label="Close" onClick={onClose}><Glyph name="close" /></button>
+        </header>
+        <div className="ik-drawer-body" tabIndex={0} role="region" aria-labelledby={id}>{children}</div>
+        <footer>{footer}</footer>
+      </aside>
+    </div>,
+    document.body,
+  )
+}
+
+/** One way to break the figure down. A row opens that part.
+ * @param {{ title: string, rows: { key: string, name: string, n: number }[], onOpen: (key: string) => void }} props */
+export function BreakdownSection({ title, rows, onOpen, format }) {
+  const total = rows.reduce((sum, row) => sum + row.n, 0)
+  const most = Math.max(1, ...rows.map((row) => row.n))
+  return (
+    <section className="ik-breakdown">
+      <h3>{title}</h3>
+      {rows.map((row) => (
+        <button key={row.key} type="button" onClick={() => onOpen(row.key)}>
+          <span title={row.name}>{row.name}</span>
+          <u aria-hidden="true"><i style={{ width: `${(row.n / most) * 100}%` }} /></u>
+          <b>{format(row.n)}</b>
+          <small>{total ? Math.round((row.n / total) * 100) : 0}%</small>
+        </button>
+      ))}
+    </section>
+  )
+}
+
+/** The drawer's two buttons: Export (when allowed) and the main one. */
+export function DrawerButtons({ onExport, exporting, main, onMain, back = false }) {
+  return (
+    <>
+      {onExport && (
+        <button type="button" className="ik-second-button" aria-busy={exporting} onClick={exporting ? undefined : onExport}>
+          <Icon name="download" size={20} />{exporting ? 'Preparing' : 'Export'}
+        </button>
+      )}
+      <button type="button" className="ik-main-button" onClick={onMain}>
+        {back && <Glyph name="left" size={18} />}{main}{!back && <Glyph name="arrow" size={18} />}
+      </button>
+    </>
+  )
+}

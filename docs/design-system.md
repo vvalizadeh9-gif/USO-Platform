@@ -74,8 +74,99 @@ Example: https://claude.ai/artifact/QaiPjYrGaGxYVwgRHRn5wG, source `../home-unit
 - **Card:** white, no pastel header, a solid tile in the app colour with a white icon, a round arrow button, thin lines between rows. No boxes inside cards.
 - **App colours** appear only on icon tiles. App icons are the two-tone set in `icons.js`.
 
+## Insights pages (decided on the Drive test page, 22 December 2026)
+
+**Start every next screen from this section.** Copy the frame, then fill it with the new page's own content.
+
+- Live example: https://claude.ai/artifact/U8DDfZqxaJGdsrS5XoQfMR
+- Code: `frontend/src/components/insights-kit/` (the frame, filters, cards, charts and details drawer), `src/shell/InsightsSideBar.jsx`, `src/styles/insights-kit.css`, tokens `--uep-ik-*`. A page joins by adding its route to `FRAMED_PAGES` in `src/shell/AppShell.jsx` and rendering `InsightsPage`. First page: Acceptance (UEP-75).
+
+### Rules Vahid set
+1. A newcomer understands a card in one look. If it needs a sentence, change the drawing.
+2. Clean and simple wins. One kind of number on a chart, the rest in the tooltip.
+3. Size a box from its content. Nothing is large only to fill space.
+4. No extra data: no counts in filter lists, no percentages on the totals, no summing-up sentence.
+5. Show all the parts, never "top 4 of 6".
+6. The numbers of a card always add up, and match the totals.
+
+### Frame
+| Part | Value |
+|---|---|
+| Side bar | white, 256px (240 up to 1500px wide, 224 up to 1340). Rows 44px (40 on laptops), corner 12, name Inter 600 16/24 in `#5C5C57`, icon 24px |
+| Current page | solid `#FFCC00` with ink text. Hover on the others: `#F7F7F4` |
+| App name | ink tile 32px, corner 12, white icon, Poppins 600 16/24 |
+| Band | `#FFDA48` (halfway between the yellow and its pale layer), `#FFF6D1` layer 18px below, inset 14px, bottom corners 32. Height: top bar + 132px. Home and sign-in keep `#FFCC00` |
+| Waves | the locked lines. Here they move once, under 5 seconds, then rest, so there is no pause button |
+| Top bar | 64px (56 on screens up to 800px high): search 360px (320 on laptops) with Ctrl K, then Export, notifications, account. Icon buttons 40px, corner 12, hover `#FFE88F` |
+| Title row | 48px: page title Poppins 600 32/40 (28/36 up to 1340px), filters on the right |
+| Content | max 1720px, sides 32, gaps 16 (20 on large screens), 28 to 56px free at the bottom |
+| Ground | `#F1F1ED` |
+
+Large screen here means at least 1500px wide and 900px high.
+
+### Filters and lists
+- Always visible in the title row. Never behind a button.
+- Two choices: both shown as words. The chosen one is a solid ink pill, corner 16.
+- More choices: field 40px, corner 16, white at 50%, arrow on the right. A changed filter turns white. Pointed at or open: white with a 2px ink line. An x clears all.
+- List: white card 8px below, corner 24, 1px line, 8px padding. Rows 40px, corner 12, **names only**, tick and `#FFF6D1` on the chosen one. Keyboard: arrows, Home, End, letters, Enter, Esc.
+- Tabs inside a card: same pill at 36px, corner 12. No tray behind them.
+
+### Cards
+- White, corner 24, shadow `0 10px 24px -12px #1A1A1A1F`, padding 12/20/16 (16/24/20 on large screens). Title Poppins 600 20/28.
+- Legend beside the title: 12px marks, corner 4, 14px grey text.
+- Arrow button that opens details: round, 40px, white with a soft shadow, solid ink on hover.
+- Chosen row or column: `#FFF6D1`. A chosen filter from another card is a small chip with an x in the title row.
+
+### Colour in data: four, no more
+| Colour | Meaning |
+|---|---|
+| Blue `#1E40AF` (pale `#9DB2E6`) | on air |
+| Green `#0B7A5B` | tested, done |
+| Yellow `#E0A100` | ongoing |
+| Red `#C02A30` (pale `#F3C0C3`) | problem, missed, gap |
+
+Pending and "now" are ink. Not started is grey `#85857D`. A start value is `#C4C4BC`, a basket `#D4D4CE`. Colour always comes with a name.
+
+### Totals (KPI cards)
+- One row, 120px high (132 on large screens). Name 14/20 semibold, number Poppins 600 24px (28), unit in grey, villages 14px below, then the progress line. Tile 40px (44), 36 up to 1340px.
+- **No percentages.** The progress line shows the share.
+- Parts of one total share one very pale yellow card (`#FFFAEA`) and are written as a sum: Pending = Ongoing + Problematic + Not started. When the parts do not add up to the total (a past year), the card is white with no signs.
+- Icons are Home's app icons with a small badge, on a pale tile.
+- Numbers and lines move from the old value to the new one. Pointing at a part lights its share in its total.
+
+### Month chart
+- One column per month, 34px wide, corner 6, a slim 8px bar beside it for the second value. The missed part is pale red on top, with the missed number in red above. The plan is a smooth 2.5px ink line, dotted grey after the open month.
+- The open month is judged by its plan by today.
+- No axis and no grid. Everything else is in the dark tooltip, on hover and on keyboard focus.
+- Gap view: two 3px lines since the project began, a red band between them (10% to 28%), the gap of every month written inside, names at the line ends.
+
+### Steps card: what we had, what came in, what went out, what is left
+- Four bars: start grey, added blue with +, taken off green with −, now ink. Thin lines carry the level from one bar to the next.
+- Bars 24px (28), corner 6, chart at most 176px (208) high, numbers Poppins 600 20/28 above the bars, names 14px semibold below.
+- When the totals dwarf the changes, the totals are cut short and carry a white slash.
+
+### One line each: a ranked list
+- Name (112px), bar, number. Largest first, every part shown.
+- Bar 18px on laptops, 24px on large screens, corner 6. **No grey track behind it.** Number Inter 600 16px, right aligned.
+- A row is a button that filters the card beside it.
+
+### Waiting time
+- One column per age band, up to 38px wide, corner 6, stacked by status with 3px gaps, total above, band name below, legend at the bottom.
+
+### Motion
+Cards rise 20px in 0.6s, columns grow and lines wipe in 0.7s, once. A filter change moves only the numbers and the charts. Reduced motion turns all of it off.
+
+### Rejected, do not repeat
+Rings and donuts as main charts, bright tiles, percentages on totals, filter pop-ups, counts in lists, large number cards, grey track behind thick bars, boxes inside cards, more than four data colours.
+
+### Acceptance (UEP-75): what differs
+- Blue is drive-tested and green is accepted.
+- The totals carry percentages, each a share of the drive-tested villages.
+- A switch beside the title (ICT and CRA, ICT, CRA) changes the whole page.
+- Narrow screens: from 1180px down the page scrolls and the cards stack; under 768px they are one column and the app's phone header and bottom bar stay.
+
 ## Not decided yet
-Side bar, page header on the other pages, tables, filters and chart colours. Decide them on the next page and add them here.
+Forms inside work pages and tables. Decide them on the next page and add them here.
 
 ## KPI cards and status colours (closed by Vahid, 22 Dec 2026)
 

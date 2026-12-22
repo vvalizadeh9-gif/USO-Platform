@@ -7,6 +7,9 @@ header is the page.**
 
 - **Rail (`shell/AppRail.jsx`), shown on every desktop page except Home, 200px (UEP-49).**
   Home has its own top bar on its band instead (UEP-73, `uep-home.md`).
+  A page listed in `FRAMED_PAGES` (`shell/AppShell.jsx`; Acceptance since UEP-75)
+  has the Insights side bar (`shell/InsightsSideBar.jsx`) and its own top bar, and is
+  light only. On a phone it keeps the slim header and the bottom bar.
   Top: the yellow UEP mark (links to Home), the app launcher and the collapse
   button (`RailBrand.jsx`). Middle: Home, then inside an app the app's tile
   and name and its pages as plain text rows (no per-page tiles; section names

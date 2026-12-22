@@ -1,15 +1,12 @@
-// UEP-47 smoke: the one 52px page header (Design C) on Drive Test,
-// each Acceptance tab and the Explorer list, at 1440×900 and 1366×768, in
-// both themes; Home has its own top bar instead (home.spec.js). The header is exactly 52px, the two dashboards do not
-// scroll, and nothing logs a console error.
+// UEP-47 smoke: the one 52px page header (Design C) on Drive Test
+// and the Explorer list, at 1440×900 and 1366×768, in
+// both themes; Home has its own top bar instead (home.spec.js), and so does the Acceptance dashboard
+// (accDashboard.spec.js). The header is exactly 52px, the dashboard does not scroll, and nothing logs a console error.
 import { expect, test } from '@playwright/test'
 import { signIn } from './mockApi.js'
 
 const PAGES = [
   { name: 'Drive Test', path: '/reports/drive-test', ready: 'Month by month', fits: true },
-  { name: 'Acceptance', path: '/reports/acceptance', ready: 'Month by month', fits: true },
-  { name: 'Acceptance ICT', path: '/reports/acceptance?tab=ict', ready: 'Month by month', fits: true },
-  { name: 'Acceptance CRA', path: '/reports/acceptance?tab=cra', ready: 'Month by month', fits: true },
   { name: 'Explorer', path: '/explorer', ready: 'Explorer', header: 'shell-header' },
 ]
 
@@ -51,7 +48,7 @@ test.describe('page header interactions', () => {
 
   test('Ctrl K and / focus the search; the filter popover applies at once', async ({ page }) => {
     await signIn(page)
-    await page.goto('/reports/acceptance')
+    await page.goto('/reports/drive-test')
     await expect(page.getByRole('heading', { name: 'Month by month' })).toBeVisible()
     const search = page.getByRole('combobox', { name: 'Search sites, villages, provinces and pages' })
     await page.keyboard.press('Control+k')

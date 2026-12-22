@@ -7,6 +7,7 @@ import PageHeader from '../components/PageHeader'
 import { useAuth } from '../context/AuthContext'
 import AppHeader from './AppHeader'
 import AppRail from './AppRail'
+import InsightsSideBar from './InsightsSideBar'
 import MobileBar from './MobileBar'
 import { hasHome } from '../lib/roles'
 import { appRoute, appState, appsFor, locate } from './appRegistry'
@@ -20,6 +21,11 @@ import { lastListSearch } from '../pages/explorer/listModel'
 import '../styles/shell.css'
 
 const UUI_PAGES = new Set(['/reports/drive-test', '/reports/status'])
+
+/** UEP-75: the Insights pages drawn in the UEP design system's own frame
+ * (InsightsSideBar here, components/insights-kit/InsightsPage in the page).
+ * Light only. A page joins by adding its route when it is redesigned. */
+const FRAMED_PAGES = new Set(['/reports/acceptance'])
 
 /**
  * Which page a URL belongs to, for the transition animation: the first path
@@ -66,7 +72,8 @@ const SKINNED_APPS = new Set(['explorer', 'drive-test'])
  * chrome; the page draws its own 52px PageHeader, fed the breadcrumb and the
  * apps through ShellContext. A page with no PageHeader yet gets a plain one
  * from the shell, so search is reachable everywhere. Home has neither rail nor
- * page header (UEP-73). On a phone the old slim header and the bottom bar stay. See docs/design/navigation.md.
+ * page header (UEP-73); a page in FRAMED_PAGES has its own side bar and top bar
+ * (UEP-75). On a phone the old slim header and the bottom bar stay. See docs/design/navigation.md.
  */
 export default function AppShell() {
   const { user, logout, mustChangePassword } = useAuth()
@@ -79,7 +86,8 @@ export default function AppShell() {
   // UEP-73: Home has its own top bar on its band (no rail, no page header)
   // and is light only, with everything that opens from it.
   const onHome = location.pathname === '/home'
-  useApplyTheme(onHome ? 'light' : null)
+  const framed = FRAMED_PAGES.has(location.pathname)
+  useApplyTheme(onHome || framed ? 'light' : null)
   const phone = useMediaQuery(PHONE)
   const [headers, setHeaders] = useState(0)
   const registerHeader = useCallback(() => {
@@ -128,12 +136,13 @@ export default function AppShell() {
       {phone && <AppHeader user={user} apps={apps} crumbs={crumbs} onSignOut={logout} />}
       <ShellContext.Provider value={shell}>
         <div className="uep-shell-body">
-          {!phone && !onHome && (
+          {!phone && framed && <InsightsSideBar app={app} activePage={page} />}
+          {!phone && !onHome && !framed && (
             <AppRail app={rollout ? null : app} activePage={page} counts={counts} late={late}
               apps={apps} user={user} home={rollout} pinned={rollout ? apps.find((a) => a.id === 'insights') : null}
               onSignOut={logout} />
           )}
-          <main className={`main main-${pageMode} uep-shell-main ${isHome ? 'is-home' : ''} ${skinned ? 'is-skin' : ''} ${uui ? 'uui' : ''}`.trim()}>
+          <main className={`main main-${pageMode} uep-shell-main ${isHome ? 'is-home' : ''} ${skinned ? 'is-skin' : ''} ${uui ? 'uui' : ''} ${framed ? 'is-framed' : ''}`.trim()}>
             {!phone && !isHome && headers === 0 && <PageHeader fallback title={page?.label ?? app?.name ?? 'UEP'} />}
             <PageCrumbContext.Provider value={setPageCrumb}>
             <PageModeContext.Provider value={pageModeValue}>
