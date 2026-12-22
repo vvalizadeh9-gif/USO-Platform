@@ -12,6 +12,7 @@ import MobileBar from './MobileBar'
 import { hasHome } from '../lib/roles'
 import { appRoute, appState, appsFor, locate } from './appRegistry'
 import { useHomeData } from './HomeData'
+import { isFramedPage } from './framedPages'
 import { useSessionKeepAlive } from './useSessionKeepAlive'
 import { PageCrumbContext } from './crumbs'
 import { ShellContext } from './shellContext'
@@ -21,11 +22,6 @@ import { lastListSearch } from '../pages/explorer/listModel'
 import '../styles/shell.css'
 
 const UUI_PAGES = new Set(['/reports/drive-test'])
-
-/** UEP-75: the Insights pages drawn in the UEP design system's own frame
- * (InsightsSideBar here, components/insights-kit/InsightsPage in the page).
- * Light only. A page joins by adding its route when it is redesigned. */
-const FRAMED_PAGES = new Set(['/reports/acceptance', '/reports/status', '/reports/map', '/reports/activity', '/reports/ranking', '/reports/gaps'])
 
 /**
  * Which page a URL belongs to, for the transition animation: the first path
@@ -72,7 +68,7 @@ const SKINNED_APPS = new Set(['explorer', 'drive-test'])
  * chrome; the page draws its own 52px PageHeader, fed the breadcrumb and the
  * apps through ShellContext. A page with no PageHeader yet gets a plain one
  * from the shell, so search is reachable everywhere. Home has neither rail nor
- * page header (UEP-73); a page in FRAMED_PAGES has its own side bar and top bar
+ * page header (UEP-73); a page in framedPages.js has its own side bar and top bar
  * (UEP-75). On a phone the old slim header and the bottom bar stay. See docs/design/navigation.md.
  */
 export default function AppShell() {
@@ -86,7 +82,7 @@ export default function AppShell() {
   // UEP-73: Home has its own top bar on its band (no rail, no page header)
   // and is light only, with everything that opens from it.
   const onHome = location.pathname === '/home'
-  const framed = FRAMED_PAGES.has(location.pathname)
+  const framed = isFramedPage(location.pathname)
   useApplyTheme(onHome || framed ? 'light' : null)
   const phone = useMediaQuery(PHONE)
   const [headers, setHeaders] = useState(0)
@@ -136,7 +132,7 @@ export default function AppShell() {
       {phone && <AppHeader user={user} apps={apps} crumbs={crumbs} onSignOut={logout} />}
       <ShellContext.Provider value={shell}>
         <div className="uep-shell-body">
-          {!phone && framed && <InsightsSideBar app={app} activePage={page} />}
+          {!phone && framed && <InsightsSideBar app={app} activePage={page} counts={counts} />}
           {!phone && !onHome && !framed && (
             <AppRail app={rollout ? null : app} activePage={page} counts={counts} late={late}
               apps={apps} user={user} home={rollout} pinned={rollout ? apps.find((a) => a.id === 'insights') : null}

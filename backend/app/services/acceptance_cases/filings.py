@@ -23,7 +23,12 @@ from sqlalchemy import Select, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.core import jalali
-from app.models.acceptance_case import AcceptanceCase, AcceptanceCaseEvent
+from app.models.acceptance_case import (
+    EVENT_REJECTED,
+    AcceptanceCase,
+    AcceptanceCaseEvent,
+    AcceptanceRejectionCategory,
+)
 from app.models.acceptance_workflow import (
     CLAIM_APPROVED,
     REVIEW_PENDING,
@@ -39,6 +44,8 @@ from app.models.workitem import Site, Village, WorkItem
 from app.services.acceptance_validation import evidence_file
 
 from . import history, rules, scope
+from .owners import owner_name
+from .validation_link import proposals
 
 PAGE = 50
 STATUS_OF = {REVIEW_PENDING: "waiting", REVIEW_VALIDATED: "confirmed", REVIEW_RETURNED: "returned"}
@@ -273,6 +280,24 @@ def _comment(db: Session, sub: AcceptanceSubmission) -> str | None:
     return next((t.comment for t in sub.technologies if t.comment), None)
 
 
+def _why(db: Session, sub: AcceptanceSubmission) -> dict | None:
+    """A rejection's reason and owner: as decided, else as the contractor filed."""
+    decided = db.execute(
+        select(AcceptanceCaseEvent, AcceptanceRejectionCategory)
+        .join(AcceptanceCase, AcceptanceCaseEvent.case_id == AcceptanceCase.id)
+        .join(AcceptanceRejectionCategory, AcceptanceCaseEvent.category_id == AcceptanceRejectionCategory.id)
+        .where(AcceptanceCase.village_id == sub.village_id, AcceptanceCase.authority == sub.authority,
+               AcceptanceCaseEvent.kind == EVENT_REJECTED)
+    ).all()
+    for event, category in decided:
+        meta = event.meta or {}
+        if meta.get("submission_id") == sub.id:
+            return {"reason": category.label,
+                    "owner": meta.get("basket_owner") or owner_name(meta.get("owner_role"))}
+    filed = proposals(db, [(sub.id, sub.village_id)]).get(sub.id)
+    return {"reason": filed.category.label, "owner": owner_name(filed.owner_role)} if filed else None
+
+
 def filing_detail(db: Session, user: User, submission_id: int) -> dict | None:
     """One round the user may read, with files, comment and chain; None if not."""
     found = db.execute(
@@ -303,6 +328,7 @@ def filing_detail(db: Session, user: User, submission_id: int) -> dict | None:
     return {
         **row_out(sub, village, site, province, names),
         "comment": _comment(db, sub),
+        "why": _why(db, sub),
         "evidence": [evidence_file(f) for f in files],
         "chain": chain_steps(chain, names),
     }

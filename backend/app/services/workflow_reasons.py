@@ -1,8 +1,9 @@
 """Admin › Reasons (UEP-40): the lists people pick from, kept by the admin.
 
 Three lists. ``dt_send_back`` and ``validation_return`` live in
-``workflow_reasons``; rejection categories keep their own table
-(``acceptance_rejection_categories``) because each one is a basket.
+``workflow_reasons``; rejection reasons keep their own table
+(``acceptance_rejection_categories``), a list per authority, because each one
+sets who owns the village (UEP-82).
 
 Rules for all three: no hard delete (``active`` hides one from the pickers),
 a rename keeps the row id, order is ``sort``. The decisions still store the
@@ -18,19 +19,20 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models.acceptance_case import (
-    BASKET_CONTRACTOR,
     STATE_REJECTED,
     AcceptanceCase,
     AcceptanceRejectionCategory,
 )
-from app.models.reference import Role, User
+from app.models.reference import User
 from app.models.workflow_reason import REASON_KINDS, WorkflowReason
 from app.services.acceptance_cases import transitions
+from app.services.acceptance_cases.owners import is_owner, owner_name
 
 #: The API's kind names (URL) and the table's.
 API_KINDS = {"dt-send-back": "dt_send_back", "validation-return": "validation_return"}
 NOTE_REQUIRED = "Add a note: this reason needs one."
 CODE_MAX = 30
+AUTHORITIES = ("ICT", "CRA")
 
 
 class ReasonError(ValueError):
@@ -117,26 +119,12 @@ def note_missing(db: Session, kind: str, text: str | None) -> bool:
     return any(r.needs_note and r.label.lower() == value for r in list_reasons(db, kind))
 
 
-# ----- rejection categories ---------------------------------------------------
+# ----- rejection reasons ------------------------------------------------------
 
 
-def owner_choices(db: Session) -> list[str]:
-    """Who a category's basket may belong to: the village's own contractor, a
-    role flagged ``is_category_owner``, or a team role that already owns a
-    basket (CpgPso keeps CPG PSO's basket without being a problem-category
-    owner). Each team has its own login."""
-    owning = select(AcceptanceRejectionCategory.basket_role)
-    roles = db.execute(
-        select(Role.name)
-        .where(Role.is_category_owner.is_(True) | Role.name.in_(owning))
-        .order_by(Role.name)
-    ).scalars()
-    return [BASKET_CONTRACTOR, *roles]
-
-
-def _check_owner(db: Session, owner: str) -> str:
-    if owner not in owner_choices(db):
-        raise ReasonError("Choose an owner for this category.")
+def _check_owner(owner: str) -> str:
+    if not is_owner(owner):
+        raise ReasonError("Choose an owner for this reason.")
     return owner
 
 
@@ -146,8 +134,8 @@ def slug(label: str) -> str:
     return (text or "category")[:CODE_MAX]
 
 
-def _unique_code(db: Session, label: str) -> str:
-    base = slug(label)
+def _unique_code(db: Session, authority: str, label: str) -> str:
+    base = slug(f"{authority} {label}")
     taken = set(db.execute(select(AcceptanceRejectionCategory.code)).scalars())
     code, n = base, 2
     while code in taken:
@@ -157,7 +145,8 @@ def _unique_code(db: Session, label: str) -> str:
 
 
 def category_dict(c: AcceptanceRejectionCategory, open_cases: int = 0) -> dict:
-    return {"id": c.id, "code": c.code, "label": c.label, "basket_role": c.basket_role,
+    return {"id": c.id, "code": c.code, "authority": c.authority, "label": c.label,
+            "basket_role": c.basket_role, "owner": owner_name(c.basket_role),
             "sort": c.sort, "active": c.active, "open_cases": open_cases}
 
 
@@ -171,59 +160,74 @@ def open_case_counts(db: Session) -> dict[int, int]:
 
 
 def list_categories(db: Session) -> list[AcceptanceRejectionCategory]:
+    """ICT's and CRA's reasons. The ones from before UEP-82, which belong to
+    no authority, only name old rejections and are not kept here."""
     return list(db.execute(
-        select(AcceptanceRejectionCategory).order_by(AcceptanceRejectionCategory.sort,
-                                                     AcceptanceRejectionCategory.id)
+        select(AcceptanceRejectionCategory).where(AcceptanceRejectionCategory.authority.is_not(None))
+        .order_by(AcceptanceRejectionCategory.authority.desc(), AcceptanceRejectionCategory.sort,
+                  AcceptanceRejectionCategory.id)
     ).scalars())
 
 
-def create_category(db: Session, label: str, owner: str) -> AcceptanceRejectionCategory:
+def _check_category_label(db: Session, authority: str | None, label: str, own_id: int | None = None) -> str:
     label = _clean_label(label)[:60]
-    owner = _check_owner(db, owner)
-    if db.execute(select(AcceptanceRejectionCategory.id).where(
-            func.lower(AcceptanceRejectionCategory.label) == label.lower())).first():
-        raise ReasonError(f"{label} is already a category.", status=409)
+    taken = db.execute(select(AcceptanceRejectionCategory.id).where(
+        AcceptanceRejectionCategory.authority == authority,
+        func.lower(AcceptanceRejectionCategory.label) == label.lower())).scalars()
+    if any(i != own_id for i in taken):
+        raise ReasonError(f"{label} is already a reason of {authority}.", status=409)
+    return label
+
+
+def create_category(db: Session, authority: str, label: str, owner: str) -> AcceptanceRejectionCategory:
+    if authority not in AUTHORITIES:
+        raise ReasonError("Choose ICT or CRA.")
+    label = _check_category_label(db, authority, label)
     row = AcceptanceRejectionCategory(
-        code=_unique_code(db, label), label=label, basket_role=owner, active=True,
-        sort=_next_sort(db, AcceptanceRejectionCategory.sort),
+        code=_unique_code(db, authority, label), authority=authority, label=label,
+        basket_role=_check_owner(owner), active=True,
+        sort=_next_sort(db, AcceptanceRejectionCategory.sort,
+                        AcceptanceRejectionCategory.authority == authority),
     )
     db.add(row)
     db.flush()
     return row
 
 
+def _cases_by_rule(db: Session, row: AcceptanceRejectionCategory) -> list[AcceptanceCase]:
+    """The open villages this reason gave its owner to: not the ones whose
+    owner a person chose, nor a recovery that waits for approval."""
+    return list(db.execute(select(AcceptanceCase).where(
+        AcceptanceCase.state == STATE_REJECTED, AcceptanceCase.category_id == row.id,
+        AcceptanceCase.basket_role == row.basket_role, AcceptanceCase.recovery_since.is_(None),
+    )).scalars())
+
+
 def update_category(db: Session, row: AcceptanceRejectionCategory, changes: dict, actor: User, *,
                     confirmed: bool = False) -> tuple[dict, dict, list[int]]:
     """Rename, switch, reorder or change the owner. A new owner with open
-    villages needs ``confirmed``: they move to the new basket (409 otherwise,
-    naming how many). Returns (old, new, moved case ids). The code never changes."""
+    villages needs ``confirmed``: they move to it (409 otherwise, naming how
+    many), except the ones whose owner a person chose. Returns (old, new,
+    moved case ids). The code never changes."""
     old = category_dict(row)
     moved: list[int] = []
     if changes.get("label") is not None:
-        label = _clean_label(changes["label"])[:60]
-        if db.execute(select(AcceptanceRejectionCategory.id).where(
-                func.lower(AcceptanceRejectionCategory.label) == label.lower(),
-                AcceptanceRejectionCategory.id != row.id)).first():
-            raise ReasonError(f"{label} is already a category.", status=409)
-        row.label = label
+        row.label = _check_category_label(db, row.authority, changes["label"], row.id)
     for key in ("active", "sort"):
         if changes.get(key) is not None:
             setattr(row, key, changes[key])
     owner = changes.get("basket_role")
     if owner is not None and owner != row.basket_role:
-        owner = _check_owner(db, owner)
-        cases = list(db.execute(select(AcceptanceCase).where(
-            AcceptanceCase.state == STATE_REJECTED, AcceptanceCase.category_id == row.id
-        )).scalars())
+        cases = _cases_by_rule(db, row)
+        name = owner_name(_check_owner(owner))
         if cases and not confirmed:
-            raise ReasonError(
-                f"{len(cases)} open villages will move to {owner}'s basket. Confirm to move them.",
-                status=409,
-            )
+            raise ReasonError(f"{len(cases)} open villages will move to {name}. Confirm to move them.",
+                              status=409)
         row.basket_role = owner
         db.flush()
         for case in cases:
-            transitions.change_basket(db, case, actor, row, f"Category owner changed to {owner}")
+            transitions.change_basket(db, case, actor, row, f"Owner of {row.label} changed to {name}",
+                                      owner_role=owner, basket_owner=name)
             moved.append(case.id)
     db.flush()
     return old, category_dict(row), moved

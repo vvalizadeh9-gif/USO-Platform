@@ -11,15 +11,17 @@ from __future__ import annotations
 
 from collections import defaultdict
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import selectinload
 
 from app.models.acceptance_case import (
+    BASKET_PM,
     STATE_REJECTED,
     STATE_WAITING,
     AcceptanceCase,
+    AcceptanceRejectionCategory,
 )
 from app.models.acceptance_workflow import (
     REVIEW_VALIDATED,
@@ -29,6 +31,7 @@ from app.models.acceptance_workflow import (
 from app.models.workitem import Village
 from app.services import acceptance_workflow as flow
 from app.services.acceptance_cases import sync, transitions
+from app.services.acceptance_cases.owners import owner_name
 from app.services.acceptance_cases.transitions import Letter
 
 from . import columns as C
@@ -66,10 +69,13 @@ def case_snapshot(case: AcceptanceCase | None) -> dict | None:
     if case is None:
         return None
     return {"state": case.state, "basket_role": case.basket_role,
-            "category_id": case.category_id, "state_since": _iso(case.state_since)}
+            "category_id": case.category_id, "state_since": _iso(case.state_since),
+            "recovery_since": case.recovery_since.isoformat() if case.recovery_since else None}
 
 
 def restore_case(case: AcceptanceCase, snap: dict) -> None:
+    waits = snap.get("recovery_since")
+    case.recovery_since = datetime.fromisoformat(waits) if waits else None
     case.state = snap["state"]
     case.basket_role = snap["basket_role"]
     case.category_id = snap["category_id"]
@@ -173,6 +179,16 @@ def _new_round(ctx: Ctx, plan: Plan, village: Village, target: dict, rounds: dic
     return submission
 
 
+def _reason_and_owner(universe: Universe, case: AcceptanceCase, authority: str,
+                      label: str | None) -> tuple[AcceptanceRejectionCategory | None, str | None]:
+    """The reason a row gives and who owns it. A reason the case already has
+    keeps the owner a person chose; one with no owner ("Other") is the PM's."""
+    reason = universe.rejection_reason(authority, label)
+    if case.state == STATE_REJECTED and (reason is None or reason.id == case.category_id):
+        return case.category, case.basket_role
+    return reason, (reason.basket_role or BASKET_PM) if reason else None
+
+
 def _move_cases(ctx: Ctx, moves: list, universe: Universe) -> None:
     db = ctx.db
     pairs = {(m[1].id, m[2]) for m in moves}
@@ -191,8 +207,6 @@ def _move_cases(ctx: Ctx, moves: list, universe: Universe) -> None:
         (c.village_id, c.authority): c
         for c in db.execute(select(AcceptanceCase).where(AcceptanceCase.village_id.in_(ids))).scalars()
     }
-    categories = universe.rejection_categories
-
     for row_id, village, authority, target, submission, has_comment in moves:
         case = cases.get((village.id, authority))
         if case is None:
@@ -201,17 +215,17 @@ def _move_cases(ctx: Ctx, moves: list, universe: Universe) -> None:
         letter_day = date.fromisoformat(target["letter_date"]) if target.get("letter_date") else None
         if submission is not None:
             side = getattr(village, f"{authority.lower()}_status")
-            category = categories.get((target.get("rejection_category") or "").casefold())
+            category, owner = _reason_and_owner(universe, case, authority, target.get("rejection_category"))
             if before is not None:
                 transitions.apply_verdict(
-                    db, case, ctx.user, side, category=category,
+                    db, case, ctx.user, side, category=category, owner_role=owner, basket_owner=owner_name(owner),
                     letter=Letter(submission.letter_number, letter_day),
                     text=ctx.tagged(target.get("comment")) if has_comment else ctx.tag,
                     meta={"submission_id": submission.id, "import_batch": ctx.batch.number},
                 )
             elif side == "Rejected" and category is not None:
                 case.state, case.category_id = STATE_REJECTED, category.id
-                case.basket_role = category.basket_role
+                case.basket_role = owner
             if letter_day and case.state != STATE_WAITING:
                 case.state_since = letter_day
         elif has_comment:

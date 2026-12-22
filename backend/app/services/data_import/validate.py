@@ -19,6 +19,9 @@ from .reader import BadDate, RawRow, as_text, parse_date
 
 AUTHORITIES = ("ICT", "CRA")
 
+#: (village, authority) -> field -> what UEP holds now.
+AccNow = dict[tuple[int, str], dict[str, Value]]
+
 
 @dataclass
 class Row:
@@ -69,7 +72,7 @@ def _key_text(raw: RawRow) -> str:
 
 
 def check(read_rows: list[RawRow], universe: Universe, dt_now: dict[int, dict[str, Value]],
-          today: date) -> Checked:
+          today: date, acc_now: AccNow) -> Checked:
     rows: list[Row] = []
     seen: dict[tuple, list[Row]] = defaultdict(list)
 
@@ -107,7 +110,7 @@ def check(read_rows: list[RawRow], universe: Universe, dt_now: dict[int, dict[st
     sites = _group_sites(rows, universe, dt_now, today)
     for row in rows:
         if row.work_item_id is not None and not any(e.get("scope") != "dt" for e in row.errors):
-            _check_acceptance(row, universe, sites, dt_now, today)
+            _check_acceptance(row, universe, sites, dt_now, today, acc_now)
 
     warnings = sorted({w for r in rows for w in r.warnings})
     return Checked(rows, sites, warnings)
@@ -226,7 +229,24 @@ def site_dt_done(site: Site | None, now: dict[str, Value]) -> bool:
 # --------------------------------------------------------------------------
 # ICT / CRA, per village
 # --------------------------------------------------------------------------
-def _check_acceptance(row: Row, universe: Universe, sites: dict[int, Site], dt_now, today: date) -> None:
+def _rejection_reason(row: Row, authority: str, text: str, comment: str | None, universe: Universe,
+                      acc_now: AccNow) -> str | None:
+    """The reason's own spelling, or None with an error on the row. A reason
+    the village already has stays valid, also one that is no longer offered."""
+    held = acc_now.get((row.village_ids[0], authority), {}).get("rejection_category")
+    if held and (held.value or "").casefold() == text.casefold():
+        return held.value
+    reason = universe.rejection_reason(authority, text)
+    if reason is None:
+        row.error(C.acc_key(authority, "rejection_category"), f'"{text}" is not a reason of {authority}')
+        return None
+    if reason.basket_role is None and not comment:
+        row.error(C.acc_key(authority, "comment"), f'{authority}: "{reason.label}" needs a comment')
+    return reason.label
+
+
+def _check_acceptance(row: Row, universe: Universe, sites: dict[int, Site], dt_now, today: date,
+                      acc_now: AccNow) -> None:
     wi = universe.work_items[row.work_item_id]
     for authority in AUTHORITIES:
         cells = {f: row.raw.cells.get(C.acc_key(authority, f)) for f in C.ACC_FIELDS}
@@ -254,12 +274,9 @@ def _check_acceptance(row: Row, universe: Universe, sites: dict[int, Site], dt_n
             row.error(C.acc_key(authority, "letter_date"), str(exc))
         category = as_text(cells["rejection_category"])
         if category:
-            cat = universe.rejection_categories.get(category.casefold())
-            if cat is None:
-                row.error(C.acc_key(authority, "rejection_category"),
-                          f'"{category}" is not a known rejection category')
-            else:
-                parsed["rejection_category"] = cat.label
+            reason = _rejection_reason(row, authority, category, as_text(cells["comment"]), universe, acc_now)
+            if reason:
+                parsed["rejection_category"] = reason
         comment = as_text(cells["comment"])
         if comment:
             if len(comment) > C.MAX_COMMENT:

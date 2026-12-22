@@ -10,10 +10,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.digits import normalize_code
 from app.models.acceptance_workflow import (
     AUTHORITIES,
     REVIEW_PENDING,
@@ -84,28 +83,3 @@ def suggestions(
         .order_by(Village.village_name, Village.id)
     )
     return [(i, c, n, S.display_status(s)) for i, c, n, s in db.execute(stmt).all()]
-
-
-def resolve_codes(
-    db: Session, viewer: User, codes: list[str], *, scope: str
-) -> tuple[int, list[tuple[str, int]], list[str]]:
-    """Pasted codes -> ``(total, [(code, village_id)], unmatched)``.
-
-    Matched only inside the list this viewer sees in ``scope``. A code that
-    belongs to another contractor is unmatched, exactly like one that does not
-    exist -- the response cannot be used to learn whose villages are whose.
-    """
-    wanted = list(dict.fromkeys(c for c in (normalize_code(x) for x in codes) if c))
-    if not wanted:
-        return 0, [], []
-    found = dict(
-        db.execute(
-            base_select(db, viewer, scope=scope)
-            .with_only_columns(func.upper(Village.village_code), Village.id)
-            .where(func.upper(Village.village_code).in_(wanted))
-        ).all()
-    )
-    matched = [(code, found[code]) for code in wanted if code in found]
-    unmatched = [code for code in wanted if code not in found]
-    return len(wanted), matched, unmatched
-

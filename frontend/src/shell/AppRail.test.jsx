@@ -51,17 +51,17 @@ describe('the Acceptance rail', () => {
 
   it.each(['PM', 'Coordinator'])('greys Filing but not Validation for %s', (role) => {
     const count = badge(role, { ict_pending: 4, cra_pending: 6, ict_to_validate: 2 })
-    expect(count(/ICT filing/)).toHaveTextContent('4')
-    expect(count(/ICT filing/)).toHaveClass('is-muted')
-    expect(count(/ICT filing/)).not.toHaveClass('is-late')
-    expect(count(/CRA filing/)).toHaveClass('is-muted')
+    expect(count(/ICT results/)).toHaveTextContent('4')
+    expect(count(/ICT results/)).toHaveClass('is-muted')
+    expect(count(/ICT results/)).not.toHaveClass('is-late')
+    expect(count(/CRA results/)).toHaveClass('is-muted')
     expect(count(/ICT validation/)).not.toHaveClass('is-muted')
   })
 
   it('keeps a contractor’s Filing badge normal', () => {
     const count = badge('Contractor', { ict_case_filing: 3 })
-    expect(count(/ICT filing/)).toHaveTextContent('3')
-    expect(count(/ICT filing/)).not.toHaveClass('is-muted')
+    expect(count(/ICT results/)).toHaveTextContent('3')
+    expect(count(/ICT results/)).not.toHaveClass('is-muted')
   })
 })
 

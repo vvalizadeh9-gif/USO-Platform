@@ -19,6 +19,7 @@ from app.models.acceptance_case import AcceptanceRejectionCategory
 from app.models.reference import User
 from app.models.workflow_reason import DT_SEND_BACK, VALIDATION_RETURN, WorkflowReason
 from app.services import workflow_reasons as R
+from app.services.acceptance_cases.owners import owner_options
 from app.services.audit import record_audit
 
 router = APIRouter(tags=["reasons"])
@@ -45,6 +46,7 @@ class ReasonPatch(BaseModel):
 
 class CategoryIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
+    authority: str = Field(pattern="^(ICT|CRA)$")
     label: str = Field(min_length=1, max_length=60)
     basket_role: str = Field(min_length=1, max_length=50)
 
@@ -105,7 +107,7 @@ def get_categories(db: Session = Depends(get_db), _: User = Depends(can_read)) -
     open_cases = R.open_case_counts(db)
     return {
         "categories": [R.category_dict(c, open_cases.get(c.id, 0)) for c in R.list_categories(db)],
-        "owners": R.owner_choices(db),
+        "owners": owner_options(),
     }
 
 
@@ -113,7 +115,7 @@ def get_categories(db: Session = Depends(get_db), _: User = Depends(can_read)) -
 def add_category(payload: CategoryIn, db: Session = Depends(get_db),
                  user: User = Depends(can_edit)) -> dict:
     try:
-        row = R.create_category(db, payload.label, payload.basket_role)
+        row = R.create_category(db, payload.authority, payload.label, payload.basket_role)
     except R.ReasonError as exc:
         raise _refuse(exc) from None
     _audit(db, user, audit_actions.REASON_CREATED, "AcceptanceRejectionCategory", row.id,
@@ -127,7 +129,7 @@ def edit_category(category_id: int, payload: CategoryPatch, db: Session = Depend
                   user: User = Depends(can_edit)) -> dict:
     row = db.get(AcceptanceRejectionCategory, category_id)
     if row is None:
-        raise HTTPException(404, "Category not found")
+        raise HTTPException(404, "Reason not found")
     try:
         old, new, moved = R.update_category(
             db, row, payload.model_dump(exclude={"confirm_move"}), user, confirmed=payload.confirm_move,

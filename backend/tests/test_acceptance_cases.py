@@ -300,7 +300,7 @@ def test_a_retried_save_is_applied_once(client, who):
 
 def test_coordinator_rejects_with_cpg_power_and_it_lands_in_that_basket(client, who):
     r = _save(client, who["coord"], [V["a2"]], "rejected", comment="Temporary power",
-              category="cpg_power", **_letter(client, who["coord"]))
+              category="ict_coverage", owner="CpgPower", **_letter(client, who["coord"]))
     assert r.status_code == 200, r.text
     assert r.json()["applied"] == [V["a2"]]
     power = _rows(_inbox(client, who["power"]))
@@ -314,15 +314,23 @@ def test_team_cannot_record_a_verdict(client, who):
     assert r.status_code == 403
 
 
-def test_team_marks_fixed_and_the_case_returns_to_the_contractor(client, who):
+def _approve_recovery(client, h, village, authority="ICT"):
+    case_id = _box(client, h, village, authority, authority)["case_id"]
+    r = client.post(f"{API}/recoveries/review", headers=h, json={"case_ids": [case_id], "decision": "approve"})
+    assert r.status_code == 200, r.text
+
+
+def test_team_recovers_and_the_approved_case_returns_to_the_contractor(client, who):
     r = _save(client, who["power"], [V["a2"]], "waiting", comment="Grid connected")
     assert r.status_code == 200, r.text
-    assert _rows(_inbox(client, who["power"])) == {}
+    assert r.json()["recovering"] == [V["a2"]]
+    assert _rows(_inbox(client, who["power"])) == {} and V["a2"] not in _rows(_inbox(client, who["co_a"]))
+    _approve_recovery(client, who["pm"], V["a2"])
     row = _rows(_inbox(client, who["co_a"]))[V["a2"]]
     assert row["state"] == "waiting" and row["days_in_basket"] == 0
     steps = client.get(f"{API}/cases/{V['a2']}/history", headers=who["pm"], params={"authority": "ICT"}).json()["steps"]
     kinds = [s["kind"] for s in steps]
-    assert kinds[-3:] == ["rejected", "fixed", "now"]
+    assert kinds[-4:] == ["rejected", "recovered", "fixed", "now"]
     rejected = next(s for s in steps if s["kind"] == "rejected")
     assert rejected["note"] == "Temporary power" and rejected["letter"]["no"] == "9870"
 
@@ -349,7 +357,7 @@ def test_contractor_filing_waits_for_validation_and_the_coordinator_sets_the_cat
     from app.models.acceptance_workflow import AcceptanceSubmission
 
     r = _save(client, who["co_a"], [V["sent"]], "rejected", comment="Report page missing",
-              category="contractor", **_letter(client, who["co_a"]))
+              category="ict_route", **_letter(client, who["co_a"]))
     assert r.status_code == 200, r.text
     assert r.json()["in_validation"] == [V["sent"]]
     row = _rows(_inbox(client, who["pm"]))[V["sent"]]
@@ -363,7 +371,8 @@ def test_contractor_filing_waits_for_validation_and_the_coordinator_sets_the_cat
         db.close()
     r = client.post(f"{API}/letters/review", headers=who["coord"], json={
         "authority": "ICT", "decision": "confirm",
-        "items": [{"submission_id": sid, "version": version, "category": "cpg_pso"}],
+        "items": [{"submission_id": sid, "version": version, "category": "ict_other",
+                   "owner": "CpgPso", "comment": "Land papers"}],
     })
     assert r.status_code == 200, r.text
     assert set(_rows(_inbox(client, who["pso"]))) == {V["sent"]}
@@ -372,8 +381,7 @@ def test_contractor_filing_waits_for_validation_and_the_coordinator_sets_the_cat
 
 def test_only_pm_and_coordinators_change_a_basket(client, who):
     case_id = _rows(_inbox(client, who["pm"]))[V["rej"]]["case_id"]
-    cats = {c["code"]: c["id"] for c in client.get(f"{API}/categories", headers=who["pm"]).json()}
-    body = {"category_id": cats["parked"], "reason": "Land issue"}
+    body = {"category": "ict_other", "owner": "PM", "comment": "Land issue"}
     assert client.post(f"{API}/cases/{case_id}/basket", headers=who["co_a"], json=body).status_code in (403, 404)
     r = client.post(f"{API}/cases/{case_id}/basket", headers=who["coord"], json=body)
     assert r.status_code == 200, r.text
@@ -469,7 +477,7 @@ def test_f5_ict_first_then_cra_also_works(client, who):
 # ---------------------------------------------------------------------------
 def test_f10_cpg_power_comments_and_marks_fixed_its_own_case(client, who):
     r = _save(client, who["pm"], [V["a1"]], "rejected", comment="No mains power",
-              category="cpg_power", **_letter(client, who["pm"]))
+              category="ict_coverage", owner="CpgPower", **_letter(client, who["pm"]))
     assert r.status_code == 200, r.text
     case_id = _box(client, who["pm"], V["a1"], "ICT", "ICT")["case_id"]
     assert _inbox(client, who["power"])["can"]["owner_fix"] is True
@@ -478,7 +486,7 @@ def test_f10_cpg_power_comments_and_marks_fixed_its_own_case(client, who):
     assert client.post(f"{API}/cases/{case_id}/owner", headers=who["pso"],
                        json={"action": "fixed", "comment": "x"}).status_code == 404
     assert client.post(f"{API}/cases/{case_id}/basket", headers=who["power"],
-                       json={"category_id": 1, "reason": "not ours"}).status_code == 403
+                       json={"category": "ict_other", "owner": "PM", "comment": "not ours"}).status_code == 403
     assert client.post(f"{API}/cases/{case_id}/owner", headers=who["power"],
                        json={"action": "fixed", "comment": "  "}).status_code == 400
 
@@ -491,10 +499,11 @@ def test_f10_cpg_power_comments_and_marks_fixed_its_own_case(client, who):
         "action": "fixed", "comment": "Grid connected", "scan_ids": [_scan(client, who["power"])]})
     assert r.status_code == 200, r.text
     assert V["a1"] not in _rows(_inbox(client, who["power"]))
+    _approve_recovery(client, who["pm"], V["a1"])
     assert _rows(_inbox(client, who["co_a"]))[V["a1"]]["state"] == "waiting"
     steps = client.get(f"{API}/cases/{V['a1']}/history", headers=who["pm"],
                        params={"authority": "ICT"}).json()["steps"]
-    assert [s["kind"] for s in steps][-4:] == ["rejected", "comment", "fixed", "now"]
+    assert [s["kind"] for s in steps][-5:] == ["rejected", "comment", "recovered", "fixed", "now"]
 
     from app.models.acceptance import AuditLog
 
@@ -596,20 +605,21 @@ def test_uep32_village_view_rows_carry_province_contractor_techs_and_bucket(clie
     assert _inbox(client, who["pm"])["groups"]
 
 
-def test_uep36_contractor_acts_on_team_basket_villages(client, who):
-    # ``rej`` (contractor A) sits in the PM's Parked basket since the basket test.
+def test_uep82_contractor_only_comments_on_another_owners_village(client, who):
+    # ``rej`` (contractor A) is with the PM since the basket test.
     payload = _villages(client, who["co_a"])
     rows = {r["village_id"]: r for r in payload["rows"]}
-    assert rows[V["rej"]]["with_others"] is True and rows[V["rej"]]["read_only"] is False
+    assert rows[V["rej"]]["with_others"] is True
     assert rows[V["rej"]]["status_bucket"] == "rejected_teams"
     assert payload["buckets"]["rejected_teams"] >= 1
-    # The inbox's own scope and counts stay narrow (To do is only their own move) ...
+    # The inbox's own scope and counts stay narrow (To do is only their own move).
     assert V["rej"] not in _rows(_inbox(client, who["co_a"]))
     assert payload["counts"] == _inbox(client, who["co_a"])["counts"]
-    # ... but they can file the result of a negotiation: a claim for validation.
+    # No letter and no recovery (UEP-36 allowed the letter), but a comment.
     r = _items(client, who["co_a"], [{"village_id": V["rej"], "techs": {"2G": "approved"}}])
-    assert r.status_code == 200, r.text
-    assert r.json()["in_validation"] == [V["rej"]] and r.json()["applied"] == []
+    assert r.status_code == 403
+    assert _save(client, who["co_a"], [V["rej"]], "waiting", comment="Done").status_code == 403
+    assert _save(client, who["co_a"], [V["rej"]], "comment", comment="Asked the PM").status_code == 200
 
 
 def test_uep36_another_contractor_still_cannot_act_on_it(client, who):
@@ -620,7 +630,7 @@ def test_uep36_another_contractor_still_cannot_act_on_it(client, who):
 def test_uep36_a_returned_round_carries_who_why_and_what_was_filed(client, who):
     vid = _add_village("m6", "2G3G4G")
     _villages(client, who["co_a"])
-    r = _items(client, who["co_a"], [{"village_id": vid, "category": "contractor",
+    r = _items(client, who["co_a"], [{"village_id": vid, "category": "ict_route",
                                       "techs": {"2G": "approved", "3G": "approved", "4G": "rejected"}}])
     assert r.status_code == 200, r.text
     from app.models.acceptance_workflow import AcceptanceSubmission
@@ -639,7 +649,7 @@ def test_uep36_a_returned_round_carries_who_why_and_what_was_filed(client, who):
     ret = row["returned"]
     assert ret["reason"] == "Scan is unreadable" and ret["role"] == "Coordinator"
     assert ret["techs"] == {"2G": "approved", "3G": "approved", "4G": "rejected"}
-    assert ret["category"] == "contractor" and ret["letter_no"] == "9941"
+    assert ret["category"] == "ict_route" and ret["letter_no"] == "9941"
 
 
 FEED = "/api/v1/me/notifications/feed"
@@ -669,7 +679,7 @@ def test_uep37_updates_feed_shows_what_others_did_on_my_villages(client, who):
 
 
 def test_uep32_one_rejected_tech_rejects_the_village_with_per_tech_claims(client, who):
-    r = _items(client, who["pm"], [{"village_id": V["m1"], "category": "cpg_power",
+    r = _items(client, who["pm"], [{"village_id": V["m1"], "category": "ict_coverage", "owner": "CpgPower",
                                     "techs": {"2G": "approved", "3G": "approved", "4G": "rejected"}}])
     assert r.status_code == 200, r.text
     assert r.json()["applied"] == [V["m1"]] and r.json()["choice"] == "rejected"
@@ -738,7 +748,7 @@ def test_uep35_no_files_and_a_gregorian_date_are_accepted(client, who):
 def test_uep32_contractor_items_go_to_validation_and_old_body_still_works(client, who):
     vid = _add_village("m3", "2G3G")
     _villages(client, who["co_a"])
-    r = _items(client, who["co_a"], [{"village_id": vid, "category": "contractor",
+    r = _items(client, who["co_a"], [{"village_id": vid, "category": "ict_route",
                                       "techs": {"2G": "rejected", "3G": "approved"}}])
     assert r.status_code == 200, r.text
     assert r.json()["in_validation"] == [vid] and r.json()["applied"] == []
@@ -926,17 +936,17 @@ def test_uep40_g_only_admin_writes_reasons_and_pm_reads_them(client, who):
 def test_uep40_g_a_new_owner_moves_open_villages_only_once_confirmed(client, who):
     admin = who["admin"]
     r = client.post(f"{ADMIN_API}/rejection-categories", headers=admin,
-                    json={"label": "Tower lease", "basket_role": "CpgPower"})
+                    json={"authority": "ICT", "label": "Tower lease", "basket_role": "CpgPower"})
     assert r.status_code == 201, r.text
     cat = r.json()
-    assert cat["code"] == "tower_lease"
+    assert cat["code"] == "ict_tower_lease"
     assert client.post(f"{ADMIN_API}/rejection-categories", headers=admin,
-                       json={"label": "Elsewhere", "basket_role": "NoSuchRole"}).status_code == 422
+                       json={"authority": "ICT", "label": "Elsewhere", "basket_role": "NoSuchRole"}).status_code == 422
 
     vid = _add_village("g40", "2G")
     _villages(client, who["pm"])
     r = _save(client, who["pm"], [vid], "rejected", comment="Lease expired",
-              category="tower_lease", **_letter(client, who["pm"]))
+              category="ict_tower_lease", **_letter(client, who["pm"]))
     assert r.status_code == 200, r.text
     assert vid in _rows(_inbox(client, who["power"]))
     listed = {c["id"]: c for c in client.get(f"{ADMIN_API}/rejection-categories", headers=admin).json()["categories"]}

@@ -994,6 +994,7 @@ body.dark .uui {
   --uep-ik-wait-ink: #855b00;
   --uep-ik-bad: #c02a30;         /* rejected, missed, gap */
   --uep-ik-bad-pale: #f3c0c3;
+  --uep-ik-bad-mid: #e58f94;     /* rejected, in another team's basket */
   --uep-ik-none: #85857d;        /* not filed */
   --uep-ik-start: #c4c4bc;
   --uep-ik-basket: #d4d4ce;

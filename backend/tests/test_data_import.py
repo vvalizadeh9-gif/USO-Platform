@@ -377,7 +377,7 @@ def test_acceptance_only_file_touches_no_drive_test(client):
          "ICT letter number": "ICT/123", "ICT letter date": "1405/07/28"},
         {"Site ID": "S3", "Site type": "New Site", "Village code": "3002", "CRA result": "Rejected",
          "CRA letter number": "CRA/456", "CRA letter date": "2026-10-25",
-         "CRA rejection category": "CPG Power", "CRA comment": "power down"},
+         "CRA rejection category": "Down Site", "CRA comment": "power down"},
     ])
     body = r.json()
     assert body["counts"]["ict"]["new"] == 1 and body["counts"]["cra"]["new"] == 1
@@ -395,7 +395,7 @@ def test_acceptance_only_file_touches_no_drive_test(client):
         assert sub.letter_number == "ICT/123" and sub.letter_date == date(2026, 10, 20)
         case = db.execute(select(AcceptanceCase).where(
             AcceptanceCase.village_id == v2.id, AcceptanceCase.authority == "CRA")).scalar_one()
-        assert case.state == "rejected" and case.basket_role == "CpgPower"
+        assert case.state == "rejected" and case.basket_role == "CpgRolloutPM"
         assert db.scalar(select(func.count()).select_from(DriveTest).where(
             DriveTest.work_item_id == IDS[("S3", "New Site")])) == 0
     finally:
@@ -606,6 +606,67 @@ def test_a_preview_expires_after_24_hours(client):
     assert r.status_code == 409 and "expired" in r.json()["detail"]
     hist = client.get("/api/v1/data-import/batches", headers=h).json()
     assert next(b for b in hist if b["id"] == batch_id)["status"] == "expired"
+
+
+def _s5_row(**cells) -> dict:
+    return {"Site ID": "S5", "Site type": "New Site", "Village code": "5001", **cells}
+
+
+def _import_s5(client, h, **cells):
+    """Upload one row for S5's village and apply it, taking the file's values."""
+    body = _upload(client, h, [_s5_row(**cells)]).json()
+    url = f"/api/v1/data-import/batches/{body['id']}"
+    errs = client.get(f"{url}/preview?tab=errors", headers=h).json()["items"]
+    return body, " | ".join(m for i in errs for m in i["messages"])
+
+
+def test_uep82_each_authority_has_its_own_reasons_and_other_goes_to_the_pm(client):
+    from app.models.acceptance_case import AcceptanceCase
+
+    h = _pm(client)
+    letter = {"CRA result": "Rejected", "CRA letter number": "C-82", "CRA letter date": "2026-10-25"}
+    _b, errors = _import_s5(client, h, **letter, **{"CRA rejection category": "Coverage"})
+    assert "is not a reason of CRA" in errors
+    _b, errors = _import_s5(client, h, **letter, **{"CRA rejection category": "Other"})
+    assert "needs a comment" in errors
+
+    body, errors = _import_s5(client, h, **letter, **{"CRA rejection category": "Other", "CRA comment": "See letter"})
+    assert errors == ""
+    r = client.post(f"/api/v1/data-import/batches/{body['id']}/apply", headers=h)
+    assert r.status_code == 200, r.text
+
+    def case(db):
+        return db.execute(select(AcceptanceCase).where(
+            AcceptanceCase.village_id == IDS[("S5", "New Site", "5001")],
+            AcceptanceCase.authority == "CRA")).scalar_one()
+
+    with SessionLocal() as db:
+        found = case(db)
+        assert (found.state, found.basket_role, found.category.code) == ("rejected", "PM", "cra_other")
+        # A person gives it another owner; an import with the same reason keeps it.
+        found.basket_role = "CpgPower"
+        db.commit()
+    body, errors = _import_s5(client, h, **{**letter, "CRA letter date": "2026-10-26"},
+                              **{"CRA rejection category": "Other", "CRA comment": "See letter"})
+    assert errors == ""
+    url = f"/api/v1/data-import/batches/{body['id']}"
+    for item in client.get(f"{url}/preview?tab=conflicts", headers=h).json()["items"]:
+        client.post(f"{url}/decisions", headers=h, json={"decision": "file", "field": item["field"]})
+    r = client.post(f"{url}/apply", headers=h)
+    assert r.status_code == 200, r.text
+    with SessionLocal() as db:
+        assert case(db).basket_role == "CpgPower"
+
+
+def test_uep82_the_template_offers_each_authority_its_own_reasons(client):
+    r = client.get("/api/v1/data-import/template", headers=_pm(client))
+    assert r.status_code == 200
+    sheet = load_workbook(io.BytesIO(r.content))["Lists"]
+    lists = {col[0].value: [c.value for c in col[1:] if c.value] for col in sheet.iter_cols()}
+    assert lists["ict_rejection_category"] == [
+        "Down Site", "Drive Test", "Route", "Coverage", "Distance", "Blocked", "Other"]
+    assert lists["cra_rejection_category"] == [
+        "Resolution No. 283", "Incomplete Route", "Documentation", "Down Site", "Other"]
 
 
 # --------------------------------------------------------------------------

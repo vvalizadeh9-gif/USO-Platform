@@ -67,7 +67,7 @@ def matches_filters(row: CaseRow, flt: Filters, terms: list[str]) -> bool:
 
 def row_out(r: CaseRow) -> dict:
     sub = (f"{r.village_code or r.village_id} · {r.basket_owner}" if r.state == STATE_WAITING
-           else f"{r.category_label or 'Needs category'} · {r.basket_owner}")
+           else f"{r.category_label or rules.NEEDS_REASON} · {r.basket_owner}")
     return {
         "case_id": r.case_id,
         "village_id": r.village_id,
@@ -82,7 +82,7 @@ def row_out(r: CaseRow) -> dict:
         "days_in_basket": r.days_in_basket,
         "over_sla": r.over_sla,
         "stale": r.stale,
-        "in_validation": r.in_validation,
+        "in_validation": r.being_checked,
     }
 
 
@@ -91,20 +91,24 @@ def _ordered(rows: list[CaseRow]) -> list[CaseRow]:
 
 
 def _visible(db: Session, user: User, c: rules.Clock, authority: str) -> tuple[list[CaseRow], list[CaseRow]]:
-    """(the inbox's own cases, every case the village view shows). They differ
-    only for a contractor, who also reads their villages in other baskets."""
-    if scope.viewer_kind(user) != scope.KIND_CONTRACTOR:
+    """(the inbox's own cases, every case the village view shows). A contractor
+    also reads their villages in other baskets. A recovery that waits for
+    approval is in nobody's inbox; the view still shows it, in validation,
+    except to a team, whose basket it left."""
+    kind = scope.viewer_kind(user)
+    if kind != scope.KIND_CONTRACTOR:
         rows = counts.open_cases(db, user, c, authority)
-        return rows, rows
+        own = [r for r in rows if counts.in_inbox(r)]
+        return own, own if kind == scope.KIND_TEAM else rows
     wide = scope.load_cases(db, user, c, authority=authority, open_only=True,
                             kind=scope.KIND_CONTRACTOR_READ)
-    return [r for r in wide if scope.contractor_acts_on(r)], wide
+    return [r for r in wide if scope.contractor_acts_on(r) and counts.in_inbox(r)], wide
 
 
 def _villages(db: Session, authority: str, own: list[CaseRow], wide: list[CaseRow],
               flt: Filters, terms: list[str], c: rules.Clock) -> dict:
     mine = {r.case_id for r in own}
-    read_only = {r.case_id for r in wide if r.case_id not in mine}
+    read_only = {r.case_id for r in wide if r.case_id not in mine and counts.in_inbox(r)}
     by_contractor = [r for r in wide if flt.contractor_id is None or r.contractor_id == flt.contractor_id]
     keyed = [(r, filing_view.bucket_of(r, r.case_id in read_only)) for r in by_contractor]
     shown = [(r, k) for r, k in keyed if matches_search(r, terms)]
