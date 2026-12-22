@@ -77,19 +77,35 @@ def _set_kinds(kinds: tuple[str, ...]) -> None:
         batch.create_check_constraint(KIND_CHECK, f"kind IN ({allowed})")
 
 
-def upgrade() -> None:
-    with op.batch_alter_table(CATEGORIES) as batch:
-        batch.add_column(sa.Column("authority", sa.String(10), nullable=True))
-        batch.alter_column("basket_role", existing_type=sa.String(50), nullable=True)
-        batch.create_unique_constraint(UNIQUE, ["authority", "label"])
-    op.execute(_category.update().values(active=False))
-    op.bulk_insert(_category, [
+def _has_column(table: str, column: str) -> bool:
+    """A database that was built from the models before Alembic has it already."""
+    return column in {c["name"] for c in sa.inspect(op.get_bind()).get_columns(table)}
+
+
+def _seed_reasons(bind) -> None:
+    """Switch the old reasons off and add the new ones that are not there yet."""
+    bind.execute(_category.update().where(_category.c.authority.is_(None)).values(active=False))
+    have = set(bind.execute(sa.select(_category.c.code)).scalars())
+    missing = [
         {"code": code, "authority": authority, "label": label, "basket_role": role,
          "sort": sort, "active": True}
-        for code, authority, label, role, sort in REASONS
-    ])
-    with op.batch_alter_table(CASES) as batch:
-        batch.add_column(sa.Column("recovery_since", sa.DateTime(timezone=True), nullable=True))
+        for code, authority, label, role, sort in REASONS if code not in have
+    ]
+    if missing:
+        bind.execute(_category.insert(), missing)
+
+
+def upgrade() -> None:
+    is_new = not _has_column(CATEGORIES, "authority")
+    with op.batch_alter_table(CATEGORIES) as batch:
+        if is_new:
+            batch.add_column(sa.Column("authority", sa.String(10), nullable=True))
+            batch.create_unique_constraint(UNIQUE, ["authority", "label"])
+        batch.alter_column("basket_role", existing_type=sa.String(50), nullable=True)
+    _seed_reasons(op.get_bind())
+    if not _has_column(CASES, "recovery_since"):
+        with op.batch_alter_table(CASES) as batch:
+            batch.add_column(sa.Column("recovery_since", sa.DateTime(timezone=True), nullable=True))
     _set_kinds(OLD_KINDS + NEW_KINDS)
 
 
