@@ -1,5 +1,5 @@
 // Change password in the sign-in frame (UEP-26): the live checklist with
-// cobalt ticks, the forced and voluntary wording, and today's rules and
+// green ticks, the forced and voluntary wording, and today's rules and
 // messages on submit.
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -32,6 +32,11 @@ function renderPage({ forced = true } = {}) {
 }
 
 const rule = (text) => screen.getByText(text).closest('li')
+/** The message under a field, which is also marked wrong and focused. */
+function expectProblem(label, message) {
+  expect(screen.getByLabelText(label)).toHaveAccessibleDescription(message)
+  expect(screen.getByLabelText(label)).toHaveFocus()
+}
 const save = () => screen.getByRole('button', { name: /Save and continue/ })
 
 beforeEach(() => {
@@ -92,17 +97,17 @@ describe('saving', () => {
     const user = renderPage()
     expect(save()).toBeEnabled()
     await user.click(save())
-    expect(screen.getByRole('alert')).toHaveTextContent('Enter the password you were given.')
+    expectProblem('Password you were given', 'Enter the password you were given.')
 
     await user.type(screen.getByLabelText('Password you were given'), 'Temp-Pass-1234')
     await user.type(screen.getByLabelText('New password'), 'short')
     await user.click(save())
-    expect(screen.getByRole('alert')).toHaveTextContent('That is 5 characters; 12 is the minimum.')
+    expectProblem('New password', 'That is 5 characters; 12 is the minimum.')
 
     await user.type(screen.getByLabelText('New password'), '-but-long-now')
     await user.type(screen.getByLabelText('Repeat new password'), 'different-one')
     await user.click(save())
-    expect(screen.getByRole('alert')).toHaveTextContent('The two passwords do not match.')
+    expectProblem('Repeat new password', 'The two passwords do not match.')
     expect(api.post).not.toHaveBeenCalled()
   })
 

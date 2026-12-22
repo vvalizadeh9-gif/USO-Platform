@@ -2,19 +2,10 @@
 // (UEP-26). The account chip goes back ("Not you?"); a lockout replaces the
 // error with a calm countdown.
 import Icon from '../../components/Icon'
-import { formatCountdown } from '../../lib/signInErrors'
 import FieldMessage from './FieldMessage'
 import LockoutBox from './LockoutBox'
+import SubmitButton from './SubmitButton'
 import { usernameInitials } from './signInModel'
-
-const stg = (k) => ({ '--k': k })
-
-function submitLabel({ arrived, locked, remaining, busy }) {
-  if (arrived) return 'Signed in'
-  if (locked) return `Try again in ${formatCountdown(remaining)}`
-  if (busy) return 'Signing in…'
-  return 'Sign in'
-}
 
 /**
  * @param {{
@@ -25,21 +16,19 @@ function submitLabel({ arrived, locked, remaining, busy }) {
  *   error: string, lockout: { locked: boolean, remaining: number, total: number },
  *   busy: boolean, arrived: boolean,
  *   onSubmit: (e: import('react').FormEvent) => void, onForgot: () => void,
- *   inputRef: import('react').Ref<HTMLInputElement>, wrapRef: import('react').Ref<HTMLDivElement>,
+ *   inputRef: import('react').Ref<HTMLInputElement>,
  * }} props
  */
 export default function PasswordStep({
   username, onNotYou, password, onPasswordChange, showPassword, onToggleShow, capsLockOn, onCapsKey,
-  error, lockout, busy, arrived, onSubmit, onForgot, inputRef, wrapRef,
+  error, lockout, busy, arrived, onSubmit, onForgot, inputRef,
 }) {
   const { locked, remaining, total } = lockout
-  const blocked = busy || locked || arrived
   return (
     <form onSubmit={onSubmit} noValidate aria-busy={busy}>
       <button
         type="button"
-        className="uep-signin-account uep-signin-stg"
-        style={stg(0)}
+        className="uep-signin-account"
         onClick={onNotYou}
         aria-label={`Signing in as ${username}. Not you? Change username`}
       >
@@ -50,14 +39,14 @@ export default function PasswordStep({
 
       {locked && <LockoutBox remaining={remaining} total={total} />}
 
-      <div className="uep-signin-field uep-signin-stg" style={stg(1)}>
+      <div className="uep-signin-field">
         <div className="uep-signin-label-row">
           <label htmlFor="login-password" className="uep-signin-label">Password</label>
           <button type="button" className="uep-signin-link" onClick={onForgot}>
             Forgot password?
           </button>
         </div>
-        <div className="uep-signin-input-wrap" ref={wrapRef} onAnimationEnd={(e) => e.currentTarget.classList.remove('is-shaking')}>
+        <div className="uep-signin-input-wrap">
           <Icon name="password" size={18} className="uep-signin-input-icon" />
           <input
             id="login-password"
@@ -88,20 +77,7 @@ export default function PasswordStep({
         <FieldMessage id="login-password-error" message={locked ? '' : error} />
       </div>
 
-      <button
-        type="submit"
-        className={`uep-signin-submit uep-signin-stg${locked ? ' is-locked' : ''}`}
-        style={stg(2)}
-        aria-disabled={blocked || undefined}
-        aria-busy={busy || undefined}
-      >
-        {submitLabel({ arrived, locked, remaining, busy })}
-        {busy ? (
-          <span className="uep-signin-spinner" aria-hidden="true" />
-        ) : (
-          <Icon name={arrived ? 'checkmark' : 'login'} size={18} className="uep-signin-submit-icon" />
-        )}
-      </button>
+      <SubmitButton label="Sign in" busyLabel="Signing in…" busy={busy} done={arrived} doneLabel="Signed in" lockout={lockout} />
     </form>
   )
 }

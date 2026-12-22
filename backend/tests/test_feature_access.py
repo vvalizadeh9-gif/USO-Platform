@@ -273,6 +273,8 @@ ALLOW_LIST = {
     "/api/v1/auth/captcha", "/api/v1/auth/login", "/api/v1/auth/logout", "/api/v1/auth/me",
     "/api/v1/auth/me/password", "/api/v1/auth/refresh", "/api/v1/auth/session",
     "/api/v1/auth/forgot-password", "/api/v1/auth/password-reset-request",
+    # Change password from the sign-in page (UEP-72): public, on login's lockout.
+    "/api/v1/auth/change-password",
     # The sign-in page's public contact and notice (UEP-26): read before sign-in.
     "/api/v1/auth/signin-settings",
     # What the signed-in user may use; their Home; their notifications.

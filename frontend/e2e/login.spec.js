@@ -1,7 +1,8 @@
 // The sign-in page (UEP-26) in a real browser: every step fits 1440x900 and
 // 1366x768 with no page scroll, username first with no server call, the
 // lockout box after five wrong passwords, the help panel with the contact an
-// Admin saves, the old links, reduced motion, and an axe pass. The API is
+// Admin saves, Change password before signing in, the old links, the pause button,
+// reduced motion, always light, and an axe pass. The API is
 // mocked in the page; no backend is needed.
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
@@ -45,6 +46,12 @@ async function mockApi(page, { me = PM, notice = null } = {}) {
       state.failures += 1
       return route.fulfill({ status: 401, json: { detail: 'Username or password is incorrect.' } })
     }
+    if (path === '/auth/change-password') {
+      const { current_password: current } = JSON.parse(request.postData())
+      return current === 'right'
+        ? route.fulfill({ json: { status: 'ok' } })
+        : route.fulfill({ status: 401, json: { detail: 'Username or password is incorrect.' } })
+    }
     if (path === '/auth/me') return route.fulfill({ json: me })
     if (path === '/me/access') return route.fulfill({ json: seededAccess(me.role.name) })
     if (path === '/admin/signin-settings') {
@@ -68,7 +75,7 @@ async function signedInAs(page, user) {
 const username = (page) => page.getByLabel('Username', { exact: true })
 const password = (page) => page.getByLabel('Password', { exact: true })
 const continueButton = (page) => page.getByRole('button', { name: 'Continue' })
-const signInButton = (page) => page.locator('form .uep-signin-submit')
+const submitButton = (page) => page.locator('form .uep-signin-submit')
 
 /** One wrong-password attempt, waiting for the server's answer: the page
  * ignores a click while a sign-in is in flight, so firing clicks back to back
@@ -77,7 +84,7 @@ async function wrongAttempt(page) {
   await password(page).fill('wrong')
   await Promise.all([
     page.waitForResponse((r) => r.url().endsWith('/auth/login')),
-    signInButton(page).click(),
+    submitButton(page).click(),
   ])
 }
 
@@ -123,6 +130,19 @@ for (const [width, height] of [[1440, 900], [1366, 768]]) {
     expect(api.calls.filter((c) => c.endsWith('/auth/login'))).toHaveLength(6)
   })
 
+  test(`change password before signing in fits ${width}x${height} with no page scroll`, async ({ page }) => {
+    await mockApi(page)
+    await page.setViewportSize({ width, height })
+    await page.goto('/login?motion=reduce&view=change')
+    await username(page).fill('name.surname')
+    await page.getByLabel('Current password').fill('wrong')
+    await page.getByLabel('New password', { exact: true }).fill('short')
+    await submitButton(page).click()
+    // The tallest state: a two-line message under a field.
+    await expect(page.locator('#new-password-error')).toHaveText(/12 is the minimum/)
+    expect(await noPageScroll(page)).toEqual({ document: [0, 0], page: 0, cardAboveFooter: true })
+  })
+
   test(`change password fits ${width}x${height} with no page scroll`, async ({ page }) => {
     await mockApi(page, { me: FORCED })
     await signedInAs(page, FORCED)
@@ -135,7 +155,7 @@ for (const [width, height] of [[1440, 900], [1366, 768]]) {
     // and the page stays put.
     await page.getByLabel('Repeat new password').fill('a-different-one')
     await page.getByRole('button', { name: 'Save and continue' }).click()
-    await expect(page.getByRole('alert')).toHaveText(/do not match/)
+    await expect(page.locator('#confirm-password-error')).toHaveText(/do not match/)
     expect(await noPageScroll(page)).toEqual({ document: [0, 0], page: 0, cardAboveFooter: true })
   })
 }
@@ -156,7 +176,7 @@ test('a PM signs in: username, password, then lands on Home', async ({ page }) =
   await username(page).fill('sara')
   await continueButton(page).click()
   await password(page).fill('right')
-  await signInButton(page).click()
+  await submitButton(page).click()
   await expect(page).toHaveURL(/\/home$/)
 })
 
@@ -167,7 +187,7 @@ test('a sign-in sent from a page still lands on the landing page', async ({ page
   await username(page).fill('sara')
   await continueButton(page).click()
   await password(page).fill('right')
-  await signInButton(page).click()
+  await submitButton(page).click()
   await expect(page).toHaveURL(/\/home$/)
 })
 
@@ -179,7 +199,7 @@ test('five wrong passwords show the lockout box with an m:ss countdown, in no re
   for (let i = 0; i < 6; i += 1) await wrongAttempt(page)
   const box = page.locator('.uep-signin-lock')
   await expect(box).toContainText(/Try again in 1:(30|29)/)
-  await expect(signInButton(page)).toHaveText(/Try again in 1:\d\d/)
+  await expect(submitButton(page)).toHaveText(/Try again in 1:\d\d/)
   await expect(password(page)).toBeDisabled()
   const colours = await box.evaluate((el) => [el, ...el.querySelectorAll('*')].map((n) => getComputedStyle(n).color))
   expect(colours.some((c) => c === 'rgb(180, 35, 24)')).toBe(false)
@@ -243,12 +263,82 @@ test('old links: forgot-password and request-access open help; legal pages go to
   await expect(page.locator('a[href="/privacy"], a[href="/terms"], a[href="/help"]')).toHaveCount(0)
 })
 
-test('reduced motion: the waves are hidden and nothing animates', async ({ page }) => {
+test('Change password: opens in the card, survives a reload, and leads back to signing in', async ({ page }) => {
+  await mockApi(page)
+  await page.goto('/login?motion=reduce')
+  await username(page).fill('sara')
+  await continueButton(page).click()
+  await page.getByRole('button', { name: 'Change password' }).click()
+  await expect(page).toHaveURL(/view=change/)
+  await expect(username(page)).toHaveValue('sara')
+  await expect(page.getByLabel('Current password')).toBeFocused()
+
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Change password' })).toBeVisible()
+  await username(page).fill('sara')
+  await page.getByLabel('Current password').fill('wrong')
+  await page.getByLabel('New password', { exact: true }).fill('a new windy mountain')
+  await page.getByLabel('Repeat new password').fill('a new windy mountain')
+  await submitButton(page).click()
+  await expect(page.locator('#change-password-error')).toHaveText('Username or password is incorrect.')
+
+  await page.getByLabel('Current password').fill('right')
+  await submitButton(page).click()
+  await expect(page.getByText('Password changed. Sign in with your new password.')).toBeVisible()
+  await expect(username(page)).toHaveValue('sara')
+  await expect(page).toHaveURL(/\/login\?motion=reduce$/)
+  expect(await page.evaluate(() => localStorage.getItem('uep_user'))).toBeNull()
+})
+
+test('both card links sit on one line, help left and Change password right', async ({ page }) => {
+  await mockApi(page)
+  await page.goto('/login?motion=reduce')
+  const help = await page.getByRole('button', { name: 'Ask your UEP administrator' }).boundingBox()
+  const change = await page.getByRole('button', { name: 'Change password' }).boundingBox()
+  expect(change.y).toBe(help.y)
+  expect(change.x).toBeGreaterThan(help.x + help.width)
+})
+
+test('sign-in stays light when the app is dark', async ({ page }) => {
+  await mockApi(page)
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await page.addInitScript(() => localStorage.setItem('uep-theme', 'dark'))
+  await page.goto('/login?motion=reduce')
+  const look = () => page.evaluate(() => [
+    getComputedStyle(document.querySelector('.uep-signin')).colorScheme,
+    ...['.uep-signin', '.uep-signin-card', '.uep-signin-input', '.uep-signin-submit', '.uep-signin-heading']
+      .flatMap((s) => { const cs = getComputedStyle(document.querySelector(s)); return [cs.color, cs.backgroundColor] }),
+  ])
+  await username(page).blur()
+  const light = await look()
+  expect(light[0]).toBe('light')
+  await page.evaluate(() => document.body.classList.add('dark'))
+  expect(await look()).toEqual(light)
+})
+
+test('the pause button stops the waves and starts them again', async ({ page }) => {
+  await mockApi(page)
+  await page.goto('/login?motion=full')
+  const states = () => page.evaluate(() => [...new Set([...document.querySelectorAll('.uep-band-waves circle')]
+    .map((c) => getComputedStyle(c).animationPlayState))])
+  expect(await states()).toEqual(['running'])
+  const pause = page.getByRole('button', { name: 'Pause background motion' })
+  const { width, height } = await pause.boundingBox()
+  expect([width, height]).toEqual([44, 44])
+  await pause.click()
+  expect(await states()).toEqual(['paused'])
+  await page.getByRole('button', { name: 'Play background motion' }).click()
+  expect(await states()).toEqual(['running'])
+})
+
+test('reduced motion: the arcs are still and visible, nothing animates, nothing to pause', async ({ page }) => {
   await mockApi(page)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/login')
   await expect(page.locator('html')).toHaveAttribute('data-uep-motion', 'reduce')
-  await expect(page.locator('.uep-signin-waves')).toBeHidden()
+  await expect(page.locator('.uep-band-arc').first()).toBeVisible()
+  await expect(page.locator('.uep-band-arc').first()).toHaveCSS('opacity', '0.16')
+  await expect(page.locator('.uep-band-pause')).toBeHidden()
   const running = await page.evaluate(() => document.getAnimations().length)
   expect(running).toBe(0)
 })
@@ -271,6 +361,11 @@ test('axe finds no serious or critical violations on any step', async ({ page })
       async () => {},
       async () => { await username(page).fill('sara'); await continueButton(page).click() },
       async () => { await page.getByRole('button', { name: 'Forgot password?' }).click() },
+      async () => {
+        await page.getByRole('button', { name: 'Back' }).click()
+        await page.getByRole('button', { name: 'Change password' }).click()
+        await submitButton(page).click()
+      },
     ]
     for (const [i, step] of steps.entries()) {
       await step()
