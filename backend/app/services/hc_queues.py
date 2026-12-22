@@ -193,6 +193,7 @@ def remediations(db: Session, user: User) -> list[dict]:
                 "round_no": rem.task.round_no if rem.task else 1,
                 "technologies": [t.technology for t in failed],
                 "issue": failed[0].comment if failed else None,
+                "comments": "; ".join(f"{t.technology}: {t.comment}" for t in failed if t.comment) or None,
                 "days_open": _days_since(rem.opened_at) or 0,
                 "days_late": max((_now() - due).days, 0) if due else 0,
                 "opened_at": _aware(rem.opened_at),

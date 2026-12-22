@@ -37,6 +37,13 @@ STEPS = {
     workflow.STAGE_DT_DONE: "dt_done",
 }
 SUBMITTED = "submitted"
+#: The steps in words, for the Excel file (the page has the same words).
+STEP_WORDS = {
+    "hc_assign": "Waiting for a health check", "hc_check": "In health check",
+    "hc_decide": "Result to decide", "fixing": "Problematic",
+    "dt_assign": "Waiting for a drive test", "dt_test": "With contractor, drive test",
+    "dt_review": "Drive test in review", "dt_done": "DT done, not submitted", SUBMITTED: "Submitted to ICT",
+}
 SORTS = ("changed", "site", "province", "rejected")
 
 
@@ -142,9 +149,11 @@ def _order(rows: list[dict], sort: str, descending: bool) -> list[dict]:
 
 def site_list(
     db: Session, user: User, *, q: str | None = None, rejected: bool = False,
-    sort: str = "changed", descending: bool = True, limit: int = 100, offset: int = 0,
+    sort: str = "changed", descending: bool = True, limit: int | None = 100,
+    offset: int = 0,
 ) -> dict:
-    """The sites something has happened to, or that are on air, in scope."""
+    """The sites something has happened to, or that are on air, in scope.
+    Every one of them with no ``limit``."""
     scoped = visible_work_item_ids(user, db)
     changed, rejections = _changed(db, scoped), _rejected(db, scoped)
     rows = [
@@ -156,7 +165,7 @@ def site_list(
     ]
     with_rejection = [r for r in rows if r["rejected"]]
     chosen = _order(with_rejection if rejected else rows, sort, descending)
-    page = chosen[offset:offset + limit]
+    page = chosen[offset:] if limit is None else chosen[offset:offset + limit]
     ids = [r["work_item_id"] for r in page]
     submitted, teams = _submitted_sites(db, ids), _open_teams(db, ids)
     for row in page:
