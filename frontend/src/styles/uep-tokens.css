@@ -926,9 +926,7 @@ body.dark .uui {
   --uep-ins-pip: #15b79e; --uep-ins-cpip: #61656c;
 }
 
-/* UEP-70: Ranking bars. */
 :root {
-  --uep-rk-qty: #7c3aed; --uep-rk-plan: #0f766e; --uep-rk-done: #2ba39a; --uep-rk-quality: #99d6d0; --uep-rk-bad: #b42318;
   --uep-notice-bg: #f5f5f5; --uep-notice-ink: #555555;
 }
 
@@ -1032,6 +1030,7 @@ body.dark .uui {
   --uep-ik-sum-line: #e9dfc0;
 
   --uep-ik-r-list: 20px;
+  --uep-ik-r-sheet: 32px;        /* one card that fills the page */
   --uep-ik-r-bar: 6px;
   --uep-ik-r-slim: 4px;
   --uep-ik-r-line: 3px;

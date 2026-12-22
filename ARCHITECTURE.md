@@ -1092,15 +1092,48 @@ Frontend: `pages/insights/status/` on the shared `components/insights-kit/`
 (UEP-76, `docs/design/insights.md`). The view, the scope, the grouping and the
 measure live in the query (`?tab=&scope=&by=&measure=`).
 
-### Ranking (UEP-44)
+### Ranking (UEP-79)
+
+Peers against peers: contractors, coordinators, regional managers. Three
+modules, one direction: `ranking_grade.py` is the rule (pure, no database),
+`ranking_board.py` counts and builds the answer, `ranking_export.py` writes the
+same board to Excel; `api/ranking.py` is the thin route.
+
+* **Rule.** percentage = done / base, rounded half up. Grade: A 85+, B 70+,
+  C 50+, D below, read from the rounded percentage. Place by grade = grade,
+  then quantity, then the exact share, then the name.
+* **Work.** `dt` sites tested; `ict`, `cra`, `both` villages approved (`both` on
+  the later date). Same target villages and owners as Status; owners are the
+  current ones, so past months move with a reassigned province.
+* **Base.** `span=month` and `year`: the approved plan (the monthly plan in
+  force), the open month prorated to today. A plan belongs to a contractor; a
+  coordinator or manager carries it by their share of the contractor's list.
+  `span=all`: assigned sites (`dt`), drive-tested villages (others). A site that
+  is not tested counts only after its `dt_test` SLA, else it is `early`.
+* **No grade** (`reason`): `no_plan`, `too_few` (base under 5 in a month, 10
+  otherwise), `too_early` (an open month with nothing planned by today). Such a
+  person has a quantity and a place by quantity only.
+* **Undated work** (CPM) counts only in `span=all`, from the day it came on the
+  list.
+* **Before.** `places.grade_before` is the place the same view gives one month
+  earlier; `before` is null in Farvardin of `span=year` and in the first month.
+* **API.** `GET /kpi/ranking/grade?work=&span=&year=&month=` answers all three
+  groups; `/person?group=&person=` adds the provinces (`base` null under a plan,
+  which has no provinces). `.xlsx` of both needs `exports`. No month means the
+  open one; a future month is a 422.
+* **Frontend.** `pages/insights/ranking/` on `components/insights-kit/`; the view
+  is in the query (`?league=&work=&span=&year=&month=`, defaults left out).
+
+### Ranking points (UEP-44)
+
+Kept for its API and rules table; no page reads it since UEP-70.
+
 
 A live league of peers: contractors against contractors, coordinators against
 coordinators, regional managers against regional managers, never across.
 `services/performance/ranking.py` folds one list of credits (a site or village
 credited to an item from one step to another), so the board, the drill list
-and its Excel file cannot disagree. Tab in the path
-(`/reports/kpi/ranking`); mode, period (`from`/`to`), technology, show and
-step in the query.
+and its Excel file cannot disagree.
 
 * **Groups and attribution.** Contractor = the site's effective contractor
   (UEP-40). Coordinator and regional manager = `Ownership.owner` with the
@@ -1210,10 +1243,9 @@ frontend/src/pages/reports/rolesPerformance/
   MonthPicker.jsx               the Month title: a Shamsi month dialog
   MeasureList.jsx  RankBar.jsx  the two pieces both tabs share
   MonthTab.jsx  AreaTab.jsx  MapTab.jsx
-  parts.jsx                     Num (LTR span), CountUp, Fa, IconTile, RpCard
-  hooks.js                      useRpData (with retry), useExport, useCountUp
+  parts.jsx  parts.css          RpCard: loading, empty and failed
+  hooks.js                      useRpData (with retry), useExport
   model.js                      tabs per role, owner columns, ranking, formats
-  rolesPerformance.css          on the UEP tokens (uep-tokens.css), motion
 ```
 
 The logic module is `model.js`, not `rolesPerformance.js`. A file whose name

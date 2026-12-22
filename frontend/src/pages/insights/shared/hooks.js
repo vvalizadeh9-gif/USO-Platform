@@ -1,8 +1,7 @@
-// Data and motion hooks for Roles Performance.
-import { useCallback, useEffect, useRef, useState } from 'react'
+// Data hooks for Roles Performance.
+import { useCallback, useEffect, useState } from 'react'
 import api from '../../../api/client'
 import { describeBlobError, filenameFrom, saveBlob } from '../../../lib/download'
-import { prefersReducedMotion } from './model'
 
 function readError(err, fallback) {
   const detail = err?.response?.data?.detail
@@ -55,33 +54,4 @@ export function useExport(path, params, fallbackName, onError) {
   }, [path, key, fallbackName, onError])
 
   return { run, busy }
-}
-
-const easeOutCubic = (t) => 1 - (1 - t) ** 3
-
-/**
- * A number that counts up to `value` over `duration` ms, ease-out-cubic.
- * With reduced motion (and in tests) it is the end value from the start.
- */
-export function useCountUp(value, duration = 900) {
-  const reduced = prefersReducedMotion()
-  const [shown, setShown] = useState(reduced || value == null ? value : 0)
-  const frame = useRef(null)
-
-  useEffect(() => {
-    if (reduced || value == null) {
-      setShown(value)
-      return undefined
-    }
-    const start = performance.now()
-    const tick = (now) => {
-      const t = Math.min((now - start) / duration, 1)
-      setShown(value * easeOutCubic(t))
-      if (t < 1) frame.current = requestAnimationFrame(tick)
-    }
-    frame.current = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(frame.current)
-  }, [value, duration, reduced])
-
-  return shown
 }

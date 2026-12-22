@@ -1,55 +1,208 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
-import { ToastProvider } from '../../../context/ToastContext'
+// Ranking (UEP-79): the page shows the server's places and grades, opens one
+// person, and keeps every choice in the address.
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { board, person } from '../../../../e2e/rankingFixtures'
+import { ToastProvider } from '../../../context/ToastContext'
+import { seededAccess } from '../../../test/seededAccess'
 
 vi.mock('../../../api/client', () => ({ default: { get: vi.fn() } }))
+vi.mock('../../../lib/shamsi', async (original) => ({ ...await original(), currentShamsiPeriod: () => ({ year: 1405, month: 9 }) }))
+const authUser = vi.hoisted(() => ({ current: null }))
 vi.mock('../../../context/AuthContext', () => ({
-  useAuth: () => globalThis.withSeededAccess({ user: { role: { name: 'PM' }, full_name: 'Pat PM' } }),
+  useAuth: () => globalThis.withSeededAccess({ user: authUser.current }),
 }))
+
 const api = (await import('../../../api/client')).default
-const RankingPage = (await import('./RankingPage.jsx')).default
+const RankingPage = (await import('./RankingPage')).default
 
-const person = (name, qty, score) => ({ name, qty, score, villages: 10, done: 5, plan: 4, returned: 0, filed: 1, parts: { plan: 40, completion: 30, quality: 20 } })
-const payload = { groups: {
-  contractor: [person('Amir', 18, 87.7), person('Zohreh', 126, 89)],
-  coordinator: [person('Coco', 5, 70)],
-  regional_manager: [],
-} }
+const GRADE = '/kpi/ranking/grade'
+const urlOf = (path, params) => `http://uep${path}?${new URLSearchParams(params)}`
+const ANSWERS = { [GRADE]: board, [`${GRADE}/person`]: person }
+const answer = (path, { params } = {}) => Promise.resolve({ data: ANSWERS[path]?.(urlOf(path, params)) ?? new Blob(['x']), headers: {} })
+const calls = (path) => api.get.mock.calls.filter(([p]) => p === path).map(([, config]) => config.params)
 
-beforeEach(() => { api.get.mockReset(); api.get.mockResolvedValue({ data: payload }) })
+function Where() {
+  return <output data-testid="where">{useLocation().search}</output>
+}
+const where = () => screen.getByTestId('where').textContent
+const sheet = (name = 'Contractors') => screen.findByRole('region', { name: `${name}, three rankings` })
+const people = async (name) => within(await sheet(name)).getAllByRole('button', { name: /Open details/ })
 
-describe('Ranking page (UEP-70)', () => {
-  it('shows three leagues with qty and score, and no Replay or Drive test', async () => {
-    render(<ToastProvider><MemoryRouter><RankingPage /></MemoryRouter></ToastProvider>)
-    const contractors = await screen.findByRole('region', { name: 'Contractors' })
-    const rows = within(contractors).getAllByRole('listitem')
-    expect(rows[0]).toHaveTextContent('Zohreh')
-    expect(rows[0]).toHaveTextContent('126')
-    expect(rows[0]).toHaveTextContent('89.0')
-    expect(screen.getByRole('region', { name: 'Coordinators' })).toBeInTheDocument()
-    expect(screen.getByText('Nobody in this league yet.')).toBeInTheDocument()
-    expect(screen.queryByText(/replay/i)).toBeNull()
-    expect(screen.queryByText(/drive test/i)).toBeNull()
+function show(query = '', account = { role: { name: 'PM' }, full_name: 'Pat Person' }) {
+  authUser.current = account
+  render(
+    <ToastProvider>
+      <MemoryRouter initialEntries={[`/reports/ranking${query}`]}><RankingPage /><Where /></MemoryRouter>
+    </ToastProvider>,
+  )
+}
+const pick = async (user, list, option) => {
+  await user.click(screen.getByRole('button', { name: new RegExp(`^${list}: `) }))
+  await user.click(screen.getByRole('option', { name: option }))
+}
+
+beforeEach(() => { api.get.mockReset().mockImplementation(answer) })
+
+describe('the lines', () => {
+  it('stand by quantity on the left and by grade on the right, the first by grade lit', async () => {
+    show()
+    const left = (await people()).map((b) => b.querySelector('.rank-who').textContent)
+    expect(left).toEqual(['Zagros Netco', 'Kavir Towers', 'Pishro Fan', 'Arvand Tel', 'Novin Rasa', 'Damavand Link'])
+    const right = [...document.querySelectorAll('.rank-names[aria-hidden] .rank-who')].map((el) => el.textContent)
+    expect(right).toEqual(['Novin Rasa', 'Zagros Netco', 'Pishro Fan', 'Arvand Tel', 'Kavir Towers', 'Damavand Link'])
+    expect(document.querySelectorAll('.rank-name.is-lit')).toHaveLength(2)
+    expect(document.querySelector('.rank-name.is-lit')).toHaveTextContent('Novin Rasa')
+    expect(screen.getByText('with the end of Aban 1405')).toBeVisible()
+    expect(calls(GRADE)).toEqual([{ work: 'dt', span: 'all' }])
   })
 
-  it('opens the villages behind a qty', async () => {
-    api.get.mockImplementation((path) => Promise.resolve({
-      data: path === '/kpi/ranking/score/drill' ? { unit: 'villages', total: 1, villages: 1, sites: 1, items: [] } : payload,
+  it('light the person under the mouse or the focus', async () => {
+    const user = userEvent.setup()
+    show()
+    const [first, second] = await people()
+    await user.hover(second)
+    expect(second).toHaveClass('is-lit')
+    first.focus()
+    await waitFor(() => expect(first).toHaveClass('is-lit'))
+    expect(second).not.toHaveClass('is-lit')
+  })
+
+  it('hide the marks when there is no month before', async () => {
+    api.get.mockImplementation((path, config) => answer(path, config).then((r) => ({ ...r, data: { ...r.data, before: null } })))
+    show()
+    await sheet()
+    expect(screen.queryByText(/Place by grade, compared/)).toBeNull()
+    expect(screen.queryByText('3 up')).toBeNull()
+  })
+})
+
+describe('the choices', () => {
+  it('go into the address, and the cross puts the lists back', async () => {
+    const user = userEvent.setup()
+    show()
+    await sheet()
+    expect(screen.queryByRole('button', { name: 'Clear the filters' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Coordinators' }))
+    await sheet('Coordinators')
+    await pick(user, 'Work', 'ICT + CRA')
+    await pick(user, 'Period', 'One month')
+    await pick(user, 'Month', 'Aban 1405')
+    expect(where()).toBe('?league=coordinator&work=both&span=month&year=1405&month=8')
+    await screen.findByText('of the month plan')
+    expect(calls(GRADE).at(-1)).toEqual({ work: 'both', span: 'month', year: 1405, month: 8 })
+    await user.click(screen.getByRole('button', { name: 'Clear the filters' }))
+    expect(where()).toBe('?league=coordinator')
+  })
+
+  it('open an old link', async () => {
+    show('?tech=ict&month=0&by=qty')
+    await sheet()
+    expect(calls(GRADE)).toEqual([{ work: 'ict', span: 'year' }])
+  })
+})
+
+describe('one person', () => {
+  it('has the places, the way to the next grade, the base and the provinces', async () => {
+    const user = userEvent.setup()
+    show()
+    await user.click((await people())[0])
+    const panel = await screen.findByRole('dialog', { name: 'Zagros Netco' })
+    expect(panel).toHaveTextContent('Contractor, Drive test, all until today')
+    expect(panel).toHaveTextContent('Place 1 of 6')
+    expect(panel).toHaveTextContent('Place 2 of 5')
+    expect(panel).toHaveTextContent('31 more sites tested would bring grade A.')
+    expect(panel).toHaveTextContent('240 tested, against 320 assigned sites. 12 more sites are not due yet and do not count.')
+    expect(await within(panel).findByText('East Azerbaijan')).toBeVisible()
+    expect(calls(`${GRADE}/person`)).toEqual([{ work: 'dt', span: 'all', group: 'contractor', person: 'Zagros Netco' }])
+    await user.click(within(panel).getByRole('button', { name: 'Export villages' }))
+    expect(calls(`${GRADE}/person.xlsx`)).toEqual([{ work: 'dt', span: 'all', group: 'contractor', person: 'Zagros Netco' }])
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('without a grade says why, and a closed month says "would have brought"', async () => {
+    const user = userEvent.setup()
+    show('?span=month&year=1405&month=8')
+    const rows = await people()
+    await user.click(rows.at(-1))
+    const panel = await screen.findByRole('dialog')
+    expect(panel).toHaveTextContent('Fewer than 5 to compare with, so there is no grade.')
+    expect(await within(panel).findByText('Tested by province')).toBeVisible()
+    await user.keyboard('{Escape}')
+    await user.click(rows[0])
+    expect(await screen.findByRole('dialog')).toHaveTextContent('would have brought grade A.')
+  })
+
+  it.each([
+    [{ reason: 'no_plan', base: null }, 'There is no approved plan for this period, so there is no grade.'],
+    [{ reason: 'too_early', base: 0 }, 'Nothing is planned by today yet, so there is no grade.'],
+  ])('tells %o apart', async (change, text) => {
+    const user = userEvent.setup()
+    api.get.mockImplementation((path, config) => answer(path, config).then((r) => {
+      const row = r.data.groups?.contractor[0]
+      if (row) Object.assign(row, { grade: null, pct: null, to_next: null }, change)
+      return r
     }))
-    render(<ToastProvider><MemoryRouter><RankingPage /></MemoryRouter></ToastProvider>)
-    fireEvent.click(await screen.findByRole('button', { name: 'Zohreh: 126 villages approved. Show them' }))
-    await waitFor(() => expect(api.get.mock.calls.some(([p, c]) => p === '/kpi/ranking/score/drill' && c.params.person === 'Zohreh')).toBe(true))
+    show('?span=year')
+    await user.click((await people())[0])
+    expect(await screen.findByRole('dialog')).toHaveTextContent(text)
   })
 
-  it('re-ranks by qty and asks for the year to date', async () => {
-    render(<ToastProvider><MemoryRouter><RankingPage /></MemoryRouter></ToastProvider>)
-    await screen.findByRole('region', { name: 'Contractors' })
-    fireEvent.click(screen.getByRole('button', { name: 'Year to date' }))
-    await waitFor(() => expect(api.get.mock.calls.at(-1)[1].params.month).toBeUndefined())
-    fireEvent.click(screen.getByRole('button', { name: 'ICT' }))
-    await waitFor(() => expect(api.get.mock.calls.at(-1)[1].params.tech).toBe('ict'))
-    fireEvent.click(screen.getByRole('button', { name: 'How the score works' }))
-    expect(screen.getByText(/Plan, 40/)).toBeInTheDocument()
+  it('told which months have no plan', async () => {
+    const user = userEvent.setup()
+    api.get.mockImplementation((path, config) => answer(path, config).then((r) => {
+      if (r.data.groups) r.data.groups.contractor[0].months_without_plan = 2
+      return r
+    }))
+    show('?span=year')
+    await user.click((await people())[0])
+    expect(await screen.findByRole('dialog')).toHaveTextContent('2 months have no approved plan')
+  })
+})
+
+describe('the states', () => {
+  it('explains the rule', async () => {
+    const user = userEvent.setup()
+    show()
+    await sheet()
+    await user.click(screen.getByRole('button', { name: 'How the grade works' }))
+    const guide = screen.getByRole('dialog', { name: 'How the grade works' })
+    expect(within(guide).getByRole('row', { name: '5 200 of 500 40% D' })).toBeVisible()
+    expect(guide).toHaveTextContent('fewer than 10 to compare with (5 in one month)')
+  })
+
+  it('says when there is nothing to rank', async () => {
+    show('?year=1405&month=5')
+    expect(await screen.findByText('Nothing to rank yet')).toBeVisible()
+  })
+
+  it('offers to try again after a failure', async () => {
+    const user = userEvent.setup()
+    api.get.mockImplementation((path, config) => (path === GRADE ? Promise.reject(new Error('down')) : answer(path, config)))
+    show()
+    const again = await screen.findByRole('button', { name: 'Try again' })
+    api.get.mockImplementation(answer)
+    await user.click(again)
+    await sheet()
+  })
+
+  it('exports what is shown, only with the permission', async () => {
+    const user = userEvent.setup()
+    show('?work=ict')
+    await sheet()
+    await user.click(screen.getByRole('button', { name: 'Export' }))
+    expect(calls(`${GRADE}.xlsx`)).toEqual([{ work: 'ict', span: 'all' }])
+  })
+
+  it('has no export without the permission', async () => {
+    const user = userEvent.setup()
+    const { exports: _, ...features } = seededAccess('PM').features
+    show('', { role: { name: 'PM' }, full_name: 'Pat Person', access: { ...seededAccess('PM'), features } })
+    await user.click((await people())[0])
+    expect(await screen.findByRole('dialog')).toBeVisible()
+    expect(screen.queryByRole('button', { name: /export/i, hidden: true })).toBeNull()
   })
 })

@@ -6,5 +6,7 @@
     facts         the dated events every tab counts
     month, area   one payload builder per tab
     onair_history the on-air dates the CPM import records
+    ranking_grade, ranking_board, ranking_export
+                  Insights > Ranking: the rule, the counts, the files
     export        workbooks built from those payloads
 """
