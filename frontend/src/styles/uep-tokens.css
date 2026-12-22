@@ -380,47 +380,48 @@
   /* ---- Component: sign-in (UEP-26, restyled by UEP-72) ----
      A yellow band across the top over a pale layer, one centred card on its
      edge. Also used by Change password. Light only: no body.dark values. */
-  --uep-signin-band-height: clamp(330px, 53vh, 600px);
+  --uep-signin-band-height: clamp(280px, 48vh, 520px);
   --uep-signin-under-inset: 40px;
   --uep-signin-under-drop: 18px;
   --uep-signin-gutter: clamp(16px, 4vw, 48px);
-  --uep-signin-card-width: 512px;  /* room for the footer on one line where text is drawn wider */
-  --uep-signin-card-pad-y: 32px;
-  --uep-signin-card-pad-x: 40px;
+  --uep-signin-card-width: 460px;  /* room for the footer on one line where text is drawn wider */
+  --uep-signin-card-pad-y: 26px;
+  --uep-signin-card-pad-x: 32px;
   --uep-signin-radius-check: 7px;
   --uep-signin-radius-link: 8px;
   --uep-signin-radius-small: 12px;
-  --uep-signin-radius-control: 16px;
-  --uep-signin-radius-card: 28px;
+  --uep-signin-radius-control: 12px;
+  --uep-signin-radius-card: 24px;
   --uep-signin-radius-band: 32px;
   --uep-signin-radius-under: 40px;
   --uep-signin-focus-ring: inset 0 0 0 1px var(--uep-signin-focus), 0 0 0 4px var(--uep-signin-halo);
   --uep-signin-error-ring: inset 0 0 0 1px var(--uep-signin-error);
   --uep-signin-error-focus-ring: var(--uep-signin-error-ring), 0 0 0 4px var(--uep-signin-error-halo);
-  --uep-signin-input-height: 52px;
-  --uep-signin-input-icon-inset: 48px;
-  --uep-signin-button-height: 52px;
-  --uep-signin-logo-size: 40px;
+  --uep-signin-input-height: 44px;
+  --uep-signin-input-icon-inset: 42px;
+  --uep-signin-button-height: 44px;
+  --uep-signin-logo-size: 34px;
   --uep-signin-account-height: 56px;
   --uep-signin-avatar: 40px;
   --uep-signin-ring: 44px;
   --uep-signin-contact-tile: 44px;
-  --uep-signin-checkbox: 22px;
+  --uep-signin-checkbox: 18px;
   --uep-signin-check-dot: 20px;
-  --uep-fs-signin-wordmark: 22px;
-  --uep-fs-signin-heading: 28px;
-  --uep-lh-signin-heading: 36px;
-  --uep-fs-signin-lead: 15px;
+  --uep-fs-signin-wordmark: 18px;
+  --uep-fs-signin-heading: 22px;
+  --uep-lh-signin-heading: 28px;
+  --uep-fs-signin-lead: 14px;
+  --uep-fs-signin-links: 13px;      /* both links stay on one line */
   --uep-fs-signin-curtain: 24px;
-  --uep-fs-signin-display: clamp(38px, 4.3vw, 64px);
-  --uep-fs-signin-display-short: clamp(34px, 3.6vw, 48px);
+  --uep-fs-signin-display: clamp(34px, 2.8vw, 44px);
+  --uep-fs-signin-display-short: 36px;
   --uep-fs-signin-display-phone: 32px;
   --uep-lh-signin-title: 1.15;
   --uep-tracking-signin-title: -0.025em;
   --uep-signin-title-above: clamp(4px, calc((100vh - 720px) * .33), 110px);
   --uep-signin-title-below: clamp(20px, 4vh, 44px);
-  --uep-signin-rule-width: 72px;
-  --uep-signin-rule-height: 5px;
+  --uep-signin-rule-width: 56px;
+  --uep-signin-rule-height: 4px;
   --uep-signin-rule-radius: 5px;
   --uep-signin-rule-above: clamp(8px, 1.6vh, 18px);
   --uep-signin-band-drop: 800ms;
@@ -932,7 +933,8 @@ body.dark .uui {
 }
 
 /* ---------- Home (UEP-73): one yellow band, white cards on a warm ground.
-   Light only. Fixed sizes: only row heights follow the window's height, and
+   Light only. Sized for a 1920 screen at Windows 125% or 150%, like the
+   other pages (14px text). Fixed sizes: only row heights follow the window's height, and
    nothing is scaled with the screen. ---------- */
 :root {
   --uep-hm-yellow: #ffcc00;
@@ -956,23 +958,24 @@ body.dark .uui {
   --uep-hm-scrim: rgba(26, 26, 26, .4);
   --uep-hm-shadow: 0 24px 56px -16px rgba(26, 26, 26, .22), 0 4px 12px rgba(26, 26, 26, .07);
 
-  --uep-hm-t-title: 32px;
-  --uep-hm-t-count: 24px;
-  --uep-hm-t-card: 20px;
-  --uep-hm-t-heading: 18px;
-  --uep-hm-t-name: 18px;
-  --uep-hm-t-sub: 15px;
-  --uep-hm-t-text: 14px;
+  --uep-hm-t-title: 26px;
+  --uep-hm-t-count: 20px;
+  --uep-hm-t-card: 16px;
+  --uep-hm-t-heading: 15px;
+  --uep-hm-t-name: 14px;
+  --uep-hm-t-sub: 13px;
+  --uep-hm-t-text: 13px;
+  --uep-hm-t-label: 12px;
 
   --uep-hm-max: 1720px;
-  --uep-hm-band: 300px;
+  --uep-hm-band: 244px;
   --uep-hm-band-phone: 380px;    /* the numbers take more lines there */
-  --uep-hm-tile: 46px;
-  --uep-hm-control: 40px;
-  --uep-hm-row: clamp(94px, 10vh, 108px);
-  --uep-hm-row-min: 64px;
-  --uep-hm-app: clamp(64px, 6.7vh, 72px);
-  --uep-hm-app-many: clamp(52px, 6vh, 64px);
+  --uep-hm-tile: 38px;
+  --uep-hm-control: 36px;
+  --uep-hm-row: clamp(72px, 8.6vh, 88px);
+  --uep-hm-row-min: 54px;
+  --uep-hm-app: clamp(52px, 5.8vh, 60px);
+  --uep-hm-app-many: clamp(44px, 5vh, 54px);
 
   --uep-hm-r-band: 0 0 32px 32px;
   --uep-hm-r-sheet: 28px;
@@ -986,6 +989,12 @@ body.dark .uui {
   --uep-hm-drop: 800ms;
   --uep-hm-enter: 700ms;
   --uep-hm-rise: 28px;
+}
+/* Home's own corners, for its smaller cards; the Insights pages keep the above. */
+:is(.uep-home-page, .hd-root.is-home) {
+  --uep-hm-r-card: 20px;
+  --uep-hm-r-box: 12px;
+  --uep-hm-r-tile: 10px;
 }
 
 /* ---------- Insights pages (UEP-75): side bar, yellow band, cards and charts.

@@ -25,9 +25,11 @@ Unity shapes and MTN colours (`docs/design-system.md`, "Work pages"). Styles:
 - **Light only.** `useApplyTheme('light')` while Home is open; the user's
   stored theme is not touched and returns on the next page. The theme switch
   is in the side bar of the other pages.
-- **Sizes are fixed.** Content is at most 1720px wide, four equal columns
+- **Sizes are fixed.** Names 14px, sub text 13, counts 20, greeting 26, tiles
+  38, controls 36 (smaller since 22 Dec 2026). Content is at most 1720px wide, four equal columns
   (three cards and Apps). Nothing is zoomed. With everyday numbers the page
-  does not scroll at 1280x800, 1366x768, 1440x900 and 1920x1080; with many
+  does not scroll at 1280x585 and 1536x730 (a 1920 laptop at Windows 150%
+  and 125%), 1280x800, 1366x768, 1440x900 and 1920x1080; with many
   rows the page itself scrolls, never a card. Below 1100px Apps moves under
   the cards.
 - **Numbers.** To do, Late, Due soon, On time, No date (only above 0), then
