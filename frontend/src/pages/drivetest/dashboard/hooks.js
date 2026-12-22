@@ -1,5 +1,5 @@
 // Hooks for the Drive Test dashboard (UEP-45).
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import api from '../../../api/client'
 import { scopeParams } from './model'
 
@@ -55,9 +55,13 @@ export function useSize() {
   return [ref, size]
 }
 
-/** GET a dashboard endpoint whenever its params change. */
+/** GET a dashboard endpoint whenever its params change. `data` stays while the
+ * next answer loads; `fresh` says it answers the params as they are now.
+ * `reload` asks again. */
 export function useFetch(path, params, enabled = true) {
-  const [state, setState] = useState({ data: null, error: null, loading: enabled })
+  const [state, setState] = useState({ data: null, error: null, loading: enabled, key: null })
+  const [attempt, setAttempt] = useState(0)
+  const reload = useCallback(() => setAttempt((n) => n + 1), [])
   const key = JSON.stringify(params)
   useEffect(() => {
     if (!enabled) return undefined
@@ -65,13 +69,13 @@ export function useFetch(path, params, enabled = true) {
     setState((s) => ({ ...s, loading: true, error: null }))
     api
       .get(path, { params: JSON.parse(key), paramsSerializer: { indexes: null } })
-      .then((res) => live && setState({ data: res.data, error: null, loading: false }))
+      .then((res) => live && setState({ data: res.data, error: null, loading: false, key }))
       .catch((err) => live && setState((s) => ({ ...s, error: err, loading: false })))
     return () => {
       live = false
     }
-  }, [path, key, enabled])
-  return state
+  }, [path, key, enabled, attempt])
+  return { ...state, fresh: state.data != null && state.key === key, reload }
 }
 
 export const useDashboardData = (scope) => useFetch('/drive-test/dashboard', scopeParams(scope))

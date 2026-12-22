@@ -1,11 +1,9 @@
-import { useCallback, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import PauseMotion from '../../components/band/PauseMotion'
 import Icon from '../../components/Icon'
 import NotificationCenter from '../../components/NotificationCenter'
 import UepMark from '../../components/UepMark'
-import { initialsOf } from '../../lib/initials'
-import AccountPopover from '../../shell/AccountPopover'
+import AccountButton from '../../shell/AccountButton'
 import GlobalSearch from '../../shell/GlobalSearch'
 import { useExport } from './DrillPanel'
 import '../../styles/chrome.css'
@@ -26,28 +24,6 @@ function ExportButton({ queues }) {
       <Icon name="download" size={20} />
       {error && <span className="sr-only" role="alert">{error}</span>}
     </button>
-  )
-}
-
-function AccountButton({ user, onSignOut }) {
-  const [open, setOpen] = useState(false)
-  const buttonRef = useRef(null)
-  const close = useCallback(() => setOpen(false), [])
-  return (
-    <>
-      <button
-        ref={buttonRef}
-        type="button"
-        className="uh-avatar"
-        aria-label="Account menu"
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-      >
-        {initialsOf(user?.full_name)}
-      </button>
-      {open && <AccountPopover user={user} onClose={close} onSignOut={onSignOut} openerRef={buttonRef} />}
-    </>
   )
 }
 
@@ -78,7 +54,7 @@ export default function HomeTopBar({ user, apps, phone, exportQueues, paused, on
       {!phone && (
         <>
           <NotificationCenter user={user} />
-          <AccountButton user={user} onSignOut={onSignOut} />
+          <AccountButton className="uh-avatar" user={user} onSignOut={onSignOut} />
         </>
       )}
     </header>

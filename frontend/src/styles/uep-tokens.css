@@ -370,6 +370,9 @@
   --uep-band-arc-opacity: .16;
   --uep-band-arc-cycle: 9s;
   --uep-band-ring-cycle: 7s;
+  --uep-band-once-arc: 4.6s;     /* a work page's band moves once, then rests */
+  --uep-band-once-ring: 3.8s;
+  --uep-band-once-delay: 800ms;
   --uep-band-pause-size: 44px;
   --uep-band-pause-radius: 16px;
   --uep-band-pause-hover: rgba(26, 26, 26, .14);
@@ -999,4 +1002,45 @@ body.dark .uui {
   --uep-hm-drop: 800ms;
   --uep-hm-enter: 700ms;
   --uep-hm-rise: 28px;
+}
+
+/* ---------- Insights pages (UEP-75): side bar, yellow band, cards and charts.
+   Neutrals, radii and type are Home's (--uep-hm-*); this adds the paler band,
+   the four data colours and their tones. Light only. ---------- */
+:root {
+  --uep-ik-band: #ffda48;
+  --uep-ik-soft-over: #ffedaa;
+  --uep-ik-off: #eeeeea;
+  --uep-ik-field: rgba(255, 255, 255, .5);
+  --uep-ik-shadow: 0 10px 24px -12px rgba(26, 26, 26, .12);
+  --uep-ik-shadow-round: 0 4px 12px rgba(26, 26, 26, .12);
+  --uep-ik-scrollbar: #cfcfc9;
+
+  /* Data. Always with a name beside the colour. */
+  --uep-ik-air: #1e40af;         /* drive-tested */
+  --uep-ik-air-pale: #9db2e6;
+  --uep-ik-done: #0b7a5b;        /* accepted */
+  --uep-ik-wait: #e0a100;        /* waiting, in review */
+  --uep-ik-wait-ink: #855b00;
+  --uep-ik-bad: #c02a30;         /* rejected, missed, gap */
+  --uep-ik-bad-pale: #f3c0c3;
+  --uep-ik-none: #85857d;        /* not filed */
+  --uep-ik-start: #c4c4bc;
+  --uep-ik-basket: #d4d4ce;
+  --uep-ik-later: #8e8e86;       /* the plan of months still to come */
+  --uep-ik-level: #b9b9b1;       /* the level carried between two steps */
+  --uep-ik-track: rgba(26, 26, 26, .08);
+  --uep-ik-over: rgba(26, 26, 26, .03);
+  --uep-ik-chosen: rgba(255, 204, 0, .16);
+
+  /* A total and its parts, written as a sum. */
+  --uep-ik-sum: #fffaea;
+  --uep-ik-sum-over: #fff3cf;
+  --uep-ik-sum-line: #e9dfc0;
+
+  --uep-ik-r-list: 20px;
+  --uep-ik-r-bar: 6px;
+  --uep-ik-r-slim: 4px;
+  --uep-ik-r-line: 3px;
+  --uep-ik-max: 1720px;
 }
