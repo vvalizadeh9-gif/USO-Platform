@@ -374,7 +374,7 @@ or region role. The table below is the day-one default.
 |---|---|---|---|---|---|---|
 | Insights in launcher / Apps panel | Dashboards, Roles performance, Lifecycle gaps, Exports | Dashboards, Roles performance, Lifecycle gaps | as Coordinator | as Coordinator | **Roles performance and Lifecycle gaps only** | **hidden** |
 | Roles performance | ✅ | own scope | ✅ (read-only) | own scope | own provinces | ❌ |
-| — Lifecycle gaps "ICT vs CRA vs Mojri tracker" card | ✅ | ✅ | ✅ (read-only) | ❌ | ❌ | ❌ |
+| — Lifecycle gaps "Missing in Mojri" card | ✅ | ✅ | ✅ (read-only) | ❌ | ❌ | ❌ |
 | Lifecycle gaps | ✅ | own scope | ✅ (read-only) | own scope | own provinces | ❌ |
 | Drive test and Acceptance dashboards | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ |
 | Acceptance (Filing) | ✅ | ✅ | read | ✅ | ❌ | ❌ |

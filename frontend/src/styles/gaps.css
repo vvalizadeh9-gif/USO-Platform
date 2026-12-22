@@ -65,13 +65,16 @@
 @keyframes gaps-back { from { opacity: 0; transform: translateX(-12px); } }
 
 /* ---- Screen sizes ---- */
+/* Side by side the two notes are as wide as the card: the colour of the squares above says red. */
+@media (max-width: 1440px) { .gaps-key:has(.is-waiting) .is-rejected { display: none; } }
 @media (max-width: 1340px) {
   .is-gaps h2 { font-size: 18px; }
   .is-gaps > header { padding: 0 10px; }
   .ik-page .gaps-tile { padding-inline: 10px; }
   .gaps-number { font-size: 28px; line-height: 38px; }
-  .gaps-key { gap: 8px; }
-  .gaps-key:has(.is-waiting) .is-rejected { display: none; }
+  .gaps-figures, .gaps-key { gap: 8px; }
+  /* The tooltip says it whole. */
+  .gaps-where { display: none; }
 }
 @media (max-height: 660px) {
   .gaps-cards { --air: 8px; }

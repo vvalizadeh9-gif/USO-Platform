@@ -16,7 +16,7 @@ question. UEP-48 makes it one flat list of eight pages (Vahid, 10–11 Dec 2026)
 | 5 | Activity | `/reports/activity` | Who did what, by day, week or month? (UEP-78) | `roles_performance` |
 | 6 | Ranking | `/reports/ranking` | Who is ahead of their peers, by quantity, percentage and grade? (UEP-79) | `roles_performance` |
 | 7 | Month book | `/reports/month-book` | What did each month deliver, frozen as it was? | `roles_performance`, PM and Viewer |
-| 8 | Lifecycle gaps | `/reports/gaps` | Kept for now; to be removed later | `lifecycle_gaps` |
+| 8 | Lifecycle gaps | `/reports/gaps` | Where are villages stuck between the drive test and the two approvals, and who holds them? (UEP-80) | `lifecycle_gaps` |
 
 Admin gets **User activity** (`/admin/activity`, feature `user_activity`, PM and
 Viewer). The province-owner mapping ("Exports") moved to Data as **Province
@@ -44,6 +44,8 @@ frontend/src/pages/insights/
               ActivityList, useActivityView (the URL), useActivityFeed, model.js
   ranking/    RankingPage, RankingFilters, RankingLines, PersonPanel,
               GradeGuide, useRankingView (the URL), useSlide, model.js
+  gaps/       GapsPage, GapCard, GapTile, Squares, GapPanel, usePartsTip,
+              model.js
 frontend/src/pages/admin/activity/   ActivityPage, model.js
 frontend/src/components/insights-kit/ the shared parts of the redesigned pages
 frontend/src/components/insights/    CountUp, QueryTabs, useInsights,

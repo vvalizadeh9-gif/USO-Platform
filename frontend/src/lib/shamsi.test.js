@@ -11,6 +11,7 @@ import {
   periodLabel,
   planningPeriod,
   previousPeriod,
+  shamsiDayLabelEn,
   shamsiMonthName,
 } from './shamsi'
 
@@ -103,5 +104,17 @@ describe('monthProgress', () => {
 
   it('is null when the browser cannot say what month it is', () => {
     expect(monthProgress(1405, 6, new Date(1980, 0, 1))).toBeNull()
+  })
+})
+
+describe('a day in English', () => {
+  it('is the Shamsi day in Tehran', () => {
+    expect(shamsiDayLabelEn('2026-12-03T08:00:00Z')).toBe('12 Azar 1405')
+    // 21:00 UTC is already the next day in Tehran.
+    expect(shamsiDayLabelEn('2026-12-03T21:00:00Z')).toBe('13 Azar 1405')
+  })
+
+  it('is nothing without a date', () => {
+    expect(shamsiDayLabelEn(null)).toBeNull()
   })
 })

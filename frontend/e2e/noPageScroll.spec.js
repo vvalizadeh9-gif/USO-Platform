@@ -122,7 +122,7 @@ for (const viewport of [
       await page.waitForLoadState('networkidle')
       const m = await pageScroll(page)
       expect(m.scrollHeight).toBeLessThanOrEqual(m.innerHeight)
-      const body = await page.locator('.page-body').evaluate((el) => [el.scrollHeight, el.clientHeight])
+      const body = await page.locator('.ik-stage').evaluate((el) => [el.scrollHeight, el.clientHeight])
       expect(body[0]).toBeLessThanOrEqual(body[1])
     })
   })

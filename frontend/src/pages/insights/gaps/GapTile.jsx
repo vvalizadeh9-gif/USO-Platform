@@ -32,7 +32,7 @@ export default function GapTile({ gapKey, figure, rows, onOpen }) {
       <span className="gaps-squares" {...squares}><Squares parts={parts} rows={rows} lit={lit} /></span>
       <span className="gaps-key">
         <span><i className="ik-key is-rejected" />{scaleText(base)}</span>{' '}
-        {unclear > 0 && <span><i className="ik-key is-waiting" />{fmtCount(unclear)} unclear in file</span>}
+        {unclear > 0 && <span><i className="ik-key is-waiting" /><span>{fmtCount(unclear)} unclear<span className="gaps-where"> in file</span></span></span>}
       </span>
       <span className="sr-only"> {rest}: {fmtCount(base - count)}.{count > 0 && ' Show who holds them'}</span>
     </Tile>
