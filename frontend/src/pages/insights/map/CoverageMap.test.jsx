@@ -98,7 +98,7 @@ describe('the map', () => {
 describe('picking a shape', () => {
   it('lists every shape on the All tab, lowest first, and opens one on click', async () => {
     render(<CoverageMap data={payload()} map="ict" />)
-    await userEvent.click(screen.getByRole('tab', { name: /^All 31 provinces · ICT/ }))
+    await userEvent.click(screen.getByRole('tab', { name: /^All 31 provinces/ }))
     const rows = screen.getAllByRole('row')
     expect(rows.some((r) => r.textContent.startsWith('National'))).toBe(true)
     const body = rows.filter((r) => r.querySelector('.mp-rowb'))
@@ -122,7 +122,7 @@ describe('picking a shape', () => {
     expect(shape('ict', 'تهران')).toHaveAttribute('aria-pressed', 'true')
     expect(panel()).toHaveTextContent('Tehran')
     const side = screen.getByRole('complementary', { name: 'Detail' })
-    expect(side).toHaveTextContent('Journey')
+    expect(side).toHaveTextContent('Drive test done')
     expect(side).toHaveTextContent(/vs national/)
     expect(side).toHaveTextContent('Approved by both')
     const before = panel().textContent.match(/#(\d+) of/)[1]
