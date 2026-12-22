@@ -19,6 +19,8 @@
 @import '@fontsource/inter/400.css';
 @import '@fontsource/inter/500.css';
 @import '@fontsource/inter/600.css';
+/* Poppins, for titles on the UEP design system pages (UEP-72). */
+@import '@fontsource/poppins/600.css';
 
 :root {
   /* ---- Colour. Bright cobalt means "click me"; deep cobalt means "this is
@@ -368,67 +370,84 @@
   --uep-explorer-table-stagger: 30ms;
   --uep-explorer-pop-distance: 4px;        /* menus slide in this far */
 
-  /* ---- Component: sign-in (UEP-26) ----
-     A deep cobalt band across the top, one centred card resting on its edge.
-     Also used by Change password. */
-  --uep-signin-band-height: clamp(300px, 53vh, 490px);
-  --uep-signin-gutter: clamp(16px, 4vw, 40px);
-  --uep-signin-card-width: 400px;
-  --uep-signin-card-pad: 32px;
-  --uep-signin-card-pad-short: 26px 30px;
-  --uep-signin-card-pad-phone: 24px 20px;
-  --uep-signin-focus-ring: 0 0 0 1px var(--uep-signin-focus);
-  --uep-signin-input-height: 44px;
-  --uep-signin-input-icon-inset: 40px;
-  --uep-signin-button-height: 44px;
-  --uep-signin-logo-size: 30px;
-  --uep-signin-avatar: 28px;
-  --uep-signin-ring: 30px;
-  --uep-signin-check-dot: 16px;
-  --uep-fs-signin-wordmark: 20px;
-  --uep-fs-signin-heading: 20px;
-  --uep-fs-signin-display: clamp(32px, 3.7vw, 54px);
-  --uep-fs-signin-display-short: 32px;
-  --uep-lh-signin-title: 1.08;
+  /* ---- Yellow band, shared (UEP-72): fonts, easing, waves, pause button.
+     Used by styles/band.css and every page on the UEP design system. ---- */
+  --uep-font-title: 'Poppins', 'Vazirmatn', sans-serif;
+  --uep-font-text: 'Inter', 'Vazirmatn', system-ui, sans-serif;
+  --uep-ease-calm: cubic-bezier(.2, .8, .2, 1);
+  --uep-band-wave: #1a1a1a;
+  --uep-band-arc-opacity: .16;
+  --uep-band-arc-cycle: 9s;
+  --uep-band-ring-cycle: 7s;
+  --uep-band-pause-size: 44px;
+  --uep-band-pause-radius: 16px;
+  --uep-band-pause-hover: rgba(26, 26, 26, .14);
+
+  /* ---- Component: sign-in (UEP-26, restyled by UEP-72) ----
+     A yellow band across the top over a pale layer, one centred card on its
+     edge. Also used by Change password. Light only: no body.dark values. */
+  --uep-signin-band-height: clamp(330px, 53vh, 600px);
+  --uep-signin-under-inset: 40px;
+  --uep-signin-under-drop: 18px;
+  --uep-signin-gutter: clamp(16px, 4vw, 48px);
+  --uep-signin-card-width: 500px;
+  --uep-signin-card-pad-y: 32px;
+  --uep-signin-card-pad-x: 40px;
+  --uep-signin-radius-check: 7px;
+  --uep-signin-radius-link: 8px;
+  --uep-signin-radius-small: 12px;
+  --uep-signin-radius-control: 16px;
+  --uep-signin-radius-card: 28px;
+  --uep-signin-radius-band: 32px;
+  --uep-signin-radius-under: 40px;
+  --uep-signin-focus-ring: inset 0 0 0 1px var(--uep-signin-focus), 0 0 0 4px var(--uep-signin-halo);
+  --uep-signin-error-ring: inset 0 0 0 1px var(--uep-signin-error);
+  --uep-signin-error-focus-ring: var(--uep-signin-error-ring), 0 0 0 4px var(--uep-signin-error-halo);
+  --uep-signin-input-height: 52px;
+  --uep-signin-input-icon-inset: 48px;
+  --uep-signin-button-height: 52px;
+  --uep-signin-logo-size: 40px;
+  --uep-signin-account-height: 56px;
+  --uep-signin-avatar: 40px;
+  --uep-signin-ring: 44px;
+  --uep-signin-contact-tile: 44px;
+  --uep-signin-checkbox: 22px;
+  --uep-signin-check-dot: 20px;
+  --uep-fs-signin-wordmark: 22px;
+  --uep-fs-signin-heading: 28px;
+  --uep-lh-signin-heading: 36px;
+  --uep-fs-signin-lead: 15px;
+  --uep-fs-signin-curtain: 24px;
+  --uep-fs-signin-display: clamp(38px, 4.3vw, 64px);
+  --uep-fs-signin-display-short: clamp(34px, 3.6vw, 48px);
+  --uep-fs-signin-display-phone: 32px;
+  --uep-lh-signin-title: 1.15;
   --uep-tracking-signin-title: -0.025em;
-  --uep-signin-title-above: clamp(4px, 6vh, 64px);
-  --uep-signin-title-below: clamp(20px, 4.5vh, 44px);
-  --uep-signin-rule-width: 56px;
-  --uep-signin-rule-height: 3px;
-  --uep-signin-rule-radius: 2px;
-  --uep-signin-wave-size: 1520px;
-  --uep-signin-wave-b-size: 1800px;
-  --uep-signin-wave-border: 1.5px;
-  --uep-signin-wave-peak-opacity: 0.5;
-  --uep-signin-wave-start-scale: 0.16;
-  --uep-signin-wave-cycle: 16s;
-  --uep-signin-wave-stagger: 4s;
-  --uep-signin-wave-b-cycle: 24s;
-  --uep-signin-wave-b-stagger: 8s;
-  --uep-signin-wave-ease: cubic-bezier(0.25, 0.1, 0.25, 1);
-  --uep-signin-band-fade: 600ms;
-  --uep-signin-arc-draw: 1s;
+  --uep-signin-title-above: clamp(4px, calc((100vh - 720px) * .33), 110px);
+  --uep-signin-title-below: clamp(20px, 4vh, 44px);
+  --uep-signin-rule-width: 72px;
+  --uep-signin-rule-height: 5px;
+  --uep-signin-rule-radius: 5px;
+  --uep-signin-rule-above: clamp(8px, 1.6vh, 18px);
+  --uep-signin-band-drop: 800ms;
+  --uep-signin-arc-draw: 900ms;
   --uep-signin-arc-delay: 200ms;
-  --uep-signin-arc-step: 140ms;
-  --uep-signin-word-delay: 150ms;
-  --uep-signin-word-step: 120ms;
-  --uep-signin-rule-delay: 620ms;
-  --uep-signin-rule-draw: 800ms;
-  --uep-signin-card-delay: 500ms;
-  --uep-signin-card-rise: 14px;
-  --uep-signin-field-delay: 700ms;
-  --uep-signin-field-step: 60ms;
-  --uep-signin-field-rise: 420ms;
-  --uep-signin-footer-delay: 400ms;
-  --uep-signin-step-shift: 16px;
-  --uep-signin-step-duration: 260ms;
-  --uep-signin-shake: 340ms;
-  --uep-signin-press-scale: 0.985;
+  --uep-signin-arc-step: 120ms;
+  --uep-signin-word-rise: 700ms;
+  --uep-signin-word-step: 80ms;
+  --uep-signin-rule-delay: 450ms;
+  --uep-signin-rule-draw: 600ms;
+  --uep-signin-card-delay: 300ms;
+  --uep-signin-card-duration: 700ms;
+  --uep-signin-card-rise: 28px;
+  --uep-signin-step-shift: 12px;
+  --uep-signin-step-duration: 300ms;
   --uep-signin-icon-nudge: 3px;
-  --uep-signin-icon-nudge-duration: 200ms;
-  --uep-signin-spinner-turn: 700ms;
-  --uep-signin-curtain: 600ms;
-  --uep-signin-curtain-mark: 48px;
+  --uep-signin-nudge-duration: 240ms;
+  --uep-signin-busy-cycle: 1s;
+  --uep-signin-curtain-delay: 250ms;  /* the green "Signed in" is seen first */
+  --uep-signin-curtain: 550ms;        /* delay + this stays under ARRIVAL_MS */
+  --uep-signin-curtain-mark: 72px;
 
   /* ---- Migrated from the retired Cobalt block in app.css (UEP-13) ----
      Tokens the UEP set had no equivalent for; values kept, old blues
@@ -728,53 +747,36 @@ body.dark .ins {
   --f-ink-0: #ffffff; --f-ink-1: #ffffff; --f-ink-2: #ffffff; --f-ink-3: #ffffff; --f-ink-4: #1b1d21; --f-ink-5: #1b1d21;
 }
 
-/* ---- Sign-in colours (UEP-54): MTN yellow band, ink card; body.dark swaps
-   to the charcoal chrome with a yellow rule and waves. No blue. */
-:root, body.light {
+/* ---- Sign-in colours (UEP-72): MTN yellow and ink. Light only, so there
+   is no body.dark block on purpose. ---- */
+:root {
   --uep-signin-page: #fff;
-  --uep-signin-band: #ffcb05;
-  --uep-signin-on-band: #202020;
-  --uep-signin-rule: #202020;
-  --uep-signin-wave-a: rgba(32, 32, 32, .8);
-  --uep-signin-wave-b: rgba(32, 32, 32, .55);
-  --uep-signin-mark-tile: #202020;
-  --uep-signin-mark-arc: #ffcb05;
+  --uep-signin-band: #ffcc00;
+  --uep-signin-band-under: #ffe88f;
+  --uep-signin-on-band: #1a1a1a;
+  --uep-signin-rule: #1a1a1a;
+  --uep-signin-mark-tile: #1a1a1a;
+  --uep-signin-mark-arc: #ffcc00;
+  --uep-signin-soft: #fff6d1;
+  --uep-signin-soft-hover: #ffedaa;
+  --uep-signin-halo: #ffe07a;
   --uep-signin-card: #fff;
-  --uep-signin-line: #e6e6e6;
-  --uep-signin-fill: #f0f0f0;
-  --uep-signin-card-shadow: 0 1px 2px rgba(32, 32, 32, .08), 0 12px 28px rgba(32, 32, 32, .16);
-  --uep-signin-ink: #202020;
-  --uep-signin-muted: #606060;
-  --uep-signin-input-edge: #8d8d8d;
-  --uep-signin-input-edge-hover: #606060;
-  --uep-signin-error: #c3362b;
-  --uep-signin-focus: #202020;
-  --uep-signin-button: #202020;
-  --uep-signin-button-hover: #000;
+  --uep-signin-line: #e6e6e1;
+  --uep-signin-fill: #f7f7f4;
+  --uep-signin-off: #eeeeea;
+  --uep-signin-card-shadow: 0 24px 56px -16px #1a1a1a38, 0 4px 12px #1a1a1a12;
+  --uep-signin-ink: #1a1a1a;
+  --uep-signin-muted: #5c5c57;
+  --uep-signin-input-edge: #85857d;
+  --uep-signin-focus: #1a1a1a;
+  --uep-signin-error: #c02a30;
+  --uep-signin-error-halo: #f6cfd1;
+  --uep-signin-success: #0b7a5b;
+  --uep-signin-on-success: #fff;
+  --uep-signin-button: #1a1a1a;
+  --uep-signin-button-hover: #3b3b38;
+  --uep-signin-button-pressed: #000;
   --uep-signin-on-button: #fff;
-}
-body.dark {
-  --uep-signin-page: #1b1d21;
-  --uep-signin-band: #121316;
-  --uep-signin-on-band: #e6e6e6;
-  --uep-signin-rule: #e0b300;
-  --uep-signin-wave-a: rgba(224, 179, 0, .9);
-  --uep-signin-wave-b: rgba(224, 179, 0, .6);
-  --uep-signin-mark-tile: #ffcb05;
-  --uep-signin-mark-arc: #202020;
-  --uep-signin-card: #23262b;
-  --uep-signin-line: #34383e;
-  --uep-signin-fill: #2d3036;
-  --uep-signin-card-shadow: none;
-  --uep-signin-ink: #e6e6e6;
-  --uep-signin-muted: #9a9ea6;
-  --uep-signin-input-edge: #6b7079;
-  --uep-signin-input-edge-hover: #9a9ea6;
-  --uep-signin-error: #e5675b;
-  --uep-signin-focus: #ffd84d;
-  --uep-signin-button: #e6e6e6;
-  --uep-signin-button-hover: #fff;
-  --uep-signin-on-button: #1b1d21;
 }
 
 /* ---- App chrome and Home (UEP-47 Design C, restyled by UEP-49) ----

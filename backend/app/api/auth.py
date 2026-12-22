@@ -33,6 +33,7 @@ from app.models.reference import User
 from app.schemas import (
     CaptchaChallenge,
     PasswordChange,
+    PasswordChangePublic,
     PasswordResetRequestIn,
     SessionResponse,
     UserOut,
@@ -336,6 +337,49 @@ def read_me(
     return UserOut.model_validate(user)
 
 
+def _replace_password(
+    db: Session, user: User, payload: PasswordChange, *, ip: str, reason: str
+) -> None:
+    """Save a new password for someone who has just proved the current one.
+
+    Shared by both ways of changing your own password. Clears the failure
+    count, applies the rules the schema could not (it does not know whose
+    password this is), ends every session the account has, and commits. Raises
+    a 400 with the sentence to show when the new password is refused.
+    """
+    login_rate_limiter.record_success(db, user.username, ip)
+    try:
+        validate_password(payload.new_password, username=user.username)
+    except PasswordError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)
+        ) from None
+
+    if payload.new_password == payload.current_password:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="The new password must be different from the current one",
+        )
+
+    user.password_hash = hash_password(payload.new_password)
+    # Whatever an administrator handed over has now been replaced by something
+    # only this person knows, which is the whole point of the flag.
+    user.must_change_password = False
+    # Ends every other session this account has, including the one an attacker
+    # would be holding -- which is the point of changing it.
+    user.token_version += 1
+    record_audit(
+        db,
+        user_id=user.id,
+        action=audit_actions.PASSWORD_CHANGED,
+        module=_MODULE,
+        entity_type="User",
+        entity_id=user.id,
+        reason=reason,
+    )
+    db.commit()
+
+
 @router.post("/me/password")
 def change_my_password(
     request: Request,
@@ -383,39 +427,9 @@ def change_my_password(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Your current password is not correct",
         )
-    login_rate_limiter.record_success(db, user.username, ip)
-    # The schema ran the policy; this adds the one check it could not, because
-    # the username is not in that payload.
-    try:
-        validate_password(payload.new_password, username=user.username)
-    except PasswordError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)
-        ) from None
-
-    if payload.new_password == payload.current_password:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="The new password must be different from the current one",
-        )
-
-    user.password_hash = hash_password(payload.new_password)
-    # Whatever an administrator handed over has now been replaced by something
-    # only this person knows, which is the whole point of the flag.
-    user.must_change_password = False
-    # Ends every other session this account has, including the one an attacker
-    # would be holding -- which is the point of changing it.
-    user.token_version += 1
-    record_audit(
-        db,
-        user_id=user.id,
-        action=audit_actions.PASSWORD_CHANGED,
-        module=_MODULE,
-        entity_type="User",
-        entity_id=user.id,
-        reason="Password changed by the account holder",
+    _replace_password(
+        db, user, payload, ip=ip, reason="Password changed by the account holder"
     )
-    db.commit()
 
     # The caller's own token was just invalidated along with the rest, so start
     # a fresh session rather than signing them out for succeeding.
@@ -423,6 +437,100 @@ def change_my_password(
         user.id, {"role": user.role.name, "ver": user.token_version}
     )
     set_session_cookies(response, request, token)
+    return {"status": "ok"}
+
+
+def _record_refused_change(
+    db: Session, *, username: str, user: User | None, reason: str
+) -> None:
+    """Record a refused change from the sign-in page, and commit it.
+
+    The attempted username is kept, never a password. See
+    ``_record_failed_login`` for why ``user_id`` may be null.
+    """
+    record_audit_now(
+        db,
+        user_id=user.id if user else None,
+        action=audit_actions.PASSWORD_CHANGED,
+        module=_MODULE,
+        entity_type="User",
+        entity_id=user.id if user else None,
+        new_value={"username": username},
+        reason=reason,
+        result=audit_actions.FAILURE,
+    )
+
+
+def _prove_current_password(
+    db: Session, payload: PasswordChangePublic, user: User | None, ip: str
+) -> User:
+    """The account, once the caller has shown they could sign in to it.
+
+    The same checks in the same order as ``login``, on the same counters, so
+    this endpoint is not a second way to guess: lockout, captcha (when on),
+    credentials, then account status. An unknown username and a wrong password
+    get one answer; a suspended account is named only to someone who holds its
+    password. Raises the refusal, already recorded.
+    """
+    def refuse(reason: str) -> None:
+        _record_refused_change(db, username=payload.username, user=user, reason=reason)
+
+    retry_after = login_rate_limiter.check(db, payload.username, ip)
+    if retry_after:
+        refuse("Locked out after too many failed attempts")
+        raise _refuse_locked_out(retry_after)
+
+    if settings.login_captcha_enabled:
+        try:
+            _check_captcha(
+                db, payload.username, ip, payload.captcha_token, payload.captcha_answer
+            )
+        except HTTPException as exc:
+            refuse(str(exc.detail))
+            raise
+
+    correct = verify_password_or_dummy(
+        payload.current_password, user.password_hash if user else None
+    )
+    if user is None or not correct:
+        login_rate_limiter.record_failure(db, payload.username, ip)
+        refuse("Incorrect password" if user else "No account with that username")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail=INCORRECT_CREDENTIALS
+        )
+    if not user_status.may_sign_in(user.status):
+        refuse(f"Account status is {user.status}")
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=user_status.sign_in_refusal(user.status),
+        )
+    return user
+
+
+@router.post("/change-password")
+def change_password_from_sign_in(
+    request: Request,
+    payload: PasswordChangePublic,
+    db: Session = Depends(get_db),
+) -> dict:
+    """Change your password from the sign-in page, without signing in (UEP-72).
+
+    Public, because the button sits on the sign-in page. It starts no session
+    and sets no cookie: the person signs in with the new password next, and
+    every session the account had is ended.
+    """
+    ip = client_ip(request)
+    account = db.query(User).filter(User.username == payload.username).one_or_none()
+    user = _prove_current_password(db, payload, account, ip)
+    try:
+        _replace_password(
+            db, user, payload, ip=ip, reason="Password changed from the sign-in page"
+        )
+    except HTTPException as exc:
+        _record_refused_change(
+            db, username=payload.username, user=user, reason=str(exc.detail)
+        )
+        raise
     return {"status": "ok"}
 
 

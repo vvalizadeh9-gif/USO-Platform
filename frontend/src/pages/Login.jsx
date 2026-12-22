@@ -1,22 +1,24 @@
 // The UEP sign-in page (UEP-26). Layout and motion: src/styles/signin.css.
 //
-// One centred card on a deep cobalt band. Username first (Continue, which
-// never calls the server), then the password. "Forgot password?" and "Need
-// access?" open a help panel inside the card with the contact set by Admin.
+// One centred card on a yellow band. Username first (Continue, which never
+// calls the server), then the password. "Forgot password?" and "Need access?"
+// open a help panel inside the card with the contact set by Admin. "Change
+// password" opens in the card too, at ?view=change (UEP-72).
 // A lockout (429) shows a countdown from Retry-After instead of an error.
 // Every sign-in lands on the landing page.
 import { useEffect, useRef, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { reducedMotion } from '../lib/motionPreference'
 import { forgetUsername, readRememberedUsername, rememberUsername } from '../lib/rememberedUsername'
 import { sessionExpiredFrom } from '../lib/returnTo'
 import { SIGN_IN_MESSAGES, mapSignInError, validatePassword, validateUsername } from '../lib/signInErrors'
 import AuthFrame, { SignedInCurtain } from './auth/AuthFrame'
+import CardFooter from './auth/CardFooter'
+import ChangePasswordStep from './auth/ChangePasswordStep'
 import HelpPanel from './auth/HelpPanel'
 import PasswordStep from './auth/PasswordStep'
 import SignInNotice from './auth/SignInNotice'
-import { shake } from './auth/signInModel'
 import UsernameStep from './auth/UsernameStep'
 import { useLockout } from './auth/useLockout'
 import { useSignInSettings } from './auth/useSignInSettings'
@@ -24,10 +26,13 @@ import { useSignInSettings } from './auth/useSignInSettings'
 /** How long the "Opening Home" curtain shows before navigating (at most 900 ms). */
 const ARRIVAL_MS = 900
 
-const STEP = Object.freeze({ USERNAME: 'username', PASSWORD: 'password', HELP: 'help' })
+const STEP = Object.freeze({ USERNAME: 'username', PASSWORD: 'password', HELP: 'help', CHANGE: 'change' })
 
-function initialStep(remembered, search) {
-  if (new URLSearchParams(search).get('help') === '1') return STEP.HELP
+/** `?view=change`: Change password, kept in the URL so it survives a reload. */
+const VIEW_PARAM = 'view'
+
+function initialStep(remembered, params) {
+  if (params.get('help') === '1') return STEP.HELP
   return remembered ? STEP.PASSWORD : STEP.USERNAME
 }
 
@@ -39,16 +44,18 @@ function initialStep(remembered, search) {
 export default function Login({ onArriving = () => {} }) {
   const { login } = useAuth()
   const navigate = useNavigate()
-  const location = useLocation()
+  const [params, setParams] = useSearchParams()
   const settings = useSignInSettings()
-  const sessionExpired = sessionExpiredFrom(location.search)
+  const sessionExpired = sessionExpiredFrom(params.toString())
 
   // Read once: the box starts ticked exactly when a name was remembered.
   const [remembered] = useState(readRememberedUsername)
-  const [step, setStep] = useState(() => initialStep(remembered, location.search))
+  // While Change password is open this keeps the step it was opened from.
+  const [signInStep, setSignInStep] = useState(() => initialStep(remembered, params))
+  const step = params.get(VIEW_PARAM) === STEP.CHANGE ? STEP.CHANGE : signInStep
   // Where the help panel's Back returns to.
   const [helpFrom, setHelpFrom] = useState(remembered ? STEP.PASSWORD : STEP.USERNAME)
-  // 'first' on load (the staggered entrance), then the slide direction.
+  // 'first' on load (the card rises as a whole), then the slide direction.
   const [entry, setEntry] = useState('first')
   const [username, setUsername] = useState(remembered)
   const [rememberMe, setRememberMe] = useState(Boolean(remembered))
@@ -59,12 +66,11 @@ export default function Login({ onArriving = () => {} }) {
   const [passwordError, setPasswordError] = useState('')
   const [busy, setBusy] = useState(false)
   const [arrived, setArrived] = useState(false)
+  const [passwordChanged, setPasswordChanged] = useState(false)
   const lockout = useLockout()
 
   const usernameRef = useRef(null)
-  const usernameWrapRef = useRef(null)
   const passwordRef = useRef(null)
-  const passwordWrapRef = useRef(null)
   const helpBackRef = useRef(null)
   // Set when going back to step 1, so the name is selected for retyping.
   const selectUsername = useRef(false)
@@ -74,6 +80,7 @@ export default function Login({ onArriving = () => {} }) {
   useEffect(() => () => clearTimeout(arrivalTimer.current), [])
 
   // Focus follows the step. On load too: the first thing to type is focused.
+  // Change password places its own.
   useEffect(() => {
     if (step === STEP.USERNAME) {
       usernameRef.current?.focus()
@@ -81,7 +88,7 @@ export default function Login({ onArriving = () => {} }) {
       selectUsername.current = false
     } else if (step === STEP.PASSWORD) {
       passwordRef.current?.focus()
-    } else {
+    } else if (step === STEP.HELP) {
       helpBackRef.current?.focus()
     }
   }, [step])
@@ -94,7 +101,28 @@ export default function Login({ onArriving = () => {} }) {
 
   function go(next, direction) {
     setEntry(direction)
-    setStep(next)
+    setSignInStep(next)
+  }
+
+  function showChangePassword(open) {
+    setEntry(open ? 'fwd' : 'bwd')
+    setParams((current) => {
+      const next = new URLSearchParams(current)
+      if (open) next.set(VIEW_PARAM, STEP.CHANGE)
+      else next.delete(VIEW_PARAM)
+      return next
+    }, { replace: !open })
+  }
+
+  /** No session was started: back to step 1, to sign in with the new password. */
+  function onPasswordChanged(name) {
+    setUsername(name)
+    setPassword('')
+    setPasswordError('')
+    setUsernameError('')
+    setPasswordChanged(true)
+    setSignInStep(STEP.USERNAME)
+    showChangePassword(false)
   }
 
   function openHelp() {
@@ -107,11 +135,11 @@ export default function Login({ onArriving = () => {} }) {
     const problem = validateUsername(username)
     if (problem) {
       setUsernameError(problem)
-      shake(usernameWrapRef.current)
       usernameRef.current?.focus()
       return
     }
     setUsername(username.trim())
+    setPasswordChanged(false)
     go(STEP.PASSWORD, 'fwd')
   }
 
@@ -128,7 +156,6 @@ export default function Login({ onArriving = () => {} }) {
 
   function refusePassword(message) {
     setPasswordError(message)
-    shake(passwordWrapRef.current)
     passwordRef.current?.focus()
   }
 
@@ -171,22 +198,28 @@ export default function Login({ onArriving = () => {} }) {
     }
   }
 
-  const notices = step !== STEP.HELP && (settings.notice || sessionExpired) && (
-    <>
-      {settings.notice && <SignInNotice>{settings.notice.text}</SignInNotice>}
-      {sessionExpired && <SignInNotice>{SIGN_IN_MESSAGES.sessionExpired}</SignInNotice>}
-    </>
-  )
+  // Once the password is changed, "your session expired" is old news.
+  const outcome = passwordChanged
+    ? SIGN_IN_MESSAGES.passwordChanged
+    : sessionExpired && SIGN_IN_MESSAGES.sessionExpired
 
   return (
     <AuthFrame overlay={arrived && !reducedMotion() ? <SignedInCurtain /> : null}>
       <div key={step} className={`uep-signin-step is-${entry}`}>
         {step === STEP.HELP ? (
           <HelpPanel ref={helpBackRef} support={settings.support} onBack={() => go(helpFrom, 'bwd')} />
+        ) : step === STEP.CHANGE ? (
+          <ChangePasswordStep
+            username={username.trim()}
+            lockout={lockout}
+            onBack={() => showChangePassword(false)}
+            onChanged={onPasswordChanged}
+          />
         ) : (
           <>
-            <h1 className="uep-signin-heading uep-signin-stg" style={{ '--k': -1 }}>Sign in</h1>
-            {notices}
+            <h1 className="uep-signin-heading">Sign in</h1>
+            {settings.notice && <SignInNotice>{settings.notice.text}</SignInNotice>}
+            {outcome && <SignInNotice>{outcome}</SignInNotice>}
             {step === STEP.USERNAME ? (
               <UsernameStep
                 username={username}
@@ -198,9 +231,7 @@ export default function Login({ onArriving = () => {} }) {
                 rememberMe={rememberMe}
                 onRememberChange={setRememberMe}
                 onContinue={onContinue}
-                onNeedAccess={openHelp}
                 inputRef={usernameRef}
-                wrapRef={usernameWrapRef}
               />
             ) : (
               <PasswordStep
@@ -222,9 +253,9 @@ export default function Login({ onArriving = () => {} }) {
                 onSubmit={onSignIn}
                 onForgot={openHelp}
                 inputRef={passwordRef}
-                wrapRef={passwordWrapRef}
               />
             )}
+            <CardFooter onNeedAccess={openHelp} onChangePassword={() => showChangePassword(true)} />
           </>
         )}
       </div>

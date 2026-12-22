@@ -108,6 +108,17 @@ class PasswordChange(BaseModel):
         return _checked_password(value)
 
 
+class PasswordChangePublic(PasswordChange):
+    """Changing a password from the sign-in page, with no session (UEP-72).
+
+    The captcha fields are read only while ``login_captcha_enabled`` is on.
+    """
+
+    username: str = Field(min_length=1, max_length=100)
+    captcha_token: str | None = None
+    captcha_answer: int | None = None
+
+
 class CaptchaChallenge(BaseModel):
     token: str
     num1: int

@@ -101,10 +101,22 @@ describe('the page', () => {
     expect(screen.getByText(`© ${new Date().getFullYear()} USO`)).toBeInTheDocument()
   })
 
-  it('hides both sets of waves from assistive technology', () => {
+  it('hides the waves from assistive technology: five arcs and two rings', () => {
     const { container } = renderLogin()
-    expect(container.querySelector('.uep-signin-waves').closest('[aria-hidden="true"]')).not.toBeNull()
-    expect(container.querySelectorAll('.uep-signin-wave')).toHaveLength(7)
+    expect(container.querySelector('.uep-band-waves').closest('[aria-hidden="true"]')).not.toBeNull()
+    expect(container.querySelectorAll('.uep-band-arc')).toHaveLength(5)
+    expect(container.querySelectorAll('.uep-band-ring')).toHaveLength(2)
+  })
+
+  it('pauses and plays the background motion, and keeps the choice between steps', async () => {
+    const { user, container } = renderLogin()
+    const waves = container.querySelector('.uep-band-waves')
+    await user.click(screen.getByRole('button', { name: 'Pause background motion' }))
+    expect(waves).toHaveClass('is-paused')
+    await toPasswordStep(user)
+    expect(container.querySelector('.uep-band-waves')).toHaveClass('is-paused')
+    await user.click(screen.getByRole('button', { name: 'Play background motion' }))
+    expect(waves).not.toHaveClass('is-paused')
   })
 })
 
@@ -193,7 +205,7 @@ describe('step 2: password', () => {
     expect(passwordInput()).toHaveFocus()
   })
 
-  it('shows a spinner and "Signing in…", and ignores a second submit', async () => {
+  it('shows "Signing in…" as busy, and ignores a second submit', async () => {
     let finish
     login.mockReturnValue(new Promise((resolve) => { finish = resolve }))
     const { user } = renderLogin()
@@ -201,7 +213,7 @@ describe('step 2: password', () => {
     const button = signInButton()
     expect(button).toHaveTextContent('Signing in…')
     expect(button).toHaveAttribute('aria-disabled', 'true')
-    expect(button.querySelector('.uep-signin-spinner')).not.toBeNull()
+    expect(button).toHaveAttribute('aria-busy', 'true')
     await user.click(button)
     expect(login).toHaveBeenCalledTimes(1)
     // Finish on the fake clock: a real 900 ms arrival timer left running here
@@ -303,8 +315,150 @@ describe('notices', () => {
   })
 })
 
+describe('change password, before signing in', () => {
+  const OLD = 'an old quiet harbour'
+  const NEW = 'a new windy mountain'
+  const openButton = () => screen.getByRole('button', { name: 'Change password' })
+  const heading = () => screen.queryByRole('heading', { level: 1, name: 'Change password' })
+  const save = () => screen.getByRole('button', { name: /^(Change password|Changing…|Try again in)/ })
+  const field = (name) => screen.getByLabelText(name)
+
+  async function fill(user, { current = OLD, next = NEW, confirm = next } = {}) {
+    if (current) await user.type(field('Current password'), current)
+    if (next) await user.type(field('New password'), next)
+    if (confirm) await user.type(field('Repeat new password'), confirm)
+  }
+
+  /** The one field that is marked wrong, which must also hold the caret. */
+  function expectProblem(name, message) {
+    expect(field(name)).toHaveAccessibleDescription(message)
+    expect(field(name)).toHaveAttribute('aria-invalid', 'true')
+    expect(field(name)).toHaveFocus()
+    expect(document.querySelectorAll('[aria-invalid="true"]')).toHaveLength(1)
+  }
+
+  it('opens from the username step, and Back returns there', async () => {
+    const { user } = renderLogin()
+    await user.click(openButton())
+    expect(heading()).toBeInTheDocument()
+    expect(field('Username')).toHaveFocus()
+    await user.click(screen.getByRole('button', { name: 'Back' }))
+    expect(continueButton()).toBeInTheDocument()
+    expect(usernameInput()).toHaveFocus()
+  })
+
+  it('opens from the password step with the username filled in, and Back returns there', async () => {
+    const { user } = renderLogin()
+    await toPasswordStep(user)
+    await user.click(openButton())
+    expect(field('Username')).toHaveValue('sara')
+    expect(field('Current password')).toHaveFocus()
+    await user.click(screen.getByRole('button', { name: 'Back' }))
+    expect(passwordInput()).toHaveFocus()
+  })
+
+  it('is open at ?view=change, so a reload keeps it', () => {
+    renderLogin('/login?view=change')
+    expect(heading()).toBeInTheDocument()
+  })
+
+  it('shows the first problem under its field, and moves focus there', async () => {
+    const { user } = renderLogin('/login?view=change')
+    expect(save()).toBeEnabled()
+    await user.click(save())
+    expectProblem('Username', 'Enter your username.')
+
+    await user.type(field('Username'), 'sara')
+    await user.click(save())
+    expectProblem('Current password', 'Enter your current password.')
+
+    await user.type(field('Current password'), OLD)
+    await user.type(field('New password'), 'short')
+    await user.click(save())
+    expectProblem('New password', 'That is 5 characters; 12 is the minimum.')
+
+    await user.clear(field('New password'))
+    await user.type(field('New password'), OLD)
+    await user.click(save())
+    expectProblem('New password', 'Choose a password that is different from the current one.')
+
+    await user.clear(field('New password'))
+    await user.type(field('New password'), NEW)
+    await user.click(save())
+    expectProblem('Repeat new password', 'The two passwords do not match.')
+    expect(api.post).not.toHaveBeenCalled()
+  })
+
+  it('on success goes back to step 1 with the username kept, and signs nobody in', async () => {
+    api.post.mockResolvedValue({ data: { status: 'ok' } })
+    const { user } = renderLogin('/login?view=change&reason=expired')
+    await user.type(field('Username'), ' sara ')
+    await fill(user)
+    await user.click(save())
+    expect(api.post).toHaveBeenCalledWith('/auth/change-password', {
+      username: 'sara', current_password: OLD, new_password: NEW,
+    })
+    expect(await screen.findByText('Password changed. Sign in with your new password.')).toBeInTheDocument()
+    expect(screen.queryByText('Your session expired. Sign in again.')).not.toBeInTheDocument()
+    expect(continueButton()).toBeInTheDocument()
+    expect(usernameInput()).toHaveValue('sara')
+    expect(login).not.toHaveBeenCalled()
+    expect(navigate).not.toHaveBeenCalled()
+  })
+
+  it('gives the sign-in message for a 401, and clears the current password', async () => {
+    api.post.mockRejectedValue(refused(401, { detail: 'anything' }))
+    const { user } = renderLogin('/login?view=change')
+    await user.type(field('Username'), 'sara')
+    await fill(user)
+    await user.click(save())
+    expect(await screen.findByText('Username or password is incorrect.')).toBeInTheDocument()
+    expect(field('Current password')).toHaveValue('')
+    expect(field('Current password')).toHaveFocus()
+    expect(field('New password')).toHaveValue(NEW)
+  })
+
+  it.each([
+    [400, 'The password must not contain the username'],
+    [422, [{ loc: ['body', 'new_password'], msg: 'Value error, That is one of the most commonly used passwords' }]],
+  ])("shows the server's sentence for a %i under the new password", async (status, detail) => {
+    api.post.mockRejectedValue(refused(status, { detail }))
+    const { user } = renderLogin('/login?view=change')
+    await user.type(field('Username'), 'sara')
+    await fill(user)
+    await user.click(save())
+    const sentence = typeof detail === 'string' ? detail : 'That is one of the most commonly used passwords'
+    await waitFor(() => expectProblem('New password', sentence))
+  })
+
+  it('says a captcha cannot be shown, rather than blaming the new password', async () => {
+    api.post.mockRejectedValue(refused(400, {
+      detail: 'Answer the security check to sign in', headers: { 'x-captcha-required': 'true' },
+    }))
+    const { user } = renderLogin('/login?view=change')
+    await user.type(field('Username'), 'sara')
+    await fill(user)
+    await user.click(save())
+    expect(await screen.findByText(/security check this page does not show/)).toBeInTheDocument()
+  })
+
+  it('shows the countdown for a 429, and the sign-in is locked with it', async () => {
+    api.post.mockRejectedValue(refused(429, { headers: { 'retry-after': '90' } }))
+    const { user } = renderLogin()
+    await toPasswordStep(user)
+    await user.click(openButton())
+    await fill(user)
+    await user.click(save())
+    expect(await screen.findByText('Too many attempts')).toBeInTheDocument()
+    expect(save()).toHaveTextContent(/Try again in 1:(30|29)/)
+    expect(field('Current password')).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: 'Back' }))
+    expect(passwordInput()).toBeDisabled()
+  })
+})
+
 describe('after signing in', () => {
-  it('says "Signed in", drops the curtain, then lands on the landing page within 900 ms', async () => {
+  it('says "Signed in", opens the curtain, then lands on the landing page within 900 ms', async () => {
     const { user, container } = renderLogin()
     await signInOnFakeClock(user)
     expect(signInButton()).toHaveTextContent('Signed in')

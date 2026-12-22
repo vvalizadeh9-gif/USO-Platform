@@ -13,7 +13,9 @@ export function ContactList({ support }) {
     <ul className="uep-signin-contact">
       {rows.map((row) => (
         <li key={row.icon} className="uep-signin-contact-row">
-          <Icon name={row.icon} size={18} className="uep-signin-contact-icon" />
+          <span className="uep-signin-contact-tile">
+            <Icon name={row.icon} size={20} />
+          </span>
           <span>
             <b>{row.title}</b>
             {row.detail && <span>{row.detail}</span>}

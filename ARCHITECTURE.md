@@ -2841,11 +2841,12 @@ migration. Nothing anywhere returns a password or a hash. The policy is length
 plus a common-password blocklist, deliberately *not* character classes; see the
 docstring in `app/core/passwords.py` for why.
 
-**Three ways a password changes**, and they are separate on purpose:
+**Four ways a password changes**, and they are separate on purpose:
 
 | Route | Who | Effect |
 |---|---|---|
 | `POST /auth/me/password` | the account holder | needs the current password; ends every other session |
+| `POST /auth/change-password` | anyone who knows the username and current password, signed out (UEP-72) | ends every session and starts none. Public, so it shares the sign-in lockout and its one answer for unknown usernames: otherwise it would be a second, unlimited way to guess a password |
 | `POST /admin/users/{id}/reset-password` | an administrator | returns a temporary password once; ends every session; sets `must_change_password` |
 | `POST /auth/password-reset-request` | anyone, signed out | records a request. Grants nothing |
 

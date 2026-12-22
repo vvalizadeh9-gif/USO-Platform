@@ -1,10 +1,12 @@
 // Small pure helpers the sign-in and change-password screens share (UEP-26).
+import { validateUsername } from '../../lib/signInErrors'
 
 export const MIN_PASSWORD_LENGTH = 12
 
 export const CHANGE_PASSWORD_MESSAGES = Object.freeze({
   noCurrent: 'Enter your current password.',
   noCurrentForced: 'Enter the password you were given.',
+  sameAsCurrent: 'Choose a password that is different from the current one.',
   mismatch: 'The two passwords do not match.',
   failed: 'Could not change the password. Please try again.',
 })
@@ -30,24 +32,26 @@ export function contactRows(support) {
 }
 
 /**
- * Change password: the one problem to show on submit, or null. What is missing
- * first, then the length, then the match.
- * @param {{ current: string, next: string, confirm: string, forced: boolean }} fields
+ * Change password: the first problem, with the field it belongs to, or null.
+ * What is missing first, then the new password itself, then the match.
+ * @param {{ username?: string, current: string, next: string, confirm: string, forced: boolean }} fields
+ *   username: only where the person types it; left out when they are signed in.
+ * @returns {{ field: 'username'|'current'|'next'|'confirm', message: string } | null}
  */
-export function passwordProblem({ current, next, confirm, forced }) {
-  if (!current) return forced ? CHANGE_PASSWORD_MESSAGES.noCurrentForced : CHANGE_PASSWORD_MESSAGES.noCurrent
-  if (next.length < MIN_PASSWORD_LENGTH) {
-    return `That is ${next.length} character${next.length === 1 ? '' : 's'}; ${MIN_PASSWORD_LENGTH} is the minimum.`
+export function passwordProblem({ username, current, next, confirm, forced }) {
+  const noUsername = username === undefined ? null : validateUsername(username)
+  if (noUsername) return { field: 'username', message: noUsername }
+  if (!current) {
+    return {
+      field: 'current',
+      message: forced ? CHANGE_PASSWORD_MESSAGES.noCurrentForced : CHANGE_PASSWORD_MESSAGES.noCurrent,
+    }
   }
-  if (next !== confirm) return CHANGE_PASSWORD_MESSAGES.mismatch
+  if (next.length < MIN_PASSWORD_LENGTH) {
+    const count = `${next.length} character${next.length === 1 ? '' : 's'}`
+    return { field: 'next', message: `That is ${count}; ${MIN_PASSWORD_LENGTH} is the minimum.` }
+  }
+  if (next === current) return { field: 'next', message: CHANGE_PASSWORD_MESSAGES.sameAsCurrent }
+  if (next !== confirm) return { field: 'confirm', message: CHANGE_PASSWORD_MESSAGES.mismatch }
   return null
-}
-
-/** Restart the one-shot shake on an element (CSS: .is-shaking). */
-export function shake(element) {
-  if (!element) return
-  element.classList.remove('is-shaking')
-  // Reading layout restarts the animation when the class is added back.
-  void element.offsetWidth
-  element.classList.add('is-shaking')
 }

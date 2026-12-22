@@ -51,8 +51,8 @@
     border-color var(--uep-dur-fast) var(--uep-ease-productive),
     box-shadow var(--uep-dur-fast) var(--uep-ease-productive);
 }
-.ssp-input:hover { border-color: var(--uep-signin-input-edge-hover); }
-.ssp-input:focus { outline: none; border-color: var(--uep-accent); box-shadow: var(--uep-signin-focus-ring); }
+.ssp-input:hover { border-color: var(--uep-text-2); }
+.ssp-input:focus { outline: none; border-color: var(--uep-accent); box-shadow: 0 0 0 1px var(--uep-accent); }
 .ssp-input[aria-invalid='true'] { border-color: var(--uep-danger); }
 .ssp-input[aria-invalid='true']:focus { box-shadow: var(--uep-danger-ring); }
 .ssp-input:disabled { background: var(--uep-page); color: var(--uep-text-3); }
@@ -111,22 +111,23 @@
 }
 .ssp-toggle input:disabled + .ssp-switch { opacity: 0.5; }
 
-/* The preview: the sign-in help panel, small, on the band's cobalt. */
+/* The preview: the sign-in help panel, small, on the yellow band. Light
+   whatever the app's theme, as sign-in is (.uep-signin-preview). */
 .ssp-preview .ssp-card-title { margin-bottom: var(--uep-space-12); }
 .ssp-preview-band {
   padding: 14px;
   border-radius: var(--uep-radius-card);
-  background: var(--uep-brand-deep);
+  background: var(--uep-signin-band);
 }
 .ssp-preview-card {
   padding: var(--uep-space-16);
-  border-radius: var(--uep-radius-card);
+  border-radius: var(--uep-signin-radius-small);
   background: var(--uep-surface);
   color: var(--uep-text);
 }
 .ssp-preview-title { margin: 0 0 10px; font-size: var(--uep-fs-15); font-weight: var(--uep-weight-semibold); }
 .ssp-preview-card .uep-signin-notice { margin: 0 0 10px; }
-.ssp-preview-card .uep-signin-contact-row { padding: 9px 10px; }
+.ssp-preview-card .uep-signin-contact-row { padding: var(--uep-space-4) 0; }
 .ssp-preview-card .uep-signin-contact-row b { font-size: var(--uep-fs-small); }
 .ssp-preview-card .uep-signin-contact-row span span { font-size: var(--uep-fs-caption); }
 

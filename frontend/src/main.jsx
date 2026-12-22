@@ -12,6 +12,7 @@ import './styles/kpi-strip.css'
 import './styles/dt-dashboard.css'
 import './styles/acceptance-dashboard.css'
 import './styles/uep-tokens.css'
+import './styles/band.css'
 import './styles/signin.css'
 // Last, so the phone layout wins over the desktop rules it replaces.
 import './styles/phone.css'

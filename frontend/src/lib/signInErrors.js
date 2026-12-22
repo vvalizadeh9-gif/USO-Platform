@@ -15,6 +15,7 @@ export const SIGN_IN_MESSAGES = Object.freeze({
   // The server's captcha switch is on (LOGIN_CAPTCHA_ENABLED), but this page
   // no longer shows the question: say so rather than fail silently.
   captchaBlocked: 'Sign-in needs a security check this page does not show. Ask your UEP administrator.',
+  passwordChanged: 'Password changed. Sign in with your new password.',
   sessionExpired: 'Your session expired. Sign in again.',
 })
 
@@ -88,4 +89,28 @@ export function mapSignInError(err) {
     default:
       return { kind: 'form', message: SIGN_IN_MESSAGES.unreachable, countsAsFailure: false }
   }
+}
+
+/** The server's sentence about a new password it refused (400 or 422), or ''. */
+export function refusedPasswordMessage(err) {
+  const detail = err?.response?.data?.detail
+  if (typeof detail === 'string') return detail
+  // A 422 is a list of per-field problems; pydantic puts its own words first.
+  return String(detail?.[0]?.msg || '').replace(/^Value error, /, '')
+}
+
+/**
+ * Turn a refused change of password on the sign-in page into what the form
+ * shows. A 400 or 422 is about the new password, except the captcha's 400;
+ * everything else means what it means at sign-in.
+ * @param {any} err  an axios error
+ * @returns {SignInRefusal | { kind: 'newPassword', message: string }}
+ */
+export function mapChangePasswordError(err) {
+  const { status, headers } = err?.response ?? {}
+  if ((status === 400 || status === 422) && !headers?.['x-captcha-required']) {
+    const message = refusedPasswordMessage(err)
+    if (message) return { kind: 'newPassword', message }
+  }
+  return mapSignInError(err)
 }
