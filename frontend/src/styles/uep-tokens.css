@@ -51,8 +51,6 @@
   --uep-danger-tint: #FDECEC;
   --uep-approved: #146C2E;       /* Approved status only. Green means nothing else. */
   --uep-approved-tint: #E7F5EC;
-  --uep-filed: #5B21B6;
-  --uep-filed-tint: #F1ECFB;
 
   /* Authorities (UEP-03). CRA is ocean blue everywhere; never teal. */
   --uep-ict: #8E2F74;
@@ -67,7 +65,6 @@
   --uep-status-pending-on-dot: #422006;
   --uep-status-ongoing-ink: #5B21B6;
   --uep-status-ongoing-soft: #F1ECFB;
-  --uep-status-ongoing-dot: #7C3AED;
   --uep-status-success-ink: #146C2E;
   --uep-status-success-soft: #E7F5EC;
   --uep-status-success-dot: #16A34A;
@@ -297,7 +294,6 @@
      shortfall to national on Area (light red stripes, never green). */
   --uep-rank-second: #7C9BEE;        /* the second owner's strip segment */
   --uep-danger-stripe: #F2B8B8;      /* "worse" stripes, with --uep-danger-tint */
-  --uep-danger-edge: #E39A9A;        /* their 1px inset line */
   --uep-rank-bar: 10px;
   --uep-share-strip: 14px;
   --uep-dur-grow: 500ms;             /* a bar or strip growing in */
@@ -558,24 +554,8 @@
 
   /* Acceptance cases (UEP-22): Filing and Insights › Acceptance baskets.
      Yellow is waiting, red rejected / late / no comment, green approved only. */
-  --uep-filing-inbox: 360px;           /* Filing's inbox column */
-  --uep-filing-history: 330px;         /* Filing's history column */
   --uep-baskets-detail: 400px;         /* Baskets' selected-cell card */
-  --uep-radius-panel: 14px;            /* Filing's Update card */
-  --uep-case-edge: 3px;                /* a status box's top edge */
-  --uep-case-tile: 56px;               /* a choice tile */
-  --uep-case-key: 24px;                /* a tile's key hint */
-  --uep-case-dot: 9px;                 /* a row's status dot */
-  --uep-case-step-dot: 12px;           /* a timeline status step */
   --uep-case-name: 30px;               /* the selected village's name */
-  --uep-case-waiting: #CA8A04;         /* waiting dot, edge and tile border */
-  --uep-case-waiting-line: #FDE68A;    /* a waiting box's border */
-  --uep-case-rejected: #DC2626;
-  --uep-case-rejected-line: #FECACA;
-  --uep-case-rejected-ink: #991B1B;
-  --uep-case-approved: #16A34A;        /* Approved only */
-  --uep-case-approved-line: #BBF7D0;
-  --uep-case-comment-dot: #9CA3AF;     /* a comment in the timeline (decor) */
   --uep-basket-cell: 32px;             /* one grid cell's height */
   --uep-basket-name: 180px;            /* the grid's basket column */
   --uep-basket-total: 60px;            /* the grid's Total column */
@@ -598,27 +578,15 @@
 
   /* Acceptance refined (UEP-32): ICT / CRA filing, Fill by letter, validation. */
   --uep-shadow-3: 0 12px 32px rgba(20, 23, 31, 0.16), 0 2px 6px rgba(20, 23, 31, 0.08);
-  --uep-surface-sub: var(--uep-surface-sunken);
-  --uep-filing-panel: 440px;           /* the always-open filling panel */
-  --uep-fill-letter-steps: 320px;      /* Fill by letter's steps card */
-  --uep-status-bar: 10px;              /* the status card's stacked bar */
   --uep-tech-chip: 22px;               /* one technology chip */
   /* UEP-35: hint text that can never be mistaken for a typed value (4.83:1
      on white, 2.3x lighter than --uep-text-3), and form-field borders that
      meet WCAG 1.4.11's 3:1 for a control's edge (3.15:1 on white). */
-  --uep-placeholder: #6B7280;
   --uep-field-border: #8792A2;
   /* A shortcut badge on a cobalt button: deep cobalt over cobalt keeps white
      text above 7:1 (a white wash dropped it to ~4.3:1). */
-  --uep-kbd-on-accent: rgba(15, 31, 75, 0.35);
-  --uep-ease-out: cubic-bezier(0, 0, 0.3, 1);
-  --uep-waiting-soft: #FEF6E0;         /* "Waiting for ICT/CRA" segment (light waiting) */
-  --uep-validation-grey: #9AA3B2;      /* "In validation" segment */
-  --uep-rejected-soft: #F7B4B4;        /* "Rejected · teams" segment (light red) */
   --uep-scrollbar-thumb: #D3D8E0;
   --uep-scrollbar-thumb-hover: #A9B1BE;
-  --uep-overlay: rgba(14, 17, 23, 0.86); /* the letter viewer's full screen */
-  --uep-focus-ring-32: 0 0 0 3px rgba(29, 78, 216, 0.22); /* UEP-32 focus: 3px cobalt at 22% */
 }
 
 /* UEP-32: thin scroll bars everywhere, a transparent track and a grey thumb. */

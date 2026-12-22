@@ -269,7 +269,7 @@ button.ik-field {
 }
 .is-trend { grid-area: trend; }
 .is-month { grid-area: month; }
-.is-wait { grid-area: wait; }
+.ik-card.is-wait { grid-area: wait; }
 .is-why { grid-area: why; }
 .ik-card { position: relative; box-sizing: border-box; display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 12px 20px 16px; border-radius: var(--uep-hm-r-card); background: var(--uep-hm-card); box-shadow: var(--uep-ik-shadow); }
 .ik-card.is-trend { overflow: hidden; }

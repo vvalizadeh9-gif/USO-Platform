@@ -1,0 +1,29 @@
+import { useCallback, useMemo } from 'react'
+import { fetchChecks, fetchReasons, fetchVillages } from './api'
+import { reasonBook } from './reasonModel'
+import { useLoad } from './useLoad'
+
+/** One authority's open villages, as this person may see them. */
+export function useVillages(authority, { q = '', contractor = '' } = {}, enabled = true) {
+  const read = useCallback(
+    () => fetchVillages({ authority, q: q.trim() || undefined, contractor_id: contractor || undefined }),
+    [authority, q, contractor],
+  )
+  return useLoad(enabled ? read : null)
+}
+
+/** The authority's reasons and owners. An empty book until they are here. */
+export function useReasonBook(authority) {
+  const read = useCallback(() => fetchReasons(authority), [authority])
+  const { data } = useLoad(read)
+  return useMemo(() => reasonBook(data), [data])
+}
+
+/** Every village that waits for MTN's check: recoveries and filed letters. */
+export function useChecks(authority, { q = '', contractor = '', region = '' }) {
+  const read = useCallback(
+    () => fetchChecks({ authority, q: q.trim() || undefined, contractor_id: contractor || undefined, region_id: region || undefined }),
+    [authority, q, contractor, region],
+  )
+  return useLoad(read)
+}

@@ -1,0 +1,61 @@
+import { useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
+import InsightsPage from '../../components/insights-kit/InsightsPage'
+import SelectField from '../../components/insights-kit/SelectField'
+import GlidingTabs from '../../components/work-kit/GlidingTabs'
+import HistoryView from './HistoryView'
+import { AllOrOne, ByLetterLink, ClearButton } from './PageFilters'
+import VillageWork from './VillageWork'
+import { monthOptions } from './historyModel'
+import { useVillages } from './useAcceptanceData'
+import { useListPage } from './useListPage'
+import { MTN, RETURNED, viewerOf } from './villageModel'
+import '../../styles/acceptance.css'
+
+const VIEWS = [{ value: 'todo', label: 'To do' }, { value: 'history', label: 'History' }]
+const months = monthOptions(new Date())
+
+/** Home's "Returned" row opens ICT; when nothing was returned there, CRA's
+ * returned villages open instead. */
+function useReturnedOnCra({ authority, url, data }) {
+  const navigate = useNavigate()
+  const none = authority === 'ICT' && url.get('bucket') === RETURNED && data && !data.rows.some((row) => row.returned)
+  useEffect(() => { if (none) navigate(`/filing/cra?bucket=${RETURNED}`, { replace: true }) }, [none, navigate])
+}
+
+/** ICT results and CRA results (UEP-82): what the authority answered on every
+ * village, what happens with the rejected ones, and every letter filed before. */
+export default function ResultsPage({ authority }) {
+  const page = useListPage()
+  const { url, leave } = page
+  const title = `${authority} results`
+  const isHistory = url.get('view') === 'history'
+  const contractor = url.get('contractor')
+  const load = useVillages(authority, { q: page.q, contractor }, !isHistory)
+  useReturnedOnCra({ authority, url, data: isHistory ? null : load.data })
+
+  const showView = (view) => leave(() => {
+    page.onDirty(false)
+    page.onQuery('')
+    url.open(view === 'history' ? { view } : {})
+  })
+  const isMtn = viewerOf(load.data?.can) === MTN
+  const filters = isHistory
+    ? <SelectField label="Month" options={months} value={url.get('month') || months[0].value} changed={Boolean(url.get('month'))} onChange={(month) => url.set({ month: month === months[0].value ? '' : month, filing: '' })} />
+    : isMtn && (
+      <>
+        {contractor && <ClearButton onClear={() => url.set({ contractor: '' })} />}
+        <AllOrOne label="Contractor" all="All contractors" options={load.data.contractors} value={contractor} onChange={(id) => url.set({ contractor: id })} />
+      </>
+    )
+  return (
+    <InsightsPage title={title} className="av-page"
+      switcher={<GlidingTabs label="View" value={isHistory ? 'history' : 'todo'} onChange={showView} options={VIEWS} />}
+      filters={<>{filters}<ByLetterLink authority={authority} /></>}>
+      {isHistory
+        ? <HistoryView authority={authority} url={url} title={title} />
+        : <VillageWork authority={authority} load={load} title={title} {...page} />}
+      {page.layers}
+    </InsightsPage>
+  )
+}

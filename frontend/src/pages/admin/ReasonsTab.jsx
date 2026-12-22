@@ -8,16 +8,16 @@ import { useToast } from '../../context/ToastContext'
 import { FEATURE, can } from '../../lib/access'
 import { formatNumber } from '../../lib/numbers'
 import { forgetReasons } from '../../lib/reasons'
-import { roleLabel } from '../../lib/roles'
 import '../../styles/sla-policies.css'
 
 /**
- * Admin › Reasons (UEP-40): the three lists people pick from, kept here
- * instead of in the code. Built on the Problem categories pattern: one
- * table, inline edit, an active switch, no delete.
+ * Admin › Reasons (UEP-40): the lists people pick from, kept here instead of
+ * in the code. Built on the Problem categories pattern: one table, inline
+ * edit, an active switch, no delete.
  *
- * * Rejection categories: each is a basket, so each has an owner; moving a
- *   category with open villages asks first, then moves them.
+ * * Rejection reasons, a list per authority (UEP-82): each brings its owner.
+ *   A new owner for a reason with open villages asks first, then moves them.
+ *   "Other" has none: whoever picks it names the owner.
  * * DT send-back reasons and validation return reasons; a return reason may
  *   need a note (Other).
  *
@@ -25,15 +25,17 @@ import '../../styles/sla-policies.css'
  * rename keeps the row, so history follows the new name. Admin edits; PM reads.
  */
 const LISTS = [
-  { key: 'categories', label: 'Rejection categories', noun: 'category',
-    hint: 'Picked when ICT or CRA rejects a technology. Each category is a basket: its owner fixes the villages rejected under it.' },
+  { key: 'ICT', authority: 'ICT', label: 'ICT rejection', noun: 'reason',
+    hint: 'Picked when ICT rejects a technology. The owner of the reason recovers the village.' },
+  { key: 'CRA', authority: 'CRA', label: 'CRA rejection', noun: 'reason',
+    hint: 'Picked when CRA rejects a technology. The owner of the reason recovers the village.' },
   { key: 'dt-send-back', label: 'DT send-back', noun: 'reason',
     hint: 'Picked on Drive test › Tests when a drive test is sent back to its contractor.' },
   { key: 'validation-return', label: 'Validation return', noun: 'reason',
     hint: 'Picked in ICT and CRA validation when a filing goes back to the contractor.' },
 ]
 
-const ownerLabel = (owner) => (owner === 'Contractor' ? "Contractor (the village's site contractor)" : roleLabel(owner))
+const NO_OWNER = 'Picked with the reason'
 
 function errorText(err) {
   const detail = err?.response?.data?.detail
@@ -44,21 +46,22 @@ export default function ReasonsTab() {
   const { user } = useAuth()
   const toast = useToast()
   const canEdit = can(user, FEATURE.REASONS, 'edit')
-  const [list, setList] = useState('categories')
+  const [list, setList] = useState('ICT')
   const [data, setData] = useState(null) // { rows, owners }
   const [editing, setEditing] = useState(null) // row id | 'new' | null
   const [busy, setBusy] = useState(false)
   const [moving, setMoving] = useState(null) // { row, body } waiting for confirmation
   const current = LISTS.find((l) => l.key === list)
-  const isCategories = list === 'categories'
+  const { authority } = current
+  const isCategories = Boolean(authority)
   const base = isCategories ? '/admin/rejection-categories' : `/admin/reasons/${list}`
 
   const load = useCallback(() => {
     setData(null)
     api.get(base)
-      .then((r) => setData(isCategories ? { rows: r.data.categories, owners: r.data.owners } : { rows: r.data, owners: [] }))
+      .then((r) => setData(authority ? { rows: r.data.categories.filter((c) => c.authority === authority), owners: r.data.owners } : { rows: r.data, owners: [] }))
       .catch(() => setData({ rows: [], owners: [] }))
-  }, [base, isCategories])
+  }, [base, authority])
   useEffect(() => { load() }, [load])
   useEffect(() => setEditing(null), [list])
 
@@ -79,12 +82,12 @@ export default function ReasonsTab() {
   }
 
   function save(row, body) {
-    // A new owner for a category with open villages moves them: ask first.
+    // A new owner for a reason with open villages moves them: ask first.
     if (row && isCategories && body.basket_role && body.basket_role !== row.basket_role && row.open_cases > 0) {
       setMoving({ row, body })
       return
     }
-    send(row ? row.id : 'new', body, row ? `${body.label || row.label} saved` : `${body.label} added`)
+    send(row ? row.id : 'new', row || !authority ? body : { authority, ...body }, row ? `${body.label || row.label} saved` : `${body.label} added`)
   }
 
   async function move(index, delta) {
@@ -135,15 +138,15 @@ export default function ReasonsTab() {
       {!data ? (
         <Loading label={`Loading ${current.label.toLowerCase()}`} />
       ) : data.rows.length === 0 ? (
-        <div style={{ padding: 20 }}><EmptyState title={`No ${current.noun === 'category' ? 'categories' : 'reasons'} yet`} /></div>
+        <div style={{ padding: 20 }}><EmptyState title="No reasons yet" /></div>
       ) : (
         <div className="rsn-scroll">
           <table aria-label={current.label}>
             <thead>
               <tr>
                 <th style={{ width: 92 }}>Order</th>
-                <th>{isCategories ? 'Category' : 'Reason'}</th>
-                {isCategories && <th>Owner (basket)</th>}
+                <th>Reason</th>
+                {isCategories && <th>Owner</th>}
                 {isCategories && <th>Open villages</th>}
                 {list === 'validation-return' && <th>Note</th>}
                 <th style={{ width: 90 }}><span className="sr-only">Actions</span></th>
@@ -165,7 +168,7 @@ export default function ReasonsTab() {
                       {r.label}
                       {!r.active && <span className="pill pill-dim" style={{ marginLeft: 8 }}>Switched off</span>}
                     </td>
-                    {isCategories && <td>{ownerLabel(r.basket_role)}</td>}
+                    {isCategories && <td>{r.owner ?? <span className="dim">{NO_OWNER}</span>}</td>}
                     {isCategories && <td className="tnum">{formatNumber(r.open_cases)}</td>}
                     {list === 'validation-return' && <td>{r.needs_note ? 'Required' : 'Optional'}</td>}
                     <td>
@@ -194,7 +197,7 @@ export default function ReasonsTab() {
       <ConfirmDialog
         open={Boolean(moving)}
         title="Move open villages?"
-        message={moving ? `${formatNumber(moving.row.open_cases)} open villages will move to ${ownerLabel(moving.body.basket_role)}'s basket.` : ''}
+        message={moving ? `${formatNumber(moving.row.open_cases)} open villages will move to ${ownerName(data.owners, moving.body.basket_role)}'s basket.` : ''}
         confirmLabel="Move them"
         busy={busy}
         onCancel={() => setMoving(null)}
@@ -208,20 +211,24 @@ export default function ReasonsTab() {
   )
 }
 
+const ownerName = (owners, role) => owners.find((o) => o.role === role)?.name ?? role
+
 function ReasonForm({ list, row, owners, busy, onSave, onCancel }) {
-  const isCategories = list === 'categories'
+  const isCategories = LISTS.some((l) => l.key === list && l.authority)
+  // "Other" stays without an owner until the admin gives it one.
+  const mayStayOpen = Boolean(row) && !row.basket_role
   const [label, setLabel] = useState(row?.label || '')
   const [owner, setOwner] = useState(row?.basket_role || '')
   const [active, setActive] = useState(row?.active ?? true)
   const [needsNote, setNeedsNote] = useState(row?.needs_note ?? false)
-  const valid = label.trim().length >= 2 && (!isCategories || owner)
+  const valid = label.trim().length >= 2 && (!isCategories || owner || mayStayOpen)
 
   const submit = (e) => {
     e.preventDefault()
     if (!valid) return
     onSave({
       label: label.trim(),
-      ...(isCategories ? { basket_role: owner } : {}),
+      ...(isCategories && owner ? { basket_role: owner } : {}),
       ...(list === 'validation-return' ? { needs_note: needsNote } : {}),
       ...(row ? { active } : {}),
     })
@@ -231,7 +238,7 @@ function ReasonForm({ list, row, owners, busy, onSave, onCancel }) {
     <form className="rsn-form" onSubmit={submit}>
       <div className="row wrap" style={{ gap: 10, alignItems: 'flex-end' }}>
         <div className="field" style={{ flex: 2, minWidth: 200, margin: 0 }}>
-          <label htmlFor={`rsn-label-${row?.id ?? 'new'}`}>{isCategories ? 'Category name' : 'Reason'}</label>
+          <label htmlFor={`rsn-label-${row?.id ?? 'new'}`}>Reason</label>
           <input id={`rsn-label-${row?.id ?? 'new'}`} className="input" value={label} maxLength={isCategories ? 60 : 80}
             autoFocus={!row} onChange={(e) => setLabel(e.target.value)} />
         </div>
@@ -239,8 +246,8 @@ function ReasonForm({ list, row, owners, busy, onSave, onCancel }) {
           <div className="field" style={{ flex: 2, minWidth: 220, margin: 0 }}>
             <label id={`rsn-owner-${row?.id ?? 'new'}`}>Owner</label>
             <Select aria-labelledby={`rsn-owner-${row?.id ?? 'new'}`} value={owner}
-              placeholder="Choose an owner…" onChange={(e) => setOwner(e.target.value)}
-              options={owners.map((o) => ({ value: o, label: ownerLabel(o) }))} />
+              placeholder={mayStayOpen ? NO_OWNER : 'Choose an owner'} onChange={(e) => setOwner(e.target.value)}
+              options={owners.map((o) => ({ value: o.role, label: o.name }))} />
           </div>
         )}
       </div>
@@ -263,7 +270,7 @@ function ReasonForm({ list, row, owners, busy, onSave, onCancel }) {
       )}
       <div className="row" style={{ gap: 8 }}>
         <button type="submit" className="btn btn-primary btn-sm" disabled={!valid || busy}>
-          {row ? 'Save changes' : isCategories ? 'Add category' : 'Add reason'}
+          {row ? 'Save changes' : 'Add reason'}
         </button>
         <button type="button" className="btn btn-ghost btn-sm" onClick={onCancel}>Cancel</button>
       </div>

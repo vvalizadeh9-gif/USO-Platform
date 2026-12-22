@@ -19,7 +19,7 @@ export default function MobileBar({ apps, hasHome }) {
   const items = [
     hasHome && { key: 'home', label: 'Home', icon: 'home', to: '/home' },
     driveTest && { key: 'dt', label: 'Drive test', icon: 'cell-tower', to: appRoute(driveTest), state: appState(driveTest) },
-    filing && { key: 'filing', label: 'Filing', icon: 'certificate--check', to: filing.route, state: appState(acceptance) },
+    filing && { key: 'filing', label: 'Results', icon: 'certificate--check', to: filing.route, state: appState(acceptance) },
   ].filter(Boolean)
   return (
     <nav className="uep-mobile-bar" aria-label="Main">
