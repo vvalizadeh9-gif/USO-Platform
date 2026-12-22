@@ -441,9 +441,10 @@
   padding: 18px var(--uep-signin-pad-x);
   background: var(--uep-signin-fill);
   color: var(--uep-text-2);
-  font-size: var(--uep-t-14);
+  font-size: var(--uep-fs-signin-links);
   line-height: 20px;
 }
+.uep-signin-links .uep-signin-link { font-size: inherit; }
 
 /* ---------- Step 2: account chip and lockout ---------- */
 

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Home and Sign-in (UEP-73, UEP-72): smaller sizes.** User note: "sign in and landing page is too zoom in; at around 80% it seems better"
+  - **Screen.** Text, icons, buttons and rows on Home and on the sign-in pages are about 80% of before, so they match the other pages (names 14px) and fit a laptop at Windows 125% or 150% with no page scroll. Page widths, layout and behaviour are the same. Nothing is zoomed or scaled.
+  - **Deploy:** frontend image only, no migration, no environment change.
+
 - **UEP-75: Acceptance dashboard in the new UEP design.** User note: "same re-design for the acceptance dashboard; KPI cards must have percentage based on village quantity; every export is village based, one row per village"
   - **Screen.** A yellow band with its own top bar (search, Export, notifications, account), the Insights side bar, and one switch beside the title: **ICT and CRA**, **ICT** or **CRA** (`?tab=`). Always light. Totals: Drive-tested, Accepted and Remaining with its parts (Waiting + Rejected, or In review + Rejected + Not filed); each opens the details. **Month by month** shows drive-tested beside accepted, against the plan, with the missed part in red, or the gap since the project began. The month card reads At start + Tested − Accepted = Now. **Waiting time** by age, and last **Where it is stuck** (six places) or **Why rejected** (six largest and Others); a line there filters Waiting time. A contractor sees its own name, its basket on day 1 and no gap view.
   - **Rules.** Every percentage is a share of the drive-tested villages, also when Sites is chosen, rounded so Accepted + Remaining is 100 and the parts add up to Remaining. A past year's parts are as of today, are named "now", and are compared with every village drive-tested by today. The plan is the Internal PIP for MTN and the Contractor PIP for one contractor; there is none for sites, one province or all years, nor for staff who see only a part of what the plan covers. The open month is judged by its plan by today.
