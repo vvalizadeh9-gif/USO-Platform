@@ -40,10 +40,13 @@ from app.services.performance import area as perf_area
 from app.services.performance import export as perf_export
 from app.services.performance import holders as perf_holders
 from app.services.performance import month as perf_month
+from app.services.performance import national as perf_national
+from app.services.performance import panel as perf_panel
 from app.services.performance import ranking as perf_ranking
 from app.services.performance import ranking_score
 from app.services.performance import ranking_rules as perf_rules
 from app.services.performance import status as perf_status
+from app.services.performance import village_rows as perf_villages
 from app.services.audit import record_audit
 
 router = APIRouter(prefix="/kpi", tags=["kpi"])
@@ -222,16 +225,18 @@ def roles_status_xlsx(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> Response:
-    payload = perf_status.payload(db, user, scope)
-    return _xlsx(perf_export.status(payload), perf_export.filename("status", payload["scope"]["label"]))
+    """Every village of the scope, one row each, on all three views (UEP-76)."""
+    payload = perf_villages.scope_villages(db, user, scope)
+    return _xlsx(perf_export.status_villages(payload), perf_export.filename("status", payload["scope"]))
 
 
 # ----- Status › Who holds it and the side panel (UEP-48) -------------------
 
 _GROUP_BY = Query("province", description="province | region | contractor | coordinator | rm")
 _EXPAND = Query(None, description="with group_by=province: that province's contractor rows")
-_FILTERS = Query(None, alias="f", description="key:value, repeated. Keys: col, reason, province, "
-                 "region, contractor, coordinator, rm")
+_FILTERS = Query(None, alias="f", description="key:value, repeated. Keys: col (once: dt, ict, cra or a "
+                 "chain step), reason, age, province, region, contractor, coordinator, rm. The same "
+                 "key twice means either value")
 
 
 @router.get("/status/holders")
@@ -242,21 +247,21 @@ def roles_status_holders(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> dict:
-    """What is left, by holder: DT not done, ICT not approved, CRA not
-    approved, their total and the oldest wait. The totals equal Status's."""
+    """What is left, by holder: drive test, ICT and CRA not done, each split by
+    state. The totals equal Status's."""
     return perf_holders.holders(db, user, scope, group_by, expand)
 
 
-@router.get("/status/holders.xlsx", dependencies=[EXPORTER])
-def roles_status_holders_xlsx(
+@router.get("/status/national")
+def roles_status_national(
     group_by: str = _GROUP_BY,
-    expand: str | None = _EXPAND,
     scope: str | None = _SCOPE,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
-) -> Response:
-    payload = perf_holders.holders(db, user, scope, group_by, expand)
-    return _xlsx(perf_export.holders(payload), perf_export.filename("holders", group_by))
+) -> dict:
+    """Against national: every member of one grouping with the five shares the
+    totals show, and the country's (none for a contractor)."""
+    return perf_national.payload(db, user, scope, group_by)
 
 
 @router.get("/status/panel")
@@ -266,20 +271,22 @@ def roles_status_panel(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> dict:
-    """The "Who holds it, and for how long" panel for any click on Status:
-    the total, the age bands and who holds them, by each key not filtered on."""
-    return perf_holders.panel(db, user, scope, f)
+    """The details panel for any number on Status: how many, why, for how long
+    and who holds them, by each key not filtered on."""
+    return perf_panel.panel(db, user, scope, f)
 
 
 @router.get("/status/panel/villages")
 def roles_status_panel_villages(
     f: list[str] | None = _FILTERS,
     scope: str | None = _SCOPE,
+    limit: int = Query(100, ge=1, le=500),
+    offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> dict:
-    """The villages behind the panel's total (first 500)."""
-    return perf_holders.panel_villages(db, user, scope, f, limit=500)
+    """The panel's villages, a page at a time: the rows of its Excel file."""
+    return perf_panel.villages(db, user, scope, f, limit, offset)
 
 
 @router.get("/status/panel/villages.xlsx", dependencies=[EXPORTER])
@@ -289,9 +296,9 @@ def roles_status_panel_villages_xlsx(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> Response:
-    """The same list, whole: one row per village in each column it waits in."""
-    payload = perf_holders.panel_villages(db, user, scope, f)
-    return _xlsx(perf_export.status_drill(payload), perf_export.filename("status", "panel"))
+    """The same list, whole: each village of the selection once (UEP-76)."""
+    payload = perf_panel.villages(db, user, scope, f)
+    return _xlsx(perf_export.status_villages(payload), perf_export.filename("status", "panel"))
 
 
 # ----- Roles Performance: Ranking (UEP-44) ---------------------------------
