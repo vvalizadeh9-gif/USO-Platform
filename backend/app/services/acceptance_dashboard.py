@@ -32,6 +32,10 @@ Rules agreed with Vahid on 9 Dec 2026 (UEP-46 §0):
   are an opening balance, as in ``acceptance_progress``). Waiting and
   rejected cannot be rebuilt (filings have no dated history on the case), so
   the split is today's and the response says so, as on Drive Test (UEP-45).
+* **One selection (UEP-75).** The details panel, its village list and the
+  Excel file all read ``select()``, and so do a past year's totals. A past
+  year's approved villages are always among those drive-tested by its end, so
+  Accepted and Remaining add up to Drive-tested there too.
 """
 from __future__ import annotations
 
@@ -91,9 +95,17 @@ AGE_BANDS: tuple[tuple[int | None, str, str], ...] = (
     (None, "gt_6m", "> 6 mo"),
 )
 NO_DATE, NO_DATE_LABEL = "no_date", "No start date"
+AGE_LABELS = {**{key: label for _, key, label in AGE_BANDS}, NO_DATE: NO_DATE_LABEL}
+
+#: Panel sections whose rows keep this order instead of largest first.
+_FIXED_LABELS: dict[str, dict[str, str]] = {
+    "state": STATE_LABELS, "sub": SUB_LABELS, "age": AGE_LABELS,
+}
 
 ROOTS = ("dtdone", "approved", "remaining", "waiting", "rejected")
-DRILL_KEYS = ("state", "sub", "reason", "province", "contractor", "cat")
+#: The roots a year cut can be rebuilt for (waiting and rejected are today's).
+DATED_ROOTS = ("dtdone", "approved", "remaining")
+DRILL_KEYS = ("state", "sub", "reason", "province", "contractor", "cat", "age")
 
 
 # ------------------------------------------------------------------ counting
@@ -142,6 +154,41 @@ class Status:
         # Older waits are worse: a missing date sorts as the oldest.
         age = -(self.since.toordinal() if self.since else 0)
         return (_STATE_RANK[self.state], _SUB_RANK[self.sub], age)
+
+
+@dataclass(frozen=True)
+class Selection:
+    """Which DT-done villages a figure is about, before the panel's filters.
+
+    ``year`` cuts a past year at its end; ``period`` keeps the approvals of
+    one Shamsi month. Both are optional and ``period`` wins.
+    """
+
+    stream: str
+    root: str
+    year: int | None = None
+    period: Period | None = None
+    filters: tuple[tuple[str, str], ...] = ()
+
+
+@dataclass(frozen=True)
+class Selected:
+    """Rows of ``AcceptanceDashboard.done`` by index, and who stands for a site."""
+
+    rows: list[int]
+    reps: list[bool]
+
+    def tally(self) -> Tally:
+        return _tally(self.rows, self.reps)
+
+
+@dataclass(frozen=True)
+class _Dates:
+    """One village's months in one stream (None = not there, or no date)."""
+
+    dt: Period | None
+    approved: bool
+    ok: Period | None
 
 
 @dataclass(frozen=True)
@@ -273,7 +320,7 @@ class AcceptanceDashboard:
     def summary(self, year: int | None) -> dict:
         self._load()
         cur_year, cur_month = jalali.current_shamsi_period()
-        end = None if year is None or year >= cur_year else year_end(year)
+        end = self._cut(year)
         return {
             "year": year,
             "as_of_today": end is None,
@@ -293,14 +340,14 @@ class AcceptanceDashboard:
     def totals(self, end: date | None) -> dict:
         on_air = _distinct_sites(self.onair)
         streams = {}
-        for key, stream in STREAMS.items():
+        for key in STREAMS:
             today = _Buckets()
             for rep, st in zip(self.rep[key], self.status[key], strict=True):
                 today.add(st.state, rep)
             if end is None:
                 dt, approved = _sum(today, OK, WAITING, REJ), today.get(OK)
             else:
-                dt, approved = self._as_of(key, stream, end)
+                dt, approved = self._as_of(key, end)
             streams[key] = {
                 "dt_done": dt.as_dict(),
                 "approved": approved.as_dict(),
@@ -308,12 +355,22 @@ class AcceptanceDashboard:
                 "waiting": today.get(WAITING).as_dict(),
                 "rejected": today.get(REJ).as_dict(),
             }
-        return {"on_air": on_air.as_dict(), "streams": streams}
+        return {
+            "on_air": on_air.as_dict(),
+            "dt_done_today": _distinct_sites(self.done).as_dict(),
+            "streams": streams,
+        }
 
-    def _as_of(self, key: str, stream: str, end: date) -> tuple[Tally, Tally]:
+    @staticmethod
+    def _cut(year: int | None) -> date | None:
+        """The end of a past year; None when the figures are today's."""
+        current, _ = jalali.current_shamsi_period()
+        return None if year is None or year >= current else year_end(year)
+
+    def _as_of(self, key: str, end: date) -> tuple[Tally, Tally]:
         cut = jalali.to_shamsi(end)
-        dt_months, ok_months = self._placed(key, stream)
-        return _through(dt_months, cut), _through(ok_months, cut)
+        return (self._selected_by(key, "dtdone", cut).tally(),
+                self._selected_by(key, "approved", cut).tally())
 
     # ---- series
     def _placed(self, key: str, stream: str) -> tuple[_Buckets, _Buckets]:
@@ -385,11 +442,15 @@ class AcceptanceDashboard:
     # ---- where the remaining is (today)
     def remaining(self, key: str) -> dict:
         subs, reasons, ages = _Buckets(), _Buckets(), _Buckets()
-        for rep, st in zip(self.rep[key], self.status[key], strict=True):
+        for i, (rep, st) in enumerate(zip(self.rep[key], self.status[key], strict=True)):
             if st.state == OK:
                 continue
             band = age_band(st.since, self._today)
             keys = [st.state, st.sub] + ([f"reason:{st.reason}"] if st.reason else [])
+            # A rejected village's category, as "Why rejected" lists it. Only
+            # rejected: CPM can use one label for a waiting village as well.
+            if st.state == REJ and key != "village":
+                keys.append(f"cat:{self.category(key, i)}")
             subs.add(st.state, rep)
             subs.add(st.sub, rep)
             if st.reason:
@@ -402,7 +463,7 @@ class AcceptanceDashboard:
             "ages": [
                 {"key": band, "label": label,
                  "counts": {k: t.as_dict() for (b, k), t in ages.by.items() if b == band}}
-                for band, label in [*((k, l) for _, k, l in AGE_BANDS), (NO_DATE, NO_DATE_LABEL)]
+                for band, label in AGE_LABELS.items()
             ],
         }
 
@@ -411,14 +472,11 @@ class AcceptanceDashboard:
         authority's own category (CPM's status cell first, else UEP's reason).
         Approved villages are left out."""
         out = {}
-        for key, authority in (("ict", "ICT"), ("cra", "CRA")):
+        for key in ("ict", "cra"):
             groups: dict[str, _Buckets] = {WAITING: _Buckets(), REJ: _Buckets()}
-            for row, rep, st in zip(self.done, self.rep[key], self.status[key], strict=True):
-                if st.state == OK:
-                    continue
-                label = (self._cpm.get((row.unit.village_id, authority))
-                         or st.reason or SUB_LABELS[st.sub])
-                groups[st.state].add(label, rep)
+            for i, (rep, st) in enumerate(zip(self.rep[key], self.status[key], strict=True)):
+                if st.state != OK:
+                    groups[st.state].add(self.category(key, i), rep)
             rows = []
             for state, title in ((WAITING, "Waiting"), (REJ, "Rejected")):
                 ranked = sorted(groups[state].by.items(), key=lambda kv: (-kv[1].villages, kv[0]))
@@ -448,23 +506,99 @@ class AcceptanceDashboard:
             row(REJ, "Rejected", REJ, "grp", subs.get(REJ)), *rejected,
         ]
 
-    # ---- the details panel
-    def drill(self, stream: str, root: str, filters: list[tuple[str, str]]) -> dict:
+    # ---- one selection: the panel, its village list and the Excel file
+    def select(self, selection: Selection) -> Selected:
+        """The villages of one figure, narrowed by the panel's filters."""
+        base = self._base(selection)
+        return Selected(self._narrow(selection.stream, base.rows, selection.filters), base.reps)
+
+    def _base(self, selection: Selection) -> Selected:
         self._load()
+        stream, root = selection.stream, selection.root
+        if selection.period is not None:
+            return self._approved_in(stream, selection.period)
+        end = self._cut(selection.year)
+        if end is not None and root in DATED_ROOTS:
+            return self._selected_by(stream, root, jalali.to_shamsi(end))
+        statuses = self.status[stream]
+        rows = [i for i, st in enumerate(statuses) if _in_root(root, st)]
+        return Selected(rows, self.rep[stream])
+
+    def _narrow(self, stream: str, rows: list[int], filters: Iterable[tuple[str, str]]) -> list[int]:
         get = self._getters(stream)
-        statuses, reps = self.status[stream], self.rep[stream]
-        base = [i for i in range(len(self.done)) if _in_root(root, statuses[i])]
+        wanted = [(get[key], value) for key, value in filters]
+        return [i for i in rows if all(_key(getter(i)) == value for getter, value in wanted)]
 
-        def match(i: int, fs: list[tuple[str, str]]) -> bool:
-            return all(_key(get[k](i)) == v for k, v in fs)
+    def _approved_in(self, stream: str, period: Period) -> Selected:
+        """One month's approvals: villages in their own month, a site in the
+        month its last village was approved (the chart's rule)."""
+        dates = self._dates(stream)
+        rows = [i for i, d in enumerate(dates) if d.approved and d.ok == period]
+        sites = {
+            site for site, own in self._by_site().items()
+            if all(dates[i].approved for i in own) and _latest(dates[i].ok for i in own) == period
+        }
+        return self._stand_for(stream, rows, sites)
 
-        subset = [i for i in base if match(i, filters)]
-        parent = [i for i in base if match(i, filters[:-1])]
+    def _selected_by(self, stream: str, root: str, cut: Period) -> Selected:
+        """A root as it stood at the end of *cut*; undated counts as before."""
+        dates = self._dates(stream)
+        wants_ok = {"approved": True, "remaining": False}.get(root)
+
+        def tested(i: int) -> bool:
+            return _by(dates[i].dt, cut)
+
+        def accepted(i: int) -> bool:
+            return dates[i].approved and _by(dates[i].ok, cut)
+
+        rows = [i for i in range(len(dates))
+                if tested(i) and (wants_ok is None or accepted(i) == wants_ok)]
+        sites = {
+            site for site, own in self._by_site().items()
+            if all(map(tested, own)) and (wants_ok is None or all(map(accepted, own)) == wants_ok)
+        }
+        return self._stand_for(stream, rows, sites)
+
+    def _dates(self, stream: str) -> list[_Dates]:
+        name = STREAMS[stream]
+        return [
+            _Dates(_month(row.work_item.dt_date_gregorian),
+                   acceptance_plan.is_approved(row.village, name),
+                   acceptance_plan.approval_period(row.village, name))
+            for row in self.done
+        ]
+
+    def _by_site(self) -> dict[tuple, list[int]]:
+        sites: dict[tuple, list[int]] = defaultdict(list)
+        for i, row in enumerate(self.done):
+            sites[_site(row)].append(i)
+        return sites
+
+    def _stand_for(self, stream: str, rows: list[int], sites: set[tuple]) -> Selected:
+        """Count each of *sites* once, through its worst village in *rows*."""
+        worst: dict[tuple, int] = {}
+        for i in rows:
+            site = _site(self.done[i])
+            if site in sites and (site not in worst or self._severity(stream, i)
+                                  > self._severity(stream, worst[site])):
+                worst[site] = i
+        chosen = set(worst.values())
+        return Selected(rows, [i in chosen for i in range(len(self.done))])
+
+    def _severity(self, stream: str, i: int) -> tuple:
+        return self.status[stream][i].severity()
+
+    # ---- the details panel
+    def drill(self, selection: Selection) -> dict:
+        base = self._base(selection)
+        stream, filters = selection.stream, selection.filters
+        parent = self._narrow(stream, base.rows, filters[:-1])
+        subset = Selected(self._narrow(stream, parent, filters[-1:]), base.reps)
         return {
-            "root": root,
+            "root": selection.root,
             "stream": stream,
-            "count": _tally(subset, reps).as_dict(),
-            "parent": _tally(parent, reps).as_dict(),
+            "count": subset.tally().as_dict(),
+            "parent": _tally(parent, base.reps).as_dict(),
             "sections": self._sections(stream, subset, {k for k, _ in filters}),
         }
 
@@ -474,12 +608,13 @@ class AcceptanceDashboard:
             "state": lambda i: st[i].state,
             "sub": lambda i: st[i].sub,
             "reason": lambda i: st[i].reason,
-            "cat": lambda i: self._category(stream, i),
+            "cat": lambda i: self.category(stream, i),
+            "age": lambda i: age_band(st[i].since, self._today),
             "province": lambda i: self.done[i].province_id,
             "contractor": lambda i: self.done[i].work_item.dt_sc_contractor_id,
         }
 
-    def _category(self, stream: str, i: int) -> str | None:
+    def category(self, stream: str, i: int) -> str | None:
         """UEP-70: the ICT or CRA category of a done village (the by-authority lists' rows)."""
         if stream not in ("ict", "cra"):
             return None
@@ -487,42 +622,46 @@ class AcceptanceDashboard:
         return (self._cpm.get((self.done[i].unit.village_id, stream.upper()))
                 or st.reason or SUB_LABELS[st.sub])
 
-    def _sections(self, stream: str, idx: list[int], used: set[str]) -> list[dict]:
-        st = self.status[stream]
-        states = {st[i].state for i in idx}
+    def _sections(self, stream: str, chosen: Selected, used: set[str]) -> list[dict]:
+        found = [self.status[stream][i] for i in chosen.rows]
+        states, subs = {st.state for st in found}, {st.sub for st in found}
+        left = bool(states) and OK not in states  # nothing here is accepted
+        both = stream == "village"
         specs: list[tuple[str, str]] = []
-        if "state" not in used and len(states) > 1:
+        # One authority has three states (in review, rejected, not filed), its subs.
+        if "state" not in used and len(states) > 1 and (both or not left):
             specs.append(("state", "By status"))
-        if states == {REJ} and stream != "village" and "reason" not in used:
-            specs.append(("reason", "By rejection reason"))
-        if states and OK not in states and "sub" not in used and (stream == "village" or states == {WAITING}):
-            specs.append(("sub", "By where it is stuck" if stream == "village" else "By status"))
+        if left and "sub" not in used and len(subs) > 1:
+            specs.append(("sub", "Where it is stuck" if both else "By status"))
+        # The category the "Why rejected" card and the file name it by.
+        if states == {REJ} and not both and not used & {"cat", "reason"}:
+            specs.append(("cat", "By reason"))
+        if left and "age" not in used:
+            specs.append(("age", "How long it has waited"))
         if "province" not in used:
             specs.append(("province", "By province"))
         if "contractor" not in used and not self.is_contractor:
             specs.append(("contractor", "By contractor"))
-        return [self._section(stream, idx, k, title) for k, title in specs]
+        return [self._section(stream, chosen, k, title) for k, title in specs]
 
-    def _section(self, stream: str, idx: list[int], key: str, title: str) -> dict:
-        getter, reps = self._getters(stream)[key], self.rep[stream]
+    def _section(self, stream: str, chosen: Selected, key: str, title: str) -> dict:
+        getter = self._getters(stream)[key]
         buckets = _Buckets()
-        for i in idx:
-            buckets.add(getter(i), reps[i])
+        for i in chosen.rows:
+            buckets.add(getter(i), chosen.reps[i])
         labels = self._labels(key, list(buckets.by))
         rows = [{"key": _key(k), "label": labels.get(k, "—"), **t.as_dict()} for k, t in buckets.by.items()]
-        if key in ("state", "sub"):
-            order = list(STATE_LABELS) if key == "state" else list(SUB_LABELS)
+        if key in _FIXED_LABELS:
+            order = list(_FIXED_LABELS[key])
             rows.sort(key=lambda r: order.index(r["key"]))
         else:
             rows.sort(key=lambda r: (-r["villages"], r["label"]))
         return {"key": key, "title": title, "drillable": True, "rows": rows}
 
     def _labels(self, key: str, values: list) -> dict:
-        if key == "state":
-            return STATE_LABELS
-        if key == "sub":
-            return SUB_LABELS
-        if key == "reason":
+        if key in _FIXED_LABELS:
+            return _FIXED_LABELS[key]
+        if key in ("cat", "reason"):
             return {v: v or UNCATEGORIZED for v in values}
         model = Province if key == "province" else Contractor
         wanted = [v for v in values if v is not None]
@@ -565,8 +704,13 @@ def _before(b: _Buckets, first: Period) -> Tally:
     return _sum(b, *(k for k in b.by if k is None or k < first))
 
 
-def _through(b: _Buckets, cut: Period) -> Tally:
-    return _sum(b, *(k for k in b.by if k is None or k <= cut))
+def _by(month: Period | None, cut: Period) -> bool:
+    """Whether something had happened by *cut*; undated counts as before."""
+    return month is None or month <= cut
+
+
+def _latest(months: Iterable[Period | None]) -> Period | None:
+    return max((m for m in months if m is not None), default=None)
 
 
 def _total(b: _Buckets, periods: list[Period]) -> Tally:

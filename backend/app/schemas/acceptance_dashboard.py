@@ -23,6 +23,9 @@ class StreamTotals(BaseModel):
 
 class Totals(BaseModel):
     on_air: Count
+    # UEP-75: today's total also when a past year is shown, because waiting
+    # and rejected are always today's.
+    dt_done_today: Count
     streams: dict[str, StreamTotals]
 
 
@@ -50,7 +53,8 @@ class RemainingRow(BaseModel):
 
 
 class AgeRow(BaseModel):
-    """One age band; ``counts`` is keyed by row key (wt, rj, a sub, reason:<x>)."""
+    """One age band; ``counts`` is keyed by row key (wt, rj, a sub, reason:<x>,
+    and cat:<x> for the rejected categories)."""
 
     key: str
     label: str
@@ -85,3 +89,27 @@ class AcceptanceDrill(BaseModel):
     count: Count
     parent: Count
     sections: list[DrillSection]
+
+
+class DashboardVillage(BaseModel):
+    """One village behind a dashboard figure; dates are Shamsi (UEP-75)."""
+
+    id: int
+    village_code: str | None
+    village_name: str | None
+    site_code: str | None
+    province: str | None
+    contractor: str | None
+    dt_date: str | None
+    ict_status: str
+    ict_reason: str | None
+    ict_date: str | None
+    cra_status: str
+    cra_reason: str | None
+    cra_date: str | None
+    days_waiting: int | None
+
+
+class DashboardVillages(BaseModel):
+    total: int
+    rows: list[DashboardVillage]

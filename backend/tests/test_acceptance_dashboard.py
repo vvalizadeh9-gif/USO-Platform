@@ -6,6 +6,8 @@
 * The province and contractor filters narrow; a province hides the plans.
 * A past year rebuilds DT done / approved from dates and flags the split.
 * The drill panel's sections add up to the selection.
+* The panel, its village list and the Excel file hold the same villages for
+  every figure and filter, one row per village (UEP-75).
 
 Run with:  cd backend && pytest tests/test_acceptance_dashboard.py -q
 """
@@ -22,9 +24,11 @@ from sqlalchemy import JSON  # noqa: E402
 
 _pg.JSONB = JSON
 
-from datetime import date  # noqa: E402
+import io  # noqa: E402
+from datetime import date, timedelta  # noqa: E402
 
 from fastapi.testclient import TestClient  # noqa: E402
+from openpyxl import load_workbook  # noqa: E402
 
 from app.core import jalali  # noqa: E402
 from app.core.database import SessionLocal  # noqa: E402
@@ -107,6 +111,58 @@ def world(client):
     return {"admin": admin, **ids}
 
 
+@pytest.fixture(scope="module")
+def dated(client, world):
+    """Figures the first four sites cannot show (UEP-75). Added when a test
+    first asks for them, after the tests that read ``world`` alone.
+
+    S6 (Kerman, Alfa): F1 has no village code and was accepted in Tir 1401;
+                       F2 was accepted in Mehr 1401, so the site is Mehr's.
+    S7 (Yazd, Beta):   G1 rejected by ICT with CPM's own category, 20 days ago.
+    """
+    from app.models.acceptance import Acceptance
+    from app.models.acceptance_case import AcceptanceCase
+    from app.models.reference import Contractor
+    from app.models.workitem import Site, Village, WorkItem
+
+    db = SessionLocal()
+    beta = db.query(Contractor).filter_by(name="Beta").one()
+    yazd = db.query(Site).filter_by(site_code="S3").one().province_id
+    tir, mehr = jalali.from_shamsi_date(1401, 4, 10), jalali.from_shamsi_date(1401, 7, 10)
+
+    def item(code, province_id, contractor_id, tested):
+        site = Site(site_code=code, province_id=province_id)
+        db.add(site)
+        db.flush()
+        wi = WorkItem(site_id=site.id, site_type="A", last_stage=ONAIR, current_stage="New",
+                      dt_status="Done", dt_date_gregorian=tested, requested_technology="2G",
+                      dt_sc_contractor_id=contractor_id)
+        db.add(wi)
+        db.flush()
+        return wi
+
+    def village(wi, code, verdict, on, **extra):
+        v = Village(work_item_id=wi.id, village_code=code, target_classification="هدف",
+                    ict_status=verdict[0], cra_status=verdict[1], **extra)
+        db.add(v)
+        db.flush()
+        db.add(Acceptance(village_id=v.id, technology="2G", ict_status=verdict[0],
+                          cra_status="Pending" if verdict[1] == "NotFiled" else verdict[1],
+                          ict_date=on, cra_date=on if verdict[1] == "Approved" else None))
+        return v
+
+    s6 = item("S6", world["kerman"], world["alfa"], OLD)
+    village(s6, None, ("Approved", "Approved"), tir, village_name="No code")
+    village(s6, "F2", ("Approved", "Approved"), mehr, village_name="=F2()")
+    s7 = item("S7", yazd, beta.id, OLD)
+    g1 = village(s7, "G1", ("Rejected", "NotFiled"), OLD, cpm_ict_status="Weak coverage")
+    db.add(AcceptanceCase(village_id=g1.id, authority="ICT", state="rejected",
+                          state_since=jalali.tehran_today() - timedelta(days=20)))
+    db.commit()
+    db.close()
+    return world
+
+
 def _get(client, headers, **params):
     r = client.get(URL, headers=headers, params=params)
     assert r.status_code == 200, r.text
@@ -171,7 +227,7 @@ def test_drill_sections_add_up(client, world):
     data = r.json()
     assert data["count"]["villages"] == 2
     keys = [s["key"] for s in data["sections"]]
-    assert keys[0] == "reason" and "province" in keys
+    assert keys[0] == "cat" and "province" in keys
     for s in data["sections"]:
         assert sum(row["villages"] for row in s["rows"]) == 2
     r = client.get(f"{URL}/drill", headers=world["admin"],
@@ -207,3 +263,157 @@ def test_a_contractor_sees_only_its_own_villages(client, world):
     data = _get(client, alfa, contractor_id=999)
     assert data["totals"]["streams"]["village"]["dt_done"]["villages"] <= 3
     assert [c["id"] for c in data["contractors"]] == [world["alfa"]]
+
+
+# ------------------------------------------------- one selection (UEP-75)
+def _drill(client, headers, path="drill", **params):
+    r = client.get(f"{URL}/{path}", headers=headers, params=params)
+    assert r.status_code == 200, r.text
+    return r
+
+
+def _file(client, headers, **params) -> list[dict]:
+    """The Excel file's rows by column name."""
+    book = load_workbook(io.BytesIO(_drill(client, headers, "export", **params).content))
+    header, *rows = list(book.active.iter_rows(min_row=5, values_only=True))
+    return [dict(zip(header, row, strict=True)) for row in rows]
+
+
+def _same_everywhere(client, headers, **params) -> int:
+    """Panel count = village list = file rows; returns that number."""
+    count = _drill(client, headers, **params).json()["count"]["villages"]
+    listing = _drill(client, headers, "villages", limit=500, **params).json()
+    rows = _file(client, headers, **params)
+    assert (listing["total"], len(listing["rows"]), len(rows)) == (count, count, count), params
+    assert [r["village_code"] for r in listing["rows"]] == [r["Village ID"] for r in rows]
+    return count
+
+
+SELECTIONS = [
+    *({"root": root, "stream": stream}
+      for root in ("dtdone", "approved", "remaining", "waiting", "rejected")
+      for stream in ("village", "ict", "cra")),
+    *({"root": root, "stream": stream, "year": year}
+      for root in ("dtdone", "approved", "remaining")
+      for stream in ("village", "ict", "cra") for year in ("1400", "1401")),
+]
+
+
+@pytest.mark.parametrize("params", SELECTIONS, ids=lambda p: "-".join(p.values()))
+def test_panel_list_and_file_hold_the_same_villages(client, dated, params):
+    """For the figure itself, and for every row its panel offers."""
+    total = _same_everywhere(client, dated["admin"], **params)
+    sections = _drill(client, dated["admin"], **params).json()["sections"]
+    for section in sections:
+        rows = [r for r in section["rows"]
+                if _same_everywhere(client, dated["admin"], **params,
+                                    f=[f"{section['key']}:{r['key']}"]) == r["villages"]]
+        assert rows == section["rows"]
+        assert sum(r["villages"] for r in rows) == total
+
+
+@pytest.mark.parametrize("year", ["1400", "1401", None])
+def test_every_card_opens_its_own_number(client, dated, year):
+    scope = {"year": year} if year else {}
+    streams = _get(client, dated["admin"], **scope)["totals"]["streams"]
+    for stream, totals in streams.items():
+        for root, key in (("dtdone", "dt_done"), ("approved", "approved"), ("remaining", "remaining"),
+                          ("waiting", "waiting"), ("rejected", "rejected")):
+            count = _drill(client, dated["admin"], root=root, stream=stream, **scope).json()["count"]
+            assert count == totals[key], (stream, root)
+        for unit in ("villages", "sites"):
+            assert totals["approved"][unit] + totals["remaining"][unit] == totals["dt_done"][unit]
+
+
+def test_a_month_opens_the_approvals_of_its_column(client, dated):
+    periods = _get(client, dated["admin"], year="1401")["periods"]
+    for p in periods:
+        for stream in ("village", "ict", "cra"):
+            params = {"root": "approved", "stream": stream, "period": f"{p['year']}-{p['month']:02d}"}
+            assert _drill(client, dated["admin"], **params).json()["count"] == p["approved"][stream]
+            _same_everywhere(client, dated["admin"], **params)
+    assert periods[3]["approved"]["village"] == {"sites": 0, "villages": 1}
+    assert periods[6]["approved"]["village"] == {"sites": 1, "villages": 1}
+
+
+def test_period_is_checked(client, dated):
+    for params in ({"root": "approved", "period": "1401-13"}, {"root": "approved", "period": "1401"},
+                   {"root": "remaining", "period": "1401-04"}):
+        assert client.get(f"{URL}/drill", headers=dated["admin"], params=params).status_code == 422
+
+
+def test_a_waiting_band_opens_its_own_villages(client, dated):
+    ages = _get(client, dated["admin"])["remaining"]["ict"]["ages"]
+    for band in ages:
+        for key, name in (("wt", "state:wt"), ("rj", "state:rj"), ("cat:Weak coverage", "cat:Weak coverage")):
+            want = band["counts"].get(key, {}).get("villages", 0)
+            assert _same_everywhere(client, dated["admin"], root="remaining", stream="ict",
+                                    f=[name, f"age:{band['key']}"]) == want
+
+
+def test_rejection_categories_are_counted_by_waiting_time(client, dated):
+    ict = _get(client, dated["admin"])["remaining"]
+    rows = [r for r in ict["village"]["by_authority"]["ict"] if r["group"] == "rj" and r["level"] == "sub"]
+    assert "Weak coverage" in [r["label"] for r in rows]
+    for row in rows:
+        counted = sum(a["counts"].get(row["key"], {}).get("villages", 0) for a in ict["ict"]["ages"])
+        assert counted == row["villages"], row["label"]
+
+
+def test_the_file_has_one_row_per_village(client, dated):
+    rows = _file(client, dated["admin"], root="dtdone")
+    assert len(rows) == 9
+    assert list(rows[0]) == [
+        "Village ID", "Village name", "Site ID", "Province", "Contractor", "Drive test date",
+        "ICT status", "ICT reason", "ICT approval date", "CRA status", "CRA reason",
+        "CRA approval date", "Days waiting"]
+    assert [r["Site ID"] for r in rows].count("S1") == 2  # both villages of one site
+    unnamed = next(r for r in rows if r["Village name"] == "No code")
+    assert unnamed["Village ID"] is None  # kept, with an empty cell
+    assert (unnamed["ICT approval date"], unnamed["Days waiting"]) == ("1401/04/10", None)
+    refused = next(r for r in rows if r["Village ID"] == "G1")
+    assert (refused["ICT status"], refused["ICT reason"], refused["Days waiting"]) == (
+        "Rejected", "Weak coverage", 20)
+    assert (refused["CRA status"], refused["CRA reason"], refused["Contractor"]) == ("Not filed yet", None, "Beta")
+    risky = next(r for r in rows if r["Village ID"] == "F2")
+    assert not risky["Village name"].startswith("=")
+
+
+def test_the_list_is_paged(client, dated):
+    first = _drill(client, dated["admin"], "villages", root="dtdone", limit=4).json()
+    rest = _drill(client, dated["admin"], "villages", root="dtdone", limit=10, offset=4).json()
+    assert (first["total"], len(first["rows"]), len(rest["rows"])) == (9, 4, 5)
+    assert len({r["id"] for r in first["rows"] + rest["rows"]}) == 9
+
+
+def test_a_contractor_never_gets_another_contractors_villages(client, dated):
+    from tests.test_dt_breakdowns import _make_user
+
+    alfa = _make_user(client, dated["admin"], "acc_file_alfa", "Contractor", dated["alfa"])
+    others = {"S3", "S4", "S7"}
+    for root in ("dtdone", "approved", "remaining"):
+        for scope in ({}, {"contractor_id": 999}, {"year": "1401"}):
+            listing = _drill(client, alfa, "villages", root=root, **scope).json()
+            assert not others & {r["site_code"] for r in listing["rows"]}
+    r = client.get(f"{URL}/export", headers=alfa, params={"root": "dtdone"})
+    assert r.status_code in (200, 403)  # the Exports permission decides
+    if r.status_code == 200:
+        assert not others & {row["Site ID"] for row in _file(client, alfa, root="dtdone")}
+
+
+def test_the_file_needs_the_exports_permission(client, dated):
+    from tests.test_dt_breakdowns import _login, _role_id
+
+    api, password = "/api/v1/admin", "Test-Fixture-Passphrase"
+    role = client.post(f"{api}/access/roles", headers=dated["admin"], json={
+        "source_role_id": _role_id(client, dated["admin"], "Viewer"), "name": "No files"}).json()
+    r = client.put(f"{api}/access/roles/{role['id']}", headers=dated["admin"],
+                   json={"grants": {"exports": "none"}})
+    assert r.status_code == 200, r.text
+    r = client.post(f"{api}/users", headers=dated["admin"], json={
+        "username": "acc_no_files", "password": password, "first_name": "No", "family_name": "Files",
+        "role_id": role["id"], "sees_all_provinces": True, "province_ids": []})
+    assert r.status_code == 201, r.text
+    reader = _login(client, "acc_no_files", password)
+    assert _drill(client, reader, "villages", root="dtdone").json()["total"] == 9
+    assert client.get(f"{URL}/export", headers=reader, params={"root": "dtdone"}).status_code == 403

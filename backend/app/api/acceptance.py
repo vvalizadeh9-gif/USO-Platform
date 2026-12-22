@@ -44,8 +44,10 @@ from app.api.drive_test import _province_options as _dt_province_options
 from app.core import count_cache
 from app.schemas.acceptance_dashboard import AcceptanceDashboard as AcceptanceDashboardPayload
 from app.schemas.acceptance_dashboard import AcceptanceDrill as AcceptanceDrillPayload
+from app.schemas.acceptance_dashboard import DashboardVillages
 from app.services import acceptance_dashboard
 from app.services.acceptance_analytics import SITE_METRICS, AcceptanceAnalytics
+from app.services.acceptance_village_list import DashboardVillageList
 
 router = APIRouter(prefix="/acceptance", tags=["acceptance"])
 
@@ -1587,22 +1589,84 @@ def acceptance_dashboard_view(
     return AcceptanceDashboardPayload(**count_cache.get_or_compute(key, compute))
 
 
-@router.get("/dashboard/drill", response_model=AcceptanceDrillPayload, dependencies=[DASHBOARD_READER])
-def acceptance_dashboard_drill(
-    root: str = Query(..., pattern="^(dtdone|approved|remaining|waiting|rejected)$"),
-    stream: str = Query("village", pattern="^(village|ict|cra)$"),
-    f: list[str] = Query([], description="Filters as key:value, in breadcrumb order"),
-    province_id: int | None = Query(None),
-    contractor_id: int | None = Query(None),
-    db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
-) -> AcceptanceDrillPayload:
-    """The details panel: one selection (today), broken down by the next questions."""
+def _drill_period(period: str | None) -> tuple[int, int] | None:
+    """``1405-03`` as a Shamsi month."""
+    if period is None:
+        return None
+    year, month = (int(part) for part in period.split("-"))
+    if not 1 <= month <= 12:
+        raise HTTPException(422, "period must be a Shamsi month, YYYY-MM")
+    return year, month
+
+
+def _drill_filters(items: list[str]) -> tuple[tuple[str, str], ...]:
     filters = []
-    for item in f:
+    for item in items:
         name, sep, value = item.partition(":")
         if not sep or name not in acceptance_dashboard.DRILL_KEYS:
             raise HTTPException(422, f"Unknown drill filter: {item}")
         filters.append((name, value))
-    service = acceptance_dashboard.AcceptanceDashboard(db, user, province_id, contractor_id)
-    return AcceptanceDrillPayload(**service.drill(stream, root, filters))
+    return tuple(filters)
+
+
+def _drill_selection(
+    root: str = Query(..., pattern="^(dtdone|approved|remaining|waiting|rejected)$"),
+    stream: str = Query("village", pattern="^(village|ict|cra)$"),
+    f: list[str] = Query([], description="Filters as key:value, in breadcrumb order"),
+    year: str | None = Query(None, description="A past Shamsi year cuts the figure at its end"),
+    period: str | None = Query(None, pattern=r"^\d{4}-\d{2}$",
+                               description="One month's approvals, YYYY-MM (approved only)"),
+) -> acceptance_dashboard.Selection:
+    """The villages a request is about: shared by the panel, its list and the file."""
+    if period is not None and root != "approved":
+        raise HTTPException(422, "period is only for approved")
+    return acceptance_dashboard.Selection(
+        stream=stream, root=root, year=_dashboard_year(year),
+        period=_drill_period(period), filters=_drill_filters(f),
+    )
+
+
+def _drill_service(
+    province_id: int | None = Query(None),
+    contractor_id: int | None = Query(None, description="Ignored for a contractor account"),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> acceptance_dashboard.AcceptanceDashboard:
+    return acceptance_dashboard.AcceptanceDashboard(db, user, province_id, contractor_id)
+
+
+@router.get("/dashboard/drill", response_model=AcceptanceDrillPayload, dependencies=[DASHBOARD_READER])
+def acceptance_dashboard_drill(
+    selection: acceptance_dashboard.Selection = Depends(_drill_selection),
+    service: acceptance_dashboard.AcceptanceDashboard = Depends(_drill_service),
+) -> AcceptanceDrillPayload:
+    """The details panel: one selection, broken down by the next questions."""
+    return AcceptanceDrillPayload(**service.drill(selection))
+
+
+@router.get("/dashboard/villages", response_model=DashboardVillages, dependencies=[DASHBOARD_READER])
+def acceptance_dashboard_villages(
+    limit: int = Query(100, ge=1, le=500),
+    offset: int = Query(0, ge=0),
+    selection: acceptance_dashboard.Selection = Depends(_drill_selection),
+    service: acceptance_dashboard.AcceptanceDashboard = Depends(_drill_service),
+    db: Session = Depends(get_db),
+) -> DashboardVillages:
+    """The villages of the panel's selection, one row each."""
+    listing = DashboardVillageList(db, service, selection)
+    return DashboardVillages(total=listing.total, rows=listing.rows(limit, offset))
+
+
+@router.get("/dashboard/export", dependencies=[DASHBOARD_READER, EXPORTER])
+def export_acceptance_dashboard(
+    selection: acceptance_dashboard.Selection = Depends(_drill_selection),
+    service: acceptance_dashboard.AcceptanceDashboard = Depends(_drill_service),
+    db: Session = Depends(get_db),
+) -> Response:
+    """The same villages as an Excel file, always one row per village (UEP-75)."""
+    listing = DashboardVillageList(db, service, selection)
+    return Response(
+        content=listing.workbook(),
+        media_type=_XLSX_MEDIA_TYPE,
+        headers={"Content-Disposition": f'attachment; filename="{listing.filename()}"'},
+    )
