@@ -178,16 +178,35 @@ class SubmissionItem(Base):
 
 
 class SubmissionPackageLink(Base):
-    """UEP-62: a 7-day link to a batch's ICT package. Downloads go to the audit log."""
+    """UEP-62: a 7-day link to an ICT package. Downloads go to the audit log.
+
+    UEP-83: the package is a whole batch (``batch_id``) or chosen villages
+    (``villages``), never both. A village link keeps the villages it was made
+    with."""
 
     __tablename__ = "submission_package_links"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    batch_id: Mapped[int] = mapped_column(ForeignKey("submission_batches.id"), nullable=False, index=True)
+    batch_id: Mapped[int | None] = mapped_column(ForeignKey("submission_batches.id"), index=True)
     token: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
     created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    villages: Mapped[list[SubmissionPackageLinkVillage]] = relationship(
+        cascade="all, delete-orphan", lazy="selectin"
+    )
+
+
+class SubmissionPackageLinkVillage(Base):
+    """UEP-83: one village of a village link."""
+
+    __tablename__ = "submission_package_link_villages"
+
+    link_id: Mapped[int] = mapped_column(
+        ForeignKey("submission_package_links.id", ondelete="CASCADE"), primary_key=True
+    )
+    village_id: Mapped[int] = mapped_column(ForeignKey("villages.id"), primary_key=True, index=True)
 
 
 class CpmVillageSighting(Base):

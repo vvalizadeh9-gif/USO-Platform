@@ -28,8 +28,10 @@ HEADERS = (
 TARGET = "هدف"
 
 
-def filename(number: int | str) -> str:
-    return f"MTN_Irancell_Drive_Test_{number}.xlsx"
+def lines(db: Session, village_ids: list[int], comments: dict[int, str] | None = None) -> list[list]:
+    """The header and one row per village: what the workbook holds, to paste."""
+    return [list(HEADERS), *(_values(i, r, (comments or {}).get(r.village_id))
+                             for i, r in enumerate(_rows(db, village_ids), start=1))]
 
 
 def _rows(db: Session, village_ids: list[int]) -> list:
@@ -62,15 +64,14 @@ def build(db: Session, village_ids: list[int], sheet_number: int | str,
     sheet = workbook.active
     sheet.title = f"#{sheet_number}"
     sheet.sheet_view.rightToLeft = False
-    sheet.append(list(HEADERS))
+    content = lines(db, village_ids, comments)
+    for line in content:
+        sheet.append(line)
     for cell in sheet[1]:
         cell.font = Font(bold=True)
-    rows = _rows(db, village_ids)
-    for index, row in enumerate(rows, start=1):
-        sheet.append(_values(index, row, (comments or {}).get(row.village_id)))
     last = get_column_letter(len(HEADERS))
     table = Table(displayName=f"Batch{str(sheet_number).replace('-', '_')}",
-                  ref=f"A1:{last}{max(len(rows), 1) + 1}")
+                  ref=f"A1:{last}{max(len(content), 2)}")
     table.tableStyleInfo = TableStyleInfo(name="TableStyleLight1", showRowStripes=False)
     sheet.add_table(table)
     buffer = io.BytesIO()

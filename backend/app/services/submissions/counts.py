@@ -6,7 +6,7 @@ test holds ``/me/home``, ``/submissions/summary`` and the rail equal.
 """
 from __future__ import annotations
 
-from datetime import date, datetime, time
+from datetime import date, datetime
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -109,7 +109,7 @@ def summary(db: Session, user: User, today: date | None = None) -> dict:
 def _start(day: date | None) -> datetime | None:
     if day is None:
         return None
-    return datetime.combine(day, time.min, tzinfo=jalali.TEHRAN)
+    return jalali.start_of_day(day)
 
 
 def submit_items(db: Session, user: User) -> list[PendingItem]:

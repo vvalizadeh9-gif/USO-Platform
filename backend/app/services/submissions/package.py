@@ -1,4 +1,5 @@
 """UEP-62: the package a batch goes to ICT with, built on the fly, never stored.
+UEP-83: the same package for any chosen villages.
 
     MTN_Irancell_Drive_Test_{n}.xlsx      the 18-column list; Comment = folder
     README.txt
@@ -7,7 +8,7 @@
 The files are the ``ict`` folder of each village's SSV ZIP (the contractor's
 report on the approved drive test); ``cra`` and the rest stay out. A village
 whose report is missing, not a ZIP or has no ``ict`` folder cannot enter a
-batch. Entries are stored (not recompressed) with UTF-8 names and ZIP64; above
+batch; in chosen villages it is left out and README.txt names it. Entries are stored (not recompressed) with UTF-8 names and ZIP64; above
 about 2 GB the package is split into parts by province.
 """
 from __future__ import annotations
@@ -17,11 +18,13 @@ import zipfile
 from collections import defaultdict
 from collections.abc import Iterator
 from dataclasses import dataclass
+from datetime import date
 
 from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core import jalali
 from app.core.database import SessionLocal
 from app.models.workitem import DriveTest, DriveTestEvidence, Village
 from app.services import evidence_store
@@ -41,9 +44,31 @@ def folder(text: str | None) -> str:
     return (text or "").translate(_CLEAN).strip() or "-"
 
 
-def zip_name(number: int, part: int = 1, parts: int = 1) -> str:
-    tail = f"_part{part}of{parts}" if parts > 1 else ""
-    return f"MTN_Irancell_Drive_Test_{number}{tail}.zip"
+@dataclass(frozen=True)
+class Label:
+    """What a package calls itself: its files, its worksheet and its README."""
+
+    name: str
+    sheet: int | str
+    title: str
+
+    @property
+    def excel(self) -> str:
+        return f"{self.name}.xlsx"
+
+    def zip(self, part: int = 1, parts: int = 1) -> str:
+        tail = f"_part{part}of{parts}" if parts > 1 else ""
+        return f"{self.name}{tail}.zip"
+
+
+def batch_label(number: int) -> Label:
+    return Label(f"MTN_Irancell_Drive_Test_{number}", number, f"MTN Irancell drive test, batch #{number}")
+
+
+def villages_label(count: int, day: date) -> Label:
+    """``SSV_12_villages_1405-10-01``: chosen villages, dated in Shamsi."""
+    return Label(f"SSV_{count}_villages_{jalali.format_shamsi(day).replace('/', '-')}", "Villages",
+                 f"MTN Irancell drive test, {count} villages")
 
 
 def ssv_reports(db: Session, village_ids) -> dict[int, DriveTestEvidence]:
@@ -130,16 +155,29 @@ def parts(items: list[Entry]) -> list[list[Entry]]:
     return out
 
 
-def workbook(db: Session, number: int, items: list[Entry]) -> bytes:
-    return excel.build(db, [e.village_id for e in items], number, {e.village_id: e.path for e in items})
+def part_list(label: Label, groups: list[list[Entry]]) -> list[dict]:
+    """The files of a package: usually one, several above about 2 GB."""
+    return [{"part": i, "name": label.zip(i, len(groups)), "provinces": sorted({e.province for e in g})}
+            for i, g in enumerate(groups, start=1)]
 
 
-def readme(number: int, part: int, total: int) -> str:
+def folders(items: list[Entry]) -> dict[int, str]:
+    """The Comment cell of each village: its folder in the package."""
+    return {e.village_id: e.path for e in items}
+
+
+def workbook(db: Session, label: Label, items: list[Entry]) -> bytes:
+    return excel.build(db, [e.village_id for e in items], label.sheet, folders(items))
+
+
+def readme(label: Label, part: int, total: int, without: list[str] | None = None) -> str:
+    missing = "".join(f"- {path}\n" for path in without or [])
     return (
-        f"MTN Irancell drive test, batch #{number}" + (f", part {part} of {total}" if total > 1 else "")
+        label.title + (f", part {part} of {total}" if total > 1 else "")
         + "\nFolders: Province / Site ID / ICT / Village code / files (the ICT folder of each"
-        " village's SSV report).\nThe Comment column of " + excel.filename(number)
+        " village's SSV report).\nThe Comment column of " + label.excel
         + " names each village's folder.\n"
+        + (f"\nNo ICT files in UEP for these villages:\n{missing}" if missing else "")
     )
 
 
@@ -156,7 +194,7 @@ def letter_text(number: int, items: list[Entry]) -> str:
         f"به پیوست فهرست {len(items)} روستا در {total_sites} سایت به همراه گزارش‌های SSV (پوشه ICT)"
         " جهت بررسی و تأیید ارسال می‌گردد:",
         *(f"- استان {p}: {len(sites[p])} سایت، {villages[p]} روستا" for p in sites),
-        "", f"پیوست: {zip_name(number)} (شامل {excel.filename(number)})", "", "با تشکر",
+        "", f"پیوست: {batch_label(number).zip()} (شامل {batch_label(number).excel})", "", "با تشکر",
     ]
     return "\n".join(lines)
 
@@ -179,22 +217,40 @@ class _Sink:
         return data
 
 
-def stream(number: int, part: int, total: int, sheet: bytes, items: list[Entry]) -> Iterator[bytes]:
+def _open_report(db: Session, report: DriveTestEvidence | None) -> zipfile.ZipFile | None:
+    """The report as a ZIP, or None when it is missing or another file type."""
+    if report is None:
+        return None
+    try:
+        return zipfile.ZipFile(io.BytesIO(evidence_store.read(db, report.stored_path)))
+    except (zipfile.BadZipFile, evidence_store.FileMissing):
+        return None
+
+
+def _copy(src: zipfile.ZipFile, info: zipfile.ZipInfo, out: zipfile.ZipFile, path: str) -> Iterator[None]:
+    """Copies one entry, pausing after each chunk so it can be sent on."""
+    with src.open(info) as fh, out.open(path, "w", force_zip64=True) as dst:
+        while chunk := fh.read(CHUNK):
+            dst.write(chunk)
+            yield
+
+
+def stream(label: Label, part: int, total: int, sheet: bytes, items: list[Entry]) -> Iterator[bytes]:
     """The part's ZIP, chunk by chunk. Reads files with its own session, since
-    it runs after the request's session is closed."""
+    it runs after the request's session is closed. The README comes last: only
+    then is it known which villages had no ICT files."""
     sink = _Sink()
+    without: list[str] = []
     with SessionLocal() as db, zipfile.ZipFile(sink, "w", zipfile.ZIP_STORED, allowZip64=True) as out:
-        out.writestr(excel.filename(number), sheet)
-        out.writestr("README.txt", readme(number, part, total))
+        out.writestr(label.excel, sheet)
         yield sink.drain()
         for e in items:
-            if e.report is None:
-                continue
-            content = evidence_store.read(db, e.report.stored_path)
-            with zipfile.ZipFile(io.BytesIO(content)) as src:
-                for rel, info in ict_files(src):
-                    with src.open(info) as fh, out.open(e.path + rel, "w", force_zip64=True) as dst:
-                        while chunk := fh.read(CHUNK):
-                            dst.write(chunk)
-                            yield sink.drain()
+            src = _open_report(db, e.report)
+            files = ict_files(src) if src else []
+            if not files:
+                without.append(e.path)
+            for rel, info in files:
+                for _ in _copy(src, info, out, e.path + rel):
+                    yield sink.drain()
+        out.writestr("README.txt", readme(label, part, total, without))
     yield sink.drain()

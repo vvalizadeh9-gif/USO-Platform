@@ -21,6 +21,7 @@ from app.core import audit_actions
 from app.core.access import Feature as F, require_access
 from app.core.database import get_db
 from app.core.deps import (
+    CONTRACTOR,
     ADMIN,
     COORDINATOR,
     PM,
@@ -54,9 +55,11 @@ from app.schemas import (
     HcReviewSubmit,
     HcTaskResultSubmit,
     HcTechnologyOut,
+    SiteHistoryPage,
 )
 from app.services import hc_queues
 from app.services import health_check as hc
+from app.services import site_history_list as site_list
 from app.services import contractor_load, dt_workflow, evidence_store, pipeline, undo
 from app.services.action_queues import sla
 from app.services.action_queues.context import QueueContext
@@ -749,9 +752,27 @@ def decide_reroute(
     return {"status": "ok"}
 
 
+@router.get("/sites/history", response_model=SiteHistoryPage)
+def site_history_list(
+    q: str | None = Query(None, max_length=100),
+    rejected: bool = False,
+    sort: str = Query("changed", pattern=f"^({'|'.join(site_list.SORTS)})$"),
+    dir: str = Query("desc", pattern="^(asc|desc)$"),
+    limit: int = Query(100, ge=1, le=500),
+    offset: int = Query(0, ge=0),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """UEP-83: every site in the caller's scope with its rejections, where it
+    is now and its last change. Same scope as one site's history below."""
+    return site_list.site_list(db, user, q=q, rejected=rejected, sort=sort,
+                               descending=dir == "desc", limit=limit, offset=offset)
+
+
 @router.get("/sites/{work_item_id}/history", response_model=list[HcHistoryEvent])
 def site_history(
     work_item_id: int,
+    start: bool = False,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
@@ -772,7 +793,8 @@ def site_history(
     ):
         # Same answer for absent and out-of-scope, as everywhere else here.
         raise HTTPException(404, "Site not found")
-    return hc.site_history(db, work_item_id)
+    return hc.site_history(db, work_item_id, with_start=start,
+                           for_contractor=user.role.name == CONTRACTOR)
 
 
 def _assert_may_work_fix(user: User, rem: HcRemediation) -> None:

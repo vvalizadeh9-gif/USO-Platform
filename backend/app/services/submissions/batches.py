@@ -9,6 +9,8 @@
   Idempotent: a second call on a sent batch changes nothing.
 * **Optional letters** (ICT HQ -> provinces + CRA, CRA HQ -> regions) can be
   added to a sent batch at any time. They never age and never warn.
+* UEP-83: the **file** of any letter, the MTN one too, can be added or replaced
+  once the batch is sent. The MTN number and date never change after that.
 * The next number is the highest live (not cancelled) number plus one.
 """
 from __future__ import annotations
@@ -26,6 +28,7 @@ from app.models.submission import (
     BATCH_CANCELLED,
     BATCH_DRAFT,
     BATCH_SENT,
+    LETTERS,
     REASON_RESEND,
     SOURCE_BATCH,
     SubmissionBatch,
@@ -34,7 +37,7 @@ from app.models.submission import (
 )
 from app.models.workitem import WorkItem
 from app.services import evidence_store
-from app.services.submissions import follow_up, package, ready, scope
+from app.services.submissions import follow_up, links, package, ready, scope
 
 #: Letter scans: PDF or an image, checked by magic bytes in the evidence store.
 LETTER_TYPES = frozenset({"pdf", "jpg", "jpeg", "png", "webp"})
@@ -145,6 +148,7 @@ def remove_village(db: Session, batch: SubmissionBatch, village_id: int) -> None
         raise HTTPException(404, "That village is not in this draft")
     _unlink_resend(db, item)
     db.delete(item)
+    links.revoke(db, batch)  # a link never opens other villages than it was made for
     db.flush()
 
 
@@ -163,6 +167,7 @@ def cancel(db: Session, batch: SubmissionBatch) -> None:
     for item in batch.items:
         _unlink_resend(db, item)
         item.superseded_at = now
+    links.revoke(db, batch)
     batch.status = BATCH_CANCELLED
     db.flush()
 
@@ -222,6 +227,25 @@ def add_letter(
     db.flush()
 
 
+def require_letter(batch: SubmissionBatch, kind: str) -> None:
+    """A file belongs to a letter that already went: sent batch, dated letter."""
+    if kind not in LETTERS:
+        raise HTTPException(404, "Unknown letter")
+    _require_status(batch, BATCH_SENT, "Mark the batch as sent first")
+    if getattr(batch, f"{kind}_letter_date") is None:
+        raise HTTPException(409, "Add this letter's date first")
+
+
+def set_letter_file(db: Session, batch: SubmissionBatch, kind: str, file_id: int) -> int | None:
+    """Returns the file it replaces, which stays stored."""
+    require_letter(batch, kind)
+    column = f"{kind}_letter_file_id"
+    before = getattr(batch, column)
+    setattr(batch, column, file_id)
+    db.flush()
+    return before
+
+
 def letter_file(db: Session, file_id: int) -> SubmissionLetterFile:
     row = db.get(SubmissionLetterFile, file_id)
     if row is None:
@@ -239,8 +263,19 @@ def _letters(batch: SubmissionBatch) -> dict:
             "date": getattr(batch, f"{kind}_letter_date"),
             "file_id": getattr(batch, f"{kind}_letter_file_id"),
         }
-        for kind in ("mtn", "ict", "cra")
+        for kind in LETTERS
     }
+
+
+def _named_letters(db: Session, batch: SubmissionBatch) -> dict:
+    """The letters with their files' names, for one batch's page."""
+    letters = _letters(batch)
+    ids = [v["file_id"] for v in letters.values() if v["file_id"]]
+    names = dict(db.execute(
+        select(SubmissionLetterFile.id, SubmissionLetterFile.original_filename)
+        .where(SubmissionLetterFile.id.in_(ids))
+    ).all()) if ids else {}
+    return {kind: {**v, "file_name": names.get(v["file_id"])} for kind, v in letters.items()}
 
 
 def display_status(batch: SubmissionBatch, split: dict | None) -> str:
@@ -309,21 +344,15 @@ def batch_detail(db: Session, user: User, batch: SubmissionBatch) -> dict:
     return {
         "number": batch.number, "status": display_status(batch, split),
         "imported": batch.imported, "sent_at": batch.sent_at,
-        "letters": _letters(batch), "mojri": split,
+        "letters": _named_letters(db, batch), "mojri": split,
         "villages_count": len(villages),
         "sites_count": len({v["work_item_id"] for v in villages}),
         "regions": [{"name": k, "count": n} for k, n in regions.most_common()],
         "days_since_sent": (c.today - batch.mtn_letter_date).days if batch.mtn_letter_date else None,
         "follow_up_days": c.days,
-        "excel_filename": _excel_name(batch),
+        "excel_filename": package.batch_label(batch.number).excel,
         "villages": villages,
     }
-
-
-def _excel_name(batch: SubmissionBatch) -> str:
-    from app.services.submissions.excel import filename
-
-    return filename(batch.number)
 
 
 def _village(r, batch: SubmissionBatch) -> dict:
