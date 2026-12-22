@@ -6,18 +6,19 @@ import { fmtCount, fmtSigned } from '../../../components/insights-kit/format'
 export const FIRST_YEAR = 1397
 
 /** Who accepts, and the words that go with it. `key` is the API's stream; the
- * states are what is left, bottom of a waiting column first. */
+ * states are what is left, bottom of a waiting column first; they are always as
+ * of today (`today`). */
 const AUTHORITY_STATES = [
-  { key: 'review', mark: 'waiting', name: 'In review', count: 'ir', open: { root: 'waiting', base: ['sub:ir'] } },
-  { key: 'rejected', mark: 'rejected', name: 'Rejected', count: 'rj', open: { root: 'rejected', base: [] } },
-  { key: 'notFiled', mark: 'notFiled', name: 'Not filed', count: 'nf', open: { root: 'waiting', base: ['sub:nf'] } },
+  { key: 'review', mark: 'waiting', name: 'In review', count: 'ir', open: { root: 'waiting', base: ['sub:ir'], today: true } },
+  { key: 'rejected', mark: 'rejected', name: 'Rejected', count: 'rj', open: { root: 'rejected', base: [], today: true } },
+  { key: 'notFiled', mark: 'notFiled', name: 'Not filed', count: 'nf', open: { root: 'waiting', base: ['sub:nf'], today: true } },
 ]
 export const STREAMS = [
   {
     key: 'village', label: 'ICT and CRA', done: 'Accepted',
     states: [
-      { key: 'waiting', mark: 'waiting', name: 'Waiting', count: 'wt', open: { root: 'waiting', base: [] } },
-      { key: 'rejected', mark: 'rejected', name: 'Rejected', count: 'rj', open: { root: 'rejected', base: [] } },
+      { key: 'waiting', mark: 'waiting', name: 'Waiting', count: 'wt', open: { root: 'waiting', base: [], today: true } },
+      { key: 'rejected', mark: 'rejected', name: 'Rejected', count: 'rj', open: { root: 'rejected', base: [], today: true } },
     ],
   },
   { key: 'ict', label: 'ICT', done: 'ICT approved', states: AUTHORITY_STATES },

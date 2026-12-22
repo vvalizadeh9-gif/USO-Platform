@@ -30,8 +30,8 @@ export function WaitingCard({ waiting, line, stream, unit, past, onClear, onOpen
       <AgeColumns bands={bands} />
       {line ? (
         <p className="ik-legend">
-          <button type="button" className="ik-chip" onClick={onClear}>
-            <span>{line.name}</span><Glyph name="close" size={14} /><span className="sr-only">, show everything remaining again</span>
+          <button type="button" className="ik-chip" aria-label={`${line.name}, show everything remaining again`} onClick={onClear}>
+            <span>{line.name}</span><Glyph name="close" size={14} />
           </button>
         </p>
       ) : <Legend items={streamOf(stream).states.map(({ mark, name }) => ({ mark, label: name }))} />}

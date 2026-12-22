@@ -62,3 +62,37 @@ returned village. Both are held six seconds for Undo, then sent to
 `POST /acceptance/letters/review`. The letter opens on the right fitted to the
 width; an Excel attachment opens as a read-only grid with the focused village's
 row highlighted.
+
+## The dashboard (Insights › Acceptance, UEP-46 and UEP-75)
+
+`/reports/acceptance?tab=village|ict|cra`: how many drive-tested villages are
+accepted by both authorities, by ICT or by CRA, and where the rest is.
+
+* **Totals.** Remaining = drive-tested − accepted. With both authorities it is
+  Waiting + Rejected; with one it is In review + Rejected + Not filed. Every
+  percentage is a share of the drive-tested *villages*, also when sites are
+  counted. A site follows its worst village.
+* **Past years.** Drive-tested, accepted and remaining are rebuilt as of the end
+  of the year. Waiting and rejected cannot be: UEP keeps no history of them, so
+  they are as of today, named "now", and compared with `totals.dt_done_today`.
+* **Plan.** Internal PIP, or Contractor PIP for one contractor, from
+  `GET /acceptance/progress`. Villages only, and never for one province. It is
+  left out when the plan's own actual differs from the month's approvals, which
+  means that the viewer sees only a part of what the plan covers.
+
+### One selection
+
+The details panel, its village list and the Excel files all come from one
+`Selection` (`services/acceptance_dashboard.py`), so they always hold the same
+villages:
+
+| Endpoint | Answer |
+|---|---|
+| `GET /acceptance/dashboard/drill` | the count, and the ways to break it down |
+| `GET /acceptance/dashboard/villages?limit=&offset=` | the villages, a page at a time (500 at most) |
+| `GET /acceptance/dashboard/export` | the same villages as Excel, one row each (feature `exports`) |
+
+All three take `root` (`dtdone`, `approved`, `remaining`, `waiting`, `rejected`),
+`stream`, `year`, `province_id`, `contractor_id`, `period=YYYY-MM` (only with
+`approved`) and any number of `f=key:value`: `state`, `sub`, `cat`, `age`,
+`province`, `contractor`.

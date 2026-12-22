@@ -10,7 +10,7 @@ question. UEP-48 makes it one flat list of eight pages (Vahid, 10–11 Dec 2026)
 | # | Rail item | Route | The question it answers | Feature |
 |---|---|---|---|---|
 | 1 | Drive test | `/reports/drive-test` | Where is the drive test, month by month? (UEP-45) | `insights_dashboards` |
-| 2 | Acceptance | `/reports/acceptance` | Where are ICT and CRA, month by month? (UEP-46) | `insights_dashboards` |
+| 2 | Acceptance | `/reports/acceptance` | Where are ICT and CRA, month by month? (UEP-46, UEP-75) | `insights_dashboards` |
 | 3 | Status | `/reports/status` | Why is the rest not done, and who holds it? | `roles_performance` |
 | 4 | Map | `/reports/map` | Which province or CRA region is behind? | `roles_performance` |
 | 5 | Daybook | `/reports/daybook` | Who did what, by day? (UEP-43b) | `roles_performance` |
@@ -71,7 +71,13 @@ as Status and Area use) and folds that list:
 So the table, the panel, the "Why not done" boxes and the Excel list cannot
 disagree: they count the same entries.
 
-Every page uses the Design C page header (UEP-47). Tabs, grouping, month,
+Acceptance (UEP-75) is the first page in the UEP design system's own frame:
+`components/insights-kit/InsightsPage` (band, top bar, title row, filters) beside
+`shell/InsightsSideBar`, light only. Its parts take plain data and know nothing
+of acceptance; what the numbers mean is in `pages/reports/accDashboard/model.js`.
+Rules: `docs/design-system.md`, "Insights pages". The other pages follow one by one.
+
+Every other page uses the Design C page header (UEP-47). Tabs, grouping, month,
 range and filters live in the query string, so a link or a reload opens the
 same view. The map ramp (six teal steps, labels picked for 4.5:1 on each step
 in both themes) is in `uep-tokens.css` and checked by

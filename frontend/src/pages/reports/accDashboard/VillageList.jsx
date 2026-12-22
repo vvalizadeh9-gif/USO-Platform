@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import api from '../../../api/client'
 import { fmtCount } from '../../../components/insights-kit/format'
 
@@ -33,11 +33,18 @@ const waited = ({ days_waiting: days }) => (days == null ? '' : `${fmtCount(days
 export default function VillageList({ params, stream }) {
   const { rows, total, loading, error, more } = useVillages(params)
   const left = total == null ? 0 : total - rows.length
+  // Focus goes to the first new village: the button that had it may be gone.
+  const listRef = useRef(null)
+  const shown = useRef(0)
+  useEffect(() => {
+    if (shown.current > 0 && rows.length > shown.current) listRef.current?.children[shown.current]?.focus()
+    shown.current = rows.length
+  }, [rows.length])
   return (
     <>
-      <ul className="ik-villages" aria-label="Villages">
+      <ul ref={listRef} className="ik-villages" aria-label="Villages">
         {rows.map((village) => (
-          <li key={village.id}>
+          <li key={village.id} tabIndex={-1}>
             <b dir="auto">{village.village_name || 'No name'}</b>
             <b>{village.village_code || 'No village ID'}</b>
             <span>{[village.site_code, village.province].filter(Boolean).join(' · ')}</span>
@@ -48,9 +55,11 @@ export default function VillageList({ params, stream }) {
       </ul>
       {error && <p role="alert">Could not load the village list.</p>}
       {total === 0 && <p className="ik-quiet">No villages.</p>}
-      {loading && <p className="ik-quiet" role="status">Loading…</p>}
-      {!loading && (error || left > 0) && (
-        <button type="button" className="ik-second-button" onClick={more}>{error ? 'Try again' : `Show more, ${fmtCount(left)} left`}</button>
+      {loading && !rows.length && <p className="ik-quiet" role="status">Loading…</p>}
+      {(error || left > 0) && (
+        <button type="button" className="ik-second-button" aria-busy={loading} onClick={loading ? undefined : more}>
+          {error ? 'Try again' : loading ? 'Loading…' : `Show more, ${fmtCount(left)} left`}
+        </button>
       )}
     </>
   )
