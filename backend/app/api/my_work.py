@@ -31,9 +31,6 @@ from app.schemas.my_work import (
     LetterReviewIn,
     MyWorkList,
     MyWorkRow,
-    ResolvedCode,
-    ResolveRequest,
-    ResolveResult,
     RoundOut,
     SameLetterOut,
     ScanOut,
@@ -270,21 +267,6 @@ def village_suggestions(
     )
 
 
-@router.post("/villages/resolve", response_model=ResolveResult)
-def resolve_villages(
-    payload: ResolveRequest,
-    db: Session = Depends(get_db),
-    user: User = Depends(require_worker),
-) -> ResolveResult:
-    """Pasted village codes to the villages in this user's list."""
-    total, matched, unmatched = detail.resolve_codes(db, user, payload.codes, scope=payload.scope)
-    return ResolveResult(
-        total=total,
-        matched=[ResolvedCode(code=c, village_id=v) for c, v in matched],
-        unmatched=unmatched,
-    )
-
-
 # --------------------------------------------------------------------------
 # Filing and deciding
 # --------------------------------------------------------------------------
@@ -349,20 +331,6 @@ def file_letter(
     )
 
 
-def _category_id(db: Session, code: str | None) -> int | None:
-    """A rejection category code (UEP-22) as its id; an unknown code is a 400."""
-    if not code:
-        return None
-    from app.models.acceptance_case import AcceptanceRejectionCategory
-
-    found = db.scalar(select(AcceptanceRejectionCategory.id).where(
-        AcceptanceRejectionCategory.code == code, AcceptanceRejectionCategory.active.is_(True)))
-    if found is None:
-        raise _error(400, "invalid_category", "Unknown rejection category",
-                     [{"field": "category", "code": "invalid"}])
-    return found
-
-
 @router.post("/letters/review", response_model=LetterReviewed)
 def review_letter(
     payload: LetterReviewIn,
@@ -378,7 +346,7 @@ def review_letter(
             reason=payload.reason,
             items=[
                 letters.ReviewItem(i.submission_id, i.version, i.reason,
-                                   _category_id(db, i.category))
+                                   i.category, i.owner, i.comment)
                 for i in payload.items or ()
             ] or None,
             shared_reason=payload.shared_reason,

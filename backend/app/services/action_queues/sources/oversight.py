@@ -52,7 +52,7 @@ def team_baskets(ctx: QueueContext) -> list[PendingItem]:
     """Rejected villages in any team's basket, in the viewer's scope."""
     out = []
     for row in cases._rows(ctx):
-        if row.state != STATE_REJECTED or row.basket_role not in TEAM_BASKET_ROLES:
+        if row.recovering or row.state != STATE_REJECTED or row.basket_role not in TEAM_BASKET_ROLES:
             continue
         start = cases.at_noon(row.state_since)
         out.append(PendingItem(

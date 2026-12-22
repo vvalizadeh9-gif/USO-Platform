@@ -6,7 +6,8 @@ their pages -- and gives items of one shape:
 
     key     stable, e.g. ``sub:123:returned`` (the read state is keyed on it)
     kind    returned | rejected | approved | comment | fixed | basket_changed |
-            dt_sent_back | dt_confirmed | filing_to_check | dt_submitted
+            recovery_returned | recovery_to_check | dt_sent_back | dt_confirmed |
+            filing_to_check | dt_submitted
     title, place (a village name, shown in Vazirmatn), sub, at
     target  where the row opens: ``{"page": "filing", "authority", "village_id"}``
             or ``{"page": "drive_test", "site_code", "work_item_id"}``
@@ -14,10 +15,11 @@ their pages -- and gives items of one shape:
 Who hears what (the PM-approved list):
 
 * contractor -- case events on their villages (approved, rejected, comments,
-  fixed, basket moves), their filings returned in validation, and their drive
+  recovery approved or sent back, new owner), their filings returned in validation, and their drive
   tests sent back or confirmed;
 * basket team -- case events on the rejections in their basket (as UEP-37);
-* PM, coordinator -- contractor filings waiting to be checked, and drive tests
+* PM, coordinator -- contractor filings and recoveries waiting to be checked,
+  and drive tests
   submitted or sent again;
 * the Submissions owner -- a draft batch created (UEP-62), and a reminder when
   it has no MTN letter number after 3 days.
@@ -39,6 +41,7 @@ from app.models.acceptance_case import (
     EVENT_BASKET_CHANGED,
     EVENT_COMMENT,
     EVENT_FIXED,
+    EVENT_RECOVERY_RETURNED,
     EVENT_REJECTED,
     STATE_REJECTED,
     AcceptanceCase,
@@ -53,14 +56,15 @@ from app.models.acceptance_workflow import (
 from app.models.reference import User
 from app.models.submission import BATCH_DRAFT, SubmissionBatch
 from app.models.workitem import DriveTest, Village
-from app.services.acceptance_cases import counts, history, scope
+from app.services.acceptance_cases import counts, history, recovery, scope
 from app.services.activity import sources
 from app.services.submissions import scope as submissions_scope
 from app.services.visibility import visible_work_item_ids
 
 DAYS = 30
 LIMIT = 60
-CASE_EVENTS = (EVENT_COMMENT, EVENT_APPROVED, EVENT_REJECTED, EVENT_FIXED, EVENT_BASKET_CHANGED)
+CASE_EVENTS = (EVENT_COMMENT, EVENT_APPROVED, EVENT_REJECTED, EVENT_FIXED, EVENT_BASKET_CHANGED,
+               EVENT_RECOVERY_RETURNED)
 SENT_BACK = ("Returned", "Rejected")
 REMIND_AFTER = timedelta(days=3)
 
@@ -106,6 +110,10 @@ def _filing_target(authority: str, village_id: int) -> dict:
     return {"page": "filing", "authority": authority, "village_id": village_id}
 
 
+def _validation_target(authority: str, village_id: int) -> dict:
+    return {"page": "validation", "authority": authority, "village_id": village_id}
+
+
 def _site_target(site_code: str | None, work_item_id: int) -> dict:
     return {"page": "drive_test", "site_code": site_code, "work_item_id": work_item_id}
 
@@ -132,10 +140,23 @@ def _case_title(e: AcceptanceCaseEvent, authority: str, label: str | None) -> tu
     if e.kind == EVENT_REJECTED:
         return "rejected", _join(f"{authority} rejected", label) + " ·"
     if e.kind == EVENT_FIXED:
-        return "fixed", f"{authority} marked fixed ·"
+        return "fixed", f"{authority} recovery approved ·" if (e.meta or {}).get("approved") else f"{authority} recovered ·"
+    if e.kind == EVENT_RECOVERY_RETURNED:
+        return "recovery_returned", f"{authority} recovery sent back ·"
     if e.kind == EVENT_BASKET_CHANGED:
-        return "basket_changed", f"{authority} moved{f' to {label}' if label else ''} ·"
+        owner = (e.meta or {}).get("basket_owner")
+        return "basket_changed", f"{authority} now with {owner} ·" if owner else f"{authority} owner changed ·"
     return "comment", f"{authority} comment ·"
+
+
+def _is_news(user: User, e: AcceptanceCaseEvent, row) -> bool:
+    """Two events are news only to some: a recovery sent back, to the owner
+    who must do it again; a change of reason, to nobody when the owner stays."""
+    if e.kind == EVENT_RECOVERY_RETURNED:
+        return _own_basket(user, row)
+    if e.kind == EVENT_BASKET_CHANGED:
+        return (e.meta or {}).get("owner_changed", True)
+    return not _is_filing_note(e)
 
 
 def _own_basket(user: User, row) -> bool:
@@ -156,7 +177,7 @@ def case_items(db: Session, user: User, kind: str, since: datetime) -> list[Item
             AcceptanceCaseEvent.created_at >= since,
             or_(AcceptanceCaseEvent.actor_user_id.is_(None), AcceptanceCaseEvent.actor_user_id != user.id),
         ).order_by(AcceptanceCaseEvent.created_at.desc()).limit(LIMIT * 2)
-    ).scalars() if not _is_filing_note(e)]
+    ).scalars() if _is_news(user, e, rows[e.case_id])]
     names = history._names(db, [e.actor_user_id for e in events])
     labels = history._labels(db)
     out = []
@@ -164,11 +185,11 @@ def case_items(db: Session, user: User, kind: str, since: datetime) -> list[Item
         r = rows[e.case_id]
         by = names.get(e.actor_user_id)
         item_kind, title = _case_title(e, r.authority, labels.get(e.category_id))
-        if item_kind == "rejected":
+        if item_kind in ("rejected", "basket_changed"):
             sub = "Now in your basket" if _own_basket(user, r) else _join(f"by {by}" if by else None)
         elif item_kind == "approved":
             sub = f"Confirmed by {by}" if by else None
-        elif item_kind == "comment":
+        elif item_kind in ("comment", "recovery_returned"):
             sub = _join(e.comment, f"by {by}" if by else None)
         else:
             sub = f"by {by}" if by else None
@@ -207,12 +228,28 @@ def to_check_items(db: Session, user: User, since: datetime) -> list[Item]:
                     or_(AcceptanceSubmission.submitted_by.is_(None), AcceptanceSubmission.submitted_by != user.id))
     names = history._names(db, [s.submitted_by for s, _v in found])
     return [
-        Item(f"sub:{s.id}:filed", "filing_to_check", f"{s.authority} filing to check ·", s.submitted_at,
+        Item(f"sub:{s.id}:filed", "filing_to_check", f"{s.authority} letter to check ·", s.submitted_at,
              v.village_name or v.village_code,
              _join(_techs(s), f"by {names[s.submitted_by]}" if s.submitted_by in names else None),
              _filing_target(s.authority, v.id))
         for s, v in found
     ]
+
+
+def recovery_items(db: Session, user: User, since: datetime) -> list[Item]:
+    """UEP-82: recoveries this PM or coordinator has to check."""
+    clock = counts.clock(db)
+    rows = [r for a in ("ICT", "CRA") for r in recovery.waiting(db, user, a, clock)]
+    details = recovery.of_cases(db, rows)
+    out = []
+    for r in rows:
+        found = details.get(r.case_id)
+        item = Item(f"case:{r.case_id}:recovered:{found['event_id'] if found else 0}", "recovery_to_check",
+                    f"{r.authority} recovery to check ·", r.recovery_since, r.village_name or r.village_code,
+                    f"by {r.basket_owner}" if r.basket_owner else None, _validation_target(r.authority, r.village_id))
+        if item.moment >= since:
+            out.append(item)
+    return out[:LIMIT]
 
 
 # --------------------------------------------------------------------------
@@ -331,6 +368,7 @@ def items(db: Session, user: User, now: datetime | None = None) -> list[Item]:
         found += case_items(db, user, who, since)
     else:
         found += to_check_items(db, user, since)
+        found += recovery_items(db, user, since)
         found += dt_submitted_items(db, user, since)
         found += batch_items(db, user, since, now)
     # An imported verdict is stamped at noon (Tehran) on its day, so before

@@ -8,11 +8,12 @@ read-only (``scope.KIND_CONTRACTOR_READ``), so the status card can count
 
 Buckets, per village, for this authority:
 
-* ``not_filled``    waiting, stale (no comment within ``fresh_days``), not in validation
+* ``not_filled``    waiting, and stale (no comment within ``fresh_days``) or
+  recovered or returned with nothing filed or said since; not in validation
 * ``rejected``      rejected (for a contractor: in their own basket)
-* ``rejected_teams`` contractor only: rejected in another basket (read-only)
+* ``rejected_teams`` contractor only: rejected in another basket (comment only)
 * ``waiting``       waiting, not stale, not in validation
-* ``in_validation`` a contractor filing waiting for validation
+* ``in_validation`` a contractor filing or a recovery waits for validation
 """
 from __future__ import annotations
 
@@ -27,7 +28,7 @@ from app.models.acceptance_case import STATE_REJECTED
 from app.models.reference import User
 from app.services.tech_parser import parse_technologies
 
-from . import history, rules
+from . import history, recovery, rules
 from .scope import CaseRow, returned_submissions
 
 NOT_FILLED = "not_filled"
@@ -46,11 +47,11 @@ _TECH_STATE = {"Approved": TECH_APPROVED, "Rejected": TECH_REJECTED}
 
 
 def bucket_of(row: CaseRow, read_only: bool) -> str:
-    if row.in_validation:
+    if row.being_checked:
         return IN_VALIDATION
     if row.state == STATE_REJECTED:
         return REJECTED_TEAMS if read_only else REJECTED
-    return NOT_FILLED if row.stale else WAITING
+    return NOT_FILLED if row.stale or row.reopened else WAITING
 
 
 def tech_states(row: CaseRow, statuses: dict[str, str]) -> list[dict]:
@@ -84,10 +85,9 @@ def returned_info(db: Session, authority: str, village_ids: list[int]) -> dict[i
     returned = {v: s for (v, _a), s in returned_submissions(db, village_ids, authority).items()}
     if not returned:
         return {}
-    from .validation_link import proposed_codes
+    from .validation_link import proposals
 
-    codes = proposed_codes(db, [{"submission_id": s.id, "village_id": v, "authority": authority}
-                                for v, s in returned.items()])
+    filed = proposals(db, [(s.id, v) for v, s in returned.items()])
     users = {u.id: u for u in db.execute(
         select(User).where(User.id.in_({s.reviewed_by for s in returned.values() if s.reviewed_by}))
     ).scalars()}
@@ -101,7 +101,8 @@ def returned_info(db: Session, authority: str, village_ids: list[int]) -> dict[i
             "reason": sub.review_comment,
             "round": sub.round_no,
             "techs": {t.technology: t.claimed_status.lower() for t in sub.technologies},
-            "category": codes.get(sub.id),
+            "category": filed[sub.id].category.code if sub.id in filed else None,
+            "owner_role": filed[sub.id].owner_role if sub.id in filed else None,
             "letter_no": sub.letter_number,
             "letter_date": sub.letter_date.isoformat() if sub.letter_date else None,
             "comment": next((t.comment for t in sub.technologies if t.comment), None),
@@ -135,7 +136,8 @@ def contractor_options(rows: list[CaseRow]) -> list[dict]:
 
 
 def row_out(row: CaseRow, key: str, read_only: bool, statuses: dict[str, str],
-            latest: dict | None, clock: rules.Clock, returned: dict | None = None) -> dict:
+            latest: dict | None, clock: rules.Clock, returned: dict | None = None,
+            recovery: dict | None = None, rejection: dict | None = None) -> dict:
     return {
         "case_id": row.case_id,
         "village_id": row.village_id,
@@ -149,17 +151,22 @@ def row_out(row: CaseRow, key: str, read_only: bool, statuses: dict[str, str],
         "state": row.state,
         "category": row.category_label,
         "category_code": row.category_code,
+        "owner_role": row.basket_role,
         "basket_owner": row.basket_owner,
         "status_bucket": key,
         "days_in_basket": row.days_in_basket,
         "over_sla": row.over_sla,
         "stale": row.stale,
-        "in_validation": row.in_validation,
+        "in_validation": row.being_checked,
         "read_only": False,
         "with_others": read_only,
         "techs": tech_states(row, statuses),
         "last_comment": _last_comment(latest, clock),
         "returned": returned if not row.in_validation else None,
+        "recovered": row.recovered,
+        # UEP-82: the recovery that waits, or the one that was sent back.
+        "recovery": recovery,
+        "rejected": rejection,
     }
 
 
@@ -169,8 +176,11 @@ def build_rows(db: Session, authority: str, keyed: list[tuple[CaseRow, str]],
     statuses = _statuses(db, authority, [r.village_id for r in rows])
     latest = history.latest_comment(db, [r.case_id for r in rows])
     returned = returned_info(db, authority, [r.village_id for r in rows])
+    recoveries = recovery.of_cases(db, rows)
+    rejections = history.latest_rejection(db, [r.case_id for r in rows if r.state == STATE_REJECTED])
     return [
         row_out(r, key, r.case_id in read_only_ids, statuses.get(r.village_id, {}),
-                latest.get(r.case_id), clock, returned.get(r.village_id))
+                latest.get(r.case_id), clock, returned.get(r.village_id), recoveries.get(r.case_id),
+                rejections.get(r.case_id))
         for r, key in ordered(keyed)
     ]

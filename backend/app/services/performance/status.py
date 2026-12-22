@@ -492,12 +492,12 @@ def _only(stmt, column, ids: set[int] | None):
 
 def _load_acceptance_facts(db: Session, ids: set[int] | None) -> _AcceptanceFacts:
     cases = {
-        (vid, authority): _Case(state, since, bool(legacy), label, role or basket)
-        for vid, authority, state, since, legacy, basket, label, role in db.execute(
+        (vid, authority): _Case(state, since, bool(legacy), label, basket)
+        for vid, authority, state, since, legacy, basket, label in db.execute(
             _only(
                 select(AcceptanceCase.village_id, AcceptanceCase.authority, AcceptanceCase.state,
                        AcceptanceCase.state_since, AcceptanceCase.legacy, AcceptanceCase.basket_role,
-                       AcceptanceRejectionCategory.label, AcceptanceRejectionCategory.basket_role)
+                       AcceptanceRejectionCategory.label)
                 .outerjoin(AcceptanceRejectionCategory,
                            AcceptanceRejectionCategory.id == AcceptanceCase.category_id)
                 .where(AcceptanceCase.state != STATE_APPROVED),

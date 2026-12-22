@@ -2,8 +2,8 @@
 
 The three choices, for one village or many in one transaction:
 
-* ``waiting`` -- on a waiting case, a comment; on a rejected case, "Fixed ·
-  back to contractor".
+* ``waiting`` -- on a waiting case, a comment; on a rejected case, its owner's
+  recovery, which waits for approval (``recovery``, UEP-82).
 * ``approved`` / ``rejected`` -- a letter (number, date, optional files), filed
   through ``acceptance_letters.file_letter`` like every other letter: a PM's or
   coordinator's lands at once, a contractor's goes to ICT/CRA validation and
@@ -13,10 +13,11 @@ A comment is required on every save. A save carrying a ``request_id`` that
 was already applied is answered as applied and not repeated.
 
 UEP-32 ``items``: one letter, a result per technology per village. Any
-rejected technology rejects the village (one category per village); all
-approved approves it. UEP-35: a letter may answer only some open technologies
+rejected technology rejects the village; all approved approves it. UEP-82:
+every rejected village has its own reason, owner and comment (``reasons``). UEP-35: a letter may answer only some open technologies
 (the others stay waiting), and scan and attachments are optional. Items
-with the same outcome and category are filed together; still all or nothing.
+with the same outcome, reason, owner and comment are filed together; still
+all or nothing.
 """
 from __future__ import annotations
 
@@ -27,11 +28,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from app.core import audit_actions
-from app.models.acceptance_case import (
-    STATE_REJECTED,
-    AcceptanceCaseEvent,
-    AcceptanceRejectionCategory,
-)
+from app.models.acceptance_case import STATE_REJECTED
 from app.models.acceptance_workflow import AUTHORITIES
 from app.models.reference import User
 from app.models.workitem import Village, WorkItem
@@ -40,7 +37,9 @@ from app.services import acceptance_workflow as flow
 from app.services import evidence_store, scan_tokens
 from app.services.audit import record_audit
 
-from . import counts, scope, transitions
+from . import counts, reasons, recovery, scope, transitions
+from .errors import UpdateError
+from .reasons import Verdict
 from .scope import CaseRow
 from .validation_link import CaseContext, basket_owner
 
@@ -48,7 +47,7 @@ CHOICE_WAITING = "waiting"
 CHOICE_APPROVED = "approved"
 CHOICE_REJECTED = "rejected"
 #: UEP-32 "Save comment": a comment only, whatever the state (``waiting`` on a
-#: rejected case means "Fixed · back to contractor").
+#: rejected case means "Recovered").
 CHOICE_COMMENT = "comment"
 CHOICES = (CHOICE_WAITING, CHOICE_APPROVED, CHOICE_REJECTED, CHOICE_COMMENT)
 NO_LETTER = (CHOICE_WAITING, CHOICE_COMMENT)
@@ -58,16 +57,6 @@ MAX_VILLAGES = letters.MAX_VILLAGES
 MODULE = "AcceptanceCase"
 
 
-class UpdateError(Exception):
-    """Nothing was saved; ``errors`` names every field and village at fault."""
-
-    def __init__(self, message: str, errors: list[dict] | None = None, status: int = 400):
-        super().__init__(message)
-        self.message = message
-        self.errors = errors or []
-        self.status = status
-
-
 @dataclass(frozen=True)
 class ItemInput:
     """UEP-32: one village's result per technology on a letter."""
@@ -75,6 +64,8 @@ class ItemInput:
     village_id: int
     techs: dict[str, str]              # tech -> approved | rejected
     category: str | None = None        # required when any tech is rejected
+    owner: str | None = None           # owner role; absent, the reason's own
+    comment: str | None = None         # this village's, over the letter's
 
 
 @dataclass(frozen=True)
@@ -83,7 +74,8 @@ class UpdateRequest:
     authority: str
     choice: str | None
     comment: str | None
-    category: str | None = None        # rejection category code
+    category: str | None = None        # rejection reason code
+    owner: str | None = None           # owner role; absent, the reason's own
     letter_no: str | None = None
     letter_date: str | None = None     # Shamsi
     scan_ids: tuple[str, ...] = ()
@@ -97,6 +89,8 @@ class UpdateOutcome:
     choice: str
     applied: list[int] = field(default_factory=list)
     in_validation: list[int] = field(default_factory=list)
+    #: Recoveries that wait for a PM's or coordinator's approval.
+    recovering: list[int] = field(default_factory=list)
     replayed: bool = False
 
 
@@ -131,47 +125,23 @@ def field_errors(req: UpdateRequest) -> list[dict]:
 
 
 def may_save(user: User, kind: str, choice: str, row: CaseRow) -> bool:
-    """§4.4. The scope already narrowed a contractor to their own waiting
-    cases and Contractor-category rejections, and a team to its basket."""
+    """§4.4 and UEP-82: a contractor files and recovers in its own basket, and
+    may only comment on its villages in another team's basket. A team recovers
+    in its basket, and comments."""
     role = user.role.name
     if role in scope.DECIDING_ROLES:
         return True
     if kind == scope.KIND_CONTRACTOR:
-        return True
+        return choice == CHOICE_COMMENT or scope.contractor_acts_on(row)
     if kind == scope.KIND_TEAM:
         return choice in NO_LETTER and row.state == STATE_REJECTED
     return False
 
 
-def _category(db: Session, code: str | None) -> AcceptanceRejectionCategory | None:
-    if not code:
-        return None
-    found = db.execute(
-        select(AcceptanceRejectionCategory).where(
-            AcceptanceRejectionCategory.code == code, AcceptanceRejectionCategory.active.is_(True)
-        )
-    ).scalar_one_or_none()
-    if found is None:
-        raise UpdateError("Unknown rejection category", [{"field": "category", "code": "invalid"}])
-    return found
-
-
-def already_applied(db: Session, user: User, request_id: str | None) -> bool:
-    if not request_id:
-        return False
-    return db.execute(
-        select(AcceptanceCaseEvent.id).where(
-            AcceptanceCaseEvent.request_id == request_id,
-            AcceptanceCaseEvent.actor_user_id == user.id,
-        ).limit(1)
-    ).first() is not None
-
-
 def _rows(db: Session, user: User, kind: str, req: UpdateRequest, authority: str) -> list[CaseRow]:
     c = counts.clock(db)
-    # UEP-36: a contractor acts on every open case of their sites, also the ones
-    # in another team's basket (they negotiate the approval). A letter is still
-    # only a claim that a PM or coordinator confirms.
+    # A contractor sees every open case of their sites and may comment on it;
+    # may_save decides the rest per village.
     load_kind = scope.KIND_CONTRACTOR_READ if kind == scope.KIND_CONTRACTOR else kind
     rows = scope.load_cases(db, user, c, authority=authority, open_only=True,
                             village_ids=list(req.village_ids), kind=load_kind)
@@ -190,6 +160,22 @@ def _rows(db: Session, user: User, kind: str, req: UpdateRequest, authority: str
     return rows
 
 
+def _refuse_while_recovering(rows: list[CaseRow]) -> None:
+    waiting = [r.village_id for r in rows if r.recovering]
+    if waiting:
+        raise UpdateError("A recovery of these villages waits in validation",
+                          [{"field": "village_ids", "code": "recovery_waits", "village_id": v} for v in waiting],
+                          status=409)
+
+
+def _verdict(db: Session, user: User, authority: str, code: str | None, owner: str | None,
+             comment: str | None, village_id: int | None = None) -> Verdict:
+    try:
+        return reasons.choose(db, user, authority, code, owner, comment)
+    except reasons.ReasonProblem as problem:
+        raise UpdateError(problem.message, [problem.error(village_id)]) from None
+
+
 # --------------------------------------------------------------------------
 # Saving
 # --------------------------------------------------------------------------
@@ -198,7 +184,7 @@ def save(db: Session, user: User, req: UpdateRequest) -> UpdateOutcome:
     authority = _authority(req.authority)
     kind = scope.require_kind(user)
     outcome = UpdateOutcome(authority=authority, choice=req.choice)
-    if already_applied(db, user, req.request_id):
+    if transitions.already_applied(db, user, req.request_id):
         outcome.replayed = True
         return outcome
     if req.items:
@@ -206,27 +192,33 @@ def save(db: Session, user: User, req: UpdateRequest) -> UpdateOutcome:
     errors = field_errors(req)
     if errors:
         raise UpdateError("Some fields are missing", errors)
-    category = _category(db, req.category) if req.choice == CHOICE_REJECTED else None
+    verdict = (_verdict(db, user, authority, req.category, req.owner, req.comment)
+               if req.choice == CHOICE_REJECTED else None)
     rows = _rows(db, user, kind, req, authority)
     transitions.lock(db, [r.case_id for r in rows])
     text = req.comment.strip()
     if req.choice in NO_LETTER:
-        _save_waiting(db, user, rows, text, req.request_id, outcome, fix=req.choice == CHOICE_WAITING)
+        _save_waiting(db, user, rows, req, text, outcome)
     else:
-        _save_letter(db, user, rows, req, authority, category, text, outcome)
-    _audit(db, user, req, authority, category, outcome)
+        _refuse_while_recovering(rows)
+        _save_letter(db, user, rows, req, authority, verdict, text, outcome)
+    _audit(db, user, req, authority, verdict, outcome)
     return outcome
 
 
-def _save_waiting(db: Session, user: User, rows: list[CaseRow], text: str,
-                  request_id: str | None, outcome: UpdateOutcome, *, fix: bool = True) -> None:
+def _save_waiting(db: Session, user: User, rows: list[CaseRow], req: UpdateRequest, text: str,
+                  outcome: UpdateOutcome) -> None:
+    """A comment, or (``waiting`` on a rejected case) the owner's recovery."""
+    recovers = req.choice == CHOICE_WAITING
+    files = recovery.redeem_files(db, user, req.scan_ids) if recovers else []
     for row in rows:
-        case = transitions.case_for(db, row.village_id, row.authority)
-        if fix and row.state == STATE_REJECTED:
-            transitions.fix(db, case, user, text, contractor=row.contractor_name, request_id=request_id)
+        counted = True
+        if recovers and row.state == STATE_REJECTED:
+            counted = recovery.start(db, user, row, text, files=files, request_id=req.request_id)
         else:
-            transitions.comment(db, case, user, text, request_id=request_id)
-        outcome.applied.append(row.village_id)
+            case = transitions.case_for(db, row.village_id, row.authority)
+            transitions.comment(db, case, user, text, request_id=req.request_id)
+        (outcome.applied if counted else outcome.recovering).append(row.village_id)
 
 
 def _claims(village: Village, authority: str, choice: str, text: str) -> tuple:
@@ -243,7 +235,7 @@ def _villages(db: Session, ids: list[int]) -> dict[int, Village]:
 
 
 def _save_letter(db: Session, user: User, rows: list[CaseRow], req: UpdateRequest, authority: str,
-                 category: AcceptanceRejectionCategory | None, text: str, outcome: UpdateOutcome,
+                 verdict: Verdict | None, text: str, outcome: UpdateOutcome,
                  *, choice: str | None = None, claims: dict[int, tuple] | None = None) -> None:
     """File one letter for ``rows``: one ``choice`` copied to every tech, or
     ``claims`` per village (UEP-32 items)."""
@@ -259,7 +251,8 @@ def _save_letter(db: Session, user: User, rows: list[CaseRow], req: UpdateReques
         partial=partial,
     )
     ctx = CaseContext(choice=choice, comment=text,
-                      category_id=category.id if category else None, request_id=req.request_id)
+                      category_id=verdict.category.id if verdict else None,
+                      owner_role=verdict.owner_role if verdict else None, request_id=req.request_id)
     try:
         result = letters.file_letter(db, user, filing, case_context=ctx)
     except letters.LetterError as exc:
@@ -346,29 +339,46 @@ def _item_rows(db: Session, user: User, kind: str, req: UpdateRequest, authority
     return rows
 
 
+def _item_text(req: UpdateRequest, item: ItemInput) -> str:
+    """The village's own words, else the letter's."""
+    return (item.comment or "").strip() or req.comment.strip()
+
+
+def _item_verdicts(db: Session, user: User, authority: str, req: UpdateRequest) -> dict[int, Verdict]:
+    """Village id -> reason and owner, for the rejected ones. On a letter with
+    several villages, a comment that a reason needs is the village's own."""
+    out = {}
+    for item in req.items:
+        if item_choice(item) == CHOICE_REJECTED:
+            comment = req.comment if len(req.items) == 1 else None
+            out[item.village_id] = _verdict(db, user, authority, item.category, item.owner,
+                                            item.comment or comment, item.village_id)
+    return out
+
+
 def _save_items(db: Session, user: User, kind: str, req: UpdateRequest, authority: str,
                 outcome: UpdateOutcome) -> UpdateOutcome:
     errors = item_errors(req) or scan_errors(user, req.scan_ids)
     if errors:
         raise UpdateError("Some fields are missing", errors)
-    categories = {code: _category(db, code) for code in {i.category for i in req.items
-                                                          if item_choice(i) == CHOICE_REJECTED}}
+    verdicts = _item_verdicts(db, user, authority, req)
     rows = {r.village_id: r for r in _item_rows(db, user, kind, req, authority)}
     villages = _villages(db, list(rows))
     tech_errors = [e for i in req.items for e in _tech_errors(i, villages[i.village_id], authority)]
+    _refuse_while_recovering(list(rows.values()))
     if tech_errors:
         raise UpdateError("Some technologies are not open on these villages", tech_errors)
     transitions.lock(db, [r.case_id for r in rows.values()])
-    text = req.comment.strip()
-    groups: dict[tuple[str, str | None], list[ItemInput]] = defaultdict(list)
+    groups: dict[tuple[str, int | None, str | None, str], list[ItemInput]] = defaultdict(list)
     for item in req.items:
-        choice = item_choice(item)
-        groups[(choice, item.category if choice == CHOICE_REJECTED else None)].append(item)
-    for (choice, code), items in groups.items():
+        verdict = verdicts.get(item.village_id)
+        groups[(item_choice(item), verdict.category.id if verdict else None,
+                verdict.owner_role if verdict else None, _item_text(req, item))].append(item)
+    for (choice, _category_id, _owner, text), items in groups.items():
         claims = {i.village_id: _tech_claims(i, villages[i.village_id], authority, text) for i in items}
         _save_letter(db, user, [rows[i.village_id] for i in items], req, authority,
-                     categories.get(code), text, outcome, choice=choice, claims=claims)
-    choices = {choice for choice, _code in groups}
+                     verdicts.get(items[0].village_id), text, outcome, choice=choice, claims=claims)
+    choices = {key[0] for key in groups}
     outcome.choice = choices.pop() if len(choices) == 1 else CHOICE_MIXED
     _audit(db, user, req, authority, None, outcome)
     return outcome
@@ -381,17 +391,19 @@ def _letter_error(e) -> dict:
 
 
 def _audit(db: Session, user: User, req: UpdateRequest, authority: str,
-           category: AcceptanceRejectionCategory | None, outcome: UpdateOutcome) -> None:
+           verdict: Verdict | None, outcome: UpdateOutcome) -> None:
     record_audit(
         db, user_id=user.id, action=audit_actions.UPDATED, module=MODULE,
         entity_type="AcceptanceCase", entity_id=None,
         new_value={
             "authority": authority, "choice": outcome.choice,
-            "category": category.code if category else None,
-            "items": [{"village_id": i.village_id, "techs": i.techs, "category": i.category}
-                      for i in req.items] or None,
+            "category": verdict.category.code if verdict else None,
+            "owner": verdict.owner_role if verdict else None,
+            "items": [{"village_id": i.village_id, "techs": i.techs, "category": i.category,
+                       "owner": i.owner} for i in req.items] or None,
             "letter_no": req.letter_no, "applied": outcome.applied,
-            "in_validation": outcome.in_validation, "request_id": req.request_id,
+            "in_validation": outcome.in_validation, "recovering": outcome.recovering,
+            "request_id": req.request_id,
         },
         reason=req.comment,
     )
@@ -405,13 +417,19 @@ OWNER_FIXED = "fixed"
 OWNER_ACTIONS = (OWNER_COMMENT, OWNER_FIXED)
 
 
+def _own_case(db: Session, user: User, case_id: int) -> CaseRow:
+    rows = [r for r in scope.load_cases(db, user, counts.clock(db)) if r.case_id == case_id]
+    if not rows:
+        raise UpdateError("Case not found", status=404)
+    return rows[0]
+
+
 def owner_action(db: Session, user: User, case_id: int, action: str, comment: str | None,
                  scan_ids: tuple[str, ...] = (), request_id: str | None = None) -> CaseRow:
-    """A team whose role owns a basket comments on, or marks fixed, a case in
-    that basket. Marking fixed sends it to the Contractor basket (the
-    contractor gets the approval). Never an ICT/CRA outcome, never another
-    team's basket: a case outside the caller's own basket is 404, the same
-    answer as for no case at all. Caller commits."""
+    """A team comments on, or recovers, a case in its own basket. A recovery
+    waits for a PM or coordinator (``recovery``). Never an ICT/CRA outcome,
+    never another team's basket: a case outside the caller's own basket is
+    404, the same answer as for no case at all. Caller commits."""
     if scope.viewer_kind(user) != scope.KIND_TEAM:
         raise UpdateError("Only the team that owns a basket can do this", status=403)
     if action not in OWNER_ACTIONS:
@@ -419,24 +437,13 @@ def owner_action(db: Session, user: User, case_id: int, action: str, comment: st
     text = (comment or "").strip()
     if not text:
         raise UpdateError("Add a comment, then save again", [{"field": "comment", "code": "missing"}])
-    c = counts.clock(db)
-    rows = [r for r in scope.load_cases(db, user, c, open_only=True, kind=scope.KIND_TEAM)
-            if r.case_id == case_id]
-    if not rows:
-        raise UpdateError("Case not found", status=404)
-    row = rows[0]
-    files = []
-    for scan_id in scan_ids:
-        try:
-            scan = scan_tokens.redeem(scan_id, user_id=user.id)
-        except scan_tokens.ScanError as exc:
-            raise UpdateError(str(exc), [{"field": "scan", "code": exc.code}]) from None
-        files.append({"sha256": scan.sha256, "filename": scan.filename,
-                      "stored_path": scan.stored_path})
+    row = _own_case(db, user, case_id)
+    if transitions.already_applied(db, user, request_id):
+        return row
+    files = recovery.redeem_files(db, user, scan_ids)
     case = transitions.lock(db, [case_id])[0]
     if action == OWNER_FIXED:
-        transitions.fix(db, case, user, text, contractor=row.contractor_name,
-                        request_id=request_id, meta={"files": files} if files else None)
+        recovery.start(db, user, row, text, files=files, request_id=request_id)
     else:
         transitions.comment(db, case, user, text, request_id=request_id,
                             meta={"files": files} if files else None)
@@ -445,39 +452,44 @@ def owner_action(db: Session, user: User, case_id: int, action: str, comment: st
         entity_type="AcceptanceCase", entity_id=case_id,
         old_value={"state": row.state, "basket_role": row.basket_role},
         new_value={"owner_action": action, "files": [f["filename"] for f in files],
-                   **({"state": "waiting", "basket_role": "Contractor"} if action == OWNER_FIXED else {})},
+                   "recovery_waits": case.recovery_since is not None, "request_id": request_id},
         reason=text,
     )
     return row
 
 
 # --------------------------------------------------------------------------
-# Changing a basket (PM / coordinator only)
+# Changing the reason or the owner (PM / coordinator only)
 # --------------------------------------------------------------------------
-def change_basket(db: Session, user: User, case_id: int, category_id: int, reason: str | None) -> CaseRow:
-    if user.role.name not in scope.DECIDING_ROLES:
-        raise UpdateError("Only a PM or coordinator can change a basket", status=403)
-    if not (reason or "").strip():
-        raise UpdateError("Say why the basket changes", [{"field": "reason", "code": "missing"}])
-    c = counts.clock(db)
-    rows = [r for r in scope.load_cases(db, user, c, open_only=True) if r.case_id == case_id]
-    if not rows:
-        raise UpdateError("Case not found", status=404)
-    category = db.get(AcceptanceRejectionCategory, category_id)
-    if category is None or not category.active:
-        raise UpdateError("Unknown rejection category", [{"field": "category_id", "code": "invalid"}])
-    if rows[0].state != STATE_REJECTED:
-        raise UpdateError("Only a rejected case changes basket; record a rejection instead",
+def change_basket(db: Session, user: User, case_id: int, category: str | None, owner: str | None,
+                  comment: str | None, request_id: str | None = None) -> CaseRow:
+    """A new reason, a new owner, or both. Only a new owner restarts the days
+    in the basket (``transitions.change_basket``). Caller commits."""
+    if not reasons.may_choose_owner(user):
+        raise UpdateError("Only a PM or coordinator can change the reason and the owner", status=403)
+    row = _own_case(db, user, case_id)
+    if transitions.already_applied(db, user, request_id):
+        return row
+    if row.state != STATE_REJECTED:
+        raise UpdateError("Only a rejected village has a reason and an owner",
                           [{"field": "case", "code": "not_rejected"}], status=409)
     case = transitions.lock(db, [case_id])[0]
-    transitions.change_basket(db, case, user, category, reason.strip(),
-                              basket_owner=basket_owner(db, case.village_id, category))
+    row.recovery_since = case.recovery_since
+    _refuse_while_recovering([row])
+    text = (comment or "").strip() or None
+    verdict = _verdict(db, user, row.authority, category, owner, text, row.village_id)
+    if (verdict.category.id, verdict.owner_role) == (case.category_id, case.basket_role):
+        raise UpdateError("Nothing changed: pick another reason or owner",
+                          [{"field": "category", "code": "unchanged"}])
+    moved = transitions.change_basket(
+        db, case, user, verdict.category, text, owner_role=verdict.owner_role,
+        basket_owner=basket_owner(db, case.village_id, verdict.owner_role), request_id=request_id)
     record_audit(
         db, user_id=user.id, action=audit_actions.UPDATED, module=MODULE,
         entity_type="AcceptanceCase", entity_id=case_id,
-        old_value={"category_id": rows[0].category_id, "basket_role": rows[0].basket_role},
-        new_value={"category_id": category.id, "basket_role": category.basket_role},
-        reason=reason,
+        old_value={"category_id": row.category_id, "basket_role": row.basket_role},
+        new_value={"category_id": verdict.category.id, "basket_role": verdict.owner_role,
+                   "owner_changed": moved, "request_id": request_id},
+        reason=text,
     )
-    return rows[0]
-
+    return row

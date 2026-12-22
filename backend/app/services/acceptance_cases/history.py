@@ -24,6 +24,8 @@ from app.models.acceptance_case import (
     EVENT_COMMENT,
     EVENT_CREATED,
     EVENT_FIXED,
+    EVENT_RECOVERED,
+    EVENT_RECOVERY_RETURNED,
     EVENT_REJECTED,
     AcceptanceCaseEvent,
     AcceptanceRejectionCategory,
@@ -34,6 +36,7 @@ from app.models.submission import SubmissionBatch, SubmissionItem
 from app.services.submissions.follow_up import is_sent
 
 from . import rules
+from .owners import owner_name
 from .scope import CaseRow
 
 
@@ -177,16 +180,27 @@ def _event_step(e: AcceptanceCaseEvent, row: CaseRow, names: dict, labels: dict,
         return Step(e.kind, "Approved", day, actor=actor, letter=letter, note=e.comment)
     if e.kind == EVENT_REJECTED:
         basket = meta.get("basket_owner")
-        sub = f"to {basket} basket" if basket else None
-        return Step(e.kind, f"Rejected · {category or 'Needs category'}", day, actor=actor,
+        sub = f"Owner: {basket}" if basket else None
+        return Step(e.kind, f"Rejected · {category or rules.NEEDS_REASON}", day, actor=actor,
                     letter=letter, note=e.comment, sub=sub)
     if e.kind == EVENT_FIXED:
         to = meta.get("contractor") or row.contractor_name or "contractor"
-        return Step(e.kind, f"Fixed · back to {to}", day, actor=actor, note=e.comment,
+        title = "Recovery approved" if meta.get("approved") else "Recovered"
+        return Step(e.kind, f"{title} · back to {to}", day, actor=actor, note=e.comment,
+                    sub=f"by {actor}" if actor else None)
+    if e.kind == EVENT_RECOVERED:
+        who = owner_name(meta.get("owner_role"), row.contractor_name) or actor
+        return Step(e.kind, f"Recovered by {who}", day, status=False, actor=actor, note=e.comment,
+                    sub=f"by {actor}, waits for approval" if actor else "Waits for approval")
+    if e.kind == EVENT_RECOVERY_RETURNED:
+        return Step(e.kind, "Recovery sent back", day, status=False, actor=actor, note=e.comment,
                     sub=f"by {actor}" if actor else None)
     if e.kind == EVENT_BASKET_CHANGED:
-        return Step(e.kind, f"Basket changed · {category or meta.get('basket_owner') or ''}".rstrip(" ·"),
-                    day, actor=actor, note=e.comment, sub=f"by {actor}" if actor else None)
+        # A new reason with the same owner does not restart the days.
+        moved = meta.get("owner_changed", True)
+        title = f"Owner changed · {meta.get('basket_owner') or category or ''}" if moved else f"Reason changed · {category or ''}"
+        return Step(e.kind, title.rstrip(" ·"), day, status=moved, actor=actor, note=e.comment,
+                    sub=" · ".join(p for p in (category if moved else None, f"by {actor}" if actor else None) if p) or None)
     if e.kind == EVENT_COMMENT and meta.get("filing"):
         return _filed_step(e, day, actor, letter, rounds or {})
     if e.kind == EVENT_COMMENT and meta.get("returned_submission"):
@@ -272,6 +286,18 @@ def latest_comment(db: Session, case_ids: list[int]) -> dict[int, dict]:
     for case_id, text, actor, at in rows:
         out[case_id] = {"text": text, "author": names.get(actor), "at": _iso(at)}
     return out
+
+
+def latest_rejection(db: Session, case_ids: list[int]) -> dict[int, dict]:
+    """Each rejected case's latest rejection: when, and the words with it."""
+    if not case_ids:
+        return {}
+    rows = db.execute(
+        select(AcceptanceCaseEvent.case_id, AcceptanceCaseEvent.comment, AcceptanceCaseEvent.created_at)
+        .where(AcceptanceCaseEvent.case_id.in_(case_ids), AcceptanceCaseEvent.kind == EVENT_REJECTED)
+        .order_by(AcceptanceCaseEvent.id)
+    ).all()
+    return {case_id: {"comment": text, "at": _iso(at)} for case_id, text, at in rows}
 
 
 def _iso(at: datetime | None) -> str | None:

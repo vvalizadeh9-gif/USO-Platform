@@ -2,13 +2,16 @@
 
 Three states, and the moves between them (§4.2):
 
-    waiting  --approved-->  approved
-    waiting  --rejected-->  rejected (basket from the category)
-    rejected --fixed----->  waiting  (back to the site contractor)
-    rejected --approved/rejected / basket change--> as above
+    waiting  --approved-->   approved
+    waiting  --rejected-->   rejected (with a reason and an owner)
+    rejected --recovered-->  rejected (the recovery waits for approval)
+             --fixed------>  waiting  (approved: back to the site contractor)
+             --recovery_returned--> rejected (same owner, days go on)
+    rejected --approved/rejected / reason or owner change--> as above
 
-Entering a state or a basket restarts ``state_since``; a comment only moves
-``last_comment_at``. Callers check who may do what; these do not.
+Entering a state or a new owner's basket restarts ``state_since``; a comment,
+a recovery and a new reason with the same owner do not. Callers check who may
+do what; these do not.
 """
 from __future__ import annotations
 
@@ -24,6 +27,8 @@ from app.models.acceptance_case import (
     EVENT_BASKET_CHANGED,
     EVENT_COMMENT,
     EVENT_FIXED,
+    EVENT_RECOVERED,
+    EVENT_RECOVERY_RETURNED,
     EVENT_REJECTED,
     STATE_APPROVED,
     STATE_REJECTED,
@@ -64,8 +69,20 @@ def lock(db: Session, case_ids) -> list[AcceptanceCase]:
         return []
     return list(db.execute(
         select(AcceptanceCase).where(AcceptanceCase.id.in_(ids))
-        .order_by(AcceptanceCase.id).with_for_update()
+        .order_by(AcceptanceCase.id).with_for_update().execution_options(populate_existing=True)
     ).scalars())
+
+
+def already_applied(db: Session, user: User, request_id: str | None) -> bool:
+    """True when this person's save with this id was applied before."""
+    if not request_id:
+        return False
+    return db.execute(
+        select(AcceptanceCaseEvent.id).where(
+            AcceptanceCaseEvent.request_id == request_id,
+            AcceptanceCaseEvent.actor_user_id == user.id,
+        ).limit(1)
+    ).first() is not None
 
 
 def first_evidence(db: Session, submission_id: int | None) -> int | None:
@@ -99,6 +116,7 @@ def _enter(case: AcceptanceCase, state: str, basket_role: str | None,
     case.basket_role = basket_role
     case.category_id = category_id
     case.state_since = today or rules.tehran_today()
+    case.recovery_since = None
 
 
 def comment(db: Session, case: AcceptanceCase, actor: User, text: str, *,
@@ -117,19 +135,38 @@ def approve(db: Session, case: AcceptanceCase, actor: User, *, letter: Letter,
 
 def reject(db: Session, case: AcceptanceCase, actor: User, *,
            category: AcceptanceRejectionCategory | None, letter: Letter, text: str | None,
-           basket_owner: str | None = None, request_id: str | None = None,
+           owner_role: str | None = None, basket_owner: str | None = None, request_id: str | None = None,
            meta: dict | None = None) -> None:
-    _enter(case, STATE_REJECTED, category.basket_role if category else None,
-           category.id if category else None)
+    """``owner_role`` is who recovers it; absent, the reason's own owner."""
+    owner = owner_role or (category.basket_role if category else None)
+    _enter(case, STATE_REJECTED, owner, category.id if category else None)
     _event(db, case, EVENT_REJECTED, actor, comment=text, letter=letter,
            category_id=category.id if category else None, request_id=request_id,
-           meta={**(meta or {}), "basket_owner": basket_owner})
+           meta={**(meta or {}), "owner_role": owner, "basket_owner": basket_owner})
 
 
-def fix(db: Session, case: AcceptanceCase, actor: User, text: str, *,
+def recover(db: Session, case: AcceptanceCase, actor: User, text: str, *,
+            request_id: str | None = None, meta: dict | None = None) -> None:
+    """The owner says it is fixed. The case stays rejected, with the same owner
+    and the same days, until a PM or coordinator approves or sends it back."""
+    case.recovery_since = _now()
+    _event(db, case, EVENT_RECOVERED, actor, comment=text, category_id=case.category_id,
+           request_id=request_id, meta={"owner_role": case.basket_role, **(meta or {})})
+
+
+def return_recovery(db: Session, case: AcceptanceCase, actor: User, reason: str, *,
+                    request_id: str | None = None) -> None:
+    """Not recovered: the case is the same owner's work again, days going on."""
+    case.recovery_since = None
+    _event(db, case, EVENT_RECOVERY_RETURNED, actor, comment=reason, category_id=case.category_id,
+           request_id=request_id, meta={"owner_role": case.basket_role})
+
+
+def fix(db: Session, case: AcceptanceCase, actor: User, text: str | None, *,
         contractor: str | None = None, request_id: str | None = None,
         meta: dict | None = None) -> None:
-    """A rejection marked fixed goes back to the site contractor (§4.2)."""
+    """A recovery that counts: the case goes back to the site contractor for a
+    new letter. Only ``recovery.py`` calls this, so no path skips the approval."""
     previous = case.category_id
     _enter(case, STATE_WAITING, BASKET_CONTRACTOR, None)
     _event(db, case, EVENT_FIXED, actor, comment=text, category_id=previous,
@@ -137,18 +174,27 @@ def fix(db: Session, case: AcceptanceCase, actor: User, text: str, *,
 
 
 def change_basket(db: Session, case: AcceptanceCase, actor: User,
-                  category: AcceptanceRejectionCategory, reason: str, *,
-                  basket_owner: str | None = None) -> None:
-    """PM/coordinator move a rejection to another category's basket."""
+                  category: AcceptanceRejectionCategory | None, comment: str | None, *,
+                  owner_role: str | None = None, basket_owner: str | None = None,
+                  request_id: str | None = None) -> bool:
+    """A new reason, a new owner, or both. Only a new owner restarts the days
+    in the basket. True when the owner changed."""
+    owner = owner_role or (category.basket_role if category else None)
+    moved = owner != case.basket_role
     old = {"category_id": case.category_id, "basket_role": case.basket_role}
-    _enter(case, STATE_REJECTED, category.basket_role, category.id)
-    _event(db, case, EVENT_BASKET_CHANGED, actor, comment=reason, category_id=category.id,
-           meta={"from": old, "basket_owner": basket_owner})
+    case.category_id = category.id if category else None
+    if moved:
+        case.basket_role = owner
+        case.state_since = rules.tehran_today()
+    _event(db, case, EVENT_BASKET_CHANGED, actor, comment=comment, category_id=case.category_id,
+           request_id=request_id,
+           meta={"from": old, "owner_role": owner, "owner_changed": moved, "basket_owner": basket_owner})
+    return moved
 
 
 def apply_verdict(db: Session, case: AcceptanceCase, actor: User, side_status: str, *,
                   category: AcceptanceRejectionCategory | None, letter: Letter,
-                  text: str | None, basket_owner: str | None = None,
+                  text: str | None, owner_role: str | None = None, basket_owner: str | None = None,
                   request_id: str | None = None, meta: dict | None = None) -> bool:
     """Move a case to what the authority's letter now says (the village's side
     status after the round was decided). False when it says neither."""
@@ -156,7 +202,7 @@ def apply_verdict(db: Session, case: AcceptanceCase, actor: User, side_status: s
         approve(db, case, actor, letter=letter, text=text, request_id=request_id, meta=meta)
         return True
     if side_status == "Rejected":
-        reject(db, case, actor, category=category, letter=letter, text=text,
+        reject(db, case, actor, category=category, letter=letter, text=text, owner_role=owner_role,
                basket_owner=basket_owner, request_id=request_id, meta=meta)
         return True
     return False

@@ -76,7 +76,7 @@ def _acceptance_queues(authority: str) -> list[QueueDefinition]:
            cases.queue(f"{prefix}_case_waiting"), holder=OTHERS, entity="case",
            unit="villages", on_board=False),
         # The contractor's filing rail badge (types.RAIL_QUEUES, UEP-37).
-        _q(f"{prefix}_case_filing", stage, f"File {authority} letters", f"{authority} filing",
+        _q(f"{prefix}_case_filing", stage, f"File {authority} letters", f"{authority} results",
            cases.filing_url(authority), {CONTRACTOR},
            cases.queue(f"{prefix}_case_filing"), holder=SELF, entity="case",
            unit="villages", on_board=False),
@@ -91,9 +91,9 @@ def _acceptance_queues(authority: str) -> list[QueueDefinition]:
            holder=SELF, entity="village", unit="villages"),
         # The PM validates too (UEP-16), so the PM's Home row, rail badge and
         # page header read the same number as a coordinator's.
-        _q(f"{prefix}_to_validate", stage, "Validate contractor filings", f"{authority} filings",
+        _q(f"{prefix}_to_validate", stage, "Check letters and recoveries", f"{authority} validation",
            acceptance.validation_url(authority), _STAFF,
-           acceptance.queue(authority, S.TAB_FILLED, contractor_owns=False),
+           cases.to_validate(authority),
            holder=SELF, entity="village", unit="villages"),
         _q(f"{prefix}_refile", stage, "Re-file rejected villages", f"{authority} re-filing",
            url(authority, S.TAB_NEW_LETTER), {CONTRACTOR},
@@ -151,10 +151,10 @@ QUEUES: tuple[QueueDefinition, ...] = (
     # buckets, each once -- the number in the Filing header. Home's cards do
     # not show it (types.RAIL_QUEUES).
     # UEP-22: the Filing badge is the viewer's whole inbox, both authorities.
-    _q("acceptance_filing", Stage.ICT, "Update acceptance cases", "Filing",
+    _q("acceptance_filing", Stage.ICT, "Update acceptance cases", "Results",
        cases.FILING_URL, _HOME_ACCEPTANCE | {PROBLEM_OWNER}, cases.queue("acceptance_filing"),
        holder=SELF, entity="case", unit="villages", on_board=False),
-    _q("case_rejected_contractor", Stage.ICT, "Fix rejected villages", "Rejected · Contractor",
+    _q("case_rejected_contractor", Stage.ICT, "Recover rejected villages", "Rejected · Contractor",
        cases.filing_url("ICT", "rejected"), {CONTRACTOR},
        cases.queue("case_rejected_contractor"), holder=SELF, entity="case",
        unit="villages", on_board=False),
@@ -164,7 +164,7 @@ QUEUES: tuple[QueueDefinition, ...] = (
        cases.filing_url(None, "returned"), {CONTRACTOR},
        cases.queue("case_returned"), holder=SELF, entity="case",
        unit="villages", on_board=False),
-    _q("case_team_basket", Stage.ICT, "Fix rejected villages", "Your basket",
+    _q("case_team_basket", Stage.ICT, "Recover rejected villages", "My basket",
        cases.filing_url("ICT", "rejected"), {PROBLEM_OWNER},
        cases.queue("case_team_basket"), holder=SELF, entity="case",
        unit="villages", on_board=False),

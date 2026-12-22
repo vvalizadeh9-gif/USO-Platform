@@ -95,7 +95,11 @@ class Universe:
     contractors: dict[str, int]          # casefolded name -> id (DT contractors)
     contractor_names: dict[int, str]
     problem_categories: dict[str, str]   # casefolded -> canonical name
-    rejection_categories: dict[str, AcceptanceRejectionCategory]  # casefolded label/code
+    #: UEP-82: (authority, casefolded label or code) -> the active reason.
+    rejection_categories: dict[tuple[str, str], AcceptanceRejectionCategory]
+
+    def rejection_reason(self, authority: str, text: str | None) -> AcceptanceRejectionCategory | None:
+        return self.rejection_categories.get((authority, (text or "").strip().casefold()))
 
 
 def load_universe(db: Session, user: User | None = None) -> Universe:
@@ -147,10 +151,11 @@ def load_universe(db: Session, user: User | None = None) -> Universe:
     }
     rejection = {}
     for cat in db.execute(
-        select(AcceptanceRejectionCategory).where(AcceptanceRejectionCategory.active)
+        select(AcceptanceRejectionCategory).where(
+            AcceptanceRejectionCategory.active, AcceptanceRejectionCategory.authority.is_not(None))
     ).scalars():
-        rejection[cat.label.strip().casefold()] = cat
-        rejection[cat.code.strip().casefold()] = cat
+        for text in (cat.label, cat.code):
+            rejection[(cat.authority, text.strip().casefold())] = cat
     return Universe(dict(work_items), dict(by_key), dict(site_types), contractors, names,
                     problem, rejection)
 

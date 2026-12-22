@@ -150,7 +150,7 @@ def _disposition(kind: str, filename: str) -> str:
     return f'{kind}; filename="{safe}"'
 
 
-def _file_headers(filename: str, *, inline: bool) -> dict[str, str]:
+def file_headers(filename: str, *, inline: bool) -> dict[str, str]:
     """A file's headers. A download is also sandboxed, so even opened by hand it
     can run nothing; an inline PDF is left to the browser's viewer (nginx's
     evidence-frame.conf lets the viewer frame it), its type proven by magic
@@ -179,7 +179,7 @@ def _serve(db: Session, record, *, inline: bool) -> Response:
     return Response(
         content=_bytes(db, record),
         media_type=evidence_store.media_type_for(record.stored_path),
-        headers=_file_headers(record.original_filename, inline=shown),
+        headers=file_headers(record.original_filename, inline=shown),
     )
 
 
@@ -274,7 +274,7 @@ def evidence_email_attachment(
     return Response(
         content=attachment.data,
         media_type=email_evidence.served_type(attachment),
-        headers=_file_headers(attachment.filename, inline=inline),
+        headers=file_headers(attachment.filename, inline=inline),
     )
 
 

@@ -17,6 +17,8 @@ from app.models.acceptance_case import (
     STATE_WAITING,
 )
 
+from .owners import NO_CONTRACTOR, owner_name
+
 #: SLA policy steps (sla_policy.STEPS, area acceptance).
 SLA_BASKET = "acceptance_basket"
 SLA_FRESHNESS = "comment_freshness"
@@ -38,6 +40,8 @@ COL_TOTAL = "total"
 KEY_NEEDS_CATEGORY = "needs_category"
 KEY_PARKED = "parked"
 KEY_REJECTED_CONTRACTOR = "rejected:contractor"
+#: The owner of a rejection from before categories existed.
+NEEDS_REASON = "Needs a reason"
 
 
 @dataclass(frozen=True)
@@ -110,15 +114,12 @@ def basket_key(state: str, basket_role: str | None, contractor_id: int | None) -
     return f"team:{basket_role}"
 
 
-def basket_owner(state: str, basket_role: str | None, contractor_name: str | None,
-                 category_label: str | None) -> str | None:
+def basket_owner(state: str, basket_role: str | None, contractor_name: str | None) -> str | None:
     """Who holds the case, in the page's words ("Contractor A", "CPG Power", "PM")."""
     if state == STATE_WAITING or basket_role == BASKET_CONTRACTOR:
-        return contractor_name or "No contractor"
+        return contractor_name or NO_CONTRACTOR
     if state != STATE_REJECTED:
         return None
     if basket_role is None:
-        return "Needs category"
-    if basket_role == BASKET_PM:
-        return "PM"
-    return category_label or basket_role
+        return NEEDS_REASON
+    return owner_name(basket_role)

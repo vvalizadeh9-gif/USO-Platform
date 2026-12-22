@@ -6,21 +6,36 @@ the services; the area check here only keeps out roles with no Filing.
 """
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.access import Area, require_access
+from app.core.access import Area, Feature, require_access
 from app.core.database import get_db
-from app.models.acceptance_case import STATE_APPROVED, STATE_REJECTED, AcceptanceRejectionCategory
+from app.models.acceptance_case import STATE_APPROVED, STATE_REJECTED
 from app.models.reference import User
-from app.services.acceptance_cases import counts, filings, history, inbox, scope, update
+from app.services import evidence_store
+from app.services.acceptance_cases import (
+    counts,
+    filings,
+    history,
+    inbox,
+    owners,
+    pairs,
+    reasons,
+    recovery,
+    rules,
+    scope,
+    update,
+)
 from app.services.acceptance_cases.scope import CaseRow
+
+from .validation import file_headers
 
 router = APIRouter(tags=["acceptance-cases"])
 
 require_filing = require_access(Area.ACCEPTANCE_CASES)
+require_recovery_check = require_access(Feature.ACCEPTANCE_APPROVE, "edit")
 require_baskets = require_access(Area.ACCEPTANCE_BASKETS)
 
 
@@ -33,6 +48,12 @@ def _authority(raw: str) -> str:
     if value not in ("ICT", "CRA"):
         raise _error(400, "invalid_authority", "authority must be ICT or CRA")
     return value
+
+
+def _refused(db: Session, exc: update.UpdateError) -> HTTPException:
+    """Nothing is saved, and the page gets every field at fault."""
+    db.rollback()
+    return _error(exc.status, "invalid" if exc.status in (400, 422) else "refused", exc.message, exc.errors)
 
 
 def _kind(user: User) -> str:
@@ -78,6 +99,9 @@ def _abilities(user: User) -> dict:
         "comment": deciding or kind == scope.KIND_CONTRACTOR,
         "fix": deciding or kind in (scope.KIND_CONTRACTOR, scope.KIND_TEAM),
         "change_basket": deciding,
+        # UEP-82: who may give a village another owner than its reason's.
+        "choose_owner": reasons.may_choose_owner(user),
+        "check_recoveries": deciding,
         # UEP-24 F10: a basket owner marks its own cases fixed (one button).
         "owner_fix": kind == scope.KIND_TEAM,
         "lands_directly": deciding,
@@ -106,7 +130,7 @@ def _box(row: CaseRow, latest: dict | None, approved_on) -> dict:
     if row.state == STATE_APPROVED:
         sub = f"Approved on {approved_on:%d %b %Y}" if approved_on else "Approved"
     elif row.state == STATE_REJECTED:
-        sub = f"{row.category_label or 'Needs category'} · {row.basket_owner} basket"
+        sub = f"{row.category_label or rules.NEEDS_REASON} · {row.basket_owner}"
     else:
         sub = f"Contractor basket · {row.basket_owner}"
     return {
@@ -114,7 +138,8 @@ def _box(row: CaseRow, latest: dict | None, approved_on) -> dict:
         "label": _status_label(row), "days_in_basket": row.days_in_basket,
         "over_sla": row.over_sla, "sub": sub, "category": row.category_code,
         "basket_key": row.basket_key, "basket_owner": row.basket_owner,
-        "in_validation": row.in_validation,
+        "in_validation": row.being_checked, "owner_role": row.basket_role,
+        "recovering": row.recovering, "recovered": row.recovered,
         "comment": None if row.state == STATE_APPROVED else _comment_line(row, latest),
     }
 
@@ -205,6 +230,8 @@ class UpdateItemIn(BaseModel):
     village_id: int
     techs: dict[str, str] = Field(..., max_length=5)
     category: str | None = Field(None, max_length=40)
+    owner: str | None = Field(None, max_length=40)
+    comment: str | None = Field(None, max_length=4000)
 
 
 class UpdateIn(BaseModel):
@@ -215,7 +242,8 @@ class UpdateIn(BaseModel):
     choice: str | None = None
     items: list[UpdateItemIn] = Field(default_factory=list, max_length=update.MAX_VILLAGES)
     comment: str | None = Field(None, max_length=4000)
-    category: str | None = None
+    category: str | None = Field(None, max_length=40)
+    owner: str | None = Field(None, max_length=40)
     letter_no: str | None = Field(None, max_length=120)
     letter_date: str | None = Field(None, max_length=20)
     scan_ids: list[str] = Field(default_factory=list, max_length=10)
@@ -228,38 +256,43 @@ def post_update(payload: UpdateIn, db: Session = Depends(get_db), user: User = D
     _kind(user)
     req = update.UpdateRequest(
         village_ids=tuple(payload.village_ids), authority=payload.authority,
-        choice=payload.choice, comment=payload.comment, category=payload.category,
+        choice=payload.choice, comment=payload.comment, category=payload.category, owner=payload.owner,
         letter_no=payload.letter_no, letter_date=payload.letter_date,
         scan_ids=tuple(payload.scan_ids), request_id=payload.request_id,
-        items=tuple(update.ItemInput(i.village_id, dict(i.techs), i.category) for i in payload.items),
+        items=tuple(update.ItemInput(i.village_id, dict(i.techs), i.category, i.owner, i.comment)
+                    for i in payload.items),
     )
     try:
         outcome = update.save(db, user, req)
     except update.UpdateError as exc:
-        db.rollback()
-        raise _error(exc.status, "invalid" if exc.status == 400 else "refused", exc.message, exc.errors) from None
+        raise _refused(db, exc) from None
     db.commit()
     return {
         "authority": outcome.authority, "choice": outcome.choice, "replayed": outcome.replayed,
         "applied": outcome.applied, "in_validation": outcome.in_validation,
+        "recovering": outcome.recovering,
     }
 
 
 class BasketIn(BaseModel):
-    category_id: int
-    reason: str = Field(..., max_length=2000)
+    """A new reason, a new owner, or both (UEP-82)."""
+
+    category: str = Field(..., max_length=40)
+    owner: str | None = Field(None, max_length=40)
+    comment: str | None = Field(None, max_length=2000)
+    request_id: str | None = Field(None, max_length=64)
 
 
 @router.post("/acceptance/cases/{case_id}/basket")
 def post_basket(case_id: int, payload: BasketIn, db: Session = Depends(get_db),
                 user: User = Depends(require_filing)) -> dict:
     try:
-        update.change_basket(db, user, case_id, payload.category_id, payload.reason)
+        update.change_basket(db, user, case_id, payload.category, payload.owner,
+                             payload.comment, payload.request_id)
     except update.UpdateError as exc:
-        db.rollback()
-        raise _error(exc.status, "refused", exc.message, exc.errors) from None
+        raise _refused(db, exc) from None
     db.commit()
-    return {"case_id": case_id, "category_id": payload.category_id}
+    return {"case_id": case_id, "category": payload.category}
 
 
 class OwnerActionIn(BaseModel):
@@ -272,25 +305,81 @@ class OwnerActionIn(BaseModel):
 @router.post("/acceptance/cases/{case_id}/owner")
 def post_owner_action(case_id: int, payload: OwnerActionIn, db: Session = Depends(get_db),
                       user: User = Depends(require_filing)) -> dict:
-    """UEP-24 F10: the team that owns a basket comments on, or marks fixed, a
-    case in it. Fixed moves the case to the Contractor basket."""
+    """The team that owns a basket comments on, or recovers ("fixed"), a case
+    in it. A recovery waits for a PM or coordinator (UEP-82)."""
     try:
         update.owner_action(db, user, case_id, payload.action, payload.comment,
                             tuple(payload.scan_ids), payload.request_id)
     except update.UpdateError as exc:
-        db.rollback()
-        raise _error(exc.status, "invalid" if exc.status == 400 else "refused", exc.message, exc.errors) from None
+        raise _refused(db, exc) from None
     db.commit()
     return {"case_id": case_id, "action": payload.action}
 
 
+class RecoveryReviewIn(BaseModel):
+    case_ids: list[int] = Field(..., min_length=1, max_length=update.MAX_VILLAGES)
+    decision: str = Field(..., max_length=20)
+    reason: str | None = Field(None, max_length=2000)
+    request_id: str | None = Field(None, max_length=64)
+
+
+@router.post("/acceptance/recoveries/review")
+def post_recovery_review(payload: RecoveryReviewIn, db: Session = Depends(get_db),
+                         user: User = Depends(require_recovery_check)) -> dict:
+    """UEP-82: approve recovered villages, or send them back with a reason."""
+    try:
+        outcome = recovery.review(db, user, payload.case_ids, payload.decision,
+                                  payload.reason, payload.request_id)
+    except update.UpdateError as exc:
+        raise _refused(db, exc) from None
+    db.commit()
+    return {"decision": outcome.decision, "count": len(outcome.case_ids),
+            "case_ids": outcome.case_ids, "replayed": outcome.replayed}
+
+
+@router.get("/acceptance/recoveries/{event_id}/files/{index}")
+def get_recovery_file(event_id: int, index: int, db: Session = Depends(get_db),
+                      user: User = Depends(require_filing)) -> Response:
+    """One file the owner attached to a recovery, as a download."""
+    found = recovery.file_of(db, user, event_id, index)
+    if found is None:
+        raise _error(404, "not_found", "File not found")
+    try:
+        content = evidence_store.read(db, found["stored_path"])
+    except evidence_store.FileMissing:
+        raise _error(404, "missing_file", "The stored file is missing") from None
+    return Response(content=content, media_type=evidence_store.media_type_for(found["stored_path"]),
+                    headers=file_headers(found["filename"], inline=False))
+
+
+class PairsIn(BaseModel):
+    """UEP-82: a letter's villages as pasted, one site ID and village ID a line."""
+
+    authority: str
+    lines: list[str] = Field(..., min_length=1, max_length=pairs.MAX_PAIRS)
+
+
+@router.post("/acceptance/villages/resolve")
+def resolve_villages(payload: PairsIn, db: Session = Depends(get_db),
+                     user: User = Depends(require_filing)) -> dict:
+    """The pasted villages this user can fill now, and why the others cannot."""
+    _kind(user)
+    counts.ensure_synced(db)
+    return pairs.resolve(db, user, _authority(payload.authority), payload.lines)
+
+
 @router.get("/acceptance/categories")
-def get_categories(db: Session = Depends(get_db), user: User = Depends(require_filing)) -> list[dict]:
-    cats = db.execute(
-        select(AcceptanceRejectionCategory).where(AcceptanceRejectionCategory.active.is_(True))
-        .order_by(AcceptanceRejectionCategory.sort)
-    ).scalars()
-    return [{"id": c.id, "code": c.code, "label": c.label, "basket_role": c.basket_role} for c in cats]
+def get_categories(authority: str | None = Query(None, description="ICT|CRA"), db: Session = Depends(get_db),
+                   user: User = Depends(require_filing)) -> dict:
+    """The reasons a letter can give, each with the owner it sets, and the
+    owners a PM or coordinator can choose from."""
+    found = reasons.list_active(db, _authority(authority) if authority else None)
+    return {
+        "reasons": [{"id": c.id, "code": c.code, "authority": c.authority, "label": c.label,
+                     "owner_role": c.basket_role, "owner": owners.owner_name(c.basket_role)} for c in found],
+        "owners": owners.owner_options(),
+        "can_choose_owner": reasons.may_choose_owner(user),
+    }
 
 
 # --------------------------------------------------------------------------
