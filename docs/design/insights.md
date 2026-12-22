@@ -12,7 +12,7 @@ question. UEP-48 makes it one flat list of eight pages (Vahid, 10–11 Dec 2026)
 | 1 | Drive test | `/reports/drive-test` | Where is the drive test, month by month? (UEP-45) | `insights_dashboards` |
 | 2 | Acceptance | `/reports/acceptance` | Where are ICT and CRA, month by month? (UEP-46, UEP-75) | `insights_dashboards` |
 | 3 | Status | `/reports/status` | Why is the rest not done, who holds it, and who is behind the country? (UEP-76) | `roles_performance` |
-| 4 | Map | `/reports/map` | Which province or CRA region is behind? | `roles_performance` |
+| 4 | Map | `/reports/map` | Which province or CRA region is behind, at which step? (UEP-77) | `roles_performance` |
 | 5 | Daybook | `/reports/daybook` | Who did what, by day? (UEP-43b) | `roles_performance` |
 | 6 | Ranking | `/reports/ranking` | Who is ahead of their peers? (UEP-44) | `roles_performance` |
 | 7 | Month book | `/reports/month-book` | What did each month deliver, frozen as it was? | `roles_performance`, PM and Viewer |
@@ -36,13 +36,15 @@ Every old `/reports/kpi/<tab>` link redirects with its query: `daybook`,
 frontend/src/pages/insights/
   status/     StatusPage, Totals, Filters, WhyView, HoldersView + HoldersTable,
               NationalView, DetailsPanel, useStatusView (the URL), model.js
-  map/        MapPage, CoverageMap.jsx, coverageMap.js
+  map/        MapPage, CoverageMap, MapScale, PlaceCard, PlacesList, MapDetails,
+              useMapView (the URL), useMapExport, mapPdf.js, coverageMap.js
+              (selection, bands), mapLabels.js (which labels fit)
   monthbook/  MonthBookPage, model.js
   daybook/    the UEP-43b tab, moved as is
   ranking/    the UEP-44 tab, moved as is
 frontend/src/pages/admin/activity/   ActivityPage, model.js
 frontend/src/components/insights-kit/ the shared parts of the redesigned pages
-frontend/src/components/insights/    CountUp, RateRing, QueryTabs, useInsights,
+frontend/src/components/insights/    CountUp, QueryTabs, useInsights,
                                      insightsModel
 frontend/src/styles/insights.css     the .ins scope (palette in uep-tokens.css)
 
@@ -83,14 +85,17 @@ Acceptance (UEP-75) is the first page in the UEP design system's own frame:
 `components/insights-kit/InsightsPage` (band, top bar, title row, filters) beside
 `shell/InsightsSideBar`, light only. Its parts take plain data and know nothing
 of acceptance; what the numbers mean is in `pages/reports/accDashboard/model.js`.
-Status (UEP-76) is the second. Rules: `docs/design-system.md`, "Insights pages". The
+Status (UEP-76) is the second and the Map (UEP-77) the third. The Map reuses
+Status' details panel, so a number on the map and the villages behind it are one
+count. Its PDF is drawn from the same selection as the screen by `mapPdf.js`,
+which is loaded only on the first PDF. Rules: `docs/design-system.md`, "Insights pages". The
 other pages follow one by one.
 
 Every other page uses the Design C page header (UEP-47). Tabs, grouping, month,
 range and filters live in the query string, so a link or a reload opens the
-same view. The map ramp (six teal steps, labels picked for 4.5:1 on each step
-in both themes) is in `uep-tokens.css` and checked by
-`coverageMapBands.test.js`. Motion (count-ups, growing bars, line draw,
+same view. The map ramps (one hue
+in six steps: blue on air, green done, amber pending; labels picked for 4.5:1 on
+each step) are in `uep-tokens.css` and checked by `coverageMapBands.test.js`. Motion (count-ups, growing bars, line draw,
 staggered cards) is off under `prefers-reduced-motion`.
 
 ### Placement decisions made while building

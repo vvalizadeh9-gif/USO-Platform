@@ -18,7 +18,16 @@ const MAX_PAGES = 6
 /** Rows past this many enter together with the tenth. */
 const MAX_STAGGER = 10
 
+const NO_ITEMS = Object.freeze([])
+
 const fold = (s) => (s || '').toLocaleLowerCase()
+
+/** The page's own things (`here`) whose name contains `term`. */
+// eslint-disable-next-line react-refresh/only-export-components -- tested on its own
+export function matchHere(items, term) {
+  const t = fold(term.trim())
+  return t ? items.filter((item) => fold(`${item.label} ${item.meta ?? ''}`).includes(t)).slice(0, MAX_PAGES) : []
+}
 
 /** Every app and app page this role can open whose name contains `term`. */
 // eslint-disable-next-line react-refresh/only-export-components -- tested on its own
@@ -164,7 +173,12 @@ function isShown(el) {
   return true
 }
 
-export default function GlobalSearch({ apps, compact = false }) {
+/**
+ * @param {{ apps: object[], compact?: boolean, here?: { label: string,
+ *   items: { key: string, label: string, meta?: string, onPick: () => void }[] } }} props
+ *   here: things on the open page itself (the provinces of the map), listed first.
+ */
+export default function GlobalSearch({ apps, compact = false, here }) {
   const navigate = useNavigate()
   const inputRef = useRef(null)
   const listRef = useRef(null)
@@ -214,8 +228,12 @@ export default function GlobalSearch({ apps, compact = false }) {
   }, [term])
 
   const canListSites = apps.some((a) => a.pages.some((p) => p.route === EXPLORER_PATH))
+  const hereLabel = here?.label
+  const hereItems = here?.items ?? NO_ITEMS
   const groups = useMemo(() => {
     const found = resultGroups(matchPages(apps, term), remote.term === term ? remote.data : null)
+    const onPage = matchHere(hereItems, term)
+    if (onPage.length) found.unshift({ id: 'here', label: hereLabel, items: onPage })
     if (canListSites && term.length >= MIN_QUERY) {
       found.push({
         id: 'all',
@@ -224,7 +242,7 @@ export default function GlobalSearch({ apps, compact = false }) {
       })
     }
     return found
-  }, [apps, term, remote, canListSites])
+  }, [apps, term, remote, canListSites, hereLabel, hereItems])
   const options = useMemo(() => groups.flatMap((g) => g.items), [groups])
 
   useEffect(() => setActive(0), [term])
@@ -278,7 +296,8 @@ export default function GlobalSearch({ apps, compact = false }) {
 
   const go = (option) => {
     if (!option) return
-    navigate(option.to, option.state ? { state: option.state } : undefined)
+    if (option.onPick) option.onPick()
+    else navigate(option.to, option.state ? { state: option.state } : undefined)
     setQ('')
     close()
     inputRef.current?.blur()

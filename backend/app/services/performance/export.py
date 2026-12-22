@@ -184,14 +184,21 @@ _VILLAGE_COLUMNS = (
 _STAFF_ONLY = {"coordinator", "rm"}
 
 
+def village_table(rows: Iterable[dict], own: bool) -> tuple[list[str], Iterable[list]]:
+    """Header and lines of the one-row-per-village sheet, the same on Status
+    and on the Map (UEP-77)."""
+    columns = [(h, k) for h, k in _VILLAGE_COLUMNS if not (own and k in _STAFF_ONLY)]
+    lines = ([formula_safe(cell_value(item[key])) for _h, key in columns] for item in rows)
+    return [h for h, _k in columns], lines
+
+
 def status_villages(payload: dict) -> BuiltWorkbook:
     """Every Status file (UEP-76): one row per village, whichever number or
     button it came from."""
-    columns = [(h, k) for h, k in _VILLAGE_COLUMNS if not (payload["own"] and k in _STAFF_ONLY)]
-    rows = ([formula_safe(cell_value(item[key])) for _h, key in columns] for item in payload["rows"])
+    header, rows = village_table(payload["rows"], payload["own"])
     about = _about([("Scope", payload["scope"]), ("Selection", payload["selection"]),
                     ("Rows", "One per village")])
-    return _write([("Villages", [h for h, _k in columns], rows), about])
+    return _write([("Villages", header, rows), about])
 
 
 def status_drill(payload: dict) -> BuiltWorkbook:

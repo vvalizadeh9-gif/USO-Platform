@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **UEP-77: Map in the new UEP design, with Excel and PDF.** User note: "Map on the same design: easy to find Done and Pending, % and quantity; add PDF and Excel export"
+  - **Screen.** Same frame as Acceptance and Status, always light. The title row holds five layers (**On air**, **Drive test**, **ICT**, **CRA**, **Both**) and two switches, **Done | Pending** and **% | Qty**. On the left the map with its colour scale, where a step filters the map; on the right the chosen place step by step against the national share, and below it the list of all provinces (CRA regions on the CRA layer), sortable, for the chosen state only. The arrow opens the details panel of Status. The top bar search also finds the provinces on the map. The left column of controls, the rate ring and the browser print are gone. Replaces the UEP-71 map, its icon panel of PR 247 included.
+  - **Rules.** Shares have the same bases as Status: on air of all sites, drive test done of the on-air sites, the three approvals of the drive-tested villages. The drive test layer counts only sites that are on air, so done and pending add up; a drive-tested site that is not on air is counted by Status and not here. A contractor's map now covers the same sites as its Status page (work assigned in the app included), so its numbers can differ from before. Fewer than 10 in the base is hatched and not ranked.
+  - **Export.** The top bar's Export has **Excel** and **PDF**. Excel: Provinces, CRA regions and Villages (one row per village, only the chosen place when one is chosen); the Summary sheet is gone. PDF: one A4 landscape page of the view on screen, downloaded with one click.
+  - **API.** `GET /gaps/map`: every layer adds `villages: {approved, reached}` beside `sites`. `GET /gaps/map/export.xlsx` takes `province` or `region` (422 for both or an unknown place, 403 outside the account's area). `GET /kpi/status/panel` adds the stages `on_air_pending` and `both_pending` and the filter `onair`.
+  - **Deploy:** frontend and backend images, no migration, no environment change. New frontend dependency `jspdf` (MIT), loaded only when a PDF is made, and the Inter and Poppins font files it embeds (OFL-1.1).
+
 - **Home and Sign-in (UEP-73, UEP-72): smaller sizes.** User note: "sign in and landing page is too zoom in; at around 80% it seems better"
   - **Screen.** Text, icons, buttons and rows on Home and on the sign-in pages are about 80% of before, so they match the other pages (names 14px) and fit a laptop at Windows 125% or 150% with no page scroll. Page widths, layout and behaviour are the same. Nothing is zoomed or scaled.
   - **Deploy:** frontend image only, no migration, no environment change.

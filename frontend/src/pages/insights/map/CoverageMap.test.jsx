@@ -1,192 +1,276 @@
-// Insights › Map (UEP-48): what the redesigned map draws and how it answers.
-//   * one map at a time: 31 provinces on ICT, 9 CRA regions on CRA;
-//   * the join to the API is the province's Persian name;
-//   * a low-sample shape is hatched, not coloured;
-//   * the legend counts each band and, on click, isolates it;
-//   * a click lifts the shape and opens it in the panel; ‹ › step to the next
-//     lower or higher rate; ×, a second click and Esc clear it;
-//   * nothing picked, the panel ranks every shape, lowest first.
-import { render, screen, within } from '@testing-library/react'
+// Insights › Map (UEP-77): what the page draws from one answer, what each
+// control keeps in the address, and what the files and the details are asked
+// for. The layout is checked in e2e/insightsMap.spec.js.
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
-import iranMap from './iranMap.json'
+import { MemoryRouter, useLocation } from 'react-router-dom'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { rankedMap } from '../../../../e2e/insightsFixtures.js'
+import { panel, panelVillages } from '../../../../e2e/statusFixtures.js'
+import { userWithAccess } from '../../../test/seededAccess'
 
 vi.mock('../../../api/client', () => ({ default: { get: vi.fn() } }))
-const CoverageMap = (await import('./CoverageMap.jsx')).default
+vi.mock('../../../context/ToastContext', () => ({ useToast: () => ({ error: vi.fn() }) }))
+vi.mock('../../../components/NotificationCenter', () => ({ default: () => null }))
+vi.mock('../../../lib/download', () => ({ saveBlob: vi.fn(), filenameFrom: () => 'server.xlsx', describeBlobError: vi.fn() }))
+vi.mock('./mapPdf', () => ({ buildMapPdf: vi.fn(async () => new Blob()) }))
+const auth = vi.hoisted(() => ({ user: null }))
+vi.mock('../../../context/AuthContext', () => ({ useAuth: () => ({ user: auth.user, logout: vi.fn() }) }))
 
-const f = (sites, villages) => ({ sites, villages })
-const detail = () => ({
-  delivery: { assigned: f(150, 480), on_air: f(140, 450), dt: f(130, 403) },
-  ict: { approved: f(90, 285), pending: f(40, 118) },
-  cra: { approved: f(60, 201), pending: f(70, 202) },
-  both: { approved: f(40, 150) },
-})
-const fig = (stopped, reached, low = false) => ({
-  stopped, reached, low_sample: low, sites: { approved: 1, reached: 2 },
-  approval_rate: reached ? ((reached - stopped) * 100) / reached : null,
-})
+const api = (await import('../../../api/client')).default
+const { saveBlob } = await import('../../../lib/download')
+const { buildMapPdf } = await import('./mapPdf')
+const MapPage = (await import('./MapPage.jsx')).default
 
-/** The server's rank: lowest first among the compared shapes. */
-function rank(rows) {
-  for (const key of ['onair', 'dt', 'ict', 'cra', 'both']) {
-    const compared = rows.filter((r) => r[key].reached && !r[key].low_sample)
-      .sort((a, b) => a[key].approval_rate - b[key].approval_rate)
-    rows.forEach((r) => {
-      const at = compared.indexOf(r)
-      r[key].rank = at < 0 ? null : at + 1
-      r[key].of = compared.length
-    })
-  }
-  return rows
+const [TEHRAN, FARS, QOM] = ['تهران', 'فارس', 'قم']
+const ANSWERS = { '/kpi/status/panel': panel, '/kpi/status/panel/villages': panelVillages }
+function serve(map = rankedMap()) {
+  api.get.mockReset()
+  api.get.mockImplementation((path, { params = {} } = {}) => {
+    if (path === '/gaps/map') return map instanceof Error ? Promise.reject(map) : Promise.resolve({ data: map })
+    if (path.endsWith('.xlsx')) return Promise.resolve({ data: new Blob(), headers: {} })
+    const query = new URLSearchParams()
+    for (const [key, value] of Object.entries(params)) for (const one of [value].flat()) query.append(key, one)
+    return Promise.resolve({ data: ANSWERS[path](`http://x/?${query}`, 'staff') })
+  })
+  return map
 }
+const asked = (path) => api.get.mock.calls.filter(([p]) => p === path).map(([, config]) => config.params)
+const signedInAs = (name) => { auth.user = userWithAccess({ full_name: 'Test User', role: { name } }) }
 
-const QOM = 'قم'
-
-// Province i approves (100 - i)% on ICT; Qom has too few to compare.
-function payload() {
-  const provinces = rank(Object.entries(iranMap.provinces).map(([key, shape], i) => ({
-    key, name: shape.en, region: shape.region, provinces: [],
-    ict: key === QOM ? fig(0, 3, true) : fig(i, 100),
-    cra: fig(40, 80), dt: fig(10, 90), both: fig(50, 100), onair: fig(5, 95),
-    detail: detail(),
-  })))
-  const regions = rank(Object.keys(iranMap.regions).map((name, i) => ({
-    name, provinces: provinces.filter((p) => p.region === name).map((p) => p.key),
-    ict: fig(10, 100), cra: fig(10 * i, 100), dt: fig(10, 100), both: fig(10, 100), onair: fig(10, 100), detail: detail(),
-  })))
-  return { scoped: false, low_sample_threshold: 10, national: { onair: 90, dt: 80, ict: 64, cra: 70, both: 50 }, total: { detail: detail(), onair: fig(10, 100), dt: fig(20, 100), ict: fig(36, 100), cra: fig(30, 100), both: fig(50, 100) }, provinces, regions }
+function Where() {
+  return <output data-testid="where">{decodeURIComponent(useLocation().search)}</output>
 }
+async function open(search = '') {
+  render(<MemoryRouter initialEntries={[`/reports/map${search}`]}><MapPage /><Where /></MemoryRouter>)
+  await screen.findByTestId('map-page')
+}
+const where = () => screen.getByTestId('where').textContent
+const shapes = () => [...document.querySelectorAll('[data-shape]')]
+const shape = (id) => document.querySelector(`[data-shape="${id}"]`)
+const steps = () => screen.getByRole('group', { name: /^Steps/ })
+const table = () => screen.getByRole('table')
+const names = () => within(table()).getAllByRole('row').slice(1).map((r) => within(r).getByRole('rowheader').textContent)
+const press = (name, within_ = screen) => userEvent.click(within_.getByRole('button', { name }))
 
-const shapes = (map) => screen.getByTestId(`cov-map-${map}`).querySelectorAll('path[data-shape]')
-const shape = (map, id) => screen.getByTestId(`cov-map-${map}`).querySelector(`[data-shape="${id}"]`)
-const panel = () => screen.getByRole('region', { name: /detail$/ })
-const last = Object.entries(iranMap.provinces).at(-1)
+beforeEach(() => {
+  signedInAs('PM')
+  serve()
+  saveBlob.mockReset()
+  buildMapPdf.mockClear()
+})
 
-describe('the map', () => {
-  it('draws one map at a time: 31 provinces on ICT, 9 regions on CRA', () => {
-    const { rerender } = render(<CoverageMap data={payload()} map="ict" />)
-    expect(shapes('ict')).toHaveLength(31)
-    rerender(<CoverageMap data={payload()} map="cra" />)
-    expect(shapes('cra')).toHaveLength(9)
-    expect(screen.queryByTestId('cov-map-ict')).toBeNull()
+describe('the layers', () => {
+  it('opens on Drive test and draws CRA by region, the others by province', async () => {
+    await open()
+    expect(screen.getByRole('heading', { name: 'Drive test done' })).toBeInTheDocument()
+    expect(shapes()).toHaveLength(31)
+    await press('CRA')
+    expect(where()).toBe('?tab=cra')
+    expect(screen.getByRole('heading', { name: 'CRA approved' })).toBeInTheDocument()
+    expect(shapes()).toHaveLength(9)
+    expect(screen.getByRole('heading', { name: 'CRA regions' })).toBeInTheDocument()
   })
 
-  it('hatches a low sample and colours the rest by band', () => {
-    render(<CoverageMap data={payload()} map="ict" />)
-    expect(shape('ict', QOM).dataset.state).toBe('hatched')
-    expect(shape('ict', 'تهران').dataset.state).toBe('coloured')
-    expect(shape('ict', 'تهران').getAttribute('class')).toContain('cov-f5')
-  })
-
-  it('states the finding in the title', () => {
-    render(<CoverageMap data={payload()} map="ict" />)
-    expect(screen.getByTestId('map-finding')).toHaveTextContent(
-      `ICT: 64% approved nationally; ${last[1].en} lowest at 70%`)
-  })
-
-  it('counts each band in the legend and isolates one on click', async () => {
-    render(<CoverageMap data={payload()} map="ict" />)
-    const legend = screen.getByRole('group', { name: 'Approval rate bands' })
-    const top = within(legend).getByRole('button', { name: /^85%\+: \d+ provinces$/ })
-    await userEvent.click(top)
-    expect(screen.getByTestId('cov-map-ict').querySelector('svg').dataset.band).toBe('5')
-    await userEvent.click(top)
-    expect(screen.getByTestId('cov-map-ict').querySelector('svg').dataset.band).toBeUndefined()
+  it.each([['onair', 'On air'], ['ict', 'ICT approved'], ['both', 'Both approved']])('opens ?tab=%s', async (tab, title) => {
+    await open(`?tab=${tab}`)
+    expect(screen.getByRole('heading', { name: title })).toBeInTheDocument()
   })
 })
 
-describe('picking a shape', () => {
-  it('lists every shape on the All tab, lowest first, and opens one on click', async () => {
-    render(<CoverageMap data={payload()} map="ict" />)
-    await userEvent.click(screen.getByRole('tab', { name: /^All 31 provinces/ }))
-    const rows = screen.getAllByRole('row')
-    expect(rows.some((r) => r.textContent.startsWith('National'))).toBe(true)
-    const body = rows.filter((r) => r.querySelector('.mp-rowb'))
-    expect(body[0]).toHaveTextContent(last[1].en)
-    await userEvent.click(within(body[0]).getByRole('button'))
-    expect(panel()).toHaveTextContent('#1 of 30, lowest first')
+describe('the two switches', () => {
+  it('keep the state and the form in the address, and never say Left', async () => {
+    await open('?tab=ict')
+    await press('Pending')
+    expect(where()).toBe('?tab=ict&measure=pending_pct')
+    expect(screen.getByRole('heading', { name: 'ICT pending' })).toBeInTheDocument()
+    await press('Qty')
+    expect(where()).toBe('?tab=ict&measure=pending_qty')
+    expect(screen.getByText('Number of villages')).toBeInTheDocument()
+    await press('Done')
+    await press('%')
+    expect(where()).toBe('?tab=ict')
+    expect(document.body.textContent).not.toMatch(/\bLeft\b/)
   })
 
-  it('sorts the All tab by a clicked header', async () => {
-    render(<CoverageMap data={payload()} map="ict" />)
-    await userEvent.click(screen.getByRole('tab', { name: /^All 31/ }))
-    const head = screen.getByRole('columnheader', { name: /^%/ })
+  it('leave the steps card on what is done', async () => {
+    await open('?tab=ict')
+    const before = steps().textContent
+    await press('Pending')
+    expect(steps().textContent).toBe(before)
+    expect(within(steps()).getAllByRole('button').map((b) => b.textContent.split(/ ?[\d,]+ ?/)[0]))
+      .toEqual(['On air', 'Drive test done', 'ICT approved', 'CRA approved', 'Both approved'])
+  })
+})
+
+describe('the list', () => {
+  it('has every place, too few to compare last, and the country at the end', async () => {
+    const { provinces, total } = rankedMap()
+    await open('?tab=ict')
+    const rows = names()
+    expect(rows).toHaveLength(32)
+    expect(rows.slice(-2)).toEqual(['Qom', 'National'])
+    const compared = provinces.filter((p) => !p.ict.low_sample).sort((a, b) => a.ict.approval_rate - b.ict.approval_rate)
+    expect(rows[0]).toBe(compared[0].name)
+    const national = within(table()).getByRole('row', { name: /^National/ })
+    expect(national).toHaveTextContent((total.ict.reached - total.ict.stopped).toLocaleString('en-US'))
+  })
+
+  it('sorts by a header, and turns round', async () => {
+    await open()
+    const head = within(table()).getByRole('columnheader', { name: 'Name' })
+    await press('Name')
     expect(head).toHaveAttribute('aria-sort', 'ascending')
-    await userEvent.click(within(head).getByRole('button'))
+    expect(names()[0]).toBe('Alborz')
+    await press('Name')
     expect(head).toHaveAttribute('aria-sort', 'descending')
   })
 
-  it('lifts the picked shape; ‹ › step by rate; Esc and × clear', async () => {
-    render(<CoverageMap data={payload()} map="ict" />)
-    await userEvent.click(shape('ict', 'تهران'))
-    expect(shape('ict', 'تهران')).toHaveAttribute('aria-pressed', 'true')
-    expect(panel()).toHaveTextContent('Tehran')
-    const side = screen.getByRole('complementary', { name: 'Detail' })
-    expect(side).toHaveTextContent('Drive test done')
-    expect(side).toHaveTextContent(/vs national/)
-    expect(side).toHaveTextContent('Approved by both')
-    const before = panel().textContent.match(/#(\d+) of/)[1]
-    await userEvent.click(screen.getByRole('button', { name: 'Previous, lower rate' }))
-    expect(panel().textContent).toContain(`#${Number(before) - 1} of`)
-    await userEvent.click(screen.getByRole('button', { name: 'Next, higher rate' }))
-    expect(panel().textContent).toContain(`#${before} of`)
-    await userEvent.keyboard('{Escape}')
-    expect(screen.queryByRole('region', { name: /detail$/ })).toBeNull()
-    await userEvent.click(shape('ict', 'تهران'))
-    await userEvent.click(screen.getByRole('button', { name: 'Clear selection' }))
-    expect(screen.queryByRole('region', { name: /detail$/ })).toBeNull()
-  })
-
-  it('does not step past the lowest', async () => {
-    render(<CoverageMap data={payload()} map="ict" />)
-    await userEvent.click(shape('ict', last[0]))
-    expect(screen.getByRole('button', { name: 'Previous, lower rate' })).toBeDisabled()
-  })
-
-  it('switches maps at once and clears the pick', async () => {
-    const { rerender } = render(<CoverageMap data={payload()} map="ict" />)
-    await userEvent.click(shape('ict', 'تهران'))
-    rerender(<CoverageMap data={payload()} map="cra" />)
-    expect(screen.getByTestId('cov-map-cra')).toBeInTheDocument()
-    expect(screen.queryByRole('region', { name: /detail$/ })).toBeNull()
+  it('adds up with a grey line for what has no province', async () => {
+    const map = rankedMap()
+    const lost = { ...map.provinces[0], key: null, name: 'Unknown province', attribution: 'unknown_province', region: null }
+    serve({ ...map, provinces: [...map.provinces, lost] })
+    await open()
+    expect(names().slice(-2)).toEqual(['No province', 'National'])
+    expect(screen.queryByRole('button', { name: 'No province' })).toBeNull()
+    expect(shapes()).toHaveLength(31)
   })
 })
 
-describe('the four tabs (UEP-63)', () => {
-  it('draws Drive test and ICT + CRA by province, with their own finding', () => {
-    for (const [key, text] of [['dt', /Drive test: 80% done nationally/], ['both', /ICT \+ CRA: 50% approved nationally/]]) {
-      const { unmount } = render(<CoverageMap data={payload()} map={key} />)
-      expect(shapes(key)).toHaveLength(31)
-      expect(screen.getByTestId('map-finding')).toHaveTextContent(text)
-      unmount()
+describe('choosing a place', () => {
+  it('by the map: the card opens it, a second click lets go', async () => {
+    await open('?tab=ict')
+    await userEvent.click(shape(TEHRAN))
+    expect(where()).toBe(`?tab=ict&province=${TEHRAN}`)
+    expect(shape(TEHRAN)).toHaveAttribute('aria-pressed', 'true')
+    const { ict } = rankedMap().provinces.find((p) => p.key === TEHRAN)
+    const card = screen.getByRole('region', { name: 'Tehran' })
+    expect(card).toHaveTextContent(`Rank ${ict.of - ict.rank + 1} of ${ict.of}`)
+    expect(card).toHaveTextContent('National')
+    await userEvent.click(shape(TEHRAN))
+    expect(screen.getByRole('region', { name: 'Whole country' })).toBeInTheDocument()
+  })
+
+  it('by the list, and Esc, the x and the empty ground clear it', async () => {
+    await open()
+    for (const clear of [() => userEvent.keyboard('{Escape}'), () => press('Back to Whole country'), () => userEvent.click(screen.getByTestId('map-dt'))]) {
+      await userEvent.click(within(table()).getByRole('button', { name: 'Fars' }))
+      expect(where()).toBe(`?province=${FARS}`)
+      await clear()
+      expect(where()).toBe('')
     }
   })
+
+  it('stays between province layers and clears for CRA', async () => {
+    await open(`?tab=ict&province=${FARS}`)
+    await press('Both')
+    expect(where()).toContain(`province=${FARS}`)
+    await press('CRA')
+    expect(where()).toBe('?tab=cra')
+  })
+
+  it('has no rank and a hatched shape with too few to compare', async () => {
+    await open(`?tab=ict&province=${QOM}`)
+    expect(shape(QOM).getAttribute('class')).toContain('is-few')
+    const card = screen.getByRole('region', { name: 'Qom' })
+    expect(card).not.toHaveTextContent('Rank')
+  })
+
+  it('goes round the map by arrow keys, with one stop in the tab order', async () => {
+    await open()
+    expect(shapes().filter((s) => s.getAttribute('tabindex') === '0')).toHaveLength(1)
+    shape('اصفهان').focus()
+    await userEvent.keyboard('{ArrowRight}')
+    expect(document.activeElement).not.toBe(shape('اصفهان'))
+    const next = document.activeElement.dataset.shape
+    await userEvent.keyboard('{Enter}')
+    expect(where()).toBe(`?province=${next}`)
+  })
 })
 
-describe('the left column (UEP-71)', () => {
-  it('has an On air layer that counts on-air sites over assigned', () => {
-    render(<CoverageMap data={payload()} map="onair" />)
-    expect(shapes('onair')).toHaveLength(31)
-    expect(screen.getByTestId('map-finding')).toHaveTextContent(/On air: 90% on air nationally/)
+describe('the colours', () => {
+  it('light their places on a click, and go out on Esc', async () => {
+    await open('?tab=ict')
+    const top = screen.getByRole('button', { name: '85 to 100%' })
+    await userEvent.click(top)
+    expect(top).toHaveAttribute('aria-pressed', 'true')
+    expect(document.querySelectorAll('.im-shapes .is-lit').length).toBeGreaterThan(0)
+    await userEvent.keyboard('{Escape}')
+    expect(top).toHaveAttribute('aria-pressed', 'false')
+  })
+})
+
+describe('the details', () => {
+  it('open on what is pending here, and export those villages under their own name', async () => {
+    await open(`?province=${FARS}`)
+    await press('Drive test pending, Fars: show details')
+    const drawer = within(await screen.findByRole('dialog'))
+    expect(drawer.getByRole('heading', { name: 'Drive test pending, Fars' })).toBeInTheDocument()
+    const f = ['col:dt', 'onair:yes', `province:${FARS}`]
+    await waitFor(() => expect(asked('/kpi/status/panel')).toEqual([{ f }]))
+    await userEvent.click(await drawer.findByRole('button', { name: /^Export/ }))
+    await waitFor(() => expect(asked('/kpi/status/panel/villages.xlsx')).toEqual([{ f }]))
+    expect(saveBlob.mock.calls[0][1]).toMatch(/^UEP-Map-Drive-test-pending-Fars-\d{4}-\d{2}-\d{2}\.xlsx$/)
+  })
+})
+
+describe('the export', () => {
+  const pick = async (name) => {
+    await press('Export')
+    await userEvent.click(screen.getByRole('menuitem', { name }))
+  }
+
+  it('asks the server for the workbook of the chosen place', async () => {
+    await open('?tab=cra&region=South')
+    await pick(/^Excel/)
+    await waitFor(() => expect(saveBlob).toHaveBeenCalledWith(expect.any(Blob), 'server.xlsx'))
+    expect(asked('/gaps/map/export.xlsx')).toEqual([{ region: 'South' }])
   })
 
-  it('asks for a layer, and for Show and As, through the callbacks', async () => {
-    const onMap = vi.fn()
-    const onMeasure = vi.fn()
-    render(<CoverageMap data={payload()} map="dt" measure="done_pct" onMap={onMap} onMeasure={onMeasure} />)
-    const layers = within(screen.getByRole('group', { name: 'Layer' }))
-    await userEvent.click(layers.getByRole('button', { name: /^CRA/ }))
-    expect(onMap).toHaveBeenCalledWith('cra')
-    await userEvent.click(within(screen.getByRole('group', { name: 'Show' })).getByRole('button', { name: 'Pending' }))
-    expect(onMeasure).toHaveBeenCalledWith('pending_pct')
-    await userEvent.click(within(screen.getByRole('group', { name: 'As' })).getByRole('button', { name: 'Qty' }))
-    expect(onMeasure).toHaveBeenCalledWith('done_qty')
+  it('draws the PDF from what the page shows', async () => {
+    await open(`?tab=ict&measure=pending_qty&province=${FARS}`)
+    await pick(/^PDF/)
+    await waitFor(() => expect(saveBlob).toHaveBeenCalled())
+    const [model] = buildMapPdf.mock.calls[0]
+    expect(model).toMatchObject({ layer: { key: 'ict' }, measure: { state: 'pending', form: 'qty' }, place: { id: FARS } })
+    expect(model.rows).toHaveLength(31)
+    expect(saveBlob.mock.calls[0][1]).toMatch(/^UEP-Map-ICT-pending-Fars-/)
   })
 
-  it('offers PDF and Excel export', () => {
-    render(<CoverageMap data={payload()} map="dt" />)
-    const exp = within(screen.getByRole('group', { name: 'Export this screen' }))
-    expect(exp.getByRole('button', { name: 'PDF' })).toBeInTheDocument()
-    expect(exp.getByRole('button', { name: 'Excel' })).toBeInTheDocument()
+  it('is not there without the permission', async () => {
+    auth.user = { ...auth.user, access: undefined, features: [], role: { name: 'PM' } }
+    await open()
+    expect(screen.queryByRole('button', { name: 'Export' })).toBeNull()
+  })
+})
+
+describe('a limited account', () => {
+  it('sees its own places, the rest grey, and its own total', async () => {
+    const map = rankedMap()
+    serve({ ...map, scoped: true, provinces: map.provinces.filter((p) => [TEHRAN, FARS].includes(p.key)), regions: map.regions.slice(0, 1) })
+    signedInAs('RegionalManager')
+    await open()
+    expect(shapes().map((s) => s.dataset.shape).sort()).toEqual([TEHRAN, FARS].sort())
+    expect(names().at(-1)).toBe('Your area')
+    expect(screen.getByRole('region', { name: 'Your area' })).toBeInTheDocument()
+    expect(document.body.textContent).not.toMatch(/National|Whole country/)
+  })
+})
+
+describe('when something is off', () => {
+  it('says that a province moved to another region', async () => {
+    const map = rankedMap()
+    serve({ ...map, provinces: map.provinces.map((p) => (p.key === TEHRAN ? { ...p, region: 'Central' } : p)) })
+    await open()
+    expect(screen.getByTestId('map-drift')).toHaveTextContent('Tehran is now in Central')
+  })
+
+  it('offers to try again when the figures do not come', async () => {
+    serve(new Error('down'))
+    render(<MemoryRouter initialEntries={['/reports/map']}><MapPage /></MemoryRouter>)
+    const again = await screen.findByRole('button', { name: /try again/i })
+    serve()
+    await userEvent.click(again)
+    expect(await screen.findByTestId('map-page')).toBeInTheDocument()
   })
 })

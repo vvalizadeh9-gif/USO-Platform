@@ -151,14 +151,18 @@ export function national(url, view) {
 
 const STOPS = ['dt', 'ict', 'cra']
 /** One selection; every step taken in it leaves a fifth. */
+/** What only the Map asks for (UEP-77). */
+const MAP_PENDING = { on_air_pending: 420, both_pending: 960 }
+
 export function panel(url, view) {
   const filters = new URL(url).searchParams.getAll('f').map((text) => ({ key: text.slice(0, text.indexOf(':')), value: text.slice(text.indexOf(':') + 1) }))
   const stage = filters.find((f) => f.key === 'col').value
   const stop = STOPS.includes(stage)
   const reasons = filters.filter((f) => f.key === 'reason').map((f) => f.value)
-  const steps = filters.filter((f) => !['col', 'reason'].includes(f.key)).length
+  const steps = filters.filter((f) => !['col', 'reason', 'onair'].includes(f.key)).length
   const list = stop ? reasonsFor(view)[stage].filter(([label]) => !reasons.length || reasons.includes(label)) : []
-  const all = stop ? left(list) : chainOf(reasonsFor(view), isOwn(view)).find((step) => step.key === stage).villages
+  const all = stop ? left(list) : (chainOf(reasonsFor(view), isOwn(view)).find((step) => step.key === stage)?.villages ?? MAP_PENDING[stage])
+  const inSites = ['dt', 'on_air_pending'].includes(stage)
   const n = Math.max(1, Math.round(all / 5 ** steps))
   const rowsOf = (names) => split(n, names.map((_, i) => names.length - i + 2)).map((count, i) => ({ key: names[i][0], label: names[i][1], count }))
   const fixed = new Set(filters.map((f) => f.key))
@@ -167,8 +171,8 @@ export function panel(url, view) {
   const titles = { contractor: 'By contractor', coordinator: 'By coordinator', rm: 'By regional manager', region: 'By CRA region' }
   const section = (key, title, names) => ({ key, title, rows: rowsOf(names) })
   return {
-    as_of: AS_OF, unit: stage === 'dt' ? 'sites' : 'villages', filters: filters.map((f) => ({ ...f, label: f.value })),
-    sites: stage === 'dt' ? n : Math.ceil(n / 1.9), villages: stage === 'dt' ? Math.round(n * 1.9) : n,
+    as_of: AS_OF, unit: inSites ? 'sites' : 'villages', filters: filters.map((f) => ({ ...f, label: f.value })),
+    sites: inSites ? n : Math.ceil(n / 1.9), villages: inSites ? Math.round(n * 1.9) : n,
     sections: [
       ...(list.length > 1 && !(isOwn(view) && stage === 'dt') ? [section('reason', 'By reason', list.map(([label]) => [label, label]))] : []),
       ...(stop && !fixed.has('age') ? [section('age', 'Waiting time', ages)] : []),

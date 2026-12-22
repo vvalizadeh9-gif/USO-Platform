@@ -11,12 +11,16 @@ const EDGE = 12
 
 const TipContext = createContext(() => {})
 
+/** A tooltip that follows the pointer stands this far from it. */
+const POINTER_GAP = 12
+const pointBox = (e) => ({ left: e.clientX - POINTER_GAP, right: e.clientX + POINTER_GAP, top: e.clientY })
+
 /** One dark tooltip for every chart under it, for the mouse and for keyboard
  * focus. It repeats what the mark's own label says, so it is hidden from
  * screen readers. */
 export function TipProvider({ children }) {
   const [tip, setTip] = useState(null)
-  const show = useCallback((element, content) => setTip(element ? { rect: element.getBoundingClientRect(), content } : null), [])
+  const show = useCallback((element, content) => setTip(element ? { rect: element.getBoundingClientRect?.() ?? element, content } : null), [])
   return (
     <TipContext.Provider value={show}>
       {children}
@@ -64,5 +68,15 @@ export function useTip() {
     onMouseLeave: () => show(null),
     onFocus: (e) => { if (e.currentTarget.matches(':focus-visible')) show(e.currentTarget, content) },
     onBlur: () => show(null),
+  }), [show])
+}
+
+/** The same tooltip beside the pointer, for large shapes such as a map's.
+ * @returns {(content: TipContent) => object} */
+export function usePointTip() {
+  const show = useContext(TipContext)
+  return useMemo(() => (content) => ({
+    onMouseMove: (e) => show(pointBox(e), content),
+    onMouseLeave: () => show(null),
   }), [show])
 }

@@ -172,6 +172,14 @@ export async function signIn(page, user = F.PM) {
         body: villagesXlsx(60),
       })
     }
+    if (path === '/gaps/map/export.xlsx') {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        headers: { 'content-disposition': 'attachment; filename="UEP-Map-2026-12-22.xlsx"' },
+        body: villagesXlsx(60),
+      })
+    }
     if (path === '/gaps/villages.xlsx') {
       const count = F.exportCount(route.request().url())
       return route.fulfill({

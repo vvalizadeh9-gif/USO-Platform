@@ -77,6 +77,7 @@ from fastapi import HTTPException
 from sqlalchemy import ColumnElement, Select, and_, case, func, or_, select
 from sqlalchemy.orm import Session
 
+from app.core.deps import CONTRACTOR
 from app.core.province_directory import UNKNOWN_PROVINCE_LABEL
 from app.models.acceptance import Acceptance
 from app.models.kpi import ProvinceMapping
@@ -91,6 +92,7 @@ from app.models.reference import Contractor, Province
 from app.models.workitem import Site, Village, WorkItem
 from app.core.access import Area, allows, check
 from app.services import acceptance_universe, kpi, mojri_tracker
+from app.services.visibility import visible_work_item_ids
 
 # ----- Lenses -------------------------------------------------------------
 #
@@ -182,7 +184,12 @@ class Cell:
             setattr(self, f.name, getattr(self, f.name) + getattr(other, f.name))
 
 
-def _grid(db: Session) -> dict[tuple[str | None, str | None], Cell]:
+def _within(only: Select | None) -> tuple[ColumnElement[bool], ...]:
+    """The condition that keeps a grid to these work items (``None``: all)."""
+    return () if only is None else (WorkItem.id.in_(only),)
+
+
+def _grid(db: Session, only: Select | None = None) -> dict[tuple[str | None, str | None], Cell]:
     """Every counter on the map, in one GROUP BY.
 
     Grouped by the finest grain any lens needs -- province and DT SC contractor
@@ -190,8 +197,8 @@ def _grid(db: Session) -> dict[tuple[str | None, str | None], Cell]:
     own. A country with 31 provinces and a few dozen contractors makes a few
     hundred cells at most.
 
-    Deliberately unscoped: a scoped viewer's figures are a fold of a subset of
-    these very cells.
+    Unscoped by default: a scoped viewer's figures are a fold of a subset of
+    these very cells. ``only`` narrows it to a contractor's own work items.
     """
     done = kpi.dt_done_values(db)
     targets = kpi.target_values(db)
@@ -221,6 +228,7 @@ def _grid(db: Session) -> dict[tuple[str | None, str | None], Cell]:
             # The same هدف rule as every other report: only pure target
             # villages are part of the obligation.
             Village.target_classification.in_(targets or [""]),
+            *_within(only),
         )
         .group_by(Province.name, Contractor.name)
     )
@@ -321,10 +329,16 @@ def _fold(grid, key_of, empty=Cell) -> dict:
     return out
 
 
+def _part(approved: int, reached: int) -> dict:
+    """One layer in one unit; ``reached - approved`` is what is pending."""
+    return {"approved": approved, "reached": reached}
+
+
 def _site_scored(site: "SiteCell") -> dict:
     """The Drive test stretch, in work items: on-air sites that are drive-tested."""
     reached, passed = site.dt_reached_sites, site.dt_passed_sites
     return {
+        "villages": _part(site.dt_passed_villages, site.on_air_villages),
         "stopped": reached - passed,
         "reached": reached,
         "rate": kpi.pct(reached - passed, reached),
@@ -337,6 +351,7 @@ def _onair_scored(site: "SiteCell") -> dict:
     """UEP-71, the On air stretch, in sites: assigned sites that are on air."""
     reached, passed = site.assigned_sites, site.on_air_sites
     return {
+        "villages": _part(site.on_air_villages, site.assigned_villages),
         "stopped": reached - passed,
         "reached": reached,
         "rate": kpi.pct(reached - passed, reached),
@@ -360,6 +375,7 @@ def _scored(cell: Cell, stretch: Stretch) -> dict:
         "reached": reached,
         "rate": kpi.pct(stopped, reached),
         "low_sample": reached < kpi.LOW_SAMPLE_DT_DONE,
+        "villages": _part(reached - stopped, reached),
     }
 
 
@@ -547,7 +563,7 @@ def _counter_conditions(db: Session) -> dict[str, ColumnElement[bool]]:
     }
 
 
-def _gap_grid(db: Session) -> dict[tuple[str | None, str | None], GapCell]:
+def _gap_grid(db: Session, only: Select | None = None) -> dict[tuple[str | None, str | None], GapCell]:
     """Every overview counter, in one GROUP BY over the overview's universe.
 
     Grouped by (province, DT SC contractor) for the same reason as
@@ -566,7 +582,7 @@ def _gap_grid(db: Session) -> dict[tuple[str | None, str | None], GapCell]:
             Contractor.name,
             *(kpi.count_if(condition) for condition in conditions.values()),
         ),
-    ).group_by(Province.name, Contractor.name)
+    ).where(*_within(only)).group_by(Province.name, Contractor.name)
 
     grid: dict[tuple[str | None, str | None], GapCell] = {}
     for province, contractor, *counts in db.execute(stmt):
@@ -1041,6 +1057,7 @@ class SiteCell:
     #: and those every village of which is approved.
     dt_reached_sites: int = 0
     dt_passed_sites: int = 0
+    dt_passed_villages: int = 0
     ict_reached_sites: int = 0
     ict_passed_sites: int = 0
     cra_reached_sites: int = 0
@@ -1052,7 +1069,7 @@ class SiteCell:
             setattr(self, f.name, getattr(self, f.name) + getattr(other, f.name))
 
 
-def _site_grid(db: Session) -> dict[tuple[str | None, str | None], SiteCell]:
+def _site_grid(db: Session, only: Select | None = None) -> dict[tuple[str | None, str | None], SiteCell]:
     """Every site counter, grouped by (province, DT SC contractor).
 
     One row per site first (its villages and how many of them each authority
@@ -1080,7 +1097,7 @@ def _site_grid(db: Session) -> dict[tuple[str | None, str | None], SiteCell]:
         .join(Site, WorkItem.site_id == Site.id)
         .outerjoin(Province, Site.province_id == Province.id)
         .outerjoin(Contractor, WorkItem.dt_sc_contractor_id == Contractor.id)
-        .where(*mojri_tracker.live_target_village(db))
+        .where(*mojri_tracker.live_target_village(db), *_within(only))
         .group_by(
             WorkItem.id,
             Province.name,
@@ -1104,6 +1121,8 @@ def _site_grid(db: Session) -> dict[tuple[str | None, str | None], SiteCell]:
         "assigned": s.villages > 0,
         "on_air": s.stage.in_(kpi.onair_values(db) or [""]),
         "dt": dt,
+        # What the Drive test layer calls done: inside its base, on air.
+        "dt_passed": and_(s.stage.in_(kpi.onair_values(db) or [""]), map_dt),
     }
     counted = {
         "ict_approved_sites": and_(dt, every_ict),
@@ -1115,7 +1134,6 @@ def _site_grid(db: Session) -> dict[tuple[str | None, str | None], SiteCell]:
         "cra_reached_sites": map_dt,
         "cra_passed_sites": and_(map_dt, every_cra),
         "dt_reached_sites": delivery["on_air"],
-        "dt_passed_sites": and_(delivery["on_air"], map_dt),
         "both_passed_sites": and_(map_dt, s.both_ok == s.villages),
     }
     names = [
@@ -1178,16 +1196,23 @@ def _both_approved(cell: Cell, site: SiteCell) -> dict:
 
 
 def coverage_map(db: Session, user) -> dict:
-    """Every province and CRA region, with ICT and CRA figures. Reads only."""
+    """Every province and CRA region, with the five layers' figures. Reads only.
+
+    Each layer says ``approved`` of ``reached`` in sites and in villages, so
+    the page and its workbook take every step from one shape (UEP-77)."""
     kpi.require_kpi_access(user)
 
     is_pm = kpi.may_compare(user)
     scope = None if is_pm else kpi.resolve_scope(db, user, None, None)
 
     mapping = _mapping(db)
+    # A contractor's map is the work items their Status page and Drive test
+    # dashboard count (UEP-40), so the details panel opens the same villages.
+    own = user.role.name == CONTRACTOR
+    only = visible_work_item_ids(user, db) if own else None
     in_scope = (
         (lambda _p, _c: True)
-        if scope is None
+        if scope is None or own
         else _owned_by(scope.lens, scope.key, mapping)
     )
 
@@ -1197,7 +1222,7 @@ def coverage_map(db: Session, user) -> dict:
     # Three grids over the same (province, contractor) cells and the same
     # scope: the map's own counting, the Gaps tab's (the panel's villages, so
     # they export exactly) and the sites.
-    grids = (mine(_grid(db)), mine(_gap_grid(db)), mine(_site_grid(db)))
+    grids = tuple(mine(load(db, only)) for load in (_grid, _gap_grid, _site_grid))
     empties = (Cell, GapCell, SiteCell)
     ict, cra, both = _BY_KEY[STRETCH_ICT], _BY_KEY[STRETCH_CRA], _BY_KEY[STRETCH_BOTH]
 

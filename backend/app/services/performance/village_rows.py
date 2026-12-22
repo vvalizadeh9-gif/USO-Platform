@@ -91,6 +91,16 @@ def rows(db: Session, s: S.Status, villages: Iterable[F.VillageNow],
     return out
 
 
+def place_villages(db: Session, user, group: str | None = None, key: str | None = None) -> dict:
+    """The reader's own villages, or those of one province or CRA region
+    inside them (UEP-77, the Map's file)."""
+    s = S.build(db, user, None)
+    tag = G.tagger(db)
+    chosen = s.villages if group is None else [
+        v for v in s.villages if tag(v.site.province_fa, v.site.contractor)[group] == key]
+    return {"own": s.own, "rows": rows(db, s, chosen)}
+
+
 def scope_villages(db: Session, user, scope_text: str | None) -> dict:
     """Every village of the scope: the top bar's Export, on all three views."""
     s = S.build(db, user, scope_text)

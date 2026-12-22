@@ -4,3 +4,7 @@ Iran province and CRA region boundaries (frontend/src/pages/reports/iranMap.json
   © OpenStreetMap contributors, available under the Open Database License (ODbL)
   https://www.openstreetmap.org/copyright
   Obtained via geoBoundaries (https://www.geoboundaries.org).
+
+Inter and Poppins fonts, embedded in the Map PDF (frontend/src/assets/fonts/pdf)
+  © The Inter Project Authors, © The Poppins Project Authors,
+  SIL Open Font License 1.1 (https://openfontlicense.org)

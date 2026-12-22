@@ -835,6 +835,6 @@ Every Insights page uses the UEP-49 chrome tokens through the scoped palette in
 - Headline numbers use `components/StatTile.jsx` (label, dot, value, sub, side,
   bar, delta, onClick). No page draws its own tile.
 - Cards 16px radius, padding 16/18; rows 36px with an 8px-radius hover fill.
-- Data colours: on air grey, done/approved/map teal, pending red-to-grey
+- Data colours: on air grey, done/approved teal, pending red-to-grey
   (`--uep-ins-*`). Lifecycle gaps keeps the ICT/CRA authority colours.
 - Motion: `--uep-m-*` tokens; one reduced-motion rule in `styles/insights.css`.
