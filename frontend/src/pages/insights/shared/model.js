@@ -2,15 +2,8 @@
 // so they can be tested on their own. The numbers themselves come from the
 // server (app/services/performance); nothing here computes a measure.
 
-import { canCompare } from '../../../lib/roles'
 import { toPersianDigits } from '../../../lib/persianDigits'
 import { shamsiMonthName } from '../../../lib/shamsi'
-
-/** The breadcrumb note on every Insights page (UEP-48): PM and Viewer see
- * the country; everyone else sees their own provinces. */
-export function insightsNote(user) {
-  return canCompare(user) ? 'as of today' : 'your provinces · as of today'
-}
 
 /** Where each old Roles performance tab lives now (UEP-48). */
 const MOVED = {
@@ -224,12 +217,4 @@ export function parseScopeValue(value) {
 export function scopeParams(scope) {
   if (!scope || scope.lens === 'country') return {}
   return { lens: scope.lens, key: scope.key }
-}
-
-export function prefersReducedMotion() {
-  if (typeof document !== 'undefined' && document.documentElement.dataset.uepMotion === 'reduce') {
-    return true
-  }
-  return typeof window !== 'undefined' &&
-    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
 }

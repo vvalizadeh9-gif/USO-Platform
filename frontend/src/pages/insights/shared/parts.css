@@ -1,0 +1,26 @@
+/* RpCard: a card that is loading, empty or failed. */
+.rp-card {
+  min-width: 0; min-height: 0;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--uep-r-16);
+}
+
+.rp-state {
+  margin: 0; padding: var(--uep-space-16);
+  display: flex; align-items: center; gap: var(--uep-space-8);
+  font-size: var(--uep-t-14); color: var(--ink2);
+}
+.rp-state-error { color: var(--pr); }
+.rp-retry {
+  margin-inline-start: auto; min-height: 32px; padding: 0 var(--uep-space-12);
+  border: 1px solid var(--line); border-radius: var(--uep-r-control-8);
+  background: var(--card); color: var(--ink);
+  font: var(--uep-weight-semibold) var(--uep-t-14) / 1 var(--uep-font-sans); cursor: pointer;
+}
+.rp-skeleton { display: flex; flex-direction: column; gap: 10px; padding: var(--uep-space-20); }
+.rp-skeleton-line {
+  height: 14px; border-radius: var(--uep-r-control-8); background: var(--card2);
+  animation: rp-pulse 1.2s ease-in-out infinite;
+}
+@keyframes rp-pulse { 50% { opacity: 0.5; } }

@@ -14,7 +14,7 @@ question. UEP-48 makes it one flat list of eight pages (Vahid, 10–11 Dec 2026)
 | 3 | Status | `/reports/status` | Why is the rest not done, who holds it, and who is behind the country? (UEP-76) | `roles_performance` |
 | 4 | Map | `/reports/map` | Which province or CRA region is behind, at which step? (UEP-77) | `roles_performance` |
 | 5 | Activity | `/reports/activity` | Who did what, by day, week or month? (UEP-78) | `roles_performance` |
-| 6 | Ranking | `/reports/ranking` | Who is ahead of their peers? (UEP-44) | `roles_performance` |
+| 6 | Ranking | `/reports/ranking` | Who is ahead of their peers, by quantity, percentage and grade? (UEP-79) | `roles_performance` |
 | 7 | Month book | `/reports/month-book` | What did each month deliver, frozen as it was? | `roles_performance`, PM and Viewer |
 | 8 | Lifecycle gaps | `/reports/gaps` | Kept for now; to be removed later | `lifecycle_gaps` |
 
@@ -42,7 +42,8 @@ frontend/src/pages/insights/
   monthbook/  MonthBookPage, model.js
   activity/   ActivityPage, PeriodStepper, ActivityTotals, ActivityTable,
               ActivityList, useActivityView (the URL), useActivityFeed, model.js
-  ranking/    the UEP-44 tab, moved as is
+  ranking/    RankingPage, RankingFilters, RankingLines, PersonPanel,
+              GradeGuide, useRankingView (the URL), useSlide, model.js
 frontend/src/pages/admin/activity/   ActivityPage, model.js
 frontend/src/components/insights-kit/ the shared parts of the redesigned pages
 frontend/src/components/insights/    CountUp, QueryTabs, useInsights,
@@ -55,6 +56,9 @@ backend/app/services/performance/holders.py   Who holds it
 backend/app/services/performance/national.py  Against national
 backend/app/services/performance/panel.py     the details panel and its villages
 backend/app/services/performance/village_rows.py  one row per village, for the list and the files
+backend/app/services/performance/ranking_grade.py  the grade rule, pure
+backend/app/services/performance/ranking_board.py  Ranking: counts, plans, places
+backend/app/services/performance/ranking_export.py its Excel files
 backend/app/services/month_book/              compute, store, freeze, PDF
 backend/app/services/user_activity.py         Admin › User activity
 backend/app/core/activity_labels.py           audit action -> plain words

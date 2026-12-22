@@ -23,6 +23,7 @@ from app.api import (
     my_work,
     notifications,
     province_assignments,
+    ranking,
     reasons_admin,
     search,
     sla_policies,
@@ -48,6 +49,7 @@ api_router.include_router(acceptance_cases.router)
 api_router.include_router(validation.router)
 api_router.include_router(kpi.router)
 api_router.include_router(daybook.router)
+api_router.include_router(ranking.router)
 api_router.include_router(gaps.router)
 api_router.include_router(mojri.router)
 api_router.include_router(monthly_plan.router)

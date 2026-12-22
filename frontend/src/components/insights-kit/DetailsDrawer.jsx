@@ -11,6 +11,7 @@ import Glyph from './Glyph'
  * @param {{ path: { key: string, name: string }[], onStep: (i: number) => void, summary: React.ReactNode,
  *   onClose: () => void, footer: React.ReactNode, children: React.ReactNode }} props
  *   path: the steps to here; the last one is the title.
+ *   footer: its buttons; left out when there are none.
  */
 export default function DetailsDrawer({ path, onStep, summary, onClose, footer, children }) {
   const id = useId()
@@ -43,7 +44,7 @@ export default function DetailsDrawer({ path, onStep, summary, onClose, footer, 
           <button type="button" className="ik-icon-button" aria-label="Close" onClick={onClose}><Glyph name="close" /></button>
         </header>
         <div className="ik-drawer-body" tabIndex={0} role="region" aria-labelledby={id}>{children}</div>
-        <footer>{footer}</footer>
+        {footer && <footer>{footer}</footer>}
       </aside>
     </div>,
     document.body,

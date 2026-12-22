@@ -24,6 +24,12 @@ export const SHAMSI_MONTHS = [
   'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند',
 ]
 
+/** In English, for the Insights pages; as core/jalali.SHAMSI_MONTHS_EN. */
+export const SHAMSI_MONTHS_EN = [
+  'Farvardin', 'Ordibehesht', 'Khordad', 'Tir', 'Mordad', 'Shahrivar',
+  'Mehr', 'Aban', 'Azar', 'Dey', 'Bahman', 'Esfand',
+]
+
 // Wide enough for historical letters and a few years of planning ahead.
 export const FIRST_SHAMSI_YEAR = 1398
 export const LAST_SHAMSI_YEAR = 1415

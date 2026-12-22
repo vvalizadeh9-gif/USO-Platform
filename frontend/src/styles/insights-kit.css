@@ -676,3 +676,8 @@ html[data-uep-motion='reduce'] :is(.ik-side, .ik-page, .ik-drawer-root, .ik-tip)
   .is-blocks .ik-marks > b, .ik-slim { display: none; }
   .ik-ends { display: none; }
 }
+/* Three long words: closer together, and a second line on the narrowest phone. */
+@media (max-width: 480px) {
+  .ik-head > .ik-words { flex-wrap: wrap; max-width: 100%; }
+  .ik-head > .ik-words:not(.is-small) button { padding: 0 8px; }
+}

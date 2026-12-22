@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import {
-  insightsNote,
   isFutureMonth,
   legacyKpiTarget,
   ownerColumn,
@@ -29,11 +28,6 @@ describe('old Roles performance links (UEP-48)', () => {
     expect(legacyKpiTarget('area', '?lens=rm&key=Nobakht&measure=dt'))
       .toBe('/reports/status?measure=dt&scope=rm%3ANobakht&tab=national')
     expect(legacyKpiTarget('area', '?lens=country&key=Whole+country')).toBe('/reports/status?tab=national')
-  })
-
-  it('names the scope in the breadcrumb', () => {
-    expect(insightsNote({ role: { name: 'PM' } })).toBe('as of today')
-    expect(insightsNote({ role: { name: 'Coordinator' } })).toBe('your provinces · as of today')
   })
 })
 
