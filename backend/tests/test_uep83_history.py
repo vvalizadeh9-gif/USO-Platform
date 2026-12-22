@@ -215,3 +215,21 @@ def test_review_rows_carry_the_date_and_the_reports(client, pm):
     assert row["execution_date"] == date.today().isoformat()
     assert row["reports"] == [{"id": r.json()["id"], "village_id": None, "name": "route.png",
                                "size": len(flow.PNG)}]
+
+
+def test_a_sites_card_says_where_it_is_and_names_its_villages(client, pm, full):
+    from app.models.workitem import Village
+
+    with SessionLocal() as db:
+        db.add(Village(work_item_id=full["id"], village_code="904", village_name="ده"))
+        db.commit()
+    listed = _row(client, pm, full["id"])
+    card = client.get(f"/api/v1/hc/sites/{full['id']}/card", headers=pm).json()
+    assert {k: card[k] for k in listed} == listed
+    assert "904" in {v["code"] for v in card["villages"]}
+    assert client.get("/api/v1/hc/sites/999999/card", headers=pm).status_code == 404
+
+
+def test_a_problem_names_the_team_that_gets_it(client, pm):
+    rows = client.get("/api/v1/reference/problem-categories", headers=pm).json()
+    assert {r["name"]: r["owner_role_name"] for r in rows}["Temp Power"] == "CpgPower"

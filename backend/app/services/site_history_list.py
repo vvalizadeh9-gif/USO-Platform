@@ -20,7 +20,9 @@ from app.models.submission import SubmissionItem
 from app.models.workitem import Assignment, DriveTest, Site, Village, WorkItem
 from app.services import workflow
 from app.services.acceptance_universe import dt_done_universe
+from app.services.dt_workflow import villages_of
 from app.services.submissions.follow_up import went_to_ict
+from app.services.tech_parser import parse_technologies
 from app.services.visibility import visible_work_item_ids
 
 #: The step a stage reads as. "submitted" is added for a DT-done site whose
@@ -91,6 +93,17 @@ def _rejected(db: Session, scoped: Select) -> dict[int, int]:
         .where(HcTask.work_item_id.in_(scoped), HcTask.overall_result == "NotReady")
         .group_by(HcTask.work_item_id)
     ).all())
+
+
+def _with_step(db: Session, rows: list[dict]) -> list[dict]:
+    """Where each row is now, in place of its stage."""
+    ids = [r["work_item_id"] for r in rows]
+    submitted, teams = _submitted_sites(db, ids), _open_teams(db, ids)
+    for row in rows:
+        step = STEPS.get(row.pop("stage"), "hc_assign")
+        row["step"] = SUBMITTED if step == "dt_done" and row["work_item_id"] in submitted else step
+        row["teams"] = teams.get(row["work_item_id"], [])
+    return rows
 
 
 def _matching(scoped: Select, q: str | None) -> Select:
@@ -166,10 +179,21 @@ def site_list(
     with_rejection = [r for r in rows if r["rejected"]]
     chosen = _order(with_rejection if rejected else rows, sort, descending)
     page = chosen[offset:] if limit is None else chosen[offset:offset + limit]
-    ids = [r["work_item_id"] for r in page]
-    submitted, teams = _submitted_sites(db, ids), _open_teams(db, ids)
-    for row in page:
-        step = STEPS.get(row.pop("stage"), "hc_assign")
-        row["step"] = SUBMITTED if step == "dt_done" and row["work_item_id"] in submitted else step
-        row["teams"] = teams.get(row["work_item_id"], [])
-    return {"rows": page, "total": len(chosen), "rejected_total": len(with_rejection)}
+    return {"rows": _with_step(db, page), "total": len(chosen), "rejected_total": len(with_rejection)}
+
+
+def site_card(db: Session, work_item_id: int) -> dict | None:
+    """One site in short: where it is now, and its villages."""
+    scoped = select(WorkItem.id).where(WorkItem.id == work_item_id)
+    wi = db.get(WorkItem, work_item_id)
+    found = db.execute(_matching(scoped, None)).one_or_none()
+    if wi is None or found is None:
+        return None
+    row = {
+        "work_item_id": wi.id, "site_code": found.site_code, "province": found.province,
+        "stage": found.current_stage, "rejected": _rejected(db, scoped).get(wi.id, 0),
+        "changed_at": _changed(db, scoped).get(wi.id) or _aware(found.launch_date_gregorian),
+        "site_type": wi.site_type, "technologies": parse_technologies(wi.requested_technology),
+        "villages": villages_of(db, [wi.id]).get(wi.id, []),
+    }
+    return _with_step(db, [row])[0]

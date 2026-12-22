@@ -186,6 +186,8 @@ class ProblemCategoryOut(ORMModel):
     id: int
     name: str
     active: bool
+    # UEP-83: the role that gets a fix of this category.
+    owner_role_name: str | None = None
 
 
 class ProblemCategoryCreate(BaseModel):
@@ -1211,6 +1213,13 @@ class SiteHistoryRow(BaseModel):
     step: str
     teams: list[str] = []
     changed_at: datetime | None = None
+
+
+class SiteCardOut(SiteHistoryRow):
+    """One site in short, beside its history (UEP-83)."""
+    site_type: str | None = None
+    technologies: list[str] = []
+    villages: list[SiteVillage] = []
 
 
 class SiteHistoryPage(BaseModel):

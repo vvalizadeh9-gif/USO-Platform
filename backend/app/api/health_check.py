@@ -55,6 +55,7 @@ from app.schemas import (
     HcReviewSubmit,
     HcTaskResultSubmit,
     HcTechnologyOut,
+    SiteCardOut,
     SiteHistoryPage,
 )
 from app.services import hc_queues
@@ -769,6 +770,26 @@ def site_history_list(
                                descending=dir == "desc", limit=limit, offset=offset)
 
 
+def _assert_site_in_scope(db: Session, user: User, work_item_id: int) -> None:
+    """Same answer for absent and out-of-scope, as everywhere else here."""
+    if work_item_id not in set(db.execute(visible_work_item_ids(user, db)).scalars()):
+        raise HTTPException(404, "Site not found")
+
+
+@router.get("/sites/{work_item_id}/card", response_model=SiteCardOut)
+def site_card(
+    work_item_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """UEP-83: the site beside its history: where it is now, its villages."""
+    _assert_site_in_scope(db, user, work_item_id)
+    card = site_list.site_card(db, work_item_id)
+    if card is None:
+        raise HTTPException(404, "Site not found")
+    return card
+
+
 @router.get("/sites/{work_item_id}/history", response_model=list[HcHistoryEvent])
 def site_history(
     work_item_id: int,
@@ -788,11 +809,7 @@ def site_history(
     Scoped like everything else now. Nobody who could legitimately see the site
     loses anything.
     """
-    if work_item_id not in set(
-        db.execute(visible_work_item_ids(user, db)).scalars()
-    ):
-        # Same answer for absent and out-of-scope, as everywhere else here.
-        raise HTTPException(404, "Site not found")
+    _assert_site_in_scope(db, user, work_item_id)
     return hc.site_history(db, work_item_id, with_start=start,
                            for_contractor=user.role.name == CONTRACTOR)
 
