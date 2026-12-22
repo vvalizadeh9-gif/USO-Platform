@@ -6,6 +6,8 @@ import { LAYERS, SHAPE_WORDS, figuresOf, fmtNumber, fmtShare, isBehind, sizeOf }
 
 /** A Persian name longer than this leaves the line on a narrow card. */
 const LONG_NAME = 14
+/** An English name longer than this is set smaller, so it is read whole. */
+const LONG_TITLE = 20
 
 /**
  * @param {{ layer: object, place: object | null, data: object, shapes: number, names: { whole: string, national: string },
@@ -20,7 +22,7 @@ export default function PlaceCard({ layer, place, data, shapes, names, persian, 
     <section className="ik-card is-place" aria-labelledby="im-place-title">
       <header>
         <div>
-          <h2 id="im-place-title" title={title}>{title}</h2>
+          <h2 id="im-place-title" title={title} className={title.length > LONG_TITLE ? 'is-long' : undefined}>{title}</h2>
           {place ? <About place={place} persian={persian} /> : <p>{shapes} {shapes === 1 ? words.one : words.many}</p>}
         </div>
         <div className="ik-tools">

@@ -246,6 +246,7 @@ describe('GlobalSearch', () => {
 describe('GROUP_LOOK', () => {
   it('maps every group to its Carbon icon', () => {
     expect(Object.fromEntries(Object.entries(GROUP_LOOK).map(([k, v]) => [k, v.icon]))).toEqual({
+      here: 'location',
       pages: 'document',
       sites: 'cell-tower',
       villages: 'home',

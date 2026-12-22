@@ -48,7 +48,7 @@ def gap_map(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> dict:
-    """ICT and CRA figures for every province (by its CPM province) and every
+    """The five layers' figures for every province (by its CPM province) and every
     CRA region, for the coverage map. PM sees the country; every other role
     sees only the villages that roll up to their own key."""
     return gaps.coverage_map(db, user)
@@ -56,17 +56,19 @@ def gap_map(
 
 @router.get("/map/export.xlsx", dependencies=[EXPORTER])
 def gap_map_export(
+    province: str | None = Query(None, description="Persian name: only this province's villages"),
+    region: str | None = Query(None, description="CRA region: only this region's villages"),
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    """UEP-71: the map's figures (country, provinces, CRA regions) as Excel,
-    same payload and same scope as ``/gaps/map``."""
-    content = map_export.build(gaps.coverage_map(db, user))
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%d")
+    """The map as Excel (UEP-77): every province and CRA region step by step,
+    then one row per village, of the whole scope or of the chosen place. Same
+    figures and same scope as ``/gaps/map``."""
+    export = map_export.build(db, user, province=province, region=region)
     return Response(
-        content=content,
+        content=export.content,
         media_type=_XLSX_MEDIA_TYPE,
-        headers={"Content-Disposition": f'attachment; filename="UEP-Map-figures-{stamp}.xlsx"'},
+        headers={"Content-Disposition": f'attachment; filename="{export.filename}"'},
     )
 
 

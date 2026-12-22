@@ -357,6 +357,7 @@ def test_pm_gets_every_province_and_every_region(client, actors):
         "rate": None,
         "low_sample": True,
         "sites": {"approved": 0, "reached": 0},
+        "villages": {"approved": 0, "reached": 0},
         # UEP-48: not compared (nothing reached), so no place in the ranking.
         "approval_rate": None,
         "rank": None,
@@ -749,16 +750,224 @@ def test_the_on_air_stretch_is_assigned_sites_that_are_on_air(client, actors):
     assert (total["onair"]["reached"], total["onair"]["stopped"]) == (8, 1)
 
 
-def test_the_map_export_is_a_workbook_of_the_same_figures(client, actors):
+# ----- UEP-77: every step in one shape, the workbook and the details panel ------
+
+LAYERS = ("onair", "dt", "ict", "cra", "both")
+UNITS = ("sites", "villages")
+#: The panel's selection for what a layer has pending.
+PENDING_FILTERS = {
+    "onair": ["col:on_air_pending"],
+    "dt": ["col:dt", "onair:yes"],
+    "ict": ["col:ict"],
+    "cra": ["col:cra"],
+    "both": ["col:both_pending"],
+}
+STEP_HEADERS = {
+    "onair": ("On air", "On air pending sites"),
+    "dt": ("Drive test done", "Drive test pending sites"),
+    "ict": ("ICT approved", "ICT pending villages"),
+    "cra": ("CRA approved", "CRA pending villages"),
+    "both": ("Both approved", "Both pending villages"),
+}
+
+
+def _layer_unit(layer):
+    return "sites" if layer in ("onair", "dt") else "villages"
+
+
+def _pending_of(row, layer, unit):
+    return row[layer][unit]["reached"] - row[layer][unit]["approved"]
+
+
+def _book(client, headers, status=200, **params):
     from io import BytesIO
 
     from openpyxl import load_workbook
 
-    response = client.get("/api/v1/gaps/map/export.xlsx", headers=actors["pm"])
-    assert response.status_code == 200, response.text
-    book = load_workbook(BytesIO(response.content))
-    assert book.sheetnames == ["Summary", "Provinces", "CRA regions"]
-    summary = list(book["Summary"].iter_rows(values_only=True))
-    assert summary[0][0] == "Name" and summary[1][0] == "National"
-    assert summary[1][1] == 8 and summary[1][3] == 40
-    assert len(list(book["Provinces"].iter_rows())) > 2
+    response = client.get("/api/v1/gaps/map/export.xlsx", headers=headers, params=params)
+    assert response.status_code == status, response.text
+    return load_workbook(BytesIO(response.content)) if status == 200 else None
+
+
+def _lines(sheet) -> list[dict]:
+    header, *rows = sheet.iter_rows(values_only=True)
+    return [dict(zip(header, row, strict=True)) for row in rows]
+
+
+def _panel(client, headers, filters):
+    params = [("f", f) for f in filters]
+    panel = client.get("/api/v1/kpi/status/panel", headers=headers, params=params)
+    assert panel.status_code == 200, panel.text
+    listed = client.get("/api/v1/kpi/status/panel/villages", headers=headers,
+                        params=[*params, ("limit", 500)])
+    file = client.get("/api/v1/kpi/status/panel/villages.xlsx", headers=headers, params=params)
+    return panel.json(), listed.json(), file
+
+
+@pytest.mark.parametrize("actor", ["pm", "rm", "coordinator", "contractor"])
+def test_every_layer_adds_up_in_sites_and_villages(client, actors, actor):
+    """Provinces and regions add up to the total, and the layer's own unit is
+    the pair of counts it is coloured by."""
+    payload = _map(client, actors[actor])
+    for layer in LAYERS:
+        for unit in UNITS:
+            for count in ("approved", "reached"):
+                whole = payload["total"][layer][unit][count]
+                for rows in (payload["provinces"], payload["regions"]):
+                    assert sum(r[layer][unit][count] for r in rows) == whole, (layer, unit, count)
+        for row in _shapes(payload):
+            unit = _layer_unit(layer)
+            assert row[layer][unit]["reached"] == row[layer]["reached"]
+            assert _pending_of(row, layer, unit) == row[layer]["stopped"]
+
+
+def test_the_steps_are_the_hand_worked_ones(client, actors):
+    total = _map(client, actors["pm"])["total"]
+    assert {layer: (total[layer]["sites"], total[layer]["villages"]) for layer in LAYERS} == {
+        "onair": ({"approved": 7, "reached": 8}, {"approved": 38, "reached": 40}),
+        "dt": ({"approved": 6, "reached": 7}, {"approved": 33, "reached": 38}),
+        "ict": ({"approved": 2, "reached": 6}, {"approved": 20, "reached": 33}),
+        "cra": ({"approved": 1, "reached": 6}, {"approved": 11, "reached": 33}),
+        "both": ({"approved": 0, "reached": 6}, {"approved": 9, "reached": 33}),
+    }
+
+
+@pytest.mark.parametrize("sheet,rows_key,label", [
+    ("Provinces", "provinces", "Province"), ("CRA regions", "regions", "CRA region"),
+])
+def test_the_workbook_says_what_the_map_says(client, actors, sheet, rows_key, label):
+    payload = _map(client, actors["pm"])
+    book = _book(client, actors["pm"])
+    assert book.sheetnames == ["Provinces", "CRA regions", "Villages"]
+    lines = _lines(book[sheet])
+    assert lines[-1][label] == "National"
+    assert lines[-2][label] == "No province"
+    names = [line[label] for line in lines[:-2]]
+    assert names == sorted(names, key=str.casefold)
+    figures = {row["name"]: row for row in payload[rows_key]}
+    figures |= {"National": payload["total"], "No province": figures.pop("Unknown province")}
+    assert set(figures) == {line[label] for line in lines}
+    for line in lines:
+        row = figures[line[label]]
+        assert line["Total sites"] == row["detail"]["delivery"]["assigned"]["sites"]
+        assert line["Total villages"] == row["detail"]["delivery"]["assigned"]["villages"]
+        for layer, (name, pending) in STEP_HEADERS.items():
+            unit = _layer_unit(layer)
+            part = row[layer][unit]
+            share = part["approved"] / part["reached"] if part["reached"] else None
+            assert line[f"{name} sites"] == row[layer]["sites"]["approved"]
+            assert line[f"{name} villages"] == row[layer]["villages"]["approved"]
+            assert line[f"{name} %"] == (share if share is None else pytest.approx(share))
+            assert line[pending] == _pending_of(row, layer, unit)
+
+
+def test_the_sheets_can_be_filtered_without_moving_the_total(client, actors):
+    book = _book(client, actors["pm"])
+    for sheet in book:
+        assert sheet.freeze_panes == "B2"
+        assert sheet["A1"].fill.fgColor.rgb == "00FFCC00"
+        total_lines = 0 if sheet.title == "Villages" else 1
+        assert sheet.auto_filter.ref.endswith(str(sheet.max_row - total_lines))
+    provinces = book["Provinces"]
+    shares = [c for c in provinces[1] if c.value.endswith("%")]
+    assert len(shares) == 5
+    assert {provinces.cell(row=2, column=c.column).number_format for c in shares} == {"0%"}
+
+
+def test_the_villages_sheet_is_the_scope_once_each(client, actors):
+    """The rows of the Status file, for whoever asks."""
+    from app.models.workitem import Village
+
+    lines = _lines(_book(client, actors["pm"])["Villages"])
+    db = SessionLocal()
+    codes = {code for (code,) in db.query(Village.village_code)}
+    db.close()
+    assert len(lines) == COUNTRY_VILLAGES
+    assert {line["Village ID"] for line in lines} == codes
+    status_file = client.get("/api/v1/kpi/status.xlsx", headers=actors["pm"])
+    from io import BytesIO
+
+    from openpyxl import load_workbook
+
+    assert _lines(load_workbook(BytesIO(status_file.content))["Villages"]) == lines
+
+
+@pytest.mark.parametrize("params,column,name,filename", [
+    ({"province": TEHRAN}, "Province", "Tehran", "UEP-Map-Tehran-"),
+    ({"region": "North"}, "CRA region", "North", "UEP-Map-North-"),
+])
+def test_a_chosen_place_keeps_its_own_villages(client, actors, params, column, name, filename):
+    payload = _map(client, actors["pm"])
+    rows = payload["provinces" if "province" in params else "regions"]
+    response = client.get("/api/v1/gaps/map/export.xlsx", headers=actors["pm"], params=params)
+    assert filename in response.headers["content-disposition"]
+    book = _book(client, actors["pm"], **params)
+    lines = _lines(book["Villages"])
+    assert {line[column] for line in lines} == {name}
+    assert len(lines) == _named(rows, name)["villages"]
+    # The other two sheets stay whole, to compare the place with.
+    assert _lines(book["Provinces"])[-1]["Total villages"] == COUNTRY_VILLAGES
+
+
+def test_an_unknown_place_is_refused(client, actors):
+    _book(client, actors["pm"], status=422, province="Nowhere")
+    _book(client, actors["pm"], status=422, province=TEHRAN, region="North")
+
+
+@pytest.mark.parametrize("actor,own,other", [
+    ("coordinator", {"province": ARDABIL}, {"province": TEHRAN}),
+    ("rm", {"region": "Azar"}, {"region": "North"}),
+    ("contractor", {"province": TEHRAN}, {"province": MAZANDARAN}),
+])
+def test_a_limited_account_exports_no_other_area(client, actors, actor, own, other):
+    payload = _map(client, actors[actor])
+    names = {row["name"] for row in payload["provinces"]}
+    book = _book(client, actors[actor])
+    lines = _lines(book["Provinces"])
+    assert lines[-1]["Province"] == "Your area"
+    assert {line["Province"] for line in lines[:-1]} <= names | {"No province"}
+    villages = _lines(book["Villages"])
+    assert len(villages) == payload["total"]["villages"]
+    assert {v["Province"] or "Unknown province" for v in villages} == names
+    assert 0 < len(_lines(_book(client, actors[actor], **own)["Villages"])) <= len(villages)
+    _book(client, actors[actor], status=403, **other)
+
+
+def test_the_export_needs_its_permission(client, actors):
+    _book(client, actors["admin"], status=403)
+
+
+@pytest.mark.parametrize("actor", ["pm", "rm", "coordinator", "contractor"])
+@pytest.mark.parametrize("layer", LAYERS)
+def test_the_details_are_what_the_layer_has_pending(client, actors, actor, layer):
+    """The panel, its list and its file hold the pending of the map, for the
+    whole scope and for each place on it."""
+    from io import BytesIO
+
+    from openpyxl import load_workbook
+
+    payload = _map(client, actors[actor])
+    places = [(payload["total"], [])]
+    places += [(row, [f"province:{row['key']}"]) for row in payload["provinces"] if row["key"]]
+    places += [(row, [f"province:{fa}" for fa in row["provinces"]])
+               for row in payload["regions"] if row["provinces"]]
+    checked = 0
+    for row, place in places:
+        if not row["villages"]:
+            continue
+        panel, listed, file = _panel(client, actors[actor], [*PENDING_FILTERS[layer], *place])
+        assert panel["unit"] == _layer_unit(layer)
+        for unit in UNITS if layer in ("onair", "dt") else ("villages",):
+            assert panel[unit] == _pending_of(row, layer, unit), (place, unit)
+        lines = _lines(load_workbook(BytesIO(file.content))["Villages"])
+        codes = [line["Village ID"] for line in lines]
+        assert codes == [v["village_id"] for v in listed["rows"]]
+        assert len(codes) == len(set(codes)) == panel["villages"]
+        checked += 1
+    assert checked > 1
+
+
+def test_the_on_air_filter_knows_two_answers(client, actors):
+    response = client.get("/api/v1/kpi/status/panel", headers=actors["pm"],
+                          params=[("f", "col:dt"), ("f", "onair:maybe")])
+    assert response.status_code == 422

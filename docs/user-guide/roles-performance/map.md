@@ -1,35 +1,52 @@
-# Roles Performance: Map
+# Insights: Map
 
-*For everyone who has Roles Performance.*
+*For everyone who opens Insights.*
 
-The Map tab shows ICT approval by province and CRA approval by CRA region,
-one map at a time. The whole map fits the window; nothing on the page scrolls.
+The Map shows **which province or CRA region is behind**, step by step. The PM
+and the general manager see the whole country. Everyone else sees their own
+area in colour and the rest in grey.
 
-* The PM and the general manager see the whole country.
-* Everyone else sees their own provinces coloured and the rest in grey.
+## Choose what the map shows
 
-The colour is the share of villages that got past the stage: ICT-approved out
-of drive-tested villages, and CRA-approved out of ICT-approved villages. A
-province or region with fewer than **10** villages in a stage is hatched and
-not coloured, for the same reason as "Not compared" on the other tabs.
-Hovering a shape shows its rate, in villages and in sites.
+Beside the title, choose the step: **On air**, **Drive test**, **ICT**, **CRA**
+or **Both** (ICT and CRA). The CRA step is drawn by CRA region, the others by
+province.
 
-## The detail panel
+At the right, two switches:
 
-Click a province (ICT map) or a CRA region (CRA map). Click again, press
-**Esc** or the close button to clear it. Every figure has two numbers, sites
-and villages. A site is one work item; it counts as approved when every one of
-its villages is.
+* **Done** or **Pending**: what is finished, or what is left.
+* **%** or **Qty**: the share, or the number.
 
-* **Delivery:** total assigned (a drive-test contractor set), total on air
-  (temporary or permanent launch) and total drive test, over every target
-  village.
-* **ICT** and **CRA:** approved and pending, over the drive-tested sites and
-  villages, with the approval rate. Each village count downloads the villages
-  it counts as an Excel file; site counts are plain numbers.
+The share is out of the step before: on air of all sites, drive test done of the
+on-air sites, and the approvals of the drive-tested villages. The darker the
+colour, the higher the figure. A place with fewer than **10** to compare is
+hatched and has no rank.
 
-The owner list that used to sit under the figures is gone. Lifecycle Gaps
-still lists who holds the pending villages.
+The colour scale is also a filter: press a step to keep only those places, and
+press it again to see all.
+
+## One place
+
+Click a place on the map or in the list. The card at the top right shows its
+steps in villages and sites, its share, and a black line for the country. Click
+the place again, press **Esc** or use the cross to clear it.
+
+The arrow opens the details: the villages behind the figure, which you can
+filter and download. You can also type the name of a province in the search
+at the top.
+
+## The list
+
+All provinces (or CRA regions) for the step and state you chose. Press a title
+to sort by it.
+
+## Export
+
+**Export** in the top bar has two choices:
+
+* **Excel**: the provinces, the CRA regions, and one row per village. When a
+  place is chosen, the villages are only of that place.
+* **PDF**: one page with the map as you see it, ready to send or print.
 
 ## Map data
 

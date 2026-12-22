@@ -39,7 +39,7 @@ async function open(page, tab = 'gaps') {
     // map, and the old ?tab=map link lands there.
     await page.goto('/reports/gaps?tab=map')
     await expect(page).toHaveURL(/\/reports\/map/)
-    await expect(page.getByTestId('cov-map-dt')).toBeVisible()
+    await expect(page.getByTestId('map-dt')).toBeVisible()
   } else {
     await page.goto('/reports/lifecycle-gaps')
     await expect(page.getByRole('heading', { name: 'Waiting for approval' })).toBeVisible()
@@ -143,17 +143,6 @@ test.describe('export behind every number', () => {
     await page.getByRole('button', { name: /ICT pending: 1,391 villages/ }).click()
     const row = page.getByRole('dialog').getByRole('button', { name: /Province Tehran\) to Excel$/ })
     const { clicked, rows } = await download(page, row)
-    expect(rows).toBe(clicked)
-  })
-
-  test('a map panel figure downloads its villages in that province', async ({ page }) => {
-    await open(page, 'map')
-    await page.getByRole('group', { name: 'Layer' }).getByRole('button', { name: /^ICT/ }).first().click()
-    await expect(page.getByTestId('cov-map-ict')).toBeVisible()
-    await page.locator('[data-shape="تهران"]').click({ force: true })
-    const panel = page.getByRole('complementary', { name: 'Detail' })
-    const button = panel.getByRole('button', { name: /^Export .* \(ICT pending · Tehran\)/ }).first()
-    const { clicked, rows } = await download(page, button)
     expect(rows).toBe(clicked)
   })
 })

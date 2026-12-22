@@ -23,8 +23,11 @@ from app.services.performance import groupings as G
 from app.services.performance import status as S
 from app.services.performance import village_rows, waiting
 
-F_COLUMN, F_REASON, F_AGE = "col", "reason", "age"
-FILTER_KEYS = (F_COLUMN, F_REASON, F_AGE, *G.GROUPINGS)
+F_COLUMN, F_REASON, F_AGE, F_ON_AIR = "col", "reason", "age", "onair"
+FILTER_KEYS = (F_COLUMN, F_REASON, F_AGE, F_ON_AIR, *G.GROUPINGS)
+#: UEP-77: the Map's drive test counts on-air sites only. A staff "dt" column
+#: is on air already; a contractor's is every site not drive-tested.
+ON_AIR_LABELS = {"yes": "On air", "no": "Not on air"}
 #: Most filters of one request. A column has a few dozen reasons at most.
 MAX_FILTERS = 80
 #: The panel's sections, in the order it shows them.
@@ -37,6 +40,7 @@ STAGE_LABELS = {
     S.COLUMN_DT: "Drive test not done", S.COLUMN_ICT: "ICT not approved", S.COLUMN_CRA: "CRA not approved",
     "assigned": "Total villages", "on_air": "On air", "dt_done": "Drive test done",
     "ict_approved": "ICT approved", "cra_approved": "CRA approved", "both_approved": "Both approved",
+    S.STAGE_NOT_ON_AIR: "Not on air", S.STAGE_NOT_BOTH: "Not approved by both",
 }
 OWN_STAGE_LABELS = {**STAGE_LABELS, "assigned": "Assigned to you"}
 AGE_LABELS = {**{key: label for _, key, label in waiting.AGE_BANDS}, waiting.NO_DATE: waiting.NO_DATE_LABEL}
@@ -63,7 +67,7 @@ class Selection:
 
     @property
     def counts_sites(self) -> bool:
-        return self.stage == S.COLUMN_DT
+        return self.stage in S.SITE_STAGES
 
 
 def parse_filters(raw: list[str] | None) -> Filters:
@@ -82,6 +86,8 @@ def parse_filters(raw: list[str] | None) -> Filters:
         raise HTTPException(422, f"One col is needed, one of {', '.join(stages)}")
     if any(age not in AGE_LABELS for age in out.get(F_AGE, ())):
         raise HTTPException(422, f"age must be one of {', '.join(AGE_LABELS)}")
+    if any(value not in ON_AIR_LABELS for value in out.get(F_ON_AIR, ())):
+        raise HTTPException(422, f"onair must be one of {', '.join(ON_AIR_LABELS)}")
     return out
 
 
@@ -95,7 +101,7 @@ def _items(db: Session, s: S.Status, stage: str) -> list[Item]:
     tag = G.tagger(db)
 
     def holders_of(v: F.VillageNow) -> dict[str, str]:
-        return tag(v.site.province_fa, v.site.contractor)
+        return {**tag(v.site.province_fa, v.site.contractor), F_ON_AIR: "yes" if v.site.on_air else "no"}
 
     if stage in S.STAGES:
         return [Item(v, holders_of(v)) for v in s.stages[stage]]
@@ -139,6 +145,8 @@ def _wanted_sections(user, sel: Selection) -> list[tuple[str, str]]:
 def _value_label(key: str, value: str) -> str:
     if key == F_AGE:
         return AGE_LABELS[value]
+    if key == F_ON_AIR:
+        return ON_AIR_LABELS[value]
     return G.label(key, value) if key in G.GROUPINGS else value
 
 

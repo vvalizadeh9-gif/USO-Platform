@@ -80,7 +80,13 @@ from app.services.visibility import visible_work_item_ids
 COLUMN_DT, COLUMN_ICT, COLUMN_CRA = "dt", "ict", "cra"
 COLUMNS = (COLUMN_DT, COLUMN_ICT, COLUMN_CRA)
 #: Chain steps a number can be clicked on, besides the three columns.
-STAGES = ("assigned", "on_air", "dt_done", "ict_approved", "cra_approved", "both_approved")
+STAGE_NOT_ON_AIR, STAGE_NOT_BOTH = "on_air_pending", "both_pending"
+#: The last two are the Map's (UEP-77): what is pending where Status has no
+#: column. The chain does not show them.
+STAGES = ("assigned", "on_air", "dt_done", "ict_approved", "cra_approved", "both_approved",
+          STAGE_NOT_ON_AIR, STAGE_NOT_BOTH)
+#: Counted in sites, as the card or layer that is clicked is.
+SITE_STAGES = frozenset({COLUMN_DT, STAGE_NOT_ON_AIR})
 DRILL_UNITS = ("villages", "sites")
 
 #: The three states every count on Status is split by (UEP-76): moving or
@@ -288,6 +294,8 @@ def _stages(villages: list[F.VillageNow], own: bool) -> dict[str, list[F.Village
         "ict_approved": [v for v in villages if v.ict],
         "cra_approved": [v for v in villages if v.cra],
         "both_approved": [v for v in villages if v.fully],
+        STAGE_NOT_ON_AIR: [v for v in villages if not v.site.on_air],
+        STAGE_NOT_BOTH: [v for v in villages if v.site.dt_done and not v.fully],
     }
 
 
@@ -616,9 +624,9 @@ def count(villages) -> dict:
 
 
 def counted_id(stage: str, village: F.VillageNow) -> int:
-    """What one village adds to a stage's count: its site for the drive test
-    column, itself everywhere else (UEP-56)."""
-    return village.site.id if stage == COLUMN_DT else village.id
+    """What one village adds to a stage's count: its site for the stages
+    counted in sites, itself everywhere else (UEP-56)."""
+    return village.site.id if stage in SITE_STAGES else village.id
 
 
 def _approved_sites(villages, test) -> int:

@@ -235,8 +235,8 @@ button.ik-field {
 
 /* Export with its word, and a menu of files. */
 .ik-export { position: relative; flex: none; }
-.ik-export-button { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px 0 10px; border: 0; border-radius: var(--uep-hm-r-tile); background: none; font-weight: var(--uep-weight-semibold); transition: background-color var(--uep-hm-fast); }
-.ik-export-button:is(:hover, [aria-expanded='true']) { background: var(--uep-hm-pale); }
+.ik-page .ik-export-button { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px 0 10px; border: 0; border-radius: var(--uep-hm-r-tile); background: none; font-weight: var(--uep-weight-semibold); transition: background-color var(--uep-hm-fast); }
+.ik-page .ik-export-button:is(:hover, [aria-expanded='true']) { background: var(--uep-hm-pale); }
 .ik-export-button[aria-busy='true'] { opacity: .5; }
 .ik-export-menu button { display: block; width: 100%; padding: 8px 16px; border: 0; border-radius: var(--uep-hm-r-tile); background: none; text-align: left; white-space: nowrap; }
 .ik-export-menu button:is(:hover, :focus-visible) { background: var(--uep-hm-soft); }

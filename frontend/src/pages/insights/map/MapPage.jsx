@@ -18,6 +18,7 @@ import { useMapExport } from './useMapExport'
 import { useMapView } from './useMapView'
 import '../../../styles/map-page.css'
 
+const NO_PARAMS = {}
 const LAYER_WORDS = LAYERS.map(({ key, tab }) => ({ value: key, label: tab }))
 const FILES = [
   { key: 'excel', name: 'Excel', hint: 'Provinces, CRA regions, villages' },
@@ -58,7 +59,7 @@ export default function MapPage() {
   const { user } = useAuth()
   const view = useMapView()
   const { layer, measure } = view
-  const { data, error, reload } = useFetch('/gaps/map')
+  const { data, error, reload } = useFetch('/gaps/map', NO_PARAMS)
   const model = useModel(data, view)
   const [details, setDetails] = useState(false)
   const { busy, save } = useMapExport(model)

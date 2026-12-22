@@ -72,7 +72,7 @@ async function check(page, name, viewport, include = '.uep-shell', skip = []) {
   expect.soft(m.rail, `${name} rail`).toBeGreaterThanOrEqual(0)
   // Map labels keep their contrast through an SVG halo axe cannot see; see
   // coverageMapBands.test.js for their ink-on-band check.
-  const { violations } = await new AxeBuilder({ page }).include(include).exclude('.ins-ml').withTags(TAGS)
+  const { violations } = await new AxeBuilder({ page }).include(include).withTags(TAGS)
     .disableRules(skip).analyze()
   expect.soft(
     violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).slice(0, 3).join(', ')}`),
@@ -104,7 +104,7 @@ for (const viewport of VIEWPORTS) {
       await expect(page.getByRole('heading', { name: 'Your provinces' })).toBeVisible()
       await check(page, 'area', viewport)
       await page.goto('/reports/map')
-      await expect(page.getByTestId('cov-map-dt')).toBeVisible()
+      await expect(page.getByTestId('map-dt')).toBeVisible()
       await check(page, 'map', viewport)
     })
 

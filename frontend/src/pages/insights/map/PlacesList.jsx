@@ -14,13 +14,14 @@ const capital = (word) => word[0].toUpperCase() + word.slice(1)
  */
 export default function PlacesList({ layer, measure, rows, unplaced, total, sort, chosen, near, onSort, onChoose, onNear }) {
   const box = useRef(null)
-  useEffect(() => {
-    if (chosen) box.current?.querySelector('tr.is-on')?.scrollIntoView?.({ block: 'nearest' })
-  }, [chosen])
   const view = `${layer.key}|${measure.state}|${measure.form}|${sort.key}|${sort.dir}`
+  // Another list starts at its top; the chosen place is always in view.
   useEffect(() => {
     if (box.current) box.current.scrollTop = 0
   }, [view])
+  useEffect(() => {
+    if (chosen) box.current?.querySelector('tr.is-on')?.scrollIntoView?.({ block: 'nearest' })
+  }, [chosen, view])
 
   const { state } = measure
   const longest = Math.max(1, total.rate ?? 0, ...rows.map((r) => r.rate ?? 0))

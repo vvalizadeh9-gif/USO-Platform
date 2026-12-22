@@ -32,6 +32,9 @@ export function textEms(text, weight) {
   return ctx.measureText(text).width / 100
 }
 
+/** The page sets numbers in figures of one width, that of the 0. */
+const numberEms = (text) => textEms(text.replace(/\d/g, '0'), 600)
+
 const paths = new Map()
 function isInside(path, x, y) {
   const ctx = measuringPen()
@@ -57,7 +60,7 @@ function fits(path, box) {
 export function placeLabels(labels, type, { chosen = null, taken = [] } = {}) {
   const sized = labels.map((label) => {
     const [x, y] = label.at
-    const value = textEms(label.value, 600) * type
+    const value = numberEms(label.value) * type
     const whole = { width: Math.max(value, textEms(label.name, 500) * type), top: (NAME_AT - ABOVE) * type, bottom: (VALUE_AT + BELOW) * type }
     const alone = { width: value, top: (ALONE_AT - ABOVE) * type, bottom: (ALONE_AT + BELOW) * type }
     const both = fits(label.path, boxAt(x, y, whole.width, whole.top, whole.bottom))

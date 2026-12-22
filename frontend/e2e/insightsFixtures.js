@@ -27,13 +27,12 @@ export function rankedMap() {
   const step = (done, base, unit) => {
     const [passed, reached] = [done[unit], base[unit]]
     return { stopped: reached - passed, reached, rate: null, low_sample: reached < gapsMap.low_sample_threshold,
-      sites: { approved: done.sites, reached: base.sites } }
+      sites: { approved: done.sites, reached: base.sites }, villages: { approved: done.villages, reached: base.villages } }
   }
   const extra = (r) => {
-    const { delivery: d, ict, cra } = r.detail
-    const both = { approved: { sites: Math.round(cra.approved.sites * 0.8), villages: Math.round(cra.approved.villages * 0.8) } }
+    const { delivery: d, ict, cra, both } = r.detail
     return {
-      ...r, detail: { ...r.detail, both },
+      ...r,
       onair: step(d.on_air, d.assigned, 'sites'), dt: step(d.dt, d.on_air, 'sites'),
       ict: step(ict.approved, d.dt, 'villages'), cra: step(cra.approved, d.dt, 'villages'), both: step(both.approved, d.dt, 'villages'),
     }

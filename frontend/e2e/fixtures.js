@@ -4,6 +4,8 @@
 // is more content than the screen can hold.
 
 import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { currentShamsiPeriod } from '../src/lib/shamsi.js'
 
 export const PM = {
@@ -327,7 +329,7 @@ export const kpiLenses = { selectable: true, options: {} }
 // The detail panels' owner rows are split from each shape's own figures, so
 // they add up the way the server's folds do.
 
-const IRAN = JSON.parse(readFileSync(new URL('../src/pages/insights/map/iranMap.json', import.meta.url), 'utf8'))
+const IRAN = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/pages/insights/map/iranMap.json'), 'utf8'))
 
 const stretchFig = (stopped, reached) => ({
   stopped,
@@ -338,28 +340,35 @@ const stretchFig = (stopped, reached) => ({
 
 const fig = (sites, villages) => ({ sites, villages })
 
-function panelFigures(base, ictRate, craRate) {
+/** `base` drive-tested villages, a share of those on air, themselves a share
+ * of all: spread over the provinces so that the map has every colour. */
+function panelFigures(base, ictRate, craRate, i) {
   const ictApproved = Math.round(base * ictRate)
   const craApproved = Math.round(base * craRate)
+  const bothApproved = Math.round(craApproved * 0.8)
+  const onAir = Math.round(base / (0.2 + ((i * 17) % 78) / 100))
+  const assigned = Math.round(onAir / (0.6 + ((i * 11) % 38) / 100))
   const sites = (n) => Math.round(n / 1.6)
   return {
     delivery: {
-      assigned: fig(sites(base * 1.2), Math.round(base * 1.2)),
-      on_air: fig(sites(base * 1.1), Math.round(base * 1.1)),
+      assigned: fig(sites(assigned), assigned),
+      on_air: fig(sites(onAir), onAir),
       dt: fig(sites(ictApproved) + sites(base - ictApproved), base),
     },
     ict: { approved: fig(sites(ictApproved), ictApproved), pending: fig(sites(base - ictApproved), base - ictApproved) },
     cra: { approved: fig(sites(craApproved), craApproved), pending: fig(sites(ictApproved) + sites(base - ictApproved) - sites(craApproved), base - craApproved) },
+    both: { approved: fig(sites(bothApproved), bothApproved) },
   }
 }
 
 const withSites = (f) => ({ ...f, sites: { approved: Math.round((f.reached - f.stopped) / 1.6), reached: Math.round(f.reached / 1.6) } })
 
 const mapProvinces = Object.entries(IRAN.provinces).map(([key, shape], i) => {
-  const base = 60 + ((i * 37) % 340)
+  // Qom has too few to compare.
+  const base = key === 'قم' ? 4 : 60 + ((i * 37) % 340)
   const ictRate = 0.2 + ((i * 13) % 75) / 100
   const craRate = Math.min(ictRate, 0.15 + ((i * 29) % 70) / 100)
-  const figures = panelFigures(base, ictRate, craRate)
+  const figures = panelFigures(base, ictRate, craRate, i)
   const reached = base + 40
   const ictStopped = Math.round(reached * (1 - ictRate))
   const craReached = reached - ictStopped

@@ -68,9 +68,26 @@ export function figuresOf(row, key) {
 
 /** The sites and villages that are at one step, for the steps card and the files. */
 export function sizeOf(row, key) {
-  const { delivery = {}, ict, cra, both } = row?.detail ?? {}
-  const at = { total: delivery.assigned, onair: delivery.on_air, dt: delivery.dt, ict: ict?.approved, cra: cra?.approved, both: both?.approved }
-  return at[key] ?? { sites: 0, villages: 0 }
+  if (key === 'total') return row?.detail?.delivery.assigned ?? { sites: 0, villages: 0 }
+  const { sites, villages } = row?.[key] ?? {}
+  return { sites: sites?.approved ?? 0, villages: villages?.approved ?? 0 }
+}
+
+/** What each layer has pending, as the details panel names it. The drive test
+ * layer counts on-air sites only, also for a contractor. */
+const PENDING = Object.freeze({
+  onair: [{ key: 'col', value: 'on_air_pending' }],
+  dt: [{ key: 'col', value: 'dt' }, { key: 'onair', value: 'yes' }],
+  ict: [{ key: 'col', value: 'ict' }],
+  cra: [{ key: 'col', value: 'cra' }],
+  both: [{ key: 'col', value: 'both_pending' }],
+})
+
+/** The panel's filters for one layer and place. A CRA region is asked for by
+ * its provinces, which every account may filter by. */
+export function pendingSelection(layer, place) {
+  const provinces = !place ? [] : layer.shape === 'region' ? place.row.provinces : [place.id]
+  return [...PENDING[layer.key], ...provinces.map((value) => ({ key: 'province', value }))]
 }
 
 const bandOfShare = (value) => BANDS.findIndex((band) => value < band.below)

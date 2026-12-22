@@ -4,15 +4,16 @@ import { useToast } from '../../context/ToastContext'
 import { describeBlobError, filenameFrom, saveBlob } from '../../lib/download'
 
 /** Saves a file the server builds; a failure is told in a toast.
- * @returns {{ busy: boolean, save: (path: string, params: object, fallbackName: string) => Promise<void> }} */
+ * The file has the server's name; `rename` gives it the caller's instead.
+ * @returns {{ busy: boolean, save: (path: string, params: object, name: string, options?: { rename?: boolean }) => Promise<void> }} */
 export function useFileExport() {
   const toast = useToast()
   const [busy, setBusy] = useState(false)
-  const save = useCallback(async (path, params, fallbackName) => {
+  const save = useCallback(async (path, params, name, { rename = false } = {}) => {
     setBusy(true)
     try {
       const res = await api.get(path, { params, paramsSerializer: { indexes: null }, responseType: 'blob' })
-      saveBlob(res.data, filenameFrom(res.headers, fallbackName))
+      saveBlob(res.data, rename ? name : filenameFrom(res.headers, name))
     } catch (err) {
       toast.error('Export failed', await describeBlobError(err))
     } finally {

@@ -823,8 +823,7 @@ in 1405. Since UEP-09 it answers two questions, one tab each:
 | What happened in a month, and who does it belong to? | **Month** (PM, Viewer) |
 | Where do things stand today, against national? | **Area** (PM, Viewer) / **My area** (everyone else) |
 
-**Map** is the Lifecycle Gaps coverage map (`/gaps/map`, `CoverageMap.jsx`)
-embedded unchanged. The Performance and Compare tabs were removed in UEP-09,
+**Map** is the Insights Map page (`pages/insights/map/`), served by `/gaps/map`. The Performance and Compare tabs were removed in UEP-09,
 with the per-person monthly trend and the UEP activity measures (filings,
 validations, response times); old `/reports/kpi/performance` and `/compare`
 links land on the role's first tab with `?lens=&key=` kept.
@@ -1484,34 +1483,33 @@ over 20,000 villages the response is streamed in chunks.
 
 ### The coverage map (`GET /gaps/map`)
 
-ICT approval by province and CRA approval by CRA region, one map at a time (a
-segmented control switches; switching clears the selection). The map counts
-every هدف village (no on-air rule) and reads each authority on its own
-stretch: ICT is drive-test-done-not-ICT-approved over drive-test-done, CRA is
-ICT-approved-not-CRA-approved over ICT-approved. A region is the fold of its
-provinces, so a region can never disagree with the provinces inside it. The
-six fixed bands, the labels and the low-sample hatch are unchanged.
+The data of the Insights Map (UEP-77): one row per province, one per CRA region
+and a total, over five layers. A region is the fold of its provinces, so it can
+never disagree with them. The map counts هدف villages only.
 
-Beside the map, a detail panel that is empty until a shape is clicked (a
-second click, ✕ or Esc clears it). Its figures are a `detail` block on every
-province, region and the total:
+| Layer | Done | Out of | Share in |
+|---|---|---|---|
+| `onair` | on air | every site | sites |
+| `dt` | on air and drive-tested | on-air sites | sites |
+| `ict`, `cra`, `both` | approved | drive-tested villages | villages |
 
-    detail: { delivery: { assigned, on_air, dt },
-              ict: { approved, pending }, cra: { approved, pending } }
+Every layer has `sites` and `villages`, each `{approved, reached}`; pending is
+the difference. The bases are those of Status, with one deliberate difference:
+the `dt` layer leaves out a drive-tested site that is not on air, so done and
+pending always add up to its base. Site counts come from `_site_grid`, one row
+per work item, then one GROUP BY; a site is approved when every one of its
+villages is. The `detail` block (`{sites, villages}` per step) feeds the totals.
 
-and every leaf is `{sites, villages}`. Villages for ICT and CRA are the Gaps
-tab's counters (`ict_approved`/`pending_ict`, `cra_approved`/`pending_cra`, a
-fold of `_gap_grid`), so each exports exactly. Sites come from `_site_grid`:
-one row per work item (its live هدف villages and how many each authority
-approved), then one GROUP BY (province, DT SC contractor). A work item has one
-Site (one province) and one contractor, so site counts add across cells like
-villages. A site is approved when every one of its villages is; pending is the
-rest of the base. The panel's base is the DT-done sites for both authorities
-(ICT and CRA are parallel there, as on the Gaps tab); the map's own stretches,
-in `ict.sites`/`cra.sites` for the tooltip, are ICT over DT-done sites and CRA
-over ICT-approved sites. Delivery counts the whole هدف universe: assigned is a
-DT SC contractor set, on air is a temporary or permanent launch, DT is
-`dt_status == Done`. `tests/test_gaps_map.py`, `tests/test_gaps_export.py`.
+**Scope.** `resolve_scope`, as everywhere. A contractor's rows are its
+`visible_work_item_ids`, the same sites as its Status page.
+
+**Excel** (`GET /gaps/map/export.xlsx?province=|region=`,
+`services/map_export.py`): *Provinces* and *CRA regions* are written from the
+payload above, *Villages* from Status' `village_rows`, narrowed to the place.
+Both parameters or an unknown place is a 422, a place outside a limited account's
+area a 403. **PDF** is drawn in the browser (`mapPdf.js`), with no endpoint.
+
+`tests/test_gaps_map.py`, `tests/test_gaps_export.py`.
 
 ### Deliberately not built
 
