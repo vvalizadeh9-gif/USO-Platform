@@ -9,7 +9,7 @@ import { useTicks } from '../useTicks'
 import { plural } from '../words'
 import * as api from './api'
 import BatchLetters from './BatchLetters'
-import { MOJRI, mojriParts, shamsiDay } from './format'
+import { MOJRI, shamsiDay } from './format'
 import { canSend, newLetter } from './letter'
 import LetterFields from './LetterFields'
 import { ShareButton } from './SharePanel'
@@ -37,16 +37,13 @@ function CardHead({ batch, villageIds, isWhole, onCancel }) {
   const { openPanel, canAct, summary } = useSubmissions()
   const isDraft = batch.status === 'draft'
   const day = shamsiDay(batch.letters.mtn?.date)
-  const parts = mojriParts(batch.mojri)
   return (
     <header className="dta-head">
       <div>
         <h2>Batch #{batch.number}</h2>
         <p>{plural(batch.villages_count, 'village')}, {plural(batch.sites_count, 'site')}{day && `, sent ${day}`}{batch.imported && ', imported'}</p>
       </div>
-      {isDraft ? <Chip>Draft</Chip> : (
-        <span className="dta-legend">{parts.map((part) => <span key={part.tone}><i className={`is-${part.tone}`} />{part.count} {part.words}</span>)}</span>
-      )}
+      {isDraft && <Chip>Draft</Chip>}
       <span className="dta-tools">
         <ShareButton villageIds={villageIds} batch={isWhole && !summary.scoped ? batch.number : undefined} from={`batch #${batch.number}`} counted />
         <button type="button" className="ik-second-button" onClick={() => openPanel({ kind: 'text', number: batch.number, text: batch.letter_text })}>Letter text</button>

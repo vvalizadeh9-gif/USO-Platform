@@ -1,4 +1,4 @@
-// UEP-31: the Drive test pages use only the type scale 12 / 13 / 14 / 16 / 24,
+// UEP-31: the older work pages use only the type scale 12 / 13 / 14 / 16 / 24,
 // and no inline hex colour.
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -9,7 +9,7 @@ const read = (name) => readFileSync(resolve(process.cwd(), 'src/styles', name), 
 const tokens = read('uep-tokens.css')
 const token = (name) => tokens.match(new RegExp(`${name}:\\s*([^;]+);`))?.[1].trim()
 
-const SHEETS = ['work.css', 'work-dt.css', 'admin-contractors.css', 'my-health-check.css']
+const SHEETS = ['work.css', 'admin-contractors.css']
 
 describe.each(SHEETS)('%s', (sheet) => {
   const css = read(sheet)

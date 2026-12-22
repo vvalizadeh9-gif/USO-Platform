@@ -27,7 +27,7 @@ const FIRST_SORT = { key: 'waiting', dir: -1 }
 const keyOf = (row) => row.item_id
 const COLUMNS = [
   siteColumn(), VILLAGE_ID_COLUMN, VILLAGE_COLUMN,
-  { key: 'batch', label: 'Batch', className: 'dta-c-batch', cell: (row) => <BatchLink number={row.batch_number} /> },
+  { key: 'batch', label: 'Batch', className: 'dta-c-no', cell: (row) => <BatchLink number={row.batch_number} /> },
   { key: 'waiting', label: 'Waiting', className: 'dta-c-day', cell: (row) => <b className="dta-bad">{row.waiting_days} d</b> },
   { key: 'raised', label: 'With ICT', cell: (row) => (row.raised_at ? <span title={row.raised_note || undefined}>Raised {shamsiDay(row.raised_at)}{row.raised_note && <>, <Fa>{row.raised_note}</Fa></>}</span> : <span className="dta-quiet">Not raised</span>) },
 ]

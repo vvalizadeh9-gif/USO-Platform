@@ -32,7 +32,7 @@ const isLate = (row) => (daysLeft(row) ?? 0) < 0
 const isTyped = (form) => Boolean(form.date || form.comment || form.cannot || Object.keys(form.reports).length)
 
 const columnsOf = (view) => [
-  siteColumn((row) => row.status === 'sent_back' && <Chip title={row.sent_back_comment || undefined}>Sent back</Chip>),
+  { ...siteColumn((row) => row.status === 'sent_back' && <Chip title={row.sent_back_comment || undefined}>Sent back</Chip>), className: 'dta-c-note' },
   VILLAGES_COLUMN, PROVINCE_COLUMN,
   { key: 'tech', label: 'Technology', className: 'dta-c-con', cell: (row) => (row.requested_technologies || []).join(', ') },
   view === 'todo'

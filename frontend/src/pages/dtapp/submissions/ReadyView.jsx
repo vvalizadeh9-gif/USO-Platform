@@ -18,7 +18,7 @@ import { REASONS, cycleOf, shamsiDay } from './format'
 import { ShareButton } from './SharePanel'
 import SubmissionsView from './SubmissionsView'
 import { useSubmissions, useViewReload } from './submissionsContext'
-import { useUnticked } from './useUnticked'
+import { useVillageTicks } from './useVillageTicks'
 import VillagePicker from './VillagePicker'
 
 const NO_ROWS = []
@@ -82,8 +82,7 @@ function NextBatch({ sites, villageIds, busy, onDraft, onClear }) {
   )
 }
 
-/** Ready: the sites whose villages can go to ICT, all of them ticked, and the
- * draft of the next batch (UEP-83). */
+/** Ready: the sites whose villages can go to ICT, and the draft of the next batch (UEP-83). */
 export default function ReadyView({ find }) {
   const { summary, decisions, canAct } = useSubmissions()
   const navigate = useNavigate()
@@ -95,18 +94,18 @@ export default function ReadyView({ find }) {
   useViewReload(list.reload)
   const rows = list.data?.sites ?? NO_ROWS
   const table = useListView(rows, { selects: SELECTS, values: VALUES, desc: DESC, sort: FIRST_SORT, find })
-  const { off, toggleVillage, toggleSites, chosenOf, isWhole, clear } = useUnticked()
+  const { ticked, toggleVillage, toggleSites, chosenOf, isWhole, clear } = useVillageTicks()
   const chosen = table.shown.filter((site) => chosenOf(site).length)
   const villageIds = chosen.flatMap(chosenOf)
   const { onExport, exporting } = useExport(() => ({ url: '/submissions/share/excel', body: { village_ids: table.shown.flatMap((site) => site.villages.map((v) => v.id)) }, name: 'ready-to-submit.xlsx' }))
 
   const columns = useMemo(() => [
     siteColumn(),
-    { key: 'villages', label: 'Villages', className: 'dta-c-pick', cell: (site) => <VillagePicker site={site} off={off} readOnly={!canAct} onToggle={toggleVillage} /> },
+    { key: 'villages', label: 'Villages', className: 'dta-c-pick', cell: (site) => <VillagePicker site={site} ticked={ticked} readOnly={!canAct} onToggle={toggleVillage} /> },
     PROVINCE_COLUMN,
     { key: 'reason', label: 'Reason', className: 'dta-c-con', cell: (site) => <span title={reasonWords(site)}>{reasonWords(site)}</span> },
     { key: 'done', label: 'DT done', className: 'dta-c-date', cell: (site) => shortDay(site.dt_date) },
-  ], [off, canAct, toggleVillage])
+  ], [ticked, canAct, toggleVillage])
 
   const toggle = useCallback((site) => { if (canAct && canGo(site)) toggleSites([site]) }, [canAct, toggleSites])
   const draft = async () => {
@@ -139,7 +138,7 @@ export default function ReadyView({ find }) {
               empty="No sites match these filters." ticks={canAct ? new Set(chosen.map(keyOf)) : undefined} canTick={canGo} isPart={(site) => !isWhole(site)}
               onTick={toggle} onTickAll={() => toggleSites(table.shown.filter(canGo))} tickName={(site) => site.site_code} onChoose={canAct ? toggle : undefined} />
           </WorkCard>
-          <NextBatch sites={chosen} villageIds={villageIds} busy={decisions.busy} onDraft={draft} onClear={() => clear(table.shown)} />
+          <NextBatch sites={chosen} villageIds={villageIds} busy={decisions.busy} onDraft={draft} onClear={clear} />
         </div>
       )}
     </SubmissionsView>

@@ -23,7 +23,7 @@ const keyOf = (row) => row.village_id
 const COLUMNS = [
   siteColumn(), VILLAGE_ID_COLUMN, VILLAGE_COLUMN, PROVINCE_COLUMN,
   { key: 'state', label: 'State', cell: (row) => <StateMark state={villageStatus(row)} /> },
-  { key: 'batch', label: 'Batch', className: 'dta-c-batch', cell: (row) => <BatchLink number={row.batch_number} none={row.outside_uep ? undefined : ''} /> },
+  { key: 'batch', label: 'Batch', className: 'dta-c-no', cell: (row) => <BatchLink number={row.batch_number} none={row.outside_uep ? undefined : ''} /> },
   { key: 'letter', label: 'MTN letter', className: 'dta-c-date', cell: (row) => shamsiDay(row.mtn_letter_date) },
 ]
 

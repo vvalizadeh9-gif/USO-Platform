@@ -2,7 +2,6 @@ import { useCallback, useMemo, useState } from 'react'
 import api from '../../api/client'
 import SortList from '../../components/work-kit/SortList'
 import WorkCard from '../../components/work-kit/WorkCard'
-import { roleLabel } from '../../lib/roles'
 import { BASE_VALUES, PROVINCE_COLUMN, RoundChip, WaitCell, siteColumn, waitScale } from './cells'
 import DtAppPage, { NothingHere } from './DtAppPage'
 import FixCard from './FixCard'
@@ -11,9 +10,10 @@ import { listExport, useExport } from './useExport'
 import { BY_PROVINCE, useListView } from './useListView'
 import { useLoad } from './useLoad'
 import { useReadOnly } from './useReadOnly'
+import { teamLabel } from './words'
 
 const OPTIONS = [{ value: 'all', label: 'All' }, { value: 'moves', label: 'Asked to move' }]
-const teamOf = (fix) => roleLabel(fix.owner_role) || 'Nobody'
+const teamOf = (fix) => teamLabel(fix.owner_role) || 'Nobody'
 const SELECTS = [{ key: 'team', label: 'Owning team', all: 'All teams', of: teamOf }, BY_PROVINCE]
 const VALUES = { ...BASE_VALUES, team: teamOf, problem: (fix) => fix.category || '', open: (fix) => fix.days_open ?? 0 }
 const FIRST_SORT = { key: 'open', dir: -1 }

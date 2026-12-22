@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useTip } from '../../components/insights-kit/tip'
-import { roleLabel } from '../../lib/roles'
-import { plural } from './words'
+import { plural, teamLabel } from './words'
 
 const isBad = (site) => site.result === 'NotReady'
 
@@ -24,7 +23,7 @@ function ProblemQuestion({ sites, categories, busy, onBack, onSend }) {
       <div className="dta-picks" role="group" aria-labelledby="dta-problem">
         {categories.map((c) => (
           <button key={c.id} type="button" aria-pressed={picked.has(c.name)} onClick={() => toggle(c.name)}
-            {...(c.owner_role_name ? tip({ rows: [{ label: `Goes to ${roleLabel(c.owner_role_name)}` }] }) : {})}>
+            {...(c.owner_role_name ? tip({ rows: [{ label: `Goes to ${teamLabel(c.owner_role_name)}` }] }) : {})}>
             {c.name}
           </button>
         ))}

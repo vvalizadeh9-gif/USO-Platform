@@ -28,7 +28,7 @@ export default function SsvReports({ test }) {
       </header>
       <ul className="dta-reports">
         {lines.map(({ key, name, code, report }) => (
-          <li key={key} className={report ? 'has-report' : undefined}>
+          <li key={key}>
             <span className="dta-doc"><Glyph name="file" /></span>
             <span className="dta-two">
               <b><Fa>{name}</Fa></b>

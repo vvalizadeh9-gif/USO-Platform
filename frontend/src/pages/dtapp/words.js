@@ -1,6 +1,7 @@
 // Words the pages of the Drive test app share (UEP-83).
 import { gregorianText } from '../../components/DateText'
 import { formatNumber } from '../../lib/numbers'
+import { roleLabel } from '../../lib/roles'
 
 /** "1 site", "1,200 sites". */
 export const plural = (n, one, many = `${one}s`) => `${formatNumber(n)} ${n === 1 ? one : many}`
@@ -29,3 +30,6 @@ export function matchesFind(row, text) {
   const names = [row.site_code, row.province, ...(row.villages || []).flatMap((v) => [v.name, v.code])]
   return names.some((name) => name != null && String(name).toLowerCase().includes(wanted))
 }
+
+/** A team in a list: its role's name without what is in brackets. */
+export const teamLabel = (role) => (roleLabel(role) || '').replace(/ \(.*\)$/, '').replace('Project Manager', 'PM')
