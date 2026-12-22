@@ -87,7 +87,7 @@ export function statusPanel(url) {
 export function rankedMap() {
   const approval = (f) => (f.reached ? Math.round(((f.reached - f.stopped) * 1000) / f.reached) / 10 : null)
   const rank = (rows) => {
-    for (const k of ['dt', 'ict', 'cra', 'both']) {
+    for (const k of ['onair', 'dt', 'ict', 'cra', 'both']) {
       const compared = rows.filter((r) => r[k].reached && !r[k].low_sample).sort((a, b) => approval(a[k]) - approval(b[k]))
       rows.forEach((r) => {
         const at = compared.indexOf(r)
@@ -96,20 +96,28 @@ export function rankedMap() {
     }
     return rows
   }
-  // UEP-63: Drive test (sites) and ICT + CRA ride on the same shapes.
-  const extra = (r) => ({
-    ...r,
-    dt: { stopped: Math.round(r.ict.reached * 0.1), reached: r.ict.reached, low_sample: r.ict.low_sample,
-      sites: { approved: Math.round(r.ict.reached * 0.45), reached: Math.round(r.ict.reached * 0.5) } },
-    both: { ...r.cra, stopped: Math.min(r.cra.reached, r.cra.stopped + Math.round(r.ict.stopped / 2)) },
-    detail: { ...r.detail, both: { approved: r.detail.cra.approved } },
-  })
+  // Every step from the same site and village counts the steps card shows, so
+  // the layers, the card and the list agree as the server's do.
+  const step = (done, base, unit) => {
+    const [passed, reached] = [done[unit], base[unit]]
+    return { stopped: reached - passed, reached, rate: null, low_sample: reached < gapsMap.low_sample_threshold,
+      sites: { approved: done.sites, reached: base.sites } }
+  }
+  const extra = (r) => {
+    const { delivery: d, ict, cra } = r.detail
+    const both = { approved: { sites: Math.round(cra.approved.sites * 0.8), villages: Math.round(cra.approved.villages * 0.8) } }
+    return {
+      ...r, detail: { ...r.detail, both },
+      onair: step(d.on_air, d.assigned, 'sites'), dt: step(d.dt, d.on_air, 'sites'),
+      ict: step(ict.approved, d.dt, 'villages'), cra: step(cra.approved, d.dt, 'villages'), both: step(both.approved, d.dt, 'villages'),
+    }
+  }
   const copy = (rows) => rows.map(extra)
   const total = extra(gapsMap.total)
   return {
     ...gapsMap,
     total,
-    national: { dt: approval(total.dt), ict: approval(gapsMap.total.ict), cra: approval(gapsMap.total.cra), both: approval(total.both) },
+    national: Object.fromEntries(['onair', 'dt', 'ict', 'cra', 'both'].map((k) => [k, approval(total[k])])),
     provinces: rank(copy(gapsMap.provinces)),
     regions: rank(copy(gapsMap.regions)),
   }

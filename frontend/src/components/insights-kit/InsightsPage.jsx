@@ -7,6 +7,7 @@ import BandWaves from '../band/BandWaves'
 import Icon from '../Icon'
 import NotificationCenter from '../NotificationCenter'
 import { useFillPage } from '../pageMode'
+import ExportMenu from './ExportMenu'
 import { TipProvider } from './tip'
 import '../../styles/chrome.css'
 import '../../styles/insights-kit.css'
@@ -48,24 +49,29 @@ function ExportButton({ busy, onExport }) {
  * - `switcher`: beside the title, changes the whole page.
  * - `filters`: at the right of the title row.
  * - `onExport`: absent when the user may not export.
+ * - `exports`: when there is more than one file, `[{ key, name, hint }]`; the
+ *   button then says "Export" and opens a menu, and `onExport` gets the key.
+ * - `here`: what the search finds on this page itself (see GlobalSearch).
  * - `view`: a string of everything that is filtered; the charts grow again
  *   when it changes.
  */
-export default function InsightsPage({ title, switcher, filters, onExport, exporting = false, view = '', children }) {
+export default function InsightsPage({ title, switcher, filters, onExport, exports, exporting = false, here, view = '', children }) {
   useFillPage()
   useRegisterHeader()
   const { apps, phone } = useShell()
   const { user, logout } = useAuth()
   const motion = useStageMotion(view)
   const signOut = useCallback(() => logout(), [logout])
-  const exportButton = onExport && <ExportButton busy={exporting} onExport={onExport} />
+  const exportButton = onExport && (exports
+    ? <ExportMenu files={exports} busy={exporting} onPick={onExport} />
+    : <ExportButton busy={exporting} onExport={onExport} />)
   return (
     <TipProvider>
       <div className={`ik-page ${motion}`.trim()}>
         <div className="ik-band" aria-hidden="true"><div><BandWaves once /></div></div>
         {!phone && (
           <header className="ik-top uep-chrome" data-testid="insights-top-bar">
-            <GlobalSearch apps={apps} compact />
+            <GlobalSearch apps={apps} compact here={here} />
             <span className="ik-spacer" />
             {exportButton}
             <NotificationCenter user={user} />

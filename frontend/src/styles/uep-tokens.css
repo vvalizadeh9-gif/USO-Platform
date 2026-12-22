@@ -1044,3 +1044,15 @@ body.dark .uui {
   --uep-ik-r-line: 3px;
   --uep-ik-max: 1720px;
 }
+
+/* ---------- The map (UEP-77): six steps of one colour, light to dark: blue on
+   air, green done, amber pending. Ink on the four light steps, white on the two
+   dark ones; coverageMapBands.test.js holds every pair at 4.5:1. ---------- */
+:root {
+  --uep-map-air-0: #e3e9fa; --uep-map-air-1: #c0cdf3; --uep-map-air-2: #97abe8; --uep-map-air-3: #7089d8; --uep-map-air-4: #1e40af; --uep-map-air-5: #12276f;
+  --uep-map-done-0: #dff0e9; --uep-map-done-1: #b5dbcc; --uep-map-done-2: #80c1a8; --uep-map-done-3: #459f82; --uep-map-done-4: #0b7a5b; --uep-map-done-5: #054635;
+  --uep-map-pending-0: #fff3cc; --uep-map-pending-1: #ffe07a; --uep-map-pending-2: #f2bb1d; --uep-map-pending-3: #cf8f00; --uep-map-pending-4: #945800; --uep-map-pending-5: #5c3500;
+  --uep-map-hatch: #a9a9a1;
+  --uep-map-inner: rgba(255, 255, 255, .4);  /* provinces inside a CRA region */
+  --uep-map-key-edge: rgba(26, 26, 26, .1);
+}
