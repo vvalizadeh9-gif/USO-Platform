@@ -1024,7 +1024,8 @@ def test_uep41_history_search_month_and_cursor(client, who, monkeypatch):
 
     rows = _filing_rows(client, who["pm"], q="h41b")
     assert rows and all(r["village_code"] == "C-h41b" for r in rows.values())
-    assert _filings(client, who["pm"], month="2001-01").json() == {"rows": [], "total": 0, "next_cursor": None}
+    assert _filings(client, who["pm"], month="2001-01").json() == {
+        "rows": [], "total": 0, "counts": {"waiting": 0, "confirmed": 0, "returned": 0}, "next_cursor": None}
     assert _filings(client, who["pm"], month="2026-13").status_code == 400
 
     everything = _filings(client, who["pm"]).json()
@@ -1033,6 +1034,7 @@ def test_uep41_history_search_month_and_cursor(client, who, monkeypatch):
     while True:
         page = _filings(client, who["pm"], **({"cursor": cursor} if cursor else {})).json()
         assert page["total"] == everything["total"] and len(page["rows"]) <= 2
+        assert sum(page["counts"].values()) == everything["total"]
         seen += [r["submission_id"] for r in page["rows"]]
         cursor = page["next_cursor"]
         if not cursor:

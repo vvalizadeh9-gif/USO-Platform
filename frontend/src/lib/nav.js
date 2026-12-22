@@ -82,7 +82,7 @@ export const NAV_SECTIONS = [
   },
   {
     // My Work is the acceptance workspace -- the ICT and CRA letters per
-    // village (pages/mywork/MyWork.jsx) -- so it sits with its dashboard.
+    // village (pages/acceptance/) -- so it sits with its dashboard.
     label: 'Acceptance',
     items: [
       { to: '/reports/acceptance', label: 'Dashboard', icon: ClipboardCheck, need: F.INSIGHTS_DASHBOARDS },

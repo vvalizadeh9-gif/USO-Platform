@@ -91,7 +91,7 @@ QUEUE_STEP: dict[str, str] = {
     "dt_sent_back": "dt_test",
     "dt_review": "dt_review",
     "plans_approve": "pip_approve",
-    # Filing's own badge: the filing step's SLA. ICT and CRA filing share a
+    # Filing's own badge: the filing step's SLA. ICT and CRA results share a
     # default (14 days); the rail reads the ICT one.
     "acceptance_filing": "acceptance_basket",
     "ict_to_file": "ict_file",

@@ -31,19 +31,20 @@
 .wk-tabs > button[aria-pressed='true'], .wk-tabs > button[aria-pressed='true']:hover { background: none; color: var(--uep-hm-card); }
 .wk-tabs.is-band > button { height: 40px; padding: 0 16px; border-radius: var(--uep-hm-r-box); }
 .wk-tabs.is-band > .wk-pill { border-radius: var(--uep-hm-r-box); }
-.wk-tabs.is-band > button:hover { background: var(--uep-ik-field); }
-.wk-tabs.is-card > button { height: 36px; padding: 0 14px; border-radius: var(--uep-hm-r-tile); color: var(--uep-hm-sub); }
+.wk-tabs.is-band > button[aria-pressed='false']:hover { background: var(--uep-ik-field); }
+.wk-tabs.is-card > button { height: 36px; padding: 0 14px; border-radius: var(--uep-hm-r-tile); }
+.wk-tabs.is-card > button[aria-pressed='false'] { color: var(--uep-hm-sub); }
 .wk-tabs.is-card > .wk-pill { border-radius: var(--uep-hm-r-tile); }
-.wk-tabs.is-card > button:hover { background: var(--uep-hm-fill); color: var(--uep-hm-ink); }
+.wk-tabs.is-card > button[aria-pressed='false']:hover { background: var(--uep-hm-fill); color: var(--uep-hm-ink); }
 .wk-tabs.is-tray { padding: 3px; border-radius: var(--uep-hm-r-tile); background: var(--uep-ik-off); }
 .wk-tabs.is-tray > button { flex: 1 1 auto; height: 36px; padding: 0 10px; border-radius: var(--uep-hm-r-chip); }
 .wk-tabs.is-tray > .wk-pill { border-radius: var(--uep-hm-r-chip); }
-.wk-tabs.is-tray > button:hover { background: var(--uep-hm-card); }
+.wk-tabs.is-tray > button[aria-pressed='false']:hover { background: var(--uep-hm-card); }
 
 .wk-tabs.is-strip { flex: none; padding: 8px 12px 0; }
 .wk-tabs.is-strip > .wk-pill { border-radius: var(--uep-hm-r-tile); background: var(--uep-hm-soft); }
 .wk-tabs.is-strip > button { flex: 1 1 auto; min-width: 0; padding: 8px 12px; border-radius: var(--uep-hm-r-tile); font-weight: var(--uep-weight-regular); text-align: start; }
-.wk-tabs.is-strip > button:hover { background: var(--uep-hm-fill); }
+.wk-tabs.is-strip > button[aria-pressed='false']:hover { background: var(--uep-hm-fill); }
 .wk-tabs.is-strip > button[aria-pressed='true'], .wk-tabs.is-strip > button[aria-pressed='true']:hover { background: none; color: inherit; }
 .wk-tabs.is-strip b { display: block; font: var(--uep-weight-semibold) 24px/32px var(--uep-font-title); font-variant-numeric: tabular-nums; letter-spacing: -0.03em; }
 .wk-tabs.is-strip > button > span { display: flex; align-items: center; gap: 6px; color: var(--uep-hm-sub); }
@@ -66,8 +67,8 @@
 
 /* ---- 3. Small parts ---- */
 .wk-key { flex: none; display: inline-block; width: 12px; height: 12px; border-radius: var(--uep-ik-r-slim); }
-.wk-link { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px; border: 0; border-radius: var(--uep-hm-r-label); background: none; font-weight: var(--uep-weight-semibold); white-space: nowrap; transition: background-color var(--uep-hm-fast); }
-.wk-link:hover { background: var(--uep-hm-soft); }
+:is(.ik-page, .wk-pop) .wk-link { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px; border: 0; border-radius: var(--uep-hm-r-label); background: none; font-weight: var(--uep-weight-semibold); white-space: nowrap; transition: background-color var(--uep-hm-fast); }
+:is(.ik-page, .wk-pop) .wk-link:hover { background: var(--uep-hm-soft); }
 .wk-white { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border-radius: var(--uep-hm-r-box); background: var(--uep-hm-card); color: var(--uep-hm-ink); font-weight: var(--uep-weight-semibold); white-space: nowrap; text-decoration: none; transition: background-color var(--uep-hm-fast), color var(--uep-hm-fast); }
 .wk-white:hover { background: var(--uep-hm-ink); color: var(--uep-hm-card); }
 .wk-tick { flex: none; display: block; }
@@ -106,7 +107,7 @@
 .uep-shell .wk-rows :focus-visible { outline-offset: -3px; }
 .wk-rows table { width: 100%; border-spacing: 0; border-collapse: separate; table-layout: fixed; }
 .wk-rows th { font-weight: var(--uep-weight-semibold); text-align: start; }
-.wk-rows thead th { position: sticky; top: 0; z-index: 2; height: 36px; padding: 0 12px; border-bottom: 1px solid var(--uep-hm-line); background: var(--uep-hm-card); color: inherit; font-size: 14px; white-space: nowrap; }
+.wk-rows thead th { position: sticky; top: 0; z-index: 2; height: 36px; padding: 0 12px; border-bottom: 1px solid var(--uep-hm-line); background: var(--uep-hm-card); color: inherit; font-size: 14px; letter-spacing: normal; text-transform: none; white-space: nowrap; }
 .wk-rows thead th:has(button) { padding: 0 4px; }
 .ik-page .wk-rows thead button { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 8px; border: 0; border-radius: var(--uep-hm-r-label); background: none; font-weight: var(--uep-weight-semibold); }
 .ik-page .wk-rows thead button:hover { background: var(--uep-hm-fill); }
@@ -136,7 +137,6 @@
 /* ---- 5. Form ---- */
 .wk-head { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; padding: 14px 16px 10px 24px; }
 .ik-page .wk-head h2 { flex: 1; min-width: 0; overflow: hidden; outline: 0; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
-.wk-head h2:has(bdi) { direction: rtl; }
 .wk-head p { flex: none; width: 100%; overflow: hidden; color: var(--uep-hm-sub); text-overflow: ellipsis; white-space: nowrap; }
 .wk-place { padding: 0 4px; color: var(--uep-hm-sub); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .wk-head .is-up svg { rotate: -90deg; }
@@ -147,7 +147,7 @@
 .wk-field small { color: var(--uep-hm-sub); font-size: 14px; font-weight: var(--uep-weight-regular); }
 .wk-split { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 20px; }
 .wk-split .wk-link { margin: -4px -8px -4px 0; }
-:is(.ik-page, .wk-pop) :is(.wk-field, .wk-line) :is(input[type='text'], textarea), .ik-page .wk-pick {
+:is(.ik-page, .wk-pop) :is(.wk-field, .wk-line) input[type='text'], .ik-page .wk-field textarea, .ik-page .wk-pick {
   box-sizing: border-box; width: 100%; height: 40px; margin: 0; padding: 0 14px; border: 1px solid var(--uep-hm-edge); border-radius: var(--uep-hm-r-tile); outline: 0;
   background: var(--uep-hm-fill); color: var(--uep-hm-ink); font: inherit; transition: background-color var(--uep-hm-fast);
 }
@@ -241,7 +241,7 @@ tr.is-leaving-back td { transform: translateX(-28px); }
 /* ---- 9. Screen sizes ---- */
 @media (max-width: 1500px) {
   .wk-work { grid-template-columns: minmax(0, 1fr) 408px; }
-  .wk-work.is-wide-list { grid-template-columns: 360px minmax(0, 1fr); }
+  .wk-work.is-wide-list { grid-template-columns: 376px minmax(0, 1fr); }
   .wk-head { padding-left: 20px; }
   .wk-body, .wk-foot { padding-inline: 20px; }
   .wk-tabs.is-strip > button { padding-inline: 10px; }
@@ -253,6 +253,7 @@ tr.is-leaving-back td { transform: translateX(-28px); }
   .wk-tabs.is-strip { gap: 0; }
   .wk-tabs.is-strip > button { padding-inline: 8px; }
   .ik-page .wk-date > input { padding: 0 38px 0 10px; }
+  .ik-page .wk-foot :is(.ik-main-button, .ik-second-button) { padding-inline: 14px; }
 }
 @media (min-width: 1700px) {
   .wk-work { grid-template-columns: minmax(0, 1fr) 480px; }
@@ -261,7 +262,7 @@ tr.is-leaving-back td { transform: translateX(-28px); }
 /* A laptop in Windows zoom: the form fits without its smaller parts. */
 @media (max-height: 800px) {
   .wk-body { gap: 12px; }
-  .ik-page form.wk-body textarea { height: 40px; }
+  .ik-page .wk-body .wk-field textarea { height: 40px; }
 }
 @media (max-height: 660px) {
   .wk-share, form .wk-path { display: none; }
@@ -277,5 +278,6 @@ tr.is-leaving-back td { transform: translateX(-28px); }
   .ik-stage:has(.wk-work) { overflow: auto; }
   .wk-work, .wk-work.is-wide-form, .wk-work.is-wide-list { flex: none; grid-template: none / minmax(0, 1fr); }
   .wk-rows { max-height: 60vh; }
-  .wk-tabs.is-strip { overflow: auto; }
+  .wk-tabs.is-strip { flex-wrap: wrap; }
+  .wk-foot { flex-wrap: wrap; }
 }

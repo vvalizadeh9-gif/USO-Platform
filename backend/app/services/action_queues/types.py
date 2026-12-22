@@ -81,7 +81,7 @@ HOME_ONLY: tuple[str, ...] = ("submit_to_ict", "ict_mojri_follow_up")
 #: Queues Home counts for an app rail badge and a page header but shows on no
 #: card: the Filing page's own number (UEP-16), which overlaps the headline
 #: Pending ICT / Pending CRA rows.
-#: UEP-37: a contractor's ICT/CRA filing badges, which overlap their Home rows.
+#: UEP-37: a contractor's ICT/CRA results badges, which overlap their Home rows.
 RAIL_QUEUES: tuple[str, ...] = ("acceptance_filing", "ict_case_filing", "cra_case_filing")
 
 #: UEP-73: board queues left off Home and out of its totals, because the backlog

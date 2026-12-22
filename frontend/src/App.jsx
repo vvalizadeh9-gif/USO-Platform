@@ -25,10 +25,10 @@ const MyFixQueue = lazyPage(() => import('./pages/MyFixQueue'))
 const ExplorerList = lazyPage(() => import('./pages/explorer/ExplorerList'))
 const SiteRecord = lazyPage(() => import('./pages/explorer/SiteRecord'))
 const Home = lazyPage(() => import('./pages/Home'))
-const FilingPage = lazyPage(() => import('./pages/filing/FilingPage'))
-const FillByLetterPage = lazyPage(() => import('./pages/filing/FillByLetterPage'))
-const BasketPage = lazyPage(() => import('./pages/filing/BasketPage'))
-const ValidationPage = lazyPage(() => import('./pages/validation/ValidationPage'))
+const ResultsPage = lazyPage(() => import('./pages/acceptance/ResultsPage'))
+const LetterPage = lazyPage(() => import('./pages/acceptance/LetterPage'))
+const BasketPage = lazyPage(() => import('./pages/acceptance/BasketPage'))
+const ValidationPage = lazyPage(() => import('./pages/acceptance/ValidationPage'))
 const MonthlyPlan = lazyPage(() => import('./pages/monthlyplan/MonthlyPlan'))
 const AcceptanceDashboard = lazyPage(() => import('./pages/reports/AcceptanceDashboard'))
 const RolloutToday = lazyPage(() => import('./pages/rollout/RolloutToday.jsx'))
@@ -49,7 +49,7 @@ const ContractorsPage = lazyPage(() => import('./pages/admin/ContractorsPage'))
 const SignInSettingsPage = lazyPage(() => import('./pages/admin/SignInSettingsPage'))
 const ChangePassword = lazyPage(() => import('./pages/ChangePassword'))
 
-// UEP-32: ICT filing and CRA filing are /filing/ict and /filing/cra; a basket
+// UEP-32: ICT results and CRA results are /filing/ict and /filing/cra; a basket
 // team's old Filing is /acceptance/basket. My Work's old addresses and
 // /filing?authority= land on the right one; a validation bookmark (tab=filled)
 // still lands on ICT validation.
@@ -80,7 +80,7 @@ function FilingRoute({ letter = false }) {
   const { authority } = useParams()
   const name = FILING_AUTHORITIES[String(authority || '')]
   if (!name) return <Navigate to="/filing/ict" replace />
-  return letter ? <FillByLetterPage key={name} authority={name} /> : <FilingPage key={name} authority={name} />
+  return letter ? <LetterPage key={name} authority={name} /> : <ResultsPage key={name} authority={name} />
 }
 
 const VALIDATION_AUTHORITIES = { ict: 'ICT', cra: 'CRA' }

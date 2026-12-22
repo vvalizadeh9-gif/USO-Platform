@@ -1,52 +1,49 @@
-# Acceptance Filing: contractors
+# Acceptance: contractors
 
-You are responsible for getting ICT and CRA approval for your villages.
-Filing (**Acceptance › Filing**) shows what is in your basket.
+You bring the ICT and CRA approval of your villages. Your pages are **ICT
+results** and **CRA results**.
 
 ## When your villages appear
 
-Send the drive test from **Drive test › Drive tests**: pick the site and give
-the **drive test date** (type it, or use the calendar). No report is needed.
-The villages are not in Filing yet. Once the PM or coordinator approves the
-drive test, every village of the site that is on air appears in your ICT
-filing and CRA filing.
+Send the drive test from the **Drive test** app. Once the PM or a coordinator
+approves it, every village of the site that is on air appears on both pages.
 
 ## What you see
 
-- **ICT | CRA** at the top switches the authority. Each village has one ICT
-  case and one CRA case.
-- **Your inbox** lists villages *Waiting for ICT* (or CRA): these are yours
-  until the authority answers. It also lists villages *Rejected* in the
-  **Contractor** category: the authority found something you must fix.
-- Rows are oldest first. The number on the right is **days in basket**; it
-  turns red after 14 days.
-- **· no comment** in red means nobody has written about the village in the
-  last 7 days. The **No comment** tab lists all of them.
+The numbers above the list filter it:
 
-## Every save needs a comment
+- **No result yet**: bring the authority's answer.
+- **Rejected**: your work. Recover the village.
+- **With ICT** or **With CRA**: the authority has it.
+- **With teams**: an MTN team recovers it. You can add a comment.
+- **With MTN**: your letter or your recovery is being checked.
 
-Pick a village and choose one tile (or press **W**, **A** or **R**):
+The days turn red when a village is late.
 
-| Choice | When | You fill in |
-|---|---|---|
-| **Waiting · add comment** | Still waiting for ICT/CRA | What you did to follow up |
-| **Approved** | The authority approved | Letter number, Shamsi date, the letter file, a comment |
-| **Rejected** | The authority rejected | Rejection category, letter number, date, file, why it was rejected |
-| **Fixed · back to contractor** | (on a Contractor rejection) you fixed it | What was fixed |
+## Filling a letter
 
-Press **Save · next village** (or **Ctrl Enter**). The next village opens.
+Choose a village, mark each technology as approved or rejected, and give the
+letter number, its date and a comment. The files are optional. For a rejection
+pick the reason; its owner fills by itself. Only with **Other** you pick the
+owner, and the comment must say why.
 
-Your Approved and Rejected filings go to the coordinator in **ICT/CRA
-validation**. Until they confirm, the row shows **In validation** and the
-case does not move. The coordinator confirms or corrects the rejection
-category.
+**Submit and next** sends it to MTN for the check and opens the next village. If
+MTN returns it, the village is back in your list with the reason on top, and the
+form holds what you filed.
 
-## Many villages on one letter
+**Fill by letter** is for one letter with many villages. Paste **site ID-village
+ID**, one per line, or two columns from Excel. A line that cannot be added stays
+in view with the reason. All villages start as approved; mark the rejected ones
+and give each its reason.
 
-Tick the villages in the list. The card becomes **Update N villages**; the
-choice, category, letter and comment apply to all of them.
+## Recovering a rejected village
 
-## Keys
+Choose the village, open **Recover** and write what was fixed. Add a file if you
+have one. MTN checks it. When it is approved, the village is under **No result
+yet** again and you ask the authority for a new letter.
 
-**J** / **K** move through the list · **W** / **A** / **R** choose ·
-**Ctrl Enter** saves.
+## History
+
+**History** shows every letter you filed in a month and what MTN decided.
+
+**Ctrl Enter** saves the form. The arrow keys move through the list.

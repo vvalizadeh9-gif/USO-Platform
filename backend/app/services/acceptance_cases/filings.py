@@ -1,4 +1,4 @@
-"""ICT / CRA filing's History tab (UEP-41): every filing round, read-only.
+"""ICT / CRA results' History tab (UEP-41): every filing round, read-only.
 
 A row is one ``AcceptanceSubmission``: one village, one authority, one round.
 Every letter takes ``acceptance_letters.file_letter``, a PM's or a
@@ -16,7 +16,7 @@ Filing's village view), and a basket team nothing -- they do not use Filing.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime
 
 from sqlalchemy import Select, func, or_, select
@@ -199,10 +199,22 @@ def _people(db: Session, subs: list[AcceptanceSubmission]) -> dict[int, str]:
     return history._names(db, [s.submitted_by for s in subs] + [s.reviewed_by for s in subs])
 
 
+def _status_counts(db: Session, user: User, qy: Query) -> dict[str, int]:
+    """The month's filings by status, whatever status is asked for."""
+    statuses = _base(db, user, replace(qy, status="all")).with_only_columns(
+        AcceptanceSubmission.review_status, func.count(), maintain_column_froms=True,
+    ).group_by(AcceptanceSubmission.review_status)
+    counts = {key: 0 for key, wanted in FILTERS.items() if wanted}
+    for review_status, n in db.execute(statuses):
+        counts[STATUS_OF.get(review_status, "waiting")] += n
+    return counts
+
+
 def list_filings(db: Session, user: User, qy: Query) -> dict:
-    """One page of rows (newest first), the month's count and the next cursor."""
+    """One page of rows (newest first), the month's counts and the next cursor."""
     base = _base(db, user, qy)
-    total = db.execute(select(func.count()).select_from(base.subquery())).scalar_one()
+    counts = _status_counts(db, user, qy)
+    total = sum(counts.values()) if qy.status == "all" else counts[qy.status]
     page = db.execute(
         _after(base, qy.cursor)
         .order_by(AcceptanceSubmission.submitted_at.desc(), AcceptanceSubmission.id.desc())
@@ -214,6 +226,7 @@ def list_filings(db: Session, user: User, qy: Query) -> dict:
     return {
         "rows": [row_out(sub, v, site, prov, names) for sub, v, site, prov in page],
         "total": total,
+        "counts": counts,
         "next_cursor": _cursor_of(page[-1][0]) if more else None,
     }
 

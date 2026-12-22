@@ -174,7 +174,7 @@ def _role_clause(db: Session, user: User, kind: str) -> ColumnElement[bool] | No
 
 def contractor_case_villages(db: Session, user: User) -> list[int]:
     """A contractor's villages "in acceptance" (UEP-38): every village with a
-    case, open or closed, that their ICT or CRA filing can show."""
+    case, open or closed, that their ICT or CRA results can show."""
     stmt = case_select(db, user, AcceptanceCase.village_id, kind=KIND_CONTRACTOR_READ)
     return list(db.execute(stmt.distinct()).scalars())
 

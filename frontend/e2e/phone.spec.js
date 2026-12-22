@@ -10,7 +10,7 @@ const PAGES = [
   { name: 'Home', path: '/home' },
   { name: 'Health check', path: '/my-health-check' },
   { name: 'In progress', path: '/my-drive-tests' },
-  { name: 'Filing', path: '/filing' },
+  { name: 'Results', path: '/filing/ict' },
   { name: 'Monthly plan', path: '/monthly-plan' },
 ]
 

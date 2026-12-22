@@ -6,8 +6,6 @@ import * as F from './fixtures.js'
 import * as W from './workFixtures.js'
 import * as DTA from './dtAppFixtures.js'
 import { villagesXlsx } from './xlsx.js'
-import { myWorkList, myWorkSuggestions, myWorkVillage } from './myWorkFixtures.js'
-import { validationEmail, validationGroup, validationList, validationSheet, validationVillages } from './validationFixtures.js'
 import { pipMy, pipRevisions } from './planFixtures.js'
 import { rpArea, rpMonth } from './rolesFixtures.js'
 import * as ST from './statusFixtures.js'
@@ -16,7 +14,7 @@ import { explorerSite, explorerSites } from './explorerFixtures.js'
 import * as SB from './submissionsFixtures.js'
 import { accxDashboard, accxDrill, accxProgress, accxVillages } from './accxFixtures.js'
 import { dtxDashboard, dtxDrill } from './dtxFixtures.js'
-import { casesCase, casesCategories, casesHistory, casesInbox } from './casesFixtures.js'
+import { AcceptanceServer } from './acceptanceFixtures.js'
 import { FILTER_OPTIONS, siteVillages } from '../src/pages/explorer/fixtures.js'
 import { readFileSync } from 'node:fs'
 
@@ -109,8 +107,6 @@ const ROUTES = {
   '/submissions/batches': SB.batches(),
   '/submissions/follow-up': SB.followUp(),
   '/submissions/villages': SB.yourVillages(),
-  '/acceptance/inbox': casesInbox,
-  '/acceptance/categories': casesCategories,
   '/admin/activity/feed': INS.activityFeed(),
 }
 
@@ -122,16 +118,6 @@ const LATE = { '/drive-test/overview': 400, '/drive-test/plan-delivery': 250, '/
 // Paths with an id in them, answered by a function of the URL and the
 // signed-in user's view.
 const PATTERNS = [
-  [/^\/acceptance\/villages\/\d+\/suggestions$/, myWorkSuggestions],
-  [/^\/acceptance\/villages\/\d+$/, myWorkVillage],
-  [/^\/acceptance\/cases\/\d+\/history$/, casesHistory],
-  [/^\/acceptance\/cases\/\d+$/, casesCase],
-  [/^\/acceptance\/my-work$/, myWorkList],
-  [/^\/acceptance\/my-work\/validation$/, validationList],
-  [/^\/acceptance\/my-work\/validation\/villages$/, validationVillages],
-  [/^\/acceptance\/my-work\/evidence\/\d+\/sheet$/, validationSheet],
-  [/^\/acceptance\/my-work\/validation\/(letter|site)\/.+$/, validationGroup],
-  [/^\/acceptance\/my-work\/evidence\/\d+\/email$/, validationEmail],
   [/^\/explorer\/sites\/\d+\/villages$/, () => siteVillages(3)],
   [/^\/explorer\/sites\/\d+$/, explorerSite],
   [/^\/submissions\/batches\/\d+$/, (url) => SB.batch(Number(url.split('/').pop()))],
@@ -152,7 +138,12 @@ const PATTERNS = [
 
 const viewOf = (user) => (user.role.name === 'Contractor' ? 'contractor' : 'staff')
 
-export async function signIn(page, user = F.PM) {
+/**
+ * @param {object} [user]
+ * @param {{ acceptance?: AcceptanceServer }} [options]  Pass one server to several
+ *   pages, so what one person does with a village the next one sees.
+ */
+export async function signIn(page, user = F.PM, { acceptance = new AcceptanceServer() } = {}) {
   await page.addInitScript((u) => {
     localStorage.setItem('uep_user', JSON.stringify(u))
   }, user)
@@ -209,6 +200,8 @@ export async function signIn(page, user = F.PM) {
       })
     }
     const url = route.request().url()
+    const answer = acceptance.answer(route.request().method(), url, () => route.request().postDataJSON(), user)
+    if (answer) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(answer.body) })
     const pattern = PATTERNS.find(([re]) => re.test(path))
     if (pattern) {
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(pattern[1](url, viewOf(user))) })

@@ -5,11 +5,11 @@ import '../../styles/work-kit.css'
  * view, and only the middle scrolls.
  *
  * @param {{ label?: string, labelledBy?: string, className?: string, head?: React.ReactNode,
- *   foot?: React.ReactNode, children: React.ReactNode }} props
+ *   foot?: React.ReactNode, cardRef?: React.RefObject<HTMLElement>, children: React.ReactNode }} props
  */
-export default function WorkCard({ label, labelledBy, className = '', head, foot, children }) {
+export default function WorkCard({ label, labelledBy, className = '', head, foot, cardRef, children }) {
   return (
-    <section className={`ik-card wk-card ${className}`.trim()} aria-label={label} aria-labelledby={labelledBy}>
+    <section ref={cardRef} className={`ik-card wk-card ${className}`.trim()} aria-label={label} aria-labelledby={labelledBy}>
       {head}
       {children}
       {foot && <footer className="wk-foot">{foot}</footer>}

@@ -16,8 +16,17 @@ function placeAt(box, anchor) {
   box.style.top = `${fitsBelow ? Math.min(at.bottom + GAP, window.innerHeight - height - GAP) : at.top - height - GAP}px`
 }
 
+/** Whether the field went out of the part that scrolls. */
+function isOutOf(scroller, anchor) {
+  if (!scroller.contains?.(anchor) || !(scroller instanceof Element)) return false
+  const view = scroller.getBoundingClientRect()
+  const at = anchor.getBoundingClientRect()
+  return at.bottom < view.top || at.top > view.bottom
+}
+
 /** A layer over the page beside `anchorRef`, so a card that scrolls never cuts
- * it. A press elsewhere and a scroll of the page close it. */
+ * it. It follows its field when the card scrolls; a press elsewhere, and a
+ * field that scrolls out of sight, close it. */
 export default function Popover({ anchorRef, onClose, className = '', children }) {
   const ref = useRef(null)
   const closeRef = useRef(onClose)
@@ -27,7 +36,11 @@ export default function Popover({ anchorRef, onClose, className = '', children }
     const outside = (e) => {
       if (!ref.current?.contains(e.target) && !anchorRef.current?.contains(e.target)) closeRef.current()
     }
-    const scrolled = (e) => { if (!ref.current?.contains(e.target)) closeRef.current() }
+    const scrolled = (e) => {
+      if (!ref.current || !anchorRef.current || ref.current.contains(e.target)) return
+      if (isOutOf(e.target, anchorRef.current)) closeRef.current()
+      else placeAt(ref.current, anchorRef.current)
+    }
     const resized = () => closeRef.current()
     document.addEventListener('pointerdown', outside)
     window.addEventListener('scroll', scrolled, true)
