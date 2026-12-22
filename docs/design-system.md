@@ -30,25 +30,25 @@ Poppins 600 for titles, Inter 400/500/600 for everything else, Vazirmatn for Far
 
 | Role | Size / line |
 |---|---|
-| Page title on the band | clamp(38px, 4.3vw, 64px) / 1.15, spacing -0.025em |
-| Card title | 28 / 36, spacing -0.01em |
+| Page title on the band | clamp(34px, 2.8vw, 44px), 36px on short screens / 1.15, spacing -0.025em |
+| Card title | 22 / 28, spacing -0.01em |
 | Body, fields, buttons | 16 / 24 |
-| Lead text | 15 / 24 |
+| Lead text | 14 / 24 |
 | Labels, links, notices, footer | 14 / 20 |
 
-Nothing below 14px on sign-in. Countdown and table figures use tabular numbers.
+On sign-in only the links under the card are 13px, the rest is 14px or more. Countdown and table figures use tabular numbers.
 
 ## Shape and layers
-- Corners: 12 small, 16 fields and buttons, 28 cards, 32 band.
+- Corners: 12 small, 12 fields and buttons, 24 cards, 32 band.
 - The Unity signature is the layered yellow band: a pale layer, inset 40px each side, shows 18px below it.
 - White card with one soft shadow. No borders on cards, no gradients.
 
 ## Components
-- **Main button:** 52px, corner 16, ink. Hover `#3B3B38`, pressed black, arrow moves 3px. Disabled `#EEEEEA` with secondary text. Busy: a yellow line runs along the bottom. Done: green with a tick.
-- **Field:** 52px, corner 16, fill `#F7F7F4`, 1px outline, icon on the left, label above. Focus: white, 2px ink outline, 4px halo. Error: 2px red outline and the message below with an icon.
-- **Checkbox:** 22px, corner 7, ink when ticked.
+- **Main button:** 44px, corner 12, ink. Hover `#3B3B38`, pressed black, arrow moves 3px. Disabled `#EEEEEA` with secondary text. Busy: a yellow line runs along the bottom. Done: green with a tick.
+- **Field:** 44px, corner 12, fill `#F7F7F4`, 1px outline, icon on the left, label above. Focus: white, 2px ink outline, 4px halo. Error: 2px red outline and the message below with an icon.
+- **Checkbox:** 18px, corner 7, ink when ticked.
 - **Notice:** soft yellow, corner 16, icon, bold title and one line.
-- **Card footer:** fill `#F7F7F4`, 14px, links on both sides.
+- **Card footer:** fill `#F7F7F4`, 13px, links on both sides.
 - **Focus ring:** 3px ink, 2px offset, on everything that can be focused.
 - **Icons:** one outline set, always beside words or with a label. In the app this is the existing `Icon` component.
 
@@ -66,8 +66,9 @@ Nothing below 14px on sign-in. Countdown and table figures use tabular numbers.
 Example: https://claude.ai/artifact/QaiPjYrGaGxYVwgRHRn5wG, source `../home-unity-9/`.
 
 - **Sizes are fixed.** Never zoom or scale a page with the screen. Content is at most 1720px wide, 32px sides, equal columns with 16px gaps.
-- **Type:** greeting Poppins 600 32/40, section heading 18/26, card name 20/28, counts 24/32 tabular. Row names Inter 700 18/26, sub text 15/22, everything else 14/20. Nothing below 14px.
-- **Controls:** 40px high. App tiles 46px, corner 12. Cards corner 24, boxes 16, small labels 8.
+- **Type (Home, made smaller on 22 December):** greeting Poppins 600 26/34, section heading 15/24, card name 16/22, counts 20/32 tabular. Row names Inter 700 14/20, sub text 13/18, late label 12/20.
+- **Check every page at 1536x730 and 1280x585:** that is what a 1920x1080 laptop gives at Windows 125% and 150%.
+- **Controls (Home):** 36px high. App tiles 38px, corner 10. Cards corner 20, boxes 12, small labels 8.
 - **Ground** behind white cards: `#F1F1ED`.
 - **Status:** late is `#C02A30`, as a dot or a label on `#FDECEC`. Due soon is a ring in `#8F4E00`. On time is `#5C5C57`. Red is only for the viewer's own late work, grey for work others hold.
 - **Clear box on the band:** white at 34%, 1px white line, corner 16. The chosen item turns white.

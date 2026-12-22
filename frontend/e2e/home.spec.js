@@ -1,5 +1,5 @@
 // UEP Home in a real browser (UEP-73): a PM signing in lands on it, the page
-// never scrolls at the four office sizes with everyday numbers, a number
+// never scrolls at the office sizes with everyday numbers, a number
 // filters the cards, a row opens its list, and axe finds nothing in any state.
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
@@ -9,7 +9,10 @@ import { signIn } from './mockApi.js'
 import { rpArea } from './rolesFixtures.js'
 
 const DESKTOP = { width: 1440, height: 900 }
+// The two short ones are a 1920x1080 laptop at Windows 150% and 125%.
 const VIEWPORTS = [
+  { width: 1280, height: 585 },
+  { width: 1536, height: 730 },
   { width: 1280, height: 800 },
   { width: 1366, height: 768 },
   DESKTOP,

@@ -173,7 +173,7 @@
   display: flex;
   align-items: center;
   gap: var(--uep-space-8);
-  height: 64px;
+  height: 56px;
   color: var(--uep-hm-ink);
   font-family: var(--uep-font-text);
 }
@@ -185,10 +185,10 @@
   margin-right: var(--uep-space-24);
   border-radius: var(--uep-hm-r-tile);
   color: inherit;
-  font: var(--uep-weight-semibold) 20px/28px var(--uep-font-title);
+  font: var(--uep-weight-semibold) 17px/24px var(--uep-font-title);
   text-decoration: none;
 }
-.uh-top .uep-search-zone.is-compact .uep-search { width: 360px; height: var(--uep-hm-control); border-radius: var(--uep-hm-r-box); }
+.uh-top .uep-search-zone.is-compact .uep-search { width: 320px; height: var(--uep-hm-control); border-radius: var(--uep-hm-r-box); }
 .uh-top .uep-search-zone.is-compact .uep-search.is-open { width: 420px; }
 .uh-top :is(.uh-icon-btn, .uep-icon-btn, .uh-avatar) {
   flex: none;
@@ -211,20 +211,20 @@
 .uh-top .uep-pop { top: calc(100% - 4px); right: 0; }
 
 /* ---- Greeting ---- */
-.uh-hello { grid-column: 1 / -1; grid-row: 2; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 20px; padding: 4px 0 16px; }
-.uh-hello h1 { font: var(--uep-weight-semibold) var(--uep-hm-t-title) / 40px var(--uep-font-title); letter-spacing: -0.025em; }
+.uh-hello { grid-column: 1 / -1; grid-row: 2; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 20px; padding: 0 0 12px; }
+.uh-hello h1 { font: var(--uep-weight-semibold) var(--uep-hm-t-title) / 34px var(--uep-font-title); letter-spacing: -0.025em; }
 .uh-hello h1 i { display: inline-block; font-style: normal; }
-.uh-hello p { font-size: var(--uep-hm-t-sub); line-height: 22px; }
+.uh-hello p { font-size: var(--uep-hm-t-sub); line-height: 18px; }
 
 /* ---- Numbers: a clear box; the band and its arcs show through. ---- */
-.uh-numbers { grid-column: 1 / -1; grid-row: 3; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--uep-space-16); margin-bottom: 20px; }
+.uh-numbers { grid-column: 1 / -1; grid-row: 3; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--uep-space-16); margin-bottom: 14px; }
 .uh-glass {
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: 1fr;
   gap: 4px;
   box-sizing: border-box;
-  min-height: 64px;
+  min-height: 52px;
   padding: 4px;
   border-radius: var(--uep-hm-r-box);
   background: var(--uep-hm-glass);
@@ -281,9 +281,9 @@
 .uh-cards { flex: 1; display: grid; grid-template-columns: repeat(var(--cards), minmax(0, 1fr)); gap: var(--uep-space-16); }
 .uh-card { background: var(--uep-hm-card); border-radius: var(--uep-hm-r-card); box-shadow: var(--uep-hm-shadow); overflow: hidden; }
 .uh-work-card { display: flex; flex-direction: column; padding-bottom: 8px; }
-.uh-card-head { display: flex; align-items: center; gap: clamp(6px, 2vw - 19px, 14px); min-height: 84px; padding: 0 var(--uep-space-16); }
+.uh-card-head { display: flex; align-items: center; gap: clamp(6px, 2vw - 19px, 14px); min-height: 68px; padding: 0 var(--uep-space-16); }
 .uh-card-head > div { flex: 1; min-width: 0; }
-.uh-card-head h3 { font: var(--uep-weight-semibold) var(--uep-hm-t-card) / 28px var(--uep-font-title); letter-spacing: -0.01em; }
+.uh-card-head h3 { font: var(--uep-weight-semibold) var(--uep-hm-t-card) / 22px var(--uep-font-title); letter-spacing: -0.01em; }
 .uh-card-head p { color: var(--uep-hm-sub); }
 .uh-open { flex: none; display: grid; place-items: center; width: var(--uep-hm-control); height: var(--uep-hm-control); border-radius: var(--uep-dtx-r-round); background: var(--uep-hm-fill); color: inherit; transition: background-color var(--uep-hm-fast), color var(--uep-hm-fast); }
 .uh-open:hover { background: var(--uep-hm-ink); color: var(--uep-hm-card); }
@@ -299,10 +299,10 @@
   color: var(--glyph-app);
 }
 .uh-tile.is-solid { --glyph-tile: var(--glyph-app); color: var(--uep-hm-card); }
-.uh-tile svg { width: 28px; height: 28px; }
+.uh-tile svg { width: 23px; height: 23px; }
 
 /* A row: up to three keep their full height; with more (--rows) they share
-   that height, down to 64px, and then the page scrolls. */
+   that height, down to 54px, and then the page scrolls. */
 .uh-row {
   position: relative;
   display: flex;
@@ -324,18 +324,18 @@
 .uh-row:hover { background: var(--uep-hm-soft); }
 :is(.uh-row, .uh-end, .uh-sub)::before { content: ''; position: absolute; inset: 0 var(--uep-space-16) auto; height: 1px; background: var(--uep-hm-line); }
 .uh-row-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-:is(.uh-row-text, .uh-app-text) b { display: block; font-size: var(--uep-hm-t-name); font-weight: var(--uep-weight-bold); line-height: 26px; }
-:is(.uh-row-text, .uh-app-text) small { font-size: var(--uep-hm-t-sub); line-height: 22px; color: var(--uep-hm-sub); }
+:is(.uh-row-text, .uh-app-text) b { display: block; font-size: var(--uep-hm-t-name); font-weight: var(--uep-weight-bold); line-height: 20px; }
+:is(.uh-row-text, .uh-app-text) small { font-size: var(--uep-hm-t-sub); line-height: 18px; color: var(--uep-hm-sub); }
 .uh-row .uh-late, .uh-app .uh-late {
   display: inline-block;
   padding: 0 8px;
   border-radius: var(--uep-hm-r-label);
   background: var(--uep-hm-late-soft);
   color: var(--uep-hm-late);
-  font-size: var(--uep-hm-t-text);
+  font-size: var(--uep-hm-t-label);
   font-style: normal;
   font-weight: var(--uep-weight-semibold);
-  line-height: 24px;
+  line-height: 20px;
 }
 .uh-row .uh-late { margin-top: 2px; }
 .uh-app .uh-late { white-space: nowrap; }
@@ -411,6 +411,7 @@
   .uh-apps { margin-top: var(--uep-space-24); }
 }
 @media (max-width: 767.98px) {
+  .uep-home-page { --uep-hm-control: 40px; } /* for a finger */
   .uh-band { height: var(--uep-hm-band-phone); }
   .uh-page { padding: 0 var(--uep-space-16); }
   .uh-page > .hf-footer { flex-wrap: wrap; gap: 0 var(--uep-space-16); }
