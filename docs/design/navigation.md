@@ -145,7 +145,8 @@ role as usual). **Explorer** (`/explorer`) is the site list, and every site's
 record page (`/explorer/sites/:id`) lights it too; `/work-items` and
 `/work-items/:id` redirect there.
 
-Since UEP-16 the Acceptance app opens on **Filing** (`/my-work`). The
+Since UEP-82 the Acceptance app opens on **ICT results** (`/filing/ict`; UEP-16:
+Filing, `/my-work`), a team on **My basket**. The
 Acceptance dashboard (`/reports/acceptance`) is Insights → Acceptance
 dashboard only. Its address carries `?tab=village|ict|cra`,
 `?year=1405` (default the current Shamsi year) and `?month=1405-07`.
@@ -273,7 +274,12 @@ definition (`plans_awaiting_pm`).
   filters (`usePageCrumb` in `shell/crumbs.js`).
 - **Insights** rail: Drive test dashboard · Acceptance dashboard · Roles
   performance · Lifecycle gaps · Exports.
-- **Acceptance** rail (UEP-16): Filing (`/my-work`, tile
+- **Acceptance** side bar (UEP-82, drawn in the frame of the Insights pages):
+  **Results**: ICT results (`/filing/ict`), CRA results (`/filing/cra`);
+  **Validation**, PM and coordinators only: ICT validation, CRA validation. A
+  team sees only My basket (`/acceptance/basket`). Fill by letter is a button on
+  the results pages, not an entry. `shell/framedPages.js` lists the routes.
+- Before that, the **Acceptance** rail (UEP-16): Filing (`/my-work`, tile
   `--uep-app-acceptance`, icon `edit`) · ICT validation (`/validation/ict`,
   tile `--uep-ict`) · CRA validation (`/validation/cra`, tile `--uep-cra`),
   both `task--approved` and PM / Coordinator only. No Dashboard (Insights

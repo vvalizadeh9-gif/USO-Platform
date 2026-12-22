@@ -4,6 +4,7 @@
 import { expect, test } from '@playwright/test'
 import * as F from './fixtures.js'
 import { REGIONAL_MANAGER } from './homeRoles.js'
+import { AcceptanceServer } from './acceptanceFixtures.js'
 import { signIn } from './mockApi.js'
 import { dtxDashboard } from './dtxFixtures.js'
 
@@ -32,33 +33,16 @@ test('PM assigns a drive test and the dashboard shows it Ongoing', async ({ page
   await expect(page.getByText('605', { exact: false }).first()).toBeVisible()
 })
 
-test('CPG Power marks a case fixed and it goes to the contractor basket', async ({ page }) => {
-  const power = { id: 31, username: 'power', full_name: 'Pouya Power', first_name: 'Pouya', role: { name: 'CpgPower' }, must_change_password: false }
-  await signIn(page, power)
-  let sent = null
-  await page.route('**/api/v1/acceptance/inbox**', (route) => route.fulfill(json({
-    authority: 'ICT', tab: 'all', shown: sent ? 0 : 1, sla_days: 14, fresh_days: 7,
-    can: { record_letters: false, comment: false, fix: true, owner_fix: true, change_basket: false, lands_directly: false, read_only: false },
-    counts: { all: sent ? 0 : 1, waiting: 0, rejected: sent ? 0 : 1, no_comment: 0 },
-    filters: {},
-    groups: sent ? [] : [{ key: 'rejected', label: 'Rejected · team baskets', count: 1, rows: [{
-      case_id: 41, village_id: 41, village_code: '100041', village_name: 'صیادلر', site_code: 'SB0401',
-      state: 'rejected', category: 'CPG Power', basket_key: 'team:CpgPower', basket_owner: 'CPG Power',
-      sub: 'CPG Power · CPG Power', days_in_basket: 20, over_sla: true, stale: false, in_validation: false,
-    }] }],
-  })))
-  await page.route('**/api/v1/acceptance/cases/41/owner', (route) => {
-    sent = route.request().postDataJSON()
-    return route.fulfill(json({ case_id: 41, action: 'fixed' }))
-  })
-  await page.goto('/filing?village=41')
-  const card = page.getByRole('form', { name: 'Update ICT' })
-  await expect(card.getByRole('button', { name: 'Mark fixed' })).toBeVisible()
-  await expect(card.getByRole('radio')).toHaveCount(0)
-  await card.getByRole('textbox').fill('Grid connected')
-  await card.getByRole('button', { name: 'Mark fixed' }).click()
-  await expect.poll(() => sent).toMatchObject({ action: 'fixed', comment: 'Grid connected' })
-  await expect(page.getByText('Marked fixed · back to contractor')).toBeVisible()
+test('a team recovers a village of its basket, and only MTN lands it', async ({ page }) => {
+  const planning = { id: 31, username: 'planning', full_name: 'Pouya Planning', first_name: 'Pouya', role: { name: 'NwgPlanning' }, must_change_password: false }
+  const acceptance = new AcceptanceServer()
+  await signIn(page, planning, { acceptance })
+  await page.goto('/acceptance/basket')
+  const form = page.locator('.wk-work > .wk-card').last()
+  await expect(form.getByRole('button', { name: 'New letter' })).toHaveCount(0)
+  await form.getByLabel('Comment').fill('Grid connected')
+  await form.getByRole('button', { name: 'Recovered' }).click()
+  await expect.poll(() => acceptance.sent.at(-1)?.body).toMatchObject({ choice: 'waiting', comment: 'Grid connected' })
 })
 
 test('a new regional manager sees an empty state, not an error', async ({ page }) => {

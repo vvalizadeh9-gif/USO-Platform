@@ -284,7 +284,7 @@ describe('role access matrix routes', () => {
     expect(await landOn(path)).toBe('no-access')
   })
 
-  // UEP-32: the team basket roles work My basket, not ICT / CRA filing;
+  // UEP-32: the team basket roles work My basket, not ICT / CRA results;
   // Huawei cleanup has no basket.
   it.each(FIVE)('gives %s My basket only when it holds an acceptance basket', async (role) => {
     signedInAs(role)
@@ -293,7 +293,7 @@ describe('role access matrix routes', () => {
     expect(await landOn('/filing/ict')).toBe('no-access')
   })
 
-  it.each(['PM', 'Coordinator', 'Contractor'])('opens ICT filing, CRA filing and Fill by letter for %s', async (role) => {
+  it.each(['PM', 'Coordinator', 'Contractor'])('opens ICT results, CRA results and Fill by letter for %s', async (role) => {
     signedInAs(role)
     for (const [path, expected] of [['/filing/ict', 'filing'], ['/filing/cra', 'filing'], ['/filing/cra/letter', 'fill-by-letter']]) {
       cleanup()
@@ -416,7 +416,7 @@ describe('acceptance validation routes', () => {
 
   it.each([
     ['/my-work?tab=filled', '/validation/ict'],
-    // UEP-32: old addresses land on ICT or CRA filing, keeping the authority.
+    // UEP-32: old addresses land on ICT or CRA results, keeping the authority.
     ['/my-work?tab=all', '/filing/ict'],
     ['/my-work?authority=CRA&tab=not_filed', '/filing/cra'],
     ['/acceptance', '/filing/ict'],

@@ -249,17 +249,6 @@ def test_onair_twin_matches_is_onair_stage_on_every_stored_value(client):
         db.close()
 
 
-def test_frontend_vocabulary_matches_the_server():
-    from app.services import my_work_status as S
-
-    path = REPO / "frontend/src/pages/mywork/statusVocabulary.json"
-    if not path.exists():
-        pytest.skip("frontend tree not present")
-    vocab = json.loads(path.read_text(encoding="utf-8"))
-    assert set(vocab["statuses"]) == set(S.STATUSES)
-    assert set(vocab["tabs"]) == set(S.TABS)
-
-
 def test_digit_vectors_shared_with_the_frontend():
     from app.core.digits import to_latin
 

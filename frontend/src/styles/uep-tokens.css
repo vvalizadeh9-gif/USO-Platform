@@ -51,6 +51,8 @@
   --uep-danger-tint: #FDECEC;
   --uep-approved: #146C2E;       /* Approved status only. Green means nothing else. */
   --uep-approved-tint: #E7F5EC;
+  --uep-filed: #5B21B6;
+  --uep-filed-tint: #F1ECFB;
 
   /* Authorities (UEP-03). CRA is ocean blue everywhere; never teal. */
   --uep-ict: #8E2F74;

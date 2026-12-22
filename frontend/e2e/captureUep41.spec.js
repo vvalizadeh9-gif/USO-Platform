@@ -3,7 +3,6 @@
 // take them:
 //   UEP41_CAPTURE_DIR=<out-dir> npx playwright test e2e/captureUep41.spec.js
 import { expect, test } from '@playwright/test'
-import { casesHistory, casesVillages } from './casesFixtures.js'
 import * as F from './fixtures.js'
 import { signIn } from './mockApi.js'
 
@@ -18,89 +17,6 @@ async function settle(page) {
 
 const shot = (page, name) => page.screenshot({ path: `${out}/uep41-${name}.png` })
 const json = (route, body) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
-
-// ------------------------------------------------------------ History tab
-const NAMES = ['صیادلر', 'موتور چنگيز', 'موردوییه', 'چاه سرخ', 'گنبدکنار', 'شهرک سرجنگل', 'دیزج', 'کیاسر']
-const STATUSES = ['waiting', 'waiting', 'returned', 'confirmed', 'confirmed', 'waiting', 'confirmed', 'returned']
-const day = (d) => `2026-12-${String(d).padStart(2, '0')}`
-
-function filing(i) {
-  const status = STATUSES[i % STATUSES.length]
-  return {
-    submission_id: 500 + i, village_id: i + 1, village_code: String(100001 + i), village_name: NAMES[i % NAMES.length],
-    site_code: `SB0${401 + i}`, province: i % 2 ? 'اصفهان' : 'گیلان', authority: 'ICT', round: status === 'returned' ? 1 : 1 + (i % 2),
-    techs: [{ tech: '2G', result: 'approved' }, { tech: '3G', result: 'approved' }, { tech: '4G', result: i % 3 ? 'approved' : 'rejected' }],
-    letter_no: String(9870 + i), letter_date: day(Math.max(1, 4 - (i % 4))), letter_date_shamsi: '1405/09/12',
-    filed_by: i % 4 === 3 ? 'Vahid Valizadeh' : 'Majid Naseri', filed_at: `${day(Math.max(1, 5 - Math.floor(i / 3)))}T${String(9 + (i % 8)).padStart(2, '0')}:10:00`,
-    by_staff: i % 4 === 3, status, reviewed_by: status === 'waiting' ? null : 'Vahid Valizadeh',
-    reviewed_at: status === 'waiting' ? null : `${day(5)}T10:00:00`,
-    review_comment: status === 'returned' ? 'Wrong attachment' : null,
-  }
-}
-const FILINGS = Array.from({ length: 14 }, (_, i) => filing(i))
-
-function filingDetail(id) {
-  const row = FILINGS.find((r) => r.submission_id === id) || FILINGS[0]
-  return {
-    ...row,
-    comment: 'Letter received from the ICT office; 4G is rejected for coverage.',
-    evidence: [
-      { id: 1, filename: 'ict-letter-9870.pdf', kind: 'pdf', role: 'scan', content_type: 'application/pdf', size_bytes: 182000, pages: 2 },
-      { id: 2, filename: 'results.xlsx', kind: 'xlsx', role: 'attachment', content_type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', size_bytes: 9400, pages: null },
-    ],
-    chain: [
-      { title: 'Filed by Majid Naseri', at: `${day(1)}T09:10:00`, date: day(1), sub: '2G approved, 3G approved, 4G rejected · letter 9861', dot: 'filed' },
-      { title: 'Returned by Vahid Valizadeh', at: `${day(2)}T11:00:00`, date: day(2), sub: 'Wrong attachment', dot: 'returned' },
-      { title: 'Filed again by Majid Naseri', at: row.filed_at, date: row.filed_at.slice(0, 10), sub: `2G approved, 3G approved, 4G rejected · letter ${row.letter_no}`, dot: 'filed' },
-      ...(row.status === 'confirmed' ? [{ title: 'Confirmed by Vahid Valizadeh', at: `${day(5)}T10:00:00`, date: day(5), sub: 'counted as ICT rejected', dot: 'rejected' }] : []),
-    ],
-  }
-}
-
-async function serveFilings(page) {
-  await page.route('**/api/v1/acceptance/filings**', (route) => {
-    const path = new URL(route.request().url()).pathname
-    const id = path.match(/\/filings\/(\d+)$/)
-    if (id) return json(route, filingDetail(Number(id[1])))
-    return json(route, { rows: FILINGS, total: FILINGS.length, next_cursor: null })
-  })
-}
-
-// ------------------------------------------------------- the filling panel
-const RETURNED = {
-  by: 'Vahid Valizadeh', role: 'PM', at: '2026-12-04T10:05:00', reason: 'Wrong attachment', round: 1,
-  techs: { '2G': 'approved', '3G': 'approved', '4G': 'rejected' }, category: 'contractor',
-  letter_no: '9871', letter_date: '2026-12-01', comment: '4G rejected for coverage.',
-}
-
-function villageHistory() {
-  const base = casesHistory()
-  const step = (kind, title, date, delta, extra = {}) => ({ kind, title, date, status_step: true, delta_days: delta, sub: null, note: null, actor: null, letter: null, ...extra })
-  return {
-    ...base,
-    steps: [
-      step('dt', 'DT approved', '2026-09-18', null, { sub: 'by Farid Amini' }),
-      step('submitted', 'Submitted to ICT', '2026-09-24', 6, { sub: 'Batch #36', letter: { no: '4412', date_shamsi: '1405/07/02' } }),
-      step('rejected', 'Rejected · Contractor', '2026-11-12', 49, { sub: 'to Contractor A basket' }),
-      step('filed', 'Filed · 2G approved, 3G approved, 4G rejected', '2026-11-28', 16, { sub: 'Majid Naseri · letter 9871' }),
-      step('returned', 'Returned by Vahid Valizadeh (PM)', '2026-12-04', 6, { sub: 'Wrong attachment' }),
-      step('filed', 'Re-filed · 2G approved, 3G approved', '2026-12-04', 0, { sub: 'Majid Naseri · letter 9874' }),
-      step('returned', 'Returned by Sara Karimi (Coordinator)', '2026-12-05', 1, { sub: 'Scan is unreadable' }),
-      step('comment', 'Comment · Contractor A', '2026-12-05', 0, { status_step: false, note: 'Rescanning today.' }),
-      { kind: 'now', title: 'Now · in Contractor A basket', date: '2026-12-05', status_step: true, delta_days: 1, over_sla: false, state: 'rejected' },
-    ],
-  }
-}
-
-async function serveFilling(page) {
-  await page.route('**/api/v1/acceptance/inbox**', (route) => {
-    const body = casesVillages('ICT')
-    body.can = { record_letters: true, comment: true, change_basket: false, lands_directly: false, read_only: false }
-    body.rows = body.rows.map((r, i) => (i === 0 ? { ...r, returned: RETURNED, status_bucket: 'waiting', state: 'waiting' } : r))
-    return json(route, body)
-  })
-  await page.route(/\/api\/v1\/acceptance\/cases\/\d+\/history/, (route) => json(route, villageHistory()))
-}
 
 // ----------------------------------------------------- notification center
 const ago = (minutes) => new Date(Date.now() - minutes * 60000).toISOString()
@@ -127,11 +43,11 @@ const FEEDS = {
     village('g', 'approved', 'ICT approved ·', 'موردوییه', 'Confirmed by Sara Karimi', daysAgo(9), false),
   ],
   staff: [
-    village('p1', 'filing_to_check', 'ICT filing to check ·', 'کیاسر', '2G approved, 4G approved · by Majid Naseri', ago(18), true),
+    village('p1', 'filing_to_check', 'ICT letter to check ·', 'کیاسر', '2G approved, 4G approved · by Majid Naseri', ago(18), true),
     site('p2', 'dt_submitted', 'Drive test sent again · CE0131', 'Round 2 · “Route redone on the east side”', ago(32), true),
-    village('p3', 'filing_to_check', 'CRA filing to check ·', 'صیادلر', '2G rejected · Contractor · by Majid Naseri', ago(70), true),
+    village('p3', 'filing_to_check', 'CRA letter to check ·', 'صیادلر', '2G rejected · Contractor · by Majid Naseri', ago(70), true),
     site('p4', 'dt_submitted', 'Drive test submitted · CE0412', 'Infinitel · DT date 30 Nov', daysAgo(1), false),
-    village('p5', 'filing_to_check', 'ICT filing to check ·', 'دیزج', '2G approved, 3G approved · by Ali Rezaei', daysAgo(2), false),
+    village('p5', 'filing_to_check', 'ICT letter to check ·', 'دیزج', '2G approved, 3G approved · by Ali Rezaei', daysAgo(2), false),
     site('p6', 'dt_submitted', 'Drive test submitted · CE0388', 'Pars Tel · DT date 21 Nov', daysAgo(10), false),
   ],
 }
@@ -146,36 +62,6 @@ async function serveFeed(page, items) {
 test.describe('UEP-41 screenshots', () => {
   test.skip(!out, 'set UEP41_CAPTURE_DIR to take them')
   test.use({ viewport: { width: 1366, height: 768 } })
-
-  for (const [name, who] of [['contractor', F.CONTRACTOR], ['pm', F.PM]]) {
-    test(`history tab, ${name}`, async ({ page }) => {
-      await signIn(page, who)
-      await serveFilings(page)
-      await page.goto('/filing/ict?view=history')
-      await expect(page.getByText('This filing')).toBeVisible()
-      await settle(page)
-      await shot(page, `history-${name}`)
-    })
-  }
-
-  for (const open of [false, true]) {
-    test(`filling panel, history ${open ? 'open' : 'closed'}`, async ({ page }) => {
-      await signIn(page, F.CONTRACTOR)
-      await serveFilling(page)
-      await page.goto('/filing/ict')
-      const button = page.getByRole('button', { name: /^History \(\d+\)$/ })
-      await expect(button).toBeVisible()
-      if (open) {
-        await button.click()
-        await expect(page.getByRole('dialog', { name: 'ICT history' })).toBeVisible()
-      }
-      await settle(page)
-      // The panel itself never scrolls at this size.
-      const panelScrolls = await page.locator('.fr-panel-body').first().evaluate((el) => el.scrollHeight > el.clientHeight)
-      expect(panelScrolls).toBe(false)
-      await shot(page, `filling-history-${open ? 'open' : 'closed'}`)
-    })
-  }
 
   for (const [name, who, feed] of [['contractor', F.CONTRACTOR, 'contractor'], ['pm', F.PM, 'staff']]) {
     for (const tab of ['all', 'unread']) {

@@ -93,13 +93,13 @@ test.describe('UEP-40 screenshots', () => {
     })
   }
 
-  for (const [list, label] of [['categories', null], ['dt', 'DT send-back'], ['return', 'Validation return']]) {
+  for (const [list, label] of [['ict', null], ['cra', 'CRA rejection'], ['dt', 'DT send-back'], ['return', 'Validation return']]) {
     test(`admin reasons, ${list}`, async ({ page }) => {
       await signIn(page, ADMIN)
       await page.goto('/admin?tab=reasons')
-      await expect(page.getByRole('table', { name: 'Rejection categories' })).toBeVisible()
+      await expect(page.getByRole('table', { name: 'ICT rejection' })).toBeVisible()
       if (label) await page.getByRole('button', { name: label }).click()
-      if (list === 'categories') await page.getByRole('button', { name: 'Edit' }).nth(2).click()
+      if (!label) await page.getByRole('button', { name: 'Edit' }).nth(2).click()
       await settle(page)
       await shot(page, `admin-reasons-${list}`)
     })

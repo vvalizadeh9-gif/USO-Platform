@@ -1,4 +1,4 @@
-"""ICT / CRA filing's History tab (UEP-41): every filing round, read-only.
+"""ICT / CRA results' History tab (UEP-41): every filing round, read-only.
 
 A row is one ``AcceptanceSubmission``: one village, one authority, one round.
 Every letter takes ``acceptance_letters.file_letter``, a PM's or a

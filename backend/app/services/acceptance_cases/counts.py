@@ -108,7 +108,7 @@ HOME_QUEUES: dict[str, Callable[[CaseRow], bool]] = {
     "cra_pending": _pending("CRA"),
     "ict_case_waiting": _waiting("ICT"),
     "cra_case_waiting": _waiting("CRA"),
-    # A contractor's ICT/CRA filing rail badge: both of their baskets (waiting
+    # A contractor's ICT/CRA results badge: both of their baskets (waiting
     # and Rejected · Contractor), not yet filed.
     "ict_case_filing": _pending("ICT"),
     "cra_case_filing": _pending("CRA"),

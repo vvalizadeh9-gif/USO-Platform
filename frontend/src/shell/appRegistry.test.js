@@ -156,7 +156,7 @@ describe('Drive test rail without Dashboard', () => {
   })
 })
 
-// UEP-32: the Acceptance rail is ICT filing, CRA filing, ICT validation and
+// UEP-32: the Acceptance rail is ICT results, CRA results, ICT validation and
 // CRA validation; basket teams get My basket only.
 describe('Acceptance rail', () => {
   const pagesOf = (role) => appsFor(role).find((a) => a.id === 'acceptance')?.pages.map((p) => p.id)
@@ -186,7 +186,7 @@ describe('Acceptance rail', () => {
     expect(pagesOf('RegionalManager')).toBeUndefined()
   })
 
-  it.each(['PM', 'Coordinator', 'Contractor'])('opens on ICT filing for %s and has no Dashboard or Letters', (role) => {
+  it.each(['PM', 'Coordinator', 'Contractor'])('opens on ICT results for %s and has no Dashboard or Letters', (role) => {
     const app = appsFor(role).find((a) => a.id === 'acceptance')
     expect(appRoute(app)).toBe('/filing/ict')
     expect(app.pages.map((p) => p.route)).not.toContain('/reports/acceptance')

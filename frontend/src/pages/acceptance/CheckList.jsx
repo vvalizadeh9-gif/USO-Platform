@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import Glyph from '../../components/insights-kit/Glyph'
 import TickBox from '../../components/work-kit/TickBox'
 import { useRowGlide } from '../../components/work-kit/useRowGlide'
@@ -64,6 +64,8 @@ export default function CheckList({ groups, openId, chosen, ticks, changing, lea
   const boxRef = useRef(null)
   const open = groups.find((group) => group.id === openId)
   useRowGlide(boxRef, `${openId}:${open?.rows.map((row) => row.key).join() ?? ''}`)
+  // The chosen village stays in sight, also when a form takes room from the list.
+  useEffect(() => { boxRef.current?.querySelector('.av-check.is-chosen')?.scrollIntoView?.({ block: 'nearest' }) }, [chosen, changing])
   return (
     <div className="wk-rows av-groups" ref={boxRef}>
       {groups.map((group) => (

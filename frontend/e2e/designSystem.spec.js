@@ -41,7 +41,7 @@ async function audit(page) {
     for (const el of document.querySelectorAll('body *')) {
       const cs = getComputedStyle(el)
       if (cs.display === 'none') continue
-      if (/\bInter\b/.test(cs.fontFamily) && !el.closest('.uui, .uep-home-page, .hd-root.is-home, .ik-page, .ik-side, .ik-drawer-root')) out.inter.push(el.tagName)
+      if (/\bInter\b/.test(cs.fontFamily) && !el.closest('.uui, .uep-home-page, .hd-root.is-home, .ik-page, .ik-side, .ik-drawer-root, .wk-pop, .wk-ask-root')) out.inter.push(el.tagName)
       for (const prop of ['color', 'backgroundColor', 'borderTopColor', 'fill', 'stroke']) {
         if (oldBlues.includes(cs[prop])) out.oldBlue.push(`${el.tagName}.${el.className}:${prop}`)
       }

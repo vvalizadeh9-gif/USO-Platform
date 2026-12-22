@@ -740,8 +740,8 @@ predicate are built: **New letter needed** = any side rejected; else
 **Your move** = those three together; **With coordinator / To check** = any
 side filled. They are **not** a partition: a village with ICT filled and CRA
 waiting is in both. The browser never derives a tab; the server sends each
-row's side statuses and the counts. `pages/mywork/statusVocabulary.json` holds
-only labels and tones, and a backend test holds its keys to the server's.
+row's side statuses and the counts. The pages of today read the case instead
+(§5k); this vocabulary serves the API and Explorer.
 
 **One query** (`services/my_work_query.py`). `base_select` is the whole
 population (visibility, scope, search). The rows are it plus the tab
@@ -772,7 +772,7 @@ not filed by the viewer (`confirmable_on_letter`, which is also what the
 corrections go through an admin path.
 
 **Undo** holds every send and decision in the browser for six seconds
-(`pages/mywork/useDeferredSend.js`) and sends it only then; Undo simply never
+(`pages/acceptance/useDeferredSend.js`) and sends it only then; Undo simply never
 sends. Nothing decided ever has to be rolled back. A held send is never
 dropped: closing the tab sends it at once with `fetch(..., { keepalive })`,
 and leaving the page or dismissing the toast sends it immediately. While a
@@ -2422,8 +2422,10 @@ waiting  ──approved──▶ approved
    │  ▲
 rejected │  fixed (back to the contractor, clock restarts)
    ▼  │
-rejected ──basket change (PM/coordinator, with a reason)──▶ rejected
+rejected ──owner change (PM/coordinator)──▶ rejected
 ```
+
+Since UEP-82 "fixed" has two steps: see "Recovery" below.
 
 * **Universe**: live, pure هدف, drive test Done, **on air**
   (`acceptance_universe.dt_done_universe` and `my_work_scope.onair_clause`),
@@ -2451,7 +2453,44 @@ rejected ──basket change (PM/coordinator, with a reason)──▶ rejected
 * The verdict itself is still the submission rounds and `acceptances`
   (§5): a case adds whose basket it is, since when, and the latest word.
 
-### Categories are data
+### Reasons and owners (UEP-82)
+
+* A row of `acceptance_rejection_categories` is a **reason** of one
+  `authority`; `basket_role` is the owner it brings, null for "Other", whose
+  owner is picked by hand. Labels are unique per authority.
+* **The case decides the owner.** `acceptance_cases.basket_role` is what every
+  basket, badge, report and notification reads, never the reason's. A new
+  owner for a reason in Admin moves only the open cases that still have the
+  reason's own owner.
+* `acceptance_cases/reasons.py` holds the rule (who may pick, when a comment
+  is needed), `owners.py` the one map from role to name.
+* `transitions.change_basket` takes reason, owner and comment; `state_since`
+  restarts only with a new owner.
+* The seven UEP-22 categories below have authority null and `active = false`.
+  Cases and history still point to them.
+
+### Recovery (UEP-82)
+
+```
+rejected ──recovered (owner)──▶ rejected, recovery_since set ──approve──▶ waiting
+   ▲                                      │
+   └────────── recovery_returned ─────────┘
+```
+
+`acceptance_cases/recovery.py` is the only caller of `transitions.fix`, so no
+path skips the approval. While `recovery_since` is set, the case has left its
+owner's basket and the filing counts; a letter or a second recovery answers
+409. It counts in `ict_to_validate` / `cra_to_validate`, due on the SLA step
+`validate` (`recovery_checks.py`). A PM's or coordinator's own recovery is
+approved in the same transaction. Files are kept on the `recovered` event.
+`POST /acceptance/recoveries/review` decides many cases at once and is
+idempotent by `request_id`.
+
+`POST /acceptance/villages/resolve` (`pairs.py`) turns up to 500 pasted lines
+into villages by site and village code together, because a village code alone is
+not unique. A village outside the caller's scope is "not found".
+
+### Categories before UEP-82
 
 `acceptance_rejection_categories` (code, label, basket_role, sort, active),
 seeded by the migration: Parked → PM, NWG R&D → NwgPlanning, Contractor → the
@@ -2639,10 +2678,10 @@ row's `pending`, and the Area tab shows them as a second group.
 
 ### Admin › Reasons
 
-Three lists people pick from, kept as data:
+Lists people pick from, kept as data:
 
-* **Rejection categories:** the existing `acceptance_rejection_categories`.
-  Each is a basket, so each has an owner: the village's contractor, a role
+* **ICT rejection** and **CRA rejection** (one list until UEP-82): the
+  existing `acceptance_rejection_categories`. Each has an owner ("Other": none): the village's contractor, a role
   flagged `is_category_owner`, or a team role that already owns a basket
   (CpgPso). A new owner for a category with open villages answers 409 until
   the admin confirms; then the villages move with `transitions.change_basket`
@@ -2664,7 +2703,7 @@ edits, PM views. `GET /admin/rejection-categories`, `/admin/reasons/{kind}`
 
 ### Filing history: `GET /acceptance/filings`
 
-ICT and CRA filing have two tabs, **To fill** and **History**
+ICT and CRA results have two tabs, **To do** and **History**
 (`?view=history`). History lists **filing rounds** -- `acceptance_submissions`
 rows, one per letter filed for a village and authority -- for one Gregorian
 month (`?month=YYYY-MM`, Tehran month bounds), newest first, 50 a page with a
