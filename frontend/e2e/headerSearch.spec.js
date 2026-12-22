@@ -1,6 +1,6 @@
 // The header search in a real browser (UEP-12; in the page header since
 // UEP-47): the field rests at 280px and widens to 420px on focus, the results panel animates in, Escape clears the
-// text and then leaves the field, and Home with the panel open has no
+// text and then leaves the field, and Home (its field rests at 360px, UEP-73) with the panel open has no
 // WCAG 2.2 AA violations.
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
@@ -12,7 +12,7 @@ const fieldWidth = (page) => page.locator('.uep-search').evaluate((el) => el.get
 
 test('the field widens on focus, shows results, and Escape twice puts it back', async ({ page }) => {
   await signIn(page)
-  await page.goto('/home')
+  await page.goto('/reports/acceptance')
   const input = page.getByRole('combobox', { name: 'Search sites, villages, provinces and pages' })
   await expect(input).toBeVisible()
   expect(await fieldWidth(page)).toBeCloseTo(280, 0)

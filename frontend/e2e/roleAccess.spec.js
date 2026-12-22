@@ -1,5 +1,5 @@
 // UEP role access in a real browser (one test user per role): signing in lands
-// on the role's landing page, the launcher and Apps panel offer exactly the
+// on the role's landing page, the launcher and Apps list offer exactly the
 // allowed apps, a blocked URL shows the no-access screen, and both new
 // landings fit one screen with no page scroll.
 //
@@ -37,9 +37,11 @@ async function signInAsOwner(page, who, fixes = 7) {
 }
 
 const appsPanelNames = (page) =>
-  page.getByRole('complementary', { name: 'Apps' }).locator('.ha-app-name').allTextContents()
+  page.getByRole('complementary', { name: 'Apps' }).locator('.uh-app-name').allTextContents()
 
+/** The launcher is in the side bar, which every page but Home has (UEP-73). */
 async function launcherNames(page) {
+  await page.goto('/explorer')
   await page.getByRole('button', { name: 'App launcher' }).click()
   const names = await page.getByRole('dialog', { name: 'Apps' }).locator('.uep-launcher-tile > span:last-child').allTextContents()
   await page.keyboard.press('Escape')
@@ -73,7 +75,7 @@ test.describe('Regional manager', () => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await signInAsRm(page)
     await page.goto('/home')
-    await page.locator('.hw-row[data-measure="ict"]').click()
+    await page.locator('.uh-row[data-measure="ict"]').click()
     await expect(page).toHaveURL(/\/reports\/status\?tab=national&measure=ict$/)
   })
 
@@ -110,7 +112,7 @@ test.describe('problem-category owners', () => {
       await page.goto('/')
       await expect(page).toHaveURL(/\/home$/)
       await expect(page.getByRole('region', { name: 'Your numbers' })).toBeVisible()
-      await expect(page.locator('.hw-card[data-card="drive_test"]')).toBeVisible()
+      await expect(page.locator('.uh-work-card[data-card="drive_test"]')).toBeVisible()
       // UEP-22: a team basket role also works Acceptance › Filing.
       const acceptance = role === 'HuaweiCleanup' ? [] : ['Acceptance']
       expect(await appsPanelNames(page)).toEqual(['Explorer', 'Drive test', ...acceptance])
@@ -136,7 +138,7 @@ test.describe('problem-category owners', () => {
       await page.setViewportSize(viewport)
       await signInAsOwner(page, PROBLEM_OWNERS[0][1])
       await page.goto('/home')
-      await expect(page.locator('.hw-grid')).toBeVisible()
+      await expect(page.locator('.uh-cards')).toBeVisible()
       await page.waitForTimeout(out ? 1500 : 400)
       await expectNoPageScroll(page)
       if (out && viewport.width === 1440) await page.screenshot({ path: `${out}/home-nwg-planning-after.png` })
@@ -155,14 +157,14 @@ test.describe('problem-category owners', () => {
 
 test.describe('no change for the core roles', () => {
   for (const [name, who, summary] of HOME_ROLES.filter(([n]) => ['pm', 'coordinator', 'contractor'].includes(n))) {
-    test(`${name} keeps Insights in the Apps panel and Home as it was`, async ({ page }) => {
+    test(`${name} keeps Insights in the Apps list and the standard Home`, async ({ page }) => {
       await page.setViewportSize({ width: 1440, height: 900 })
       await signIn(page, who)
       await serveHome(page, summary)
       await page.goto('/')
       await expect(page).toHaveURL(/\/home$/)
       await expect(page.getByRole('region', { name: 'Your numbers' })).toBeVisible()
-      await expect(page.getByRole('complementary', { name: 'Apps' }).getByRole('region', { name: 'Insights' })).toBeVisible()
+      await expect(page.getByRole('complementary', { name: 'Apps' }).locator('[data-app="insights"]')).toBeVisible()
       await expect(page.getByTestId('home-scope')).toHaveCount(0)
     })
   }

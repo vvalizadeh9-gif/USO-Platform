@@ -1,5 +1,5 @@
-// UEP-27: the overview card, the work cards' filter, the Apps tile grid and
-// the right-side panel behind every number.
+// UEP-73: the key numbers and the filter they set, the work cards, the Apps
+// list, the top bar, every state, and the side panel behind each row.
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -10,6 +10,7 @@ const auth = vi.hoisted(() => ({ current: null }))
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => globalThis.withSeededAccess(auth.current) }))
 
 const home = vi.hoisted(() => ({ current: null }))
+vi.mock('../../components/NotificationCenter', () => ({ default: () => null }))
 vi.mock('../../shell/HomeData', () => ({ useHomeData: () => home.current }))
 
 const download = vi.hoisted(() => ({ saveBlob: vi.fn() }))
@@ -71,7 +72,7 @@ const ITEMS = {
 
 function as(role, { data = DATA, access } = {}) {
   auth.current = { user: { first_name: 'Vahid', role: { name: role }, ...(access ? { access } : {}) } }
-  home.current = { data, error: null, counts: { dt_assign: 24, hc_review: 7, plans_approve: 4 }, reload: vi.fn() }
+  home.current = { data, error: null, counts: {}, reload: vi.fn() }
 }
 
 const draw = () => render(<MemoryRouter><Home /></MemoryRouter>)
@@ -83,30 +84,30 @@ beforeEach(() => {
   api.get.mockImplementation((url) => {
     if (url.endsWith('/items')) return Promise.resolve({ data: ITEMS })
     if (url.endsWith('.xlsx')) return Promise.resolve({ data: new Blob(['x']), headers: { 'content-disposition': 'attachment; filename="UEP_DT-assignment_26-Nov-2026.xlsx"' } })
-    if (url === '/me/done') return Promise.resolve({ data: { period: 'week', since: '2026-11-21', total: 0, items: [] } })
     return Promise.reject(new Error(`unexpected ${url}`))
   })
 })
 
-describe('the overview card', () => {
-  it('shows To do, its bar and legend, Waiting on others and Done this week from the totals', async () => {
+const number = (name) => within(overview()).getByRole('button', { name })
+const row = (key) => document.querySelector(`[data-queue="${key}"]`)
+const lateLabel = (el) => el.querySelector('.uh-late')
+
+describe('the key numbers', () => {
+  it('shows To do and its parts, and With others in its own box', async () => {
     as('PM')
     draw()
-    const o = within(overview())
+    expect(within(overview()).getAllByRole('button').map((b) => b.getAttribute('aria-label')))
+      .toEqual(['35 To do', '6 Late', '10 Due soon', '19 On time', '49 With others'])
+    expect(number('35 To do')).toHaveAttribute('aria-pressed', 'true')
     // The figures count up once, then rest on the value.
-    await waitFor(() => expect(o.getByRole('button', { name: 'To do: 35, show list' })).toHaveTextContent('35'), { timeout: 2000 })
-    await waitFor(() => expect(o.getByTestId('waiting')).toHaveTextContent('Waiting on others49'), { timeout: 2000 })
-    expect(o.getByTestId('todo-change')).toHaveTextContent('9 vs 7 days ago')
-    expect(o.getByTestId('todo-change')).not.toHaveAttribute('data-worse')
-    // The bar is for the mouse; the legend is the same control for everyone.
-    const bar = o.getByTestId('todo-bar')
-    expect([...bar.querySelectorAll('button')].map((b) => b.dataset.status)).toEqual(['late', 'due_soon', 'on_time'])
-    expect(bar).toHaveAttribute('aria-hidden', 'true')
-    expect(o.getByRole('button', { name: 'Late: 6, show only these', pressed: false })).toHaveTextContent('6Late')
-    expect(o.queryByText('No date')).not.toBeInTheDocument()
-    expect(o.getByTestId('waiting')).toHaveTextContent('12 late, 20 no date')
-    expect(o.getByRole('button', { name: 'Done this week: 31, show list' })).toBeInTheDocument()
-    expect(o.getByText('9 vs last week').closest('.ho-change')).toHaveAttribute('data-worse', 'true')
+    await waitFor(() => expect(screen.getByTestId('todo-number')).toHaveTextContent('35'), { timeout: 2000 })
+    await waitFor(() => expect(screen.getByTestId('waiting-number')).toHaveTextContent('49'), { timeout: 2000 })
+  })
+
+  it('adds No date only above zero, so the parts add up to To do', () => {
+    as('PM', { data: { ...DATA, totals: { ...DATA.totals, todo: 38, todo_no_date: 3 } } })
+    draw()
+    expect(number('3 No date')).toBeInTheDocument()
   })
 
   it('shows the figures at once, with no count-up, when motion is reduced', () => {
@@ -114,17 +115,16 @@ describe('the overview card', () => {
     try {
       as('PM')
       draw()
-      expect(within(overview()).getByRole('button', { name: 'To do: 35, show list' })).toHaveTextContent('35')
+      expect(screen.getByTestId('todo-number')).toHaveTextContent('35')
     } finally {
       delete document.documentElement.dataset.uepMotion
     }
   })
 
-  it('has no card totals, no SLA caption and no sparklines', () => {
+  it('no longer shows Done this week, the change or the contractor PIP', () => {
     as('PM')
-    const { container } = draw()
-    expect(container.querySelector('.hw-total, .hk-spark, .hk-strip')).toBeNull()
-    expect(screen.queryByText(/SLA 14 days/)).not.toBeInTheDocument()
+    draw()
+    expect(screen.queryByText(/Done this week|vs 7 days ago|Contractor PIP this month/)).not.toBeInTheDocument()
   })
 
   it('says the CPM date and the update time in the footer', () => {
@@ -136,118 +136,212 @@ describe('the overview card', () => {
 })
 
 describe('filtering the cards', () => {
-  it('a part of the bar filters like its legend item', () => {
+  it('a number filters every row to its part, and a second click clears it', () => {
     as('PM')
     draw()
-    fireEvent.click(within(overview()).getByTestId('todo-bar').querySelector('[data-status="due_soon"]'))
-    expect(screen.getByTestId('filter-chip')).toHaveTextContent('Showing due in 1 week')
-    expect(within(overview()).getByRole('button', { name: /^Due in 1 week/, pressed: true })).toBeInTheDocument()
-  })
-
-  it('a legend item filters every row to its part, and a second click clears it', () => {
-    as('PM')
-    draw()
-    const late = within(overview()).getByRole('button', { name: /^Late/ })
-    fireEvent.click(late)
-    expect(late).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByTestId('filter-chip')).toHaveTextContent('Showing late')
+    fireEvent.click(number('6 Late'))
+    expect(number('6 Late')).toHaveAttribute('aria-pressed', 'true')
+    expect(number('35 To do')).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByTestId('filter-chip')).toHaveTextContent('Late only')
     expect(screen.getByTestId('count-dt_assign')).toHaveTextContent('5')
-    expect(screen.getByTestId('count-dt_assign')).toHaveClass('is-late')
-    // Rows someone else holds are not in the To do bar: 0, faded.
-    expect(screen.getByTestId('count-ict_pending')).toHaveTextContent('0')
-    expect(screen.getByTestId('count-ict_pending').closest('button')).toHaveClass('is-dim')
-    fireEvent.click(late)
+    // Rows someone else holds are not part of To do.
+    expect(row('ict_pending')).toBeNull()
+    expect(card('Monthly plan')).toHaveTextContent('Nothing late for you')
+    fireEvent.click(number('6 Late'))
     expect(screen.queryByTestId('filter-chip')).not.toBeInTheDocument()
     expect(screen.getByTestId('count-dt_assign')).toHaveTextContent('24')
   })
 
-  it('Waiting on others shows those rows whole; Esc and the chip clear it', () => {
+  it('To do shows everything again', () => {
     as('PM')
     draw()
-    fireEvent.click(screen.getByTestId('waiting'))
+    fireEvent.click(number('10 Due soon'))
+    expect(row('dt_assign')).toHaveTextContent('Due soon6')
+    fireEvent.click(number('35 To do'))
+    expect(screen.queryByTestId('filter-chip')).not.toBeInTheDocument()
+    expect(row('ict_pending')).toBeInTheDocument()
+  })
+
+  it('With others shows those rows whole; Esc and the chip clear it', () => {
+    as('PM')
+    draw()
+    fireEvent.click(number('49 With others'))
     expect(screen.getByTestId('count-ict_pending')).toHaveTextContent('40')
-    expect(screen.getByTestId('count-dt_assign')).toHaveTextContent('0')
+    expect(row('dt_assign')).toBeNull()
+    expect(card('Monthly plan')).toHaveTextContent('Nothing with others')
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(screen.queryByTestId('filter-chip')).not.toBeInTheDocument()
-    fireEvent.click(within(overview()).getByRole('button', { name: /^On time/ }))
+    fireEvent.click(number('19 On time'))
     fireEvent.click(screen.getByTestId('filter-chip'))
     expect(screen.queryByTestId('filter-chip')).not.toBeInTheDocument()
   })
 })
 
 describe('a work card', () => {
-  it('lists its own rows, then Waiting on others, under one status bar for the card', () => {
+  it('lists its own rows, then Waiting on others, and links to its app', () => {
     as('PM')
     draw()
     const dt = card('Drive test')
-    const rows = within(dt).getAllByRole('button').map((b) => b.dataset.queue)
-    expect(rows).toEqual(['dt_assign', 'hc_review', 'dt_with_contractors'])
+    expect(within(dt).getAllByRole('button').map((b) => b.dataset.queue)).toEqual(['dt_assign', 'hc_review', 'dt_with_contractors'])
     expect(within(dt).getByTestId('waiting-drive_test')).toHaveTextContent('Waiting on others')
-    // UEP-49: one bar per card, of the viewer's own rows (6 + 1 late, 6 due, 13 + 6 on time).
-    const strip = dt.querySelector('.hw-strip')
-    expect([...strip.children].map((i) => [i.className, i.style.flexGrow])).toEqual([['hs-late', '6'], ['hs-due', '6'], ['hs-on-time', '19']])
     expect(within(dt).getByText('31 to do')).toBeInTheDocument()
     expect(within(dt).getByRole('link', { name: 'Open Drive test' })).toHaveAttribute('href')
-    expect(screen.getByTestId('count-dt_assign')).toHaveTextContent(/^24$/)
-    expect(dt.querySelector('[data-queue="dt_assign"]')).toHaveTextContent('DT assignment5 late')
-    expect(screen.getByRole('button', { name: /^Plan approvals, 4 plans/ })).toBeInTheDocument()
   })
 
-  it('shows the Mojri tracker as days, red when stale, outside every count', () => {
+  it('takes its name from the app registry: Plans reads Monthly plan', () => {
     as('PM')
     draw()
-    const row = card('Acceptance').querySelector('[data-queue="mojri_tracker"]')
-    expect(row.querySelector('.hw-qcount')).toHaveTextContent(/^9$/)
-    expect(row).toHaveTextContent('Late, upload is 9 days old')
-    expect(row.querySelector('.hw-qcount')).toHaveClass('is-late')
+    expect(card('Monthly plan')).toHaveAttribute('data-card', 'plans')
+    expect(screen.queryByRole('heading', { name: 'Plans' })).not.toBeInTheDocument()
+  })
+
+  it('is red only for the viewer’s own late work', () => {
+    as('PM')
+    draw()
+    expect(lateLabel(row('dt_assign'))).toHaveTextContent('5 late')
+    expect(row('dt_with_contractors')).toHaveTextContent('2 late')
+    expect(lateLabel(row('dt_with_contractors'))).toBeNull()
+    expect(lateLabel(row('ict_pending'))).toBeNull()
+    expect(row('plans_approve')).toHaveTextContent('Plan approvalsOn time4')
+  })
+
+  it('says who it waits on when nothing in it is the viewer’s', () => {
+    const waiting = (key) => ({ ...GROUPS.find((g) => g.key === key) })
+    const others = (g) => ({ ...g, tickets: g.tickets.filter((x) => x.holder === 'others') })
+    as('PM', { data: { ...DATA, groups: [others(waiting('drive_test')), others(waiting('acceptance'))] } })
+    draw()
+    expect(card('Acceptance')).toHaveTextContent('AcceptanceWaiting on ICT and CRA')
+    expect(card('Drive test')).toHaveTextContent('Drive testWaiting on others')
+    // One kind of row only: no sub-heading.
+    expect(screen.queryByTestId('waiting-drive_test')).not.toBeInTheDocument()
+  })
+
+  it('shows every live queue: six rows share the height, one row says so', () => {
+    const six = Array.from({ length: 6 }, (_, i) => t(`q${i}`, `Queue ${i}`, '/drive-test?tab=review', { count: 9999, on_time: 9999 }))
+    as('PM', { data: { ...DATA, groups: [{ key: 'drive_test', label: 'Drive test', tickets: six }, GROUPS[2]] } })
+    draw()
+    expect(within(card('Drive test')).getAllByRole('button')).toHaveLength(6)
+    expect(card('Drive test').style.getPropertyValue('--rows')).toBe('6')
+    expect(screen.getByTestId('count-q5')).toHaveTextContent('9,999')
+    expect(card('Monthly plan')).toHaveTextContent('Nothing else is waiting')
+  })
+
+  it.each([1, 2, 3])('shares the width among %i cards', (n) => {
+    as('PM', { data: { ...DATA, groups: GROUPS.slice(0, n) } })
+    draw()
+    expect(card('Drive test').parentElement.style.getPropertyValue('--cards')).toBe(String(n))
+  })
+
+  it('shows the Mojri tracker as days, late when stale, outside every count', () => {
+    as('PM')
+    draw()
+    expect(screen.getByTestId('count-mojri_tracker')).toHaveTextContent(/^9$/)
+    expect(lateLabel(row('mojri_tracker'))).toHaveTextContent('Late, upload is 9 days old')
+    expect(card('Acceptance')).toHaveTextContent('Waiting on ICT and CRA')
   })
 })
 
-describe('the Apps panel', () => {
-  it('lays groups on three columns, Planning and Insights sharing a row', () => {
+describe('the Apps list', () => {
+  const entry = (id) => screen.getByRole('complementary', { name: 'Apps' }).querySelector(`[data-app="${id}"]`)
+
+  it('is one flat list of links with a short description each', () => {
     as('PM')
     draw()
-    const panel = screen.getByRole('complementary', { name: 'Apps' })
-    const span = (name) => within(panel).getByRole('region', { name }).style.gridColumn
-    expect(span('Rollout')).toBe('span 3')
-    expect(span('Planning')).toBe('span 1')
-    expect(span('Insights')).toBe('span 1')
+    const apps = within(screen.getByRole('complementary', { name: 'Apps' }))
+    expect(apps.queryAllByRole('button')).toHaveLength(0)
+    expect(entry('drive-test')).toHaveTextContent('Health checks and tests')
+    expect(entry('monthly-plan')).toHaveTextContent('Monthly planInternal and contractor PIP')
   })
 
-  it('opens an app’s to-do summary from its badge', async () => {
+  it('says the same late as the card, own work only', () => {
     as('PM')
     draw()
-    fireEvent.click(screen.getByTestId('badge-drive-test'))
-    const dialog = await screen.findByRole('dialog')
-    expect(within(dialog).getByRole('heading', { level: 2 })).toHaveTextContent('Drive test31')
-    expect([...dialog.querySelectorAll('[data-line]')].map((l) => l.dataset.line)).toEqual(['dt_assign', 'hc_review'])
+    const own = GROUPS[0].tickets.filter((x) => x.holder === 'self').reduce((n, x) => n + x.late, 0)
+    expect(lateLabel(entry('drive-test'))).toHaveTextContent(`${own} late`)
+    expect(lateLabel(entry('acceptance'))).toBeNull()
+    expect(lateLabel(entry('monthly-plan'))).toBeNull()
+  })
+})
+
+describe('the top bar', () => {
+  it('exports the To do summary, for a user who may export', async () => {
+    as('PM')
+    draw()
+    fireEvent.click(screen.getByRole('button', { name: 'Export to Excel' }))
+    await waitFor(() => expect(download.saveBlob).toHaveBeenCalled())
+    expect(api.get).toHaveBeenCalledWith('/me/home/export.xlsx', {
+      params: { panel: 'summary', title: 'To do', queues: 'dt_assign,hc_review,plans_approve' }, responseType: 'blob',
+    })
+  })
+
+  it('has no Export without the exports feature', () => {
+    as('PM', { access: { features: { explorer: 'view' }, hidden_in_menus: [], landing: 'standard' } })
+    draw()
+    expect(screen.queryByRole('button', { name: 'Export to Excel' })).not.toBeInTheDocument()
+  })
+
+  it('pauses the band’s motion', () => {
+    as('PM')
+    const { container } = draw()
+    fireEvent.click(screen.getByRole('button', { name: 'Pause background motion' }))
+    expect(container.querySelector('.uep-band-waves')).toHaveClass('is-paused')
+    expect(screen.getByRole('button', { name: 'Play background motion' })).toBeInTheDocument()
+  })
+})
+
+describe('the states', () => {
+  const state = (over) => { as('PM'); home.current = { ...home.current, data: null, ...over } }
+
+  it('loading: says so, and draws grey cards', () => {
+    state({})
+    draw()
+    expect(screen.getByTestId('overview-skeleton')).toHaveTextContent('Getting your numbers')
+    expect(screen.getByTestId('cards-skeleton')).toBeInTheDocument()
+  })
+
+  it('failed: one alert, and Retry loads again', () => {
+    state({ error: 'failed' })
+    draw()
+    expect(screen.getByRole('alert')).toHaveTextContent("Your work didn't load")
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    expect(home.current.reload).toHaveBeenCalled()
+  })
+
+  it('no access: a way to the start page, and no numbers', () => {
+    state({ error: 'forbidden' })
+    draw()
+    expect(screen.getByRole('link', { name: 'Go to your start page' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Your numbers' })).not.toBeInTheDocument()
+  })
+
+  it('all caught up', () => {
+    as('PM', { data: { ...DATA, groups: [], totals: { todo: 0, waiting: 0 } } })
+    draw()
+    expect(number('0 To do')).toBeInTheDocument()
+    expect(screen.getByText("You're all caught up")).toBeInTheDocument()
   })
 })
 
 describe('the right-side panel', () => {
-  it('To do opens its summary; a line opens the list; Back returns; Esc closes and refocuses', async () => {
+  it('a row opens its list; Esc closes it and refocuses the row', async () => {
     as('PM')
     draw()
-    const todo = within(overview()).getByRole('button', { name: 'To do: 35, show list' })
-    todo.focus()
-    fireEvent.click(todo)
+    const opener = row('dt_assign')
+    opener.focus()
+    fireEvent.click(opener)
     const dialog = screen.getByRole('dialog')
-    expect(within(dialog).getByRole('heading', { level: 2 })).toHaveTextContent('To do35')
-    expect([...dialog.querySelectorAll('[data-line]')].map((l) => l.dataset.line)).toEqual(['dt_assign', 'hc_review', 'plans_approve'])
-    fireEvent.click(dialog.querySelector('[data-line="dt_assign"]'))
+    expect(within(dialog).getByRole('heading', { level: 2 })).toHaveTextContent('DT assignment24 sites')
     expect(await within(dialog).findByText('TEH-0101')).toBeInTheDocument()
     expect(api.get).toHaveBeenCalledWith('/me/queues/dt_assign/items', { params: { status: 'all', q: '', group: 'none', size: 1000 } })
-    fireEvent.click(within(dialog).getByRole('button', { name: /Back/ }))
-    expect(within(dialog).getByRole('heading', { level: 2 })).toHaveTextContent('To do')
     fireEvent.keyDown(dialog, { key: 'Escape' })
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(document.activeElement).toBe(todo)
+    expect(document.activeElement).toBe(opener)
   })
 
   it('a row opens its list, filtered to the status the cards show', async () => {
     as('PM')
     draw()
-    fireEvent.click(within(overview()).getByRole('button', { name: /^Late/ }))
+    fireEvent.click(number('6 Late'))
     fireEvent.click(card('Drive test').querySelector('[data-queue="dt_assign"]'))
     const dialog = await screen.findByRole('dialog')
     await within(dialog).findByText('TEH-0101')
@@ -262,7 +356,7 @@ describe('the right-side panel', () => {
     fireEvent.click(card('Drive test').querySelector('[data-queue="dt_assign"]'))
     const dialog = screen.getByRole('dialog')
     await within(dialog).findByText('TEH-0101')
-    fireEvent.click(within(dialog).getByRole('button', { name: /^Due in 1 week/ }))
+    fireEvent.click(within(dialog).getByRole('button', { name: /^Due soon/ }))
     fireEvent.click(within(dialog).getByRole('button', { name: 'Province' }))
     fireEvent.change(within(dialog).getByRole('searchbox', { name: 'Find in this list' }), { target: { value: 'teh' } })
     await act(async () => { vi.advanceTimersByTime(300) })
@@ -294,32 +388,6 @@ describe('the right-side panel', () => {
     await within(dialog).findByText('TEH-0101')
     expect(within(dialog).queryByRole('button', { name: 'Export to Excel' })).not.toBeInTheDocument()
     expect(within(dialog).getByRole('button', { name: /Open in Drive test/ })).toBeInTheDocument()
-  })
-
-  it('Done this week opens the done list; the PIP opens the PIP by contractor', async () => {
-    api.get.mockImplementation((url) => {
-      if (url === '/me/done') return Promise.resolve({ data: { period: 'week', since: '2026-11-21', total: 0, items: [] } })
-      if (url === '/me/pip/by-contractor') return Promise.resolve({ data: { month_name: 'Azar', days_left: 4, rows: [{ contractor: 'Arya', delivered: 40, target: 60 }] } })
-      return Promise.reject(new Error(url))
-    })
-    as('PM')
-    draw()
-    fireEvent.click(screen.getByRole('button', { name: 'Done this week: 31, show list' }))
-    expect(await screen.findByText('Nothing finished yet this week')).toBeInTheDocument()
-    fireEvent.click(screen.getByTestId('drill-scrim'))
-    fireEvent.click(screen.getByTestId('pip'))
-    expect(await screen.findByText('Arya')).toBeInTheDocument()
-    expect(screen.getByRole('dialog')).toHaveTextContent('40of 60')
-  })
-})
-
-describe('all caught up', () => {
-  it('shows an empty bar, no change, and the caught-up card', () => {
-    as('PM', { data: { ...DATA, groups: [], plan: null, totals: { todo: 0, waiting: 0, done_this_week: 0, done_last_week: 0, todo_change_7d: null } } })
-    draw()
-    expect(within(overview()).getByTestId('todo-change')).toHaveTextContent('No change vs 7 days ago')
-    expect(within(overview()).getByTestId('todo-bar').children).toHaveLength(0)
-    expect(screen.getByText("You're all caught up")).toBeInTheDocument()
   })
 })
 
@@ -355,7 +423,7 @@ describe("a contractor's list (UEP-38)", () => {
       .toHaveAttribute('placeholder', 'Find a site or village')
     expect(dialog.getByRole('button', { name: /^Due soon \(1 day or less left\)/ })).toBeInTheDocument()
     expect(dialog.getByRole('button', { name: /^Late/ })).toBeInTheDocument()
-    expect(dialog.queryByRole('button', { name: /^Due in 1 week/ })).not.toBeInTheDocument()
+    expect(dialog.queryByRole('button', { name: /^Due soon \d/ })).not.toBeInTheDocument()
   })
 
   it('leaves the staff list as it was', async () => {
@@ -363,6 +431,6 @@ describe("a contractor's list (UEP-38)", () => {
     expect(dialog.getByRole('group', { name: 'Group by' })).toBeInTheDocument()
     expect(dialog.getByRole('searchbox', { name: 'Find in this list' }))
       .toHaveAttribute('placeholder', 'Find a site, village or contractor')
-    expect(dialog.getByRole('button', { name: /^Due in 1 week/ })).toBeInTheDocument()
+    expect(dialog.getByRole('button', { name: /^Due soon/ })).toBeInTheDocument()
   })
 })

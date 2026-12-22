@@ -95,18 +95,18 @@ function HowItWorks() {
 export default function RankingPage() {
   useFillPage()
   const { user } = useAuth()
-  const [views, setViews] = useState([])
+  const [view, setView] = useState(null)
   const [params, setParams] = useSearchParams()
   const state = readState(params, NOW)
   const update = (patch) => setParams(writeState({ ...state, ...patch }, NOW))
   const { data, error, loading, retry } = useRpData('/kpi/ranking/score', {
     tech: state.tech, year: state.year, ...(state.month ? { month: state.month } : {}),
   })
-  const open = (group, person) => setViews([{
+  const open = (group, person) => setView({
     kind: 'status', title: person.name, crumb: group.label, unit: 'villages',
     endpoint: '/kpi/ranking/score/drill', xlsx: '/kpi/ranking/score/drill.xlsx',
     params: { group: group.key, person: person.name, tech: state.tech, year: state.year, ...(state.month ? { month: state.month } : {}) },
-  }])
+  })
   return (
     <div className="rp">
       <PerfHeader tab="ranking" />
@@ -123,8 +123,7 @@ export default function RankingPage() {
           </div>
         ) : <RpCard label="Ranking" loading={loading} error={error} onRetry={retry} />}
       </div>
-      <DrillPanel views={views} canExport={can(user, FEATURE.EXPORTS)}
-        onPush={(v) => setViews((vs) => [...vs, v])} onBack={() => setViews((vs) => vs.slice(0, -1))} onClose={() => setViews([])} />
+      <DrillPanel view={view} canExport={can(user, FEATURE.EXPORTS)} onClose={() => setView(null)} />
     </div>
   )
 }

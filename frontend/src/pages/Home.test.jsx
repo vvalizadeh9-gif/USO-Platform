@@ -11,6 +11,8 @@ const auth = vi.hoisted(() => ({ current: null }))
 vi.mock('../context/AuthContext', () => ({ useAuth: () => globalThis.withSeededAccess(auth.current) }))
 
 const home = vi.hoisted(() => ({ current: null }))
+// The bell polls its own feed: tested in NotificationCenter.test.jsx.
+vi.mock('../components/NotificationCenter', () => ({ default: () => null }))
 vi.mock('../shell/HomeData', () => ({ useHomeData: () => home.current }))
 
 const api = (await import('../api/client')).default
@@ -50,7 +52,7 @@ function as(role, data = homeData()) {
 
 const draw = () => render(<MemoryRouter><Home /></MemoryRouter>)
 const appNames = () => within(screen.getByRole('complementary', { name: 'Apps' }))
-  .getAllByRole('link').map((link) => link.querySelector('.ha-app-name').textContent)
+  .getAllByRole('link').map((link) => link.querySelector('.uh-app-name').textContent)
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -65,8 +67,8 @@ describe('the region landing (Regional Manager)', () => {
     draw()
     const card = (await screen.findByRole('heading', { name: 'Your region' })).closest('section')
     const rows = within(card).getAllByRole('link')
-    expect(rows.map((r) => r.querySelector('.hw-row-label').textContent)).toEqual(['On air', 'DT done', 'ICT approved', 'CRA approved'])
-    expect(rows.map((r) => r.querySelector('.hw-row-count').textContent)).toEqual(['1,000', '800', '500', '400'])
+    expect(rows.map((r) => r.querySelector('.uh-row-text b').textContent)).toEqual(['On air', 'DT done', 'ICT approved', 'CRA approved'])
+    expect(rows.map((r) => r.querySelector('.uh-count').textContent)).toEqual(['1,000', '800', '500', '400'])
     expect(rows.map((r) => r.getAttribute('href'))).toEqual([
       '/reports/status?tab=national&measure=onair', '/reports/status?tab=national&measure=dt',
       '/reports/status?tab=national&measure=ict', '/reports/status?tab=national&measure=cra',
@@ -74,7 +76,7 @@ describe('the region landing (Regional Manager)', () => {
     expect(api.get).toHaveBeenCalledWith('/kpi/area', { params: {} })
   })
 
-  it('says the scope in the greeting, and has no KPI strip and no work cards', async () => {
+  it('says the scope in the greeting, and has no numbers box and no work cards', async () => {
     as('RegionalManager')
     draw()
     expect(await screen.findByTestId('home-scope')).toHaveTextContent('Your provinces: 3')
@@ -110,14 +112,13 @@ describe('the region landing (Regional Manager)', () => {
 
 describe('the work landing (problem-category owners)', () => {
   it.each(['NwgPlanning', 'ManagedService', 'HuaweiCleanup', 'CpgPower', 'CpgRolloutPM'])(
-    'gives %s the KPI strip at zero, one quiet line, and no Insights',
+    'gives %s the numbers at zero, one quiet line, and no Insights',
     (role) => {
       as(role)
       draw()
       expect(screen.getByRole('region', { name: 'Your numbers' })).toBeInTheDocument()
       expect(screen.getByTestId('work-empty')).toHaveTextContent('Nothing is waiting on you.')
       expect(screen.queryByText("You're all caught up")).not.toBeInTheDocument()
-      expect(screen.queryByRole('region', { name: 'Insights' })).not.toBeInTheDocument()
       // UEP-22: a team basket role also works Acceptance › Filing.
       expect(appNames()).toEqual(role === 'HuaweiCleanup' ? ['Explorer', 'Drive test'] : ['Explorer', 'Drive test', 'Acceptance'])
     },
@@ -125,8 +126,8 @@ describe('the work landing (problem-category owners)', () => {
 
   it('shows only the cards with something in them', () => {
     as('CpgPower', homeData([
-      { key: 'drive_test', label: 'Drive test', tickets: [{ queue_key: 'hc_fixes', short_label: 'Fixes', count: 3, url: '/my-fix-queue' }] },
-      { key: 'acceptance', label: 'Acceptance', tickets: [{ queue_key: 'x', short_label: 'X', count: 0, url: '/' }] },
+      { key: 'drive_test', label: 'Drive test', tickets: [{ queue_key: 'hc_fixes', holder: 'self', short_label: 'Fixes', count: 3, url: '/my-fix-queue' }] },
+      { key: 'acceptance', label: 'Acceptance', tickets: [{ queue_key: 'x', holder: 'self', short_label: 'X', count: 0, url: '/' }] },
     ]))
     draw()
     expect(screen.getByRole('heading', { name: 'Drive test' })).toBeInTheDocument()
@@ -141,7 +142,7 @@ describe('the standard Home', () => {
     expect(screen.getByText("You're all caught up")).toBeInTheDocument()
     expect(screen.queryByTestId('work-empty')).not.toBeInTheDocument()
     expect(screen.queryByTestId('home-scope')).not.toBeInTheDocument()
-    expect(screen.getByRole('region', { name: 'Insights' })).toBeInTheDocument()
+    expect(appNames()).toContain('Insights')
     expect(api.get).not.toHaveBeenCalled()
   })
 })

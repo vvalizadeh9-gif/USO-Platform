@@ -14,6 +14,10 @@ import { ToastProvider } from '../../context/ToastContext'
 import { currentShamsiPeriod, nextPeriod, shamsiDayMonthLabel, shamsiMonthName } from '../../lib/shamsi'
 import { pickOption } from '../../test/pickOption'
 
+// One fixed day, set before the modules read it: the history page's layout
+// depends on the Shamsi month, so its snapshot broke on the first of Dey.
+vi.hoisted(() => vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-15T09:00:00Z') }))
+
 vi.mock('../../api/client', () => ({
   default: { get: vi.fn(), post: vi.fn(), put: vi.fn() },
 }))

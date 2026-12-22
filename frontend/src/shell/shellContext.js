@@ -2,11 +2,11 @@ import { createContext, useContext, useLayoutEffect } from 'react'
 
 /**
  * What the shell hands every page header (UEP-47): the role's apps (for the
- * search), the breadcrumb from crumbsFor(), and a way to say "this page
+ * search), the breadcrumb from crumbsFor(), whether this is a phone, and a way to say "this page
  * draws its own PageHeader" so the shell draws a plain one only for pages
  * that have none yet.
  */
-export const ShellContext = createContext({ apps: [], crumbs: [], registerHeader: null })
+export const ShellContext = createContext({ apps: [], crumbs: [], phone: false, registerHeader: null })
 
 export const useShell = () => useContext(ShellContext)
 

@@ -102,7 +102,7 @@ def test_the_four_parts_add_up_to_the_count():
     assert s.overdue == 2, "the digest's overdue still counts the undated item"
 
 
-def test_due_in_1_week_is_a_7_day_window():
+def test_due_soon_is_a_7_day_window():
     assert sla.due_soon_window() == timedelta(days=7)
     six_days = PendingItem("x", None, due_at=NOW + timedelta(days=6))
     eight_days = PendingItem("x", None, due_at=NOW + timedelta(days=8))

@@ -1,4 +1,114 @@
-# UEP design foundation
+# UEP design system: Unity shapes, MTN colours
+
+Locked by Vahid on 21 December 2026 with the sign-in page. Every UEP page redesigned from now on uses this. It replaces the Plex/Carbon, Untitled UI and Signal looks.
+
+- Live example: https://claude.ai/artifact/QLDWxBd4UWcxdQkjnaPMzy
+- Tokens: `unity-tokens.css` (same folder)
+- Sign-in source: `../login-unity/`
+
+## Rules
+1. Desktop only, light theme only.
+2. Yellow is for one large area or the current item. Never yellow text on white, never white text on yellow.
+3. The main button is ink with white text. One main button per view.
+4. Links are bold ink with no underline. Hover adds a soft yellow background.
+5. Red and green only mean error and success, always with an icon or words.
+6. Few colours. A new colour needs a reason.
+
+## Colour
+| Use | Value | Contrast |
+|---|---|---|
+| MTN yellow | `#FFCC00` | ink on it 11.5 |
+| Pale layer / halo / soft / soft hover | `#FFE88F` / `#FFE07A` / `#FFF6D1` / `#FFEDAA` | ink on soft 16.0 |
+| Ink | `#1A1A1A` | white on it 17.4 |
+| Secondary text | `#5C5C57` | 6.7 on white, 5.8 on `#EEEEEA` |
+| Field outline | `#85857D` | 3.7 on white, 3.5 on `#F7F7F4` |
+| Divider / disabled / fill | `#E6E6E1` / `#EEEEEA` / `#F7F7F4` | |
+| Error / success | `#C02A30` / `#0B7A5B` | 5.8 / 5.3 on white |
+
+## Type
+Poppins 600 for titles, Inter 400/500/600 for everything else, Vazirmatn for Farsi. Self-hosted, never from a CDN.
+
+| Role | Size / line |
+|---|---|
+| Page title on the band | clamp(38px, 4.3vw, 64px) / 1.15, spacing -0.025em |
+| Card title | 28 / 36, spacing -0.01em |
+| Body, fields, buttons | 16 / 24 |
+| Lead text | 15 / 24 |
+| Labels, links, notices, footer | 14 / 20 |
+
+Nothing below 14px on sign-in. Countdown and table figures use tabular numbers.
+
+## Shape and layers
+- Corners: 12 small, 16 fields and buttons, 28 cards, 32 band.
+- The Unity signature is the layered yellow band: a pale layer, inset 40px each side, shows 18px below it.
+- White card with one soft shadow. No borders on cards, no gradients.
+
+## Components
+- **Main button:** 52px, corner 16, ink. Hover `#3B3B38`, pressed black, arrow moves 3px. Disabled `#EEEEEA` with secondary text. Busy: a yellow line runs along the bottom. Done: green with a tick.
+- **Field:** 52px, corner 16, fill `#F7F7F4`, 1px outline, icon on the left, label above. Focus: white, 2px ink outline, 4px halo. Error: 2px red outline and the message below with an icon.
+- **Checkbox:** 22px, corner 7, ink when ticked.
+- **Notice:** soft yellow, corner 16, icon, bold title and one line.
+- **Card footer:** fill `#F7F7F4`, 14px, links on both sides.
+- **Focus ring:** 3px ink, 2px offset, on everything that can be focused.
+- **Icons:** one outline set, always beside words or with a label. In the app this is the existing `Icon` component.
+
+## Motion: calm but alive
+- Entrance once per page: band comes down 0.8s, title words 0.7s with 0.08s between them, card rises 28px in 0.7s. Easing `cubic-bezier(.2,.8,.2,1)`.
+- Between views: slide 12px and fade, 0.3s, forward from the right, back from the left.
+- Background: thin ink arcs (16% opacity) that breathe over 9s, and two rings that travel outward over 7s. Only on a yellow band, never behind data.
+- Motion that runs for more than 5 seconds needs a pause button. Reduced motion turns all of it off.
+- Not allowed: bounce, shake, floating objects, 3D scenes, lifting on hover.
+
+## Backgrounds already rejected
+3D village, drawn towers or networks, hexagon cells, radio arcs, radio wave, ovals, warm light, slanted folds, horizon curve, and a fully still page.
+
+## Work pages (decided on Home, 21 December 2026)
+Example: https://claude.ai/artifact/QaiPjYrGaGxYVwgRHRn5wG, source `../home-unity-9/`.
+
+- **Sizes are fixed.** Never zoom or scale a page with the screen. Content is at most 1720px wide, 32px sides, equal columns with 16px gaps.
+- **Type:** greeting Poppins 600 32/40, section heading 18/26, card name 20/28, counts 24/32 tabular. Row names Inter 700 18/26, sub text 15/22, everything else 14/20. Nothing below 14px.
+- **Controls:** 40px high. App tiles 46px, corner 12. Cards corner 24, boxes 16, small labels 8.
+- **Ground** behind white cards: `#F1F1ED`.
+- **Status:** late is `#C02A30`, as a dot or a label on `#FDECEC`. Due soon is a ring in `#8F4E00`. On time is `#5C5C57`. Red is only for the viewer's own late work, grey for work others hold.
+- **Clear box on the band:** white at 34%, 1px white line, corner 16. The chosen item turns white.
+- **Card:** white, no pastel header, a solid tile in the app colour with a white icon, a round arrow button, thin lines between rows. No boxes inside cards.
+- **App colours** appear only on icon tiles. App icons are the two-tone set in `icons.js`.
+
+## Not decided yet
+Side bar, page header on the other pages, tables, filters and chart colours. Decide them on the next page and add them here.
+
+## KPI cards and status colours (closed by Vahid, 22 Dec 2026)
+
+Live example: https://claude.ai/artifact/U8DDfZqxaJGdsrS5XoQfMR. Code: `../dt-unity-14/` (`kpis.js`, `progress.js`, `STATUS_ICON` in `icons.js`).
+
+- One row, 136px high. On air and Drive-tested are white cards. Pending and its parts share one very pale yellow card (#FFFAEA), written as a sum: Pending = Ongoing + Problematic + Not started. For a past year the card is white and has no signs, because the parts are always as of today.
+- Every card: tile, name, number of sites (main), number of villages (second), percentage of sites, slim progress line with a marker at the exact value.
+- One grid for all six: same tile (44px, 42 up to 1500px wide, 38 up to 1340px), same number size (27, 26, 24), name capitals at the top edge of the tile, digits on its bottom edge.
+- Icons are built from the Home app icons (mast, map pin, calendar, document, with a small badge) on Home's pale tile. No new drawing style.
+- Colour lives only in the icon and the progress: on air #1E40AF, drive-tested #0B7A5B, pending #DBA400 (icon #855B00), ongoing #C96A10, problematic #A81E2B, not started #64748B. Always with a name, never colour alone.
+- Motion: numbers and lines move from the old value to the new one; pointing at a part lights its share in its total. Off with reduced motion.
+
+## Month chart (closed by Vahid, 22 Dec 2026)
+Live example: https://claude.ai/artifact/U8DDfZqxaJGdsrS5XoQfMR, code in `dt-unity-22/` (`trend.js` kit, `drawings.js`).
+- Card: title left, pill tabs right ("Each month", "Gap, cumulative"), legend row under the title. No sentence that sums up the chart.
+- Keep it calm: one kind of number on the chart. Everything else is in the dark tooltip, on hover and on keyboard focus.
+- Each month: tested column 34px wide, `#0B7A5B`, corners 6; slim on air bar 8px beside it, `#9DB2E6`; missed part on top `#F3C0C3` with the missed number in red above it.
+- Plan: a smooth 2.5px ink line from Farvardin to Esfand, dotted grey after the open month. The open month is judged by its plan by today.
+- Contractor: no on air. A grey column `#CCD3DC` is the basket on day 1 of the month, tests fill it from the bottom. No gap tab.
+- Gap, cumulative (MTN): two 3px lines since the project began, on air `#1E40AF` and drive-tested `#0B7A5B`. The band between them is red, stronger towards today (10% to 28%), with the total gap of every month written inside in `#8F1D24`. Line names stand at the line ends. No axis, grid or legend.
+- Chosen month: pale yellow column (`#FFCC00` at 16%), month name bold.
+- Motion: columns grow and lines wipe in once, on load and when a filter or tab changes. None with reduced motion.
+
+---
+
+# Pages not yet on the design system above
+
+UEP-72 moved Sign-in and Change password to the system above. Every other page
+still follows the foundation below until it is redesigned; where the two
+differ, the system above wins for a page that has moved. Section 1 below is
+about those other pages, not about the rules above.
+
+## UEP design foundation
 
 The look every new UEP page is built on, starting with Sign-in. The values live
 in `frontend/src/styles/uep-tokens.css` (the source of truth) and are mirrored
@@ -30,7 +140,7 @@ bundled from `node_modules` and served by UEP itself.
 1. **Two blues.** Bright cobalt (`--uep-accent`) means *click me*: primary
    buttons, links, the active rail item, the focus ring, the logo tile. Deep
    cobalt (`--uep-brand-deep`) means *this is UEP*, and is for large brand
-   surfaces only (the sign-in panel, a future splash or email header), never
+   surfaces only (a future splash or email header), never
    buttons or small elements. Never fill a large area with bright cobalt.
 2. **Green is for Approved only.** `--uep-approved` marks the Approved status
    and nothing else.
@@ -85,7 +195,7 @@ App identity (tiles: white icon on the colour; tint for card headers):
   `styles/fonts.css`.
 - Scale (`--uep-fs-*`): 12 caption · 13 small · **14 body** · 15 · 16 card
   title · 18 section · 24 page title · 26 greeting · 28 (`--uep-fs-signin-title`, kept for page heads and figures) · 32 KPI. The sign-in
-  title is fluid (`--uep-fs-signin-display`, 32–54px).
+  title is fluid (`--uep-fs-signin-display`, 38–64px).
 - Line height `--uep-lh-ui` 1.45. Headings of 22px and up track tighter:
   `--uep-tracking-heading` −0.02em, the sign-in title −0.025em.
 
@@ -208,43 +318,39 @@ same blue), not a new colour.
 flag:** add `?motion=reduce` (or `?motion=full`) to any URL to force a mode;
 it is remembered in that browser until `?motion=system`.
 
-## 7. Sign-in (UEP-26)
+## 7. Sign-in (UEP-26, UEP-72)
 
-One centred card on a white page, resting on the edge of a deep cobalt band
-(`clamp(300px, 53vh, 490px)` high). The band carries the UEP mark and "UEP"
-top-left and the decorative title *USO Enterprise Platform*
-(`clamp(32px, 3.7vw, 54px)`) with a 56×3 white rule; the card's `<h1>` is the
-page heading. Two sets of wave rings, clipped to the band: four 1520px
-`--uep-brand-wave` rings from its bottom-right corner (16s, 4s apart) and three
-1800px `--uep-signin-wave-b` rings from its top-left (24s, 8s apart). The
-footer reads "© {year} USO" · "Authorised use only. Sign-ins are recorded." ·
-"UEP {version}". Component tokens are `--uep-signin-*`; the stylesheet is
-`styles/signin.css`, shared by Change password.
+Look, sizes and motion: the UEP design system at the top of this file. This
+section is what is particular to the page.
+
+Always light: `.uep-signin` sets `color-scheme: light` and points the shared
+tokens at `--uep-signin-*`, which have no `body.dark` values. The stylesheet is
+`styles/signin.css`, shared by Change password; `.uep-signin-preview` gives the
+Admin preview card the same palette. The waves and their pause button are shared
+with other pages that have a yellow band: `components/band/`, `styles/band.css`
+and `--uep-band-*`. The big title is decorative; the card's `<h1>` is the page
+heading.
 
 Steps (`pages/Login.jsx`, views in `pages/auth/`): **username** (Continue, no
-server call) → **password** (account chip with "Not you?", Caps Lock hint,
+server call), then **password** (account chip with "Not you?", Caps Lock hint,
 show/hide). A remembered username opens on the password step. A 429 shows the
-neutral lockout box — a 30px ring that empties once a second and an m:ss
-countdown from `Retry-After` — and disables the field and button. "Forgot
-password?" and "Need access?" open the **help panel** inside the card, with the
-contact set in Admin › Sign-in page, rendered as text. `/login?help=1` opens
-it; `/forgot-password` and `/request-access` redirect there. Notices (planned
-update, session expired) use the neutral `--uep-page` box.
+lockout box, a ring that empties once a second and an m:ss countdown from
+`Retry-After`, and disables the fields and button. "Forgot password?" and "Need
+access?" open the **help panel** inside the card, with the contact set in Admin ›
+Sign-in page, rendered as text. `/login?help=1` opens it; `/forgot-password` and
+`/request-access` redirect there. **Change password** opens in the card at
+`/login?view=change`; its fields and rules (`PasswordChangeFields`,
+`usePasswordChange`) are the ones `/change-password` uses.
 
-Fits 1366×768 and up with no page scroll (`max-height: 780px` tightens the
-title and card); below 600px the card goes full width and the page may scroll.
-
-Motion, all transform/opacity and all off under reduced motion (waves hidden):
-band fade 600ms; the mark's three arcs draw in (1s, 140ms apart); the title's
-words rise from a mask (900ms, 120ms apart); the rule draws from its centre;
-the card rises 14px at 500ms and its fields arrive 60ms apart; a step slides in
-16px (260ms); an error shakes the field (340ms); a successful sign-in drops a
-cobalt curtain with "Opening Home" and navigates within 900ms.
+Fits 1366×768 and up with no page scroll (`max-height: 800px` tightens the title
+and card); on smaller windows and phones the page scrolls. Under reduced motion
+nothing animates, the arcs stay and the pause button is hidden. A successful
+sign-in shows green, opens the yellow circle and navigates within 900ms.
 
 **The UEP mark** is a corner with three signal arcs: `assets/uep-mark.svg` (light
 backgrounds: the header at 26px, the favicon) and `assets/uep-mark-on-dark.svg`;
 `components/UepMark.jsx` draws it inline where the arcs animate. Inputs use
-`--uep-signin-input-edge` (#868F9F, 3:1 on white).
+`--uep-signin-input-edge` (#85857D, 3.5:1 on the field).
 
 ## 8. App shell and Home (UEP-02)
 

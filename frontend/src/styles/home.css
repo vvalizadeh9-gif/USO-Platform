@@ -1,15 +1,12 @@
 /* ===================================================================
-   UEP Home (UEP-27, restyled by UEP-49). Every value is a token from
-   uep-tokens.css. Home takes the chrome's MTN neutrals and follows the
-   app-wide light / dark theme; IBM Plex Sans at 400 and 600 only, sizes
-   12/14/16/20/32. Fits 1366×768 and up with no page scroll; one column
-   below 1100px.
+   UEP Home (UEP-73) and the parts of it other pages share. Every colour,
+   size and radius is a token from uep-tokens.css.
 
-   Shared with other pages, and kept as they were: the frame (.uep-home),
-   the card (.hw-card, .hw-head), the region landing's rows (.hw-row), the
-   footer (.hf-footer) and the states (.h-skel, .h-error, .h-note).
-   Everything new is under .uep-home-page or has its own prefix:
-   .ho- overview, .hw-q work rows, .ha- apps, .hd- the right-side panel.
+   1. Shared: the frame (.uep-home), the plain card (.hw-card, .hw-head),
+      the empty card (.hw-empty), the skeleton (.h-skel) and the footer
+      (.hf-footer), used by the work pages, Explorer and Admin.
+   2. Home itself: .uep-home-page and the uh- classes. Light only.
+   3. The right-side panel (.hd-), shared with Ranking and Daybook.
    =================================================================== */
 
 .uep-home {
@@ -34,7 +31,8 @@
 @keyframes h-fade { from { opacity: 0; } }
 @keyframes h-grow { from { transform: scaleX(0); } }
 
-/* Home and its panel take the chrome palette, so both follow the theme. */
+/* Rollout today, the skinned apps and the side panel take the chrome palette,
+   so they follow the theme. */
 .uep-shell-main.is-home, .uep-shell-main.is-skin, .hd-root {
   --uep-page: var(--uep-chrome-page);
   --uep-surface: var(--uep-chrome-bg);
@@ -68,187 +66,9 @@
 }
 :is(.uep-shell-main.is-home, .uep-shell-main.is-skin, .hd-root) .uep-app-tile { color: var(--uep-chrome-on-tile); }
 
-/* The 52px header (date and greeting) sits on the outlet's top edge. */
 .uep-shell-main.is-home .page-outlet { display: flex; flex-direction: column; }
-.uep-shell-main.is-home .page-outlet > .uep-page-header:first-child { position: relative; top: auto; margin: 0; padding-inline: var(--uep-space-16); }
 
-/* Home itself: the left column holds the overview, then "Your work" and the
-   cards; the Apps panel is on the right. The work column sizes to its content
-   and only scrolls inside itself past the viewport; the Apps panel never scrolls. */
-.uep-home-page {
-  flex: 1 1 auto;
-  width: 100%;
-  max-width: var(--uep-home-page-max);
-  box-sizing: border-box;
-  padding: 14px var(--uep-space-16) 10px;
-  gap: var(--uep-space-12);
-  animation: none;
-}
-.uep-home-page > .hf-footer { margin-top: auto; }
-
-.h-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) var(--uep-home-apps-width);
-  grid-template-rows: auto minmax(0, 1fr);
-  column-gap: var(--uep-space-24);
-  row-gap: var(--h-gap);
-  align-items: start;
-}
-.uep-home-page .h-layout { flex: 1 1 auto; min-height: 0; grid-template-columns: minmax(0, 1fr) var(--uep-home-rail); gap: var(--uep-space-12); }
-.h-main { display: contents; }
-.h-kpis { grid-column: 1; grid-row: 1; min-width: 0; }
-.h-work { grid-column: 1; grid-row: 2; align-self: stretch; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
-.h-work > .hw-section { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
-.h-work .hw-grid { flex: 1 1 auto; min-height: 0; }
-/* The region landing has no overview: its summary takes both rows. */
-.h-work.h-work-region { grid-row: 1 / 3; }
-.h-work-region > .hw-section { flex: 0 0 auto; }
-/* The Apps panel never scrolls: it sizes to its tiles, and a tile's tooltip
-   may hang below it. */
-.ha-panel { grid-column: 2; grid-row: 1 / 3; align-self: start; min-height: 0; overflow: visible; }
-@media (min-width: 1100px) {
-  .uep-home-page { min-height: 0; }
-}
-@media (max-width: 1099.98px) {
-  .h-layout, .uep-home-page .h-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; }
-  .h-kpis, .h-work, .ha-panel { grid-column: 1; grid-row: auto; max-height: none; }
-}
-
-/* ---- Status swatches: one class per status (hs-), on bar parts only ---- */
-:is(.ho-seg, .ho-swatch, .hw-strip i, .hd-bar i, .hd-chip i, .hd-hbar i, .hd-line-label i).hs-late { background: var(--uep-home-late); }
-:is(.ho-seg, .ho-swatch, .hw-strip i, .hd-bar i, .hd-chip i, .hd-hbar i).hs-due { background: var(--uep-home-due); }
-:is(.ho-seg, .ho-swatch, .hw-strip i, .hd-bar i, .hd-chip i, .hd-hbar i).hs-on-time { background: var(--uep-home-on-time); }
-:is(.ho-seg, .ho-swatch, .hw-strip i, .hd-bar i, .hd-chip i, .hd-hbar i).hs-no-date { background: var(--uep-home-no-date); }
-.ho-swatch.hs-waiting { background: var(--uep-text-2); }
-:is(.hd-bar i, .hd-chip i, .hd-hbar i).hs-not-late { background: var(--uep-home-on-time); }
-:is(.hd-hbar i, .hd-line-label i).hs-pip { background: var(--uep-accent); }
-.hd-hbar i.hs-rest { background: var(--uep-border); }
-
-/* ---- Overview card (§4.1) ---- */
-.ho-card {
-  display: grid;
-  grid-template-columns: 176px minmax(0, 1fr) auto auto;
-  align-items: center;
-  gap: 18px;
-  padding: 10px var(--uep-space-16) 10px 10px;
-  background: var(--uep-surface);
-  border: var(--uep-border-width) solid var(--uep-border);
-  border-radius: var(--uep-r-card-lg);
-  box-shadow: var(--uep-chrome-shadow);
-}
-/* A theme switch cross-fades the cards (UEP-49 §5.5). */
-.ho-card, .ha-panel { transition: background-color var(--uep-m-150), border-color var(--uep-m-150), color var(--uep-m-150); }
-.ho-label { font-size: var(--uep-t-12); color: var(--uep-text-3); }
-.ho-num {
-  padding: 0;
-  border: 0;
-  border-radius: var(--uep-radius-sm);
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.ho-num:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
-/* The yellow To do tile: one button that opens the To do list. */
-.ho-todo {
-  align-self: stretch;
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-content: space-between;
-  gap: 6px;
-  padding: 14px var(--uep-space-16);
-  border: 0;
-  border-radius: var(--uep-dtx-r-18);
-  background: var(--uep-home-todo);
-  color: var(--uep-home-todo-ink);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.ho-todo .ho-label { grid-column: 1 / -1; color: inherit; font-weight: var(--uep-weight-semibold); }
-.ho-arrow { align-self: end; }
-.ho-big, .ho-mid { font-size: var(--uep-t-32); font-weight: var(--uep-weight-semibold); line-height: 1.05; }
-.ho-change { display: inline-flex; align-items: center; gap: 2px; font-size: var(--uep-t-12); color: var(--uep-text-3); }
-.ho-change[data-worse] { color: var(--uep-home-late); }
-.ho-todo .ho-change, .ho-todo .ho-change[data-worse] { grid-column: 1 / -1; color: inherit; }
-.ho-side { display: flex; flex-direction: column; align-items: flex-start; gap: var(--uep-space-4); padding: var(--uep-space-8) 10px; }
-.ho-side small { font-size: var(--uep-t-12); color: var(--uep-text-3); }
-.ho-waiting {
-  border: 0;
-  border-radius: var(--uep-r-row);
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition: background-color var(--uep-m-120), box-shadow var(--uep-m-120), opacity var(--uep-m-150) var(--uep-m-ease);
-}
-.ho-waiting:hover { background: var(--uep-page); }
-.ho-waiting[aria-pressed='true'], .ho-lg[aria-pressed='true'] { background: var(--uep-accent-tint); box-shadow: inset 0 0 0 1px var(--uep-border); }
-
-/* The status bar and its 2 × 2 legend; a divider after them. */
-.ho-split { align-self: stretch; display: flex; flex-direction: column; justify-content: center; gap: 10px; min-width: 0; padding-right: 18px; border-right: var(--uep-border-width) solid var(--uep-border); }
-.ho-bar { display: flex; gap: 3px; height: 14px; }
-.ho-seg {
-  flex-basis: 0;
-  min-width: 4px;
-  height: 100%;
-  padding: 0;
-  border: 0;
-  border-radius: var(--uep-radius-sm);
-  cursor: pointer;
-  transform-origin: left;
-  transition: opacity var(--uep-m-150) var(--uep-m-ease);
-}
-.ho-legend { display: grid; grid-template-columns: repeat(2, max-content); gap: 2px var(--uep-space-8); }
-.ho-lg {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  height: 30px;
-  padding: 0 10px 0 var(--uep-space-8);
-  border: 0;
-  border-radius: var(--uep-r-control-8);
-  background: none;
-  color: var(--uep-text-2);
-  font: inherit;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: background-color var(--uep-m-120), box-shadow var(--uep-m-120), opacity var(--uep-m-150) var(--uep-m-ease);
-}
-.ho-lg:hover { background: var(--uep-page); }
-.ho-lg b { font-size: var(--uep-t-14); font-weight: var(--uep-weight-semibold); color: var(--uep-text); }
-.ho-lg span { font-size: var(--uep-t-14); }
-.ho-swatch { display: inline-block; flex: none; width: 10px; height: 10px; border-radius: var(--uep-home-radius-swatch); }
-/* A filter is on: everything else fades. Graphics fade to 32 %; text goes
-   to the muted grey instead, so it keeps 4.5:1 (axe, WCAG 1.4.3). */
-.ho-card.is-filtering .ho-seg:not(.is-on),
-.ho-card.is-filtering .ho-lg:not([aria-pressed='true']) .ho-swatch { opacity: 0.32; }
-.ho-card.is-filtering .ho-lg:not([aria-pressed='true']) :is(b, span),
-.ho-card.is-filtering .ho-waiting:not([aria-pressed='true']) :is(.ho-label, .ho-mid, small) { color: var(--uep-text-3); font-weight: var(--uep-weight-regular); }
-
-/* ---- Your work (§4.2) ---- */
-.hw-title { display: flex; align-items: center; gap: 10px; min-height: 28px; margin-bottom: var(--uep-space-12); }
-.hw-title h2 { margin: 0; font-size: var(--uep-fs-section); font-weight: var(--uep-weight-semibold); }
-.hw-title span { font-size: var(--uep-fs-small); color: var(--uep-text-3); }
-.hw-clear {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 26px;
-  padding: 0 var(--uep-space-8) 0 10px;
-  border: 0;
-  border-radius: var(--uep-radius-pill);
-  background: var(--uep-chrome-fill);
-  color: var(--uep-text);
-  font: inherit;
-  font-size: var(--uep-t-12);
-  cursor: pointer;
-}
-.hw-clear .ho-swatch { width: 8px; height: 8px; border-radius: var(--uep-home-radius-mark); }
-.hw-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(var(--uep-home-card-min), 1fr)); gap: var(--uep-space-16); }
-.uep-home-page .hw-grid { grid-template-columns: repeat(auto-fit, minmax(var(--uep-home-cards-min), 1fr)); grid-auto-rows: minmax(0, 1fr); gap: var(--uep-space-12); align-items: start; }
+/* ---- Card ---- */
 .hw-card {
   background: var(--uep-surface);
   border: var(--uep-border-width) solid var(--uep-border);
@@ -264,134 +84,7 @@
   padding: 14px var(--uep-space-16);
   border-bottom: var(--uep-border-width) solid var(--uep-border);
 }
-.hw-head h3 { flex: 1; margin: 0; font-size: var(--uep-fs-card-title); font-weight: var(--uep-weight-semibold); }
-.hw-rows { padding: 0 var(--uep-space-8); }
-/* Home's cards: a neutral header (the colour lives in the tile), the card's
-   status bar, rows that scroll inside the card. */
-.uep-home-page .h-work .hw-card {
-  display: flex;
-  flex-direction: column;
-  max-height: 100%;
-  border-radius: var(--uep-r-card-lg);
-  box-shadow: var(--uep-chrome-shadow);
-  transition: transform var(--uep-m-160) var(--uep-m-ease), box-shadow var(--uep-m-160) var(--uep-m-ease),
-    background-color var(--uep-m-150), border-color var(--uep-m-150), color var(--uep-m-150);
-}
-.uep-home-page .h-work .hw-card:hover { transform: translateY(var(--uep-m-lift)); box-shadow: var(--uep-chrome-shadow-lift); }
-.uep-home-page .h-work .hw-head { gap: 10px; padding: var(--uep-space-12) var(--uep-space-12) var(--uep-space-12) 14px; }
-.uep-home-page .h-work .hw-rows { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; padding: 6px; }
-.hw-todo { font-size: var(--uep-t-12); color: var(--uep-text-3); white-space: nowrap; }
-.hw-open {
-  flex: none;
-  width: 30px;
-  height: 30px;
-  display: grid;
-  place-items: center;
-  border-radius: var(--uep-radius-pill);
-  background: var(--uep-chrome-fill);
-  color: var(--uep-text);
-  transition: background-color var(--uep-m-120);
-}
-.hw-open:hover { background: var(--uep-border); }
-.hw-strip { flex: none; display: flex; gap: 2px; height: 4px; }
-.hw-strip i { display: block; flex-basis: 0; height: 100%; transform-origin: left; transition: opacity var(--uep-m-150) var(--uep-m-ease); }
-.hw-strip i.is-dim { opacity: 0.25; }
-.hw-sub { margin: 0; padding: 10px 10px var(--uep-space-4); font-size: var(--uep-t-12); color: var(--uep-text-3); }
-
-/* A queue row: count box, label and detail line, chevron. */
-.hw-qrow {
-  display: grid;
-  /* The count box grows with the card's longest number (--hw-qchars, set by
-     WorkCard): about 0.6em a character at 20px, plus 8px each side. */
-  grid-template-columns: max(40px, calc(var(--hw-qchars, 2) * 0.6 * var(--uep-t-20) + 16px)) minmax(0, 1fr) 16px;
-  align-items: center;
-  column-gap: 10px;
-  width: 100%;
-  padding: 6px;
-  border: 0;
-  border-radius: var(--uep-dtx-r-12);
-  background: none;
-  color: var(--uep-text);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition: opacity var(--uep-m-150) var(--uep-m-ease), background-color var(--uep-m-120);
-}
-.hw-qrow:hover { background: var(--uep-page); }
-.hw-qrow:hover .hw-chev { transform: translateX(2px); color: var(--uep-text); }
-/* A row with nothing in the filtered part fades: its text to the muted grey
-   rather than to 40 % opacity, so it keeps 4.5:1 (axe, WCAG 1.4.3). */
-.hw-qrow.is-dim :is(.hw-qcount, .hw-qlabel, .hw-qmeta, .hw-late) { color: var(--uep-text-3); font-weight: var(--uep-weight-regular); }
-.hw-qrow :is(.hw-qcount, .hw-qlabel, .hw-qmeta, .hw-late) { transition: color var(--uep-m-150) var(--uep-m-ease); }
-.hw-qcount {
-  height: 40px;
-  display: grid;
-  place-items: center;
-  border-radius: var(--uep-r-row);
-  background: var(--uep-chrome-fill);
-  font-size: var(--uep-t-20);
-  font-weight: var(--uep-weight-semibold);
-  line-height: 1;
-}
-.hw-qrow.is-theirs .hw-qcount { color: var(--uep-text-2); }
-/* Red on the grey box is under 4.5:1, so a late count sits on the card colour. */
-.hw-qcount.is-late { background: var(--uep-surface); box-shadow: inset 0 0 0 1px var(--uep-border); color: var(--uep-home-late); }
-.hw-qtext { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.hw-qlabel { font-size: var(--uep-t-14); font-weight: var(--uep-weight-semibold); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.hw-qmeta { font-size: var(--uep-t-12); color: var(--uep-text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.hw-late { color: var(--uep-home-late); font-weight: var(--uep-weight-semibold); }
-.hw-chev { color: var(--uep-text-3); transition: transform var(--uep-m-120) var(--uep-m-ease), color var(--uep-m-120); }
-
-/* The region landing's rows (RegionSummary): unchanged. */
-.hw-row {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: var(--uep-space-12);
-  padding: 14px var(--uep-space-8);
-  border: 0;
-  border-bottom: var(--uep-border-width) solid var(--uep-divider);
-  background: transparent;
-  color: var(--uep-text);
-  font: inherit;
-  text-align: left;
-  text-decoration: none;
-  cursor: pointer;
-  transition: background var(--uep-dur-fast) var(--uep-ease-productive);
-}
-.hw-row:last-child { border-bottom: 0; }
-.hw-row:hover { background: var(--uep-page); }
-.hw-row svg { color: var(--uep-text-3); flex: 0 0 auto; }
-.hw-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.hw-row-label { font-size: var(--uep-fs-body); font-weight: var(--uep-weight-medium); }
-.hw-row-meta { font-size: var(--uep-fs-caption); color: var(--uep-text-3); }
-.hw-row-count { font-size: var(--uep-fs-queue-count); font-weight: var(--uep-weight-semibold); }
-.hw-total { font-size: var(--uep-fs-strip-figure); font-weight: var(--uep-weight-semibold); }
-
-/* Contractor PIP (Plans card): a grey block; opens the PIP by contractor. */
-.hw-plan {
-  display: flex;
-  flex-direction: column;
-  gap: var(--uep-space-8);
-  margin: var(--uep-space-8) 2px 2px;
-  padding: 14px;
-  border: 0;
-  border-radius: var(--uep-dtx-r-14);
-  background: var(--uep-chrome-fill);
-  color: var(--uep-text-2);
-  font: inherit;
-  font-size: var(--uep-t-12);
-  text-align: left;
-}
-.hw-plan.is-button { cursor: pointer; transition: background-color var(--uep-m-120); }
-.hw-plan.is-button:hover { background: var(--uep-border); }
-.hw-plan-figures { display: flex; align-items: baseline; gap: var(--uep-space-8); white-space: nowrap; }
-.hw-plan-figures b { font-size: var(--uep-t-32); font-weight: var(--uep-weight-semibold); line-height: 1; color: var(--uep-text); }
-.hw-plan-days { margin-left: auto; }
-.hw-plan-bar { display: block; height: 8px; border-radius: var(--uep-radius-sm); background: var(--uep-surface); overflow: hidden; }
-.hw-plan-bar i { display: block; height: 100%; width: var(--pct); background: var(--uep-text); border-radius: inherit; transform-origin: left; }
-
-.hw-empty {
+.hw-head h3 { flex: 1; margin: 0; font-size: var(--uep-fs-card-title); font-weight: var(--uep-weight-semibold); }.hw-empty {
   flex: 1;
   display: grid;
   place-content: center;
@@ -408,94 +101,11 @@
 .hw-empty svg { color: var(--uep-accent); }
 .hw-empty b { color: var(--uep-text); font-size: var(--uep-fs-card-title); font-weight: var(--uep-weight-semibold); }
 
-/* ---- Apps panel: a tile grid (§4.3) ---- */
-.ha-panel {
-  padding: var(--uep-space-16) 14px;
-  background: var(--uep-surface);
-  border: var(--uep-border-width) solid var(--uep-border);
-  border-radius: var(--uep-r-card-lg);
-  box-shadow: var(--uep-chrome-shadow);
-}
-.ha-panel h2 { margin: 0 0 2px var(--uep-space-4); font-size: var(--uep-t-20); font-weight: var(--uep-weight-semibold); }
-.ha-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: var(--uep-space-4); row-gap: 2px; }
-.ha-group { min-width: 0; }
-.ha-group h3 { margin: 10px var(--uep-space-4) 2px; font-size: var(--uep-t-12); font-weight: var(--uep-weight-regular); color: var(--uep-text-3); }
-.ha-tiles { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); gap: var(--uep-space-4); }
-.ha-tile-wrap { position: relative; min-width: 0; }
-.ha-app {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  padding: var(--uep-space-8) 2px;
-  border-radius: var(--uep-dtx-r-14);
-  color: var(--uep-text);
-  text-align: center;
-  text-decoration: none;
-  transition: background-color var(--uep-m-120);
-}
-.ha-app:hover { background: var(--uep-page); }
-.ha-app .uep-app-tile { border-radius: var(--uep-dtx-r-14); }
-/* The hidden description is on the scale too: the font-size check reads every node. */
-.ha-app .sr-only { font-size: var(--uep-t-12); }
-.ha-app-name { font-size: var(--uep-t-12); line-height: 1.2; overflow-wrap: anywhere; }
-/* The description, as a tooltip under the tile. */
-.ha-app[data-tip]:is(:hover, :focus-visible)::after {
-  content: attr(data-tip);
-  position: absolute;
-  top: calc(100% + 4px);
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 9;
-  width: max-content;
-  max-width: 220px;
-  padding: 6px 9px;
-  border-radius: var(--uep-home-radius-chip);
-  background: var(--uep-home-badge);
-  color: var(--uep-on-accent);
-  font-size: var(--uep-fs-caption);
-  font-weight: var(--uep-weight-regular);
-  line-height: 1.4;
-  pointer-events: none;
-}
-/* The badge: a 20px dot drawn inside a 24×24 button (WCAG 2.2 target size). */
-.ha-badge {
-  position: absolute;
-  top: 2px;
-  left: calc(50% + 12px);
-  min-width: 24px;
-  height: 24px;
-  padding: 0;
-  display: grid;
-  place-items: center;
-  border: 0;
-  border-radius: var(--uep-radius-pill);
-  background: transparent;
-  font: inherit;
-  cursor: pointer;
-}
-.ha-badge-dot {
-  min-width: 20px;
-  height: 20px;
-  padding: 0 6px;
-  display: grid;
-  place-items: center;
-  box-sizing: border-box;
-  border: 2px solid var(--uep-surface);
-  border-radius: var(--uep-radius-pill);
-  background: var(--uep-home-badge);
-  color: var(--uep-on-accent);
-  font-size: var(--uep-fs-caption);
-  font-weight: var(--uep-weight-semibold);
-  line-height: 1;
-}
-.ha-badge.is-late .ha-badge-dot { background: var(--uep-chrome-alert); color: var(--uep-chrome-alert-ink); }
-.ha-badge:hover .ha-badge-dot { filter: brightness(1.15); }
-@media (max-width: 1099.98px) {
-  .ha-grid, .ha-tiles { grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); }
-  .ha-group { grid-column: auto !important; }
-}
+/* ---- No access (components/NoAccess.jsx): Home's empty card, centred ---- */
+.uep-no-access { display: grid; place-items: center; min-height: 60vh; padding: var(--uep-space-16); }
+.uep-no-access .hw-empty { max-width: 420px; text-align: center; }
+.uep-no-access-link { color: var(--uep-accent); font-weight: var(--uep-weight-semibold); }
+.uep-no-access-link:focus-visible { outline: var(--uep-focus-outline-width) solid var(--uep-accent); outline-offset: var(--uep-focus-outline-offset); border-radius: var(--uep-radius-sm); }
 
 /* ---- Footer ---- */
 .hf-footer {
@@ -514,31 +124,314 @@
 
 /* ---- States ---- */
 .h-skel { display: block; border-radius: var(--uep-space-4); background: var(--uep-divider); }
-.h-error {
+/* ===================================================================
+   2. Home (UEP-73)
+   =================================================================== */
+.uep-home-page {
+  position: relative;
+  flex: 1 0 auto;
+  background: var(--uep-hm-ground);
+  color: var(--uep-hm-ink);
+  font: var(--uep-weight-regular) var(--uep-hm-t-text) / 20px var(--uep-font-text);
+}
+/* The yellow band: a paler layer 18px below it, then the band with its arcs. */
+.uh-band { position: absolute; inset: 0 0 auto; height: var(--uep-hm-band); }
+.uh-band::before { content: ''; position: absolute; inset: 0 14px -18px; border-radius: var(--uep-hm-r-band); background: var(--uep-hm-pale); }
+.uh-band-fill { position: absolute; inset: 0; border-radius: var(--uep-hm-r-band); background: var(--uep-hm-yellow); overflow: hidden; }
+
+.uh-page {
+  --uh-row: var(--uep-hm-row);
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: repeat(4, auto) 1fr; /* spare height goes above the footer, not into the cards */
+  gap: 0 var(--uep-space-16);
+  box-sizing: border-box;
+  min-height: 100%;
+  width: 100%;
+  max-width: var(--uep-hm-max);
+  margin: 0 auto;
+  padding: 0 var(--uep-space-32);
+}
+.uep-home-page { display: grid; }
+.uh-page > * { min-width: 0; }
+.uh-page :is(h1, h2, h3, p, ul) { margin: 0; }
+
+/* ---- Top bar. Over the cards, so its popovers are too. ---- */
+.uh-top.uep-chrome {
+  --uep-search-fill: var(--uep-hm-card);
+  --uep-search-fill-hover: var(--uep-hm-card);
+  --uep-chrome-focus-halo: var(--uep-hm-pale);
+  --uep-accent-tint: var(--uep-hm-soft);
+  --uep-band-pause-size: var(--uep-hm-control);
+  --uep-band-pause-radius: var(--uep-hm-r-tile);
+  --uep-band-pause-hover: var(--uep-hm-pale);
+  position: relative;
+  z-index: 5;
+  grid-column: 1 / -1;
+  grid-row: 1;
   display: flex;
   align-items: center;
   gap: var(--uep-space-8);
-  padding: var(--uep-space-12) var(--uep-space-16);
-  border: var(--uep-border-width) solid var(--uep-border);
-  border-radius: var(--uep-radius-card);
-  background: var(--uep-surface);
-  color: var(--uep-danger);
-  font-size: var(--uep-fs-small);
+  height: 64px;
+  color: var(--uep-hm-ink);
+  font-family: var(--uep-font-text);
 }
-.h-error button {
-  margin-left: auto;
-  padding: var(--uep-space-4) var(--uep-space-12);
-  border: var(--uep-border-width) solid var(--uep-border-strong);
-  border-radius: var(--uep-radius-control);
-  background: var(--uep-surface);
-  color: var(--uep-text);
+.uh-spacer { flex: 1; }
+.uh-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--uep-space-12);
+  margin-right: var(--uep-space-24);
+  border-radius: var(--uep-hm-r-tile);
+  color: inherit;
+  font: var(--uep-weight-semibold) 20px/28px var(--uep-font-title);
+  text-decoration: none;
+}
+.uh-top .uep-search-zone.is-compact .uep-search { width: 360px; height: var(--uep-hm-control); border-radius: var(--uep-hm-r-box); }
+.uh-top .uep-search-zone.is-compact .uep-search.is-open { width: 420px; }
+.uh-top :is(.uh-icon-btn, .uep-icon-btn, .uh-avatar) {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--uep-hm-control);
+  height: var(--uep-hm-control);
+  padding: 0;
+  border: 0;
+  border-radius: var(--uep-hm-r-tile);
+  background: none;
+  color: var(--uep-hm-ink);
+  cursor: pointer;
+  transition: background-color var(--uep-hm-fast);
+}
+.uh-top :is(.uh-icon-btn, .uep-icon-btn):is(:hover, .is-open) { background: var(--uep-hm-pale); }
+.uh-top .uep-bell-dot { top: 2px; right: 2px; border-color: var(--uep-hm-yellow); background: var(--uep-hm-ink); color: var(--uep-hm-card); }
+.uh-top .uh-avatar { background: var(--uep-hm-ink); color: var(--uep-hm-card); font: var(--uep-weight-semibold) var(--uep-hm-t-text) / 20px var(--uep-font-text); }
+.uh-top .uh-avatar:hover { background: var(--uep-hm-ink-over); }
+.uh-top .uep-pop { top: calc(100% - 4px); right: 0; }
+
+/* ---- Greeting ---- */
+.uh-hello { grid-column: 1 / -1; grid-row: 2; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 20px; padding: 4px 0 16px; }
+.uh-hello h1 { font: var(--uep-weight-semibold) var(--uep-hm-t-title) / 40px var(--uep-font-title); letter-spacing: -0.025em; }
+.uh-hello h1 i { display: inline-block; font-style: normal; }
+.uh-hello p { font-size: var(--uep-hm-t-sub); line-height: 22px; }
+
+/* ---- Numbers: a clear box; the band and its arcs show through. ---- */
+.uh-numbers { grid-column: 1 / -1; grid-row: 3; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--uep-space-16); margin-bottom: 20px; }
+.uh-glass {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 4px;
+  box-sizing: border-box;
+  min-height: 64px;
+  padding: 4px;
+  border-radius: var(--uep-hm-r-box);
+  background: var(--uep-hm-glass);
+  box-shadow: inset 0 0 0 1px var(--uep-hm-glass-line);
+  backdrop-filter: blur(5px);
+}
+.uh-glass.is-own { grid-column: 1 / 4; }
+.uh-glass.is-all { grid-column: 1 / -1; place-items: center; }
+.uh-number {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 10px;
+  min-width: 0;
+  padding: 0 var(--uep-space-16);
+  border: 0;
+  border-radius: var(--uep-hm-r-tile);
+  background: none;
+  color: inherit;
   font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--uep-hm-fast);
+}
+.uh-number:hover { background: var(--uep-hm-glass-over); }
+.uh-number[aria-pressed='true'] { background: var(--uep-hm-card); }
+.uh-number > span { display: flex; align-items: center; gap: var(--uep-space-8); font-size: var(--uep-hm-t-sub); font-weight: var(--uep-weight-medium); line-height: 22px; white-space: nowrap; }
+:is(.uh-number b, .uh-count) { font: var(--uep-weight-semibold) var(--uep-hm-t-count) / 32px var(--uep-font-title); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.uh-mark { flex: none; box-sizing: border-box; width: 10px; height: 10px; border-radius: var(--uep-dtx-r-round); }
+.uh-mark.hs-late { background: var(--uep-hm-late); }
+.uh-mark.hs-due { border: 2.5px solid var(--uep-hm-due); }
+.uh-mark.hs-on-time { background: var(--uep-hm-sub); }
+.uh-mark.hs-no-date { border: 1.5px dashed var(--uep-hm-sub); }
+
+/* ---- Your work ---- */
+.uh-work { grid-column: 1 / 4; grid-row: 4; display: flex; flex-direction: column; }
+.uh-title { display: flex; align-items: center; gap: 14px; height: 24px; margin-bottom: 8px; }
+.uh-heading { font: var(--uep-weight-semibold) var(--uep-hm-t-heading) / 24px var(--uep-font-title); letter-spacing: -0.01em; }
+.uh-chip {
+  display: flex;
+  align-items: center;
+  gap: var(--uep-space-8);
+  height: 28px;
+  padding: 0 10px 0 12px;
+  border: 0;
+  border-radius: var(--uep-hm-r-chip);
+  background: var(--uep-hm-card);
+  color: inherit;
+  font: inherit;
+  font-weight: var(--uep-weight-semibold);
   cursor: pointer;
 }
-.h-note { font-size: var(--uep-fs-body); color: var(--uep-text-2); }
+.uh-chip:hover { background: var(--uep-hm-soft); }
+.uh-cards { flex: 1; display: grid; grid-template-columns: repeat(var(--cards), minmax(0, 1fr)); gap: var(--uep-space-16); }
+.uh-card { background: var(--uep-hm-card); border-radius: var(--uep-hm-r-card); box-shadow: var(--uep-hm-shadow); overflow: hidden; }
+.uh-work-card { display: flex; flex-direction: column; padding-bottom: 8px; }
+.uh-card-head { display: flex; align-items: center; gap: clamp(6px, 2vw - 19px, 14px); min-height: 84px; padding: 0 var(--uep-space-16); }
+.uh-card-head > div { flex: 1; min-width: 0; }
+.uh-card-head h3 { font: var(--uep-weight-semibold) var(--uep-hm-t-card) / 28px var(--uep-font-title); letter-spacing: -0.01em; }
+.uh-card-head p { color: var(--uep-hm-sub); }
+.uh-open { flex: none; display: grid; place-items: center; width: var(--uep-hm-control); height: var(--uep-hm-control); border-radius: var(--uep-dtx-r-round); background: var(--uep-hm-fill); color: inherit; transition: background-color var(--uep-hm-fast), color var(--uep-hm-fast); }
+.uh-open:hover { background: var(--uep-hm-ink); color: var(--uep-hm-card); }
+.uh-tile {
+  --glyph-tile: color-mix(in srgb, var(--glyph-app) 13%, var(--uep-hm-card));
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--uep-hm-tile);
+  height: var(--uep-hm-tile);
+  border-radius: var(--uep-hm-r-tile);
+  background: var(--glyph-tile);
+  color: var(--glyph-app);
+}
+.uh-tile.is-solid { --glyph-tile: var(--glyph-app); color: var(--uep-hm-card); }
+.uh-tile svg { width: 28px; height: 28px; }
+
+/* A row: up to three keep their full height; with more (--rows) they share
+   that height, down to 64px, and then the page scrolls. */
+.uh-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--uep-space-16);
+  box-sizing: border-box;
+  width: 100%;
+  min-height: max(var(--uep-hm-row-min), calc(var(--uh-row) * 3 / var(--rows)));
+  padding: 6px var(--uep-space-16);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color var(--uep-hm-fast);
+}
+.uh-row:hover { background: var(--uep-hm-soft); }
+:is(.uh-row, .uh-end, .uh-sub)::before { content: ''; position: absolute; inset: 0 var(--uep-space-16) auto; height: 1px; background: var(--uep-hm-line); }
+.uh-row-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+:is(.uh-row-text, .uh-app-text) b { display: block; font-size: var(--uep-hm-t-name); font-weight: var(--uep-weight-bold); line-height: 26px; }
+:is(.uh-row-text, .uh-app-text) small { font-size: var(--uep-hm-t-sub); line-height: 22px; color: var(--uep-hm-sub); }
+.uh-row .uh-late, .uh-app .uh-late {
+  display: inline-block;
+  padding: 0 8px;
+  border-radius: var(--uep-hm-r-label);
+  background: var(--uep-hm-late-soft);
+  color: var(--uep-hm-late);
+  font-size: var(--uep-hm-t-text);
+  font-style: normal;
+  font-weight: var(--uep-weight-semibold);
+  line-height: 24px;
+}
+.uh-row .uh-late { margin-top: 2px; }
+.uh-app .uh-late { white-space: nowrap; }
+.uh-sub { position: relative; padding: 10px var(--uep-space-16) 6px; color: var(--uep-hm-sub); font-weight: var(--uep-weight-semibold); }
+.uh-sub + .uh-row::before { content: none; }
+.uh-end { position: relative; display: flex; align-items: center; gap: 10px; min-height: var(--uh-row); padding: 0 var(--uep-space-16); color: var(--uep-hm-sub); }
+.uh-end.is-clear { color: inherit; }
+.uh-end.is-clear svg { color: var(--uep-hm-good); }
+
+/* ---- States ---- */
+.uh-message { flex: 1; display: grid; justify-items: center; align-content: center; gap: 6px; min-height: 240px; padding: var(--uep-space-32); color: var(--uep-hm-sub); text-align: center; }
+.uh-message b { color: var(--uep-hm-ink); font-size: 16px; font-weight: var(--uep-weight-semibold); line-height: 24px; }
+.uh-message p { font-size: var(--uep-hm-t-sub); line-height: 22px; }
+.uh-message a { color: var(--uep-hm-ink); font-weight: var(--uep-weight-semibold); }
+.uh-message > svg { color: var(--uep-hm-good); }
+.uh-message.is-bad > svg { color: var(--uep-hm-late); }
+.uh-second-btn { height: var(--uep-hm-control); margin-top: 10px; padding: 0 18px; border: 1px solid var(--uep-hm-edge); border-radius: var(--uep-hm-r-box); background: var(--uep-hm-card); color: var(--uep-hm-ink); font: inherit; font-weight: var(--uep-weight-semibold); cursor: pointer; }
+.uh-second-btn:hover { background: var(--uep-hm-soft); }
+.uh-bones { display: grid; align-content: start; gap: 12px; padding: 20px; }
+.uh-bones .h-skel { height: 44px; border-radius: var(--uep-hm-r-tile); background: var(--uep-hm-line); animation: uh-pulse 1s ease-in-out infinite alternate; }
+
+/* ---- Apps ---- */
+.uh-apps { grid-column: 4; grid-row: 4; display: flex; flex-direction: column; }
+.uh-apps > .uh-heading { height: 24px; margin-bottom: 8px; }
+.uh-app-list { flex: 1; display: flex; flex-direction: column; justify-content: space-evenly; padding: 8px; list-style: none; }
+.uh-app {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  box-sizing: border-box;
+  min-height: var(--uep-hm-app);
+  padding: 2px 12px;
+  border-radius: var(--uep-hm-r-box);
+  color: inherit;
+  text-decoration: none;
+  transition: background-color var(--uep-hm-fast);
+}
+.is-many .uh-app { min-height: var(--uep-hm-app-many); }
+.uh-app:hover { background: var(--uep-hm-soft); }
+.uh-app-text { flex: 1; min-width: 0; }
+.uh-app-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 8px; }
+.uh-app-text small { display: block; }
+
+/* ---- Footer: one quiet line ---- */
+.uh-page > .hf-footer { grid-column: 1 / -1; grid-row: 5; align-self: end; margin-top: var(--uep-space-24); padding: 0 0 12px; border-top: 0; color: var(--uep-hm-sub); font-size: var(--uep-hm-t-text); }
+
+/* ---- Focus ---- */
+.uep-shell .uh-page :is(.uh-number, .uh-chip, .uh-open, .uh-row, .uh-app, .uh-second-btn, .uh-message a):focus-visible { outline: 3px solid var(--uep-hm-ink); outline-offset: 2px; }
+.uep-shell .uh-page .uh-row:focus-visible { outline-offset: -4px; border-radius: var(--uep-hm-r-tile); }
+/* The shell's press effect would shift a whole row. */
+.uep-shell .uh-page :is(.uh-number, .uh-row, .uh-app):active { transform: none; }
+
+/* ---- Motion: one entrance, then only the count that changed. Every
+   entrance fills backwards only, so no card keeps a transform. ---- */
+@keyframes uh-drop { from { clip-path: inset(0 0 100%); } to { clip-path: inset(0 0 -20px); } }
+@keyframes uh-rise { from { opacity: 0; transform: translateY(var(--uep-hm-rise)); } }
+@keyframes uh-word { from { opacity: 0; transform: translateY(0.35em); } }
+@keyframes uh-fade { from { opacity: 0; } }
+@keyframes uh-pulse { from { opacity: 0.5; } }
+.uh-band { animation: uh-drop var(--uep-hm-drop) var(--uep-ease-calm) backwards; }
+.uh-hello h1 i { animation: uh-word var(--uep-hm-enter) calc(150ms + var(--i) * 80ms) var(--uep-ease-calm) backwards; }
+.uh-numbers { animation: uh-fade 600ms 350ms backwards; }
+.uh-cards > .uh-card, .uh-work > .uh-card, .uh-app-list { animation: uh-rise var(--uep-hm-enter) calc(250ms + var(--i, 0) * 70ms) var(--uep-ease-calm) backwards; }
+.uh-app-list { animation-delay: 460ms; }
+.uh-row .uh-count { animation: uh-fade 240ms; }
+
+/* ---- Narrow windows and phones: one column, Apps under the work ---- */
+@media (max-width: 1179.98px) {
+  .uh-page { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; align-content: start; padding: 0 var(--uep-space-24); }
+  .uh-page > *, .uh-page > .hf-footer { grid-column: 1; grid-row: auto; }
+  .uh-card-head { gap: 14px; }
+  .uh-cards { grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); }
+  .uh-apps { margin-top: var(--uep-space-24); }
+}
+@media (max-width: 767.98px) {
+  .uh-band { height: var(--uep-hm-band-phone); }
+  .uh-page { padding: 0 var(--uep-space-16); }
+  .uh-page > .hf-footer { flex-wrap: wrap; gap: 0 var(--uep-space-16); }
+  .uh-top.uep-chrome { height: 52px; }
+  .uh-hello h1 { font-size: var(--uep-hm-t-count); line-height: 32px; }
+  .uh-numbers { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .uh-glass, .uh-glass.is-own { grid-column: 1; grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .uh-number { min-height: 48px; padding: 0 12px; }
+  .uh-cards { grid-template-columns: minmax(0, 1fr); }
+  .uh-apps { display: none; } /* the launcher in the slim header has them */
+  .uh-title { height: auto; min-height: 24px; flex-wrap: wrap; }
+}
+
 
 /* ---- The right-side panel (§4.5) ---- */
 .hd-root { position: fixed; inset: 0; z-index: var(--z-scrim, 60); }
+/* One mark per status (hs-). */
+:is(.hd-bar i, .hd-chip i).hs-late { background: var(--uep-home-late); }
+:is(.hd-bar i, .hd-chip i).hs-due { background: var(--uep-home-due); }
+:is(.hd-bar i, .hd-chip i).hs-on-time { background: var(--uep-home-on-time); }
+:is(.hd-bar i, .hd-chip i).hs-no-date { background: var(--uep-home-no-date); }
 .hd-scrim { position: absolute; inset: 0; background: var(--uep-home-scrim); animation: h-fade var(--uep-dur-home-filter) var(--uep-ease-productive) backwards; }
 .hd-panel {
   position: absolute;
@@ -561,14 +454,13 @@
 .hd-top { display: flex; align-items: flex-start; gap: var(--uep-space-12); }
 .hd-titles { flex: 1; min-width: 0; }
 .hd-crumb { display: flex; align-items: center; gap: 6px; margin: 0 0 var(--uep-space-4); font-size: var(--uep-fs-caption); color: var(--uep-text-3); }
-.hd-back { display: inline-flex; align-items: center; gap: var(--uep-space-4); padding: 0; border: 0; background: none; color: var(--uep-accent); font: inherit; font-size: var(--uep-fs-caption); font-weight: var(--uep-weight-medium); cursor: pointer; }
 .hd-head h2 { margin: 0; font-size: var(--uep-fs-section); font-weight: var(--uep-weight-semibold); letter-spacing: -0.015em; line-height: 1.2; }
 .hd-head h2 small { margin-left: var(--uep-space-8); font-size: var(--uep-fs-body); font-weight: var(--uep-weight-medium); letter-spacing: 0; color: var(--uep-text-3); }
 .hd-close { flex: none; width: 32px; height: 32px; display: grid; place-items: center; border: var(--uep-border-width) solid var(--uep-border); border-radius: var(--uep-radius-control); background: var(--uep-surface); color: var(--uep-text-2); cursor: pointer; }
 .hd-close:hover { border-color: var(--uep-home-edge); color: var(--uep-text); }
 .hd-sum { margin-top: var(--uep-space-12); }
 .hd-bar { display: flex; gap: 2px; height: 8px; border-radius: var(--uep-radius-sm); overflow: hidden; background: var(--uep-divider); }
-.hd-bar i, .hd-hbar i { display: block; flex-basis: 0; height: 100%; transform-origin: left; animation: h-grow 600ms var(--uep-ease-expressive) 120ms backwards; }
+.hd-bar i { display: block; flex-basis: 0; height: 100%; transform-origin: left; animation: h-grow 600ms var(--uep-ease-expressive) 120ms backwards; }
 .hd-chips { display: flex; flex-wrap: wrap; gap: var(--uep-space-4) 6px; margin-top: 10px; }
 .hd-chip {
   display: inline-flex;
@@ -585,8 +477,7 @@
   font-weight: var(--uep-weight-medium);
   cursor: pointer;
 }
-.hd-chip.is-static { cursor: default; }
-.hd-chip:not(.is-static):hover { border-color: var(--uep-home-edge); }
+.hd-chip:hover { border-color: var(--uep-home-edge); }
 .hd-chip i { width: 8px; height: 8px; border-radius: var(--uep-home-radius-mark); }
 .hd-chip b { font-weight: var(--uep-weight-semibold); color: var(--uep-text); }
 .hd-chip[aria-pressed='true'] { background: var(--uep-text); border-color: var(--uep-text); color: var(--uep-on-accent); }
@@ -633,32 +524,6 @@
 .hd-age.hs-no-date .hd-track { background: var(--uep-home-no-date); }
 .hd-age.hs-no-date .hd-track i { display: none; }
 .hd-track u { position: absolute; top: -3px; bottom: -3px; width: 1.5px; background: var(--uep-text); opacity: 0.55; }
-.hd-line {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto 16px;
-  align-items: center;
-  gap: 6px 14px;
-  width: 100%;
-  padding: 10px var(--uep-space-8);
-  border: 0;
-  border-radius: var(--uep-radius-control);
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.hd-line.is-static { cursor: default; grid-template-columns: minmax(0, 1fr) auto; }
-.hd-line + .hd-line { box-shadow: 0 -1px 0 var(--uep-divider); }
-.hd-line:not(.is-static):hover { background: var(--uep-page); }
-.hd-line:not(.is-static):hover .hd-chev { transform: translateX(2px); color: var(--uep-text); }
-.hd-line-label { display: flex; align-items: center; gap: var(--uep-space-8); font-size: var(--uep-fs-body); font-weight: var(--uep-weight-medium); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.hd-line-label i { flex: none; width: 8px; height: 8px; border-radius: var(--uep-home-radius-mark); }
-.hd-line-count { font-size: var(--uep-fs-card-title); font-weight: var(--uep-weight-semibold); text-align: right; white-space: nowrap; }
-.hd-line-count small { margin-left: 3px; font-size: var(--uep-fs-caption); font-weight: var(--uep-weight-medium); color: var(--uep-text-3); }
-.hd-line-count em { margin-right: var(--uep-space-8); font-style: normal; font-size: var(--uep-fs-caption); font-weight: var(--uep-weight-medium); color: var(--uep-home-late); }
-.hd-chev { grid-row: 1 / 3; grid-column: 3; color: var(--uep-text-3); transition: transform var(--uep-dur-fast) var(--uep-ease-productive); }
-.hd-hbar { grid-column: 1 / 3; display: flex; gap: 1px; height: 6px; border-radius: var(--uep-home-radius-swatch); overflow: hidden; }
 .hd-empty { display: grid; justify-items: center; gap: var(--uep-space-4); padding: 32px var(--uep-space-12); color: var(--uep-text-3); font-size: var(--uep-fs-small); text-align: center; }
 .hd-empty b { color: var(--uep-text); font-size: var(--uep-fs-body); font-weight: var(--uep-weight-semibold); }
 .hd-more { margin: var(--uep-space-8); font-size: var(--uep-fs-caption); color: var(--uep-text-3); }
@@ -688,46 +553,43 @@
 .hd-open:hover { background: var(--uep-accent-hover); }
 .hd-open svg { transition: transform var(--uep-dur-fast) var(--uep-ease-productive); }
 .hd-open:hover svg { transform: translateX(3px); }
-.hd-item, .hd-line, .hd-group { animation: hd-row 300ms var(--uep-ease-entrance) backwards; animation-delay: calc(18ms * min(var(--r, 0), 30) + 60ms); }
+.hd-item, .hd-group { animation: hd-row 300ms var(--uep-ease-entrance) backwards; animation-delay: calc(18ms * min(var(--r, 0), 30) + 60ms); }
 @media (max-width: 560px) { .hd-tools { flex-wrap: wrap; } .hd-seg { width: 100%; } .hd-seg button { flex: 1; } }
+/* Opened from Home it wears Home's look (UEP-73): a floating white sheet. */
+.hd-root.is-home {
+  --uep-surface: var(--uep-hm-card);
+  --uep-page: var(--uep-hm-fill);
+  --uep-text: var(--uep-hm-ink);
+  --uep-text-2: var(--uep-hm-sub);
+  --uep-text-3: var(--uep-hm-sub);
+  --uep-border: var(--uep-hm-line);
+  --uep-divider: var(--uep-hm-line);
+  --uep-accent: var(--uep-hm-ink);
+  --uep-accent-hover: var(--uep-hm-ink-over);
+  --uep-accent-tint: var(--uep-hm-soft);
+  --uep-on-accent: var(--uep-hm-card);
+  --uep-home-late: var(--uep-hm-late);
+  --uep-home-due: var(--uep-hm-due);
+  --uep-home-on-time: var(--uep-hm-sub);
+  --uep-home-edge: var(--uep-hm-edge);
+  --uep-home-scrim: var(--uep-hm-scrim);
+  --uep-radius-control: var(--uep-hm-r-tile);
+  background: none;
+  font-family: var(--uep-font-text);
+}
+.hd-root.is-home .hd-panel { inset: 12px 12px 12px auto; width: min(var(--uep-home-drawer), 100% - 24px); border: 0; border-radius: var(--uep-hm-r-sheet); box-shadow: var(--uep-hm-shadow); overflow: hidden; }
+.hd-root.is-home .hd-item { border-radius: 0; }
+.hd-root.is-home .hd-head h2 { font-family: var(--uep-font-title); }
+.hd-root.is-home .hd-head h2 small { font-family: var(--uep-font-text); }
 
-/* Focus: every control on the page. */
-:is(.ho-num, .ho-todo, .ho-seg, .ho-lg, .ho-waiting, .hw-qrow, .hw-open, .hw-plan.is-button, .hw-clear, .ha-app, .ha-badge,
-  .hd-close, .hd-back, .hd-chip, .hd-seg button, .hd-line, .hd-export, .hd-open):focus-visible {
+.hd-province { font-family: var(--uep-font-farsi); }
+:is(.hd-close, .hd-chip, .hd-seg button, .hd-export, .hd-open):focus-visible {
   outline: var(--uep-focus-outline-width) solid var(--uep-accent);
   outline-offset: var(--uep-focus-outline-offset);
 }
 
-/* ---- Motion (UEP-49 §5): transform and opacity only, never blocking input.
-   Load once: the overview, "Your work", each card (+50 ms) and the Apps
-   panel rise 8px and fade in; the bars grow from the left, 90 ms apart; a
-   row count swaps in on a filter change. ---- */
-@keyframes h-rise { from { opacity: 0; transform: translateY(var(--uep-m-rise)); } }
-@keyframes h-swap { from { opacity: 0; transform: translateY(var(--uep-m-swap-rise)); } }
-.uep-home-page :is(.ho-card, .hw-title, .ha-panel), .uep-home-page .h-work .hw-card {
-  animation: h-rise var(--uep-m-240) var(--uep-m-ease) backwards;
-}
-.uep-home-page .hw-title { animation-delay: var(--uep-m-step); }
-.uep-home-page .h-work .hw-card { animation-delay: calc(var(--uep-m-step) * (2 + var(--i, 0))); }
-.uep-home-page .ha-panel { animation-delay: calc(var(--uep-m-step) * 2); }
-.ho-seg, .hw-strip i { animation: h-grow var(--uep-dur-home-bar) var(--uep-ease-grow) backwards; animation-delay: calc(var(--uep-m-bar-step) * var(--i, 0)); }
-.hw-qcount { animation: h-swap var(--uep-m-180) var(--uep-m-ease) backwards; }
-.hw-plan-bar i { animation: h-grow var(--uep-dur-home-bar) var(--uep-ease-grow) backwards; }
-
-@media (max-width: 720px) {
-  .uep-home { padding: var(--uep-space-16); }
-  .ho-card { grid-template-columns: 1fr; gap: 14px; }
-  .ho-split { padding: 0 0 var(--uep-space-12); border-right: 0; border-bottom: var(--uep-border-width) solid var(--uep-border); }
-}
+@media (max-width: 720px) { .uep-home { padding: var(--uep-space-16); } }
 
 /* Reduced motion (lib/motionPreference): nothing moves. The system setting
    is handled once in uep-tokens.css. */
-html[data-uep-motion='reduce'] :is(.uep-home, .uep-home *, .hd-root, .hd-root *) { animation: none !important; transition: none !important; }
-
-/* ---- No access (components/NoAccess.jsx): Home's empty card, centred ---- */
-.uep-no-access { display: grid; place-items: center; min-height: 60vh; padding: var(--uep-space-16); }
-.uep-no-access .hw-empty { max-width: 420px; text-align: center; }
-.uep-no-access-link { color: var(--uep-accent); font-weight: var(--uep-weight-semibold); }
-.uep-no-access-link:focus-visible { outline: var(--uep-focus-outline-width) solid var(--uep-accent); outline-offset: var(--uep-focus-outline-offset); border-radius: var(--uep-radius-sm); }
-
-.hd-province { font-family: var(--uep-font-farsi); }
+html[data-uep-motion='reduce'] :is(.uep-home, .uep-home *, .uep-home-page *, .hd-root, .hd-root *) { animation: none !important; transition: none !important; }
