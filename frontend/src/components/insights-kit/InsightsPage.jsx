@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import AccountButton from '../../shell/AccountButton'
 import GlobalSearch from '../../shell/GlobalSearch'
@@ -8,6 +9,7 @@ import Icon from '../Icon'
 import NotificationCenter from '../NotificationCenter'
 import { useFillPage } from '../pageMode'
 import ExportMenu from './ExportMenu'
+import Glyph from './Glyph'
 import { TipProvider } from './tip'
 import '../../styles/chrome.css'
 import '../../styles/insights-kit.css'
@@ -44,7 +46,7 @@ function ExportButton({ busy, disabled, onExport }) {
  * The frame of an Insights page on the UEP design system (UEP-75): the yellow
  * band with its top bar, the title row with the page's switch and filters, and
  * the stage below. The side bar beside it is the shell's (InsightsSideBar);
- * AppShell lists the pages drawn in this frame.
+ * shell/framedPages.js lists the pages drawn in this frame.
  *
  * - `switcher`: beside the title, changes the whole page.
  * - `filters`: at the right of the title row.
@@ -52,12 +54,14 @@ function ExportButton({ busy, disabled, onExport }) {
  * - `exports`: when there is more than one file, `[{ key, name, hint }]`; the
  *   button then says "Export" and opens a menu, and `onExport` gets the key.
  * - `exportOff`: the single export button is there, but not to be pressed yet.
+ * - `back`: `{ to, label }`, a round arrow before the title.
+ * - `className`: on the page, for the look of one app's pages.
  * - `aside`: a line of text at the right of the title row, in place of filters.
  * - `here`: what the search finds on this page itself (see GlobalSearch).
  * - `view`: a string of everything that is filtered; the charts grow again
  *   when it changes.
  */
-export default function InsightsPage({ title, switcher, filters, onExport, exports, exporting = false, exportOff = false, aside, here, view = '', children }) {
+export default function InsightsPage({ title, switcher, filters, onExport, exports, exporting = false, exportOff = false, aside, back, className = '', here, view = '', children }) {
   useFillPage()
   useRegisterHeader()
   const { apps, phone } = useShell()
@@ -69,7 +73,7 @@ export default function InsightsPage({ title, switcher, filters, onExport, expor
     : <ExportButton busy={exporting} disabled={exportOff} onExport={onExport} />)
   return (
     <TipProvider>
-      <div className={`ik-page ${motion}`.trim()}>
+      <div className={`ik-page ${className} ${motion}`.replace(/\s+/g, ' ').trim()}>
         <div className="ik-band" aria-hidden="true"><div><BandWaves once /></div></div>
         {!phone && (
           <header className="ik-top uep-chrome" data-testid="insights-top-bar">
@@ -82,6 +86,7 @@ export default function InsightsPage({ title, switcher, filters, onExport, expor
         )}
         <div className="ik-stage">
           <header className="ik-head" data-testid="page-header">
+            {back && <Link to={back.to} className="ik-round" aria-label={back.label} title={back.label}><Glyph name="back" /></Link>}
             <h1><i>{title}</i></h1>
             {phone && exportButton}
             {switcher}

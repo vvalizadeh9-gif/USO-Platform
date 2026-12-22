@@ -153,16 +153,16 @@ export const APPS = Object.freeze([
     group: 'rollout',
     need: F.ACCEPTANCE_CASES,
     pages: [
-      // UEP-32: ICT filing and CRA filing are separate pages, each counting
+      // UEP-32, named results by UEP-82: ICT and CRA are separate pages, each counting
       // its authority's open villages not in validation (UEP-37). Staff read
-      // Pending ICT/CRA, in grey: that is the contractors' work. Basket teams have no filing: they work My basket.
+      // Pending ICT/CRA, in grey: that is the contractors' work. Basket teams have no results page: they work My basket.
       {
-        id: 'ict-filing', section: 'Filing', label: 'ICT filing', route: '/filing/ict', need: canFile,
+        id: 'ict-filing', section: 'Results', label: 'ICT results', route: '/filing/ict', need: canFile,
         queues: ['ict_pending', 'ict_case_filing'], mutedQueues: ['ict_pending'], icon: 'edit', tile: '--uep-ict',
         also: ['/filing', '/filing/ict/letter', '/my-work'],
       },
       {
-        id: 'cra-filing', section: 'Filing', label: 'CRA filing', route: '/filing/cra', need: canFile,
+        id: 'cra-filing', section: 'Results', label: 'CRA results', route: '/filing/cra', need: canFile,
         queues: ['cra_pending', 'cra_case_filing'], mutedQueues: ['cra_pending'], icon: 'edit', tile: '--uep-cra',
         also: ['/filing/cra/letter'],
       },
