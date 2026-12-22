@@ -1,6 +1,5 @@
 import { Link } from 'react-router-dom'
-import Icon from '../../components/Icon'
-import AppTile from '../../shell/AppTile'
+import AppGlyph from '../../components/AppGlyph'
 import { APPS } from '../../shell/appRegistry'
 import { AREA_MEASURES, fmtCount, fmtRate } from '../insights/shared/model'
 import { formatNumber } from '../../lib/numbers'
@@ -18,39 +17,37 @@ export const areaLink = (measure) => `/reports/status?tab=national&measure=${enc
 /**
  * The Regional manager's landing (UEP role access §5a): their region today, as
  * Roles Performance › My area counts it -- the same GET /kpi/area, no new
- * calculation. Each row opens that tab on its measure. Built from Home's work
- * card: header, rows, counts.
+ * calculation. Each row opens that tab on its measure. Drawn as one of Home's
+ * work cards.
  */
 export default function RegionSummary({ data }) {
   return (
-    <section className="hw-section" aria-labelledby="home-region">
-      <div className="hw-title">
-        <h2 id="home-region">Your region</h2>
+    <section className="uh-work" aria-labelledby="home-region">
+      <div className="uh-title">
+        <h2 id="home-region" className="uh-heading">Your region</h2>
         <span>Villages · today, as Roles performance counts them</span>
       </div>
-      <article className="hw-card" aria-labelledby="home-region-card" data-card="region">
-        <header className="hw-head" style={{ background: 'var(--uep-accent-tint)' }}>
-          <AppTile app={INSIGHTS} size={36} />
-          <h3 id="home-region-card">{data.scope.label}</h3>
-          <span className="hw-total" data-testid="region-total">{formatNumber(data.totals.villages)}</span>
+      <article className="uh-card uh-work-card" aria-labelledby="home-region-card" data-card="region" style={{ '--rows': REGION_MEASURES.length }}>
+        <header className="uh-card-head">
+          <AppGlyph app={INSIGHTS} solid />
+          <div>
+            <h3 id="home-region-card">{data.scope.label}</h3>
+            <p>All villages</p>
+          </div>
+          <span className="uh-count" data-testid="region-total">{formatNumber(data.totals.villages)}</span>
         </header>
-        <div className="hw-rows">
-          {REGION_MEASURES.map((m) => {
-            const measure = data.totals[m.key]
-            return (
-              <Link key={m.key} className="hw-row" to={areaLink(m.key)} data-measure={m.key}>
-                <span className="hw-row-text">
-                  <span className="hw-row-label">{m.label}</span>
-                  <span className="hw-row-meta">
-                    {fmtRate(measure.rate)} of villages · national {fmtRate(data.national[m.key])}
-                  </span>
-                </span>
-                <span className="hw-row-count">{fmtCount(measure.count)}</span>
-                <Icon name="chevron--right" size={16} />
-              </Link>
-            )
-          })}
-        </div>
+        {REGION_MEASURES.map((m) => {
+          const measure = data.totals[m.key]
+          return (
+            <Link key={m.key} className="uh-row" to={areaLink(m.key)} data-measure={m.key}>
+              <span className="uh-row-text">
+                <b>{m.label}</b>
+                <small>{fmtRate(measure.rate)} of villages · national {fmtRate(data.national[m.key])}</small>
+              </span>
+              <span className="uh-count">{fmtCount(measure.count)}</span>
+            </Link>
+          )
+        })}
       </article>
     </section>
   )

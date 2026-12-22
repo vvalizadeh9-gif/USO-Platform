@@ -512,8 +512,8 @@ export const accProgress = {
   months: progressMonths(),
 }
 
-// UEP Home for the PM: a full Drive test card (with a queue past the
-// 30-item dot limit), acceptance all on time, and the month's plan.
+// UEP Home for the PM: a three-row Drive test card, acceptance held by ICT and
+// CRA, and one plan queue.
 export const homeTicket = (queue_key, short_label, label, url, { on_time = 0, due_soon = 0, late = 0, no_date = 0, age = 5, owners = [], more = 0, unit = 'sites', holder = 'self' } = {}) => ({
   queue_key, short_label, label, url, unit, holder,
   count: on_time + due_soon + late + no_date, on_time, due_soon, late, no_date,
@@ -525,7 +525,6 @@ const homeGroups = [
   {
     key: 'drive_test', label: 'Drive test', scope_label: null,
     tickets: [
-      homeTicket('hc_assign', 'HC assignment', 'Assign sites', '/health-check?tab=pool&state=ready', { late: 224, age: 16 }),
       homeTicket('dt_review', 'DT review', 'Review DT results', '/drive-test?tab=review', { on_time: 6, late: 3, age: 21, owners: ['پیشرو فن', 'آرین ارتباط'], more: 7 }),
       homeTicket('hc_review', 'HC review', 'Review HC results', '/health-check?tab=review', { on_time: 4, late: 2, age: 18 }),
       homeTicket('dt_assign', 'DT assignment', 'Assign drive tests', '/drive-test?tab=assignment', { on_time: 18, due_soon: 3, late: 1, age: 16 }),
@@ -543,6 +542,11 @@ const homeGroups = [
     key: 'plans', label: 'Plans', scope_label: null,
     tickets: [homeTicket('plans_approve', 'Plan approvals', 'Approve plans', '/monthly-plan', { due_soon: 2, age: 12 })],
   },
+]
+
+// UEP-73: HC assignment is not on Home; the Assign page reads it from here.
+const homeRailTickets = [
+  homeTicket('hc_assign', 'HC assignment', 'Assign sites', '/health-check?tab=pool&state=ready', { late: 224, age: 16 }),
 ]
 
 // The headline and the badges are summed from the tickets, as the server
@@ -591,6 +595,7 @@ export const homeSummaryPm = {
     done: [3, 5, 2, 4, 6, 3, 5, 7, 4, 3, 5, 6, 4, 6],
   },
   groups: homeGroups,
+  rail_tickets: homeRailTickets,
   plan: { stream: 'DT', shamsi_year: 1405, shamsi_month: 7, month_name: 'Mehr', pip: 64, delivered: 41, days_left: 13 },
   app_badges: homeBadges,
 }

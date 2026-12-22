@@ -19,6 +19,7 @@
 @import '@fontsource/inter/400.css';
 @import '@fontsource/inter/500.css';
 @import '@fontsource/inter/600.css';
+@import '@fontsource/inter/700.css';
 /* Poppins, for titles on the UEP design system pages (UEP-72). */
 @import '@fontsource/poppins/600.css';
 
@@ -207,30 +208,20 @@
 
   /* ---- Component: Home (UEP-02) ---- */
   --uep-home-max: 1280px;
-  --uep-home-apps-width: 340px;   /* every app description fits on one line */
-  --uep-home-card-min: 270px;
   /* ---- UEP-27 Home: status colours (no green on Home), layout, motion ---- */
   --uep-home-late: #B42318;      /* = --uep-danger */
-  --uep-home-due: #E0A800;       /* Due in 1 week */
+  --uep-home-due: #E0A800;       /* Due soon */
   --uep-home-on-time: #9DB2E0;   /* On time */
   --uep-home-no-date: repeating-linear-gradient(135deg, #7A8291 0 2px, #E3E6EC 2px 5px);
   --uep-home-due-ink: #8A5600;   /* "due" text on white (4.5:1) */
   --uep-home-edge: #868F9F;      /* quiet app tiles' border, 3:1 on white */
-  --uep-home-badge: #14171F;
-  --uep-home-page-max: 1440px;
-  --uep-home-rail: 248px;        /* the Apps tile grid (UEP-49) */
-  --uep-home-cards-min: 260px;
   --uep-home-drawer: 520px;
   --uep-home-scrim: rgba(20, 23, 31, 0.2);
   --uep-home-drawer-shadow: -12px 0 32px rgba(20, 23, 31, 0.10);
-  --uep-dur-home-bar: 700ms;     /* the To do bar's parts grow in */
-  --uep-dur-home-count: 700ms;   /* the figures count up (useCountUp) */
   --uep-dur-home-drawer: 220ms;
   --uep-dur-home-filter: 200ms;
   --uep-home-radius-mark: 2px;    /* strips, tracks, small swatches */
-  --uep-home-radius-swatch: 3px;  /* legend swatches, line bars */
   --uep-home-radius-chip: 6px;    /* legend items, segmented buttons, tooltips */
-  --uep-home-radius-tile: 10px;   /* the 40px app tiles */
   --uep-home-excel: #1D6F42;      /* Excel's green, on the export icon only */
   --uep-spark-height: 28px;
   --uep-progress-height: 6px;
@@ -821,8 +812,6 @@ body.dark .ins {
   --uep-home-s-due: #ec9a92;
   --uep-home-s-on-time: #5a5a5a;
   --uep-home-s-no-date: #cfcfcf;
-  --uep-home-todo: #ffcb05;
-  --uep-home-todo-ink: #202020;
   --uep-home-scrim-16: rgba(0, 0, 0, .16);
 
   /* Type (UEP-49): IBM Plex Sans, 400 and 600, five sizes. */
@@ -843,12 +832,9 @@ body.dark .ins {
   --uep-m-240: 240ms;
   --uep-m-360: 360ms;  /* map selection: lift and fade */
   --uep-m-160: 160ms;  /* card hover lift */
-  --uep-m-180: 180ms;  /* a row count swapping on a filter change */
   --uep-m-220: 220ms;  /* the drill panel sliding in */
   --uep-m-step: 50ms;  /* load stagger */
-  --uep-m-bar-step: 90ms;
   --uep-m-rise: 8px;
-  --uep-m-swap-rise: 3px;
   --uep-m-lift: -2px;
 }
 body.dark {
@@ -881,12 +867,11 @@ body.dark {
   --uep-home-s-due: #a8615a;
   --uep-home-s-on-time: #8a8f98;
   --uep-home-s-no-date: #4d5158;
-  --uep-home-todo: #e0b300;
 }
 
 /* UEP-49 §5: with reduced motion on, nothing in the chrome or on Home moves. */
 @media (prefers-reduced-motion: reduce) {
-  .uep-chrome, .uep-chrome *, .uep-home, .uep-home *, .hd-root, .hd-root * {
+  .uep-chrome, .uep-chrome *, .uep-home, .uep-home *, .uep-home-page *, .hd-root, .hd-root * {
     animation: none !important;
     transition: none !important;
   }
@@ -957,4 +942,61 @@ body.dark .uui {
   --uep-warm-f0: #fdf3dc; --uep-warm-f1: #fbd89a; --uep-warm-f2: #f5b25c; --uep-warm-f3: #e8832a; --uep-warm-f4: #c9531a; --uep-warm-f5: #8f2d0c;
   --uep-warm-ink-0: #4a3300; --uep-warm-ink-1: #4a3300; --uep-warm-ink-2: #3d2700; --uep-warm-ink-3: #2b1500; --uep-warm-ink-4: #ffffff; --uep-warm-ink-5: #ffffff;
   --uep-notice-bg: #f5f5f5; --uep-notice-ink: #555555;
+}
+
+/* ---------- Home (UEP-73): one yellow band, white cards on a warm ground.
+   Light only. Fixed sizes: only row heights follow the window's height, and
+   nothing is scaled with the screen. ---------- */
+:root {
+  --uep-hm-yellow: #ffcc00;
+  --uep-hm-pale: #ffe88f;
+  --uep-hm-soft: #fff6d1;        /* hover on a row */
+  --uep-hm-ink: #1a1a1a;
+  --uep-hm-ink-over: #3b3b38;
+  --uep-hm-sub: #5c5c57;
+  --uep-hm-edge: #85857d;
+  --uep-hm-line: #e6e6e1;
+  --uep-hm-fill: #f7f7f4;
+  --uep-hm-card: #fff;
+  --uep-hm-ground: #f1f1ed;
+  --uep-hm-late: #c02a30;
+  --uep-hm-late-soft: #fdecec;
+  --uep-hm-due: #8f4e00;
+  --uep-hm-good: #0b7a5b;
+  --uep-hm-glass: rgba(255, 255, 255, .34);
+  --uep-hm-glass-over: rgba(255, 255, 255, .4);
+  --uep-hm-glass-line: rgba(255, 255, 255, .7);
+  --uep-hm-scrim: rgba(26, 26, 26, .4);
+  --uep-hm-shadow: 0 24px 56px -16px rgba(26, 26, 26, .22), 0 4px 12px rgba(26, 26, 26, .07);
+
+  --uep-hm-t-title: 32px;
+  --uep-hm-t-count: 24px;
+  --uep-hm-t-card: 20px;
+  --uep-hm-t-heading: 18px;
+  --uep-hm-t-name: 18px;
+  --uep-hm-t-sub: 15px;
+  --uep-hm-t-text: 14px;
+
+  --uep-hm-max: 1720px;
+  --uep-hm-band: 300px;
+  --uep-hm-band-phone: 380px;    /* the numbers take more lines there */
+  --uep-hm-tile: 46px;
+  --uep-hm-control: 40px;
+  --uep-hm-row: clamp(94px, 10vh, 108px);
+  --uep-hm-row-min: 64px;
+  --uep-hm-app: clamp(64px, 6.7vh, 72px);
+  --uep-hm-app-many: clamp(52px, 6vh, 64px);
+
+  --uep-hm-r-band: 0 0 32px 32px;
+  --uep-hm-r-sheet: 28px;
+  --uep-hm-r-card: 24px;
+  --uep-hm-r-box: 16px;
+  --uep-hm-r-tile: 12px;
+  --uep-hm-r-chip: 10px;
+  --uep-hm-r-label: 8px;
+
+  --uep-hm-fast: 160ms;
+  --uep-hm-drop: 800ms;
+  --uep-hm-enter: 700ms;
+  --uep-hm-rise: 28px;
 }

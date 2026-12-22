@@ -78,7 +78,7 @@ test.describe('UEP-40 screenshots', () => {
     await signIn(page, who)
     await serveHome(page, { ...summary, groups, totals })
     await page.goto('/home')
-    await expect(page.getByRole('button', { name: 'Returned, 3 villages, show list' })).toBeVisible()
+    await expect(page.locator('[data-queue="case_returned"]')).toBeVisible()
     await settle(page)
     await shot(page, 'home-contractor-returned')
   })

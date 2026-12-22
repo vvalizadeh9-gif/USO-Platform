@@ -7,39 +7,36 @@ import { useDialogFocus } from '../../components/useDialogFocus'
 import { useAuth } from '../../context/AuthContext'
 import { describeBlobError, filenameFrom, saveBlob } from '../../lib/download'
 import { formatNumber } from '../../lib/numbers'
-import { NO_GROUP, STATUSES, ageBar, groupByDay, openUrl, unitFor } from './homeLogic'
+import { NO_GROUP, STATUSES, ageBar, openUrl, unitFor } from './homeLogic'
 
 /**
  * The panel behind every number on Home (UEP-27 §4.5).
  *
- * The page owns the stack of views (`views`, newest last) and passes
- * `onPush`, `onBack` and `onClose`; this component draws the top one:
+ * The page owns the open `view` (null when closed) and passes `onClose`:
  *
- * * `{ kind: 'summary', title, crumb, lines, exportTitle }` -- one line per
- *   queue, each opening that queue's list;
  * * `{ kind: 'list', ticket, crumb, appName, status }` -- a queue's items:
  *   status chips, search, grouping, age bars, Export and Open in {app};
- * * `{ kind: 'done' }` -- this week's finished acts, by day;
- * * `{ kind: 'pip' }` -- each contractor's delivery against target.
+ * * `{ kind: 'status', ... }` -- the villages or sites behind one number on
+ *   the Insights pages.
+ *
+ * `home` draws it in Home's own look (UEP-73).
  *
  * A dialog over a light scrim: the page behind never scrolls or reflows, and
  * the list scrolls inside. Esc, ✕ and the scrim close it, and focus returns
  * to the number that opened it (useDialogFocus).
  */
-export default function DrillPanel({ views, canExport, onPush, onBack, onClose }) {
+export default function DrillPanel({ view, canExport, onClose, home = false }) {
   const panelRef = useRef(null)
   const titleId = useId()
-  const open = views.length > 0
+  const open = Boolean(view)
   useDialogFocus(open, panelRef, onClose)
   if (!open) return null
-  const view = views[views.length - 1]
-  const shared = { view, titleId, canExport, onPush, onBack: views.length > 1 ? onBack : null, onClose }
   const View = VIEWS[view.kind]
   return createPortal(
-    <div className="hd-root">
+    <div className={`hd-root${home ? ' is-home' : ''}`}>
       <div className="hd-scrim" onClick={onClose} data-testid="drill-scrim" />
       <aside ref={panelRef} className="hd-panel" role="dialog" aria-modal="true" aria-labelledby={titleId} data-view={view.kind}>
-        <View key={views.length} {...shared} />
+        <View view={view} titleId={titleId} canExport={canExport} onClose={onClose} />
       </aside>
     </div>,
     document.body,
@@ -49,22 +46,12 @@ export default function DrillPanel({ views, canExport, onPush, onBack, onClose }
 // ---------------------------------------------------------------------------
 // Shared parts
 // ---------------------------------------------------------------------------
-function Header({ titleId, crumb, title, figure, onBack, onClose, children }) {
+function Header({ titleId, crumb, title, figure, onClose, children }) {
   return (
     <div className="hd-head">
       <div className="hd-top">
         <div className="hd-titles">
-          <div className="hd-crumb">
-            {onBack ? (
-              <>
-                <button type="button" className="hd-back" onClick={onBack}>
-                  <Icon name="arrow--left" size={16} />Back
-                </button>
-                <span aria-hidden="true">·</span>
-                <span>{crumb}</span>
-              </>
-            ) : crumb}
-          </div>
+          <div className="hd-crumb">{crumb}</div>
           <h2 id={titleId}>{title}{figure && <small>{figure}</small>}</h2>
         </div>
         <button type="button" className="hd-close" aria-label="Close" onClick={onClose}>
@@ -77,8 +64,8 @@ function Header({ titleId, crumb, title, figure, onBack, onClose, children }) {
 }
 
 /** Downloads a server-built file; reports what went wrong when it fails.
- * Home's header Export uses it too. */
-// eslint-disable-next-line react-refresh/only-export-components -- shared with Home's header
+ * Home's top bar Export uses it too. */
+// eslint-disable-next-line react-refresh/only-export-components -- shared with Home's top bar
 export function useExport() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
@@ -145,66 +132,6 @@ function Empty({ title, hint }) {
 }
 
 const totalOf = (counts) => Object.values(counts || {}).reduce((a, b) => a + b, 0)
-
-// ---------------------------------------------------------------------------
-// Summary: one line per queue
-// ---------------------------------------------------------------------------
-function SummaryView({ view, titleId, canExport, onPush, onBack, onClose }) {
-  const exporter = useExport()
-  const lines = view.lines
-  const total = lines.reduce((s, l) => s + l.count, 0)
-  const late = lines.reduce((s, l) => s + (l.late || 0), 0)
-  const max = Math.max(1, ...lines.map((l) => l.count))
-  return (
-    <>
-      <Header titleId={titleId} crumb={view.crumb} title={view.title} figure={formatNumber(total)} onBack={onBack} onClose={onClose}>
-        {late > 0 && (
-          <div className="hd-sum">
-            <div className="hd-bar" aria-hidden="true">
-              <i className="hs-late" style={{ flexGrow: late }} />
-              <i className="hs-not-late" style={{ flexGrow: total - late }} />
-            </div>
-            <div className="hd-chips">
-              <span className="hd-chip is-static"><i className="hs-late" />Late <b>{formatNumber(late)}</b></span>
-              <span className="hd-chip is-static"><i className="hs-not-late" />Not late <b>{formatNumber(total - late)}</b></span>
-            </div>
-          </div>
-        )}
-      </Header>
-      <div className="hd-list" tabIndex={0} aria-label="Items">
-        {lines.length === 0 && <Empty title="Nothing here" hint="New work will appear here." />}
-        {lines.map((line, i) => (
-          <button
-            key={line.key}
-            type="button"
-            className="hd-line"
-            style={{ '--r': i }}
-            data-line={line.key}
-            onClick={() => onPush({ kind: 'list', ticket: line.ticket, crumb: view.title, appName: line.appName })}
-          >
-            <span className="hd-line-label"><i style={{ background: line.color }} aria-hidden="true" />{line.label}</span>
-            <span className="hd-line-count">
-              {line.late > 0 && <em>{formatNumber(line.late)} late</em>}
-              {formatNumber(line.count)}<small>{unitFor(line.count, line.unit)}</small>
-            </span>
-            <Icon name="chevron--right" size={16} className="hd-chev" />
-            <span className="hd-hbar" style={{ width: `${(line.count / max) * 100}%` }} aria-hidden="true">
-              {line.late > 0 && <i className="hs-late" style={{ flexGrow: line.late }} />}
-              <i className="hs-not-late" style={{ flexGrow: line.count - (line.late || 0) }} />
-            </span>
-          </button>
-        ))}
-      </div>
-      <Footer
-        count={`${formatNumber(lines.length)} ${unitFor(lines.length, 'lines')}`}
-        exporter={exporter}
-        onExport={canExport ? () => exporter.run('/me/home/export.xlsx', {
-          panel: 'summary', title: view.exportTitle || view.title, queues: lines.map((l) => l.key).join(','),
-        }, 'UEP_Summary.xlsx') : null}
-      />
-    </>
-  )
-}
 
 // ---------------------------------------------------------------------------
 // List: one queue's items
@@ -294,7 +221,7 @@ function ItemList({ data, own }) {
   return out
 }
 
-function ListView({ view, titleId, canExport, onBack, onClose }) {
+function ListView({ view, titleId, canExport, onClose }) {
   const navigate = useNavigate()
   // A contractor's list has no grouping and never names the contractor (UEP-38).
   const { user } = useAuth()
@@ -323,7 +250,6 @@ function ListView({ view, titleId, canExport, onBack, onClose }) {
         crumb={view.crumb}
         title={ticket.short_label}
         figure={`${formatNumber(ticket.count)} ${unitFor(ticket.count, ticket.unit)}`}
-        onBack={onBack}
         onClose={onClose}
       >
         <div className="hd-sum">
@@ -387,91 +313,6 @@ function ListSkeleton() {
 }
 
 // ---------------------------------------------------------------------------
-// Done this week
-// ---------------------------------------------------------------------------
-function DoneView({ titleId, canExport, onBack, onClose }) {
-  const { data, error } = useFetch('/me/done', { period: 'week' })
-  const exporter = useExport()
-  const groups = data ? groupByDay(data.items) : []
-  let i = 0
-  return (
-    <>
-      <Header titleId={titleId} crumb="This week" title="Done this week" figure={data ? `${formatNumber(data.total)} ${unitFor(data.total, 'items')}` : null} onBack={onBack} onClose={onClose} />
-      <div className="hd-list" tabIndex={0} aria-label="Items" aria-busy={!data && !error}>
-        {error && <Empty title={error} />}
-        {!data && !error && <ListSkeleton />}
-        {data && data.total === 0 && <Empty title="Nothing finished yet this week" hint="The week starts on Saturday." />}
-        {groups.map((g) => (
-          <div key={g.key} role="group" aria-label={g.label}>
-            <div className="hd-group" style={{ '--r': i++ }}>{g.label}<span>{formatNumber(g.items.length)}</span></div>
-            {g.items.map((item) => (
-              <div key={item.id} className="hd-item" style={{ '--r': i++ }}>
-                <b>{item.label || item.action}</b>
-                <span className="hd-age hs-on-time"><span className="hd-age-text"><span>{item.province || ''}</span></span></span>
-                <span className="hd-meta">{item.action}</span>
-              </div>
-            ))}
-          </div>
-        ))}
-      </div>
-      <Footer
-        count={data ? `${formatNumber(data.total)} this week` : ' '}
-        exporter={exporter}
-        onExport={canExport ? () => exporter.run('/me/home/export.xlsx', { panel: 'done' }, 'UEP_Done-this-week.xlsx') : null}
-      />
-    </>
-  )
-}
-
-// ---------------------------------------------------------------------------
-// Contractor PIP
-// ---------------------------------------------------------------------------
-function PipView({ titleId, canExport, onBack, onClose }) {
-  const { data, error } = useFetch('/me/pip/by-contractor')
-  const exporter = useExport()
-  const rows = data?.rows || []
-  const target = rows.reduce((s, r) => s + (r.target || 0), 0)
-  const max = Math.max(1, ...rows.map((r) => Math.max(r.target || 0, r.delivered)))
-  return (
-    <>
-      <Header
-        titleId={titleId}
-        crumb={data ? `This month · ${formatNumber(data.days_left)} ${unitFor(data.days_left, 'days')} left` : 'This month'}
-        title="Contractor PIP"
-        figure={data ? `${formatNumber(rows.reduce((s, r) => s + r.delivered, 0))} of ${formatNumber(target)} sites` : null}
-        onBack={onBack}
-        onClose={onClose}
-      />
-      <div className="hd-list" tabIndex={0} aria-label="Items" aria-busy={!data && !error}>
-        {error && <Empty title={error} />}
-        {!data && !error && <ListSkeleton />}
-        {data && rows.length === 0 && <Empty title="No contractor plans this month" />}
-        {rows.map((r, i) => {
-          const span = Math.max(r.target || 0, r.delivered)
-          return (
-            <div key={r.contractor} className="hd-line is-static" style={{ '--r': i }}>
-              <span className="hd-line-label"><i className="hs-pip" aria-hidden="true" />{r.contractor}</span>
-              <span className="hd-line-count">
-                {formatNumber(r.delivered)}<small>{r.target != null ? `of ${formatNumber(r.target)}` : 'no plan'}</small>
-              </span>
-              <span className="hd-hbar" style={{ width: `${(span / max) * 100}%` }} aria-hidden="true">
-                <i className="hs-pip" style={{ flexGrow: r.delivered }} />
-                <i className="hs-rest" style={{ flexGrow: Math.max(0, (r.target || 0) - r.delivered) }} />
-              </span>
-            </div>
-          )
-        })}
-      </div>
-      <Footer
-        count={`${formatNumber(rows.length)} ${unitFor(rows.length, 'lines')}`}
-        exporter={exporter}
-        onExport={canExport ? () => exporter.run('/me/home/export.xlsx', { panel: 'pip' }, 'UEP_Contractor-PIP.xlsx') : null}
-      />
-    </>
-  )
-}
-
-// ---------------------------------------------------------------------------
 // Status (Roles Performance): the villages or sites behind one number
 // ---------------------------------------------------------------------------
 const STATUS_UNITS = [['villages', 'Villages'], ['sites', 'Sites']]
@@ -503,7 +344,7 @@ function StatusItem({ item, unit, own }) {
   )
 }
 
-function StatusView({ view, titleId, canExport, onBack, onClose }) {
+function StatusView({ view, titleId, canExport, onClose }) {
   const { user } = useAuth()
   const own = user?.role?.name === 'Contractor'
   // Status offers both counts; Daybook (view.endpoint) fixes one: its panel
@@ -522,7 +363,6 @@ function StatusView({ view, titleId, canExport, onBack, onClose }) {
         crumb={view.crumb}
         title={view.title}
         figure={data ? `${formatNumber(data.villages)} villages · ${formatNumber(data.sites)} sites` : null}
-        onBack={onBack}
         onClose={onClose}
       >
         {!fixed && (
@@ -555,4 +395,4 @@ function StatusView({ view, titleId, canExport, onBack, onClose }) {
   )
 }
 
-const VIEWS = { summary: SummaryView, list: ListView, done: DoneView, pip: PipView, status: StatusView }
+const VIEWS = { list: ListView, status: StatusView }

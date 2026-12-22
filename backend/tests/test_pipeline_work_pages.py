@@ -170,7 +170,9 @@ HOME_ROWS = {"hc1": "hc_assign", "hc3": "hc_review", "dt4": "dt_assign", "dt6": 
 
 def _home_counts(client, h):
     home = client.get(f"{API}/me/home", headers=h).json()
-    return {t["queue_key"]: t for g in home["groups"] for t in g["tickets"]}
+    # HC assignment is on no card (UEP-73); its count is among the rail tickets.
+    cards = [t for g in home["groups"] for t in g["tickets"]]
+    return {t["queue_key"]: t for t in [*home["rail_tickets"], *cards]}
 
 
 def test_summary_has_every_strip_key_with_its_sla(client, pm):
@@ -205,6 +207,15 @@ def test_each_step_with_a_home_row_shows_homes_number(client, role, request, pm)
         ticket = home.get(queue, {"count": 0, "late": 0})
         assert summary[step]["count"] == ticket["count"], step
         assert summary[step]["late"] == ticket["late"], step
+
+
+def test_home_totals_leave_out_sites_waiting_for_hc_assignment(client, pm):
+    home = client.get(f"{API}/me/home", headers=pm).json()
+    waiting = next(t for t in home["rail_tickets"] if t["queue_key"] == "hc_assign")
+    assert waiting["count"] > 0
+    on_cards = [t for g in home["groups"] for t in g["tickets"]]
+    assert "hc_assign" not in {t["queue_key"] for t in on_cards}
+    assert home["totals"]["todo"] == sum(t["count"] for t in on_cards if t["holder"] == "self")
 
 
 def test_pipeline_only_steps_equal_their_lists(client, pm):

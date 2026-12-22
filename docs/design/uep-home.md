@@ -1,7 +1,8 @@
 # UEP Home — design
 
-Status: **built**, redesigned to Microsoft 365 / Fluent 2 (§0), then to To do /
-Waiting on others with a list behind every number (**UEP-27, §00 — current**). Source brief: `uep-home-landing-prompt.md`;
+Status: **built**. The current screen is **UEP-73**, the next section. The
+UEP-49 and UEP-27 layouts below it are replaced; what UEP-27 says about the
+list panel, its search, grouping and export still holds. Source brief: `uep-home-landing-prompt.md`;
 approved screen: `design-previews/home/uep-home-design-reference.html`.
 
 Home is the landing page for PM, Coordinator, Contractor and problem owners,
@@ -12,7 +13,44 @@ Action Center's queue registry and adds nothing that could disagree with it.
 
 ---
 
-## 000. UEP-49: Home and side bar restyle (current look)
+## UEP-73: Home on the UEP design system (current)
+
+Unity shapes and MTN colours (`docs/design-system.md`, "Work pages"). Styles:
+`styles/home.css` (`uh-` page, `hd-` list panel) and the `--uep-hm-*` tokens.
+
+- **Frame.** No side bar and no page header: `AppShell` leaves both out on
+  `/home`. `HomeTopBar` holds the logo, search, pause motion, Export,
+  notifications and account. On a phone the slim header and the bottom bar
+  stay, and the band keeps only pause and Export.
+- **Light only.** `useApplyTheme('light')` while Home is open; the user's
+  stored theme is not touched and returns on the next page. The theme switch
+  is in the side bar of the other pages.
+- **Sizes are fixed.** Content is at most 1720px wide, four equal columns
+  (three cards and Apps). Nothing is zoomed. With everyday numbers the page
+  does not scroll at 1280x800, 1366x768, 1440x900 and 1920x1080; with many
+  rows the page itself scrolls, never a card. Below 1100px Apps moves under
+  the cards.
+- **Numbers.** To do, Late, Due soon, On time, No date (only above 0), then
+  With others in its own box above Apps. Each is a toggle that filters the
+  cards. The parts add up to To do.
+- **Work card.** One per group with a live queue. The app's tile, name (from
+  the app registry), "N to do" and an arrow that opens the app; the viewer's
+  own rows, then "Waiting on others" when there are both. Red "N late" only
+  for the viewer's own work, grey for work others hold. A row opens the list
+  panel with the active status. A row with nothing under the filter is left
+  out.
+- **Apps.** One list, one line of description. "N late" equals the late count
+  on that app's card. A Regional manager gets the Insights pages as rows.
+- **Hidden queue.** `hc_assign` is left out of Home and its totals
+  (`HOME_HIDDEN` in `services/action_queues/types.py`); its page, side bar
+  count, board and digest keep it.
+- **States.** Loading, failed with Retry, no access, all caught up, nothing
+  waiting (problem owners), region and no provinces linked.
+- **Motion.** The entrance plays once: the 60 second refresh and a filter
+  never replay it. The band's arcs move until paused. Reduced motion turns
+  everything off and hides the pause button.
+
+## 000. UEP-49: Home and side bar restyle (replaced by UEP-73)
 
 Visual only; UEP-27 below still describes what Home shows and does.
 
@@ -42,10 +80,11 @@ Visual only; UEP-27 below still describes what Home shows and does.
   panel slide (220ms) on a 16% scrim. One reduced-motion rule in
   `uep-tokens.css` turns it all off.
 
-## 00. UEP-27: To do, Waiting on others, numbers that open their lists (current)
+## 00. UEP-27: To do, Waiting on others, numbers that open their lists (layout replaced by UEP-73)
 
-This section describes Home as it is now. §0 and §1–9 record earlier builds;
-where they disagree with this section, this section wins. Visual reference:
+The layout here is replaced; the list panel still works as described. §0 and
+§1–9 record earlier builds; where they disagree with this section, this
+section wins. Visual reference:
 artifact "UEP Home Proposed", colour option *Today refined*.
 
 ### 00.1 What the page shows

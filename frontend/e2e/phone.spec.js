@@ -1,6 +1,7 @@
 // Contractor pages on a phone (UEP-13 §3.15): at 390×844 nothing scrolls
 // sideways, the bottom bar is there with 44px tap targets, and the
-// lifecycle strip's chips never overlap.
+// lifecycle strip's chips never overlap. (The arcs on Home's band are wider
+// than the screen and clipped by it.)
 import { expect, test } from '@playwright/test'
 import * as F from './fixtures.js'
 import { signIn } from './mockApi.js'
@@ -25,7 +26,7 @@ for (const p of PAGES) {
     expect(overflow).toBeLessThanOrEqual(0)
     const wide = await page.evaluate(() =>
       [...document.querySelectorAll('.page-outlet *')].filter((el) => el.getBoundingClientRect().right > window.innerWidth + 1
-        && getComputedStyle(el).position !== 'fixed' && !el.closest('.lifecycle, .uep-page-header-tabs')).length,
+        && getComputedStyle(el).position !== 'fixed' && !el.closest('.lifecycle, .uep-page-header-tabs, .uep-band-waves')).length,
     )
     expect(wide).toBe(0)
 

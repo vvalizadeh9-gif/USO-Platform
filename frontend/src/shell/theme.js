@@ -67,9 +67,12 @@ export function useTheme() {
   return [theme, toggle]
 }
 
-/** Keep the body classes in step with the theme (AppShell, once). */
-export function useApplyTheme() {
-  const [theme] = useTheme()
+/** Keep the body classes in step with the theme (AppShell, once). `forced`
+ * wins on a page drawn in one theme only (Home is light, UEP-73); the user's
+ * pick stays stored and returns as soon as it is null again. */
+export function useApplyTheme(forced = null) {
+  const [picked] = useTheme()
+  const theme = forced ?? picked
   useLayoutEffect(() => applyTheme(theme), [theme])
   return theme
 }

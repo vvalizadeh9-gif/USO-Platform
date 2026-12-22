@@ -1,12 +1,11 @@
-// UEP-47 smoke: the one 52px page header (Design C) on Home, Drive Test,
+// UEP-47 smoke: the one 52px page header (Design C) on Drive Test,
 // each Acceptance tab and the Explorer list, at 1440×900 and 1366×768, in
-// both themes. The header is exactly 52px, the two dashboards do not
+// both themes; Home has its own top bar instead (home.spec.js). The header is exactly 52px, the two dashboards do not
 // scroll, and nothing logs a console error.
 import { expect, test } from '@playwright/test'
 import { signIn } from './mockApi.js'
 
 const PAGES = [
-  { name: 'Home', path: '/home' },
   { name: 'Drive Test', path: '/reports/drive-test', ready: 'Month by month', fits: true },
   { name: 'Acceptance', path: '/reports/acceptance', ready: 'Month by month', fits: true },
   { name: 'Acceptance ICT', path: '/reports/acceptance?tab=ict', ready: 'Month by month', fits: true },

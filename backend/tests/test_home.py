@@ -199,7 +199,7 @@ def _user_id(username):
 def test_home_is_served_to_the_working_roles_and_regional_managers(client, username, role):
     body = _home(client, username)
     assert body["role"] == role
-    assert body["due_soon_days"] == 7  # UEP-27: "Due in 1 week"
+    assert body["due_soon_days"] == 7  # UEP-27: "Due soon" on Home
 
 
 def test_a_viewer_is_refused(client):
@@ -250,6 +250,29 @@ def test_queues_home_does_not_show_are_not_in_its_totals(client):
     assert {"ict_to_file", "cra_to_file"} <= owned
     assert not {"ict_to_file", "cra_to_file"} & home_keys
     assert home["totals"]["pending"] == sum(t["count"] for t in _tickets(home))
+
+
+@pytest.mark.parametrize("username", ["h_pm", "h_coord"])
+def test_hc_assignment_is_off_home_but_still_counted_for_its_page(client, username):
+    """UEP-73: no card and no total has it; the Assign page reads its count."""
+    body = _home(client, username)
+    assert "hc_assign" not in {t["queue_key"] for t in _tickets(body)}
+    assert "hc_assign" in {t["queue_key"] for t in body["rail_tickets"]}
+    totals = body["totals"]
+    mine = [t for t in _tickets(body) if t["holder"] == "self"]
+    assert totals["todo"] == sum(t["count"] for t in mine)
+    assert totals["todo"] == sum(
+        totals[f"todo_{part}"] for part in ("late", "due_soon", "on_time", "no_date"))
+
+
+@pytest.mark.parametrize("role", ["PM", "COORDINATOR"])
+def test_hc_assignment_stays_on_the_board_and_in_the_digest(role):
+    from app.services.action_queues import registry, types
+
+    role = getattr(types, role)
+    assert "hc_assign" in {q.key for q in registry.queues_for(role)}
+    assert "hc_assign" in {q.key for q in registry.queues_for(role, home_only=True)}
+    assert "hc_assign" not in {q.key for q in registry.home_queues_for(role)}
 
 
 def test_a_contractor_is_never_shown_as_the_owner_of_their_own_work(client):

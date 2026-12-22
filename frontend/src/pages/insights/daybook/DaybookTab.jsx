@@ -40,7 +40,7 @@ export default function DaybookTab() {
   const { user } = useAuth()
   const toast = useToast()
   const [params, setParams] = useSearchParams()
-  const [views, setViews] = useState([])
+  const [view, setView] = useState(null)
   const [showIdle, setShowIdle] = useState(false)
   const own = user?.role?.name === 'Contractor'
   const state = readState(params, own)
@@ -75,7 +75,7 @@ export default function DaybookTab() {
 
   const open = (title, crumb, target) => {
     const drillParams = drillTarget(asked, target)
-    setViews([drillView(title, crumb, drillParams, target.metric)])
+    setView(drillView(title, crumb, drillParams, target.metric))
   }
   const showPending = () => {
     feed.show()
@@ -121,13 +121,7 @@ export default function DaybookTab() {
         <ActivityFeed feed={{ ...feed, show: showPending }} period={asked.period} live={live}
           type={asked.type} onClearType={() => setType(asked.type)} />
       </div>
-      <DrillPanel
-        views={views}
-        canExport={can(user, FEATURE.EXPORTS)}
-        onPush={(view) => setViews((v) => [...v, view])}
-        onBack={() => setViews((v) => v.slice(0, -1))}
-        onClose={() => setViews([])}
-      />
+      <DrillPanel view={view} canExport={can(user, FEATURE.EXPORTS)} onClose={() => setView(null)} />
     </>
   )
 }

@@ -8,6 +8,10 @@ import { seededAccess, signIn } from './mockApi.js'
 
 const ADMIN = { id: 9, username: 'admin', full_name: 'Platform Admin', role: { name: 'Admin' }, must_change_password: false }
 
+/** The Apps list on Home, which has no side bar and no launcher (UEP-73). */
+const homeAppNames = (page) =>
+  page.getByRole('complementary', { name: 'Apps' }).locator('.uh-app-name').allTextContents()
+
 async function launcherNames(page) {
   await page.getByRole('button', { name: 'App launcher' }).click()
   const names = await page.getByRole('dialog', { name: 'Apps' }).locator('.uep-launcher-tile > span:last-child').allTextContents()
@@ -35,7 +39,8 @@ test('Admin grants Explorer to a contractor: it appears after a reload', async (
   await page.route('**/api/v1/me/access', (route) => route.fulfill(json(current)))
 
   await page.goto('/home')
-  expect(await launcherNames(page)).not.toContain('Explorer')
+  await expect(page.getByRole('complementary', { name: 'Apps' })).toBeVisible()
+  expect(await homeAppNames(page)).not.toContain('Explorer')
   await page.goto('/explorer')
   await expect(page.getByText("It isn't part of your role in UEP.")).toBeVisible()
 
@@ -43,7 +48,7 @@ test('Admin grants Explorer to a contractor: it appears after a reload', async (
   current = { ...base, features: { ...base.features, explorer: 'view' }, exceptions: ['explorer'] }
   await page.goto('/home')
   await page.reload()
-  await expect.poll(() => launcherNames(page)).toContain('Explorer')
+  await expect.poll(() => homeAppNames(page)).toContain('Explorer')
   await page.goto('/explorer')
   await expect(page.getByText("It isn't part of your role in UEP.")).toHaveCount(0)
 })
