@@ -11,7 +11,7 @@ question. UEP-48 makes it one flat list of eight pages (Vahid, 10–11 Dec 2026)
 |---|---|---|---|---|
 | 1 | Drive test | `/reports/drive-test` | Where is the drive test, month by month? (UEP-45) | `insights_dashboards` |
 | 2 | Acceptance | `/reports/acceptance` | Where are ICT and CRA, month by month? (UEP-46, UEP-75) | `insights_dashboards` |
-| 3 | Status | `/reports/status` | Why is the rest not done, and who holds it? | `roles_performance` |
+| 3 | Status | `/reports/status` | Why is the rest not done, who holds it, and who is behind the country? (UEP-76) | `roles_performance` |
 | 4 | Map | `/reports/map` | Which province or CRA region is behind? | `roles_performance` |
 | 5 | Daybook | `/reports/daybook` | Who did what, by day? (UEP-43b) | `roles_performance` |
 | 6 | Ranking | `/reports/ranking` | Who is ahead of their peers? (UEP-44) | `roles_performance` |
@@ -34,18 +34,24 @@ Every old `/reports/kpi/<tab>` link redirects with its query: `daybook`,
 
 ```
 frontend/src/pages/insights/
-  status/     StatusPage, WhyTab, HoldersTab, NationalTab, HoldersPanel,
-              ChainCards, useScopeFilter, useGroupBy, model.js
+  status/     StatusPage, Totals, Filters, WhyView, HoldersView + HoldersTable,
+              NationalView, DetailsPanel, useStatusView (the URL), model.js
   map/        MapPage, CoverageMap.jsx, coverageMap.js
   monthbook/  MonthBookPage, model.js
   daybook/    the UEP-43b tab, moved as is
   ranking/    the UEP-44 tab, moved as is
 frontend/src/pages/admin/activity/   ActivityPage, model.js
-frontend/src/components/insights/    AgeBands, CountUp, RateRing, SidePanel,
-                                     QueryTabs, useInsights, insightsModel
+frontend/src/components/insights-kit/ the shared parts of the redesigned pages
+frontend/src/components/insights/    CountUp, RateRing, QueryTabs, useInsights,
+                                     insightsModel
 frontend/src/styles/insights.css     the .ins scope (palette in uep-tokens.css)
 
-backend/app/services/performance/holders.py   Who holds it + the side panel
+backend/app/services/performance/status.py    the entries, the totals, the reasons
+backend/app/services/performance/groupings.py who may group by what; the holders of a village
+backend/app/services/performance/holders.py   Who holds it
+backend/app/services/performance/national.py  Against national
+backend/app/services/performance/panel.py     the details panel and its villages
+backend/app/services/performance/village_rows.py  one row per village, for the list and the files
 backend/app/services/month_book/              compute, store, freeze, PDF
 backend/app/services/user_activity.py         Admin › User activity
 backend/app/core/activity_labels.py           audit action -> plain words
@@ -60,22 +66,25 @@ rules (sorting, tinting, labels) and are unit tested.
 ### Why the holders table and the panel are one fold
 
 Status is already a list of `Entry` (one village sitting in one row of one
-column, `services/performance/status.py`). `holders.py` tags each entry with
+column, `services/performance/status.py`). `groupings.tagger` gives each entry
 its province, CRA region, contractor, coordinator and RM (today's ownership,
-as Status and Area use) and folds that list:
+as Status and Area use), and that list is folded:
 
 * **Who holds it** groups it by one of those five keys;
-* **the side panel** filters it by any of them (plus stage and reason) and
-  groups what is left by each of the others.
+* **the details panel** takes one stop or chain step, filters it by any of them
+  (plus reason and age) and groups what is left by each of the others.
 
-So the table, the panel, the "Why not done" boxes and the Excel list cannot
-disagree: they count the same entries.
+So the table, the panel, the "Why not done" cards and the Excel list cannot
+disagree: they count the same entries. A village is in one entry per column
+(UEP-76): with several open problems, the fix opened first is its reason and
+the others are named in the file, so every list adds up to its total.
 
 Acceptance (UEP-75) is the first page in the UEP design system's own frame:
 `components/insights-kit/InsightsPage` (band, top bar, title row, filters) beside
 `shell/InsightsSideBar`, light only. Its parts take plain data and know nothing
 of acceptance; what the numbers mean is in `pages/reports/accDashboard/model.js`.
-Rules: `docs/design-system.md`, "Insights pages". The other pages follow one by one.
+Status (UEP-76) is the second. Rules: `docs/design-system.md`, "Insights pages". The
+other pages follow one by one.
 
 Every other page uses the Design C page header (UEP-47). Tabs, grouping, month,
 range and filters live in the query string, so a link or a reload opens the
@@ -109,17 +118,25 @@ No count changes meaning. Each figure is the one `definitions.py`,
   months (90–179), Over 6 months (180 and more). A village with no start date
   falls in "No start date", shown only when it is not zero, so the bands always
   add up to the total.
-* **Who holds it, Total.** Total = DT not done + ICT not approved + CRA not
-  approved. A village waiting for both ICT and CRA is counted in both columns,
+* **Who holds it.** Drive test not done counts sites; ICT and CRA not
+  approved count villages. A village waiting for both ICT and CRA is counted in both columns,
   because it is two pieces of work for two authorities. Within a column a
-  village is counted once, even when it sits in two reason rows (open fixes in
-  two problem categories).
-* **The panel.** Its total is the same count as the cell clicked. Every section
-  adds up to it, except Reason in the drive-test column, where a site with
-  open fixes in two categories is in both rows (as on Why not done).
-* **vs national.** A chain card's "+n vs national" is the scope's share of its
-  total villages minus the country's share, in points. It is not shown to a
-  contractor (UEP-37).
+  village is counted once.
+* **State.** Every reason is ongoing or waiting (`og`), a problem or a rejection
+  (`pr`), or not started or not sent (`ns`). A contractor's handed-in drive test
+  is `ns`: it is no longer waiting for the contractor.
+* **The panel.** Its total is the same count as the figure clicked, and every
+  section adds up to it. Drive test counts sites, everything else villages.
+* **Against national.** Each measure is the share its total shows
+  (`status.share`): On air = sites on air of all sites, Drive test done = sites
+  done of the on air sites, ICT, CRA and Both approved = villages of the
+  drive-tested villages. The rates of `/kpi/area`, which Home reads, keep their
+  own base (villages). A group whose base is under `LOW_SAMPLE_DT_DONE` (10) is
+  shown in grey, last, and not compared. "Short of national" is how many more it
+  needs to reach the country's rate, rounded up. A contractor gets no national
+  figure (UEP-37).
+* **Files.** Always one row per village: `/kpi/status.xlsx` is every village in
+  scope, `/kpi/status/panel/villages.xlsx` the open selection.
 
 ## Month book freeze rules
 

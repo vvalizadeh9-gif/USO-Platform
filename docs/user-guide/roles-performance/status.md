@@ -1,73 +1,94 @@
-# Roles Performance: Status
+# Insights: Status
 
-*For everyone who opens Roles Performance. It is the first tab.*
+*For everyone who opens Insights.*
 
-Status shows **where things stand right now**, and **why the rest is not done**,
-for drive test, ICT and CRA. It is a snapshot as of the last CPM import (the
-date is at the top), not a month. Counts are in villages and sites.
+Status shows **where every village stands right now**, **why the rest is not
+done**, **who holds it** and **who is behind the country**. It is a snapshot of
+today, not of a month.
 
 ## Whose figures
 
-The PM and the general manager choose whose figures in the title: the whole
-country (the default), a person, a CRA region or a province. A coordinator or
-regional manager sees their own scope, and can pick one of the contractors
-working in it. A contractor sees only their own sites and has no choice to
-make.
+The PM and the general manager choose at the top right. The first list is the
+kind: the whole country, a province, a CRA region, a contractor, a coordinator
+or a regional manager. The second list, which opens by itself, is the one you
+want to see. Until you choose, the page stays on the whole country. The cross
+goes back to it.
 
-## The progress chain
+A coordinator or regional manager sees their own area, and can pick one of the
+contractors working in it. A contractor sees only its own sites, with its name
+at the top right.
 
-Six cards, left to right: **Total assigned**, **On air**, **DT done**,
-**ICT approved**, **CRA approved** and **Approved by both**. Each card shows
-villages and sites, and its share of the card before it (ICT, CRA and both are
-shares of DT done). A contractor has five cards: **Assigned to you** comes
-first and there is no On air card.
+## The totals
 
-"Total assigned" is the same number as "Total villages" on the Area tab for the
-same scope. A site is **approved** only when all of its villages are.
+**Total villages**, **On air**, **Drive test done**, **ICT approved**, **CRA
+approved** and **Both approved**. The large number is villages, the sites are
+below it. The percentage is the share of the step before: on air of all sites,
+drive test done of the on air sites, and the three approvals of the drive-tested
+villages. Point at a card to see the two numbers. A site is approved with its
+last village.
 
-## Why not done yet
+A contractor starts from **Assigned to you** and has no On air.
 
-Three columns list the villages that are not done:
+Press a total to see what is in it.
 
-* **Drive test · not done**: on air, drive test not done. A contractor sees
-  **Drive test · waiting for you**.
-* **ICT · not approved** and **CRA · not approved**: drive test done, not yet
-  approved.
+## Why not done
 
-Choose **By reason** or **By owner** above the columns.
+Three cards: **Drive test not done** (in sites), **ICT not approved** and **CRA
+not approved** (in villages). Each lists its reasons, largest first. The colour
+says what kind of reason it is:
 
-* **By reason** groups the rows: *In progress*, *Problematic*, *Waiting*,
-  *Rejected*. Each row says who owns the next step. A contractor's drive test
-  column has *Waiting for your drive test*, one row per province, then
-  *Handed in*.
-* **By owner** merges the rows into one line per person or team, with their
-  reasons underneath.
+* yellow: ongoing or waiting;
+* red: problematic or rejected;
+* grey: not started or not sent.
 
-Every row shows villages, sites and the **oldest** wait in days. A wait over
-60 days is red. The bar is grey for in progress, amber for waiting and red for
-problematic or rejected. A zero shows as a dash.
+When there are more than ten reasons, the smallest are together in **Others**.
+Point at it to read their names.
 
-The two rows with the most villages and the longest wait carry **Push**: they
-are where a nudge helps most.
+**Waiting time** shows how long they have waited. Villages without a start date
+are counted beside the title. Press a reason to see the waiting time of that
+reason only; press it again, or Esc, to see all.
 
-A site with open fixes in two categories appears in both rows. The group and
-owner totals count each village once, so they can be lower than the rows added
-together.
+The arrow opens the details of the card, or of the reason you pressed.
 
-Rows marked *from CPM* have no state in UEP: they are read from CPM's drive
-test column and age from the on-air date. Rows marked *imported* come from
-before ICT and CRA were filed in UEP.
+A site with several open problems counts once, under the one opened first. The
+others are named in the Excel file.
 
-## Opening the list, and Excel
+A contractor's drive tests are listed by province: yellow is waiting for you,
+grey is handed in.
 
-Every number is a button. A card opens its villages; a row opens the villages
-in it; a group of owners opens that owner's. The list opens on the right. It
-counts villages, and **Sites** switches it to sites. **Export to Excel** (if
-you have the Exports permission) writes exactly the rows you are looking at:
-the count in the file is the number you clicked.
+## Who holds it
+
+One line per province, CRA region, contractor, coordinator or regional manager;
+choose at the right of the title. Three bars show what is left for the drive
+test, ICT and CRA, split by the same colours. Press a column title to sort. Press
+a province to see the contractors in it. Press a bar to see the details.
+
+## Against national
+
+Everybody on one step, highest first. Green is done, the black line is the
+country and pale red is what is missing to reach it. A red percentage is below
+the country. Choose the step and the grouping at the right. Point at a line to
+see the count and how many are missing. Those with fewer than 10 are grey and
+last: too few to compare.
+
+Press a line to see why the rest is not done there. A coordinator or regional
+manager can do this for a contractor.
+
+A contractor has **By province** instead: its own provinces, with nothing to
+compare with.
+
+## The details, and Excel
+
+The details open on the right and show the same figure by reason, waiting time,
+contractor, coordinator and so on. Press a line to go into it; the names at the
+top go back. **Open village list** shows the villages.
+
+Every Excel file has **one row per village**, with the Village ID and name (you
+need the Exports permission). Export at the top of the page writes every village
+in view, on all three views. Export in the details writes exactly the villages
+counted there.
 
 ## The address
 
-The tab is in the path (`/reports/kpi/status`). The scope and the mode are in
-the address too (`?scope=rm:Name&mode=owner`), so a link opens the same view
-and Back works.
+The view, the scope, the grouping and the step are in the address, so a link
+opens the same page.
