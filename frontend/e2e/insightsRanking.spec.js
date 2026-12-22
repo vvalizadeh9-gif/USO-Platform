@@ -152,11 +152,13 @@ test.describe('Ranking', () => {
     expect(moving).toBe(0)
   })
 
-  test('on a phone only the card scrolls sideways', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 })
-    await open(page)
-    const wide = await page.evaluate(() => [document.scrollingElement, document.querySelector('.ik-stage')].map((el) => el.scrollWidth - el.clientWidth))
-    expect(wide).toEqual([0, 0])
-    await shot(page, 'phone')
-  })
+  for (const width of [390, 360]) {
+    test(`on a ${width}px phone only the card scrolls sideways`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 })
+      await open(page)
+      const wide = await page.evaluate(() => [document.scrollingElement, document.querySelector('.ik-stage')].map((el) => el.scrollWidth - el.clientWidth))
+      expect(wide).toEqual([0, 0])
+      await shot(page, `phone-${width}`)
+    })
+  }
 })
