@@ -99,18 +99,18 @@ for (const viewport of VIEWPORTS) {
 
     test('the coverage map fits, empty and with a shape selected', async ({ page }) => {
       await open(page, 'map')
-      await expect(page.getByRole('tab', { name: /^All \d+ provinces/ })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'Whole country' })).toBeVisible()
       await expectNoPageScroll(page)
 
       await page.locator('[data-shape="تهران"]').click({ force: true })
-      await expect(page.getByRole('region', { name: 'Tehran detail' })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'Tehran' })).toBeVisible()
       await expectNoPageScroll(page)
       await shoot(page, 'map-province', viewport)
 
-      await page.getByRole('group', { name: 'Layer' }).getByRole('button', { name: /^CRA/ }).click()
-      await expect(page.getByRole('tab', { name: /^All \d+ CRA regions/ })).toBeVisible()
+      await page.getByRole('button', { name: 'CRA', exact: true }).click()
+      await expect(page.getByRole('heading', { name: 'CRA regions' })).toBeVisible()
       await page.locator('[data-shape="North"]').click({ force: true })
-      await expect(page.getByRole('region', { name: 'North detail' })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'North', exact: true })).toBeVisible()
       await expectNoPageScroll(page)
       await shoot(page, 'map-region', viewport)
     })
