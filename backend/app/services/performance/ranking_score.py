@@ -30,7 +30,7 @@ from app.services.monthly_plan import approved_pip_in_force
 from app.services.performance import facts as F
 from app.services.performance.ownership import Ownership
 from app.services.performance.periods import tehran_day
-from app.services.performance.ranking import GROUPS, TECHS, _members, _names, _owners
+from app.services.performance.ranking import GROUPS, TECHS, _members, village_names, _owners
 
 PRIOR = 100
 W_PLAN, W_DONE, W_QUALITY = 40, 40, 20
@@ -163,7 +163,7 @@ def drill(db: Session, group: str, person: str, tech: str, year: int, month: int
                 and (who(v)[group] or "").casefold() == wanted):
             picked.append(v)
     picked.sort(key=lambda v: (rows[v.site.id].site.site_code or "", v.id))
-    names = _names(db, [v.id for v in picked])
+    names = village_names(db, [v.id for v in picked])
     items = [{
         "site_id": rows[v.site.id].site.site_code, "village_id": names.get(v.id, (None, None))[0],
         "village_name": names.get(v.id, (None, None))[1], "province": v.site.province_fa,

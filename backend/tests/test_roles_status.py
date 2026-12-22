@@ -11,7 +11,7 @@ all are on air unless noted.
     S-with   active assignment                                 With contractor
     S-hc     an open health check                              Health check
     S-tri    failed check, no category                         Awaiting triage
-    S-fix    failed, open fixes in two categories (4 villages) both category rows
+    S-fix    failed, open fixes in two categories (4 villages) the one opened first
     S-rec    failed, every fix closed                          Waiting for re-check
     S-pass   Ready check, no assignment                        Ready for drive test
     S-ong    nothing in UEP, CPM Ongoing                       Ongoing (from CPM)
@@ -196,9 +196,9 @@ def _seed() -> dict:
             db.flush()
             return t
 
-        def fix(t, wi, category, *, closed=None):
+        def fix(t, wi, category, *, opened=at(1405, 6, 29), closed=None):
             db.add(HcRemediation(hc_task_id=t.id, work_item_id=wi.id, problem_category_id=category.id,
-                                 owner_role_id=owner_role.id, opened_at=at(1405, 6, 29), closed_at=closed))
+                                 owner_role_id=owner_role.id, opened_at=opened, closed_at=closed))
 
         sites = {}
         sites["rev"] = work_item("S-rev", contractor=alpha)
@@ -214,7 +214,8 @@ def _seed() -> dict:
         task(sites["tri"], "NotReady")
         sites["fix"] = work_item("S-fix")
         fixing = task(sites["fix"], "NotReady")
-        fix(fixing, sites["fix"], categories[0])
+        # Recorded second, opened first: the opening date decides.
+        fix(fixing, sites["fix"], categories[0], opened=at(1405, 7, 2))
         fix(fixing, sites["fix"], new_category)
         sites["rec"] = work_item("S-rec")
         recheck = task(sites["rec"], "NotReady")
@@ -270,7 +271,7 @@ def _seed() -> dict:
         db.add(SubmissionItem(batch_id=batch.id, village_id=a4.id, reason="new_dt", source="batch",
                               sent_at=jalali.from_shamsi_date(1405, 7, 1)))
         db.commit()
-        return {"alpha": alpha.id, "beta": beta.id}
+        return {"alpha": alpha.id, "beta": beta.id, "later_category": categories[0].name}
     finally:
         db.close()
 
@@ -328,16 +329,17 @@ def test_cpm_states_are_marked_and_not_started_is_the_remainder(client, actors):
     assert rows["Not started"]["note"] == "from CPM"
 
 
-def test_categories_come_from_the_table_and_a_site_counts_in_each(client, actors):
-    payload = _status(client, actors["pm"])
-    dt = payload["columns"]["dt"]
+def test_a_site_with_several_open_fixes_sits_in_the_one_opened_first(client, actors):
+    dt = _status(client, actors["pm"])["columns"]["dt"]
     problem_rows = [r for r in dt["rows"] if r["group"] == "Problematic" and r["note"] is None]
-    assert NEW_CATEGORY in {r["reason"] for r in problem_rows}
-    assert len(problem_rows) == 2  # S-fix: one row per open category
-    assert all(r["villages"] == 4 and r["sites"] == 1 for r in problem_rows)
-    # The two rows add to 8 villages, but the group counts each village once.
-    group = next(g for g in dt["groups"] if g["group"] == "Problematic")
-    assert group["villages"] == 4 + 2  # S-fix's four + S-prob's two
+    # The category comes from the table: it was added by this test's data.
+    assert [(r["reason"], r["villages"], r["sites"]) for r in problem_rows] == [(NEW_CATEGORY, 4, 1)]
+    # The list and the file still name every open fix.
+    later = actors["ids"]["later_category"]
+    listed = _drill(client, actors["pm"], column="dt", reason=NEW_CATEGORY)
+    assert {i["state"] for i in listed["items"]} == {f"{NEW_CATEGORY} · {later}"}
+    rows = _file_rows(client, actors["pm"], [f"reason:{NEW_CATEGORY}", "col:dt"])
+    assert [r["Drive test reason"] for r in rows] == [f"{NEW_CATEGORY} · {later}"] * 4
 
 
 def test_drive_test_rows_reconcile_to_pending(client, actors):
@@ -345,11 +347,9 @@ def test_drive_test_rows_reconcile_to_pending(client, actors):
     pending = dt["pending"]
     # Eleven sites of two + S-fix's four: on air and not DT done.
     assert pending == {"villages": 24, "sites": 11}
-    groups = sum(g["villages"] for g in dt["groups"])
-    assert groups == pending["villages"]
-    in_one_row = sum(r["villages"] for r in dt["rows"] if r["note"] is None and r["group"] != "Problematic")
-    cpm = sum(r["villages"] for r in dt["rows"] if r["note"] == "from CPM" and r["group"] != "Problematic")
-    assert in_one_row + cpm + 4 + 2 == pending["villages"]  # + S-fix + S-prob
+    assert sum(g["villages"] for g in dt["groups"]) == pending["villages"]
+    assert sum(r["villages"] for r in dt["rows"]) == pending["villages"]
+    assert sum(r["sites"] for r in dt["rows"]) == pending["sites"]
     assert dt["base"] == {"key": "on_air", "label": "on air", "villages": 30, "sites": 13}
 
 
@@ -568,7 +568,7 @@ def test_lenses_list_the_contractors_for_a_coordinator(client, actors):
     assert "contractors" not in client.get("/api/v1/kpi/lenses", headers=actors["alpha"]).json()
 
 
-# ----- UEP-48: Who holds it, the side panel, ages and vs national -------------
+# ----- Who holds it (UEP-48), the details panel and the waits (UEP-76) ---------
 
 GROUPINGS = ("province", "region", "contractor", "coordinator", "rm")
 SCOPES = (None, f"contractor:{ALPHA}", f"province:{TEHRAN}")
@@ -619,9 +619,9 @@ def test_holders_default_sort_is_drive_test_high_to_low(client, actors):
 
 
 def test_who_may_group_by_what(client, actors):
-    assert [g["key"] for g in _holders(client, actors["pm"])["groupings"]] == list(GROUPINGS)
-    assert [g["key"] for g in _holders(client, actors["coordinator"])["groupings"]] == ["province", "contractor"]
-    assert [g["key"] for g in _holders(client, actors["alpha"])["groupings"]] == ["province"]
+    assert [g["key"] for g in _status(client, actors["pm"])["groupings"]] == list(GROUPINGS)
+    assert [g["key"] for g in _status(client, actors["coordinator"])["groupings"]] == ["province", "contractor"]
+    assert [g["key"] for g in _status(client, actors["alpha"])["groupings"]] == ["province"]
     for group_by in ("region", "coordinator", "rm"):
         _holders(client, actors["coordinator"], status=403, group_by=group_by)
     _holders(client, actors["alpha"], status=403, group_by="contractor")
@@ -632,74 +632,241 @@ def test_who_may_group_by_what(client, actors):
 def test_a_coordinator_never_sees_another_region(client, actors):
     _holders(client, actors["coordinator"], status=403, scope="country")
     _holders(client, actors["coordinator"], status=403, scope="rm:Somebody Else")
-    _panel(client, actors["coordinator"], status=403, scope="country")
+    _panel(client, actors["coordinator"], ["col:dt"], status=403, scope="country")
     mine = _holders(client, actors["coordinator"])
     assert {k: mine["totals"][k] for k in ("dt", "ict", "cra")} == _pending(
         _status(client, actors["coordinator"]), sites=("dt",))
-    panel = _panel(client, actors["coordinator"])
-    assert {s["key"] for s in panel["sections"]}.isdisjoint({"coordinator", "rm"})
-    _panel(client, actors["coordinator"], ["rm:Anyone"], status=403)
+    panel = _panel(client, actors["coordinator"], ["col:assigned"])
+    assert {s["key"] for s in panel["sections"]}.isdisjoint({"coordinator", "rm", "region"})
+    for person in ("rm:Anyone", "coordinator:Anyone", "region:Anywhere"):
+        for path in ("panel", "panel/villages", "panel/villages.xlsx"):
+            response = client.get(f"/api/v1/kpi/status/{path}", headers=actors["coordinator"],
+                                  params=[("f", "col:dt"), ("f", person)])
+            assert response.status_code == 403, (path, person)
 
 
 def _sections(panel) -> dict:
     return {s["key"]: s["rows"] for s in panel["sections"]}
 
 
-def test_panel_sections_and_ages_sum_to_the_total(client, actors):
-    whole = _panel(client, actors["pm"])
-    status = _pending(_status(client, actors["pm"]))
-    assert whole["total"] == sum(status.values())
-    assert sum(b["count"] for b in whole["ages"]) == whole["total"]
-    sections = _sections(whole)
-    assert {r["key"]: r["count"] for r in sections["stage"]} == status
+#: What each selection counts in the panel's sections.
+COLUMNS = {"dt": "sites", "ict": "villages", "cra": "villages"}
+STEPS = ("assigned", "on_air", "dt_done", "ict_approved", "cra_approved", "both_approved")
+
+
+def _file(client, headers, filters=None, status=200, **params):
+    path = "status.xlsx" if filters is None else "status/panel/villages.xlsx"
+    response = client.get(f"/api/v1/kpi/{path}", headers=headers,
+                          params=[*(("f", f) for f in filters or ()), *params.items()])
+    assert response.status_code == status, response.text
+    return response
+
+
+def _file_rows(client, headers, filters=None, **params) -> list[dict]:
+    response = _file(client, headers, filters, **params)
+    header, *rows = load_workbook(io.BytesIO(response.content)).worksheets[0].iter_rows(values_only=True)
+    assert int(response.headers["X-Row-Count"]) == len(rows)
+    return [dict(zip(header, r, strict=True)) for r in rows]
+
+
+@pytest.mark.parametrize("stage", [*COLUMNS, *STEPS])
+def test_a_panel_is_the_number_clicked_and_its_sections_add_up(client, actors, stage):
+    status = _status(client, actors["pm"])
+    clicked = status["columns"][stage]["pending"] if stage in COLUMNS else _chain(status)[stage]
+    panel = _panel(client, actors["pm"], [f"col:{stage}"])
+    assert panel["villages"] == clicked["villages"]
+    assert panel["unit"] == COLUMNS.get(stage, "villages")
+    sections = _sections(panel)
+    assert ("reason" in sections) == (stage in COLUMNS)
     for key, rows in sections.items():
-        assert sum(r["count"] for r in rows) == whole["total"], key
-        assert [r["count"] for r in rows] == sorted((r["count"] for r in rows), reverse=True)
+        assert sum(r["count"] for r in rows) == panel[panel["unit"]], key
+        assert len(rows) > 1, key
 
 
-@pytest.mark.parametrize("column", ["ict", "cra"])
-def test_panel_for_one_column_matches_it_and_its_reasons(client, actors, column):
+@pytest.mark.parametrize("stage", [*COLUMNS, *STEPS])
+def test_every_row_of_a_panel_opens_its_own_number(client, actors, stage):
+    panel = _panel(client, actors["pm"], [f"col:{stage}"])
+    for section in panel["sections"]:
+        for row in section["rows"]:
+            f = [f"col:{stage}", f"{section['key']}:{row['key']}"]
+            deeper = _panel(client, actors["pm"], f)
+            assert deeper[deeper["unit"]] == row["count"], f
+            assert section["key"] not in _sections(deeper)
+
+
+def test_a_step_and_what_is_left_after_it_make_the_step_before(client, actors):
     status = _status(client, actors["pm"])
-    panel = _panel(client, actors["pm"], [f"col:{column}"])
-    assert panel["total"] == status["columns"][column]["pending"]["villages"]
-    assert "stage" not in _sections(panel)
-    reasons = {r["key"]: r["count"] for r in _sections(panel).get("reason", [])}
-    assert reasons == {k: r["villages"] for k, r in _rows(status, column).items()} or len(reasons) < 2
-    assert sum(b["count"] for b in panel["ages"]) == panel["total"]
+    chain, left = _chain(status), {k: c["pending"] for k, c in status["columns"].items()}
+    assert chain["on_air"]["sites"] - chain["dt_done"]["sites"] == left["dt"]["sites"]
+    assert chain["dt_done"]["villages"] - chain["ict_approved"]["villages"] == left["ict"]["villages"]
+    assert chain["dt_done"]["villages"] - chain["cra_approved"]["villages"] == left["cra"]["villages"]
 
 
-def test_panel_drill_down_narrows_and_chips_name_each_filter(client, actors):
-    status = _status(client, actors["pm"])
-    row = next(iter(_rows(status, "dt").values()))
-    panel = _panel(client, actors["pm"], ["col:dt", f"reason:{row['reason']}"])
-    assert panel["total"] == row["villages"]
-    assert [f["key"] for f in panel["filters"]] == ["col", "reason"]
-    assert panel["filters"][0]["label"] == "Drive test not done"
-    contractor = _sections(panel)["contractor"][0]
-    deeper = _panel(client, actors["pm"], ["col:dt", f"reason:{row['reason']}", f"contractor:{contractor['key']}"])
-    assert deeper["total"] == contractor["count"]
-    assert "contractor" not in _sections(deeper)
-    _panel(client, actors["pm"], ["nonsense"], status=422)
-    _panel(client, actors["pm"], ["col:nope"], status=422)
+def test_several_reasons_open_together_as_others_does(client, actors):
+    rows = _status(client, actors["pm"])["columns"]["dt"]["rows"][:3]
+    names = [r["reason"] for r in rows]
+    panel = _panel(client, actors["pm"], ["col:dt", *(f"reason:{n}" for n in names)])
+    assert panel["sites"] == sum(r["sites"] for r in rows)
+    assert {r["key"] for r in _sections(panel)["reason"]} == set(names)
+    assert [f["label"] for f in panel["filters"]] == ["Drive test not done", *names]
 
 
-def test_panel_villages_list_and_excel_are_the_panel_total(client, actors):
-    filters = [("f", "col:ict")]
-    panel = _panel(client, actors["pm"], ["col:ict"])
-    listed = client.get("/api/v1/kpi/status/panel/villages", headers=actors["pm"], params=filters).json()
-    assert listed["total"] == panel["total"] == len(listed["items"])
-    xlsx = client.get("/api/v1/kpi/status/panel/villages.xlsx", headers=actors["pm"], params=filters)
-    assert xlsx.status_code == 200 and int(xlsx.headers["X-Row-Count"]) == panel["total"]
+def test_a_panel_refuses_what_it_does_not_know(client, actors):
+    for f in ([], ["nonsense"], ["col:nope"], ["reason:Pending"], ["col:dt", "col:ict"],
+              ["col:dt", "age:old"], ["col:dt", *(f"reason:{n}" for n in range(80))]):
+        _panel(client, actors["pm"], f, status=422)
 
 
-def test_holders_excel_has_one_row_per_holder_and_the_totals(client, actors):
-    body = _holders(client, actors["pm"], group_by="contractor")
-    xlsx = client.get("/api/v1/kpi/status/holders.xlsx", headers=actors["pm"],
-                      params={"group_by": "contractor"})
-    assert xlsx.status_code == 200, xlsx.text
-    assert int(xlsx.headers["X-Row-Count"]) == len(body["rows"]) + 1
-    sheet = load_workbook(io.BytesIO(xlsx.content)).worksheets[0]
-    assert sheet.cell(sheet.max_row, 4).value == body["totals"]["dt"]
+def test_a_row_carries_its_state_and_its_waits(client, actors):
+    for key, column in _status(client, actors["pm"])["columns"].items():
+        unit = COLUMNS[key]
+        for row in column["rows"]:
+            assert sum(row["ages"].values()) == row[unit], (key, row["reason"])
+        for band in column["ages"]:
+            assert sum(r["ages"][band["key"]] for r in column["rows"]) == band["count"]
+    dt = _rows(_status(client, actors["pm"]), "dt")
+    assert (dt["Not started"]["state"], dt[NEW_CATEGORY]["state"], dt["With contractor"]["state"]) == ("ns", "pr", "og")
+
+
+@pytest.mark.parametrize("group_by", GROUPINGS)
+def test_a_holders_states_add_up(client, actors, group_by):
+    body = _holders(client, actors["pm"], group_by=group_by)
+    for row in (*body["rows"], body["totals"]):
+        for key in COLUMNS:
+            assert set(row["states"][key]) == {"og", "pr", "ns"}
+            assert sum(row["states"][key].values()) == row[key]
+    for key in COLUMNS:
+        rows = _status(client, actors["pm"])["columns"][key]["rows"]
+        for state, n in body["totals"]["states"][key].items():
+            assert sum(r[COLUMNS[key]] for r in rows if r["state"] == state) == n
+
+
+# ----- UEP-76: Against national -------------------------------------------------
+
+MEASURES = {"onair": "on_air", "dt": "dt_done", "ict": "ict_approved", "cra": "cra_approved", "full": "both_approved"}
+
+
+def _national(client, headers, status=200, **params):
+    response = client.get("/api/v1/kpi/status/national", headers=headers, params=params)
+    assert response.status_code == status, response.text
+    return response.json() if status == 200 else response
+
+
+@pytest.mark.parametrize("group_by", GROUPINGS)
+def test_against_national_is_the_totals(client, actors, group_by):
+    body = _national(client, actors["pm"], group_by=group_by)
+    chain = _chain(_status(client, actors["pm"]))
+    for measure, step in MEASURES.items():
+        country = body["national"][measure]
+        assert country["pct"] == chain[step]["tile_pct"], measure
+        assert country["count"] == chain[step][country["unit"]]
+        assert sum(r["measures"][measure]["count"] for r in body["rows"]) == country["count"]
+        assert sum(r["measures"][measure]["of"] for r in body["rows"]) == country["of"]
+
+
+def test_a_member_against_national_is_its_own_scopes_totals(client, actors):
+    whole = _national(client, actors["pm"], group_by="contractor")
+    alpha = next(r for r in whole["rows"] if r["key"] == ALPHA)
+    chain = _chain(_status(client, actors["pm"], scope=f"contractor:{ALPHA}"))
+    assert {m: alpha["measures"][m]["pct"] for m in MEASURES} == {m: chain[s]["tile_pct"] for m, s in MEASURES.items()}
+    scoped = _national(client, actors["pm"], group_by="province", scope=f"contractor:{ALPHA}")
+    assert scoped["national"] == whole["national"]
+
+
+def test_a_contractor_gets_no_national_figure(client, actors):
+    body = _national(client, actors["alpha"])
+    assert body["national"] is None
+    assert all(set(r["measures"]) == {"dt", "ict", "cra", "full"} for r in body["rows"])
+    assert sum(r["measures"]["dt"]["of"] for r in body["rows"]) == 5  # their sites, not the on-air ones
+    _national(client, actors["alpha"], status=403, group_by="contractor")
+    _national(client, actors["coordinator"], status=403, group_by="rm")
+    _national(client, actors["pm"], status=422, group_by="nobody")
+
+
+def test_home_still_reads_the_old_basis(client, actors):
+    area = client.get("/api/v1/kpi/area", headers=actors["pm"]).json()
+    assert area["totals"]["dt"]["rate"] == pytest.approx(6 * 100 / 32, abs=0.1)
+
+
+# ----- UEP-76: one row per village ------------------------------------------------
+
+VILLAGE_HEADER = ("Village ID", "Village name", "Site ID", "Province", "CRA region", "Contractor", "Coordinator",
+                  "Regional manager", "On air", "Drive test status", "Drive test reason", "ICT status", "ICT reason",
+                  "CRA status", "CRA reason", "Drive test days waiting", "ICT days waiting", "CRA days waiting")
+
+
+@pytest.mark.parametrize("stage", [*COLUMNS, *STEPS])
+def test_panel_list_and_file_hold_the_same_villages_once(client, actors, stage):
+    f = [f"col:{stage}"]
+    panel = _panel(client, actors["pm"], f)
+    listed = client.get("/api/v1/kpi/status/panel/villages", headers=actors["pm"], params={"f": f}).json()
+    rows = _file_rows(client, actors["pm"], f)
+    ids = [r["Village ID"] for r in rows]
+    assert len(ids) == len(set(ids)) == panel["villages"] == listed["total"]
+    assert ids == [i["village_id"] for i in listed["rows"]]
+    second = client.get("/api/v1/kpi/status/panel/villages", headers=actors["pm"],
+                        params={"f": f, "limit": 2, "offset": 1}).json()
+    assert [i["village_id"] for i in second["rows"]] == ids[1:3] and second["total"] == len(ids)
+
+
+def test_the_top_bar_file_is_every_village_of_the_scope(client, actors):
+    for params in ({}, {"scope": f"contractor:{ALPHA}"}):
+        rows = _file_rows(client, actors["pm"], **params)
+        assert len(rows) == _chain(_status(client, actors["pm"], **params))["assigned"]["villages"]
+        assert tuple(rows[0]) == VILLAGE_HEADER
+    by_id = {r["Village ID"]: r for r in _file_rows(client, actors["pm"])}
+    off, new, tested = by_id["S-off-v0"], by_id["S-new-v0"], by_id["S-done-v2"]
+    assert (off["On air"], off["Drive test status"]) == ("No", "Not on air")
+    assert (new["Drive test status"], new["Drive test reason"]) == ("Not started", "Not started")
+    assert new["ICT status"] == "Drive test not done" and new["ICT days waiting"] is None
+    assert (tested["Drive test status"], tested["ICT status"], tested["ICT reason"]) == ("Done", "Rejected", NEW_REJECTION)
+    assert (tested["CRA status"], tested["CRA days waiting"]) == ("Waiting", 7)  # returned 3 Mehr
+    assert by_id["S-both-v0"]["ICT status"] == by_id["S-both-v0"]["CRA status"] == "Approved"
+
+
+def test_a_village_without_an_id_keeps_its_row(client, actors):
+    _set("Village", {"village": "S-new-v0"}, village_name=None)
+    _set("Village", {"village": "S-new-v1"}, village_name="=HYPERLINK(1)")
+    try:
+        rows = {r["Village ID"]: r for r in _file_rows(client, actors["pm"], ["col:dt"])}
+        assert rows["S-new-v0"]["Village name"] is None
+        assert rows["S-new-v1"]["Village name"] == "'=HYPERLINK(1)"
+    finally:
+        for code in ("S-new-v0", "S-new-v1"):
+            _set("Village", {"village": code}, village_name="روستا")
+    _set("Village", {"village": "S-new-v0"}, village_code=None)
+    try:
+        rows = _file_rows(client, actors["pm"])
+        assert len(rows) == 32 and [r["Site ID"] for r in rows if r["Village ID"] is None] == ["S-new"]
+    finally:
+        _restore_code("S-new", "S-new-v0")
+
+
+def test_a_contractors_files_hold_only_their_own(client, actors):
+    own = _file_rows(client, actors["alpha"])
+    assert len(own) == 12
+    assert not {"Coordinator", "Regional manager"} & set(own[0])
+    assert {r["Contractor"] for r in own} == {ALPHA}
+    assert {r["Drive test status"] for r in own} == {"Waiting for your drive test", "Handed in", "Done"}
+    assert {r["Drive test reason"] for r in own} == {None}
+    labels = {r["label"] for r in _status(client, actors["alpha"])["columns"]["dt"]["rows"]}
+    assert labels == {"Tehran", "Mazandaran", "Handed in"}
+    panel = _panel(client, actors["alpha"], ["col:dt"])
+    assert set(_sections(panel)) <= {"age", "province"}
+    _panel(client, actors["alpha"], ["col:on_air"], status=403)
+    _panel(client, actors["alpha"], ["col:dt", f"contractor:{BETA}"], status=403)
+    _file(client, actors["alpha"], ["col:dt"], status=403, scope=f"contractor:{BETA}")
+    _holders(client, actors["alpha"], status=403, group_by="province", expand=TEHRAN)
+    assert all(r["meta"] is None for r in _holders(client, actors["alpha"])["rows"])
+
+
+def test_a_file_needs_the_exports_permission(client, actors, monkeypatch):
+    from app.core import access
+
+    monkeypatch.setattr(access, "has", lambda _user, feature, *_: feature != access.Feature.EXPORTS)
+    assert _status(client, actors["viewer"])
+    _file(client, actors["viewer"], status=403)
+    _file(client, actors["viewer"], ["col:dt"], status=403)
 
 
 def test_columns_carry_four_age_bands_that_add_up(client, actors):
@@ -708,17 +875,6 @@ def test_columns_carry_four_age_bands_that_add_up(client, actors):
         assert [b["key"] for b in bands][:4] == ["lt_1m", "m1_3", "m3_6", "gt_6m"]
         # Drive test waits are per work item (UEP-56), ICT and CRA per village.
         assert sum(b["count"] for b in bands) == col["pending"]["sites" if key == "dt" else "villages"]
-
-
-def test_chain_shows_vs_national_only_when_scoped_and_never_to_a_contractor(client, actors):
-    whole = _chain(_status(client, actors["pm"]))
-    assert all(card["national_pct"] is None for card in whole.values())
-    assert whole["assigned"]["tile_pct"] is None
-    scoped = _chain(_status(client, actors["pm"], scope=f"contractor:{ALPHA}"))
-    for key, card in scoped.items():
-        assert card["national_pct"] == whole[key]["tile_pct"], key
-    own = _chain(_status(client, actors["alpha"]))
-    assert all(card["national_pct"] is None for card in own.values())
 
 
 def test_age_bands_rule():
@@ -872,6 +1028,19 @@ def _set(model, filters: dict, **values):
         db.close()
 
 
+def _restore_code(site: str, code: str) -> None:
+    from app.models import workitem as W
+
+    db = SessionLocal()
+    try:
+        village = (db.query(W.Village).join(W.WorkItem).join(W.Site)
+                   .filter(W.Site.site_code == site, W.Village.village_code.is_(None)).one())
+        village.village_code = code
+        db.commit()
+    finally:
+        db.close()
+
+
 def test_a_cpm_problem_category_is_the_dashboards_category(client, actors):
     before = _status(client, actors["pm"])["columns"]["dt"]
     _set("WorkItem", {"site": "S-prob"}, dt_problem_category="CPG Project")
@@ -906,6 +1075,19 @@ def test_cpm_acceptance_status_names_the_reason_and_wins_over_uep(client, actors
     finally:
         for code in ("S-done-v2", "S-done-v3"):
             _set("Village", {"village": code}, cpm_ict_status=None, cpm_cra_status=None)
+
+
+def test_a_cpm_reject_reason_is_shown_without_the_word_reject(client, actors):
+    _set("Village", {"village": "S-done-v3"}, cpm_cra_status="Reject - Coverage")
+    try:
+        row = _rows(_status(client, actors["pm"]), "cra")["Reject · Coverage"]
+        assert (row["label"], row["state"]) == ("Coverage", "pr")
+        panel = _panel(client, actors["pm"], ["col:cra", "reason:Coverage"])
+        assert panel["villages"] == row["villages"] == 1
+        [village] = _file_rows(client, actors["pm"], ["col:cra", "reason:Coverage"])
+        assert (village["CRA status"], village["CRA reason"]) == ("Rejected", "Coverage")
+    finally:
+        _set("Village", {"village": "S-done-v3"}, cpm_cra_status=None)
 
 
 def test_a_cpm_reject_is_rejected(client, actors):

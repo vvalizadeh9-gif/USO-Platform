@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import {
-  fmtGap,
-  gapPoints,
   insightsNote,
   isFutureMonth,
   legacyKpiTarget,
@@ -10,7 +8,6 @@ import {
   parseScopeValue,
   pendingOf,
   rankLabel,
-  rankRows,
   scopeValue,
 } from './model'
 
@@ -66,27 +63,6 @@ describe('owner columns', () => {
 })
 
 describe('the ranking against national', () => {
-  const row = (name, rate, low = false) => ({
-    name, low_sample: low, measures: { full: { count: 1, rate } },
-  })
-
-  it('puts the highest first, ties by name, not-compared last', () => {
-    const { compared, low, behind } = rankRows(
-      [row('Yazd', 60), row('Qom', 40), row('Ilam', 40), row('Zanjan', 10, true), row('Fars', 51)],
-      'full', 51,
-    )
-    expect(compared.map((r) => r.name)).toEqual(['Yazd', 'Fars', 'Ilam', 'Qom'])
-    expect(compared.map((r) => r.gap)).toEqual([9, 0, -11, -11])
-    expect(low.map((r) => r.name)).toEqual(['Zanjan'])
-    expect(behind).toBe(2)
-  })
-
-  it('writes the gap signed, red only when worse', () => {
-    expect(fmtGap(gapPoints(40, 51))).toEqual({ text: '11 below', tone: 'worse' })
-    expect(fmtGap(4)).toEqual({ text: '+4 above', tone: 'better' })
-    expect(fmtGap(0)).toEqual({ text: 'On national', tone: 'flat' })
-  })
-
   it('labels a bar in words', () => {
     expect(rankLabel('Qazvin', 40, 51)).toBe('Qazvin 40%, national 51%, 11 points behind')
   })

@@ -169,14 +169,6 @@ export const AREA_MEASURES = [
 
 export const AREA_DEFAULT_MEASURE = 'full'
 
-export const BREAKDOWNS = {
-  province: { label: 'Provinces', one: 'province', many: 'provinces' },
-  region: { label: 'CRA regions', one: 'CRA region', many: 'CRA regions' },
-  contractor: { label: 'Contractors', one: 'contractor', many: 'contractors' },
-  coordinator: { label: 'Coordinators', one: 'coordinator', many: 'coordinators' },
-  rm: { label: 'Regional managers', one: 'regional manager', many: 'regional managers' },
-}
-
 /** What a measure still waits for (UEP-38): On air and DT done out of the
  * villages, the approvals out of the DT-done villages. */
 export function pendingOf(measures, villages, key) {
@@ -188,38 +180,6 @@ export function pendingOf(measures, villages, key) {
 export function gapPoints(rate, national) {
   if (rate == null || national == null) return null
   return Math.round(rate - national)
-}
-
-/** "+4 above" / "11 below" / "On national", and its tone: worse is red, better is accent. */
-export function fmtGap(points) {
-  if (points == null) return { text: '—', tone: 'flat' }
-  if (points === 0) return { text: 'On national', tone: 'flat' }
-  return {
-    text: points > 0 ? `+${points} above` : `${Math.abs(points)} below`,
-    tone: points > 0 ? 'better' : 'worse',
-  }
-}
-
-/**
- * The ranking for one measure: compared rows by rate, highest first (ties
- * by name), then the rows with too few DT-done villages
- * to compare. `behind` counts the compared rows below national.
- */
-export function rankRows(rows, measure, national) {
-  const byName = (a, b) => a.name.localeCompare(b.name)
-  const compared = rows
-    .filter((r) => !r.low_sample)
-    .map((r) => {
-      const rate = r.measures[measure].rate
-      return { ...r, rate, gap: gapPoints(rate, national) }
-    })
-    .sort((a, b) => (b.rate ?? 0) - (a.rate ?? 0) || byName(a, b))
-  const low = rows.filter((r) => r.low_sample).sort(byName)
-  return {
-    compared,
-    low,
-    behind: compared.filter((r) => r.gap != null && r.gap < 0).length,
-  }
 }
 
 /** "Qazvin 40%, national 51%, 11 points behind". */

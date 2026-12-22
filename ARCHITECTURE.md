@@ -1030,20 +1030,23 @@ route changing. A CPM `استان` that matches none of the 31 provinces becomes
 ### Status (UEP-43a)
 
 `GET /kpi/status?scope=` (`app/services/performance/status.py`, route in
-`api/kpi.py`) answers `{as_of, scope, own, chain, columns}`. The progress
-chain (Total assigned, On air, DT done, ICT approved, CRA approved, Approved
-by both; five cards for a contractor, who has no On air) and the three
-columns (Drive test not done, ICT not approved, CRA not approved) all come
+`api/kpi.py`) answers `{as_of, scope, own, groupings, chain, columns}`. The
+progress chain (Total villages, On air, Drive test done, ICT approved, CRA
+approved, Both approved; five for a contractor, who has no On air) and the
+three columns (Drive test not done, ICT not approved, CRA not approved) all come
 from one list of **entries**, one village in one row (`Entry(village, Place)`).
-The chain, the column and group totals, a row's drill list and the Excel file
-read that list, so a number and the file behind it cannot differ.
+The totals, the reasons, Who holds it (`holders.py`), the details panel and its
+Excel file (`panel.py`, `village_rows.py`) read that list, so a number and the
+file behind it cannot differ. A village is in **one entry per column**
+(UEP-76): with open fixes in two categories the fix opened first is its reason
+(`_fix_place`) and the others are kept in `Place.also`, so the rows add up to
+the total. `national.py` compares the members of a grouping with the country on
+the same shares as the totals (`status.share`).
 `GET /kpi/status/drill?column=&reason=&owner=&scope=&unit=` lists a row (or a
-whole column, or a chain card) and `/kpi/status/drill.xlsx` and
-`/kpi/status.xlsx` write the same rows. A village can sit in two rows (a site
-with open fixes in two categories), so a **group total counts each village
-once** and never sums its rows; the same holds for each owner in By owner.
-Scope is checked on the server: a contractor asking for another company's
-scope gets 403, and a drill is confined to the reader's own scope.
+whole column, or a chain step) for Home and Rollout today. Scope is checked on
+the server: a contractor asking for another company's scope gets 403, never
+receives a national figure or another contractor's name, and a drill is confined
+to the reader's own scope.
 
 **Drive test rows** are read in this order and the first match wins (a state
 recorded in UEP always beats a CPM column); the health-check state is
@@ -1086,11 +1089,9 @@ marked "imported".
 **Push** marks the two rows of a column with the highest villages × oldest
 age; a row with no date is never marked. Oldest is red above 60 days.
 
-Frontend (`pages/reports/rolesPerformance/`): `StatusTab` is the only
-Status-specific screen. `PipelineChain`, `ReasonTable`, `PushTag` and the
-Home `DrillPanel` (`kind: 'status'`) are generic and are reused by the
-Daybook (UEP-43b). The tab is in the path (`/reports/kpi/status`); the scope
-and the mode live in the query (`?scope=rm:Name&mode=owner`).
+Frontend: `pages/insights/status/` on the shared `components/insights-kit/`
+(UEP-76, `docs/design/insights.md`). The view, the scope, the grouping and the
+measure live in the query (`?tab=&scope=&by=&measure=`).
 
 ### Ranking (UEP-44)
 

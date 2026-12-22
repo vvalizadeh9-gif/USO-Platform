@@ -19,8 +19,9 @@ function ShareLine({ percent, lit }) {
  * percentage below, and the share as a line. The whole card opens the details.
  *
  * @param {{ tone: string, icon: string, name: string, value: number, unit: string, second: string,
- *   percent: number, label: string, sign?: string, lit?: [number, number] | null }} props
- *   second: the other unit, written out. sign: = or + before a part of a sum.
+ *   percent: number | null, label: string, sign?: string, lit?: [number, number] | null }} props
+ *   percent: null for a total that is a share of nothing. second: the other
+ *   unit, written out. sign: = or + before a part of a sum.
  */
 export default function TotalCard({ tone, icon, name, value, unit, second, percent, label, sign, lit, className = '', ...rest }) {
   return (
@@ -33,8 +34,8 @@ export default function TotalCard({ tone, icon, name, value, unit, second, perce
           <span className="ik-total-value"><CountUp value={value} duration={900} /> {unit}</span>
         </span>
       </span>
-      <span className="ik-total-second">{second}<b>{percent}%</b></span>
-      <ShareLine percent={percent} lit={lit} />
+      <span className="ik-total-second">{second}{percent != null && <b>{percent}%</b>}</span>
+      <ShareLine percent={percent ?? 100} lit={lit} />
     </button>
   )
 }

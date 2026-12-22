@@ -27,16 +27,23 @@ def band_of(days: int | None) -> str:
     return next(key for bound, key, _ in AGE_BANDS if bound is None or days <= bound)
 
 
+def counts(ages: Iterable[int | None]) -> dict[str, int]:
+    """How many waits fall in each band. Every band is listed, "No start
+    date" included, and the counts add up to the number of ages."""
+    out = {key: 0 for _, key, _ in AGE_BANDS}
+    out[NO_DATE] = 0
+    for days in ages:
+        out[band_of(days)] += 1
+    return out
+
+
 def bands(ages: Iterable[int | None]) -> list[dict]:
     """``[{key, label, count}]`` for the four bands, plus "No start date"
     when any age is missing. The counts add up to the number of ages."""
-    counts = {key: 0 for _, key, _ in AGE_BANDS}
-    counts[NO_DATE] = 0
-    for days in ages:
-        counts[band_of(days)] += 1
-    out = [{"key": key, "label": label, "count": counts[key]} for _, key, label in AGE_BANDS]
-    if counts[NO_DATE]:
-        out.append({"key": NO_DATE, "label": NO_DATE_LABEL, "count": counts[NO_DATE]})
+    counted = counts(ages)
+    out = [{"key": key, "label": label, "count": counted[key]} for _, key, label in AGE_BANDS]
+    if counted[NO_DATE]:
+        out.append({"key": NO_DATE, "label": NO_DATE_LABEL, "count": counted[NO_DATE]})
     return out
 
 

@@ -12,11 +12,11 @@ export function InsightsBones({ label = 'Loading the dashboard' }) {
   )
 }
 
-export function InsightsFailed({ onRetry }) {
+export function InsightsFailed({ onRetry, what = 'The dashboard' }) {
   return (
     <div className="ik-card ik-failed" role="alert">
       <Glyph name="warning" size={28} />
-      <b>The dashboard did not load</b>
+      <b>{what} did not load</b>
       <span>Check your connection, then try again.</span>
       <button type="button" className="ik-main-button" onClick={onRetry}>Try again</button>
     </div>

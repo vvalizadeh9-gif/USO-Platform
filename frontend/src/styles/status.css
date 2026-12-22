@@ -1,0 +1,151 @@
+/* Insights > Status (UEP-76), on the Insights kit (insights-kit.css): the
+   totals, the three cards of Why not done, the Who holds it table and the
+   Against national ranking. Every colour and radius is a token. */
+
+/* The three states' colours, as in the kit's own charts. */
+:is(.st-hold i, .st-rank i) {
+  &.is-waiting { background: var(--uep-ik-wait); }
+  &.is-rejected { background: var(--uep-ik-bad); }
+  &.is-notFiled { background: var(--uep-ik-none); }
+  &.is-accepted { background: var(--uep-ik-done); }
+  &.is-missed { background: var(--uep-ik-bad-pale); }
+}
+
+/* ---- Totals: the steps, then the approvals in one card ---- */
+.ik-totals.st-totals { grid-template-columns: repeat(var(--lead-n), minmax(0, 1fr)) minmax(0, 3fr); }
+.ik-total-group.st-approvals { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.st-approvals > .ik-total { border-radius: 0; }
+.st-approvals > .ik-total:first-child { border-radius: var(--uep-hm-r-card) 0 0 var(--uep-hm-r-card); }
+.st-approvals > .ik-total:last-child { border-radius: 0 var(--uep-hm-r-card) var(--uep-hm-r-card) 0; }
+.st-approvals .ik-total + .ik-total::after { content: ''; position: absolute; left: 0; top: 18px; bottom: 18px; width: 1px; background: var(--uep-hm-line); }
+
+.st-totals .ik-tone-remaining .ik-tile { --ik-tile: color-mix(in srgb, var(--ink) 13%, var(--uep-hm-card)); }
+
+/* ---- Why not done: rows and waiting time on the same lines in each card ---- */
+.st-stops { flex: 1; min-height: 0; max-height: 760px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap); }
+.ik-card.is-stop h2 { line-height: 24px; }
+.ik-card.is-stop > .ik-lines { grid-template-rows: repeat(10, minmax(0, 40px)); align-content: start; margin-top: 4px; }
+.is-stop > .ik-lines button { grid-template-columns: 140px minmax(0, 1fr) 40px; }
+.ik-card.is-wide-names > .ik-lines button { grid-template-columns: 182px minmax(0, 1fr) 40px; }
+.is-stop > h3 { flex: none; display: flex; justify-content: space-between; margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--uep-hm-line); color: var(--uep-hm-sub); font: var(--uep-weight-semibold) 14px/20px var(--uep-font-text); letter-spacing: 0; }
+.is-stop > h3 small { font-size: 14px; font-weight: var(--uep-weight-regular); }
+.is-stop > .ik-ages { flex: none; height: clamp(84px, 16vh, 200px); grid-template-columns: repeat(4, 1fr); }
+.is-stop > .ik-legend { flex: none; align-items: flex-end; height: 26px; }
+.st-none { flex: 1; display: grid; place-content: center; justify-items: center; gap: 8px; color: var(--uep-ik-done); }
+.st-none b { color: var(--uep-hm-ink); }
+
+/* The lists in a card's title row: the same field, on a white card. */
+.ik-card .ik-tools { position: relative; z-index: 5; }
+.ik-tools .ik-field { max-width: none; background-color: var(--uep-hm-fill); }
+.ik-tools .ik-field:is(:hover, [aria-expanded='true']) { background-color: var(--uep-hm-card); }
+
+/* ---- Who holds it: one line each, three bars ---- */
+.ik-card.is-holders { flex: 1; }
+.st-table { flex: 1; min-height: 0; margin: 0 -8px; overflow: auto; border-radius: var(--uep-hm-r-tile); scrollbar-width: thin; scrollbar-color: var(--uep-ik-scrollbar) transparent; }
+.uep-shell :is(.st-table, .st-ranks):focus-visible { outline: 2px solid var(--uep-hm-ink); outline-offset: -2px; }
+.st-table table { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; }
+.st-table :is(th, td) { padding: 0; border: 0; color: inherit; font-size: 14px; font-weight: var(--uep-weight-regular); letter-spacing: 0; text-align: left; text-transform: none; }
+.st-table thead th { position: sticky; z-index: 2; top: 0; height: 36px; border-bottom: 1px solid var(--uep-hm-line); background: var(--uep-hm-card); }
+.st-table thead th:first-child { width: 27%; }
+.st-table tfoot :is(th, td) { position: sticky; z-index: 2; bottom: 0; height: 40px; border-top: 1px solid var(--uep-hm-line); background: var(--uep-hm-card); }
+.st-table :is(thead button, .st-open, .st-again, button.st-hold) { border: 0; background: none; transition: background-color var(--uep-hm-fast); }
+.st-table thead button { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px; border-radius: var(--uep-hm-r-label); font-weight: var(--uep-weight-semibold); }
+.st-table thead button:hover { background: var(--uep-hm-fill); }
+.st-table thead small { color: var(--uep-hm-sub); font-size: 14px; font-weight: var(--uep-weight-regular); }
+.st-way { opacity: 0; rotate: 90deg; }
+.st-way.is-ascending { rotate: -90deg; }
+:is(.st-way.is-ascending, .st-way.is-descending, .st-table thead button:hover .st-way) { opacity: 1; }
+.st-table tbody :is(th, td) { height: 40px; }
+.st-table tbody tr:hover :is(th, td) { background: var(--uep-hm-fill); }
+.st-table tbody th { border-radius: var(--uep-hm-r-tile) 0 0 var(--uep-hm-r-tile); }
+.st-table tbody td:last-child { border-radius: 0 var(--uep-hm-r-tile) var(--uep-hm-r-tile) 0; }
+.st-plain { display: block; padding: 0 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st-open { display: flex; align-items: center; gap: 8px; width: 100%; height: 36px; padding: 0 8px; border-radius: var(--uep-hm-r-chip); white-space: nowrap; }
+.st-open svg { transition: rotate 240ms var(--uep-ease-calm); }
+.st-open[aria-expanded='true'] svg { rotate: 90deg; }
+.st-open small { overflow: hidden; color: var(--uep-hm-sub); font-size: 14px; text-overflow: ellipsis; }
+.st-hold { box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr) 48px; align-items: center; gap: 10px; width: 100%; height: 36px; padding: 0 24px 0 8px; border-radius: var(--uep-hm-r-chip); }
+.st-table button.st-hold:hover { background: var(--uep-hm-soft); }
+.st-hold s { text-decoration: none; }
+.st-hold u { display: flex; gap: 2px; min-width: 4px; height: 18px; }
+.st-hold i { flex-basis: 0; min-width: 3px; border-radius: var(--uep-ik-r-bar); }
+.st-hold b { font-size: 16px; font-variant-numeric: tabular-nums; text-align: right; }
+.st-hold.is-nil b { color: var(--uep-hm-sub); font-weight: var(--uep-weight-regular); }
+.is-sub th span, .is-sub td[colspan] { padding-left: 32px; color: var(--uep-hm-sub); }
+.is-sub th span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.is-sub .st-hold u { height: 10px; }
+.is-sub .st-hold b { font-size: 14px; font-weight: var(--uep-weight-medium); }
+.st-again { padding: 0; font-weight: var(--uep-weight-semibold); }
+
+/* ---- Against national: ranked in columns of at most eleven ---- */
+.ik-card.is-rank { flex: 0 1 auto; }
+.ik-legend b { color: var(--uep-hm-ink); }
+.st-ranks { flex: 0 1 auto; min-height: 0; display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 0 32px; margin: 0 -8px; padding: 4px 8px; overflow: auto; scrollbar-width: thin; }
+.st-ranks ol { position: relative; display: grid; grid-auto-rows: clamp(28px, calc((100vh - 410px) / 11), 44px); align-content: start; list-style: none; }
+.ik-page .st-rank { --name: 184px; --end: 48px; box-sizing: border-box; display: grid; grid-template-columns: var(--name) minmax(0, 1fr) var(--end); align-items: center; gap: 10px; width: calc(100% + 16px); height: 100%; margin: 0 -8px; padding: 0 8px; border: 0; border-radius: var(--uep-hm-r-chip); background: none; font-weight: var(--uep-weight-medium); text-align: left; transition: background-color var(--uep-hm-fast); }
+.st-rank:hover { background: var(--uep-hm-fill); }
+.st-rank span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st-rank u { position: relative; height: min(24px, 60%); }
+.st-rank i { position: absolute; inset: 0 auto 0 0; border-radius: var(--uep-ik-r-bar); }
+.st-rank b { font-size: 16px; font-variant-numeric: tabular-nums; text-align: right; }
+.st-rank b.is-behind { color: var(--uep-ik-bad); }
+/* The country's rate: one line through the whole column, over the bars. */
+.st-goal { position: absolute; z-index: 1; inset: 0 58px 0 194px; pointer-events: none; }
+.st-goal s { position: absolute; inset-block: 2px; width: 2px; margin-left: -1px; background: var(--uep-hm-ink); box-shadow: 0 0 0 1.5px var(--uep-hm-card); }
+
+/* ---- Motion: a view slides in, its bars grow with the kit's charts ---- */
+@keyframes st-turn { from { opacity: 0; transform: translateX(12px); } }
+.ik-page:not(.is-entering) :is(.st-stops, .is-holders, .is-rank) { animation: st-turn 300ms var(--uep-ease-calm); }
+.ik-page:is(.is-entering, .is-regrowing) :is(.st-hold u, .st-rank i) { transform-origin: left; animation: ik-growx 700ms var(--uep-ease-calm) backwards; }
+.ik-page.is-entering .is-stop:nth-child(2) { animation-delay: 60ms; }
+.ik-page.is-entering .is-stop:nth-child(3) { animation-delay: 120ms; }
+
+/* ---- Screen sizes ---- */
+@media (max-width: 1700px) {
+  .ik-totals.st-totals { --pad: 14px; --tile: 36px; }
+  .st-totals .ik-total-top { gap: 8px; }
+  .st-open small { display: none; }
+}
+@media (max-width: 1600px) {
+  .st-totals .ik-tile { display: none; }
+}
+@media (max-width: 1500px) {
+  .st-totals .ik-total-top { height: 44px; }
+  .st-ranks { column-gap: 20px; }
+  .ik-page .st-rank { --name: 188px; --end: 46px; gap: 6px; }
+  .st-goal { inset: 0 52px 0 194px; }
+}
+@media (max-width: 1340px) {
+  .ik-card:is(.is-stop, .is-holders, .is-rank) .ik-legend { gap: 10px; margin-left: 6px; }
+  .ik-card.is-stop > .ik-legend { margin-left: 0; }
+}
+/* Short laptops: tighter cards. */
+@media (max-height: 800px) and (min-width: 1181px) {
+  .ik-totals.st-totals { height: 112px; }
+  .ik-card.is-stop { padding: 8px 16px 10px; }
+  .ik-card.is-stop > .ik-lines { margin-top: 0; }
+  .is-stop > h3 { margin-top: 4px; padding-top: 2px; }
+  .is-stop > .ik-ages { height: 78px; }
+  .is-stop > .ik-legend, .is-stop .ik-chip { height: 24px; }
+}
+
+/* ---- Tablet and phone: the page scrolls and the cards stack ---- */
+@media (max-width: 1180px) {
+  .ik-totals.st-totals { grid-template-columns: repeat(var(--lead-n), minmax(0, 1fr)); height: auto; }
+  .st-stops { max-height: none; grid-template-columns: minmax(0, 1fr); }
+  .ik-card.is-stop > .ik-lines { flex: none; grid-template-rows: none; grid-auto-rows: 36px; }
+  .ik-card:is(.is-holders, .is-rank) > header { flex-wrap: wrap; }
+  .st-table table { min-width: 720px; }
+  .ik-card.is-holders { flex: none; height: 560px; }
+  .st-ranks { grid-template-columns: minmax(0, 1fr); }
+  .st-ranks ol { grid-auto-rows: 36px; }
+}
+@media (max-width: 767px) {
+  .ik-totals.st-totals, .ik-total-group.st-approvals { grid-template-columns: minmax(0, 1fr); }
+  .ik-page .st-approvals > .ik-total:first-child { border-radius: var(--uep-hm-r-card) var(--uep-hm-r-card) 0 0; }
+  .ik-page .st-approvals > .ik-total:last-child { border-radius: 0 0 var(--uep-hm-r-card) var(--uep-hm-r-card); }
+  .st-approvals .ik-total + .ik-total::after { inset: 0 18px auto; width: auto; height: 1px; }
+  .ik-page .ik-card > header .ik-legend { flex-wrap: wrap; gap: 4px 12px; margin-left: 0; }
+  .ik-page .st-rank { --name: 120px; }
+  .st-goal { inset: 0 52px 0 126px; }
+}
