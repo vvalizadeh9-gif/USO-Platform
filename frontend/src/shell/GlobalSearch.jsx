@@ -174,11 +174,12 @@ function isShown(el) {
 }
 
 /**
- * @param {{ apps: object[], compact?: boolean, here?: { label: string,
+ * @param {{ apps: object[], compact?: boolean, brief?: boolean, here?: { label: string,
  *   items: { key: string, label: string, meta?: string, onPick: () => void }[] } }} props
+ *   brief: the field says only "Search".
  *   here: things on the open page itself (the provinces of the map), listed first.
  */
-export default function GlobalSearch({ apps, compact = false, here }) {
+export default function GlobalSearch({ apps, compact = false, brief = false, here }) {
   const navigate = useNavigate()
   const inputRef = useRef(null)
   const listRef = useRef(null)
@@ -346,7 +347,7 @@ export default function GlobalSearch({ apps, compact = false, here }) {
           if (!e.currentTarget.contains(e.relatedTarget)) close()
         }}
       >
-        <Icon name="search" size={16} className="uep-search-icon" />
+        <Icon name="search" size={brief ? 20 : 16} className="uep-search-icon" />
         <input
           ref={inputRef}
           type="search"
@@ -357,7 +358,7 @@ export default function GlobalSearch({ apps, compact = false, here }) {
           }}
           onFocus={() => setOpen(true)}
           onKeyDown={onKeyDown}
-          placeholder={compact ? 'Search sites, villages, pages' : 'Search sites, villages, provinces and pages'}
+          placeholder={brief ? 'Search' : compact ? 'Search sites, villages, pages' : 'Search sites, villages, provinces and pages'}
           aria-label="Search sites, villages, provinces and pages"
           role="combobox"
           aria-autocomplete="list"

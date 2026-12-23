@@ -95,7 +95,7 @@ export default function InsightsPage({ title, switcher, filters, onExport, expor
         {!phone && (
           <header className="ik-top uep-chrome" data-testid="insights-top-bar">
             {inBar && titleRow}
-            {search ?? <GlobalSearch apps={apps} compact here={here} />}
+            {search ?? <GlobalSearch apps={apps} compact brief={inBar} here={here} />}
             {!inBar && <span className="ik-spacer" />}
             {exportButton}
             {tools}
