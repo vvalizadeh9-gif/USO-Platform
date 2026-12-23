@@ -110,7 +110,8 @@ test('the PM gives Central to Zohreh, updates, then reverts', async ({ page }) =
   await page.getByRole('button', { name: 'Update 1' }).click()
 
   await expect(page.getByRole('status')).toContainText('1 region updated across UEP')
-  expect(puts).toEqual([{ changes: [{ cra_region: 'Central', coordinator_user_id: 13, expected_coordinator_user_id: 11 }] }])
+  // One change for each of the region's five provinces.
+  expect(puts).toEqual([{ changes: [4, 5, 6, 7, 8].map((id) => ({ province_id: id, coordinator_user_id: 13, expected_coordinator_user_id: 11 })) }])
   expect(api.owners.Central).toBe(13)
   await expect(row(page, 'Central').getByRole('radio', { name: 'Zohreh' })).toHaveAttribute('aria-checked', 'true')
 
