@@ -10,6 +10,7 @@ import zipfile
 from datetime import date, datetime, timezone
 
 import pytest
+from openpyxl import load_workbook
 
 os.environ["DATABASE_URL"] = "sqlite:////tmp/uep_dt_ssv_pytest.db"
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -276,6 +277,14 @@ def test_green_reports_are_sent_with_their_result(client, world):
     z = client.get(f"/api/v1/drive-tests/{dt}/ssv.zip", headers=_login(client, "my_pm"))
     assert z.status_code == 200
     assert zipfile.ZipFile(io.BytesIO(z.content)).namelist() == [f"{a}_a.xlsx", f"{b}_b.zip"]
+    audit = rows[0]["check"]["audit"]
+    assert audit["sent_by"] and audit["checked_at"] and "Resolution 283" in audit["rules"] and len(audit["sha256"]) == 64
+    sheet = client.get(f"/api/v1/drive-tests/{dt}/result.xlsx", headers=_login(client, "my_pm"))
+    assert sheet.status_code == 200, sheet.text
+    book = load_workbook(io.BytesIO(sheet.content))
+    reports = list(book["Reports"].iter_rows(min_row=2, values_only=True))
+    assert [r[2:5] for r in reports] == [("Passed", 12, 12)] * 2 and reports[0][10] == audit["sha256"]
+    assert len(list(book["Items"].iter_rows(min_row=2))) == 24
     # Nothing can be added while it waits for approval.
     assert _put(client, wi, a).status_code == 409
 
@@ -314,3 +323,4 @@ def test_other_contractor_cannot_read_the_reports(client, world):
     _both(client, wi, a, b)
     dt = _send(client, wi).json()["drive_test_id"]
     assert client.get(f"/api/v1/drive-tests/{dt}/ssv", headers=_login(client, "my_beta")).status_code == 404
+    assert client.get(f"/api/v1/drive-tests/{dt}/result.xlsx", headers=_login(client, "my_beta")).status_code == 404

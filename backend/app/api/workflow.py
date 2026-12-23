@@ -48,7 +48,7 @@ from app.services import acceptance_workflow as acceptance_flow
 from app.services import evidence_store
 from app.services import hc_queues
 from app.services import health_check as hc
-from app.services import drive_test_completion, dt_ssv, dt_workflow, undo, workflow_reasons
+from app.services import drive_test_completion, dt_result_sheet, dt_ssv, dt_workflow, undo, workflow_reasons
 from app.models.workflow_reason import DT_SEND_BACK
 from app.services.audit import notify_roles, record_audit
 from app.services.visibility import apply_work_item_scope, visible_work_item_ids
@@ -406,7 +406,7 @@ def upload_village_report(
     kept until the drive test is sent. Red: the answer says what failed, and
     nothing is kept. 422: not a report, or another village's."""
     wi, village = _report_village(db, user, work_item_id, village_id)
-    return dt_ssv.receive(db, wi, village, file, user.id)
+    return dt_ssv.receive(db, wi, village, file, user)
 
 
 @router.delete("/work-items/{work_item_id}/villages/{village_id}/report", status_code=204)
@@ -722,6 +722,19 @@ def download_drive_test_ssv_zip(
     return StreamingResponse(
         dt_ssv.zip_stream(files), media_type="application/zip",
         headers={"Content-Disposition": f'attachment; filename="ssv_drive_test_{dt.id}.zip"', "X-Content-Type-Options": "nosniff"},
+    )
+
+
+@router.get("/drive-tests/{drive_test_id}/result.xlsx")
+def download_drive_test_result(
+    drive_test_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user),
+):
+    """The Resolution 283 result of a drive test as Excel (UEP-85)."""
+    dt = _visible_drive_test(db, user, drive_test_id)
+    built = dt_result_sheet.build(dt, dt_ssv.site_villages(db, db.get(WorkItem, dt.work_item_id)))
+    return StreamingResponse(
+        built.chunks(), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="resolution-283_drive_test_{dt.id}.xlsx"'},
     )
 
 

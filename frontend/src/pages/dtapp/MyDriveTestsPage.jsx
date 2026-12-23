@@ -5,6 +5,7 @@ import SortList from '../../components/work-kit/SortList'
 import WorkCard from '../../components/work-kit/WorkCard'
 import { useLeaveGuard } from '../../components/work-kit/useLeaveGuard'
 import { submitDriveTest } from '../../lib/driveTestSubmit'
+import { missingReports } from '../../lib/villageReport'
 import { formatDtDate } from '../../lib/dtDate'
 import { BASE_VALUES, Chip, VILLAGES_COLUMN, siteColumn } from './cells'
 import DriveTestForm, { EMPTY_FORM, SentTest } from './DriveTestForm'
@@ -32,12 +33,19 @@ const keyOf = (row) => row.work_item_id
 const isLate = (row) => (daysLeft(row) ?? 0) < 0
 const isTyped = (form) => Boolean(form.date || form.comment || form.cannot)
 
-const columnsOf = (view) => [
+/** How many of a site's villages have a report that passed. */
+function PassedCell({ row, reports }) {
+  const villages = row.villages ?? []
+  const passed = villages.length - missingReports(villages, reports, row.ssv_kept).length
+  return <span className={passed && passed === villages.length ? 'dta-all' : undefined}>{passed} of {villages.length}</span>
+}
+
+const columnsOf = (view, reportsOf) => [
   { ...siteColumn((row) => row.status === 'sent_back' && <Chip title={row.sent_back_comment || undefined}>Sent back</Chip>), className: 'dta-c-note' },
-  VILLAGES_COLUMN,
+  view === 'todo' ? { ...VILLAGES_COLUMN, label: 'Passed', cell: (row) => <PassedCell row={row} reports={reportsOf(row)} /> } : VILLAGES_COLUMN,
   view === 'todo'
     ? { key: 'due', label: 'Due', cell: (row) => <DueChip row={row} /> }
-    : { key: 'date', label: 'Drive test', cell: (row) => formatDtDate(row.execution_date) },
+    : { key: 'date', label: 'Drive test', className: 'dta-c-tested', cell: (row) => formatDtDate(row.execution_date) },
 ]
 
 /** A contractor's drive tests: choose a site, give the date and one SSV
@@ -53,7 +61,7 @@ export default function MyDriveTestsPage({ view, onView, itemId, status, late, f
   const uploads = useReportUploads()
   const decisions = useDecisions(list.reload)
   const row = table.shown.find((x) => x.work_item_id === openId) ?? table.shown[0] ?? null
-  const columns = useMemo(() => columnsOf(view), [view])
+  const columns = columnsOf(view, (x) => uploads.of(x.work_item_id, x.ssv_ready))
   const isDirty = useCallback(() => uploads.busy || Object.values(forms).some(isTyped), [forms, uploads.busy])
   const { leave, dialog } = useLeaveGuard(isDirty, { title: 'Leave this drive test?' })
 
@@ -65,10 +73,9 @@ export default function MyDriveTestsPage({ view, onView, itemId, status, late, f
       uploads.forget(id)
     }
   }
-  const send = (payload, tellEnd) => finish({
+  const send = (payload) => finish({
     call: async () => {
       await submitDriveTest(row.work_item_id, payload)
-      await tellEnd()
       return { text: `${row.site_code} sent for approval` }
     },
   })
@@ -92,7 +99,7 @@ export default function MyDriveTestsPage({ view, onView, itemId, status, late, f
           </WorkCard>
           {row && (view === 'todo' ? (
             <DriveTestForm key={row.work_item_id} row={row} form={forms[row.work_item_id] ?? EMPTY_FORM} reports={uploads.of(row.work_item_id, row.ssv_ready)} busy={decisions.busy}
-              onAddReport={(villageId, file) => uploads.add(row.work_item_id, villageId, file)} onRemoveReport={(villageId, report) => uploads.remove(row.work_item_id, villageId, report)}
+              onAddReport={(villageId, file) => uploads.add(row.work_item_id, villageId, file)} onRetryReport={(villageId) => uploads.retry(row.work_item_id, villageId)} onRemoveReport={(villageId, report) => uploads.remove(row.work_item_id, villageId, report)}
               onChange={(patch) => change(row.work_item_id, patch)} onSend={send} onGiveBack={giveBack} onLost={(text) => decisions.say(text, { tone: 'bad' })} />
           ) : <SentTest key={row.work_item_id} row={row} />)}
         </div>

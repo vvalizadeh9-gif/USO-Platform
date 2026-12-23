@@ -1,13 +1,13 @@
 import { useMemo, useRef, useState } from 'react'
 import DateField from '../../components/work-kit/DateField'
 import { TextArea } from '../../components/work-kit/Field'
-import VillageDrive from '../../components/report-check/VillageDrive'
+import ReportRoute from '../../components/report-check/ReportRoute'
 import WorkCard from '../../components/work-kit/WorkCard'
 import { REPORT_ACCEPT, matchFiles, missingReports } from '../../lib/villageReport'
 import { dtDateError, formatDtDate, parseDtDate, tehranDayOf, tehranTodayIso } from '../../lib/dtDate'
 import { CardBody, CardButtons, Note, SiteHead } from './CardParts'
 import { DueChip } from './DueChip'
-import { rowsSent, rowsToSend } from './driveRows'
+import { rowsSent, rowsToSend } from './reportRows'
 import { plural } from './words'
 
 export const EMPTY_FORM = Object.freeze({ date: '', comment: '', cannot: '' })
@@ -43,9 +43,9 @@ function CannotTest({ row, value, busy, onChange, onBack, onGiveBack }) {
   )
 }
 
-/** One drive test: the road past its villages with one SSV report for each, its
+/** One drive test: one SSV report for each village with its result, its
  * date, and what changed when it was sent back. It is locked once sent. */
-export default function DriveTestForm({ row, form, reports, busy, onChange, onAddReport, onRemoveReport, onSend, onGiveBack, onLost }) {
+export default function DriveTestForm({ row, form, reports, busy, onChange, onAddReport, onRemoveReport, onRetryReport, onSend, onGiveBack, onLost }) {
   const [cannot, setCannot] = useState(false)
   const today = useMemo(() => tehranTodayIso(), [])
   const villages = row.villages ?? NO_VILLAGES
@@ -64,11 +64,10 @@ export default function DriveTestForm({ row, form, reports, busy, onChange, onAd
   const send = () => onSend({
     execution_date: parseDtDate(form.date),
     comment: again ? form.comment.trim() : undefined,
-  }, () => drive.current?.play('sent'))
+  })
 
   const input = useRef(null)
   const target = useRef(undefined)
-  const drive = useRef(null)
   const rows = useMemo(() => rowsToSend(villages, reports, kept), [villages, reports, kept])
   const pick = (id) => {
     target.current = villages.find((v) => v.id === id)
@@ -99,7 +98,7 @@ export default function DriveTestForm({ row, form, reports, busy, onChange, onAd
         {again && row.sent_back_comment && <Note icon="back" title={`Sent back: ${row.sent_back_comment}`} />}
         {villages.length > 0 && (
           <>
-            <VillageDrive rows={rows} technologies={technologiesOf(row)} editable driveRef={drive} onPick={pick}
+            <ReportRoute rows={rows} technologies={technologiesOf(row)} editable={!busy} stage={busy ? 'leaving' : 'open'} onPick={pick} onRetry={onRetryReport}
               onRemove={(id) => onRemoveReport(id, reports[id])} onFiles={(id, files) => addFiles(files.slice(0, 1), villages.find((v) => v.id === id))} />
             <input ref={input} type="file" hidden multiple accept={REPORT_ACCEPT} aria-label="SSV report files"
               onChange={(e) => { const files = [...e.target.files]; if (files.length) addFiles(files, target.current); target.current = undefined; e.target.value = '' }} />
@@ -110,13 +109,13 @@ export default function DriveTestForm({ row, form, reports, busy, onChange, onAd
   )
 }
 
-/** A drive test that waits for approval: its villages at night, all lit. */
+/** A drive test that waits for approval: what was sent, with its result. */
 export function SentTest({ row }) {
   const rows = useMemo(() => rowsSent(row.villages ?? NO_VILLAGES, row.reports), [row])
   return (
     <WorkCard label="Sent drive test" className="dta-drive-card" foot={<p>Waiting for approval. The reviewer can send it back.</p>}
       head={<SiteHead site={row} history><span className="dta-quiet">Tested {formatDtDate(row.execution_date)}, sent {formatDtDate(tehranDayOf(row.submitted_at))}</span></SiteHead>}>
-      <VillageDrive rows={rows} technologies={technologiesOf(row)} night />
+      <ReportRoute rows={rows} technologies={technologiesOf(row)} stage="sent" />
     </WorkCard>
   )
 }

@@ -634,6 +634,15 @@ class ReportCriterionOut(BaseModel):
     note: str | None = None
 
 
+class ReportAuditOut(BaseModel):
+    """Who sent the report, when it was checked, by which rules, and the file's fingerprint."""
+
+    sent_by: str
+    checked_at: datetime
+    rules: str
+    sha256: str
+
+
 class ReportCheckOut(BaseModel):
     """The Resolution 283 result of a drive test report (UEP-85)."""
 
@@ -645,6 +654,7 @@ class ReportCheckOut(BaseModel):
     missing: list[str]
     warnings: list[str]
     project: str = ""
+    audit: ReportAuditOut
 
 
 class EvidenceOut(ORMModel):

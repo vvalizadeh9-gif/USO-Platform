@@ -9,6 +9,7 @@ test is sent, and each must pass Resolution 283 (``dt_report_check``).
 """
 from __future__ import annotations
 
+import hashlib
 import threading
 import zipfile
 from collections.abc import Iterable, Iterator
@@ -20,6 +21,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.database import SessionLocal
+from app.models.reference import User
 from app.models.workitem import Assignment, DriveTest, DriveTestEvidence, DriveTestReport, Village, WorkItem
 from app.services import dt_report_check, evidence_store
 from app.services.submissions import package
@@ -42,7 +44,7 @@ def site_villages(db: Session, wi: WorkItem) -> dict[int, Village]:
     return {v.id: v for v in rows}
 
 
-def receive(db: Session, wi: WorkItem, village: Village, file: UploadFile, user_id: int) -> dict:
+def receive(db: Session, wi: WorkItem, village: Village, file: UploadFile, user: User) -> dict:
     """Check one village's report and, when it passes Resolution 283, keep it
     until the drive test is sent. Either way the village's earlier upload goes:
     a new file replaces it."""
@@ -63,13 +65,16 @@ def receive(db: Session, wi: WorkItem, village: Village, file: UploadFile, user_
             raise HTTPException(422, str(exc)) from None
         if extension == "xlsx":
             result["warnings"].append(NO_LOGS)
+        now = datetime.now(timezone.utc)
+        result["audit"] = {"sent_by": user.full_name, "checked_at": now.isoformat(), "rules": dt_report_check.RULES,
+                           "sha256": hashlib.sha256(content).hexdigest()}
         drop(db, village.id)
         if result["status"] == dt_report_check.GREEN:
             stored = evidence_store.store(db, name, content, limit_mb)
             db.add(DriveTestReport(
                 work_item_id=wi.id, village_id=village.id, sha256=stored["sha256"], stored_path=stored["stored_path"],
                 original_filename=name[:255], content_type=(file.content_type or "")[:100] or None,
-                size_bytes=stored["size_bytes"], uploaded_by=user_id, uploaded_at=datetime.now(timezone.utc),
+                size_bytes=stored["size_bytes"], uploaded_by=user.id, uploaded_at=now,
                 report_check=result,
             ))
         db.commit()

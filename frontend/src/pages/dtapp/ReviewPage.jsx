@@ -2,8 +2,9 @@ import { useCallback, useMemo, useState } from 'react'
 import api from '../../api/client'
 import SortList from '../../components/work-kit/SortList'
 import WorkCard from '../../components/work-kit/WorkCard'
-import { BASE_VALUES, Fa, PROVINCE_COLUMN, RoundChip, VILLAGES_COLUMN, WaitCell, siteColumn, waitLabel, waitScale } from './cells'
+import { BASE_VALUES, Chip, Fa, PROVINCE_COLUMN, RoundChip, VILLAGES_COLUMN, WaitCell, siteColumn, waitLabel, waitScale } from './cells'
 import DtAppPage, { NothingHere } from './DtAppPage'
+import { resultOf } from './reportRows'
 import ReviewCard from './ReviewCard'
 import { useDecisions } from './useDecisions'
 import { listExport, useExport } from './useExport'
@@ -36,6 +37,16 @@ const daysOf = (view, row) => {
 
 const contractorColumn = { key: 'contractor', label: 'Contractor', className: 'dta-c-con', cell: (row) => <Fa>{row.contractor}</Fa> }
 
+/** The Resolution 283 result of a sent test, in one word. */
+const resultColumn = {
+  key: 'result', label: 'Result', className: 'dta-c-villages',
+  cell: (row) => {
+    const { passed, total, unchecked } = resultOf(row)
+    if (unchecked) return <Chip tone="soon">Not checked</Chip>
+    return passed === total ? <span className="dta-all">Passed</span> : <Chip tone="bad">{total - passed} failed</Chip>
+  },
+}
+
 /** Review drive tests: the sent ones with their reports, and those still with
  * contractors (UEP-83). @param {{ view: 'review' | 'with', onView: Function, find?: string, late?: boolean }} props */
 export default function ReviewPage({ view, onView, find, late }) {
@@ -45,7 +56,7 @@ export default function ReviewPage({ view, onView, find, late }) {
   const list = useLoad(() => api.get('/drive-test/tests', { params: { tab: view } }).then((r) => r.data.rows.map((row) => ({ ...row, waiting: daysOf(view, row) }))), view)
   const rows = list.data ?? NO_ROWS
   const isLate = useCallback((row) => allowed != null && Math.floor(row.waiting ?? 0) > allowed, [allowed])
-  const values = useMemo(() => ({ ...BASE_VALUES, contractor: (row) => row.contractor || '', waiting: (row) => row.waiting ?? 0 }), [])
+  const values = useMemo(() => ({ ...BASE_VALUES, contractor: (row) => row.contractor || '', result: (row) => { const r = resultOf(row); return r.passed - r.total - r.unchecked * 100 }, waiting: (row) => row.waiting ?? 0 }), [])
   const table = useListView(rows, { selects: SELECTS, values, desc: DESC, sort: FIRST_SORT, isLate, find, late })
   const { ticks, ticked, clear, toggle, toggleAll } = useTicks(rows, keyOf)
   const [openId, setOpenId] = useState(null)
@@ -57,20 +68,19 @@ export default function ReviewPage({ view, onView, find, late }) {
 
   const columns = useMemo(() => {
     const scale = waitScale(rows, (row) => row.waiting, () => allowed)
-    const place = view === 'with' ? [PROVINCE_COLUMN, contractorColumn] : []
+    const place = view === 'with' ? [VILLAGES_COLUMN, PROVINCE_COLUMN, contractorColumn] : [resultColumn]
     return [
-      siteColumn((row) => <RoundChip site={row} round={row.round} />), VILLAGES_COLUMN, ...place,
+      siteColumn((row) => <RoundChip site={row} round={row.round} />), ...place,
       { key: 'waiting', label: waitLabel('Waiting', allowed), cell: (row) => <WaitCell days={row.waiting} allowed={allowed} scale={scale} /> },
     ]
   }, [rows, allowed, view])
 
   /** The server takes one site at a time. */
-  const review = (decision, comment, text, tellEnd) => decisions.decide({
+  const review = (decision, comment, text) => decisions.decide({
     keys: tests.map(keyOf),
     way: decision === 'Approved' ? 'on' : 'back',
     call: async () => {
       for (const test of tests) await api.post(`/drive-tests/${test.drive_test_id}/coordinator-review`, { decision, comment })
-      await tellEnd()
       return { text }
     },
   })
@@ -90,8 +100,8 @@ export default function ReviewPage({ view, onView, find, late }) {
           </WorkCard>
           {view === 'review' && tests.length > 0 && (
             <ReviewCard key={tests.map(keyOf).join()} tests={tests} readOnly={readOnly} busy={decisions.busy} onDrop={toggle} onClear={clear}
-              onConfirm={(tellEnd) => review('Approved', null, `${names} confirmed as DT done`, tellEnd)}
-              onSendBack={(reason, tellEnd) => review('Returned', reason, `${names} sent back: ${reason}`, tellEnd)} />
+              onConfirm={() => review('Approved', null, `${names} confirmed as DT done`)}
+              onSendBack={(reason) => review('Returned', reason, `${names} sent back: ${reason}`)} />
           )}
         </div>
       )}

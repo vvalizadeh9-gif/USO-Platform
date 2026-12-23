@@ -26,6 +26,8 @@ from dataclasses import dataclass
 from openpyxl import load_workbook
 
 GREEN, RED = "green", "red"
+#: Kept with every result. Raise the version when a limit or a formula changes.
+RULES = "Resolution 283, villages and roads, third year on (check version 1.0)"
 TECHNOLOGIES = ("2G", "3G", "4G")
 OPERATOR_ROW = "With MNC Filter"
 NOT_APPROVED = "عدم تایید"

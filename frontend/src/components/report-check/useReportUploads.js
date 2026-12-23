@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { detailMessage } from '../../lib/apiError'
 import { removeReport, reportProblem, sendReport } from '../../lib/villageReport'
 
-const NOT_UPLOADED = 'The upload stopped. Check your connection and add the file again.'
+const NOT_UPLOADED = 'The upload stopped. Check your connection, then try again.'
 const TOO_LARGE = 'The server did not accept a file this large. Tell your UEP administrator.'
 const ACTIVE = ['waiting', 'sending', 'checking']
 
@@ -22,6 +22,7 @@ export function useReportUploads() {
   const queue = useRef(Promise.resolve())
   const uploads = useRef(new Map())
   const runs = useRef(0)
+  const files = useRef(new Map())
 
   useEffect(() => {
     const open = uploads.current
@@ -45,7 +46,7 @@ export function useReportUploads() {
       })
       show({ state: check.status, check })
     } catch (err) {
-      show({ state: 'refused', error: err?.response?.status === 413 ? TOO_LARGE : detailMessage(err, NOT_UPLOADED) })
+      show({ state: 'refused', error: err?.response?.status === 413 ? TOO_LARGE : detailMessage(err, NOT_UPLOADED), canRetry: !err?.response })
     }
   }, [put])
 
@@ -59,9 +60,16 @@ export function useReportUploads() {
     }
     const control = new AbortController()
     uploads.current.set(villageId, control)
+    files.current.set(villageId, file)
     put(siteId, villageId, { state: 'waiting', name: file.name, size: file.size, run })
     queue.current = queue.current.then(() => upload(siteId, villageId, file, control, run))
   }, [put, upload])
+
+  /** The same file again, after the connection was lost. */
+  const retry = useCallback((siteId, villageId) => {
+    const file = files.current.get(villageId)
+    if (file) add(siteId, villageId, file)
+  }, [add])
 
   /** Stops the upload, or takes the file back from the server. */
   const remove = useCallback(async (siteId, villageId, report) => {
@@ -79,6 +87,7 @@ export function useReportUploads() {
   return {
     add,
     remove,
+    retry,
     /** @returns {Record<number, Report>} village id -> its report */
     of: (siteId, ready) => present({ ...fromServer(ready), ...sites[siteId] }),
     forget: useCallback((siteId) => setSites(({ [siteId]: _sent, ...rest }) => rest), []),
