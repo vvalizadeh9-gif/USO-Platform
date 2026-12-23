@@ -9,6 +9,7 @@ import { useDecisions } from './useDecisions'
 import { listExport, useExport } from './useExport'
 import { BY_PROVINCE, useListView } from './useListView'
 import { useLoad } from './useLoad'
+import { FEATURE } from '../../lib/access'
 import { useReadOnly } from './useReadOnly'
 import { useSla } from './useSla'
 import { useTicks } from './useTicks'
@@ -38,7 +39,7 @@ const contractorColumn = { key: 'contractor', label: 'Contractor', className: 'd
 /** Review drive tests: the sent ones with their reports, and those still with
  * contractors (UEP-83). @param {{ view: 'review' | 'with', onView: Function, find?: string, late?: boolean }} props */
 export default function ReviewPage({ view, onView, find, late }) {
-  const readOnly = useReadOnly()
+  const readOnly = useReadOnly(FEATURE.DT_REVIEW)
   const sla = useSla()
   const allowed = view === 'review' ? sla.dtReview : sla.dtTest
   const list = useLoad(() => api.get('/drive-test/tests', { params: { tab: view } }).then((r) => r.data.rows.map((row) => ({ ...row, waiting: daysOf(view, row) }))), view)

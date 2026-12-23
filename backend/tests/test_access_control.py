@@ -260,9 +260,9 @@ def test_viewer_cannot_download_an_assignment_template(client, world):
         f"/api/v1/hc/assignments/{world['assignment_id']}/template",
         headers=world["viewer"],
     )
-    # The Viewer sees all provinces, so this one is allowed — the check that
-    # matters is that a scoped user is not.
-    assert r.status_code == 200, r.text
+    # Assign and Results are Off for a Viewer, so their file is refused too
+    # (UEP-84); a coordinator elsewhere is not told that it exists.
+    assert r.status_code == 403, r.text
 
     r = client.get(
         f"/api/v1/hc/assignments/{world['assignment_id']}/template",

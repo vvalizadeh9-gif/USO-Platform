@@ -23,7 +23,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core import audit_actions
-from app.core.access import Feature as F, require_access
+from app.core.access import KPI_TABS, Feature as F, require_access, require_any
 from app.core.database import get_db
 from app.core.deps import CONTRACTOR, COORDINATOR, REGIONAL, get_current_user
 from app.models.reference import User
@@ -77,7 +77,7 @@ def roles_month(
     ),
     by: str = Query("all", description="all | owners | coordinator | contractor | rm"),
     db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_any(KPI_TABS)),
 ) -> dict:
     """One month, section by section. PM and Viewer only. ``by=owners``:
     every row also lists its contractors, regional managers and coordinators,
@@ -92,7 +92,7 @@ def roles_area(
         None, description="province | region | contractor | coordinator | rm"
     ),
     db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_any(KPI_TABS)),
 ) -> dict:
     """Where things stand today in one scope, and every member of one
     breakdown with the same measures. ``coordinator`` and ``rm`` are PM and
@@ -121,7 +121,7 @@ def roles_month_xlsx(
     month: str | None = Query(None),
     by: str = Query("all"),
     db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_any(KPI_TABS)),
 ) -> Response:
     payload = perf_month.payload(db, user, month, by)
     label = f"{payload['month']['year']}-{payload['month']['month']:02d}-{by}"
@@ -133,7 +133,7 @@ def roles_area_xlsx(
     lens_key: tuple[str | None, str | None] = Depends(_lens_key),
     breakdown: str | None = Query(None),
     db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_any(KPI_TABS)),
 ) -> Response:
     lens, key = lens_key
     payload = perf_area.payload(db, user, lens, key, breakdown)
@@ -150,7 +150,7 @@ _SCOPE = Query(
 @router.get("/rollout")
 def roles_rollout(
     db: Session = Depends(get_db),
-    user: User = Depends(require_access(F.ROLES_PERFORMANCE)),
+    user: User = Depends(require_any(KPI_TABS)),
 ) -> dict:
     """Rollout today (UEP-55): this month, the funnel and the provinces, for the
     whole country. PM and Viewer only."""
@@ -165,7 +165,7 @@ class RolloutSubscriptionIn(BaseModel):
 def put_rollout_subscription(
     body: RolloutSubscriptionIn,
     db: Session = Depends(get_db),
-    user: User = Depends(require_access(F.ROLES_PERFORMANCE)),
+    user: User = Depends(require_any(KPI_TABS)),
 ) -> dict:
     """Email me Rollout today every Monday: on or off, for the caller only."""
     return {"subscribed": rollout.subscribe(db, user, body.subscribed)}
@@ -175,7 +175,7 @@ def put_rollout_subscription(
 def roles_status(
     scope: str | None = _SCOPE,
     db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_access(F.INSIGHTS_STATUS)),
 ) -> dict:
     """Where drive test, ICT and CRA stand right now, and why the rest isn't
     done: the progress chain and one table of reasons per column."""
@@ -192,7 +192,7 @@ def roles_status_drill(
     group_key: str | None = Query(None, description="with group_by: only that holder's villages"),
     scope: str | None = _SCOPE,
     db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_any(KPI_TABS)),
 ) -> dict:
     """The villages (or sites) behind one number on Status."""
     return perf_status.drill(db, user, scope, column, reason, owner, unit, limit=500,
@@ -209,7 +209,7 @@ def roles_status_drill_xlsx(
     group_key: str | None = Query(None),
     scope: str | None = _SCOPE,
     db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_any(KPI_TABS)),
 ) -> Response:
     """The same list as the panel, whole, as one sheet: the row count is the
     number that was clicked."""
@@ -222,7 +222,7 @@ def roles_status_drill_xlsx(
 def roles_status_xlsx(
     scope: str | None = _SCOPE,
     db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_access(F.INSIGHTS_STATUS)),
 ) -> Response:
     """Every village of the scope, one row each, on all three views (UEP-76)."""
     payload = perf_villages.scope_villages(db, user, scope)
@@ -244,7 +244,7 @@ def roles_status_holders(
     expand: str | None = _EXPAND,
     scope: str | None = _SCOPE,
     db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_access(F.INSIGHTS_STATUS)),
 ) -> dict:
     """What is left, by holder: drive test, ICT and CRA not done, each split by
     state. The totals equal Status's."""
@@ -256,7 +256,7 @@ def roles_status_national(
     group_by: str = _GROUP_BY,
     scope: str | None = _SCOPE,
     db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_access(F.INSIGHTS_STATUS)),
 ) -> dict:
     """Against national: every member of one grouping with the five shares the
     totals show, and the country's (none for a contractor)."""
@@ -268,7 +268,7 @@ def roles_status_panel(
     f: list[str] | None = _FILTERS,
     scope: str | None = _SCOPE,
     db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_any((F.INSIGHTS_STATUS, F.INSIGHTS_MAP))),
 ) -> dict:
     """The details panel for any number on Status: how many, why, for how long
     and who holds them, by each key not filtered on."""
@@ -282,7 +282,7 @@ def roles_status_panel_villages(
     limit: int = Query(100, ge=1, le=500),
     offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_any((F.INSIGHTS_STATUS, F.INSIGHTS_MAP))),
 ) -> dict:
     """The panel's villages, a page at a time: the rows of its Excel file."""
     return perf_panel.villages(db, user, scope, f, limit, offset)
@@ -293,7 +293,7 @@ def roles_status_panel_villages_xlsx(
     f: list[str] | None = _FILTERS,
     scope: str | None = _SCOPE,
     db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_any((F.INSIGHTS_STATUS, F.INSIGHTS_MAP))),
 ) -> Response:
     """The same list, whole: each village of the selection once (UEP-76)."""
     payload = perf_panel.villages(db, user, scope, f)
@@ -322,10 +322,9 @@ def roles_ranking(
     from_: date | None = Query(None, alias="from", description="Custom period start; empty for Total"),
     to: date | None = Query(None, description="Custom period end; empty for Total"),
     db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_access(F.INSIGHTS_RANKING)),
 ) -> dict:
     """Every step of every group, both modes, in one response."""
-    kpi.require_kpi_access(user)
     return perf_ranking.payload(db, user, from_, to)
 
 
@@ -371,10 +370,9 @@ def _ranking_drill_args(
 def roles_ranking_drill(
     args: dict = Depends(_ranking_drill_args),
     db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_access(F.INSIGHTS_RANKING)),
 ) -> dict:
     """The sites and villages behind one person's value at one step."""
-    kpi.require_kpi_access(user)
     return perf_ranking.drill(db, **args, limit=500)
 
 
@@ -382,9 +380,8 @@ def roles_ranking_drill(
 def roles_ranking_drill_xlsx(
     args: dict = Depends(_ranking_drill_args),
     db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_access(F.INSIGHTS_RANKING)),
 ) -> Response:
-    kpi.require_kpi_access(user)
     payload = perf_ranking.drill(db, **args)
     return _xlsx(perf_export.ranking_drill(payload), perf_export.filename("ranking", args["person"]))
 
@@ -392,7 +389,7 @@ def roles_ranking_drill_xlsx(
 @router.get("/lenses")
 def kpi_lenses(
     db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_any(KPI_TABS)),
 ) -> dict:
     """What the "whose?" picker may offer this user.
 
@@ -401,7 +398,6 @@ def kpi_lenses(
     For everyone else only their own: the page shows it as a fixed chip, and
     the server would refuse anything else anyway.
     """
-    kpi.require_kpi_access(user)
     if kpi.may_compare(user):
         lenses = (*kpi.LENSES, kpi.LENS_PROVINCE)
         return {
@@ -444,7 +440,7 @@ NOT_CONTRACTOR = Depends(_not_contractor)
 def kpi_summary(
     lens_key: tuple[str | None, str | None] = Depends(_lens_key),
     db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_any(KPI_TABS)),
 ) -> dict:
     """Deprecated: use ``/kpi/area``.
 
@@ -459,7 +455,7 @@ def kpi_contractors(
     key: str | None = Query(None, description="The PSO coordinator"),
     mode: str = Query("ict", description="ict | cra"),
     db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_any(KPI_TABS)),
 ) -> dict:
     """Per-contractor acceptance progress inside one coordinator's regions.
 
@@ -474,7 +470,7 @@ def kpi_export_xlsx(
     lens_key: tuple[str | None, str | None] = Depends(_lens_key),
     mode: str = Query("ict", description="Which mode the contractors sheet uses"),
     db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_any(KPI_TABS)),
 ) -> Response:
     """The same page as a workbook. Built from the same service call the screen
     makes, so a number in the file cannot differ from the one on screen."""
@@ -498,7 +494,7 @@ def kpi_export_pdf(
     lens_key: tuple[str | None, str | None] = Depends(_lens_key),
     mode: str = Query("ict", description="Which mode the contractors table uses"),
     db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_any(KPI_TABS)),
 ) -> Response:
     """The same page as an A4 landscape PDF, from the same service call."""
     lens, key = lens_key
@@ -562,14 +558,12 @@ def get_mapping(
     return payload
 
 
-def _require_region_coordinator(db: Session, payload: ProvinceMappingWrite) -> None:
-    """A province's coordinator is its CRA region's (UEP-17). Set on Province
-    assignments; here only the regional manager may change. The payload's
-    name is replaced by the region's own spelling."""
+def _keep_coordinator(row, payload: ProvinceMappingWrite) -> None:
+    """A province's coordinator is set on Province assignments; here only the
+    regional manager may change. The payload's name is replaced by the
+    mapping's own spelling."""
     try:
-        payload.pso_coordinator = province_assignment.require_region_coordinator(
-            db, payload.cra_region, payload.pso_coordinator
-        )
+        payload.pso_coordinator = province_assignment.require_same_coordinator(row, payload.pso_coordinator)
     except province_assignment.AssignmentError as exc:
         raise HTTPException(422, str(exc)) from exc
 
@@ -588,7 +582,7 @@ def correct_mapping(
     reassignment would invent a handover that never happened.
     """
     row = kpi_mapping.get_open_row(db, mapping_id)
-    _require_region_coordinator(db, payload)
+    _keep_coordinator(row, payload)
     before = _snapshot(row)
     kpi_mapping.correct(
         db,
@@ -622,7 +616,7 @@ def reassign_mapping(
 ) -> ProvinceMappingOut:
     """Hand a province over: close the current row, open a new one."""
     row = kpi_mapping.get_open_row(db, mapping_id)
-    _require_region_coordinator(db, payload)
+    _keep_coordinator(row, payload)
     before = _snapshot(row)
     fresh = kpi_mapping.reassign(
         db,
@@ -688,6 +682,8 @@ def set_link(
         raise HTTPException(404, "No such user")
     before = account.kpi_person_name
     kpi_mapping.set_person_name(db, account, payload.kpi_person_name)
+    if account.role.name == COORDINATOR:
+        province_assignment.rename(db, account)
     record_audit(
         db,
         user_id=user.id,

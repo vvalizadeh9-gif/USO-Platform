@@ -77,15 +77,15 @@ export default function ProvinceAssignmentsPage() {
     setBusy(true)
     try {
       const r = await api.put(API, {
-        changes: changed.map((region) => ({
-          cra_region: region.name,
+        changes: changed.flatMap((region) => region.provinces.map((p) => ({
+          province_id: p.id,
           coordinator_user_id: draft[region.name],
-          expected_coordinator_user_id: region.coordinator_user_id,
-        })),
+          expected_coordinator_user_id: p.coordinator_user_id,
+        }))),
       })
       setData(r.data)
       setDraft({})
-      const done = r.data.changed_regions ?? changed.map((region) => region.name)
+      const done = changed.map((region) => region.name)
       setSaved(done)
       setToast({ text: `${plural(done.length, 'region')} updated across UEP`, revertId: r.data.change_id })
       titleRef.current?.focus()
@@ -98,12 +98,12 @@ export default function ProvinceAssignmentsPage() {
   }
 
   async function keepWhatSurvived(err) {
-    const stale = Object.keys(err.response.data?.detail?.stale ?? {})
+    const stale = Object.keys(err.response.data?.detail?.stale ?? {}).map(Number)
     const latest = await load()
     const kept = {}
     for (const region of latest?.regions ?? []) {
       const mine = draft[region.name]
-      if (mine != null && !stale.includes(region.name) && mine !== region.coordinator_user_id) kept[region.name] = mine
+      if (mine != null && !region.provinces.some((p) => stale.includes(p.id)) && mine !== region.coordinator_user_id) kept[region.name] = mine
     }
     setDraft(kept)
     setToast({ text: conflictText(Object.keys(kept)), error: true })

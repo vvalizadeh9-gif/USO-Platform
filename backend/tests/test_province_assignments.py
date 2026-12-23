@@ -85,18 +85,6 @@ def _user(client, role, username, *, first="Test", family=None, contractor_id=No
     return _USERS[username], _login(client, username, "Test-Fixture-Passphrase")
 
 
-def _first_province() -> list[int]:
-    """A coordinator is created with an area (UEP-24 F12): one province, which
-    Province assignments then replaces with the region it gives."""
-    from app.models.reference import Province
-
-    db = SessionLocal()
-    try:
-        return [db.execute(select(Province.id).order_by(Province.id).limit(1)).scalar_one()]
-    finally:
-        db.close()
-
-
 def _province_ids(*names) -> list[int]:
     from app.models.reference import Province
 
@@ -165,9 +153,17 @@ def _owner(overview, region) -> int | None:
 
 
 def _put(client, headers, *changes):
+    """Whole regions, each as a change of all its provinces."""
+    return _put_provinces(client, headers, *(
+        (pid, new, expected) for region, new, expected in changes
+        for pid in _province_ids(*_region_provinces(region))
+    ))
+
+
+def _put_provinces(client, headers, *changes):
     return client.put(API, headers=headers, json={"changes": [
-        {"cra_region": region, "coordinator_user_id": new, "expected_coordinator_user_id": expected}
-        for region, new, expected in changes
+        {"province_id": pid, "coordinator_user_id": new, "expected_coordinator_user_id": expected}
+        for pid, new, expected in changes
     ]})
 
 
@@ -187,6 +183,15 @@ def people(client):
         assert linked.status_code == 200, linked.text
         ids[name] = uid
     return {"pm": pm, **ids}
+
+
+def _new_coordinator(client, people, username, first, family) -> int:
+    """An account made in Admin, which needs a province: Isfahan, given back
+    to Hossein at once so the seed's owners stand."""
+    isfahan = _province_ids(ISFAHAN)
+    uid, _ = _user(client, "Coordinator", username, first=first, family=family, province_ids=isfahan)
+    assert _put_provinces(client, people["pm"], (isfahan[0], people["Hossein"], uid)).status_code == 200
+    return uid
 
 
 def _coordinator_in_seed(province_fa) -> str:
@@ -240,9 +245,10 @@ def test_update_writes_every_store_for_every_province_of_the_region(client, peop
     db = SessionLocal()
     try:
         audit = db.execute(select(AuditLog).where(
-            AuditLog.entity_type == "CraRegionCoordinator").order_by(AuditLog.id.desc())).scalars().first()
+            AuditLog.entity_type == "ProvinceCoordinator").order_by(AuditLog.id.desc())).scalars().first()
         assert audit.module == "Admin"
-        assert audit.new_value["coordinators"] == {"Central": people["Zohreh"]}
+        assert set(audit.new_value["coordinators"].values()) == {people["Zohreh"]}
+        assert len(audit.new_value["coordinators"]) == REGIONS["Central"]
     finally:
         db.close()
 
@@ -251,9 +257,9 @@ def test_update_writes_every_store_for_every_province_of_the_region(client, peop
 
 
 def test_update_is_atomic(client, people):
-    r = _put(client, people["pm"],
-             ("Central", people["Zohreh"], people["Hossein"]),
-             ("Atlantis", people["Zohreh"], None))
+    r = _put_provinces(client, people["pm"],
+                       (_province_ids(ISFAHAN)[0], people["Zohreh"], people["Hossein"]),
+                       (999999, people["Zohreh"], None))
     assert r.status_code == 422
     assert _stores("Central") == ({people["Hossein"]}, {"Hossein"})
 
@@ -264,27 +270,30 @@ def test_a_stale_expected_owner_is_409_and_changes_nothing(client, people):
              ("West", people["Amir"], people["Hossein"]),
              ("North", people["Farid"], people["Zohreh"]))  # North is Amir's
     assert r.status_code == 409
-    assert r.json()["detail"]["stale"] == {"North": people["Amir"]}
+    assert r.json()["detail"]["stale"] == {
+        str(pid): people["Amir"] for pid in _province_ids(*_region_provinces("North"))}
     assert _stores("West") == west
 
 
-@pytest.mark.parametrize("case", ["not_coordinator", "unknown_region", "name_taken", "repeated"])
+@pytest.mark.parametrize("case", ["not_coordinator", "unknown_province", "name_taken", "repeated"])
 def test_invalid_changes_are_422(client, people, case):
     pm_id = _USERS["pa_pm"]
     if case == "not_coordinator":
         r = _put(client, people["pm"], ("West", pm_id, people["Hossein"]))
         assert "not an active Coordinator" in r.json()["detail"]
-    elif case == "unknown_region":
-        r = _put(client, people["pm"], ("Atlantis", people["Amir"], None))
-        assert "Unknown CRA region" in r.json()["detail"]
+    elif case == "unknown_province":
+        r = _put_provinces(client, people["pm"], (999999, people["Amir"], None))
+        assert "Unknown province" in r.json()["detail"]
     elif case == "name_taken":
-        # Two new accounts with the same full name cannot both report under it.
-        first, _ = _user(client, "Coordinator", "pa_twin_1", first="Reza", family="Karimi", province_ids=_first_province())
-        twin, _ = _user(client, "Coordinator", "pa_twin_2", first="Reza", family="Karimi", province_ids=_first_province())
-        assert _put(client, people["pm"], ("West", first, people["Hossein"])).status_code == 200
-        r = _put(client, people["pm"], ("West", twin, first))
+        # Two accounts with the same full name cannot both report under it.
+        _new_coordinator(client, people, "pa_twin_1", "Reza", "Karimi")
+        roles = client.get("/api/v1/reference/roles", headers=_login(client)).json()
+        r = client.post("/api/v1/admin/users", headers=_login(client), json={
+            "username": "pa_twin_2", "password": "Test-Fixture-Passphrase", "first_name": "Reza",
+            "family_name": "Karimi", "role_id": next(x["id"] for x in roles if x["name"] == "Coordinator"),
+            "province_ids": _province_ids(ISFAHAN),
+        })
         assert "already reports as 'Reza Karimi'" in r.json()["detail"]
-        assert _put(client, people["pm"], ("West", people["Hossein"], first)).status_code == 200
     else:
         r = _put(client, people["pm"],
                  ("West", people["Amir"], people["Hossein"]),
@@ -295,13 +304,12 @@ def test_invalid_changes_are_422(client, people, case):
 def test_a_new_coordinator_account_can_be_given_any_region_straight_away(client, people):
     """Create the account in Users & roles, open the page, click, Update: no
     other step. It reports under its full name."""
-    uid, _ = _user(client, "Coordinator", "pa_sara", first="Sara", family="Rahimi", province_ids=_first_province())
+    uid = _new_coordinator(client, people, "pa_sara", "Sara", "Rahimi")
     columns = {c["user_id"]: c for c in _overview(client, people["pm"])["coordinators"]}
     assert uid in columns
 
     r = _put(client, people["pm"], ("West", uid, people["Hossein"]))
     assert r.status_code == 200, r.text
-    assert r.json()["changed_regions"] == ["West"]
     assert _stores("West") == ({uid}, {"Sara Rahimi"})
     assert set(_province_ids(*_region_provinces("West"))) <= _grants(uid)
     assert _person_name(uid) == "Sara Rahimi"
@@ -325,7 +333,6 @@ def test_a_click_changes_only_the_region_clicked(client, people):
 
     r = _put(client, people["pm"], ("Azar", hossein, None))
     assert r.status_code == 200, r.text
-    assert r.json()["changed_regions"] == ["Azar"]
     assert _stores("Azar") == ({hossein}, {"Hossein Coordinator"})
     assert _owner(r.json(), "Central") is None, "Central was not clicked"
 
@@ -350,7 +357,7 @@ def _person_name(user_id) -> str | None:
 
 
 def test_a_new_coordinator_can_be_linked_before_owning_a_region(client, people):
-    uid, _ = _user(client, "Coordinator", "pa_new", first="Neda", province_ids=_first_province())
+    uid = _new_coordinator(client, people, "pa_new", "Neda", "Coordinator")
     r = client.put(f"/api/v1/kpi/mapping/links/{uid}", headers=people["pm"],
                    json={"kpi_person_name": "Neda"})
     assert r.status_code == 200, r.text
@@ -358,6 +365,78 @@ def test_a_new_coordinator_can_be_linked_before_owning_a_region(client, people):
     assert r.status_code == 200, r.text
     assert _stores("South") == ({uid}, {"Neda"})
     assert _put(client, people["pm"], ("South", people["Zohreh"], uid)).status_code == 200
+
+
+# ---------------------------------------------------------------------------
+# One province at a time, and from a person's own page
+# ---------------------------------------------------------------------------
+def test_one_province_moves_alone_and_history_names_it(client, people):
+    isfahan, = _province_ids(ISFAHAN)
+    r = _put_provinces(client, people["pm"], (isfahan, people["Zohreh"], people["Hossein"]))
+    assert r.status_code == 200, r.text
+    central = next(x for x in r.json()["regions"] if x["name"] == "Central")
+    owners = {p["en"]: p["coordinator_user_id"] for p in central["provinces"]}
+    assert owners.pop("Isfahan") == people["Zohreh"]
+    assert set(owners.values()) == {people["Hossein"]}
+    assert central["coordinator_user_id"] is None, "nobody has all of Central"
+    assert isfahan in _grants(people["Zohreh"]) and isfahan not in _grants(people["Hossein"])
+
+    change = client.get(f"{API}/history", headers=people["pm"]).json()[0]
+    assert change["changes"] == [
+        {"cra_region": "Central", "provinces": 1, "names": ["Isfahan"], "old": "Hossein", "new": "Zohreh"}]
+    assert client.post(f"{API}/revert/{change['change_id']}", headers=people["pm"]).status_code == 200
+    assert _stores("Central") == ({people["Hossein"]}, {"Hossein"})
+
+
+def _set_person(client, uid, province_ids):
+    return client.patch(f"/api/v1/admin/users/{uid}", headers=_login(client),
+                        json={"province_ids": sorted(province_ids)})
+
+
+def test_a_province_has_one_coordinator_also_from_a_persons_page(client, people):
+    isfahan, = _province_ids(ISFAHAN)
+    hossein, zohreh = _grants(people["Hossein"]), _grants(people["Zohreh"])
+    r = _set_person(client, people["Zohreh"], zohreh | {isfahan})
+    assert r.status_code == 200, r.text
+    assert _grants(people["Hossein"]) == hossein - {isfahan}
+    assert _owner_of(client, people, isfahan) == people["Zohreh"]
+
+    # Taken away again: it has nobody until someone gets it.
+    assert _set_person(client, people["Zohreh"], zohreh).status_code == 200
+    assert _owner_of(client, people, isfahan) is None
+    assert ISFAHAN not in _kpi_provinces(people["Zohreh"])
+
+    assert _set_person(client, people["Hossein"], hossein).status_code == 200
+    assert _stores("Central") == ({people["Hossein"]}, {"Hossein"})
+
+
+def _owner_of(client, people, province_id) -> int | None:
+    return next(p["coordinator_user_id"] for r in _overview(client, people["pm"])["regions"]
+                for p in r["provinces"] if p["id"] == province_id)
+
+
+def _kpi_provinces(user_id) -> set[str]:
+    from app.models.reference import User
+    from app.services import kpi
+
+    db = SessionLocal()
+    try:
+        return set(kpi.resolve_scope(db, db.get(User, user_id), None, None).province_names_fa)
+    finally:
+        db.close()
+
+
+def test_someone_who_stops_being_a_coordinator_keeps_no_province(client, people):
+    uid = _new_coordinator(client, people, "pa_leaves", "Leila", "Sadeghi")
+    isfahan, = _province_ids(ISFAHAN)
+    assert _set_person(client, uid, {isfahan}).status_code == 200
+    roles = client.get("/api/v1/reference/roles", headers=_login(client)).json()
+    viewer = next(r["id"] for r in roles if r["name"] == "Viewer")
+    r = client.patch(f"/api/v1/admin/users/{uid}", headers=_login(client),
+                     json={"role_id": viewer, "sees_all_provinces": True, "province_ids": []})
+    assert r.status_code == 200, r.text
+    assert _owner_of(client, people, isfahan) is None
+    assert _put_provinces(client, people["pm"], (isfahan, people["Hossein"], None)).status_code == 200
 
 
 # ---------------------------------------------------------------------------
@@ -486,7 +565,7 @@ def test_the_old_per_province_endpoint_refuses_a_coordinator(client, people):
     refused = client.put(f"/api/v1/admin/provinces/{isfahan}/assignment", headers=admin,
                          json={"coordinator_user_id": people["Zohreh"], "regional_manager_user_id": None})
     assert refused.status_code == 422
-    assert refused.json()["detail"] == "Coordinators are assigned per CRA region in Province assignments"
+    assert refused.json()["detail"] == "Coordinators are given their provinces in Province assignments"
 
     kept = client.put(f"/api/v1/admin/provinces/{isfahan}/assignment", headers=admin,
                       json={"coordinator_user_id": people["Hossein"], "regional_manager_user_id": rm_id})
@@ -509,13 +588,13 @@ def test_the_kpi_mapping_endpoints_refuse_a_different_coordinator(client, people
                         ("post", f"/api/v1/kpi/mapping/{row_id}/reassign")):
         r = getattr(client, method)(url, headers=people["pm"], json=body)
         assert r.status_code == 422, r.text
-        assert r.json()["detail"] == "Coordinators are assigned per CRA region in Province assignments"
+        assert r.json()["detail"] == "Coordinators are given their provinces in Province assignments"
 
     same = client.put(f"/api/v1/kpi/mapping/{row_id}", headers=people["pm"],
                       json={**body, "pso_coordinator": "hossein", "regional_manager": "Someone Else"})
     assert same.status_code == 200, same.text
     assert same.json()["regional_manager"] == "Someone Else"
-    assert same.json()["pso_coordinator"] == "Hossein", "the region's spelling is kept"
+    assert same.json()["pso_coordinator"] == "Hossein", "the mapping's spelling is kept"
     client.put(f"/api/v1/kpi/mapping/{row_id}", headers=people["pm"],
                json={**body, "pso_coordinator": "Hossein"})
 
@@ -587,5 +666,5 @@ def test_migration_makes_a_split_region_consistent_and_reports_it(client, people
     finally:
         db.close()
     assert dict(system)["North"] == people["Amir"]
-    assert len(system) == 9
+    assert len(system) == 31, "one row for each province"
     assert _overview(client, people["pm"])["last_change"]["by"] == "System"

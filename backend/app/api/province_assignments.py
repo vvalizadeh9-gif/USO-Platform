@@ -1,4 +1,4 @@
-"""Admin > Province assignments (UEP-17): one coordinator per CRA region.
+"""Admin > Province assignments (UEP-17): one coordinator per province.
 
 PM and Admin edit; Viewer reads; every other role gets 403. Rules live in
 ``services/province_assignment``.
@@ -22,23 +22,22 @@ can_read = require_access(F.PROVINCE_ASSIGNMENTS, "view")
 can_edit = require_access(F.PROVINCE_ASSIGNMENTS, "edit")
 
 
-class RegionChangeIn(BaseModel):
-    cra_region: str
+class ProvinceChangeIn(BaseModel):
+    province_id: int
     coordinator_user_id: int
-    #: Required, and may be null: a region with no owner is still a value the
+    #: Required, and may be null: a province with no owner is still a value the
     #: client must have seen, so every change is checked against it.
     expected_coordinator_user_id: int | None
 
 
 class AssignmentUpdateIn(BaseModel):
-    changes: list[RegionChangeIn]
+    changes: list[ProvinceChangeIn]
 
 
 def _response(db: Session, change_id: uuid.UUID | None = None) -> dict:
     out = province_assignment.get_overview(db)
     if change_id is not None:
         out["change_id"] = str(change_id)
-        out["changed_regions"] = province_assignment.changed_regions(db, change_id)
     return out
 
 
@@ -53,7 +52,7 @@ def get_province_assignments(
 def put_province_assignments(
     body: AssignmentUpdateIn, db: Session = Depends(get_db), user: User = Depends(can_edit)
 ) -> dict:
-    """Save every changed region in one transaction. 409 if any is stale."""
+    """Save every changed province in one transaction. 409 if any is stale."""
     try:
         change_id = province_assignment.update(
             db, [c.model_dump() for c in body.changes], user

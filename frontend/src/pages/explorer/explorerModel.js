@@ -3,7 +3,7 @@
  * page and kept apart from the components so they can be tested on their own.
  * Day counts, statuses and step states are the server's; nothing here counts.
  */
-import { canReview } from '../../lib/roles'
+import { FEATURE, can } from '../../lib/access'
 
 /** The stages in lifecycle order: the name, and the sentence on the site page. */
 const STAGES = Object.freeze({
@@ -60,12 +60,11 @@ const ASSIGNABLE_STAGES = new Set(['Ready for Assignment', 'Returned by Contract
 export function workflowActions(user, workflow) {
   const role = user?.role?.name
   const stage = workflow?.current_stage
-  const staff = canReview(user)
   return {
-    assign: staff && ASSIGNABLE_STAGES.has(stage),
+    assign: can(user, FEATURE.DT_ASSIGNMENT, 'edit') && ASSIGNABLE_STAGES.has(stage),
     submitDt: ['PM', 'Contractor'].includes(role) && stage === 'Assigned',
     returnToCoordinator: role === 'Contractor' && stage === 'Assigned',
-    review: staff && stage === 'DT Submitted' && Boolean(workflow?.active_drive_test_id),
+    review: can(user, FEATURE.DT_REVIEW, 'edit') && stage === 'DT Submitted' && Boolean(workflow?.active_drive_test_id),
   }
 }
 

@@ -7,13 +7,13 @@
  * itself never changes. See docs/design/navigation.md.
  *
  * `need` names the feature an app or page needs, as lib/access.js `meets`
- * reads it: 'explorer', ['hc_work', 'edit'], or a function of the user.
+ * reads it: 'explorer', ['mojri_upload', 'edit'], or a function of the user.
  * Navigation asks for the *offered* answer, so a feature granted URL-only
  * (hidden in menus) is not listed. Features decide nothing here: every
  * endpoint re-checks them server-side.
  */
 import { FEATURE as F, meets } from '../lib/access'
-import { canFile, canOpenMonthlyPlan, isTeamBasketRole } from '../lib/roles'
+import { canOpenMonthlyPlan } from '../lib/roles'
 
 /**
  * @typedef {'rollout' | 'planning' | 'insights' | 'platform'} AppGroup
@@ -97,24 +97,24 @@ export const APPS = Object.freeze([
     // a contractor has one group, Your work. `also` keeps the right item marked
     // while an older address is on its way to its new one (lib/dtAppAddress.js).
     pages: [
-      { id: 'hc-check', section: 'Your work', label: 'Health check', route: '/my-health-check', need: F.CONTRACTOR_WORK, queues: ['hc_submit'], icon: 'task--approved', tile: '--uep-accent' },
+      { id: 'hc-check', section: 'Your work', label: 'Health check', route: '/my-health-check', need: F.MY_HEALTH_CHECK, queues: ['hc_submit'], icon: 'task--approved', tile: '--uep-accent' },
       {
-        id: 'hc-assign', section: 'Health check', label: 'Assign', route: '/health-check?tab=assign', need: [F.HC_WORK, 'edit'], queues: ['hc_assign'],
+        id: 'hc-assign', section: 'Health check', label: 'Assign', route: '/health-check?tab=assign', need: F.HC_ASSIGN, queues: ['hc_assign'],
         icon: 'user--follow', tile: '--uep-accent',
         also: ['/health-check', '/health-check?tab=pool', '/health-check?tab=basket'],
       },
       {
-        id: 'hc-checks', section: 'Health check', label: 'Results', route: '/health-check?tab=checks', need: [F.HC_WORK, 'edit'], queues: ['hc_review'],
+        id: 'hc-checks', section: 'Health check', label: 'Results', route: '/health-check?tab=checks', need: F.HC_RESULTS, queues: ['hc_review'],
         icon: 'task--approved', tile: '--uep-accent',
         also: ['/health-check?tab=running', '/health-check?tab=review', '/health-check?tab=results'],
       },
       {
-        id: 'dt-assign', section: 'Drive test', label: 'Assign', route: '/drive-test?tab=assign', need: [F.DT_ASSIGNMENT, 'edit'], queues: ['dt_assign'],
+        id: 'dt-assign', section: 'Drive test', label: 'Assign', route: '/drive-test?tab=assign', need: F.DT_ASSIGNMENT, queues: ['dt_assign'],
         icon: 'user--follow', tile: '--uep-app-drive-test',
         also: ['/drive-test', '/drive-test?tab=assignment'],
       },
       {
-        id: 'dt-tests', section: 'Drive test', label: 'Review', route: '/drive-test?tab=tests', need: [F.DT_REVIEW, 'edit'], queues: ['dt_review'],
+        id: 'dt-tests', section: 'Drive test', label: 'Review', route: '/drive-test?tab=tests', need: F.DT_REVIEW, queues: ['dt_review'],
         icon: 'data--check', tile: '--uep-app-drive-test',
         also: ['/drive-test?tab=in-progress', '/drive-test?tab=review', '/drive-test?tab=sent-back'],
       },
@@ -126,17 +126,17 @@ export const APPS = Object.freeze([
         icon: 'send', tile: '--uep-app-drive-test',
       },
       {
-        id: 'remediation', section: 'Exceptions', label: 'Problematic', route: '/health-check?tab=remediation', need: [F.HC_WORK, 'edit'], queues: ['hc_reroutes'],
+        id: 'remediation', section: 'Exceptions', label: 'Problematic', route: '/health-check?tab=remediation', need: F.HC_PROBLEMATIC, queues: ['hc_reroutes'],
         icon: 'tool-kit', tile: '--uep-app-monthly-plan',
         also: ['/health-check?tab=reroutes'],
       },
       {
-        id: 'history', section: 'Exceptions', label: 'History', route: '/drive-test?tab=history', need: [F.HC_WORK, 'edit'],
+        id: 'history', section: 'Exceptions', label: 'History', route: '/drive-test?tab=history', need: F.DT_HISTORY,
         icon: 'recently-viewed', tile: '--uep-app-data',
         also: ['/health-check?tab=history', '/drive-test?tab=done'],
       },
-      { id: 'in-progress', section: 'Your work', label: 'Drive tests', route: '/my-drive-tests', need: F.CONTRACTOR_WORK, queues: ['dt_todo', 'dt_redo'], icon: 'data--check', tile: '--uep-app-drive-test' },
-      { id: 'my-submissions', section: 'Your work', label: 'Submissions', route: '/my-submissions', need: F.CONTRACTOR_WORK, icon: 'send', tile: '--uep-app-drive-test' },
+      { id: 'in-progress', section: 'Your work', label: 'Drive tests', route: '/my-drive-tests', need: F.MY_DRIVE_TESTS, queues: ['dt_todo', 'dt_redo'], icon: 'data--check', tile: '--uep-app-drive-test' },
+      { id: 'my-submissions', section: 'Your work', label: 'Submissions', route: '/my-submissions', need: F.MY_SUBMISSIONS, icon: 'send', tile: '--uep-app-drive-test' },
       // A fix is health-check remediation, so it lives here. A category owner
       // sees this page and no other in the rail.
       { id: 'fixes', label: 'Fix queue', route: '/my-fix-queue', need: F.FIX_QUEUE, queues: ['hc_fixes'], icon: 'tool-kit', tile: '--uep-app-monthly-plan' },
@@ -150,24 +150,23 @@ export const APPS = Object.freeze([
     color: '--uep-app-acceptance',
     tint: '--uep-app-acceptance-tint',
     group: 'rollout',
-    need: F.ACCEPTANCE_CASES,
     pages: [
       // UEP-32, named results by UEP-82: ICT and CRA are separate pages, each counting
       // its authority's open villages not in validation (UEP-37). Staff read
       // Pending ICT/CRA, in grey: that is the contractors' work. Basket teams have no results page: they work My basket.
       {
-        id: 'ict-filing', section: 'Results', label: 'ICT results', route: '/filing/ict', need: canFile,
+        id: 'ict-filing', section: 'Results', label: 'ICT results', route: '/filing/ict', need: F.ICT_RESULTS,
         queues: ['ict_pending', 'ict_case_filing'], mutedQueues: ['ict_pending'], icon: 'edit', tile: '--uep-ict',
         also: ['/filing', '/filing/ict/letter', '/my-work'],
       },
       {
-        id: 'cra-filing', section: 'Results', label: 'CRA results', route: '/filing/cra', need: canFile,
+        id: 'cra-filing', section: 'Results', label: 'CRA results', route: '/filing/cra', need: F.CRA_RESULTS,
         queues: ['cra_pending', 'cra_case_filing'], mutedQueues: ['cra_pending'], icon: 'edit', tile: '--uep-cra',
         also: ['/filing/cra/letter'],
       },
-      { id: 'my-basket', label: 'My basket', route: '/acceptance/basket', need: isTeamBasketRole, queues: ['case_team_basket'], icon: 'inventory-management', tile: '--uep-app-acceptance' },
-      { id: 'ict-validation', section: 'Validation', label: 'ICT validation', route: '/validation/ict', need: F.VALIDATION, queues: ['ict_to_validate'], icon: 'task--approved', tile: '--uep-ict' },
-      { id: 'cra-validation', section: 'Validation', label: 'CRA validation', route: '/validation/cra', need: F.VALIDATION, queues: ['cra_to_validate'], icon: 'task--approved', tile: '--uep-cra' },
+      { id: 'my-basket', label: 'My basket', route: '/acceptance/basket', need: F.MY_BASKET, queues: ['case_team_basket'], icon: 'inventory-management', tile: '--uep-app-acceptance' },
+      { id: 'ict-validation', section: 'Validation', label: 'ICT validation', route: '/validation/ict', need: F.ICT_VALIDATION, queues: ['ict_to_validate'], icon: 'task--approved', tile: '--uep-ict' },
+      { id: 'cra-validation', section: 'Validation', label: 'CRA validation', route: '/validation/cra', need: F.CRA_VALIDATION, queues: ['cra_to_validate'], icon: 'task--approved', tile: '--uep-cra' },
     ],
   },
   {
@@ -200,15 +199,15 @@ export const APPS = Object.freeze([
     // Acceptance baskets is gone (Status › Who holds it answers it); Exports
     // moved to Data › Province owners.
     pages: [
-      { id: 'dashboards', label: 'Drive test', route: '/reports/drive-test', need: F.INSIGHTS_DASHBOARDS, icon: 'connection-signal' },
-      { id: 'acceptance-dashboard', label: 'Acceptance', route: '/reports/acceptance', need: F.INSIGHTS_DASHBOARDS, icon: 'task--approved' },
+      { id: 'dashboards', label: 'Drive test', route: '/reports/drive-test', need: F.INSIGHTS_DRIVE_TEST, icon: 'connection-signal' },
+      { id: 'acceptance-dashboard', label: 'Acceptance', route: '/reports/acceptance', need: F.INSIGHTS_ACCEPTANCE, icon: 'task--approved' },
       {
-        id: 'status', label: 'Status', route: '/reports/status', need: F.ROLES_PERFORMANCE, icon: 'chart--stacked',
+        id: 'status', label: 'Status', route: '/reports/status', need: F.INSIGHTS_STATUS, icon: 'chart--stacked',
         description: 'Why the rest is not done, and who holds it',
       },
-      { id: 'map', label: 'Map', route: '/reports/map', need: F.ROLES_PERFORMANCE, icon: 'map', description: 'ICT and CRA approval on the map' },
-      { id: 'activity', label: 'Activity', route: '/reports/activity', need: F.ROLES_PERFORMANCE, icon: 'calendar', description: 'The work done, day by day' },
-      { id: 'ranking', label: 'Ranking', route: '/reports/ranking', need: F.ROLES_PERFORMANCE, icon: 'trophy', description: 'Quantity, percentage and grade, league by league' },
+      { id: 'map', label: 'Map', route: '/reports/map', need: F.INSIGHTS_MAP, icon: 'map', description: 'ICT and CRA approval on the map' },
+      { id: 'activity', label: 'Activity', route: '/reports/activity', need: F.INSIGHTS_ACTIVITY, icon: 'calendar', description: 'The work done, day by day' },
+      { id: 'ranking', label: 'Ranking', route: '/reports/ranking', need: F.INSIGHTS_RANKING, icon: 'trophy', description: 'Quantity, percentage and grade, league by league' },
       {
         id: 'gaps', label: 'Lifecycle gaps', route: '/reports/gaps', need: F.LIFECYCLE_GAPS, icon: 'hourglass',
         description: 'Where approvals are still waiting',
@@ -226,7 +225,7 @@ export const APPS = Object.freeze([
       { id: 'cpm', label: 'CPM import', route: '/admin?tab=import', need: [F.CPM_IMPORT, 'edit'], icon: 'cloud--upload' },
       { id: 'cpm-validate', label: 'CPM changes', route: '/admin?tab=validate', need: [F.CPM_CHANGE_REQUESTS, 'edit'], queues: ['cpm_changes'], icon: 'compare' },
       { id: 'mojri', label: 'Mojri tracker', route: '/mojri-tracker', need: [F.MOJRI_UPLOAD, 'edit'], icon: 'list--checked' },
-      { id: 'history', label: 'Import history', route: '/admin?tab=history', need: F.CPM_IMPORT, icon: 'recently-viewed' },
+      { id: 'history', label: 'Import history', route: '/admin?tab=history', need: F.IMPORT_HISTORY, icon: 'recently-viewed' },
       // PM's way in to Admin > SLA policies (UEP-15), without adding an app to
       // PM's Home. Viewer reads the same page at /admin/sla.
       { id: 'sla-policies', label: 'SLA policies', route: '/admin/sla', need: [F.SLA_POLICIES, 'edit'], adminDuplicate: true, icon: 'timer' },
@@ -304,7 +303,7 @@ export const APPS = Object.freeze([
         icon: 'cloud--upload', tile: '--uep-app-admin',
       },
       {
-        id: 'mojri-template', section: 'Data', label: 'Mojri template', route: '/admin?tab=mojri', need: F.MOJRI_UPLOAD,
+        id: 'mojri-template', section: 'Data', label: 'Mojri template', route: '/admin?tab=mojri', need: F.MOJRI_TEMPLATE,
         icon: 'download', tile: '--uep-app-admin',
       },
       {

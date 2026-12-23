@@ -339,7 +339,8 @@ undoes one. Viewers see the page read-only. A coordinator account created in
 Users & roles appears as a column at once and can be given any region; it
 reports under its full name. The API is
 `PUT /api/v1/admin/province-assignments` with
-`{"changes": [{"cra_region": "Central", "coordinator_user_id": 13, "expected_coordinator_user_id": 11}]}`.
+`{"changes": [{"province_id": 4, "coordinator_user_id": 13, "expected_coordinator_user_id": 11}]}`:
+one line per province (UEP-84), so one CRA region may have several coordinators.
 Regional managers and the province → region link are not edited there.
 
 ---
@@ -349,7 +350,8 @@ Regional managers and the province → region link are not edited there.
 Since UEP-25 who may use what is **managed in Admin › Access**, with no
 deploy. A **feature** is an app or a sensitive action (Explorer, Health check
 work, Export to Excel, CPM import, Users, …) with the levels it supports —
-None · View · Edit. A **role** is a ready-made set of features; an Admin can
+None · View · Edit. Since UEP-84 every page of an app is its own feature (ICT
+results, Validation, Insights › Map, …). A **role** is a ready-made set of features; an Admin can
 duplicate one to make a new role (CPO from Viewer, say), and can give one
 person an **exception** on top of their role, with a reason and an optional
 expiry. Every change is in Access › History (the audit log's `access.*`

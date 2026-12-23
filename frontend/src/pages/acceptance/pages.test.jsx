@@ -140,6 +140,14 @@ describe('ICT validation', () => {
     expect(state.server.sent).toEqual([])
   })
 
+  it('shows the letters and decides nothing at See', async () => {
+    state.user = { ...state.user, access: { features: { ict_validation: 'view' } } }
+    await open(<ValidationPage authority="ICT" />)
+    expect(screen.getAllByRole('listitem').length).toBeGreaterThan(0)
+    expect(screen.queryByRole('checkbox')).toBeNull()
+    expect(screen.queryByRole('button', { name: /^(Approve|Confirm|Return|Send back)/ })).toBeNull()
+  })
+
   it('sends it when the time to undo is over', async () => {
     await open(<ValidationPage authority="ICT" />)
     vi.useFakeTimers()

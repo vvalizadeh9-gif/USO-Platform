@@ -2,12 +2,12 @@
 
 ## Contractors (UEP-31)
 
-**Admin › Contractors** (`/admin/contractors`) decides which drive-test contractors appear in Drive test. PM and Admin edit; Viewer reads. PMs open it from the Data app.
+**Admin › Contractors** (`/admin/contractors`) decides for which jobs each contractor is offered. PM and Admin edit; Viewer reads. PMs open it from the Data app.
 
 ### How visibility works
 
-- Every drive-test contractor has a **Show in Drive test** switch (`contractors.show_in_drive_test`).
-- The **Contractors** column on Health check · Assign and Drive test · Assign lists only switched-on contractors, A to Z, each with their basket (sites with them now).
+- Every contractor has one switch per job (UEP-84): **health check** (`contractors.show_in_hc`), **drive test** (`show_in_dt`), **acceptance** (`show_in_acceptance`) and **monthly plan** (`show_in_plan`). `GET /reference/contractors?job=` answers the ones offered for a job. Acceptance work is given to a contractor through the ICT and CRA streams of the Monthly plan, so that switch decides those two streams. Until the new page ships, its one switch turns all four on or off.
+- The **Contractors** column on Health check · Assign and Drive test · Assign lists only the contractors switched on for that job, A to Z, each with their basket (sites with them now).
 - Hiding a contractor takes them out of those columns and nothing else: their open sites, their history and their login stay. Switch them back on at any time. Every switch is audit-logged (who, when, before and after) and can be undone from the toast.
 - This switch is separate from `active`, which search, the data import, Monthly Plan and analytics read.
 

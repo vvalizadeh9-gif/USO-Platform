@@ -10,8 +10,8 @@ import { userWithAccess } from '../test/seededAccess'
 import {
   CATEGORY_OWNER_ROLES,
   canDecidePlans,
+  canFileAcceptance,
   canOpenMonthlyPlan,
-  canReview,
   homeFor,
   isCategoryOwner,
   roleLabel,
@@ -75,33 +75,24 @@ describe('isCategoryOwner', () => {
   })
 })
 
-describe('canReview', () => {
-  // The hc_work feature at Edit: PM and Coordinator on day one, as the
-  // server's require_access(hc_work, edit). The interface may only narrow
-  // what the server allows, never widen it.
-  it('admits both roles that share the lifecycle', () => {
-    expect(canReview(as('PM'))).toBe(true)
-    expect(canReview(as('Coordinator'))).toBe(true)
-  })
-
-  it('excludes Admin, who reads health checks but does no workflow writes', () => {
-    expect(canReview(as('Admin'))).toBe(false)
-  })
-
-  it('excludes contractors, viewers and category owners', () => {
-    for (const name of ['Contractor', 'Viewer', 'RegionalManager', ...CATEGORY_OWNER_ROLES]) {
-      expect(canReview(as(name)), name).toBe(false)
+describe('canFileAcceptance', () => {
+  // Either results page at Change (UEP-84), as the server checks it.
+  it('admits the PM, coordinators and contractors, nobody else', () => {
+    for (const name of ['PM', 'Coordinator', 'Contractor']) expect(canFileAcceptance(as(name)), name).toBe(true)
+    for (const name of ['Admin', 'Viewer', 'RegionalManager', ...CATEGORY_OWNER_ROLES]) {
+      expect(canFileAcceptance(as(name)), name).toBe(false)
     }
   })
 
-  it('follows a grant made in Admin › Access', () => {
-    expect(canReview({ role: { name: 'Viewer' }, access: { features: { hc_work: 'edit' } } })).toBe(true)
+  it('follows a grant made in Admin › Access, one page at a time', () => {
+    const viewer = (features) => ({ role: { name: 'Viewer' }, access: { features } })
+    expect(canFileAcceptance(viewer({ cra_results: 'edit' }))).toBe(true)
+    expect(canFileAcceptance(viewer({ ict_results: 'view', cra_results: 'view' }))).toBe(false)
   })
 
   it('says no rather than throwing when there is no user yet', () => {
-    expect(canReview(undefined)).toBe(false)
-    expect(canReview(null)).toBe(false)
-    expect(canReview({})).toBe(false)
+    expect(canFileAcceptance(undefined)).toBe(false)
+    expect(canFileAcceptance({})).toBe(false)
   })
 })
 

@@ -129,9 +129,11 @@ def _coordinators(db: Session, extra: Iterable[int] = ()) -> list[dict]:
 
 
 def _contractors(db: Session, extra: Iterable[int] = ()) -> list[dict]:
+    """The contractors offered for the plan (Admin > Contractors), and any with
+    a number for the month already."""
     rows = db.execute(
         select(Contractor.id, Contractor.name)
-        .where(Contractor.active.is_(True) | Contractor.id.in_(list(extra)))
+        .where((Contractor.active.is_(True) & Contractor.show_in_plan.is_(True)) | Contractor.id.in_(list(extra)))
         .order_by(Contractor.name)
     ).all()
     return [{"id": cid, "name": name} for cid, name in rows]

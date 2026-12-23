@@ -15,7 +15,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core import audit_actions
-from app.core.access import Feature as F, require_access
+from app.core.access import VALIDATION_TAB, Feature as F, check, require_access, require_any
 from app.core.database import get_db
 from app.core.deps import (
     COORDINATOR,
@@ -209,7 +209,7 @@ def return_to_coordinator(
     work_item_id: int,
     payload: ReturnToCoordinatorRequest,
     db: Session = Depends(get_db),
-    user: User = Depends(require_access(F.CONTRACTOR_WORK, "edit")),
+    user: User = Depends(require_access(F.MY_DRIVE_TESTS, "edit")),
 ):
     """Contractor hands the site back before a drive test can be attempted.
 
@@ -441,6 +441,8 @@ def _store_evidence(db: Session, dt: DriveTest, file: UploadFile, user: User) ->
 def _submit_drive_test(db: Session, user: User, work_item_id: int, execution_date,
                        report_link: str | None, files: list[UploadFile],
                        comment: str | None = None, village_ids: list[int] | None = None) -> dict:
+    if user.role.name == CONTRACTOR:
+        check(user, F.MY_DRIVE_TESTS, "edit")  # Their own tab decides too.
     wi = _load_work_item(work_item_id, db, user)
     _require_active_assignment(wi, user)
     villages = dt_ssv.site_villages(db, wi)
@@ -581,7 +583,7 @@ def review_drive_test(
 def my_dt_queue(
     tab: str,
     db: Session = Depends(get_db),
-    user: User = Depends(require_access(F.CONTRACTOR_WORK, "view")),
+    user: User = Depends(require_access(F.MY_DRIVE_TESTS, "view")),
 ):
     """A contractor's own queue: sites still owed (``todo``) or already
     submitted and awaiting review (``submitted``)."""
@@ -595,7 +597,7 @@ def my_dt_queue(
 @router.get("/drive-tests/my/counts", response_model=MyDtCounts)
 def my_dt_counts(
     db: Session = Depends(get_db),
-    user: User = Depends(require_access(F.CONTRACTOR_WORK, "view")),
+    user: User = Depends(require_access(F.MY_DRIVE_TESTS, "view")),
 ):
     """Tab badge counts, computed with the same functions as the lists."""
     return hc_queues.contractor_dt_counts(db, user)
@@ -738,9 +740,13 @@ def update_acceptance(
     technology: str,
     payload: AcceptanceUpdate,
     db: Session = Depends(get_db),
-    user: User = Depends(require_access(F.ACCEPTANCE_APPROVE, "edit")),
+    user: User = Depends(require_any(tuple(VALIDATION_TAB.values()), "edit")),
 ):
     """Coordinator updates ICT/CRA status for one technology of a village."""
+    if payload.ict_status is not None:
+        check(user, F.ICT_VALIDATION, "edit")
+    if payload.cra_status is not None:
+        check(user, F.CRA_VALIDATION, "edit")
     village = _load_village(village_id, db, user)
     acc = (
         db.query(Acceptance)

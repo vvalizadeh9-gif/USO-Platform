@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.core import audit_actions
-from app.core.access import FORBIDDEN, LEVEL_EDIT, Feature as F, has, require_access
+from app.core.access import FORBIDDEN, Feature as F, has, require_access
 from app.core.database import get_db
 from app.models.reference import User
 from app.services import dt_app_export
@@ -26,7 +26,7 @@ MAX_SITES = 20_000
 
 #: Each list needs what its page needs.
 _FEATURES = {
-    "hc-assign": F.HC_WORK, "problematic": F.HC_WORK, "dt-assign": F.DT_ASSIGNMENT,
+    "hc-assign": F.HC_ASSIGN, "problematic": F.HC_PROBLEMATIC, "dt-assign": F.DT_ASSIGNMENT,
     "dt-review": F.DT_REVIEW, "dt-with": F.DT_REVIEW, "dt-reviewed": F.DT_REVIEW,
 }
 
@@ -55,7 +55,7 @@ def export_history(
     q: str | None = Query(None, max_length=100),
     rejected: bool = False,
     db: Session = Depends(get_db),
-    user: User = Depends(require_access(F.HC_WORK, "edit")),
+    user: User = Depends(require_access(F.DT_HISTORY)),
 ) -> Response:
     file = dt_app_export.build_history(db, user, q=q, rejected=rejected)
     return _send(db, user, "Site history", file, {"list": "history", "rejected": rejected})
@@ -71,7 +71,7 @@ def export_list(
     """One row per village of the chosen sites."""
     if key not in dt_app_export.LISTS:
         raise HTTPException(404, "There is no such list.")
-    if not has(user, _FEATURES[key], LEVEL_EDIT, db):
+    if not has(user, _FEATURES[key], db=db):
         raise HTTPException(403, FORBIDDEN)
     file = dt_app_export.build(db, user, key, set(payload.work_item_ids))
     return _send(db, user, dt_app_export.LISTS[key].title, file, {"list": key})

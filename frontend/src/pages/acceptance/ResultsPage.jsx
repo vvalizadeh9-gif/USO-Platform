@@ -9,7 +9,7 @@ import VillageWork from './VillageWork'
 import { monthOptions } from './historyModel'
 import { useVillages } from './useAcceptanceData'
 import { useListPage } from './useListPage'
-import { MTN, RETURNED, viewerOf } from './villageModel'
+import { MTN, READER, RETURNED, viewerOf } from './villageModel'
 import '../../styles/acceptance.css'
 
 const VIEWS = [{ value: 'todo', label: 'To do' }, { value: 'history', label: 'History' }]
@@ -39,7 +39,8 @@ export default function ResultsPage({ authority }) {
     page.onQuery('')
     url.open(view === 'history' ? { view } : {})
   })
-  const isMtn = viewerOf(load.data?.can) === MTN
+  const viewer = viewerOf(load.data?.can)
+  const isMtn = viewer === MTN
   const filters = isHistory
     ? <SelectField label="Month" options={months} value={url.get('month') || months[0].value} changed={Boolean(url.get('month'))} onChange={(month) => url.set({ month: month === months[0].value ? '' : month, filing: '' })} />
     : isMtn && (
@@ -51,7 +52,7 @@ export default function ResultsPage({ authority }) {
   return (
     <InsightsPage title={title} className="av-page"
       switcher={<GlidingTabs label="View" value={isHistory ? 'history' : 'todo'} onChange={showView} options={VIEWS} />}
-      filters={<>{filters}<ByLetterLink authority={authority} /></>}>
+      filters={<>{filters}{(isHistory || viewer !== READER) && <ByLetterLink authority={authority} />}</>}>
       {isHistory
         ? <HistoryView authority={authority} url={url} title={title} />
         : <VillageWork authority={authority} load={load} title={title} {...page} />}

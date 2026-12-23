@@ -20,9 +20,9 @@ class Province(Base):
     # Which Coordinator and Regional Manager own this province, so a report
     # can offer "filter by coordinator/RM" without needing a village-level
     # attribution neither role actually carries (unlike a contractor, who is
-    # attached to a work item directly). The coordinator is set per CRA region
-    # on Admin > Province assignments (UEP-17), which writes it together with
-    # ``province_mapping.pso_coordinator`` -- never per province. Read
+    # attached to a work item directly). The coordinator is written only by
+    # ``services/province_assignment`` (UEP-17), together with
+    # ``province_mapping.pso_coordinator`` and the grants. Read
     # everywhere such a filter appears. Nullable:
     # a province can go unassigned, and a report filtering on it then simply
     # finds nothing there yet, rather than being blocked from loading.
@@ -54,11 +54,24 @@ class Contractor(Base):
     # 'site' = execution contractor, 'drive_test' = DT contractor
     type: Mapped[str] = mapped_column(String(20), nullable=False, default="drive_test")
     active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
-    # UEP-31: listed in Drive test's Assign columns. Hiding keeps every open
-    # site, history and login; ``active`` is a different switch.
-    show_in_drive_test: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true(), nullable=False)
+    # UEP-84 (one switch until then): offered when that job is given out.
+    # Hiding keeps every open site, history and login; ``active`` is a
+    # different switch.
+    show_in_hc: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true(), nullable=False)
+    show_in_dt: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true(), nullable=False)
+    show_in_acceptance: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true(), nullable=False)
+    show_in_plan: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true(), nullable=False)
     # 'cpm' (created by the CPM import) | 'manual' (Admin · Contractors).
     source: Mapped[str] = mapped_column(String(10), default="cpm", server_default="cpm", nullable=False)
+
+
+#: A job a contractor can be offered for -> its switch on ``Contractor``.
+CONTRACTOR_JOBS = {
+    "hc": Contractor.show_in_hc,
+    "dt": Contractor.show_in_dt,
+    "acceptance": Contractor.show_in_acceptance,
+    "plan": Contractor.show_in_plan,
+}
 
 
 class ProblemCategory(Base):
@@ -160,6 +173,8 @@ class User(Base):
     # work address, and unique when present, so two accounts cannot claim the
     # same mailbox. Not a login identifier: ``username`` remains the only one.
     email: Mapped[str | None] = mapped_column(String(255), unique=True)
+    # Optional, and only shown to administrators: how to reach the person.
+    phone: Mapped[str | None] = mapped_column(String(40))
 
     role_id: Mapped[int] = mapped_column(ForeignKey("roles.id"), nullable=False)
     role: Mapped[Role] = relationship(back_populates="users")

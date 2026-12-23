@@ -13,7 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from app.core import audit_actions
-from app.core.access import Feature as F, require_access
+from app.core.access import VALIDATION_TAB, Feature as F, require_access, require_any
 from app.core.database import get_db
 from app.models.acceptance_case import AcceptanceRejectionCategory
 from app.models.reference import User
@@ -94,7 +94,7 @@ def dt_send_back_reasons(db: Session = Depends(get_db),
 
 @router.get("/reasons/validation-return")
 def validation_return_reasons(db: Session = Depends(get_db),
-                              _: User = Depends(require_access(F.VALIDATION, "view"))) -> list[dict]:
+                              _: User = Depends(require_any(tuple(VALIDATION_TAB.values())))) -> list[dict]:
     return _picker(db, VALIDATION_RETURN)
 
 

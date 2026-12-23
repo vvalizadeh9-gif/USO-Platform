@@ -38,10 +38,6 @@ export const TEAM_BASKET_ROLES = ['NwgPlanning', 'CpgPso', 'CpgRolloutPM', 'CpgP
 
 export const isTeamBasketRole = (user) => TEAM_BASKET_ROLES.includes(user?.role?.name)
 
-/** ICT and CRA results: the PM, coordinators and contractors (UEP-32 §1.2). */
-const FILING_ROLES = ['PM', 'Coordinator', 'Contractor']
-export const canFile = (user) => can(user, FEATURE.ACCEPTANCE_CASES) && FILING_ROLES.includes(user?.role?.name)
-
 export function isCategoryOwner(roleName) {
   return CATEGORY_OWNER_ROLES.includes(roleName)
 }
@@ -55,15 +51,9 @@ export function roleLabel(name) {
 // a tick in Admin changes the interface without a deploy. The server checks
 // the same feature on every request; this only shapes what is offered.
 
-// Assign, review and confirm health checks; route a problematic site; assign
-// and approve drive tests. PM and Coordinator on day one.
-export function canReview(user) {
-  return can(user, FEATURE.HC_WORK, 'edit')
-}
-
-// Who files ICT and CRA letters (acceptance outcome filing).
+// Who records what ICT or CRA said, on either results page.
 export function canFileAcceptance(user) {
-  return can(user, FEATURE.ACCEPTANCE_FILING, 'edit')
+  return can(user, FEATURE.ICT_RESULTS, 'edit') || can(user, FEATURE.CRA_RESULTS, 'edit')
 }
 
 // The monthly plan screen: the contractor's own form, or the month's queue
@@ -81,11 +71,6 @@ export function canDecidePlans(user) {
 // MTN's internal PIP and plan history.
 export function canSeeInternalPip(user) {
   return can(user, FEATURE.INTERNAL_PIP)
-}
-
-// Roles Performance.
-export function canSeeKpi(user) {
-  return can(user, FEATURE.ROLES_PERFORMANCE)
 }
 
 // The Mojri card on Lifecycle Gaps ("ICT vs CRA vs Mojri tracker"). For
@@ -143,6 +128,6 @@ export function homeFor(subject) {
   if (landing && landing.startsWith('/')) return landing
   if (HOME_BY_ROLE[roleName]) return HOME_BY_ROLE[roleName]
   if (hasHome(roleName)) return '/home'
-  if (!can(subject, FEATURE.INSIGHTS_DASHBOARDS) && can(subject, FEATURE.EXPLORER)) return '/explorer'
+  if (!can(subject, FEATURE.INSIGHTS_DRIVE_TEST) && can(subject, FEATURE.EXPLORER)) return '/explorer'
   return '/reports/drive-test'
 }

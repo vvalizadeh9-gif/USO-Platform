@@ -9,13 +9,13 @@ question. UEP-48 makes it one flat list of eight pages (Vahid, 10–11 Dec 2026)
 
 | # | Rail item | Route | The question it answers | Feature |
 |---|---|---|---|---|
-| 1 | Drive test | `/reports/drive-test` | Where is the drive test, month by month? (UEP-45, UEP-74) | `insights_dashboards` |
-| 2 | Acceptance | `/reports/acceptance` | Where are ICT and CRA, month by month? (UEP-46, UEP-75) | `insights_dashboards` |
-| 3 | Status | `/reports/status` | Why is the rest not done, who holds it, and who is behind the country? (UEP-76) | `roles_performance` |
-| 4 | Map | `/reports/map` | Which province or CRA region is behind, at which step? (UEP-77) | `roles_performance` |
-| 5 | Activity | `/reports/activity` | Who did what, by day, week or month? (UEP-78) | `roles_performance` |
-| 6 | Ranking | `/reports/ranking` | Who is ahead of their peers, by quantity, percentage and grade? (UEP-79) | `roles_performance` |
-| 7 | Month book | `/reports/month-book` | What did each month deliver, frozen as it was? | `roles_performance`, PM and Viewer |
+| 1 | Drive test | `/reports/drive-test` | Where is the drive test, month by month? (UEP-45, UEP-74) | `insights_drive_test` |
+| 2 | Acceptance | `/reports/acceptance` | Where are ICT and CRA, month by month? (UEP-46, UEP-75) | `insights_acceptance` |
+| 3 | Status | `/reports/status` | Why is the rest not done, who holds it, and who is behind the country? (UEP-76) | `insights_status` |
+| 4 | Map | `/reports/map` | Which province or CRA region is behind, at which step? (UEP-77) | `insights_map` |
+| 5 | Activity | `/reports/activity` | Who did what, by day, week or month? (UEP-78) | `insights_activity` |
+| 6 | Ranking | `/reports/ranking` | Who is ahead of their peers, by quantity, percentage and grade? (UEP-79) | `insights_ranking` |
+| 7 | Month book | `/reports/month-book` | What did each month deliver, frozen as it was? | any KPI page, PM and Viewer |
 | 8 | Lifecycle gaps | `/reports/gaps` | Where are villages stuck between the drive test and the two approvals, and who holds them? (UEP-80) | `lifecycle_gaps` |
 
 Admin gets **User activity** (`/admin/activity`, feature `user_activity`, PM and

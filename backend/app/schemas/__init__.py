@@ -239,6 +239,16 @@ class RoleOut(ORMModel):
 
 
 # ---------- Users ----------
+def _phone(value):
+    return (" ".join(value.split()) or None) if isinstance(value, str) else value
+
+
+#: As people write it: digits, spaces, +, -, brackets, and "ext 12".
+PhoneNumber = Annotated[
+    str, Field(max_length=40, pattern=r"^[0-9+(][0-9 +()\-./]*( ?(ext|x)\.? ?[0-9]+)?$"),
+]
+
+
 class UserOut(ORMModel):
     """A user as every screen sees them.
 
@@ -256,6 +266,7 @@ class UserOut(ORMModel):
     # themselves.
     full_name: str
     email: str | None = None
+    phone: str | None = None
     role: RoleOut
     contractor_id: int | None = None
     sees_all_provinces: bool
@@ -292,11 +303,14 @@ class UserCreate(BaseModel):
     # for shape when given, so a typo is caught at the form rather than
     # discovered when someone needs to reach that person about their account.
     email: EmailStr | None = None
+    phone: PhoneNumber | None = None
     role_id: int
     contractor_id: int | None = None
     sees_all_provinces: bool = False
     province_ids: list[int] = []
     status: UserStatusLiteral = "Active"
+
+    _tidy_phone = field_validator("phone", mode="before")(_phone)
 
     @model_validator(mode="after")
     def _policy(self) -> "UserCreate":
@@ -326,6 +340,7 @@ class UserUpdate(BaseModel):
     first_name: str | None = Field(default=None, min_length=1, max_length=80)
     family_name: str | None = Field(default=None, min_length=1, max_length=80)
     email: EmailStr | None = None
+    phone: PhoneNumber | None = None
     role_id: int | None = None
     contractor_id: int | None = None
     sees_all_provinces: bool | None = None
@@ -334,6 +349,8 @@ class UserUpdate(BaseModel):
     # Why the status is changing. Optional for everything else, because a
     # corrected surname explains itself; a suspension does not.
     status_reason: str | None = Field(default=None, max_length=500)
+
+    _tidy_phone = field_validator("phone", mode="before")(_phone)
 
 
 class UserStatusChange(BaseModel):

@@ -54,15 +54,14 @@ HADAF = "هدف"
 # 1. The map: one assertion per role x area
 # --------------------------------------------------------------------------
 _YES = {
-    Area.ROLES_PERFORMANCE: {*CORE, "RegionalManager"},
+    **{tab: {*CORE, "RegionalManager"} for tab in access.KPI_TABS},
     Area.LIFECYCLE_GAPS: {*CORE, "RegionalManager"},
     Area.MOJRI_SECTION: {"PM", "Coordinator", "Viewer"},
-    Area.INSIGHTS_DASHBOARDS: {*CORE, "Admin"},
+    Area.INSIGHTS_DRIVE_TEST: {*CORE, "Admin"},
+    Area.INSIGHTS_ACCEPTANCE: {*CORE, "Admin"},
     Area.EXPLORER: {*CORE, "RegionalManager", *FIVE, "CpgPso", "Admin"},
     Area.EXPLORER_ALL_SITES: {*FIVE, "CpgPso"},
     Area.ACCEPTANCE_WORKSPACE: set(CORE),
-    # UEP-22: Filing (the cases inbox) adds the team basket roles. UEP-55: not Viewer.
-    Area.ACCEPTANCE_CASES: {"PM", "Coordinator", "Contractor", "NwgPlanning", "CpgRolloutPM", "CpgPower", "ManagedService", "CpgPso"},
     Area.ACCEPTANCE_BASKETS: {"PM", "Coordinator", "Viewer"},
     Area.MONTHLY_PLAN_QUEUE: {"PM", "Coordinator", "Viewer", "Admin"},
     Area.INTERNAL_PIP: {"PM", "Coordinator", "Viewer"},

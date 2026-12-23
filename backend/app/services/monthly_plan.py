@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from datetime import date, timezone
 
-from sqlalchemy import select
+from sqlalchemy import and_, select
 from sqlalchemy.orm import Session
 
 from app.core import jalali
@@ -389,12 +389,16 @@ def queue_rows(
     of only the plans that arrived cannot show the PM who is missing. So the
     list is driven by the contractors, and the plan is what may be absent.
 
-    Active contractors, plus any inactive one that has a plan for this month:
-    deactivating a company should not make a decision the PM still owes
-    disappear from the queue it is owed in.
+    Active contractors offered for the plan (Admin > Contractors; ICT and CRA
+    also need "acceptance"), plus any other one that has a plan for this month:
+    deactivating or hiding a company should not make a decision the PM still
+    owes disappear from the queue it is owed in.
     """
     validate_period(year, month)
     validate_stream(stream)
+    offered = [Contractor.active, Contractor.show_in_plan]
+    if stream != STREAM_DT:
+        offered.append(Contractor.show_in_acceptance)
 
     with_a_plan = select(ContractorMonthlyPlan.contractor_id).where(
         ContractorMonthlyPlan.stream == stream,
@@ -404,7 +408,7 @@ def queue_rows(
     contractors = (
         db.query(Contractor)
         .filter(
-            Contractor.active.is_(True) | Contractor.id.in_(with_a_plan),
+            and_(*offered) | Contractor.id.in_(with_a_plan),
         )
         .order_by(Contractor.name)
         .all()

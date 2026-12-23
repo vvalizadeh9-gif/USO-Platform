@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **UEP-84, part 1: a permission for every page, coordinators per province, contractors per job.** User note: "in access there should be all apps and which tabs; provinces instead of CRA regions; which contractors are shown for each job". The server side of the new Admin; the Admin pages themselves follow in part 2.
+  - **Access.** Pages that shared one permission have their own now: Insights (six pages), Drive test (Assign, Results, Problematic, History, and the contractor's three pages), Acceptance (ICT and CRA results, ICT and CRA validation, My basket), Import history and the Mojri template. The server refuses a page that is Off and a change on a page at View; at View a page shows its lists without its buttons.
+  - **Nobody's access changes on the day.** The migration copies every role's level and every running personal exception, with its reason, its end date and who gave it. A test compares each role and exceptions before and after.
+  - **Provinces.** A coordinator is given single provinces, and a province has one coordinator. Today's coordinators stay. Provinces given on the user form go through the same rule and the same history. Taking a province from a coordinator without a new one leaves it with "No coordinator". Reports by CRA region are unchanged.
+  - **Contractors.** One switch per job instead of "Show in Drive test": health check, drive test, acceptance and monthly plan, each starting as the old switch was. Hidden means not offered for new work; open work and history stay.
+  - **Users.** An optional phone number.
+  - **API.** `PUT /admin/province-assignments` takes `province_id` instead of `cra_region`. `/admin/contractors` answers and takes `jobs` instead of `show_in_drive_test`, and adds `sites` per province. `GET /reference/contractors` takes `job`. Users have `phone`.
+  - **Not changed for staff:** a Viewer can no longer fetch the Excel of a health check batch by its address; no page ever offered it to them.
+  - **Deploy:** backend and frontend images together and **one migration** (`a7d3e9f1b5c2`), no environment change.
 - **UEP-84: Monthly plan with an Internal PIP for each coordinator and a Contractor PIP for each contractor.** User note: "PM assign this pip and coordinator confirm or put their comment, finally PM could modify that and decide and automatically approved in system"
   - **Workflow.** A contractor shares a target, which only fills in the PM's number. The PM sets both PIPs on one board and presses **Assign both PIPs**; Contractor PIPs are approved at once. A coordinator confirms each own PIP or asks for another number with a comment. The PM keeps or changes it, and that approves it.
   - **Screens.** **Next month**, **This month** (done against both PIPs, red when the month will miss at this pace) and **History**, in the frame of the Insights pages. A coordinator and a contractor open on their own three cards. Plans, Internal PIP, the contractor's form and the change request of the running month are gone. Older links open Next month.

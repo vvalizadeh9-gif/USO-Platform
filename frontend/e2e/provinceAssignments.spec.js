@@ -16,7 +16,8 @@ const VIEWER = { ...PM, id: 3, username: 'viewer', role: { name: 'Viewer' } }
 const COORDINATOR = { ...PM, id: 4, username: 'coordinator', role: { name: 'Coordinator' } }
 
 const PEOPLE = [[11, 'Hossein', 'HK'], [12, 'Amir', 'AR'], [13, 'Zohreh', 'ZM'], [14, 'Farid', 'FT']]
-const P = (...names) => names.map((en) => ({ fa: en, en }))
+let provinceId = 0
+const P = (...names) => names.map((en) => ({ id: ++provinceId, fa: en, en }))
 const REGIONS = [
   ['Azar', P('Ardabil', 'East Azerbaijan', 'West Azerbaijan'), 11],
   ['Central', P('Chaharmahal & Bakhtiari', 'Isfahan', 'Markazi', 'Qom', 'Yazd'), 11],
@@ -30,6 +31,8 @@ const REGIONS = [
 ]
 const nameOf = (id) => PEOPLE.find(([uid]) => uid === id)[1]
 
+const regionOf = (change) => change && REGIONS.find(([, provinces]) => provinces.some((p) => p.id === change.province_id))[0]
+
 /** A fixture API that keeps the owners, the changes and a history. */
 function server() {
   const owners = Object.fromEntries(REGIONS.map(([name, , owner]) => [name, owner]))
@@ -38,7 +41,7 @@ function server() {
 
   const overview = (changeId) => {
     const regions = REGIONS.map(([name, provinces]) => ({
-      name, provinces, coordinator_user_id: owners[name], coordinator_name: nameOf(owners[name]),
+      name, provinces: provinces.map((p) => ({ ...p, coordinator_user_id: owners[name] })), coordinator_user_id: owners[name], coordinator_name: nameOf(owners[name]),
     }))
     const coordinators = PEOPLE.map(([user_id, name, initials], i) => {
       const mine = regions.filter((r) => r.coordinator_user_id === user_id)
@@ -71,7 +74,7 @@ function server() {
       if (request.method() === 'GET' && path === '/history') return json(history)
       if (request.method() === 'PUT') {
         const { changes } = request.postDataJSON()
-        const id = apply(changes.map((c) => [c.cra_region, c.coordinator_user_id]))
+        const id = apply(changes.filter((c, i) => regionOf(c) !== regionOf(changes[i - 1])).map((c) => [regionOf(c), c.coordinator_user_id]))
         return json(overview(id))
       }
       if (request.method() === 'POST' && path.startsWith('/revert/')) {
@@ -107,7 +110,8 @@ test('the PM gives Central to Zohreh, updates, then reverts', async ({ page }) =
   await page.getByRole('button', { name: 'Update 1' }).click()
 
   await expect(page.getByRole('status')).toContainText('1 region updated across UEP')
-  expect(puts).toEqual([{ changes: [{ cra_region: 'Central', coordinator_user_id: 13, expected_coordinator_user_id: 11 }] }])
+  // One change for each of the region's five provinces.
+  expect(puts).toEqual([{ changes: [4, 5, 6, 7, 8].map((id) => ({ province_id: id, coordinator_user_id: 13, expected_coordinator_user_id: 11 })) }])
   expect(api.owners.Central).toBe(13)
   await expect(row(page, 'Central').getByRole('radio', { name: 'Zohreh' })).toHaveAttribute('aria-checked', 'true')
 

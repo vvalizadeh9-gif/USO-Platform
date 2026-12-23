@@ -134,7 +134,7 @@ def world():
 
 
 def _get(world, who, path, **params):
-    return world["client"].get(f"{API}{path}", headers=world["h"][who], params=params)
+    return world["client"].get(f"{API}{path}", headers=world["h"][who], params=params or None)
 
 
 def _put(world, who, path, body):
@@ -283,19 +283,22 @@ ALLOW_LIST = {
     # Home queues and row scope (the exports carry EXPORTER). The PIP list
     # checks its two roles inside.
     "/api/v1/me/queues/{queue_key}/items", "/api/v1/me/done", "/api/v1/me/pip/by-contractor",
-    "/api/v1/me/notifications", "/api/v1/notifications/{notification_id}/read",
+    "/api/v1/me/notifications", "/api/v1/me/notifications/feed", "/api/v1/me/notifications/read",
+    "/api/v1/me/notifications/read-all", "/api/v1/notifications/{notification_id}/read",
     # Reference lists every form reads.
     "/api/v1/reference/provinces", "/api/v1/reference/roles", "/api/v1/reference/contractors",
     "/api/v1/reference/problem-categories", "/api/v1/reference/coordinators",
     "/api/v1/reference/regional-managers",
     # Header search: every hit is row-scoped by services/visibility.py.
     "/api/v1/search",
+    # The container probes.
+    "/api/health", "/api/health/ready",
     # Browser error reports.
     "/api/v1/client-errors",
     # Row-scoped reads every role with sites uses (services/visibility.py).
     "/api/v1/work-items", "/api/v1/work-items/counts", "/api/v1/work-items/{work_item_id}",
-    "/api/v1/hc/assignments/{assignment_id}", "/api/v1/hc/my/assignments",
-    "/api/v1/hc/sites/{work_item_id}/history", "/api/v1/hc/assignments/{assignment_id}/template",
+    "/api/v1/hc/sites/{work_item_id}/history", "/api/v1/hc/sites/{work_item_id}/card",
+    "/api/v1/drive-tests/{drive_test_id}/ssv", "/api/v1/drive-tests/{drive_test_id}/ssv.zip",
     "/api/v1/drive-tests/evidence/{evidence_id}/download",
     "/api/v1/acceptance/evidence/{evidence_id}/download",
     # Fix closing and re-routing: the owner of the remediation's category,
@@ -303,14 +306,13 @@ ALLOW_LIST = {
     "/api/v1/hc/fixes/{remediation_id}/close", "/api/v1/hc/fixes/{remediation_id}/reroute",
     # Dashboards and KPI reads that check their area inside (services/kpi.py,
     # services/gaps.py) or via a router-level DASHBOARD_READER dependency.
-    "/api/v1/kpi/month", "/api/v1/kpi/area", "/api/v1/kpi/lenses", "/api/v1/kpi/summary",
-    "/api/v1/kpi/contractors",
-    "/api/v1/gaps/overview", "/api/v1/gaps/map",
+    "/api/v1/gaps/overview", "/api/v1/gaps/villages",
+    # What a step is worth in Ranking: the PM and Admin, checked inside.
+    "/api/v1/kpi/ranking/rules",
     # Acceptance: row-scoped reads and the cases update, which checks the
     # case's basket against the user (UEP-22).
     "/api/v1/acceptance/limits", "/api/v1/acceptance/villages/bucket-counts",
-    "/api/v1/acceptance/villages", "/api/v1/acceptance/cases/update",
-    "/api/v1/acceptance/categories", "/api/v1/acceptance/plan",
+    "/api/v1/acceptance/villages", "/api/v1/acceptance/plan",
     # Validation evidence: the submission's own scope.
     "/api/v1/my-work/evidence/{evidence_id}", "/api/v1/my-work/evidence/{evidence_id}/download",
     "/api/v1/my-work/evidence/{evidence_id}/email",
@@ -325,25 +327,117 @@ ALLOW_LIST = {
 }
 
 
-def _checks(dependant) -> bool:
-    if getattr(dependant.call, "feature", None) is not None:
-        return True
-    return any(_checks(d) for d in dependant.dependencies)
+def _guards(dependant) -> list:
+    """Every require_access / require_any guard of a route."""
+    own = [dependant.call] if getattr(dependant.call, "features", None) else []
+    return own + [g for d in dependant.dependencies for g in _guards(d)]
+
+
+def _routes(routes):
+    """Every API route, those of routers FastAPI includes lazily too."""
+    for route in routes:
+        if isinstance(route, APIRoute):
+            yield route
+        inner = getattr(route, "original_router", None)
+        yield from _routes(inner.routes if inner is not None else getattr(route, "routes", None) or [])
 
 
 def test_every_route_has_a_feature_check_or_an_allow_list_entry(world):
-    missing = []
-    for route in world["app"].routes:
-        if not isinstance(route, APIRoute) or not route.path.startswith(API):
+    allowed = {path.removeprefix(API) for path in ALLOW_LIST}
+    found, missing = 0, []
+    for route in _routes(world["app"].routes):
+        found += 1
+        path = route.path.removeprefix(API)
+        if _guards(route.dependant) or path in allowed or path.startswith("/submissions"):
             continue
-        if _checks(route.dependant):
-            continue
-        if route.path in ALLOW_LIST or route.path.startswith(f"{API}/submissions"):
-            continue
-        # Router-level checks inside services (dashboards read through a
-        # DASHBOARD_READER dependency, which is a require_access guard).
-        missing.append(f"{sorted(route.methods)} {route.path}")
+        missing.append(f"{sorted(route.methods)} {path}")
+    assert found > 200, "the walk misses the routers"
     assert not missing, "Routes with no feature check:\n" + "\n".join(sorted(missing))
+
+
+#: One tab -> one read only that tab answers. Off must be a 403 whatever the
+#: caller's other tabs are; See must not be.
+TABS = {
+    "hc_assign": ("PM", "/hc/basket"),
+    "hc_results": ("PM", "/hc/batches"),
+    "hc_problematic": ("PM", "/hc/queues/remediations"),
+    "dt_history": ("PM", "/hc/sites/history"),
+    "dt_assignment": ("PM", "/drive-test/contractors/load"),
+    "dt_review": ("PM", "/drive-test/tests"),
+    "submissions": ("PM", "/submissions/summary"),
+    "my_drive_tests": ("Contractor", "/drive-tests/my/counts"),
+    "my_health_check": ("Contractor", "/hc/my/assignments"),
+    "my_submissions": ("Contractor", "/submissions/mine"),
+    "fix_queue": ("CpgPower", "/hc/my/fixes"),
+    "ict_results": ("PM", "/acceptance/inbox?authority=ICT"),
+    "cra_results": ("Contractor", "/acceptance/inbox?authority=CRA"),
+    "ict_validation": ("PM", "/acceptance/my-work/validation?authority=ICT"),
+    "cra_validation": ("PM", "/acceptance/my-work/validation?authority=CRA"),
+    "my_basket": ("CpgPower", "/acceptance/inbox?authority=ICT"),
+    "insights_drive_test": ("Viewer", "/drive-test/dashboard"),
+    "insights_acceptance": ("Viewer", "/acceptance/overview"),
+    "insights_status": ("Viewer", "/kpi/status"),
+    "insights_map": ("Viewer", "/gaps/map"),
+    "insights_activity": ("Viewer", "/kpi/daybook/summary"),
+    "insights_ranking": ("Viewer", "/kpi/ranking/grade"),
+    "lifecycle_gaps": ("Viewer", "/gaps/overview"),
+    "import_history": ("Admin", "/admin/cpm/import-history"),
+    "mojri_template": ("Admin", "/mojri/template.xlsx"),
+    "data_import": ("PM", "/data-import/batches"),
+    "kpi_mapping": ("PM", "/kpi/mapping"),
+    "explorer": ("Viewer", "/explorer/sites"),
+    "contractors": ("PM", "/admin/contractors"),
+    "sla_policies": ("Viewer", "/admin/sla-policies"),
+    "reasons": ("PM", "/admin/rejection-categories"),
+    "problem_categories": ("Admin", "/admin/problem-categories"),
+    "province_assignments": ("Viewer", "/admin/province-assignments"),
+    "system_health": ("Viewer", "/admin/system-health"),
+    "audit_log": ("Admin", "/admin/audit-logs"),
+    "user_activity": ("PM", "/admin/activity/summary"),
+    "admin_overview": ("Admin", "/admin/stats"),
+}
+
+
+@pytest.mark.parametrize("feature", TABS)
+def test_a_tab_that_is_off_is_refused_by_the_api(world, feature):
+    who, path = TABS[feature]
+    uid = world["ids"][who]
+    before = _get(world, who, path)
+    assert before.status_code == 200, before.text
+    # mojri_upload also reads the template, for the page that uploads it.
+    keys = [feature, *(["mojri_upload"] if feature == "mojri_template" else [])]
+    for key in keys:
+        r = _put(world, "Admin", f"/admin/access/users/{uid}/overrides/{key}", {"level": "none", "reason": "Off"})
+        assert r.status_code == 200, r.text
+    try:
+        assert _get(world, who, path).status_code == 403
+    finally:
+        for key in keys:
+            world["client"].delete(f"{API}/admin/access/users/{uid}/overrides/{key}", headers=world["h"]["Admin"])
+
+
+@pytest.mark.parametrize("feature, who, method, path, body", [
+    ("hc_assign", "PM", "post", "/hc/assignments", {}),
+    ("hc_results", "PM", "post", "/hc/results/confirm", {}),
+    ("hc_problematic", "PM", "post", "/hc/fixes/1/reroute/decide", {}),
+    ("ict_results", "PM", "post", "/acceptance/cases/update",
+     {"authority": "ICT", "village_ids": [1], "choice": "filed", "comment": "x"}),
+    ("ict_validation", "PM", "post", "/acceptance/letters/review",
+     {"authority": "ICT", "decision": "confirm", "submission_ids": [1]}),
+    ("my_health_check", "Contractor", "post", "/hc/tasks/1/result",
+     {"technology_results": [{"technology": "2G", "result": "Ready"}]}),
+])
+def test_see_reads_and_does_not_change(world, feature, who, method, path, body):
+    uid = world["ids"][who]
+    r = _put(world, "Admin", f"/admin/access/users/{uid}/overrides/{feature}", {"level": "view", "reason": "See"})
+    assert r.status_code == 200, r.text
+    try:
+        r = getattr(world["client"], method)(f"{API}{path}", headers=world["h"][who], json=body)
+        assert r.status_code == 403, r.text
+    finally:
+        world["client"].delete(f"{API}/admin/access/users/{uid}/overrides/{feature}", headers=world["h"]["Admin"])
+    r = getattr(world["client"], method)(f"{API}{path}", headers=world["h"][who], json=body)
+    assert r.status_code != 403, "at Change it is the request that is wrong, not the access"
 
 
 # --------------------------------------------------------------------------
@@ -480,7 +574,7 @@ def test_last_admin_cannot_be_locked_out(world):
                                headers=world["h"]["Admin"])
 
 
-@pytest.mark.parametrize("feature", ["acceptance_filing", "acceptance_approve"])
+@pytest.mark.parametrize("feature", ["ict_results", "cra_results", "ict_validation", "cra_validation"])
 def test_team_basket_roles_cannot_get_outcome_edit(world, feature):
     r = _put(world, "Admin", f"/admin/access/roles/{world['roles']['CpgPso']}",
              {"grants": {feature: "edit"}})
@@ -492,7 +586,7 @@ def test_team_basket_roles_cannot_get_outcome_edit(world, feature):
 
 def test_admin_gets_no_workflow_edit_implicitly(world):
     body = _get(world, "Admin", "/me/access").json()["features"]
-    for key in ("hc_work", "dt_review", "acceptance_filing", "plan_approvals", "field_results"):
+    for key in ("hc_assign", "hc_results", "dt_review", "ict_results", "plan_approvals", "field_results"):
         assert body.get(key) in (None, "view"), key
     assert world["client"].post(f"{API}/hc/assignments", headers=world["h"]["Admin"],
                                 json={}).status_code == 403

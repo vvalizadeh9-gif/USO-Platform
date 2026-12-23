@@ -20,6 +20,8 @@ async function draw() {
 
 beforeEach(() => vi.clearAllMocks())
 
+const JOBS_OFF = { hc: false, dt: false, acceptance: false, plan: false }
+
 describe('Admin › Contractors', () => {
   beforeEach(() => localStorage.setItem('uep.contractors.seen.7', '2026-11-01T00:00:00Z'))
 
@@ -50,12 +52,12 @@ describe('Admin › Contractors', () => {
 
   it('switches a contractor and offers Undo', async () => {
     const row = F.adminContractors[0]
-    api.patch.mockResolvedValue({ data: { ...row, show_in_drive_test: false } })
+    api.patch.mockResolvedValue({ data: { ...row, jobs: JOBS_OFF } })
     await draw()
     const sw = screen.getByRole('switch', { name: `Show ${row.name} in Drive test` })
     expect(sw).toHaveAttribute('aria-checked', 'true')
     await act(async () => { fireEvent.click(sw) })
-    expect(api.patch).toHaveBeenCalledWith(`/admin/contractors/${row.id}`, { show_in_drive_test: false })
+    expect(api.patch).toHaveBeenCalledWith(`/admin/contractors/${row.id}`, { jobs: JOBS_OFF })
     expect(screen.getByRole('status')).toHaveTextContent(`${row.name} hidden from Drive test · open sites stay with them`)
     expect(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument()
   })

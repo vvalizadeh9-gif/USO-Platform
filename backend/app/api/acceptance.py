@@ -15,7 +15,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy.orm import Session
 
 from app.core import audit_actions, jalali
-from app.core.access import Area, Feature as F, require_access
+from app.core.access import RESULTS_TAB, VALIDATION_TAB, Area, Feature as F, check, require_access, require_any
 from app.core.database import get_db
 from app.core.deps import PM, get_current_user
 from app.models.reference import Province, User
@@ -55,8 +55,8 @@ router = APIRouter(prefix="/acceptance", tags=["acceptance"])
 EXPORTER = Depends(require_access(F.EXPORTS))
 
 #: Insights dashboard reads: who may use them is the central permission map's
-#: (``Area.INSIGHTS_DASHBOARDS``), so a role outside it is a 403 here.
-DASHBOARD_READER = Depends(require_access(Area.INSIGHTS_DASHBOARDS))
+#: (``Area.INSIGHTS_ACCEPTANCE``), so a role outside it is a 403 here.
+DASHBOARD_READER = Depends(require_access(Area.INSIGHTS_ACCEPTANCE))
 
 #: The target is a PM's to set, mirroring ``api/monthly_plan.py``'s own local
 #: alias of the same guard -- re-declared here rather than imported from that
@@ -1095,9 +1095,10 @@ def create_submission(
     village_id: int,
     payload: AcceptanceSubmissionCreate,
     db: Session = Depends(get_db),
-    user: User = Depends(require_access(F.ACCEPTANCE_FILING, "edit")),
+    user: User = Depends(require_any(tuple(RESULTS_TAB.values()), "edit")),
 ) -> AcceptanceSubmissionOut:
     """Record a claimed ICT or CRA verdict for one village."""
+    _check_tab(user, RESULTS_TAB, payload.authority)
     village = _load_village(db, user, village_id)
     _require_filing_access(db, user, village_id)
     source = (
@@ -1150,7 +1151,7 @@ def create_bulk_submissions(
     ),
     file: UploadFile | None = File(None),
     db: Session = Depends(get_db),
-    user: User = Depends(require_access(F.ACCEPTANCE_FILING, "edit")),
+    user: User = Depends(require_any(tuple(RESULTS_TAB.values()), "edit")),
 ) -> BulkSubmissionResult:
     """File one letter against many villages at once.
 
@@ -1173,6 +1174,7 @@ def create_bulk_submissions(
         request = BulkSubmissionCreate.model_validate_json(payload)
     except ValueError as exc:
         raise HTTPException(400, f"Invalid request: {exc}") from None
+    _check_tab(user, RESULTS_TAB, request.authority)
 
     # Order preserved, duplicates dropped: filing the same village twice under
     # one letter is a mis-click, not an instruction.
@@ -1302,6 +1304,14 @@ def create_bulk_submissions(
     )
 
 
+def _check_tab(user: UserModel, tabs: dict, authority: str) -> None:
+    """403 unless the authority's own tab is at Change. An authority that is
+    neither ICT nor CRA is left for the workflow to refuse."""
+    tab = tabs.get((authority or "").upper().strip())
+    if tab is not None:
+        check(user, tab, "edit")
+
+
 def _editable(db: Session, user: UserModel, submission_id: int) -> AcceptanceSubmission:
     """Load a submission the caller is allowed to change, or refuse."""
     submission = db.get(AcceptanceSubmission, submission_id)
@@ -1310,6 +1320,7 @@ def _editable(db: Session, user: UserModel, submission_id: int) -> AcceptanceSub
     # The submitter fixes their own mistakes; staff may correct anyone's.
     if submission.submitted_by != user.id and user.role.name not in _REVIEW_ROLES:
         raise HTTPException(403, "You can only change your own submissions")
+    check(user, RESULTS_TAB[submission.authority], "edit")
     return submission
 
 
@@ -1318,7 +1329,7 @@ def update_submission(
     submission_id: int,
     payload: AcceptanceSubmissionUpdate,
     db: Session = Depends(get_db),
-    user: User = Depends(require_access(F.ACCEPTANCE_FILING, "edit")),
+    user: User = Depends(require_any(tuple(RESULTS_TAB.values()), "edit")),
 ) -> AcceptanceSubmissionOut:
     """Correct a submission that has not been reviewed yet."""
     submission = _editable(db, user, submission_id)
@@ -1354,7 +1365,7 @@ def update_submission(
 def withdraw_submission(
     submission_id: int,
     db: Session = Depends(get_db),
-    user: User = Depends(require_access(F.ACCEPTANCE_FILING, "edit")),
+    user: User = Depends(require_any(tuple(RESULTS_TAB.values()), "edit")),
 ) -> AcceptanceSubmissionOut:
     """Take back a submission before anyone has reviewed it."""
     submission = _editable(db, user, submission_id)
@@ -1379,7 +1390,7 @@ def review_submission(
     submission_id: int,
     payload: AcceptanceReviewRequest,
     db: Session = Depends(get_db),
-    user: User = Depends(require_access(F.ACCEPTANCE_APPROVE, "edit")),
+    user: User = Depends(require_any(tuple(VALIDATION_TAB.values()), "edit")),
 ) -> AcceptanceSubmissionOut:
     """Validate a submission into the record, or return it to the submitter.
 
@@ -1389,6 +1400,7 @@ def review_submission(
     submission = db.get(AcceptanceSubmission, submission_id)
     if submission is None or not flow.may_see_village(db, user, submission.village_id):
         raise HTTPException(404, "Submission not found")
+    check(user, VALIDATION_TAB[submission.authority], "edit")
 
     try:
         flow.review(
@@ -1442,7 +1454,7 @@ def upload_evidence(
     submission_id: int,
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
-    user: User = Depends(require_access(F.ACCEPTANCE_FILING, "edit")),
+    user: User = Depends(require_any(tuple(RESULTS_TAB.values()), "edit")),
 ) -> EvidenceOut:
     """Attach a scanned letter or supporting document to a pending submission."""
     submission = _editable(db, user, submission_id)
@@ -1519,7 +1531,7 @@ def download_evidence(
 def delete_evidence(
     evidence_id: int,
     db: Session = Depends(get_db),
-    user: User = Depends(require_access(F.ACCEPTANCE_FILING, "edit")),
+    user: User = Depends(require_any(tuple(RESULTS_TAB.values()), "edit")),
 ) -> Response:
     """Remove an attachment from a submission that is still awaiting review.
 

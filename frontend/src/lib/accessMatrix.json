@@ -1,7 +1,59 @@
 {
-  "_comment": "UEP role access matrix. Since UEP-25 access lives in the database (features, role_feature_grants) and is managed in Admin > Access; this file is only the day-one SEED and the TEST FIXTURE: backend/tests/test_feature_access.py asserts the migrated tables reproduce it exactly, so nobody's access changed. 'areas' are the pre-UEP-25 areas (offered = shown in menus, direct = URL/API only, seeded as hidden_in_menus). 'features' are the other feature checks, one per former require_roles group, with the roles that get view, edit, and which of those grants are hidden in menus. The frontend copy (frontend/src/lib/accessMatrix.json) is used by tests only.",
+  "_comment": "UEP role access matrix. Since UEP-25 access lives in the database (features, role_feature_grants) and is managed in Admin > Access; this file is only the day-one SEED and the TEST FIXTURE: backend/tests/test_feature_access.py asserts the migrated tables reproduce it exactly, so nobody's access changed. 'areas' are the pre-UEP-25 areas (offered = shown in menus, direct = URL/API only, seeded as hidden_in_menus). 'features' are the other feature checks, one per former require_roles group, with the roles that get view, edit, and which of those grants are hidden in menus. The frontend copy (frontend/src/lib/accessMatrix.json) is used by tests only. UEP-84 split the keys that several tabs shared, one per tab.",
   "areas": {
-    "roles_performance": {
+    "insights_drive_test": {
+      "offered": [
+        "PM",
+        "Coordinator",
+        "Viewer",
+        "Contractor"
+      ],
+      "direct": [
+        "Admin"
+      ]
+    },
+    "insights_acceptance": {
+      "offered": [
+        "PM",
+        "Coordinator",
+        "Viewer",
+        "Contractor"
+      ],
+      "direct": [
+        "Admin"
+      ]
+    },
+    "insights_status": {
+      "offered": [
+        "PM",
+        "Coordinator",
+        "Viewer",
+        "Contractor",
+        "RegionalManager"
+      ],
+      "direct": []
+    },
+    "insights_map": {
+      "offered": [
+        "PM",
+        "Coordinator",
+        "Viewer",
+        "Contractor",
+        "RegionalManager"
+      ],
+      "direct": []
+    },
+    "insights_activity": {
+      "offered": [
+        "PM",
+        "Coordinator",
+        "Viewer",
+        "Contractor",
+        "RegionalManager"
+      ],
+      "direct": []
+    },
+    "insights_ranking": {
       "offered": [
         "PM",
         "Coordinator",
@@ -28,17 +80,6 @@
         "Viewer"
       ],
       "direct": []
-    },
-    "insights_dashboards": {
-      "offered": [
-        "PM",
-        "Coordinator",
-        "Viewer",
-        "Contractor"
-      ],
-      "direct": [
-        "Admin"
-      ]
     },
     "explorer": {
       "offered": [
@@ -78,19 +119,6 @@
       ],
       "direct": []
     },
-    "acceptance_cases": {
-      "offered": [
-        "PM",
-        "Coordinator",
-        "Contractor",
-        "NwgPlanning",
-        "CpgPso",
-        "CpgRolloutPM",
-        "CpgPower",
-        "ManagedService"
-      ],
-      "direct": []
-    },
     "acceptance_baskets": {
       "offered": [
         "PM",
@@ -126,7 +154,7 @@
     }
   },
   "features": {
-    "hc_work": {
+    "hc_assign": {
       "view": [
         "Admin"
       ],
@@ -134,6 +162,120 @@
         "PM",
         "Coordinator"
       ],
+      "hidden": [
+        "Admin"
+      ]
+    },
+    "hc_results": {
+      "view": [
+        "Admin"
+      ],
+      "edit": [
+        "PM",
+        "Coordinator"
+      ],
+      "hidden": [
+        "Admin"
+      ]
+    },
+    "hc_problematic": {
+      "view": [],
+      "edit": [
+        "PM",
+        "Coordinator"
+      ],
+      "hidden": []
+    },
+    "dt_history": {
+      "view": [
+        "Admin",
+        "PM",
+        "Coordinator"
+      ],
+      "edit": [],
+      "hidden": [
+        "Admin"
+      ]
+    },
+    "my_health_check": {
+      "view": [],
+      "edit": [
+        "Contractor"
+      ],
+      "hidden": []
+    },
+    "my_drive_tests": {
+      "view": [],
+      "edit": [
+        "Contractor"
+      ],
+      "hidden": []
+    },
+    "my_submissions": {
+      "view": [
+        "Contractor"
+      ],
+      "edit": [],
+      "hidden": []
+    },
+    "ict_results": {
+      "view": [],
+      "edit": [
+        "PM",
+        "Coordinator",
+        "Contractor"
+      ],
+      "hidden": []
+    },
+    "cra_results": {
+      "view": [],
+      "edit": [
+        "PM",
+        "Coordinator",
+        "Contractor"
+      ],
+      "hidden": []
+    },
+    "ict_validation": {
+      "view": [],
+      "edit": [
+        "PM",
+        "Coordinator"
+      ],
+      "hidden": []
+    },
+    "cra_validation": {
+      "view": [],
+      "edit": [
+        "PM",
+        "Coordinator"
+      ],
+      "hidden": []
+    },
+    "my_basket": {
+      "view": [],
+      "edit": [
+        "NwgPlanning",
+        "CpgPso",
+        "CpgRolloutPM",
+        "CpgPower",
+        "ManagedService"
+      ],
+      "hidden": []
+    },
+    "import_history": {
+      "view": [
+        "Admin"
+      ],
+      "edit": [],
+      "hidden": []
+    },
+    "mojri_template": {
+      "view": [
+        "Admin",
+        "PM"
+      ],
+      "edit": [],
       "hidden": []
     },
     "dt_assignment": {
@@ -180,42 +322,10 @@
       ],
       "hidden": []
     },
-    "contractor_work": {
-      "view": [],
-      "edit": [
-        "Contractor"
-      ],
-      "hidden": []
-    },
     "reassign_work": {
       "view": [],
       "edit": [
         "PM"
-      ],
-      "hidden": []
-    },
-    "validation": {
-      "view": [
-        "PM",
-        "Coordinator"
-      ],
-      "edit": [],
-      "hidden": []
-    },
-    "acceptance_filing": {
-      "view": [],
-      "edit": [
-        "PM",
-        "Coordinator",
-        "Contractor"
-      ],
-      "hidden": []
-    },
-    "acceptance_approve": {
-      "view": [],
-      "edit": [
-        "PM",
-        "Coordinator"
       ],
       "hidden": []
     },

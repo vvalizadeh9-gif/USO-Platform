@@ -24,7 +24,7 @@ from datetime import timedelta
 from sqlalchemy import select
 
 from app.models.health_check import HcAssignment, HcTask
-from app.models.reference import Contractor, Province
+from app.models.reference import CONTRACTOR_JOBS, Contractor, Province
 from app.models.workitem import Assignment, DriveTest, Site, WorkItem
 from app.services import pipeline
 from app.services.action_queues import sla
@@ -135,7 +135,7 @@ def _dt_history(ctx: QueueContext, since) -> tuple[dict, dict]:
 def contractor_load(ctx: QueueContext, process: str, *, shown_only: bool = True) -> list[dict]:
     """``process`` is ``"hc"`` or ``"dt"``. Lowest open load first.
 
-    ``shown_only``: only contractors switched on for Drive test (UEP-31);
+    ``shown_only``: only contractors offered for this job (UEP-84);
     Admin · Contractors passes False to list the hidden ones too."""
     since = ctx.now - WINDOW
     open_, late = _open_and_late(ctx, process)
@@ -145,7 +145,7 @@ def contractor_load(ctx: QueueContext, process: str, *, shown_only: bool = True)
     # health check or a drive test (UEP-14 §5.1).
     where = [Contractor.active.is_(True), Contractor.type == "drive_test"]
     if shown_only:
-        where.append(Contractor.show_in_drive_test.is_(True))
+        where.append(CONTRACTOR_JOBS[process].is_(True))
     contractors = ctx.db.execute(select(Contractor.id, Contractor.name).where(*where)).all()
     rows = [
         {

@@ -14,7 +14,7 @@ from app.core import audit_actions, user_status
 from app.core import access
 from app.core.access import Feature as F, require_access
 from app.core.database import get_db
-from app.core.deps import ADMIN, REGIONAL
+from app.core.deps import ADMIN, COORDINATOR, REGIONAL
 from app.core.passwords import PasswordError, validate_password
 from app.core.security import generate_temporary_password, hash_password
 from app.models.access import BackupConfirmation
@@ -129,7 +129,7 @@ def import_cpm(
 def cpm_import_history(
     limit: int = Query(default=50, ge=1, le=200),
     db: Session = Depends(get_db),
-    _: User = Depends(require_access(F.CPM_IMPORT, "view")),
+    _: User = Depends(require_access(F.IMPORT_HISTORY, "view")),
 ):
     """List past CPM import batches, most recent first, for the history panel."""
     return (
@@ -144,7 +144,7 @@ def cpm_import_history(
 def cpm_import_workbook(
     batch_id: int,
     db: Session = Depends(get_db),
-    _: User = Depends(require_access(F.CPM_IMPORT, "view")),
+    _: User = Depends(require_access(F.IMPORT_HISTORY, "view")),
 ) -> Response:
     """The original workbook an import read, kept forever (UEP-20). API only."""
     batch = db.get(CpmImportBatch, batch_id)
@@ -335,6 +335,7 @@ def _user_snapshot(user: User) -> dict:
         "first_name": user.first_name,
         "family_name": user.family_name,
         "email": user.email,
+        "phone": user.phone,
         "role_id": user.role_id,
         "contractor_id": user.contractor_id,
         "sees_all_provinces": user.sees_all_provinces,
@@ -446,13 +447,15 @@ def create_user(
         first_name=payload.first_name,
         family_name=payload.family_name,
         email=payload.email,
+        phone=payload.phone,
         role_id=payload.role_id,
         contractor_id=payload.contractor_id,
         sees_all_provinces=payload.sees_all_provinces,
         status=payload.status,
     )
-    _set_provinces(db, user, payload.province_ids)
     db.add(user)
+    db.flush()
+    _set_provinces(db, user, payload.province_ids, admin)
     db.flush()
     _check_account(db, user)
     record_audit(
@@ -627,9 +630,15 @@ def update_user(
                     400, "Another account already uses that email address"
                 )
         user.email = payload.email
+    if "phone" in payload.model_fields_set:
+        user.phone = payload.phone
     if payload.role_id is not None and payload.role_id != user.role_id:
         _guard_role_change(db, user, payload.role_id)
+        if user.role.name == COORDINATOR:
+            province_assignment.set_person(db, user, [], admin)
         user.role_id = payload.role_id
+        db.flush()
+        db.refresh(user, ["role"])
         # A different role is a different set of permissions, and tokens carry
         # the role they were minted with. Re-issue rather than let a session
         # keep acting under the old one.
@@ -643,7 +652,7 @@ def update_user(
     if payload.sees_all_provinces is not None:
         user.sees_all_provinces = payload.sees_all_provinces
     if payload.province_ids is not None:
-        _set_provinces(db, user, payload.province_ids)
+        _set_provinces(db, user, payload.province_ids, admin)
     if {"role_id", "contractor_id", "province_ids", "sees_all_provinces"} & payload.model_fields_set:
         db.flush()
         _check_account(db, user)
@@ -1208,15 +1217,15 @@ def set_province_assignment(
     mismatched pick is refused here, once, rather than silently producing an
     empty result on some report far from where the mistake was made.
 
-    The coordinator is no longer set here (UEP-17): it is assigned per CRA
-    region on Admin > Province assignments. The payload still carries it, and
+    The coordinator is no longer set here (UEP-17): it is given on
+    Admin > Province assignments. The payload still carries it, and
     any value other than the province's current coordinator is a 422.
     """
     province = db.get(Province, province_id)
     if province is None:
         raise HTTPException(404, "No such province")
     if payload.coordinator_user_id != province.coordinator_user_id:
-        raise HTTPException(422, province_assignment.PER_REGION_ONLY)
+        raise HTTPException(422, province_assignment.SET_ELSEWHERE)
 
     before = {
         "coordinator_user_id": province.coordinator_user_id,
@@ -1522,7 +1531,7 @@ def _check_account(db: Session, user: User) -> None:
     if scope == "contractor" and user.contractor_id is None:
         raise HTTPException(422, "Choose the contractor company for this account.")
     if scope == "cra_regions" and not (user.provinces or user.sees_all_provinces):
-        raise HTTPException(422, "Give this account at least one CRA region or province.")
+        raise HTTPException(422, "Give this account at least one province.")
     if scope == "provinces" and not (user.provinces or user.sees_all_provinces):
         who = "regional manager" if name == REGIONAL else "account"
         raise HTTPException(422, f"Choose the provinces this {who} covers.")
@@ -1530,14 +1539,16 @@ def _check_account(db: Session, user: User) -> None:
         kpi_mapping.link_regional_manager(db, user, user.provinces)
 
 
-def _set_provinces(db: Session, user: User, province_ids: list[int]) -> None:
-    """Replace the user's province grants with the given list."""
-    provinces = (
-        db.query(Province).filter(Province.id.in_(province_ids)).all()
-        if province_ids
-        else []
-    )
-    user.provinces = provinces
+def _set_provinces(db: Session, user: User, province_ids: list[int], actor: User) -> None:
+    """Replace the user's provinces with the given list. A coordinator's go
+    through ``province_assignment``: a province has one coordinator."""
+    if user.role.name == COORDINATOR and not user.sees_all_provinces:
+        try:
+            province_assignment.set_person(db, user, province_ids, actor)
+        except province_assignment.AssignmentError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        return
+    user.provinces = db.query(Province).filter(Province.id.in_(province_ids)).all() if province_ids else []
 
 
 # ---------------- Sign-in page (UEP-26) ----------------

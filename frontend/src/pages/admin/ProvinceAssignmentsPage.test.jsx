@@ -20,7 +20,8 @@ const AMIR = 12
 const ZOHREH = 13
 const FARID = 14
 
-const P = (...names) => names.map((en) => ({ fa: en, en }))
+let provinceId = 0
+const P = (...names) => names.map((en) => ({ id: ++provinceId, fa: en, en }))
 const REGIONS = [
   ['Azar', P('Ardabil', 'East Azerbaijan', 'West Azerbaijan'), HOSSEIN],
   ['Central', P('Chaharmahal & Bakhtiari', 'Isfahan', 'Markazi', 'Qom', 'Yazd'), HOSSEIN],
@@ -33,9 +34,12 @@ const REGIONS = [
   ['West', P('Hamadan', 'Kermanshah', 'Kurdistan'), HOSSEIN],
 ]
 
+const idsOf = (region) => REGIONS.find(([name]) => name === region)[1].map((p) => p.id)
+
 function overview(owners = {}) {
   const regions = REGIONS.map(([name, provinces, owner]) => ({
-    name, provinces, coordinator_user_id: owners[name] ?? owner, coordinator_name: null,
+    name, provinces: provinces.map((p) => ({ ...p, coordinator_user_id: owners[name] ?? owner })),
+    coordinator_user_id: owners[name] ?? owner, coordinator_name: null,
   }))
   const people = [[HOSSEIN, 'Hossein', 'HK'], [AMIR, 'Amir', 'AR'], [ZOHREH, 'Zohreh', 'ZM'], [FARID, 'Farid', 'FT']]
   const coordinators = people.map(([user_id, name, initials], i) => {
@@ -164,8 +168,8 @@ describe('Update and Revert', () => {
 
     expect(api.put).toHaveBeenCalledTimes(1)
     expect(api.put).toHaveBeenCalledWith('/admin/province-assignments', { changes: [
-      { cra_region: 'Central', coordinator_user_id: ZOHREH, expected_coordinator_user_id: HOSSEIN },
-      { cra_region: 'West', coordinator_user_id: FARID, expected_coordinator_user_id: HOSSEIN },
+      ...idsOf('Central').map((id) => ({ province_id: id, coordinator_user_id: ZOHREH, expected_coordinator_user_id: HOSSEIN })),
+      ...idsOf('West').map((id) => ({ province_id: id, coordinator_user_id: FARID, expected_coordinator_user_id: HOSSEIN })),
     ] })
     expect(await screen.findByText('2 regions updated across UEP')).toBeInTheDocument()
     expect(within(row('Central')).getByRole('img', { name: 'Saved' })).toBeInTheDocument()
@@ -187,7 +191,7 @@ describe('Update and Revert', () => {
   })
 
   it('a 409 reloads, keeps the edits that are still valid and says which', async () => {
-    api.put.mockRejectedValue({ response: { status: 409, data: { detail: { stale: { North: FARID } } } } })
+    api.put.mockRejectedValue({ response: { status: 409, data: { detail: { stale: Object.fromEntries(idsOf('North').map((id) => [id, FARID])) } } } })
     await ready()
     await userEvent.click(cell('Central', 'Zohreh'))
     await userEvent.click(cell('North', 'Zohreh'))

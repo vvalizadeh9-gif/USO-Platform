@@ -1,6 +1,6 @@
 // Health check and Drive test, the staff pages (UEP-83): assign, decide on
 // results, review drive tests, the problematic basket, and history.
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as D from '../../../e2e/dtAppFixtures.js'
 import * as W from '../../../e2e/workFixtures.js'
@@ -8,8 +8,8 @@ import { logAction } from '../../lib/actionLog'
 import { accessibilityProblems, card, codes, headers, list, open, place, posts, press, refusal, rows, said, serve, type } from '../../test/dtAppApi'
 
 vi.mock('../../api/client', () => ({ default: { get: vi.fn(), post: vi.fn() } }))
-const role = vi.hoisted(() => ({ name: 'PM' }))
-vi.mock('../../context/AuthContext', () => ({ useAuth: () => globalThis.withSeededAccess({ user: { id: 7, role: { name: role.name } } }) }))
+const role = vi.hoisted(() => ({ name: 'PM', access: undefined }))
+vi.mock('../../context/AuthContext', () => ({ useAuth: () => globalThis.withSeededAccess({ user: { id: 7, role: { name: role.name }, access: role.access } }) }))
 
 const api = (await import('../../api/client')).default
 const HealthCheck = (await import('../HealthCheck')).default
@@ -26,6 +26,7 @@ beforeEach(() => {
   vi.resetAllMocks()
   sessionStorage.clear()
   role.name = 'PM'
+  role.access = undefined
 })
 
 describe('Assign', () => {
@@ -105,12 +106,16 @@ describe('Assign', () => {
     expect(screen.getAllByText('Returned')[0]).toHaveAttribute('title', 'راه بسته است')
   })
 
-  it('is read only for a Viewer', async () => {
-    role.name = 'Viewer'
+  it('is read only at See, and closed when it is Off', async () => {
+    role.access = { features: { hc_assign: 'view' } }
     await draw('/health-check')
     expect(screen.queryByRole('checkbox')).toBeNull()
     expect(screen.queryByRole('radio')).toBeNull()
     expect(rows()).toHaveLength(40)
+    cleanup()
+    role.access = { features: { hc_results: 'view' } }
+    await draw('/health-check')
+    expect(screen.getByText("You don't have access to this page")).toBeInTheDocument()
   })
 })
 
@@ -163,8 +168,8 @@ describe('Results', () => {
     expect(screen.getByRole('table', { name: 'Sites of HC-16OCT-04' })).toBeInTheDocument()
   })
 
-  it('has nothing to tick when a batch has nothing to decide, or for a Viewer', async () => {
-    role.name = 'Viewer'
+  it('has nothing to tick when a batch has nothing to decide, or at See', async () => {
+    role.access = { features: { hc_results: 'view' } }
     await draw('/health-check?tab=checks')
     expect(screen.queryByRole('checkbox')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Ready for drive test' })).toBeNull()

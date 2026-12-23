@@ -875,28 +875,29 @@ reading the one it always read:
 
 `services/province_assignment.py` is the **only writer** of a coordinator for
 all three, and writes them in one transaction (Admin → Province assignments,
-`PUT /admin/province-assignments`). It locks the region's rows, checks the
+`PUT /admin/province-assignments`). It locks the provinces' rows, checks the
 client's `expected_coordinator_user_id` (409 when stale), then for each changed
-region sets `coordinator_user_id`, corrects `pso_coordinator` in place on the
+province (UEP-84; one CRA region may have several coordinators) sets `coordinator_user_id`, corrects `pso_coordinator` in place on the
 open rows (`kpi_mapping.correct`: no new effective-dated row, so past months
-move to the new coordinator too, as agreed), and moves the region's province
-grants from every other coordinator account to the new one. Visibility
+move to the new coordinator too, as agreed), and moves the province grant from
+every other coordinator account to the new one. The provinces given on a
+coordinator's own user form go through the same service. Visibility
 follows on the next request; nothing is cached across a commit.
 
 Nothing else may set a coordinator. `PUT /admin/provinces/{id}/assignment`
 and the KPI mapping's `PUT /kpi/mapping/{id}` and
-`POST /kpi/mapping/{id}/reassign` answer 422 *Coordinators are assigned per CRA
-region in Province assignments* for any coordinator other than the region's;
+`POST /kpi/mapping/{id}/reassign` answer 422 *Coordinators are
+assigned in Province assignments* for any coordinator other than the province's;
 regional managers are handled there as before. A coordinator is chosen as an
 account: one with no `kpi_person_name` yet is given its full name (from Users &
-roles) on its first region, in the same transaction and audit-logged, so a new
+roles) on its first province, in the same transaction and audit-logged, so a new
 account needs no separate linking step. Two coordinator accounts may not share
 a name (422).
 
-`province_assignment_history` keeps one row per region per change, grouped by
+`province_assignment_history` keeps one row per province per change, grouped by
 `change_id`, for the page's History and Revert (a revert is a new change).
 Every write is also in the audit log (module `Admin`, entity
-`CraRegionCoordinator`). Migration `a3c9e6f1d274` made the stores agree where
+`ProvinceCoordinator`). Migration `a3c9e6f1d274` made the stores agree where
 they had drifted (majority across both stores, ties to `province_mapping`),
 printed each fix, and wrote one `System` history entry.
 
@@ -2891,13 +2892,24 @@ otherwise the role's grant, otherwise none. Endpoints use
 `tests/test_feature_access.py` lists every route and fails if one has neither
 a feature check nor an allow-list entry with its reason.
 
+Every page of an app is its own feature (UEP-84): `hc_assign`, `hc_results`,
+`hc_problematic`, `dt_history`, `my_health_check`, `my_drive_tests`,
+`my_submissions`, `ict_results`, `cra_results`, `ict_validation`,
+`cra_validation`, `my_basket`, `insights_*`, `import_history` and
+`mojri_template`. A page at view reads; every write of that page needs edit.
+Where one endpoint serves several pages (`/acceptance/cases`, the batches, the
+KPI reads) `require_any` or `check_any` accepts any of them, and an endpoint
+that names an authority checks that authority's page. Migration `a7d3e9f1b5c2`
+split the old shared features and copied every role grant and running personal
+exception, so nobody's access changed.
+
 Each pod caches the grants in memory and re-reads them when the one-row
 `access_version` counter changes, checking at most every 30 seconds; the pod
 that made a change applies it at once. The browser reads `GET /me/access`.
 
 Safety rules no tick can break are in `services/access_admin.py`: Users and
 Access stay at Edit on the Admin role and on the last active Admin; Edit on
-acceptance outcome filing and approval only for data scopes all, provinces,
+the ICT and CRA results and validation pages only for data scopes all, provinces,
 CRA regions or contractor; "Explorer: every site" never for a scoped role;
 nothing is granted implicitly (Admin gets no workflow edit). Roles carry
 `landing` and `data_scope_type`; the latter decides which data-area field the

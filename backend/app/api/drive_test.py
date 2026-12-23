@@ -107,8 +107,8 @@ router = APIRouter(prefix="/drive-test", tags=["drive-test"])
 EXPORTER = Depends(require_access(F.EXPORTS))
 
 #: Insights dashboard reads: who may use them is the central permission map's
-#: (``Area.INSIGHTS_DASHBOARDS``), so a role outside it is a 403 here.
-DASHBOARD_READER = Depends(require_access(Area.INSIGHTS_DASHBOARDS))
+#: (``Area.INSIGHTS_DRIVE_TEST``), so a role outside it is a 403 here.
+DASHBOARD_READER = Depends(require_access(Area.INSIGHTS_DRIVE_TEST))
 
 _XLSX_MEDIA_TYPE = (
     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -708,7 +708,7 @@ def _points(rows: list[dict]) -> list[ChartPoint]:
 @router.get("/pipeline/summary", response_model=PipelineSummary)
 def pipeline_summary(
     db: Session = Depends(get_db),
-    user: User = Depends(require_access(F.DT_ASSIGNMENT, "edit")),
+    user: User = Depends(require_access(F.DT_ASSIGNMENT, "view")),
 ):
     """The Health check → Drive test strip: each step's count, late count,
     oldest wait and SLA. Counted by the queue service Home and the rail read,
@@ -719,7 +719,7 @@ def pipeline_summary(
 @router.get("/contractors/load", response_model=list[ContractorLoadRow])
 def dt_contractor_load(
     db: Session = Depends(get_db),
-    user: User = Depends(require_access(F.DT_ASSIGNMENT, "edit")),
+    user: User = Depends(require_access(F.DT_ASSIGNMENT, "view")),
 ):
     """Each contractor's drive-test workload, for the assign panel."""
     return contractor_load.contractor_load(QueueContext(db, user), "dt")
@@ -736,7 +736,7 @@ def dt_tests(
     sort: str = Query("aging"),
     dir: str = Query("desc"),
     db: Session = Depends(get_db),
-    user: User = Depends(require_access(F.DT_REVIEW, "edit")),
+    user: User = Depends(require_access(F.DT_REVIEW, "view")),
 ):
     """Sites to review, with contractors, or reviewed, one row per site."""
     if tab not in dt_workflow.TEST_TABS:

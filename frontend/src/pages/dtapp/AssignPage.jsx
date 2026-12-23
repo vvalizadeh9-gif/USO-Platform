@@ -10,6 +10,7 @@ import { useDecisions } from './useDecisions'
 import { listExport, useExport } from './useExport'
 import { BY_PROVINCE, useListView } from './useListView'
 import { useLoad } from './useLoad'
+import { FEATURE } from '../../lib/access'
 import { useReadOnly } from './useReadOnly'
 import { useSla } from './useSla'
 import { useTicks } from './useTicks'
@@ -40,7 +41,7 @@ const OWN_COLUMNS = {
  * choose who gets them at the right (UEP-83). @param {{ process: 'hc' | 'dt', find?: string, late?: boolean }} props */
 export default function AssignPage({ process, find, late }) {
   const config = PROCESS[process]
-  const readOnly = useReadOnly()
+  const readOnly = useReadOnly(process === 'hc' ? FEATURE.HC_ASSIGN : FEATURE.DT_ASSIGNMENT)
   const sla = useSla()
   const allowed = sla[config.waits]
   const list = useLoad(config.list, process)

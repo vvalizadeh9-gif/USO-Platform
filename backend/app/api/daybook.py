@@ -12,8 +12,8 @@ from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.orm import Session
 
 from app.api.kpi import EXPORTER, _xlsx
+from app.core.access import Feature as F, require_access
 from app.core.database import get_db
-from app.core.deps import get_current_user
 from app.models.reference import User
 from app.services.activity import export, listing
 from app.services.activity import periods as P
@@ -38,34 +38,34 @@ def _query(
 
 @router.get("/summary")
 def daybook_summary(query: Q.Query = Depends(_query), db: Session = Depends(get_db),
-                    user: User = Depends(get_current_user)) -> dict:
+                    user: User = Depends(require_access(F.INSIGHTS_ACTIVITY))) -> dict:
     """The four totals, and one row per member of the lens."""
     return S.summary(db, user, query)
 
 
 @router.get("/feed")
 def daybook_feed(query: Q.Query = Depends(_query), before: str | None = None,
-                 db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> dict:
+                 db: Session = Depends(get_db), user: User = Depends(require_access(F.INSIGHTS_ACTIVITY))) -> dict:
     """The newest 30 activities, and the newest key."""
     return listing.activity(db, user, query, before)
 
 
 @router.get("/feed/new")
 def daybook_feed_new(since: str, query: Q.Query = Depends(_query), db: Session = Depends(get_db),
-                     user: User = Depends(get_current_user)) -> dict:
+                     user: User = Depends(require_access(F.INSIGHTS_ACTIVITY))) -> dict:
     """How many activities are newer than ``since`` ("N new")."""
     return listing.newer(db, user, query, since)
 
 
 @router.get("/feed.xlsx", dependencies=[EXPORTER])
 def daybook_feed_xlsx(query: Q.Query = Depends(_query), db: Session = Depends(get_db),
-                      user: User = Depends(get_current_user)) -> Response:
+                      user: User = Depends(require_access(F.INSIGHTS_ACTIVITY))) -> Response:
     """The list as it is filtered, one row per village and activity."""
     return _xlsx(export.filtered(db, user, query), export.filename(query, with_filter=True))
 
 
 @router.get("/export.xlsx", dependencies=[EXPORTER])
 def daybook_export(query: Q.Query = Depends(_query), db: Session = Depends(get_db),
-                   user: User = Depends(get_current_user)) -> Response:
+                   user: User = Depends(require_access(F.INSIGHTS_ACTIVITY))) -> Response:
     """The whole page: a sheet per grouping, then every village."""
     return _xlsx(export.page(db, user, query), export.filename(query))

@@ -18,12 +18,12 @@ const AccessTab = (await import('./AccessTab')).default
 
 const FEATURES = [
   { key: 'explorer', app: 'Explorer', label: 'Explorer', description: 'Every site', levels: ['view'], sort_order: 10 },
-  { key: 'hc_work', app: 'Drive test', label: 'Health check work', description: 'Assign checks', levels: ['view', 'edit'], sort_order: 30 },
+  { key: 'hc_assign', app: 'Drive test', label: 'Assign health checks', description: 'Assign checks', levels: ['view', 'edit'], sort_order: 30 },
   { key: 'exports', app: 'Insights', label: 'Export to Excel', description: 'Workbooks', levels: ['view'], sort_order: 280 },
 ]
 const ROLES = [
   { id: 3, name: 'Coordinator', description: 'Runs checks', landing: 'standard', data_scope_type: 'cra_regions',
-    is_system: true, is_category_owner: false, user_count: 4, grants: { hc_work: 'edit', exports: 'view' }, hidden_in_menus: [] },
+    is_system: true, is_category_owner: false, user_count: 4, grants: { hc_assign: 'edit', exports: 'view' }, hidden_in_menus: [] },
 ]
 
 function as(role) {
@@ -44,14 +44,14 @@ beforeEach(() => {
 
 describe('the save summary', () => {
   it('reads "Coordinator: +Explorer (View), −Exports. Affects 4 users."', () => {
-    const changes = diffGrants({ hc_work: 'edit', exports: 'view' }, { hc_work: 'edit', explorer: 'view', exports: 'none' })
+    const changes = diffGrants({ hc_assign: 'edit', exports: 'view' }, { hc_assign: 'edit', explorer: 'view', exports: 'none' })
     expect(saveSummary('Coordinator', changes, FEATURES, 4)).toBe('Coordinator: +Explorer (View), −Export to Excel. Affects 4 users.')
     expect(grantsPayload(changes)).toEqual({ explorer: 'view', exports: 'none' })
   })
 
   it('names a level change and one user', () => {
-    const changes = diffGrants({ hc_work: 'edit' }, { hc_work: 'view' })
-    expect(saveSummary('PM', changes, FEATURES, 1)).toBe('PM: Health check work Edit → View. Affects 1 user.')
+    const changes = diffGrants({ hc_assign: 'edit' }, { hc_assign: 'view' })
+    expect(saveSummary('PM', changes, FEATURES, 1)).toBe('PM: Assign health checks Edit → View. Affects 1 user.')
   })
 
   it('groups features by app in launcher order', () => {
@@ -84,7 +84,7 @@ describe('the None · View · Edit control', () => {
 describe('the Access screen', () => {
   it('lets an Admin change a level and confirms with the summary before saving', async () => {
     auth.current = as('Admin')
-    api.put.mockResolvedValue({ data: { role: { ...ROLES[0], grants: { hc_work: 'edit', exports: 'view', explorer: 'view' } }, summary: {} } })
+    api.put.mockResolvedValue({ data: { role: { ...ROLES[0], grants: { hc_assign: 'edit', exports: 'view', explorer: 'view' } }, summary: {} } })
     renderTab()
     const explorer = await screen.findByRole('group', { name: 'Explorer' })
     fireEvent.click(within(explorer).getByRole('button', { name: 'View' }))
@@ -98,7 +98,7 @@ describe('the Access screen', () => {
   it.each(['PM', 'Viewer'])('is read only for %s: controls disabled, no Save', async (role) => {
     auth.current = as(role)
     renderTab()
-    const group = await screen.findByRole('group', { name: 'Health check work' })
+    const group = await screen.findByRole('group', { name: 'Assign health checks' })
     for (const b of within(group).getAllByRole('button')) expect(b).toBeDisabled()
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
     expect(screen.queryByRole('button', { name: /Duplicate role/ })).toBeNull()
@@ -125,7 +125,7 @@ describe('navigation is built from /me/access', () => {
   })
 
   it('gives a new role exactly the apps its grants open', () => {
-    const cpo = { role: { name: 'CPO' }, access: accessFromGrants({ name: 'CPO', landing: '/explorer', data_scope_type: 'all' }, { explorer: 'view', roles_performance: 'view' }) }
+    const cpo = { role: { name: 'CPO' }, access: accessFromGrants({ name: 'CPO', landing: '/explorer', data_scope_type: 'all' }, { explorer: 'view', insights_status: 'view', insights_map: 'view', insights_activity: 'view', insights_ranking: 'view' }) }
     const apps = appsFor(cpo)
     expect(apps.map((a) => a.id)).toEqual(['explorer', 'insights'])
     expect(apps.find((a) => a.id === 'insights').pages.map((p) => p.id)).toEqual(['status', 'map', 'activity', 'ranking'])

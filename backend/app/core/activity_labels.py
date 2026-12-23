@@ -89,6 +89,7 @@ NOUNS: dict[str, str] = {
     "ProvinceMapping": "a province owner",
     "ProvinceAssignment": "a province assignment",
     "CraRegionCoordinator": "a region coordinator",
+    "ProvinceCoordinator": "a province coordinator",
     "ProblemCategory": "a problem category",
     "ImportBatch": "a data import",
     "CpmImportBatch": "a CPM import",

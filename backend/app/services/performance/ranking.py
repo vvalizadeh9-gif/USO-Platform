@@ -293,7 +293,7 @@ def _members(db: Session) -> dict[str, list[str]]:
     contractors = db.execute(
         select(Contractor.name).where(
             Contractor.type == "drive_test", Contractor.active.is_(True),
-            Contractor.show_in_drive_test.is_(True),
+            Contractor.show_in_dt.is_(True),
         )
     ).scalars()
     return {
