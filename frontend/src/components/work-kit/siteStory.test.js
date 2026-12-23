@@ -40,7 +40,7 @@ describe('the story', () => {
 describe('where the site is', () => {
   it('names the teams that fix it', () => {
     expect(stepNow({ step: 'fixing', teams: ['Temp Power', 'NWG RND'] })).toBe('Problematic, Temp Power and NWG RND')
-    expect(stepNow({ step: 'dt_done' })).toBe('DT done, not submitted')
+    expect(stepNow({ step: 'dt_done' })).toBe('Drive-tested, not submitted')
   })
 
   it('has a place on the path', () => {

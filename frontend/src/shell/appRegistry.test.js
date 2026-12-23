@@ -246,8 +246,8 @@ describe('role access matrix in the registry', () => {
     expect(pagesBy(role).insights).toEqual(pages)
   })
 
-  it('moves Exports to Data › Province owners, and lists User activity for PM and Viewer', () => {
-    expect(pagesBy('PM').data).toContain('province-owners')
+  it('keeps the province owners out of Data, in People, and lists User activity for PM and Viewer', () => {
+    expect(pagesBy('PM').data).not.toContain('province-owners')
     expect(pagesBy('PM').data).toContain('user-activity')
     expect(pagesBy('Viewer').data).toContain('user-activity')
     expect(pagesBy('Viewer').data ?? []).not.toContain('province-owners')

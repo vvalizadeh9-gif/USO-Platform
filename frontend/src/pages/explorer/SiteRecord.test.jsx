@@ -90,7 +90,7 @@ describe('the site card', () => {
   it('shows the province, target villages, type, technology and both contractors', async () => {
     await draw()
     const card = screen.getByRole('region', { name: 'Site passport' })
-    for (const text of ['کرمان', '3 target villages', 'New site', '3G, 4G', 'سازه گستر', 'آریا موج']) expect(card).toHaveTextContent(text)
+    for (const text of ['Kerman', '3 target villages', 'New site', '3G, 4G', 'سازه گستر', 'آریا موج']) expect(card).toHaveTextContent(text)
     expect(within(within(card).getByRole('group', { name: 'Target villages' })).getAllByRole('button')).toHaveLength(3)
   })
 
@@ -161,7 +161,7 @@ describe('the letter panel', () => {
     await draw()
     fireEvent.click(button(/ICT letter 1405\/70/))
     expect(within(panel()).getByRole('heading', { name: 'ICT letter 1405/70' })).toBeInTheDocument()
-    expect(panel()).toHaveTextContent('Rejected, 2 Oct 2026')
+    expect(panel()).toHaveTextContent('Rejected, 1405/07/10')
     expect(within(panel()).getByRole('img', { name: /letter-70.png/ })).toHaveAttribute('src', expect.stringContaining('/explorer/sites/7/letters/files/31'))
     fireEvent.click(button('Attachment'))
     await act(async () => {})

@@ -114,8 +114,8 @@
 .dta-c-open { width: 124px; }
 .dta-c-day { width: 88px; }
 /* A batch: the result and its reason get the room. */
-.dta-page .dta-wide .wk-rows { & .dta-c-site { width: 148px; } & .dta-c-villages { width: 84px; } & .dta-c-province { width: 136px; } & .dta-c-day { width: 76px; } }
-.dta-c-date { width: 104px; }
+.dta-page .dta-wide .wk-rows { & .dta-c-site { width: 148px; } & .dta-c-villages { width: 92px; } & .dta-c-province { width: 136px; } & .dta-c-day { width: 76px; } }
+.dta-c-date { width: 124px; }
 .dta-c-times { width: 100px; }
 .dta-c-batch { width: 128px; }
 .dta-c-no { width: 80px; }
@@ -367,6 +367,8 @@ html[data-uep-motion='reduce'] :is(.dta-split i, .dta-grow, .dta-act, .dta-wide,
   .dta-c-site { width: 152px; }
   .dta-page { --act: 360px; }
   .dta-page .wk-work.dta-inbox { grid-template-columns: 312px minmax(0, 1fr); }
+  /* The round is beside the batch's name at the right too. */
+  .dta-batches .dta-line > .dta-chip:not(.is-bad, .is-soon) { display: none; }
 }
 @media (max-width: 1500px) {
   /* A long English name takes two lines. */
@@ -375,13 +377,11 @@ html[data-uep-motion='reduce'] :is(.dta-split i, .dta-grow, .dta-act, .dta-wide,
 @media (max-width: 1340px) {
   .dta-page { --act: 308px; }
   .ik-page .dta-act .dta-do > button { padding-inline: 8px; }
-  .dta-page table:has(.dta-wait) .dta-c-site { width: 180px; }
-  .dta-page table:has(.dta-wait) .dta-c-villages { width: 80px; }
+  .dta-page table:has(.dta-wait) .dta-c-site { width: 164px; }
+  .dta-page table:has(.dta-wait) .dta-c-villages { width: 92px; }
   .dta-page table:has(.dta-wait) .dta-c-province { width: 126px; }
-  .dta-page table:has(.dta-wait) .dta-c-con { width: 104px; }
+  .dta-page table:has(.dta-wait) .dta-c-con { width: 116px; }
   .dta-page .dta-views button { padding-inline: 10px; }
-  /* The round is beside the batch's name at the right too. */
-  .dta-batches .dta-line > .dta-chip:not(.is-bad, .is-soon) { display: none; }
   .dta-page .wk-work.dta-inbox { grid-template-columns: 304px minmax(0, 1fr); }
   .dta-page .wk-work.dta-inbox:has(.dta-views) { grid-template-columns: 340px minmax(0, 1fr); }
   .dta-page .wk-work.dta-drive { grid-template-columns: 364px minmax(0, 1fr); }

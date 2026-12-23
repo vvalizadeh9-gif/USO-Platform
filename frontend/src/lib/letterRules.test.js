@@ -15,12 +15,12 @@ describe('letter number (UEP-35)', () => {
 })
 
 describe('letter date (UEP-35)', () => {
-  it('reads the three typed forms, refuses the future, and sends ISO', () => {
+  it('reads a Shamsi day, refuses the future, and sends ISO', () => {
     expect(letterDateError('', '2026-12-01')).toBe('Pick the letter date.')
-    expect(letterDateError('31 Feb 2026', '2026-12-01')).toMatch(/Use a date like/)
-    expect(letterDateError('2 Dec 2026', '2026-12-01')).toMatch(/future/)
-    expect(letterDateError('28/11/2026', '2026-12-01')).toBeNull()
-    expect(letterDateIso('28 Nov 2026')).toBe('2026-11-28')
+    expect(letterDateError('1405/13/01', '2026-12-01')).toMatch(/Write it as 1405/)
+    expect(letterDateError('1405/09/11', '2026-12-01')).toMatch(/future/)
+    expect(letterDateError('۱۴۰۵/۰۹/۰۷', '2026-12-01')).toBeNull()
+    expect(letterDateIso('1405/09/07')).toBe('2026-11-28')
     expect(letterDateIso('nonsense')).toBe('')
   })
 })

@@ -1,32 +1,29 @@
 import { describe, expect, it } from 'vitest'
-import { cardsFor, holdersOf, lensOf, partsOf, scaleText, shareText, squaresOf, stateOf, sumOf, sumWarning, whyNobody } from './model'
+import { cardsFor, holdersOf, lensOf, partsOf, shareText, squareSize, squaresOf, stateOf, sumOf, sumWarning, whyNobody } from './model'
 
-const sizes = (...numbers) => {
-  const squares = squaresOf(numbers.map((n) => ({ n })))
-  expect(squares).toHaveLength(100)
+const sizes = (size, ...numbers) => {
+  const squares = squaresOf(numbers.map((n) => ({ n })), size)
   return numbers.map((_, part) => squares.filter((at) => at === part).length)
 }
 
-describe('the 100 squares', () => {
-  it('are one percent each', () => {
-    expect(sizes(1391, 0, 3042)).toEqual([31, 0, 69])
-    expect(sizes(318, 108, 2643)).toEqual([10, 4, 86])
+describe('the squares', () => {
+  it('stand for the same number of villages in every gap', () => {
+    expect(sizes(50, 1391, 0, 3042)).toEqual([28, 0, 61])
+    expect(sizes(50, 318, 108, 2643)).toEqual([6, 3, 53])
   })
-  it('are all grey for a gap of 0 and for a base of 0', () => {
-    expect(sizes(0, 0, 500)).toEqual([0, 0, 100])
-    expect(sizes(0, 0, 0)).toEqual([0, 0, 100])
+  it('are all grey for a gap of 0, and none for a base of 0', () => {
+    expect(sizes(5, 0, 0, 500)).toEqual([0, 0, 100])
+    expect(sizes(5, 0, 0, 0)).toEqual([0, 0, 0])
   })
   it('are all red when the gap is everything', () => {
-    expect(sizes(3042, 0, 0)).toEqual([100, 0, 0])
+    expect(sizes(50, 3050, 0, 0)).toEqual([61, 0, 0])
   })
   it('show a single village, whichever part it is in', () => {
-    expect(sizes(1, 0, 4432)).toEqual([1, 0, 99])
-    expect(sizes(1, 1, 4431)).toEqual([1, 1, 98])
-    expect(sizes(4432, 0, 1)).toEqual([99, 0, 1])
-    expect(sizes(4431, 1, 1)).toEqual([98, 1, 1])
-  })
-  it('fill up for a base under 100', () => {
-    expect(sizes(1, 0, 2)).toEqual([33, 0, 67])
+    expect(sizes(50, 1, 0, 4432)).toEqual([1, 0, 88])
+    expect(sizes(50, 1, 1, 4431)).toEqual([1, 1, 87])
+    expect(sizes(50, 4432, 0, 1)).toEqual([88, 0, 1])
+    expect(sizes(50, 4431, 1, 1)).toEqual([87, 1, 1])
+    expect(sizes(50, 1, 1, 1)).toEqual([1, 1, 1])
   })
 })
 
@@ -41,10 +38,9 @@ it('says a share in whole percent, and never 0% for a few villages', () => {
     .toEqual(['31%', '<1%', '0%', '0%', '100%'])
 })
 
-it('says what one square stands for', () => {
-  expect([scaleText(4433), scaleText(4400), scaleText(100), scaleText(130), scaleText(99), scaleText(0)]).toEqual([
-    '1 square ≈ 44 villages', '1 square = 44 villages', '1 square = 1 village', '1 square ≈ 1 village', '1 square = 1%', 'Nothing counted yet',
-  ])
+it('takes a round number of villages for a square, at most 100 squares for the largest base', () => {
+  const sizeFor = (...bases) => squareSize(bases.map((base) => ({ base })))
+  expect([sizeFor(4433, 3042), sizeFor(5000), sizeFor(5001), sizeFor(130), sizeFor(99), sizeFor(0)]).toEqual([50, 50, 100, 2, 1, 1])
 })
 
 it('leaves the Mojri card out for a role without it', () => {

@@ -132,9 +132,9 @@ describe('AcceptanceDashboard', () => {
     expect(line).toHaveAttribute('aria-pressed', 'false')
   })
 
-  it('says how many have no date', async () => {
+  it('gives what has no date a column of its own', async () => {
     await renderPage()
-    expect(screen.getByText('12 with no date')).toBeInTheDocument()
+    expect(screen.getAllByText('No date').length).toBeGreaterThan(0)
   })
 
   it('drills, steps back, and lists and exports exactly that selection', async () => {

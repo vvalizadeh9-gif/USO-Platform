@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isRepair, layOut, monthOf, rowsOf, spanOf, weeksFor } from './journey'
+import { isRepair, layOut, monthOf, rowsOf, spanOf } from './journey'
 
 const policy = (step_key, area, days, label = step_key) => ({ step_key, area, days, label, meta: 'Owner · from → to' })
 const POLICIES = [
@@ -52,4 +52,3 @@ it('the monthly plan has its own days', () => {
   expect(spanOf(monthOf(rows))).toBe(7)
   expect(spanOf([])).toBe(0)
 })
-it('a scale is whole weeks with a day to spare', () => expect([6, 7, 13].map(weeksFor)).toEqual([7, 14, 14]))

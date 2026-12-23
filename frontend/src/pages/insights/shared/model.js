@@ -151,12 +151,12 @@ export function parseMonthParam(value) {
 
 // ----- Area -------------------------------------------------------------
 
-/** The pipeline, in order. On air, DT done and Fully approved are % of
- * villages; ICT and CRA are % of DT-done villages (the server divides). */
+/** The pipeline, in order. On air, Drive-tested and Accepted are % of
+ * villages; ICT and CRA are % of drive-tested villages (the server divides). */
 export const AREA_MEASURES = [
   { key: 'onair', label: 'On air', icon: 'flag' },
   { key: 'dt', label: 'Drive-tested', icon: 'flag' },
-  { key: 'full', label: 'Fully approved', icon: 'checkmark--outline' },
+  { key: 'full', label: 'Accepted', icon: 'checkmark--outline' },
   { key: 'ict', label: 'ICT approved', icon: 'checkmark--outline' },
   { key: 'cra', label: 'CRA approved', icon: 'checkmark--outline' },
 ]

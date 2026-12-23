@@ -26,7 +26,7 @@ const rejected = {
   village_id: 1, village_code: '2316000', village_name: 'Dehno', site_code: 'S1100', contractor: 'Huawei', state: 'rejected', status_bucket: 'rejected',
   category: 'Down Site', category_code: 'ict_down_site', owner_role: 'CpgRolloutPM', basket_owner: 'CPG Project', techs: TECHS,
 }
-const LETTER = { no: '9871', date: '1 Dec 2026', comment: 'Result' }
+const LETTER = { no: '9871', date: '1405/09/10', comment: 'Result' }
 
 describe('what each person can do with a village', () => {
   it('reads the viewer from what the server allows', () => {
@@ -145,7 +145,7 @@ describe('the form of one village', () => {
   it('starts a returned village with what was filed', () => {
     const row = { ...rejected, returned: { techs: { '4G': 'rejected' }, category: 'ict_route', owner_role: 'Contractor', letter_no: '55', letter_date: '2026-12-01', comment: 'Old' } }
     const form = blankForm(row, 'letter')
-    expect(form).toMatchObject({ picks: { '4G': 'rejected' }, category: 'ict_route', no: '55', date: '1 Dec 2026', comment: 'Old' })
+    expect(form).toMatchObject({ picks: { '4G': 'rejected' }, category: 'ict_route', no: '55', date: '1405/09/10', comment: 'Old' })
     expect(isChanged(form, blankForm(row, 'letter'))).toBe(false)
     expect(isChanged({ ...form, picks: {} }, form)).toBe(true)
   })

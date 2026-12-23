@@ -159,8 +159,8 @@ test('a file: UEP recognises it, asks about the difference, brings it in and tak
 })
 
 test('erasing needs the typed words', async ({ page }) => {
-  const server = await openAdmin(page, '/admin/data')
-  await page.getByRole('button', { name: /Erase all data/ }).click()
+  const server = await openAdmin(page, '/admin/system?view=erase')
+  await button(page, 'Erase all data').click()
   const sheet = page.getByRole('dialog')
   const erase = sheet.getByRole('button', { name: /^Erase/ })
   await expect(erase).toBeDisabled()
@@ -172,7 +172,7 @@ test('erasing needs the typed words', async ({ page }) => {
 test('System with Kubernetes not connected still says what it knows', async ({ page }) => {
   await openAdmin(page, '/admin/system')
   await expect(page.getByRole('heading', { name: 'UEP is up' })).toBeVisible()
-  await expect(page.getByRole('region', { name: 'Memory' })).toContainText('?')
+  await expect(page.getByRole('region', { name: 'Memory' })).toHaveCount(0)
   await button(page, 'Details').click()
   await expect(page.getByRole('dialog', { name: 'System details' })).toContainText('Not connected')
 })
@@ -205,11 +205,11 @@ for (const [width, height] of [[1440, 900], [1366, 768], [390, 844]]) {
       await expect(page.locator('.adm-page h1').first(), name).toBeVisible()
       await page.waitForLoadState('networkidle')
       const found = await page.evaluate(() => {
-        const texts = [...document.querySelectorAll('.adm-page *')].filter((el) => !el.closest('svg') && [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()))
+        const texts = [...document.querySelectorAll('.adm-page *')].filter((el) => !el.closest('svg, .uep-search') && [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()))
         return {
           across: document.scrollingElement.scrollWidth - window.innerWidth,
           down: document.scrollingElement.scrollHeight - window.innerHeight,
-          odd: [...new Set(texts.map((el) => getComputedStyle(el).fontSize))].filter((s) => !['14px', '16px', '20px', '32px'].includes(s)),
+          odd: [...new Set(texts.map((el) => getComputedStyle(el).fontSize))].filter((s) => !['14px', '16px', '28px', '32px'].includes(s)),
         }
       })
       expect(found.across, `${name} across`).toBeLessThanOrEqual(0)

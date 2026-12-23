@@ -110,7 +110,7 @@ test.describe('Activity', () => {
     await expect(page.getByRole('row').nth(1)).toContainText('Alborz')
     await page.locator('.ik-table').evaluate((el) => { el.scrollTop = el.scrollHeight })
     await expect(page.getByRole('rowheader', { name: 'No province' })).toBeInViewport()
-    await expect(page.getByRole('columnheader', { name: /^DT done/ })).toBeInViewport()
+    await expect(page.getByRole('columnheader', { name: /^Drive-tested/ })).toBeInViewport()
     await expect(page.getByRole('rowheader', { name: 'Total' })).toBeInViewport()
   })
 

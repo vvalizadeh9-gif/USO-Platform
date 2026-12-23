@@ -68,19 +68,19 @@ describe('the cards', () => {
     const waiting = await card('Waiting for approval')
     const [ict, cra] = within(waiting).getAllByRole('button')
     expect(ict).toHaveTextContent('ICT pending1,391 31% of 4,433 drive-tested')
-    expect(ict).toHaveTextContent('1 square ≈ 44 villages')
+    expect(screen.getByText(/^1 square is 50 villages/)).toBeInTheDocument()
     expect(cra).toHaveTextContent('CRA pending575 13% of 4,433 drive-tested')
     const one = await card('One approved, one waiting')
     expect(one).toHaveTextContent('CRA approved, ICT waiting')
     expect(one).toHaveTextContent('ICT approved, CRA waiting')
-    expect(screen.getByText('4,433').parentElement).toHaveTextContent('4,433 villages with drive test done')
+    expect(screen.getByText('4,433').parentElement).toHaveTextContent('4,433 drive-tested villages')
   })
 
-  it('draw 100 squares per gap', async () => {
+  it('draw one square for 50 villages', async () => {
     show()
     const squares = [...(await tile(/^ICT pending/)).querySelectorAll('[data-part]')]
-    expect(squares).toHaveLength(100)
-    expect(squares.filter((el) => el.dataset.part === '0')).toHaveLength(31)
+    expect(squares).toHaveLength(89)
+    expect(squares.filter((el) => el.dataset.part === '0')).toHaveLength(28)
   })
 
   it('compare Mojri with every approved village, with the day of the import', async () => {

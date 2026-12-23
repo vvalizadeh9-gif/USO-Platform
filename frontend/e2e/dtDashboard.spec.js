@@ -241,14 +241,14 @@ test.describe('Drive test dashboard', () => {
     expect(moving).toBe(0)
   })
 
-  test('is light only, and leaving it gives the theme back', async ({ page }) => {
+  test('is light only, and so is the site list it opens', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('uep-theme', 'dark'))
     await open(page)
     await expect(page.locator('body')).toHaveClass(/light/)
     await page.getByTestId('total-dtdone').click()
     await page.getByRole('dialog').getByRole('link', { name: 'Open site list' }).click()
     await expect(page).toHaveURL(/\/drive-test\/sites/)
-    await expect(page.locator('body')).toHaveClass(/dark/)
+    await expect(page.locator('body')).toHaveClass(/light/)
   })
 
   test('stacks on a phone without scrolling sideways', async ({ page }) => {

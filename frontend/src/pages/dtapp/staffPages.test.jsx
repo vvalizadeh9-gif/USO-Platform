@@ -94,7 +94,7 @@ describe('Assign', () => {
 
   it('finds a site by its village, and says when nothing matches', async () => {
     await draw('/health-check')
-    const find = screen.getByRole('textbox', { name: 'Find a site or village in this list' })
+    const find = screen.getByRole('combobox', { name: 'Find a site or village in this list' })
     fireEvent.change(find, { target: { value: 'روستای 5-2' } })
     expect(codes()).toEqual(['SITE-10005'])
     fireEvent.change(find, { target: { value: 'nothing like it' } })
@@ -133,9 +133,9 @@ describe('Results', () => {
     api.post.mockResolvedValue({ data: { batch_id: 'c1' } })
     tick('HC1-0')
     tick('HC1-2')
-    await press('Ready for drive test')
+    await press('Send to drive test')
     expect(posts(api)).toEqual([['/hc/results/confirm', { task_ids: [100, 102] }]])
-    expect(said()).toContain('2 sites ready for a drive test')
+    expect(said()).toContain('2 sites sent to drive test')
     await press('Undo')
     expect(posts(api)[1][0]).toBe('/hc/results/confirm/c1/undo')
   })
@@ -143,8 +143,8 @@ describe('Results', () => {
   it('cannot confirm a site that is not ready; its problem is picked already', async () => {
     await draw('/health-check?tab=checks')
     tick('HC1-1')
-    expect(button('Ready for drive test')).toBeDisabled()
-    await press('Problematic')
+    expect(button('Send to drive test')).toBeDisabled()
+    await press('Send to problematic')
     expect(screen.getByText('What is the problem of this site?')).toBeInTheDocument()
     expect(button('Managed Service')).toHaveAttribute('aria-pressed', 'true')
     await press('Temp Power')
@@ -155,10 +155,10 @@ describe('Results', () => {
   it('needs a problem before it sends', async () => {
     await draw('/health-check?tab=checks')
     tick('HC1-0')
-    await press('Problematic')
+    await press('Send to problematic')
     expect(button('Send to basket')).toBeDisabled()
     await press('Back')
-    expect(button('Ready for drive test')).toBeEnabled()
+    expect(button('Send to drive test')).toBeEnabled()
   })
 
   it('opens another batch from the list and keeps it in the address', async () => {
@@ -172,7 +172,7 @@ describe('Results', () => {
     role.access = { features: { hc_results: 'view' } }
     await draw('/health-check?tab=checks')
     expect(screen.queryByRole('checkbox')).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Ready for drive test' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Send to drive test' })).toBeNull()
   })
 })
 
@@ -193,13 +193,13 @@ describe('Review drive tests', () => {
     expect(result.queryByRole('button', { name: /^Add report|^Replace|^Remove/ })).toBeNull()
   })
 
-  it('confirms it as DT done', async () => {
+  it('confirms it as drive-tested', async () => {
     await draw('/drive-test?tab=tests')
     const code = first()
     const test = D.driveTests('http://x/?tab=review').rows.find((row) => row.site_code === code)
-    await press('Confirm DT done')
+    await press('Confirm drive-tested')
     expect(posts(api)).toEqual([[`/drive-tests/${test.drive_test_id}/coordinator-review`, { decision: 'Approved', comment: null }]])
-    expect(said()).toContain(`${code} confirmed as DT done`)
+    expect(said()).toContain(`${code} confirmed as drive-tested`)
   })
 
   it('sends it back only with a reason, and a note where the reason asks for one', async () => {
@@ -219,9 +219,9 @@ describe('Review drive tests', () => {
     ;[a, b, c].forEach(tick)
     expect(screen.getByText('3 sites selected')).toBeInTheDocument()
     await press(`Remove ${b}`)
-    await press('Confirm 2 as DT done')
+    await press('Confirm 2 as drive-tested')
     expect(api.post).toHaveBeenCalledTimes(2)
-    expect(said()).toContain('2 sites confirmed as DT done')
+    expect(said()).toContain('2 sites confirmed as drive-tested')
   })
 
   it('only looks at what is with contractors', async () => {
@@ -282,7 +282,7 @@ describe('History', () => {
   it('lists every site, and finds and counts on the server', async () => {
     await draw('/drive-test?tab=history')
     expect(headers()).toEqual(['Site', 'Province', 'Rejected', 'Now', 'Changed'])
-    type('Find a site or village in this list', 'KR1003')
+    fireEvent.change(screen.getByRole('combobox', { name: 'Find a site or village in this list' }), { target: { value: 'KR1003' } })
     await waitFor(() => expect(codes()).toEqual(['KR1003']))
     expect(api.get).toHaveBeenCalledWith('/hc/sites/history', { params: expect.objectContaining({ q: 'KR1003', offset: 0 }) })
     expect(await screen.findByRole('region', { name: 'History of KR1003' })).toHaveTextContent('Sent to Temp Power')

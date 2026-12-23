@@ -17,7 +17,7 @@ describe('old Roles performance links (UEP-48)', () => {
     ['ranking', '?mode=points', '/reports/ranking?mode=points'],
     ['map', '', '/reports/map'],
     ['month', '?month=1405-07', '/reports/status?month=1405-07'],
-    ['mapping', '', '/admin/province-owners'],
+    ['mapping', '', '/admin/people?view=provinces&by=managers'],
     [undefined, '', '/reports/status'],
     ['performance', '?x=1', '/reports/status?x=1'],
   ])('sends %s%s to %s', (tab, search, want) => {

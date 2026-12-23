@@ -54,7 +54,7 @@ it('reads an activity in Tehran time, under its day', () => {
   const filing = { type: 'filed', authority: 'CRA', villages: [{}], at: '2026-12-02T20:00:00Z' }
   const test = { type: 'dt', site_code: 'TH2', villages: [{}, {}], at: '2026-12-02T21:00:00Z' }
   expect([titleOf(filing), tagOf(filing), clockOf(filing)]).toEqual(['1 village', 'CRA filed', '23:30'])
-  expect([titleOf(test), tagOf(test), clockOf(test)]).toEqual(['Site TH2', 'DT done', '00:30'])
+  expect([titleOf(test), tagOf(test), clockOf(test)]).toEqual(['Site TH2', 'Drive-tested', '00:30'])
   expect(byDay([test, filing]).map(([day]) => day)).toEqual(['Thursday 3 Dec', 'Wednesday 2 Dec'])
   expect([isFriday('2026-11-27'), isFriday('2026-11-28')]).toEqual([true, false])
 })

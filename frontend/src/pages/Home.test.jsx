@@ -67,7 +67,7 @@ describe('the region landing (Regional Manager)', () => {
     draw()
     const card = (await screen.findByRole('heading', { name: 'Your region' })).closest('section')
     const rows = within(card).getAllByRole('link')
-    expect(rows.map((r) => r.querySelector('.uh-row-text b').textContent)).toEqual(['On air', 'DT done', 'ICT approved', 'CRA approved'])
+    expect(rows.map((r) => r.querySelector('.uh-row-text b').textContent)).toEqual(['On air', 'Drive-tested', 'ICT approved', 'CRA approved'])
     expect(rows.map((r) => r.querySelector('.uh-count').textContent)).toEqual(['1,000', '800', '500', '400'])
     expect(rows.map((r) => r.getAttribute('href'))).toEqual([
       '/reports/status?tab=national&measure=onair', '/reports/status?tab=national&measure=dt',

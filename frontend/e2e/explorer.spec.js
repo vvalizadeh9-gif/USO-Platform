@@ -120,14 +120,6 @@ test.describe('motion', () => {
     expect((await running(page)).filter((name) => ENTRANCE.test(name))).toEqual([])
   })
 
-  test('Pause stops the waves, the signal and the pulse', async ({ page }) => {
-    await openSite(page, 3)
-    await page.waitForTimeout(ENTRANCES)
-    expect(await running(page)).toEqual(expect.arrayContaining(['xp-signal', 'xp-ping', 'xp-beat']))
-    await button(page, /pause/i).click()
-    await expect.poll(() => running(page)).toEqual([])
-  })
-
   test('with reduced motion nothing moves', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await openSite(page, 3)

@@ -764,10 +764,10 @@ PENDING_FILTERS = {
 }
 STEP_HEADERS = {
     "onair": ("On air", "On air pending sites"),
-    "dt": ("Drive test done", "Drive test pending sites"),
+    "dt": ("Drive-tested", "Drive test pending sites"),
     "ict": ("ICT approved", "ICT pending villages"),
     "cra": ("CRA approved", "CRA pending villages"),
-    "both": ("Both approved", "Both pending villages"),
+    "both": ("Accepted", "Not accepted yet villages"),
 }
 
 

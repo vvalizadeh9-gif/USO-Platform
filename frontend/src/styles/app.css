@@ -2836,22 +2836,6 @@ a.lifecycle-step:focus-visible { outline: 2px solid var(--uep-accent); outline-o
 }
 .kpi-progress span { position: relative; font-size: var(--uep-fs-caption); font-weight: 700; color: var(--uep-text); }
 
-/* ----- Mapping screen ----- */
-.kpi-mapping { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(280px, 1fr); gap: 16px; align-items: start; }
-.kpi-side { display: flex; flex-direction: column; gap: 16px; }
-.kpi-actions { display: flex; gap: 4px; justify-content: flex-end; }
-
-.kpi-people, .kpi-links { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
-.kpi-people li { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; }
-.kpi-person-name { font-weight: 600; font-size: var(--uep-fs-small); }
-.kpi-person-count {
-  justify-self: end; background: var(--uep-track); border-radius: var(--uep-radius-pill);
-  padding: 1px 9px; font-size: var(--uep-fs-caption); color: var(--uep-text-2); font-weight: 700;
-}
-.kpi-person-list { grid-column: 1 / -1; font-size: var(--uep-fs-caption); color: var(--uep-text-3); line-height: 1.5; }
-.kpi-links li { display: grid; grid-template-columns: 1fr minmax(150px, 40%); gap: 8px; align-items: center; }
-.kpi-links select.input { min-height: 40px; }
-
 .kpi-backdrop {
   position: fixed; inset: 0; background: rgba(0, 0, 0, 0.5);
   display: grid; place-items: center; z-index: 1000; padding: 16px;

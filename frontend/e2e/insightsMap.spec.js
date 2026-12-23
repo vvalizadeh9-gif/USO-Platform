@@ -156,7 +156,7 @@ test.describe('Map behaviour', () => {
 
   test('old links open what they always did', async ({ page }) => {
     await open(page, `?tab=both&measure=pending_qty&province=${FARS}`)
-    await expect(page.getByRole('heading', { name: 'Both pending' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Not accepted yet' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Qty' })).toHaveAttribute('aria-pressed', 'true')
     await expect(page.getByRole('heading', { name: 'Fars' })).toBeVisible()
   })

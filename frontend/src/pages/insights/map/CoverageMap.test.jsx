@@ -63,7 +63,7 @@ beforeEach(() => {
 describe('the layers', () => {
   it('opens on Drive test and draws CRA by region, the others by province', async () => {
     await open()
-    expect(screen.getByRole('heading', { name: 'Drive test done' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Drive-tested' })).toBeInTheDocument()
     expect(shapes()).toHaveLength(31)
     await press('CRA')
     expect(where()).toBe('?tab=cra')
@@ -72,7 +72,7 @@ describe('the layers', () => {
     expect(screen.getByRole('heading', { name: 'CRA regions' })).toBeInTheDocument()
   })
 
-  it.each([['onair', 'On air'], ['ict', 'ICT approved'], ['both', 'Both approved']])('opens ?tab=%s', async (tab, title) => {
+  it.each([['onair', 'On air'], ['ict', 'ICT approved'], ['both', 'Accepted']])('opens ?tab=%s', async (tab, title) => {
     await open(`?tab=${tab}`)
     expect(screen.getByRole('heading', { name: title })).toBeInTheDocument()
   })
@@ -99,7 +99,7 @@ describe('the two switches', () => {
     await press('Pending')
     expect(steps().textContent).toBe(before)
     expect(within(steps()).getAllByRole('button').map((b) => b.textContent.split(/ ?[\d,]+ ?/)[0]))
-      .toEqual(['On air', 'Drive test done', 'ICT approved', 'CRA approved', 'Both approved'])
+      .toEqual(['On air', 'Drive-tested', 'ICT approved', 'CRA approved', 'Accepted'])
   })
 })
 
@@ -163,7 +163,7 @@ describe('choosing a place', () => {
 
   it('stays between province layers and clears for CRA', async () => {
     await open(`?tab=ict&province=${FARS}`)
-    await press('Both')
+    await press('Accepted')
     expect(where()).toContain(`province=${FARS}`)
     await press('CRA')
     expect(where()).toBe('?tab=cra')

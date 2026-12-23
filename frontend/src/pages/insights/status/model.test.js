@@ -24,7 +24,7 @@ describe('views', () => {
 describe('totals', () => {
   it('are six steps, villages first, with the share of the step before', () => {
     const totals = totalsOf(staff.chain, false)
-    expect(totals.map((t) => t.name)).toEqual(['Total villages', 'On air', 'Drive test done', 'ICT approved', 'CRA approved', 'Both approved'])
+    expect(totals.map((t) => t.name)).toEqual(['Total villages', 'On air', 'Drive-tested', 'ICT approved', 'CRA approved', 'Accepted'])
     expect(totals.map((t) => t.approval)).toEqual([false, false, false, true, true, true])
     expect(totals[0]).toMatchObject({ value: 11476, second: '6,040 sites', percent: null, tip: null })
     expect(totals[1].percent).toBe(86)
@@ -34,34 +34,34 @@ describe('totals', () => {
 
   it('are five for a contractor, from what is assigned to it', () => {
     const totals = totalsOf(own.chain, true)
-    expect(totals.map((t) => t.name)).toEqual(['Assigned to you', 'Drive test done', 'ICT approved', 'CRA approved', 'Both approved'])
+    expect(totals.map((t) => t.name)).toEqual(['Assigned to you', 'Drive-tested', 'ICT approved', 'CRA approved', 'Accepted'])
     expect(totals[1].label).toMatch(/of your sites/)
   })
 })
 
 describe('reasons', () => {
-  it('are one list, largest first; more than ten are nine and Others', () => {
+  it('are one list, largest first; more than eight are seven and Others', () => {
     const lines = reasonsOf(staff.columns.dt, 'sites')
-    expect(lines).toHaveLength(10)
+    expect(lines).toHaveLength(8)
     expect(lines[0]).toMatchObject({ name: 'Not started', mark: 'notFiled', n: 412 })
-    const others = lines[9]
-    expect(others).toMatchObject({ key: OTHERS, name: 'Others', n: 47 + 31 + 24 + 12, mark: 'waiting' })
-    expect(others.reasons).toEqual(['Handed back', 'Permit', 'Waiting for review', 'Access road'])
+    const others = lines[7]
+    expect(others).toMatchObject({ key: OTHERS, name: 'Others', n: 272, mark: 'waiting' })
+    expect(others.reasons).toEqual(['Ongoing (from CPM)', 'Waiting for re-check', 'Handed back', 'Permit', 'Waiting for review', 'Access road'])
     expect(others.tip.rows.map((r) => r.label)).toEqual(others.reasons)
     expect(sum(lines.map((l) => l.n))).toBe(staff.columns.dt.pending.sites)
   })
 
-  it('keep ten as they are', () => {
-    const rows = Array.from({ length: 10 }, (_, i) => row(`Reason ${i}`, 'og', 10 + i))
+  it('keep eight as they are', () => {
+    const rows = Array.from({ length: 8 }, (_, i) => row(`Reason ${i}`, 'og', 10 + i))
     expect(reasonsOf({ rows }, 'sites').map((l) => l.key)).not.toContain(OTHERS)
   })
 
   it('say how many more Others holds than its tooltip lists', () => {
     const rows = Array.from({ length: 20 }, (_, i) => row(`Reason ${String(i).padStart(2, '0')}`, 'pr', 5))
-    const others = reasonsOf({ rows }, 'sites')[9]
+    const others = reasonsOf({ rows }, 'sites')[7]
     expect(others.mark).toBe('rejected')
     expect(others.tip.rows).toHaveLength(9)
-    expect(others.tip.rows[8].label).toBe('and 3 more')
+    expect(others.tip.rows[8].label).toBe('and 5 more')
   })
 
   it('add up one reason that two owners hold', () => {
@@ -74,18 +74,18 @@ describe('waiting time', () => {
   const lines = reasonsOf(staff.columns.dt, 'sites')
   const words = wordsOf(DT, false)
 
-  it('is split by state, and counts what has no date apart', () => {
-    const { bands, noDate } = waitingOf(lines, words)
-    expect(bands.map((b) => b.short)).toEqual(['< 1 mo', '1–3 mo', '3–6 mo', '> 6 mo'])
-    expect(noDate).toBe(21)
-    expect(sum(bands.flatMap((b) => b.parts.map((p) => p.n))) + noDate).toBe(staff.columns.dt.pending.sites)
+  it('is split by state, and keeps what has no date in a last column', () => {
+    const bands = waitingOf(lines, words)
+    expect(bands.map((b) => b.short)).toEqual(['< 1 mo', '1–3 mo', '3–6 mo', '> 6 mo', 'No date'])
+    expect(sum(bands.at(-1).parts.map((p) => p.n))).toBe(21)
+    expect(sum(bands.flatMap((b) => b.parts.map((p) => p.n)))).toBe(staff.columns.dt.pending.sites)
     expect(bands[0].parts.map((p) => p.label)).toEqual(['Ongoing', 'Problematic', 'Not started'])
   })
 
   it('of one reason is that reason only', () => {
-    const { bands, noDate } = waitingOf([lines[0]], words)
+    const bands = waitingOf([lines[0]], words)
     expect(bands.every((b) => b.parts.every((p) => p.mark === 'notFiled'))).toBe(true)
-    expect(sum(bands.flatMap((b) => b.parts.map((p) => p.n))) + noDate).toBe(412)
+    expect(sum(bands.flatMap((b) => b.parts.map((p) => p.n)))).toBe(412)
   })
 
   it("uses a contractor's own words for its drive tests", () => {

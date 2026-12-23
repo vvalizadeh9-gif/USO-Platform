@@ -94,7 +94,7 @@ describe('Why not done', () => {
     expect(within(card('ICT not approved')).queryByRole('button', { name: /show every reason again/ })).toBeNull()
     await userEvent.click(within(dt).getByRole('button', { name: /show every reason again/ }))
     expect(within(dt).getByRole('button', { name: /^See who holds/ })).toHaveFocus()
-    expect(within(dt).getByText('21 with no date')).toBeInTheDocument()
+    expect(dt).toHaveTextContent('No date')
   })
 
   it('opens the panel for the card, or for the chosen reason with every reason of Others', async () => {
@@ -107,7 +107,7 @@ describe('Why not done', () => {
     await userEvent.click(within(dt).getByRole('button', { name: /^See who holds/ }))
     await screen.findByRole('dialog', { name: 'Drive test: Others' })
     expect(asked('/kpi/status/panel').map((p) => p.f)).toEqual([
-      ['col:dt'], ['col:dt', 'reason:Handed back', 'reason:Permit', 'reason:Waiting for review', 'reason:Access road'],
+      ['col:dt'], ['col:dt', 'reason:Ongoing (from CPM)', 'reason:Waiting for re-check', 'reason:Handed back', 'reason:Permit', 'reason:Waiting for review', 'reason:Access road'],
     ])
   })
 
@@ -127,7 +127,7 @@ describe('the panel', () => {
   it('opens a part, steps back, lists the villages and exports exactly the selection', async () => {
     await open('?scope=rm:Nobakht')
     await userEvent.click(screen.getByTestId('total-dt_done'))
-    const root = await screen.findByRole('dialog', { name: 'Drive test done' })
+    const root = await screen.findByRole('dialog', { name: 'Drive-tested' })
     await userEvent.click(await within(root).findByRole('button', { name: /^Kavir Towers/ }))
     const part = await screen.findByRole('dialog', { name: 'Kavir Towers' })
     const params = { scope: 'rm:Nobakht', f: ['col:dt_done', 'contractor:Kavir Towers'] }
@@ -136,8 +136,8 @@ describe('the panel', () => {
     await userEvent.click(within(part).getByRole('button', { name: 'Open village list' }))
     expect(await within(part).findByRole('list', { name: 'Villages' })).toBeInTheDocument()
     expect(asked('/kpi/status/panel/villages')).toEqual([{ ...params, limit: 100, offset: 0 }])
-    await userEvent.click(within(part).getByRole('button', { name: 'Drive test done' }))
-    expect(await screen.findByRole('dialog', { name: 'Drive test done' })).toBeInTheDocument()
+    await userEvent.click(within(part).getByRole('button', { name: 'Drive-tested' }))
+    expect(await screen.findByRole('dialog', { name: 'Drive-tested' })).toBeInTheDocument()
   })
 })
 

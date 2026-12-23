@@ -7,7 +7,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 vi.mock('../../api/client', () => ({ default: { get: vi.fn(), put: vi.fn() } }))
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
 vi.mock('../../context/ToastContext', () => ({ useToast: () => toast }))
-vi.mock('../../components/pageMode', () => ({ useFillPage: () => {} }))
+vi.mock('../../components/NotificationCenter', () => ({ default: () => null }))
+vi.mock('../../context/AuthContext', () => ({
+  useAuth: () => globalThis.withSeededAccess({ user: { full_name: 'Pat Person', role: { name: 'Viewer' } } }),
+}))
 
 const api = (await import('../../api/client')).default
 const Funnel = (await import('./Funnel')).default
@@ -69,7 +72,7 @@ describe('the rules', () => {
 
   it('says the pass rate, the tooltip and the pill in words', () => {
     expect(passText(STEPS[1])).toBe('70% of all villages')
-    expect(passText(STEPS[5])).toBe('40% of Drive Test')
+    expect(passText(STEPS[5])).toBe('40% of drive-tested')
     expect(passText(STEPS[0])).toBeNull()
     expect(tipLines(STEPS[2], 1000)).toEqual(['500 villages', '50% of all villages', '71% of on air', '9 this month'])
     expect(pill(20)).toMatchObject({ up: true, text: '20%', label: 'Up 20% on last month' })
@@ -96,7 +99,7 @@ describe('the funnel', () => {
     ])
     expect(links[0]).toHaveAccessibleName('Assigned: 1,000 villages. Open in Insights')
     expect(links[1]).toHaveAccessibleName('On air: 700 villages, 70% of all villages, 12 this month. Open in Insights')
-    expect(links[4]).toHaveAccessibleName(/CRA approved: 250 villages, 25% of all villages, 50% of Drive Test, 4 this month/)
+    expect(links[4]).toHaveAccessibleName(/CRA approved: 250 villages, 25% of all villages, 50% of drive-tested, 4 this month/)
   })
 
   it('shows villages everywhere and sites only under assigned, on air and Drive Test', () => {
@@ -107,8 +110,8 @@ describe('the funnel', () => {
 
   it('marks the bottleneck once, on the weakest step, with a chip', () => {
     const { container } = draw()
-    expect(container.querySelectorAll('.rt-ping')).toHaveLength(1)
-    expect(screen.getByText('Bottleneck')).toBeInTheDocument()
+    expect(container.querySelectorAll('.rt-worst')).toHaveLength(1)
+    expect(screen.getAllByText('Bottleneck')).toHaveLength(1)
   })
 
   it('draws bars in proportion to villages', () => {
@@ -135,25 +138,23 @@ describe('the page', () => {
 
   it('shows the month, four tiles with their change, and hides a change it cannot compare', async () => {
     open()
-    expect(await screen.findByRole('heading', { level: 1, name: 'Overview' })).toBeInTheDocument()
-    expect(screen.getByText('Azar 1405, day 23 of 30')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Rollout today' })).toBeInTheDocument()
+    expect(screen.getByText('Azar 1405, day 23 of 30. Updated 08:40')).toBeInTheDocument()
     expect(screen.getByLabelText('Up 20% on last month')).toBeInTheDocument()
     expect(screen.getByLabelText('Down 50% on last month')).toBeInTheDocument()
     // 0% is shown as a change; no previous data shows none at all.
     expect(screen.getAllByLabelText(/on last month$/)).toHaveLength(3)
     expect(screen.getByLabelText(/ICT approved, last six months: not recorded, not recorded/)).toBeInTheDocument()
-    expect(screen.getByText('Live, updated 08:40')).toBeInTheDocument()
   })
 
-  it('lists the best and worst three provinces by number and by rate, each opening the Map', async () => {
+  it('lists the best and worst three provinces by number or by share, each opening the Map', async () => {
     open()
-    const lists = (await screen.findAllByRole('heading', { level: 3 })).map((h) => h.closest('.rt-lb'))
-    expect(lists).toHaveLength(4)
-    const [most, highest, fewest, lowest] = lists
-    expect(within(most).getAllByRole('link').map((a) => a.textContent)).toEqual(['1Tehran90', '2Fars70', '3Qom60'])
-    expect(within(highest).getAllByRole('link')[0]).toHaveTextContent('1Qom80%')
-    expect(within(fewest).getAllByRole('link')[2]).toHaveTextContent('31Semnan1')
-    expect(within(lowest).getAllByRole('link')[0].getAttribute('href')).toBe(`/reports/map?province=${encodeURIComponent('ایلام')}`)
+    const links = async (name) => within(await screen.findByRole('region', { name })).getAllByRole('link')
+    expect((await links('Highest')).map((a) => a.textContent)).toEqual(['1Tehran90', '2Fars70', '3Qom60'])
+    expect((await links('Lowest'))[2]).toHaveTextContent('31Semnan1')
+    fireEvent.click(screen.getByRole('button', { name: 'Share' }))
+    expect((await links('Highest'))[0]).toHaveTextContent('1Qom80%')
+    expect((await links('Lowest'))[0]).toHaveAttribute('href', `/reports/map?province=${encodeURIComponent('ایلام')}`)
   })
 
   it('turns the Monday email on and off', async () => {

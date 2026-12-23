@@ -1,6 +1,6 @@
-// UEP-47 smoke: the one 52px page header (Design C) on User activity, at 1440×900 and 1366×768, in
-// both themes; Home has its own top bar instead (home.spec.js), and so do the framed
-// pages (shell/framedPages.js). The header is exactly 52px, the page does not scroll, and nothing logs a console error.
+// The one-row top bar of the framed pages (shell/framedPages.js) on User activity, at 1440×900 and
+// 1366×768, light whichever theme is stored; Home has its own (home.spec.js). The title row is exactly
+// 48px, the page does not scroll, and nothing logs a console error.
 import { expect, test } from '@playwright/test'
 import { signIn } from './mockApi.js'
 
@@ -10,7 +10,7 @@ const PAGES = [
 
 for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]) {
   for (const theme of ['light', 'dark']) {
-    test.describe(`${viewport.width}×${viewport.height} ${theme}`, () => {
+    test.describe(`${viewport.width}×${viewport.height}, ${theme} stored`, () => {
       test.use({ viewport })
       for (const p of PAGES) {
         test(p.name, async ({ page }) => {
@@ -24,9 +24,9 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768
           await page.waitForLoadState('networkidle')
           const header = page.getByTestId('page-header')
           await expect(header).toHaveCount(1)
-          expect((await header.boundingBox()).height).toBe(52)
+          expect((await header.boundingBox()).height).toBe(48)
           await expect(page.locator('.uep-header')).toHaveCount(0)
-          await expect(page.locator('body')).toHaveClass(new RegExp(theme))
+          await expect(page.locator('body')).toHaveClass(/light/)
           await expect(page.getByRole('complementary', { name: 'Side bar' })).toBeVisible()
           if (p.fits) {
             const doc = await page.evaluate(() => [document.scrollingElement.scrollHeight, window.innerHeight])
