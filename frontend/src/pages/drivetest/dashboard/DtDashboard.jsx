@@ -38,7 +38,8 @@ export default function DtDashboard() {
   return (
     <InsightsPage
       title="Drive test"
-      note={data?.status_today_only ? `Totals at end of ${data.year}, pending as of today` : undefined}
+      oneRow
+      note={data?.status_today_only ? 'Pending as of today' : undefined}
       view={[unit, scope.year, scope.provinceId, scope.contractorId].join('|')}
       filters={<ScopeFilters units={UNITS} data={data} isContractor={isContractor} {...page} />}
       onExport={mayExport ? exportAll : undefined}

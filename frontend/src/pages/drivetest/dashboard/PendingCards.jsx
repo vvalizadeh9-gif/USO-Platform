@@ -9,10 +9,10 @@ import { WAITING_LEGEND } from './model'
 const NowTag = ({ past }) => (past ? <span className="ik-tag">Now</span> : null)
 
 /** How long the pending has waited, everything or one reason. */
-export function WaitingCard({ waiting: { bands, noDate, total }, reason, unit, past, onClear, onOpen }) {
+export function WaitingCard({ waiting: { bands, total }, reason, unit, past, onClear, onOpen }) {
   return (
     <InsightsCard area="wait" title="Waiting time" beside={<NowTag past={past} />}
-      sub={`${fmtCount(total)} pending${noDate ? `, ${fmtCount(noDate)} no start date` : ''}`}
+      sub={`${fmtCount(total)} pending`}
       tools={<RoundButton glyph="arrow" label={reason ? `See the ${unit} of ${reason}` : `See the pending ${unit}`} onClick={onOpen} />}>
       <AgeColumns bands={bands} />
       {reason ? (

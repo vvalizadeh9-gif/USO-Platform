@@ -136,10 +136,10 @@ describe('DtDashboard', () => {
 
   it('says what is of now beside a past year, and writes no sum', async () => {
     await renderPage()
-    expect(screen.queryByText(/^Totals at end of/)).toBeNull()
+    expect(screen.queryByText('Pending as of today')).toBeNull()
     expect(document.querySelectorAll('.ik-sign')).toHaveLength(3)
     choose('Year', '1404')
-    expect(await screen.findByText('Totals at end of 1404, pending as of today')).toBeInTheDocument()
+    expect(await screen.findByText('Pending as of today')).toBeInTheDocument()
     expect(document.querySelectorAll('.ik-sign')).toHaveLength(0)
     expect(screen.getAllByText('Now', { selector: '.ik-tag' })).toHaveLength(2)
   })

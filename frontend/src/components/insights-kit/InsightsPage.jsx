@@ -58,6 +58,8 @@ function ExportButton({ busy, disabled, onExport }) {
  * - `className`: on the page, for the look of one app's pages.
  * - `aside`: a line of text at the right of the title row, in place of filters.
  * - `note`: a line under the title.
+ * - `oneRow`: title and filters stand in the top bar, so the content starts
+ *   right under it; the search is an icon that opens over them when used.
  * - `here`: what the search finds on this page itself (see GlobalSearch).
  * - `search`, `band`, `tools`, `head`: Admin's own top-bar search, moving band,
  *   extra top-bar buttons and title row, in place of the usual ones (UEP-84).
@@ -65,7 +67,7 @@ function ExportButton({ busy, disabled, onExport }) {
  * - `view`: a string of everything that is filtered; the charts grow again
  *   when it changes.
  */
-export default function InsightsPage({ title, switcher, filters, onExport, exports, exporting = false, exportOff = false, aside, note, back, className = '', here, search, band, tools, head, stageClass = '', view = '', children }) {
+export default function InsightsPage({ title, switcher, filters, onExport, exports, exporting = false, exportOff = false, aside, note, back, oneRow = false, className = '', here, search, band, tools, head, stageClass = '', view = '', children }) {
   useFillPage()
   useRegisterHeader()
   const { apps, phone } = useShell()
@@ -75,14 +77,26 @@ export default function InsightsPage({ title, switcher, filters, onExport, expor
   const exportButton = onExport && (exports
     ? <ExportMenu files={exports} busy={exporting} onPick={onExport} />
     : <ExportButton busy={exporting} disabled={exportOff} onExport={onExport} />)
+  const inBar = oneRow && !phone
+  const titleRow = head ?? (
+    <div className="ik-head" data-testid="page-header">
+      {back && <Link to={back.to} className="ik-round" aria-label={back.label} title={back.label}><Glyph name="back" /></Link>}
+      {note ? <div className="ik-titled"><h1><i>{title}</i></h1><p>{note}</p></div> : <h1><i>{title}</i></h1>}
+      {phone && exportButton}
+      {switcher}
+      {filters && <div className="ik-filters" role="group" aria-label="Filters">{filters}</div>}
+      {aside && <p className="ik-aside">{aside}</p>}
+    </div>
+  )
   return (
     <TipProvider>
-      <div className={`ik-page ${className} ${motion}`.replace(/\s+/g, ' ').trim()}>
+      <div className={`ik-page ${inBar ? 'is-one-row' : ''} ${className} ${motion}`.replace(/\s+/g, ' ').trim()}>
         <div className="ik-band" aria-hidden="true"><div>{band ?? <BandWaves once />}</div></div>
         {!phone && (
           <header className="ik-top uep-chrome" data-testid="insights-top-bar">
+            {inBar && titleRow}
             {search ?? <GlobalSearch apps={apps} compact here={here} />}
-            <span className="ik-spacer" />
+            {!inBar && <span className="ik-spacer" />}
             {exportButton}
             {tools}
             <NotificationCenter user={user} />
@@ -90,14 +104,7 @@ export default function InsightsPage({ title, switcher, filters, onExport, expor
           </header>
         )}
         <div className={`ik-stage ${stageClass}`.trim()}>
-          {head ?? <header className="ik-head" data-testid="page-header">
-            {back && <Link to={back.to} className="ik-round" aria-label={back.label} title={back.label}><Glyph name="back" /></Link>}
-            {note ? <div className="ik-titled"><h1><i>{title}</i></h1><p>{note}</p></div> : <h1><i>{title}</i></h1>}
-            {phone && exportButton}
-            {switcher}
-            {filters && <div className="ik-filters" role="group" aria-label="Filters">{filters}</div>}
-            {aside && <p className="ik-aside">{aside}</p>}
-          </header>}
+          {!inBar && titleRow}
           {children}
         </div>
       </div>

@@ -480,7 +480,7 @@ button.ik-field {
 .ik-soon strong { color: var(--uep-hm-ink); font: var(--uep-weight-semibold) 32px/40px var(--uep-font-title); letter-spacing: -0.03em; }
 
 /* How long it has waited. */
-.ik-ages { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(6, 1fr); list-style: none; }
+.ik-ages { flex: 1; min-height: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); list-style: none; }
 .ik-page .ik-ages { margin: 0 -8px; }
 .ik-ages li { display: grid; grid-template-rows: minmax(0, 1fr) 26px; min-width: 0; border-radius: var(--uep-hm-r-tile); text-align: center; }
 .ik-ages li:hover { background: var(--uep-hm-fill); }
@@ -677,12 +677,40 @@ html[data-uep-motion='reduce'] :is(.ik-side, .ik-page, .ik-drawer-root, .ik-tip)
   .ik-totals[data-parts='3'] .ik-sign { top: 12px; }
   .ik-board { grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr) minmax(0, 1.16fr); }
   .is-wait > .ik-legend { gap: 10px; }
+  .ik-ages:has(li:nth-child(7)) .ik-mon { font-size: 12px; }
+}
+
+/* ---- 9b. One row (`oneRow`): title, filters and search share the top bar, so
+   the numbers start right under it. The cards below the chart speak lower. ---- */
+.is-one-row {
+  .ik-band { height: calc(var(--top) + 52px); }
+  .ik-head { flex: 1; min-width: 0; }
+  .ik-head h1 { font-size: 28px; line-height: 36px; }
+  .ik-head .ik-titled h1 { font-size: 24px; line-height: 28px; }
+  .ik-top .uep-search-icon { color: var(--uep-hm-ink); }
+  .ik-filters > .ik-own { flex: 0 1 auto; min-width: 96px; overflow: hidden; text-overflow: ellipsis; }
+  .ik-top .uep-search-zone.is-compact { position: relative; z-index: 7; width: 40px; height: 40px; }
+  .ik-top .uep-search-zone.is-compact .uep-search { position: absolute; right: 0; top: 0; max-width: none; }
+  .ik-top .uep-search-zone.is-compact .uep-search:not(.is-open) { width: 40px; border-color: transparent; background: none; cursor: pointer; }
+  .ik-top .uep-search-zone.is-compact .uep-search:not(.is-open):hover { background: var(--uep-hm-pale); }
+  .ik-top .uep-search:not(.is-open) :is(input, .uep-search-kbd) { opacity: 0; }
+  .ik-card h2 { font-size: 16px; line-height: 24px; }
+  .ik-card.is-trend h2 { font-size: 18px; }
+  .ik-card > header { min-height: 32px; }
+  .ik-round { width: 32px; height: 32px; }
+  /* The chosen month is marked at its name, not by a tall empty column. */
+  .ik-col[aria-pressed='true'] { background: none; }
+  .ik-col[aria-pressed='true']:hover { background: var(--uep-ik-over); }
+  .ik-col[aria-pressed='true'] > .ik-mon { align-self: center; padding: 0 12px; border-radius: var(--uep-hm-r-label); background: var(--uep-hm-soft); }
 }
 
 /* ---- 10. Tablet and phone: the page scrolls and the cards stack. ---- */
 @media (max-width: 1180px) {
   .ik-band { height: calc(var(--top) + 180px); }
   .ik-stage > * { flex-shrink: 0; }
+  .ik-page.is-one-row { grid-template-rows: auto minmax(0, 1fr); }
+  .is-one-row .ik-top.uep-chrome { flex-wrap: wrap; justify-content: flex-end; padding-block: 12px; }
+  .is-one-row .ik-head { order: 1; flex: 1 0 100%; }
   .ik-table table { min-width: 720px; }
   .ik-head { flex-wrap: wrap; height: auto; }
   .ik-filters { flex-wrap: wrap; width: 100%; margin-left: 0; }
