@@ -89,8 +89,9 @@ test.describe('Home', () => {
     await signIn(page)
     await openHome(page)
     await expect(page.locator('body')).toHaveClass(/light/)
-    await page.locator('.uh-app[data-app="drive-test"]').click()
-    await expect(page.getByRole('complementary', { name: 'Side bar' })).toBeVisible()
+    // Monthly plan still follows the theme; Drive test is light only (UEP-83).
+    await page.locator('.uh-app[data-app="monthly-plan"]').click()
+    await expect(page).toHaveURL(/monthly-plan/)
     await expect(page.locator('body')).toHaveClass(/dark/)
   })
 

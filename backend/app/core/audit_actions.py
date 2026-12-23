@@ -89,6 +89,9 @@ DATA_IMPORT_UNDONE = "data_import.undone"
 # UEP-27: a list behind a Home number downloaded as Excel.
 HOME_EXPORT = "home.export"
 
+# UEP-83: a list of the Drive test app downloaded as Excel.
+DT_APP_EXPORT = "drive_test_app.export"
+
 # ---------------------------------------------------------------------------
 # Result / status of the recorded attempt
 # ---------------------------------------------------------------------------

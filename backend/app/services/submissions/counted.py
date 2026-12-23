@@ -73,7 +73,8 @@ def cpm_rows(db: Session, user: User) -> dict:
     return {
         "no_ssv": len(rows) - counted, "counted": counted,
         "rows": [{
-            "village_id": r.village_id, "village_code": r.village_code, "village_name": r.village_name,
+            "work_item_id": r.work_item_id, "village_id": r.village_id,
+            "village_code": r.village_code, "village_name": r.village_name,
             "site_code": r.site_code, "site_type": r.site_type, "province": r.province,
             "cra_region": r.cra_region, "dt_date": r.dt_date_gregorian, "counted": r.counted is not None,
         } for r in rows[:MAX_ROWS]],
@@ -88,6 +89,7 @@ def mismatch_rows(db: Session, user: User) -> list[dict]:
     ).where(MojriTrackerStatus.ict_status == IN_TRACKER, ~scope.universe(db), ~ready.active_item_exists())
     rows = db.execute(scope.in_scope(stmt, db, user).limit(MAX_ROWS)).all()
     return [{
-        "village_id": r.village_id, "village_code": r.village_code, "village_name": r.village_name,
+        "work_item_id": r.work_item_id, "village_id": r.village_id,
+        "village_code": r.village_code, "village_name": r.village_name,
         "site_code": r.site_code, "province": r.province,
     } for r in sorted(rows, key=lambda r: (r.site_code or "", r.village_code or ""))]

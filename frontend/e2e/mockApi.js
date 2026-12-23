@@ -4,6 +4,7 @@
 // a function of the request URL, for an answer that depends on its query.
 import * as F from './fixtures.js'
 import * as W from './workFixtures.js'
+import * as DTA from './dtAppFixtures.js'
 import { villagesXlsx } from './xlsx.js'
 import { pipMy, pipRevisions } from './planFixtures.js'
 import { rpArea, rpMonth } from './rolesFixtures.js'
@@ -88,7 +89,14 @@ const ROUTES = {
   '/hc/batches': W.hcBatches,
   '/admin/contractors': W.adminContractors,
   '/hc/my/assignments': W.myAssignments,
-  '/drive-test/tests': W.dtTests,
+  '/drive-test/tests': DTA.driveTests,
+  '/drive-tests/my/queue': DTA.myQueue,
+  '/drive-tests/my/counts': DTA.myCounts,
+  '/hc/sites/history': DTA.siteHistory,
+  '/reference/problem-categories': DTA.problemCategories,
+  '/submissions/cpm-only': SB.cpmOnly(),
+  '/submissions/mine': DTA.mySubmissions,
+  '/submissions/share': SB.share(),
   '/work-items': W.workItems,
   '/work-items/counts': W.workItemCounts,
   '/explorer/sites': explorerSites,
@@ -116,6 +124,8 @@ const PATTERNS = [
   [/^\/explorer\/sites\/\d+\/letters\/files\/\d+\/sheet$/, () => letterSheet],
   [/^\/explorer\/sites\/\d+\/letters\/files\/\d+\/email$/, () => letterEmail],
   [/^\/submissions\/batches\/\d+$/, (url) => SB.batch(Number(url.split('/').pop()))],
+  [/^\/hc\/sites\/\d+\/card$/, DTA.siteCard],
+  [/^\/hc\/sites\/\d+\/history$/, () => DTA.siteEvents],
   [/^\/hc\/batches\/\d+$/, (url) => W.hcBatchDetail(Number(url.split('/').pop()))],
   [/^\/kpi\/status$/, ST.status],
   [/^\/kpi\/status\/holders$/, ST.holders],

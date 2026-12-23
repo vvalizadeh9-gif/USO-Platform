@@ -7,7 +7,7 @@ header is the page.**
 
 - **Rail (`shell/AppRail.jsx`), shown on every desktop page except Home, 200px (UEP-49).**
   Home has its own top bar on its band instead (UEP-73, `uep-home.md`).
-  A page listed in `FRAMED_PAGES` (`shell/AppShell.jsx`; Acceptance since UEP-75, Status since UEP-76, Lifecycle gaps since UEP-80)
+  A page listed in `FRAMED_PAGES` (`shell/framedPages.js`: Insights, Acceptance, Explorer and Drive test)
   has the Insights side bar (`shell/InsightsSideBar.jsx`) and its own top bar, and is
   light only. On a phone it keeps the slim header and the bottom bar.
   Top: the yellow UEP mark (links to Home), the app launcher and the collapse
@@ -138,10 +138,8 @@ from the queue pages below. No app uses it since UEP-16.
 
 The Drive test app has no Dashboard in its rail since UEP-11: the Drive Test
 dashboard (`/reports/drive-test`) is Insights → Dashboards, and the app opens
-on its first page for the role through `appRoute` (staff and contractors: HC
-check; category owners: Fix queue). The Drive test rail reads: HC check ·
-HC review · Assignment · DT review · In progress · Explorer (pages filtered by
-role as usual). **Explorer** (`/explorer`) is the site list, with a page per
+on its first page for the role through `appRoute` (staff and contractors: Health
+check; category owners: Fix queue). Its side bar is in the next section. **Explorer** (`/explorer`) is the site list, with a page per
 site (`/explorer/sites/:id`), both without the rail; `/work-items` and
 `/work-items/:id` redirect there.
 
@@ -156,31 +154,29 @@ The launcher, the Apps panel and every rail are generated from this list with
 the URL (`locate`): same path, and the most query params in common. A page's
 `also` routes make it active too, matched on their path and exact `tab`.
 
-### Drive test rail and the pipeline (UEP-06)
+### Drive test side bar (UEP-83)
 
-Health check and Drive test are one pipeline on two pages, and the step is the
-URL's `?tab=` (`lib/pipelineSteps.js`). The rail is unchanged; each step
-lights the rail item for its part of the work:
+Drawn in the frame of the Insights pages (`shell/framedPages.js`). A page is the
+URL's `?tab=`, a list on it `?view=` (`lib/dtAppAddress.js`):
 
-| Step | Route | Rail item |
-|---|---|---|
-| 1 · Assign health check | `/health-check?tab=pool` (legacy `basket`; also `/health-check`) | HC check |
-| 2 · In health check | `/health-check?tab=running` | HC check |
-| 3 · Review results | `/health-check?tab=review` (legacy `results`) | HC review |
-| 4 · Assign drive test | `/drive-test?tab=assignment` (also `/drive-test`) | Assignment |
-| 5 · With contractor | `/drive-test?tab=in-progress` | Assignment |
-| 6 · Review drive test | `/drive-test?tab=review` | DT review |
-| DT done | `/drive-test?tab=done` (links to `/drive-test/sites?bucket=done`) | — |
-| Loop · Problematic basket | `/health-check?tab=remediation` | HC check |
-| Loop · Re-routes | `/health-check?tab=reroutes` | HC check |
-| Loop · Sent back | `/drive-test?tab=sent-back` | Assignment |
-| History | `?tab=history` on either page | — |
+| Section | Entry | Route | Views | Count |
+|---|---|---|---|---|
+| Health check | Assign | `/health-check?tab=assign` | | `hc_assign` |
+| | Results | `/health-check?tab=checks` | `decide`, `open`, `done` | `hc_review` |
+| Drive test | Assign | `/drive-test?tab=assign` | | `dt_assign` |
+| | Review | `/drive-test?tab=tests` | `review`, `with` | `dt_review` |
+| | Submissions | `/submissions` | `ready`, `batches`, `follow-up`, `no-ssv` (`villages` for a coordinator who only reads); a batch is `/submissions/batches/:number` | `submit_to_ict` |
+| Exceptions | Problematic | `/health-check?tab=remediation` | `all`, `moves` | `hc_reroutes` |
+| | History | `/drive-test?tab=history` | `sites`, `tests`, `checks`, `mine` | |
+| Your work (contractor) | Health check | `/my-health-check` | | `hc_submit` |
+| | Drive tests | `/my-drive-tests` | | `dt_todo`, `dt_redo` |
+| | Submissions | `/my-submissions` | | |
 
-`/health-check?tab=dt-assign` and `?tab=dt-review` redirect to the Drive test
-page's steps and keep the rest of the query. Rail counts still come from
-`GET /me/home`. The strip's counts come from `GET /drive-test/pipeline/summary`,
-which counts through the same queue service.
-
+Older addresses go to the page they mean and keep `?q=` and late: `pool`,
+`basket`, `running`, `review`, `results`, `reroutes`, `history`, `dt-assign`
+and `dt-review` on Health check; `assignment`, `in-progress`, `sent-back`,
+`review` and `done` on Drive test. A team sees only its Fix queue
+(`/my-fix-queue`), which keeps the older look.
 
 ### Monthly plan rail (UEP-08)
 
@@ -239,8 +235,7 @@ For every queue, the Home work-card row, the app-rail badge and the page
 header show the same number: the items waiting on the signed-in user, read
 from the queue's `count` in `GET /me/home`. Pages with a header count
 (`PageHeading`, Monthly plan Plans) read that field through
-`useHomeData().counts`; `/drive-test/pipeline/summary` counts through the same
-queue service and is only the fallback while `/me/home` loads. A page that
+`useHomeData().counts`. A page that
 lists more than the waiting items shows the wider list as a filter with its
 own count, never under the same name (`pool_total` in an API).
 
@@ -290,5 +285,5 @@ definition (`plans_awaiting_pm`).
   rail is the menu and the page title is the rail label.
 - Lifecycle gaps has no map tab; `/reports/gaps?tab=map` goes to Roles
   performance › Map, the only map.
-- Remaining case: the Health check / Drive test pipeline pages keep the step
-  name as the title (the strip is the view inside one page).
+- **Drive test**: the title of a page is its own name (Assign health checks,
+  Review drive tests), its views stand beside it (UEP-83).

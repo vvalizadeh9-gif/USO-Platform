@@ -186,6 +186,8 @@ class ProblemCategoryOut(ORMModel):
     id: int
     name: str
     active: bool
+    # UEP-83: the role that gets a fix of this category.
+    owner_role_name: str | None = None
 
 
 class ProblemCategoryCreate(BaseModel):
@@ -1194,6 +1196,36 @@ class HcHistoryEvent(BaseModel):
     detail: str | None = None
     actor: str | None = None
     aging: str | None = None
+    # UEP-83: which part of the lifecycle the event belongs to and that part's
+    # own round, so a timeline can show one block per round. ``subject`` is
+    # what the event is about (the technologies, the team, the count).
+    phase: str = "health_check"  # start | health_check | drive_test | submission
+    phase_round: int = 1
+    subject: str | None = None
+
+
+class SiteHistoryRow(BaseModel):
+    """One site in Exceptions > History (UEP-83)."""
+    work_item_id: int
+    site_code: str | None = None
+    province: str | None = None
+    rejected: int = 0
+    step: str
+    teams: list[str] = []
+    changed_at: datetime | None = None
+
+
+class SiteCardOut(SiteHistoryRow):
+    """One site in short, beside its history (UEP-83)."""
+    site_type: str | None = None
+    technologies: list[str] = []
+    villages: list[SiteVillage] = []
+
+
+class SiteHistoryPage(BaseModel):
+    rows: list[SiteHistoryRow]
+    total: int
+    rejected_total: int
 
 
 class HcAssignmentOut(ORMModel):
@@ -1230,6 +1262,7 @@ class HcResultRow(BaseModel):
     task_id: int | None = None
     work_item_id: int
     site_code: str | None
+    province: str | None = None
     site_type: str
     overall_result: str | None
     problem_category: str | None

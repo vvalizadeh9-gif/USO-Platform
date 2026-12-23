@@ -317,6 +317,16 @@ def batch_detail(db: Session, user: User, assignment: HcAssignment) -> dict:
 # --------------------------------------------------------------------------
 # Drive test · Tests
 # --------------------------------------------------------------------------
+def _reports(dt: DriveTest | None) -> dict:
+    """UEP-83: when it was driven and its files, each with its village (none on
+    files from before SSV reports were kept per village)."""
+    return {
+        "execution_date": dt.execution_date if dt else None,
+        "reports": [{"id": e.id, "village_id": e.village_id, "name": e.original_filename, "size": e.size_bytes}
+                    for e in (dt.evidence if dt else [])],
+    }
+
+
 def tests_list(
     db: Session,
     user: User,
@@ -389,6 +399,7 @@ def tests_list(
             "assigned_by": users.get(assignment.assigned_by),
             "submitted_at": sla.as_datetime(dt.submitted_at) if dt else None,
             "evidence_count": len(dt.evidence) if dt else 0,
+            **_reports(dt),
             # UEP-40: what the contractor changed, on a resent drive test.
             "contractor_comment": (
                 dt.contractor_comment if dt and (assignment.round_no or 1) > 1 else None
@@ -401,7 +412,7 @@ def tests_list(
         prev = [d for d in wi.drive_tests if d.status in ("Rejected", "Returned")]
         if tab_key == "with" and prev:
             last = max(prev, key=lambda d: d.id)
-            buckets["reviewed"].append({**row, "outcome": "Sent back", "drive_test_id": last.id,
+            buckets["reviewed"].append({**row, "outcome": "Sent back", "drive_test_id": last.id, **_reports(last),
                                         "submitted_at": sla.as_datetime(last.submitted_at)})
 
     villages = villages_of(db, [wi.id for wi in items])

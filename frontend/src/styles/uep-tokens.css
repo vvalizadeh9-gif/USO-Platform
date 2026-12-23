@@ -143,7 +143,6 @@
   --uep-icon-sm: 16px;
   --uep-icon-md: 18px;
   --uep-icon-lg: 20px;
-  --uep-icon-tile: 22px;
   --uep-icon-muted-opacity: 0.55;
 
   /* ---- Motion (IBM Carbon motion) ---- */
@@ -225,7 +224,6 @@
   --uep-spark-height: 28px;
   --uep-progress-height: 6px;
   --uep-fs-queue-count: 20px;
-  --uep-fs-card-total: 24px;
   --uep-fs-flip: 17px;           /* the flip-board digits (Ranking) */
   --uep-rank-ink: #0F172A;       /* a mid-table rank tile (Ranking) */
   --uep-kpi-stagger: 60ms;
@@ -238,36 +236,19 @@
      The Health check and Drive test pipeline pages, and All sites. */
   --uep-control-height: 34px;
   --uep-row-hover: #F8F9FB;          /* a site row under the pointer */
-  --uep-selection-wash: #F7F9FE;     /* the assign panel while sites are selected */
-  --uep-selection-edge: #C9D6F8;     /* its top border then */
   --uep-on-accent-soft: rgba(255, 255, 255, 0.2);   /* number circle on the hero tile */
   --uep-on-accent-track: rgba(255, 255, 255, 0.25); /* volume-bar track on the hero tile */
-  --uep-strip-bar: 6px;
-  --uep-strip-number: 18px;
-  --uep-fs-strip-figure: 24px;
   --uep-fs-strip-figure-tight: 20px;
   --uep-table-head: 40px;
   --uep-table-row: 44px;
-  --uep-col-check: 52px;
   --uep-col-icon: 56px;
-  --uep-hit-check: 32px;
-  --uep-waiting-bar-width: 120px;
-  --uep-waiting-bar-height: 4px;
-  --uep-waiting-figure: 36px;
-  --uep-load-bar: 4px;
   --uep-search-width: 220px;
-  --uep-assign-lead: 190px;
-  --uep-review-panel: 360px;
   --uep-selected-inset: 3px;
   --uep-control-sm: 28px;          /* row buttons and icon buttons */
-  --uep-target-min: 24px;          /* WCAG 2.5.8 */
   --uep-dot: 8px;
   --uep-check-box: 16px;
   --uep-state-icon: 36px;
   --uep-state-min: 160px;
-  --uep-assign-card-min: 72px;
-  --uep-assign-card-min-tight: 64px;
-  --uep-notice-max: 640px;
   --uep-kbd-radius: 4px;
   /* Roles Performance, Status (UEP-43a): meaning colours for the three tones. */
   --uep-st-graphite: #334155;
@@ -432,7 +413,6 @@
   --uep-stage-hc-ink: #475569;
   --uep-stage-dt-ink: #1E40AF;
   --uep-stage-plans-ink: #5F6B7E;
-  --uep-step-line: #C4CCD8;
   --uep-lh-display: 36px;
   --uep-lh-figure: 40px;  /* IBM Plex at 32px needs 40px; 38 clipped it */
   --uep-lh-heading: 24px;
@@ -450,7 +430,6 @@
   --uep-kpi-down-ink: #C5362F;
   --uep-kpi-bar: #5CC4B3;
   /* Waiting bars up to the SLA (UEP-13 §3.9). */
-  --uep-bar-neutral: #9AA3B2;
   --uep-shadow-1: 0 1px 2px rgba(20, 27, 43, 0.04);
   /* Hover (UEP-14 §3.8): rows, rail, menus, buttons, cards, segments; the
      strong one for steppers and icon buttons. #F9FAFB was too faint. */
@@ -473,25 +452,12 @@
   --uep-stage-dt: var(--uep-app-drive-test);
   --uep-stage-dt-tint: var(--uep-app-drive-test-tint);
   --uep-stage-dt-tint-hover: #DDEEEC;
-  --uep-ready: #1D7A4B;
-  --uep-not-ready: #B42F2A;
   --uep-waiting: #9A5F00;
   --uep-waiting-tint: #FCF0D9;
   /* UEP-31: the Drive test pages' calm selection and Carbon motion. A ticked
      row is lighter than Explorer's; the line under the selected strip step
      grows from the centre; a basket number bumps after an assign. */
-  --uep-work-row-selected: #F3F6FD;
-  --uep-step-line: 3px;
-  --uep-dur-press: 100ms;
-  --uep-dur-check-pop: 180ms;
-  --uep-dur-swap: 220ms;
-  --uep-dur-step-line: 240ms;
-  --uep-dur-fill: 600ms;
-  --uep-dur-bump: 600ms;
   --uep-dur-count: 700ms;
-  --uep-assign-column: 232px;
-  --uep-inbox-list: 360px;
-  --uep-my-hc-cards: 280px;
   /* Monthly plan (UEP-18). The PIP line and dots are 3:1 on white (#9AA1AE
      was not); the light accent is "waiting" and the area under the actual
      line; months after the planned one are shaded; red on a selected row. */
@@ -501,13 +467,6 @@
   --uep-danger-on-accent: #FFD6D2;
 
   /* Submissions (UEP-21) */
-  --uep-sb-panel: 264px;             /* Ready's reason panel */
-  --uep-sb-side: 300px;              /* a draft batch's right column */
-  --uep-sb-village-row: 36px;        /* a site's expanded village row */
-  --uep-sb-figure: 28px;             /* a view tile's figure */
-  --uep-sb-tile-icon: 36px;          /* a card header's tile */
-  --uep-sb-letter-dot: 18px;         /* one of a batch's three letter bars */
-  --uep-sb-bar: 6px;                 /* segmented Mojri bar, cycle bar */
 
   /* Acceptance cases (UEP-22): Filing and Insights › Acceptance baskets.
      Yellow is waiting, red rejected / late / no comment, green approved only. */
@@ -915,6 +874,7 @@ body.dark .uui {
   --uep-ik-air: #1e40af;         /* drive-tested */
   --uep-ik-air-pale: #9db2e6;
   --uep-ik-done: #0b7a5b;        /* accepted */
+  --uep-ik-done-soft: #def1e8;   /* behind a green icon */
   --uep-ik-wait: #e0a100;        /* waiting, in review */
   --uep-ik-wait-ink: #855b00;
   --uep-ik-bad: #c02a30;         /* rejected, missed, gap */

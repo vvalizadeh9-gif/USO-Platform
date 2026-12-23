@@ -35,7 +35,7 @@ function renderSearch(role = 'PM') {
 describe('matchPages', () => {
   it('finds a page by its label and every page of an app by the app name', () => {
     const apps = appsFor('PM')
-    expect(matchPages(apps, 'problematic').map((p) => p.label)).toEqual(['Problematic basket'])
+    expect(matchPages(apps, 'problematic').map((p) => p.label)).toEqual(['Problematic'])
     expect(matchPages(apps, 'monthly').map((p) => p.label)).toEqual(['Plans', 'History', 'Internal PIP'])
     expect(matchPages(apps, '  ')).toEqual([])
   })
@@ -94,7 +94,7 @@ describe('GlobalSearch', () => {
 
     // Every Drive test page matches ("Health checks…" in its description);
     // the list stops at six, so name one inside the first six.
-    expect(screen.getByRole('option', { name: /Tests/ })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: /Results/ })).toBeInTheDocument()
     expect(screen.getAllByRole('option').length).toBeLessThanOrEqual(6)
     expect(api.get).not.toHaveBeenCalled()
   })

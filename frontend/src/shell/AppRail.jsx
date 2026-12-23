@@ -72,7 +72,7 @@ function AppBlock({ app, activePage, counts, late }) {
 }
 
 function RailItem({ app, page, active, counts, late }) {
-  const count = page.railCount === false ? 0 : pageCount(page, counts)
+  const count = pageCount(page, counts)
   // UEP-32: the count turns into a red pill when the page has late items.
   const lateCount = pageCount(page, late) || 0
   const muted = page.mutedQueues?.some((key) => counts[key] > 0)

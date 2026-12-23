@@ -1,29 +1,41 @@
 # Submissions: the two-week routine (owner)
 
-Drive test › Submissions (Drive test app, under Tests) sends the villages whose drive test is done to ICT HQ,
+Drive test › Submissions sends the villages whose drive test is done to ICT HQ,
 keeps UEP's own record of what went, and lists what ICT HQ has not registered.
+The list is on the left; what you do with it is on the card at the right.
 
-1. **Open Ready to submit.** It lists every drive-tested village not yet sent,
-   by site. *By reason* on the right narrows it (New DT site, Missed, Became
-   هدف, Re-send); *New since* shows only what became ready since the last
-   letter. Untick anything that should wait.
-2. **Create the draft batch.** *Create draft batch #n* locks the ticked villages
-   so nobody sends them twice. On the batch page, remove a village with ×, or
-   *Cancel draft* to release them all.
-3. **Download the Excel and send the letter.** The button in the batch header
-   downloads `MTN_Irancell_Drive_Test_n.xlsx` in ICT's 18-column format. Send it
-   with the MTN letter as usual.
-4. **Mark as sent.** Enter the MTN letter number and its Shamsi date, attach
-   the scan, and press *Mark as sent*. When ICT HQ and CRA HQ forward it, add
-   their letters on the batch page (*Add letter*); both are optional.
-5. **Follow up.** Mojri confirms receipt about a month later. *Follow up with
-   ICT* lists villages sent 30+ days before the latest Mojri file and still not
-   in it. Select them, *Export list for ICT*, then *Mark raised with ICT*; or
-   *Send again* to put a village back in Ready for the next batch. A village
-   leaves the list by itself when a newer Mojri file shows it.
+1. **Open Ready.** It lists every drive-tested village not yet sent, by site.
+   Filter it by reason (New DT site, Missed, Became هدف, Re-send) or with *New
+   since*, which shows only what became ready since the last letter. Tick the
+   sites that should go, or the box at the top for all of them. Open the number
+   in **Villages** to leave single villages out. A village without an SSV report
+   cannot be ticked.
+2. **Create the draft.** *Create draft #n* locks the ticked villages so nobody
+   sends them twice. In the batch you can remove a village, or *Cancel draft* to
+   release them all.
+3. **Share it with ICT.** *Share* gives a link, the Excel in ICT's 18-column
+   format, or the ZIP with the SSV reports. Tick villages first to share only
+   those. A link works 7 days, only for people signed in to UEP who may act in
+   Submissions, and you can turn it off.
+4. **Mark as sent.** Enter the number of the MTN letter and its date, typed or
+   from the calendar, and press *Mark as sent*. You may add the PDF now or later:
+   *Add PDF* stays on a sent batch. The number and the date cannot be changed
+   after sending. When ICT HQ and CRA HQ forward the letter, add theirs too; both
+   are optional.
+5. **Follow up.** Mojri confirms receipt about a month later. *Follow up* lists
+   villages sent 30+ days before the latest Mojri file and still not in it. Tick
+   them, export the list, then *Mark raised*; or *Send again* to put a village
+   back in Ready. A village leaves the list by itself when a newer Mojri file
+   shows it.
 
-The PM picks the owner with **Change owner** on Ready to submit. The owner must
-be an active Coordinator account; an Admin creates one in Admin › Users & roles.
+**No SSV** lists sites that are DT done in CPM and have no report in UEP. *Send
+to ICT after all* moves one to Ready. The view is hidden while it is empty.
 
-If the page says *Mojri data is n days old*, ask the PM to upload the current
-Mojri file with its date: until then the follow-up count is paused on purpose.
+The PM picks the owner with **Change owner** on Ready. The owner must be an
+active Coordinator account; an Admin creates one in Admin › Users & roles. Other
+coordinators see their own provinces and change nothing.
+
+If the page says the Mojri data is old, ask the PM to upload the current Mojri
+file with its date: until then the follow-up count is paused on purpose.
+
+Contractors see their own part: `drive-test-contractor.md`.

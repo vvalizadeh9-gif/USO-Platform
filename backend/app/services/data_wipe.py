@@ -60,6 +60,7 @@ from app.models.submission import (
     SubmissionItem,
     SubmissionLetterFile,
     SubmissionPackageLink,
+    SubmissionPackageLinkVillage,
 )
 from app.models.workitem import (
     Assignment,
@@ -125,6 +126,7 @@ WIPE_ORDER: tuple[tuple[str, Table], ...] = (
     # Submissions to ICT (UEP-21). Items are keyed by village; a batch means
     # nothing once its villages are gone, nor its letters' metadata. The
     # sightings reference cpm_import_batches. The owner setting stays.
+    ("submission_package_link_villages", SubmissionPackageLinkVillage.__table__),
     ("submission_package_links", SubmissionPackageLink.__table__),
     ("submission_items", SubmissionItem.__table__),
     ("submission_batches", SubmissionBatch.__table__),

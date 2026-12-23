@@ -5,7 +5,7 @@ never depends directly on the calendar library (easy to swap later).
 """
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date, datetime, time
 from functools import lru_cache
 from zoneinfo import ZoneInfo
 
@@ -97,6 +97,11 @@ SHAMSI_MONTHS_EN = [
     "Farvardin", "Ordibehesht", "Khordad", "Tir", "Mordad", "Shahrivar",
     "Mehr", "Aban", "Azar", "Dey", "Bahman", "Esfand",
 ]
+
+
+def start_of_day(day: date) -> datetime:
+    """Midnight in Tehran, for a fact recorded by its day only."""
+    return datetime.combine(day, time.min, tzinfo=TEHRAN)
 
 
 def month_name_en(month: int) -> str:

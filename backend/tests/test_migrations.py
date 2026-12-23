@@ -491,3 +491,38 @@ def test_round_index_replaces_the_village_authority_index(engine):
 
     _downgrade(engine, "e9a4c7b2d153")
     assert _submission_indexes(engine) == before
+
+
+def test_village_package_links_round_trip_with_links_of_both_kinds(engine):
+    """d8b1f4c6a2e9 (UEP-83): batch links survive up and down; a village link
+    is deleted by the downgrade, before ``batch_id`` is required again."""
+    def nullable() -> bool:
+        columns = sa.inspect(engine).get_columns("submission_package_links")
+        return next(c["nullable"] for c in columns if c["name"] == "batch_id")
+
+    _wipe(engine)
+    _upgrade(engine, "c5e8b2d7f1a3")
+    assert not nullable()
+    add = "INSERT INTO submission_package_links (batch_id, token, expires_at) VALUES ({}, '{}', now())"
+    with engine.begin() as conn:
+        batch = conn.execute(sa.text(
+            "INSERT INTO submission_batches (number, status) VALUES (1, 'sent') RETURNING id")).scalar()
+        conn.execute(sa.text(add.format(batch, "batch")))
+    _upgrade(engine)
+    assert nullable()
+    with engine.begin() as conn:
+        site = conn.execute(sa.text("INSERT INTO sites (site_code) VALUES ('S-1') RETURNING id")).scalar()
+        item = conn.execute(sa.text(
+            f"INSERT INTO work_items (site_id, site_type, current_stage) VALUES ({site}, 'New', 'New')"
+            " RETURNING id")).scalar()
+        village = conn.execute(sa.text(
+            f"INSERT INTO villages (work_item_id) VALUES ({item}) RETURNING id")).scalar()
+        link = conn.execute(sa.text(add.format("NULL", "villages") + " RETURNING id")).scalar()
+        conn.execute(sa.text("INSERT INTO submission_package_link_villages (link_id, village_id)"
+                             f" VALUES ({link}, {village})"))
+    _downgrade(engine, "c5e8b2d7f1a3")
+    assert not nullable()
+    with engine.connect() as conn:
+        assert conn.execute(sa.text("SELECT token FROM submission_package_links")).scalars().all() == ["batch"]
+    _upgrade(engine)
+    assert nullable()

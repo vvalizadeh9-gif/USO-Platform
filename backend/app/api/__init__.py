@@ -12,6 +12,7 @@ from app.api import (
     data_import,
     daybook,
     drive_test,
+    dt_app,
     explorer,
     gaps,
     health_check,
@@ -43,6 +44,7 @@ api_router.include_router(explorer.router)
 api_router.include_router(workflow.router)
 api_router.include_router(health_check.router)
 api_router.include_router(drive_test.router)
+api_router.include_router(dt_app.router)
 api_router.include_router(acceptance.router)
 api_router.include_router(my_work.router)
 api_router.include_router(acceptance_cases.router)

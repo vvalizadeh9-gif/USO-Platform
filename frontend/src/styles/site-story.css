@@ -1,0 +1,28 @@
+/* A site's path and history (UEP-83, work-kit/SitePath and SiteStory). */
+.ss-path { position: relative; display: grid; grid-template-columns: repeat(4, 1fr); margin: 4px 0 16px; text-align: center; }
+.ss-path span { position: relative; display: grid; justify-items: center; align-content: start; gap: 4px; color: var(--uep-hm-sub); line-height: 18px; white-space: nowrap; }
+.ss-path span b { display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--uep-radius-pill); background: var(--uep-ik-off); box-shadow: 0 0 0 4px var(--uep-hm-card); }
+.ss-path .is-past { color: var(--uep-hm-ink); }
+.ss-path .is-past b { background: var(--uep-ik-done); color: var(--uep-hm-card); }
+.ss-path .is-now { color: var(--uep-hm-ink); font-weight: var(--uep-weight-semibold); }
+.ss-path .is-now b { background: var(--uep-hm-yellow); }
+.ss-path .is-bad b { background: var(--uep-hm-late); color: var(--uep-hm-card); }
+.ss-path u { position: absolute; inset: 13px 12.5% auto; height: 2px; background: var(--uep-hm-line); }
+.ss-path u i { display: block; width: calc(100% * var(--at) / 3); height: 100%; background: var(--uep-ik-done); transition: width 600ms var(--uep-ease-calm); }
+
+.ss-story :is(h3, p, ol) { margin: 0; padding: 0; }
+.ss-story ol { list-style: none; }
+.ss-now { display: flex; gap: 12px; padding: 12px; border-radius: var(--uep-hm-r-tile); background: var(--uep-hm-soft); }
+.ss-story p.ss-now { margin-bottom: 16px; padding: 12px; }
+.ss-story section + section { margin-top: 8px; padding-top: 16px; border-top: 1px solid var(--uep-hm-line); }
+:is(.ik-page, .ik-drawer-root) .ss-story h3 { margin: 0 0 8px; padding: 0; color: var(--uep-hm-sub); font: var(--uep-weight-semibold) 14px/20px var(--uep-font-text); letter-spacing: 0; }
+.ss-story li { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; padding: 3px 0 16px 38px; }
+.ss-story li > i { position: absolute; left: 0; top: 0; display: grid; place-items: center; width: 26px; height: 26px; border-radius: var(--uep-radius-pill); background: var(--uep-ik-off); }
+.ss-story li.is-bad > i { background: var(--uep-hm-late); color: var(--uep-hm-card); }
+.ss-story li.is-good > i { background: var(--uep-ik-done); color: var(--uep-hm-card); }
+.ss-story li:not(:last-child)::after { content: ''; position: absolute; left: 12px; top: 30px; bottom: -1px; width: 2px; background: var(--uep-hm-line); }
+.ss-story time { color: var(--uep-hm-sub); white-space: nowrap; }
+.ss-story li p { grid-column: 1 / -1; overflow-wrap: anywhere; }
+.ss-story li p:lang(fa) { font-family: var(--uep-font-text); text-align: left; }
+.ss-story .is-by { color: var(--uep-hm-sub); }
+[data-uep-motion='reduce'] .ss-path u i { transition: none; }

@@ -20,6 +20,14 @@ const FRAMED_PAGES = [
   // Explorer (UEP-81)
   { path: '/explorer', sideBar: false },
   { path: '/explorer/sites/:workItemId', sideBar: false },
+  // Drive test (UEP-83)
+  { path: '/health-check', sideBar: true },
+  { path: '/drive-test', sideBar: true },
+  { path: '/submissions', sideBar: true },
+  { path: '/submissions/batches/:number', sideBar: true },
+  { path: '/my-health-check', sideBar: true },
+  { path: '/my-drive-tests', sideBar: true },
+  { path: '/my-submissions', sideBar: true },
 ]
 
 /** The page's frame, or undefined for a page that is not framed. */

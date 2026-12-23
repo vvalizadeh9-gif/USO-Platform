@@ -20,13 +20,15 @@ const PAGE_GLYPH = {
   dashboards: 'drive-test', 'acceptance-dashboard': 'acceptance', status: 'status', map: 'map',
   activity: 'activity', ranking: 'ranking', gaps: 'gaps',
   'ict-filing': 'edit', 'cra-filing': 'edit', 'my-basket': 'tray', 'ict-validation': 'seal', 'cra-validation': 'seal',
+  'hc-assign': 'assign', 'hc-checks': 'checks', 'dt-assign': 'assign', 'dt-tests': 'tests', submissions: 'submit',
+  remediation: 'basket', history: 'history', 'hc-check': 'checks', 'in-progress': 'tests', 'my-submissions': 'submit',
 }
 
 /** The caption of a group of pages, over its first page. */
 const captionOf = (page, before) => (page.section && page.section !== before?.section ? page.section : null)
 
 function PageLink({ app, page, active, counts }) {
-  const count = page.railCount === false ? null : pageCount(page, counts)
+  const count = pageCount(page, counts)
   // Work that waits for somebody else is a quiet number (UEP-32).
   const others = page.mutedQueues?.some((key) => counts[key] > 0)
   return (

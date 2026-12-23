@@ -98,6 +98,15 @@ def in_mojri() -> ColumnElement[bool]:
     )
 
 
+def went_to_ict() -> ColumnElement[bool]:
+    """UEP-83: this village is with ICT: sent in a batch and not marked Send
+    again, or listed by the Mojri tracker. Expects ``Village`` in the query."""
+    sent = select(SubmissionItem.village_id).where(
+        SubmissionItem.superseded_at.is_(None), SubmissionItem.sent_at.isnot(None))
+    listed = select(MojriTrackerStatus.village_id).where(MojriTrackerStatus.ict_status == IN_TRACKER)
+    return or_(Village.id.in_(sent), Village.id.in_(listed), Village.counted_as_sent_import_id.isnot(None))
+
+
 def item_select(*columns):
     """Items with their batch, village location and Mojri status joined."""
     return scope.located(
@@ -126,6 +135,7 @@ def late_rows(db: Session, user: User, c: MojriClock | None = None) -> list[dict
     return [
         {
             "item_id": r.id, "batch_number": r.number, "village_id": r.village_id,
+            "work_item_id": r.work_item_id,
             "site_code": r.site_code, "site_type": r.site_type,
             "village_code": r.village_code, "village_name": r.village_name,
             "province": r.province, "cra_region": r.cra_region,

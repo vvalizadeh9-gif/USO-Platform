@@ -15,12 +15,13 @@ from fastapi import (
     UploadFile,
 )
 from sqlalchemy import select
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.core import audit_actions
 from app.core.access import Feature as F, require_access
 from app.core.database import get_db
 from app.core.deps import (
+    CONTRACTOR,
     ADMIN,
     COORDINATOR,
     PM,
@@ -54,9 +55,12 @@ from app.schemas import (
     HcReviewSubmit,
     HcTaskResultSubmit,
     HcTechnologyOut,
+    SiteCardOut,
+    SiteHistoryPage,
 )
 from app.services import hc_queues
 from app.services import health_check as hc
+from app.services import site_history_list as site_list
 from app.services import contractor_load, dt_workflow, evidence_store, pipeline, undo
 from app.services.action_queues import sla
 from app.services.action_queues.context import QueueContext
@@ -273,7 +277,7 @@ def hc_results(
             HcTask.work_item_id.in_(visible_work_item_ids(user, db)),
         )
         .order_by(HcTask.completed_at.desc(), HcTask.id.desc())
-        .options(selectinload(HcTask.technologies))
+        .options(selectinload(HcTask.technologies), joinedload(Site.province))
         .offset(offset)
         .limit(limit)
     )
@@ -286,6 +290,7 @@ def hc_results(
         HcResultRow(
             work_item_id=task.work_item_id,
             site_code=site.site_code,
+            province=site.province.name if site.province else None,
             site_type=wi.site_type,
             overall_result=task.overall_result,
             problem_category=task.problem_category,
@@ -749,9 +754,47 @@ def decide_reroute(
     return {"status": "ok"}
 
 
+@router.get("/sites/history", response_model=SiteHistoryPage)
+def site_history_list(
+    q: str | None = Query(None, max_length=100),
+    rejected: bool = False,
+    sort: str = Query("changed", pattern=f"^({'|'.join(site_list.SORTS)})$"),
+    dir: str = Query("desc", pattern="^(asc|desc)$"),
+    limit: int = Query(100, ge=1, le=500),
+    offset: int = Query(0, ge=0),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """UEP-83: every site in the caller's scope with its rejections, where it
+    is now and its last change. Same scope as one site's history below."""
+    return site_list.site_list(db, user, q=q, rejected=rejected, sort=sort,
+                               descending=dir == "desc", limit=limit, offset=offset)
+
+
+def _assert_site_in_scope(db: Session, user: User, work_item_id: int) -> None:
+    """Same answer for absent and out-of-scope, as everywhere else here."""
+    if work_item_id not in set(db.execute(visible_work_item_ids(user, db)).scalars()):
+        raise HTTPException(404, "Site not found")
+
+
+@router.get("/sites/{work_item_id}/card", response_model=SiteCardOut)
+def site_card(
+    work_item_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """UEP-83: the site beside its history: where it is now, its villages."""
+    _assert_site_in_scope(db, user, work_item_id)
+    card = site_list.site_card(db, work_item_id)
+    if card is None:
+        raise HTTPException(404, "Site not found")
+    return card
+
+
 @router.get("/sites/{work_item_id}/history", response_model=list[HcHistoryEvent])
 def site_history(
     work_item_id: int,
+    start: bool = False,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
@@ -767,12 +810,9 @@ def site_history(
     Scoped like everything else now. Nobody who could legitimately see the site
     loses anything.
     """
-    if work_item_id not in set(
-        db.execute(visible_work_item_ids(user, db)).scalars()
-    ):
-        # Same answer for absent and out-of-scope, as everywhere else here.
-        raise HTTPException(404, "Site not found")
-    return hc.site_history(db, work_item_id)
+    _assert_site_in_scope(db, user, work_item_id)
+    return hc.site_history(db, work_item_id, with_start=start,
+                           for_contractor=user.role.name == CONTRACTOR)
 
 
 def _assert_may_work_fix(user: User, rem: HcRemediation) -> None:

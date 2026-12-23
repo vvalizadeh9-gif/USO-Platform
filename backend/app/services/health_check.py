@@ -16,7 +16,7 @@ from sqlalchemy import Select, false, func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.deps import CONTRACTOR
-from app.core.jalali import parse_shamsi
+from app.core.jalali import parse_shamsi, start_of_day
 from app.models.health_check import (
     HcAssignment,
     HcRemediation,
@@ -28,6 +28,7 @@ from app.models.workitem import Assignment, DriveTest, Site, WorkItem
 from app.services import cpm_columns as C
 from app.services.tech_parser import parse_technologies
 from app.services.action_queues.sla import category_sla_days
+from app.services.submissions.history import submission_events
 from app.services.visibility import apply_work_item_scope, visible_work_item_ids
 from app.services.workflow import refresh_stage
 
@@ -1077,12 +1078,23 @@ def imported_actor(db: Session, record, actor: str | None) -> str | None:
     return f"{label} · by {actor}" if actor else label
 
 
-def site_history(db: Session, work_item_id: int) -> list[dict]:
+#: ``created_at`` (the fallback submission time) is cut to the second, so it can
+#: read a moment earlier than the assignment it answers.
+_CLOCK_SLACK = timedelta(seconds=1)
+
+
+def site_history(
+    db: Session, work_item_id: int, *, for_contractor: bool = False, with_start: bool = False
+) -> list[dict]:
     """One flat timeline for a site: every round, owner and comment.
 
     Deliberately assembled from the records themselves rather than a separate
     event log, so the history cannot drift out of step with the data it
     describes.
+
+    UEP-83: it goes on to the submission to ICT. ``for_contractor`` leaves out
+    letter numbers and notes to ICT; ``with_start`` adds the day the site went
+    on air.
     """
     tasks = (
         db.query(HcTask)
@@ -1114,6 +1126,8 @@ def site_history(db: Session, work_item_id: int) -> list[dict]:
                 "detail": assignment.code if assignment else None,
                 "actor": imported_actor(db, assignment, users.get(assignment.assigned_by))
                 if assignment else None,
+                "subject": assignment.contractor.name
+                if assignment and assignment.contractor else None,
             }
         )
 
@@ -1134,6 +1148,7 @@ def site_history(db: Session, work_item_id: int) -> list[dict]:
                     "actor": assignment.contractor.name
                     if assignment and assignment.contractor
                     else None,
+                    "subject": ", ".join(t.technology for t in failed) or None,
                 }
             )
 
@@ -1150,6 +1165,7 @@ def site_history(db: Session, work_item_id: int) -> list[dict]:
                         "round_no": rnd,
                         "kind": "routed",
                         "title": f"Routed to {names}",
+                        "subject": names,
                         "detail": None,
                         "actor": imported_actor(db, task, users.get(task.reviewed_by)),
                     }
@@ -1188,6 +1204,7 @@ def site_history(db: Session, work_item_id: int) -> list[dict]:
                         f"says this belongs to {target}"
                     ),
                     "detail": rem.reroute_reason,
+                    "subject": target,
                     "actor": users.get(rem.reroute_by),
                 }
             )
@@ -1207,13 +1224,19 @@ def site_history(db: Session, work_item_id: int) -> list[dict]:
                     "kind": "fixed",
                     "title": f"{rem.category.name if rem.category else 'Fix'} closed",
                     "detail": rem.resolution_note,
+                    "subject": rem.category.name if rem.category else None,
                     "actor": users.get(rem.closed_by),
                     "aging": f"{held} days"
                     + (f" · {late} days late" if late else " · on time"),
                 }
             )
 
+    for event in events:
+        event.update(phase="health_check", phase_round=event["round_no"])
     events.extend(_drive_test_events(db, work_item_id, users, last_round))
+    events.extend(submission_events(db, work_item_id, users, last_round, for_contractor=for_contractor))
+    if with_start:
+        events.extend(_start_event(db, work_item_id))
 
     # Newest first, with the round number and the lifecycle order of the event
     # itself as tiebreakers.
@@ -1228,7 +1251,7 @@ def site_history(db: Session, work_item_id: int) -> list[dict]:
     events.sort(
         key=lambda e: (
             e["at"] is None,
-            e["at"] or _now(),
+            _sort_time(e),
             e["round_no"],
             _LIFECYCLE_ORDER.get(e["kind"], 0),
         ),
@@ -1237,10 +1260,30 @@ def site_history(db: Session, work_item_id: int) -> list[dict]:
     return events
 
 
+def _sort_time(event: dict) -> datetime:
+    """When an event happened. Submissions are recorded by day, so they sort at
+    the end of it: a letter follows the approval of the same day."""
+    at = event["at"] or _now()
+    return at + timedelta(days=1) if event.get("phase") == "submission" else at
+
+
+def _start_event(db: Session, work_item_id: int) -> list[dict]:
+    """The day the site went on air, where every history begins."""
+    from app.services.explorer import on_air_date
+
+    wi = db.get(WorkItem, work_item_id)
+    day = on_air_date(wi) if wi is not None else None
+    if day is None:
+        return []
+    return [{"at": start_of_day(day), "round_no": 1, "kind": "on_air", "title": "On air",
+             "phase": "start", "phase_round": 1}]
+
+
 #: Where each kind of event falls in one pass through the lifecycle. Used only
 #: to order events that share a timestamp; the timestamps themselves decide
 #: everything else.
 _LIFECYCLE_ORDER = {
+    "on_air": -1,
     "assigned": 0,
     "passed": 1,
     "failed": 1,
@@ -1253,6 +1296,10 @@ _LIFECYCLE_ORDER = {
     "dt_submitted": 7,
     "dt_rejected": 8,
     "dt_approved": 9,
+    "submitted": 10,
+    "raised": 11,
+    "in_mojri": 12,
+    "resent": 13,
 }
 
 
@@ -1280,10 +1327,9 @@ def _drive_test_events(
         return []
 
     events: list[dict] = []
+    official = sorted((a for a in wi.assignments if a.assignment_type == "official"), key=lambda a: a.id)
 
-    for assignment in wi.assignments:
-        if assignment.assignment_type != "official":
-            continue
+    for assignment in official:
         contractor = assignment.contractor.name if assignment.contractor else None
         events.append(
             {
@@ -1294,6 +1340,8 @@ def _drive_test_events(
                 + (f" — {contractor}" if contractor else ""),
                 "detail": assignment.remarks,
                 "actor": imported_actor(db, assignment, users.get(assignment.assigned_by)),
+                "subject": contractor,
+                "phase_round": assignment.round_no or 1,
             }
         )
         if assignment.returned_at is not None:
@@ -1305,6 +1353,7 @@ def _drive_test_events(
                     "title": "Handed back by the contractor",
                     "detail": assignment.return_reason,
                     "actor": contractor,
+                    "phase_round": assignment.round_no or 1,
                 }
             )
 
@@ -1313,6 +1362,8 @@ def _drive_test_events(
         # existed; the migration backfills it, so this only covers a row
         # inserted by something other than the endpoint.
         submitted_at = _as_aware(dt.submitted_at or dt.created_at)
+        held = _assignment_at(official, submitted_at)
+        dt_round = (held.round_no or 1) if held else 1
         events.append(
             {
                 "at": submitted_at,
@@ -1326,7 +1377,9 @@ def _drive_test_events(
                         dt.contractor_comment,
                     ) if part
                 ) or None,
-                "actor": imported_actor(db, dt, None),
+                "actor": imported_actor(db, dt, held.contractor.name if held and held.contractor else None),
+                "subject": str(len(dt.evidence)) if dt.evidence else None,
+                "phase_round": dt_round,
             }
         )
         if dt.coordinator_reviewed_at is None:
@@ -1345,10 +1398,18 @@ def _drive_test_events(
                 else f"Drive test {dt.status.lower()}",
                 "detail": dt.coordinator_comment,
                 "actor": imported_actor(db, dt, users.get(dt.coordinator_reviewed_by)),
+                "phase_round": dt_round,
             }
         )
 
-    return events
+    return [{**event, "phase": "drive_test"} for event in events]
+
+
+def _assignment_at(official: list, submitted_at: datetime | None):
+    """The assignment a drive test was sent for: the last one made before it."""
+    before = [a for a in official
+              if submitted_at is None or _as_aware(a.assigned_at) <= submitted_at + _CLOCK_SLACK]
+    return (before or official or [None])[-1]
 
 
 def _maybe_complete_assignment(db: Session, assignment_id: int) -> None:

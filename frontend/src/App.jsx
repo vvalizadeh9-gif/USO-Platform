@@ -40,8 +40,8 @@ const RankingPage = lazyPage(() => import('./pages/insights/ranking/RankingPage.
 const ActivityPage = lazyPage(() => import('./pages/admin/activity/ActivityPage.jsx'))
 const LifecycleGaps = lazyPage(() => import('./pages/insights/gaps/GapsPage.jsx'))
 const MojriImport = lazyPage(() => import('./pages/mojri/MojriImport'))
-const Submissions = lazyPage(() => import('./pages/submissions/Submissions'))
-const SubmissionBatch = lazyPage(() => import('./pages/submissions/BatchPage'))
+const Submissions = lazyPage(() => import('./pages/SubmissionsRoute'))
+const MySubmissions = lazyPage(() => import('./pages/MySubmissions'))
 const KpiMapping = lazyPage(() => import('./pages/reports/KpiMapping'))
 const Admin = lazyPage(() => import('./pages/Admin'))
 const SlaPoliciesPage = lazyPage(() => import('./pages/admin/SlaPoliciesPage'))
@@ -268,6 +268,7 @@ export default function App() {
           <Route path="/health-check" element={<Protected need={[F.HC_WORK, 'edit']}><HealthCheck /></Protected>} />
           <Route path="/my-health-check" element={<Protected need={F.CONTRACTOR_WORK}><MyHealthCheck /></Protected>} />
           <Route path="/my-drive-tests" element={<Protected need={F.CONTRACTOR_WORK}><MyDriveTests /></Protected>} />
+          <Route path="/my-submissions" element={<Protected need={F.CONTRACTOR_WORK}><MySubmissions /></Protected>} />
           <Route
             path="/my-fix-queue"
             element={
@@ -334,7 +335,7 @@ export default function App() {
           />
           {/* UEP-21: PM, Coordinator and Viewer; the server scopes and gates acting. */}
           <Route path="/submissions" element={<Protected need={AREA.SUBMISSIONS}><Submissions /></Protected>} />
-          <Route path="/submissions/batches/:number" element={<Protected need={AREA.SUBMISSIONS}><SubmissionBatch /></Protected>} />
+          <Route path="/submissions/batches/:number" element={<Protected need={AREA.SUBMISSIONS}><Submissions /></Protected>} />
           <Route path="/acceptance" element={<FilingRedirect />} />
           <Route path="/my-acceptance" element={<FilingRedirect />} />
           <Route path="/admin" element={<Protected need={ADMIN_PAGE}><Admin /></Protected>} />

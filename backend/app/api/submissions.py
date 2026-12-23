@@ -22,10 +22,12 @@ from sqlalchemy.orm import Session
 
 from app.core import audit_actions, user_status
 from app.core.database import get_db
+from app.core.access import Feature as F
+from app.core.access import require_access
 from app.core.deps import COORDINATOR, get_current_user
 from app.core.jalali import parse_day, tehran_today
 from app.models.reference import Province, Role, User
-from app.models.submission import SubmissionBatch, SubmissionSettings
+from app.models.submission import SubmissionSettings
 from app.services import evidence_store, kpi
 from app.services.audit import record_audit
 from app.services.submissions import (
@@ -35,10 +37,12 @@ from app.services.submissions import (
     excel,
     follow_up,
     links,
+    mine,
     package,
     past_import,
     ready,
     scope,
+    share,
     villages,
 )
 
@@ -146,9 +150,7 @@ def batch_detail(number: int, db: Session = Depends(get_db), user: User = Depend
         **batches.batch_detail(db, user, batch),
         "letter_text": package.letter_text(batch.number, items),
         "link": links.out(links.live(db, batch)) if acts else None,
-        "parts": [{"part": i, "name": package.zip_name(batch.number, i, len(groups)),
-                   "provinces": sorted({e.province for e in g})}
-                  for groups in [package.parts(items)] for i, g in enumerate(groups, start=1)],
+        "parts": package.part_list(package.batch_label(batch.number), package.parts(items)),
     }
 
 
@@ -156,7 +158,7 @@ def batch_detail(number: int, db: Session = Depends(get_db), user: User = Depend
 def batch_excel(number: int, db: Session = Depends(get_db), user: User = Depends(reader)) -> Response:
     batch = batches.get_batch(db, number)
     ids = batches.batch_village_ids(db, batch)
-    return _xlsx(excel.build(db, ids, batch.number), excel.filename(batch.number))
+    return _xlsx(excel.build(db, ids, batch.number), package.batch_label(batch.number).excel)
 
 
 @router.get("/files/{file_id}")
@@ -199,22 +201,92 @@ def cpm_only(db: Session = Depends(get_db), user: User = Depends(reader)) -> dic
 @router.get("/packages/{token}")
 def package_download(token: str, part: int = 1, db: Session = Depends(get_db),
                      user: User = Depends(reader)) -> StreamingResponse:
-    """UEP-62: a batch's ICT package (or one part of it), streamed, every download audited."""
+    """UEP-62: the ICT package behind a link, a whole batch's or (UEP-83) of
+    chosen villages, or one part of it. Streamed, every download audited."""
     _actor(db, user)
     link = links.resolve(db, token)
-    batch = db.get(SubmissionBatch, link.batch_id)
-    items = package.entries(db, batches.batch_village_ids(db, batch))
-    groups = package.parts(items)
-    if not 1 <= part <= len(groups):
-        raise HTTPException(404, "No such part")
-    sheet = package.workbook(db, batch.number, items)
-    name = package.zip_name(batch.number, part, len(groups))
-    _audit(db, user, audit_actions.EVIDENCE_DOWNLOADED, batch.id, {"package": name, "link_id": link.id})
+    return _send_package(db, user, share.of_link(db, link), part, link.id)
+
+
+@router.get("/mine")
+def my_submissions(
+    db: Session = Depends(get_db),
+    user: User = Depends(require_access(F.CONTRACTOR_WORK, "view")),
+) -> dict:
+    """UEP-83: a contractor's own drive-tested sites and which went to ICT."""
+    return mine.my_submissions(db, user)
+
+
+# ----- Share chosen villages (UEP-83) -----------------------------------------
+
+
+class ShareIn(BaseModel):
+    village_ids: list[int] = Field(min_length=1, max_length=5000)
+    #: Set when the selection is this whole batch: its names and its link.
+    batch: int | None = None
+
+
+def _chosen(db: Session, user: User, payload: ShareIn) -> share.Selection:
+    return share.select_villages(db, user, payload.village_ids, payload.batch)
+
+
+def _shared_as(chosen: share.Selection) -> tuple[int | None, dict]:
+    """How the audit log names a selection: its batch, or its villages."""
+    if chosen.batch:
+        return chosen.batch.id, {}
+    return None, {"village_ids": chosen.village_ids}
+
+
+def _send_package(db: Session, user: User, chosen: share.Selection, number: int,
+                  link_id: int | None = None) -> StreamingResponse:
+    part = share.part(db, chosen, number)
+    entity_id, villages_in = _shared_as(chosen)
+    _audit(db, user, audit_actions.EVIDENCE_DOWNLOADED, entity_id,
+           {"package": part.name, "link_id": link_id, **villages_in})
     db.commit()
     return StreamingResponse(
-        package.stream(batch.number, part, len(groups), sheet, groups[part - 1]),
-        media_type="application/zip", headers={"Content-Disposition": f'attachment; filename="{name}"'},
+        part.stream(), media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="{part.name}"'},
     )
+
+
+@router.post("/share")
+def share_summary(payload: ShareIn, db: Session = Depends(get_db), user: User = Depends(reader)) -> dict:
+    """What the Share panel shows: reports, size, files, rows to paste, live link."""
+    return share.summary(db, _chosen(db, user, payload), acts=scope.can_act(db, user))
+
+
+@router.post("/share/link")
+def share_link(payload: ShareIn, db: Session = Depends(get_db), user: User = Depends(reader)) -> dict:
+    _actor(db, user)
+    chosen = _chosen(db, user, payload)
+    link = share.make_link(db, user, chosen)
+    entity_id, villages_in = _shared_as(chosen)
+    _audit(db, user, audit_actions.CREATED, entity_id, {"package_link": link.id, **villages_in})
+    db.commit()
+    return links.out(link)
+
+
+@router.delete("/share/link/{link_id}")
+def turn_off_link(link_id: int, db: Session = Depends(get_db), user: User = Depends(reader)) -> dict:
+    _actor(db, user)
+    link = links.turn_off(db, link_id)
+    _audit(db, user, audit_actions.UPDATED, link.batch_id, {"package_link": "revoked", "link_id": link.id})
+    db.commit()
+    return {"revoked": 1}
+
+
+@router.post("/share/excel")
+def share_excel(payload: ShareIn, db: Session = Depends(get_db), user: User = Depends(reader)) -> Response:
+    chosen = _chosen(db, user, payload)
+    return _xlsx(share.workbook(db, chosen), chosen.label.excel)
+
+
+@router.post("/share/zip")
+def share_zip(payload: ShareIn, part: int = 1, db: Session = Depends(get_db),
+              user: User = Depends(reader)) -> StreamingResponse:
+    _actor(db, user)
+    return _send_package(db, user, _chosen(db, user, payload), part)
 
 
 # ----- Batch writes ----------------------------------------------------------
@@ -328,6 +400,28 @@ def add_letter(
            {f"{kind}_letter_no": no, f"{kind}_letter_date": str(day)})
     db.commit()
     return {"status": "ok"}
+
+
+@router.post("/batches/{number}/letters/{kind}/file")
+def set_letter_file(
+    number: int, kind: str, file: UploadFile = File(...),
+    db: Session = Depends(get_db), user: User = Depends(reader),
+) -> dict:
+    """UEP-83: add or replace the file of a letter of a sent batch. Its number
+    and date stay as they are."""
+    _actor(db, user)
+    batch = batches.get_batch(db, number)
+    batches.require_letter(batch, kind)
+    file_id = _letter_upload(db, user, file)
+    if file_id is None:
+        raise HTTPException(400, "Choose a file")
+    before = batches.set_letter_file(db, batch, kind, file_id)
+    column = f"{kind}_letter_file_id"
+    record_audit(db, user_id=user.id, action=audit_actions.UPDATED, module=MODULE,
+                 entity_type="SubmissionBatch", entity_id=batch.id,
+                 old_value={column: before}, new_value={column: file_id})
+    db.commit()
+    return {"file_id": file_id}
 
 
 # ----- Follow-up writes ------------------------------------------------------

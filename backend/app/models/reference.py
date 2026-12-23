@@ -83,6 +83,10 @@ class ProblemCategory(Base):
 
     owner_role: Mapped[Role | None] = relationship()
 
+    @property
+    def owner_role_name(self) -> str | None:
+        return self.owner_role.name if self.owner_role else None
+
 
 class Role(Base):
     __tablename__ = "roles"

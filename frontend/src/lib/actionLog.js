@@ -11,7 +11,7 @@ export const UNDO_WINDOW_MS = 2 * 60 * 1000
 const KEY = 'uep.work.actions'
 const MAX = 30
 
-/** @typedef {{ id: string, label: string, at: number, undoUrl: string, status: 'open'|'undone'|'refused' }} LoggedAction */
+/** @typedef {{ id: string, label: string, at: number, undoUrl?: string, status: 'open'|'undone'|'refused'|'final' }} LoggedAction */
 
 function read() {
   try {
@@ -37,10 +37,10 @@ function write(next) {
 
 let seq = 0
 
-/** Record an action; returns its id. */
+/** Record an action; returns its id. One without `undoUrl` cannot be undone. */
 export function logAction({ label, undoUrl }, now = Date.now()) {
   const id = `${now}-${++seq}`
-  write([{ id, label, at: now, undoUrl, status: 'open' }, ...actions].slice(0, MAX))
+  write([{ id, label, at: now, undoUrl, status: undoUrl ? 'open' : 'final' }, ...actions].slice(0, MAX))
   return id
 }
 

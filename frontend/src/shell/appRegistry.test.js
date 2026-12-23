@@ -18,7 +18,7 @@ describe('app registry role filtering', () => {
     expect(ids(apps)).not.toContain('data')
     expect(ids(apps)).not.toContain('admin')
     const dt = apps.find((a) => a.id === 'drive-test')
-    expect(dt.pages.map((p) => p.id)).toEqual(['hc-check', 'in-progress'])
+    expect(dt.pages.map((p) => p.id)).toEqual(['hc-check', 'in-progress', 'my-submissions'])
   })
 
   it('lists the Monthly plan pages in tab order, Plans first, staff-only past it', () => {
@@ -45,10 +45,10 @@ describe('app registry role filtering', () => {
     ['/drive-test', '', 'dt-assign'],
     ['/drive-test', '?tab=assign', 'dt-assign'],
     ['/drive-test', '?tab=tests', 'dt-tests'],
-    ['/drive-test', '?tab=done', 'dt-tests'],
+    ['/drive-test', '?tab=done', 'history'],
     ['/drive-test', '?tab=history', 'history'],
     ['/health-check', '?tab=history', 'history'],
-  ])('lights the rail item of each pipeline step: %s%s → %s', (path, search, id) => {
+  ])('lights the side bar item of each page and old address: %s%s → %s', (path, search, id) => {
     expect(locate(appsFor('Coordinator'), path, search).page.id).toBe(id)
   })
 

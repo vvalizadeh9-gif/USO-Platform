@@ -46,8 +46,8 @@ export function ready() {
 }
 
 const letters = (n) => ({
-  mtn: { no: `${4800 + n}/1405`, date: iso(14 * (41 - n)), file_id: n },
-  ict: n % 3 ? { no: `${9100 + n}`, date: iso(14 * (41 - n) - 6), file_id: null } : { no: null, date: null, file_id: null },
+  mtn: { no: `${4800 + n}/1405`, date: iso(14 * (41 - n)), file_id: n, file_name: `MTN-${4800 + n}.pdf` },
+  ict: n % 3 ? { no: `${9100 + n}`, date: iso(14 * (41 - n) - 6), file_id: null, file_name: null } : { no: null, date: null, file_id: null },
   cra: { no: null, date: null, file_id: null },
 })
 
@@ -90,7 +90,7 @@ export function batch(number, { draft = false } = {}) {
 
 export function followUp() {
   const rows = Array.from({ length: 9 }, (_, i) => ({
-    item_id: 900 + i, batch_number: 38, village_id: 7000 + i, site_code: `E${4100 + i}`, site_type: 'New Site',
+    work_item_id: 700 + i, item_id: 900 + i, batch_number: 38, village_id: 7000 + i, site_code: `E${4100 + i}`, site_type: 'New Site',
     village_code: String(93800 + i), village_name: `آبادی ${i}`, province: PROVINCES[i % 5], cra_region: REGIONS[i % 5],
     sent_at: iso(41 - i), waiting_days: 41 - i, raised_at: i < 3 ? `${iso(2)}T08:00:00Z` : null, raised_note: null,
   }))
@@ -101,11 +101,31 @@ export function yourVillages() {
   const statuses = ['in_draft', 'ready', 'waiting', 'follow_up', 'in_mojri']
   return {
     rows: Array.from({ length: 60 }, (_, i) => ({
-      village_id: 8000 + i, site_code: `E${2100 + i}`, site_type: 'New Site', village_code: String(70300 + i),
+      work_item_id: 800 + i, village_id: 8000 + i, site_code: `E${2100 + i}`, site_type: 'New Site', village_code: String(70300 + i),
       village_name: `آبادی ${i}`, province: PROVINCES[i % 2], cra_region: REGIONS[i % 2],
       status: statuses[i % 5], days: 41, batch_number: 39, outside_uep: false,
       mtn_letter_date: statuses[i % 5] === 'ready' || statuses[i % 5] === 'in_draft' ? null : iso(20), sent_at: iso(20),
     })),
+  }
+}
+
+/** GET /submissions/cpm-only: DT done in CPM without an SSV report (UEP-62). */
+export function cpmOnly() {
+  const row = (i) => ({
+    work_item_id: 600 + i, village_id: 6000 + i, village_code: String(81000 + i), village_name: `آبادی ${i}`,
+    site_code: `E${6100 + i}`, site_type: 'New Site', province: PROVINCES[i % 5], cra_region: REGIONS[i % 5], dt_date: iso(50 + i), counted: i > 11,
+  })
+  return { no_ssv: 12, counted: 6, rows: Array.from({ length: 18 }, (_, i) => row(i)), mismatch: [row(30), row(31)] }
+}
+
+/** POST /submissions/share: the package of a selection. */
+export function share() {
+  const head = ['ردیف', 'کد آبادی', 'استان', 'آبادی های تحت پوشش', 'Site ID', 'Comment']
+  return {
+    villages: 64, sites: 41, reports: 61, size_bytes: 74000000, excel_name: 'MTN_Irancell_Drive_Test_40.xlsx',
+    parts: [{ part: 1, name: 'MTN_Irancell_Drive_Test_40.zip', provinces: PROVINCES }],
+    table: [head, ...Array.from({ length: 5 }, (_, i) => [i + 1, String(252000 + i), PROVINCES[i % 5], `آبادی ${i}`, `E${8500 + i}`, ''])],
+    link: null,
   }
 }
 
@@ -122,11 +142,14 @@ export async function mockSubmissions(page, { role = 'owner', calls = [] } = {})
     const method = req.method()
     calls.push(`${method} ${path}`)
     const json = (body, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) })
+    if (method === 'POST' && path === '/share') return json(share())
+    if (method === 'POST' && path === '/share/link') return json({ id: 5, token: 'mock-token', expires_at: new Date(Date.now() + 7 * 86400000).toISOString() }, 201)
     if (method === 'POST' && path === '/batches') return json({ number: 41 }, 201)
     if (method !== 'GET') return json({ status: 'ok' })
     if (path === '/summary') return json(summary({ scoped, canAct, isPM: role === 'pm' }))
     if (path === '/ready') return json(ready())
     if (path === '/batches') return json(batches())
+    if (path === '/cpm-only') return json(cpmOnly())
     if (path === '/follow-up') return json(followUp())
     if (path === '/villages') return json(yourVillages())
     if (path === '/owner/candidates') return json({ rows: [

@@ -10,6 +10,7 @@ const PAGES = [
   { name: 'Home', path: '/home' },
   { name: 'Health check', path: '/my-health-check' },
   { name: 'In progress', path: '/my-drive-tests' },
+  { name: 'My submissions', path: '/my-submissions' },
   { name: 'Results', path: '/filing/ict' },
   { name: 'Explorer', path: '/explorer' },
   { name: 'Explorer site', path: '/explorer/sites/3' },
@@ -28,7 +29,7 @@ for (const p of PAGES) {
     expect(overflow).toBeLessThanOrEqual(0)
     const wide = await page.evaluate(() =>
       [...document.querySelectorAll('.page-outlet *')].filter((el) => el.getBoundingClientRect().right > window.innerWidth + 1
-        && getComputedStyle(el).position !== 'fixed' && !el.closest('.lifecycle, .uep-page-header-tabs, .uep-band-waves, .xp-table')).length,
+        && getComputedStyle(el).position !== 'fixed' && !el.closest('.lifecycle, .uep-page-header-tabs, .uep-band-waves, .xp-table, .wk-rows')).length,
     )
     expect(wide).toBe(0)
 

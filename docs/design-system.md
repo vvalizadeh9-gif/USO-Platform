@@ -510,117 +510,12 @@ Home and the Drive Test dashboard share one strip (`styles/kpi-strip.css`, `comp
 
 `--uep-neutral-data` (#9AA1AE) is used for "Not started" and for folded or uncategorized data, never for a status. `--uep-track` (#F1F2F5) is the bar track.
 
-## Work pages: the pipeline (UEP-06)
-
-The Health check and Drive test work pages are **one pipeline on two pages** (`pages/pipeline/`, `components/work/`, `styles/work.css`). They use Home's frame (`.uep-home`: max-width 1280, padding `20px 24px 14px`, gap 16, 12 under `max-height: 820px`) and Home's card, type, controls and footer (`shell/AppFooter.jsx` is Home's footer, moved rather than copied). Page order: `PageHeading` → `PipelineStrip` → the step's list → `AppFooter`. No page scrolls at 1440×900; lists scroll inside their card.
-
-**Colour roles (restated).** Cobalt `--uep-accent` is the selected step, primary actions, selection, checkboxes and the suggested contractor. Drive test teal is identity only: the card tool bar tint, the Health check volume bars and the contractor load bars. `--uep-danger` is late or rejected, and late is always written ("2 late"). **Ready is cobalt, not green**; `--uep-approved` is approved only (the DT done check). Everything else is grey.
-
-### Pipeline strip: the standard for staged workflows
-
-One white strip (1px `--uep-border`, radius 12, padding 6) in four groups split by 1px `--uep-divider` lines: Health check (flex 3, steps 1–3), Drive test (flex 3, steps 4–6), Outcome (flex 1, DT done) and Side loops (flex 1.35: Problematic basket, Re-routes, Sent back). Group captions are 12px/500 `--uep-text-3`, in sentence case.
-
-- **Step tile** (a button, radius 8, padding `6px 10px 10px`, hover `--uep-page`): an 18px number circle and the short name (13px/500, ellipsis); the figure (24px/600, 20px when tight) with "**N late**" beside it only when there are any; and a 6px **volume bar** showing the step's count ÷ the largest of the six (minimum 3%), teal for steps 1–3 and cobalt for 4–6, `aria-hidden`.
-- **DT done tile:** a green check circle, with "To acceptance" in place of the bar.
-- **Hero = the current step:** Home's hero tile (`--uep-accent` fill, white figure, `--uep-accent-on-tint` labels, number circle and bar in white). Its focus ring is `--uep-text`.
-- **Side loops:** full-width rows (label · "N late" · count). The selected one is cobalt with white text.
-- **Semantics:** one `role="tablist"` ("Site pipeline"). Every tile and row is a tab with `aria-selected`, `aria-controls` pointing at the list card (a `tabpanel` labelled by the tab), and a roving tab stop. ←/→ move in strip order, Home/End jump, and moving selects (the URL changes). Each tab's name is a sentence: "Step 5, In test: 263 sites, 4 late, with contractors".
-- Counts come from `GET /drive-test/pipeline/summary` and are read again after every action.
-
-### WorkListCard
-
-Home's card (white, 1px border, radius 12, hover shadow) whose header is a single tool bar on `--uep-app-drive-test-tint` (padding `10px 16px`, 1px bottom border). Tools sit on the left (search 220px, selects, toggles, all 34px high) and a 13px `--uep-text-3` description on the right. The body scrolls inside; the assign panel or pager sits at its foot.
-
-### SiteTable and WaitingCell
-
-`table-layout: fixed` with a `colgroup`, so the table fills its card at every width, with no empty right side and no horizontal scroll. The checkbox column is 52px with a 32px hit area; the header is 40px (12px/500, sticky); rows are 44px with `0 16px` padding, ellipsis, hover `--uep-row-hover` and selected `--uep-accent-tint`. The assign steps have no Type column and no province group rows. Clicking a row (not its buttons or links) toggles it; Shift-click selects a range; the header box selects the whole filtered set; selection survives filtering.
-
-**Sort:** longest waiting first. **"Sort by province"** (on by default, `aria-pressed`) orders provinces by their longest wait, then sites by wait (`lib/siteOrder.js`).
-
-**WaitingCell:** "21 d" (14px/600, min-width 36px, right-aligned) and a 120×4px bar filling toward the queue's SLA. Past the SLA both turn `--uep-danger` and a hidden " late" is read out. The SLA comes from the API and is never a constant; the header reads "Waiting · SLA 14 d".
-
-### AssignPanel
-
-A band at the foot of the list card (1px top border, padding `12px 16px`), on `--uep-selection-wash` with a `--uep-selection-edge` top border while sites are selected. A 190px lead block ("Contractors" or "Assign N sites to", the suggestion, Clear selection) sits beside one card per contractor in a one-row grid (`repeat(n, minmax(0, 1fr))`). Each card shows the name and open count, a 4px load bar (open ÷ the highest open), and "Suggested · 1 late · avg 5 d".
-
-- **Order:** lowest open load first. With sites selected, the suggested contractor comes first, with a cobalt 1px + 1px inset border.
-- **Suggestion rule** (`lib/suggestContractor.js`): the contractor whose 90-day coverage includes the most provinces of the selected sites. Ties go to the lower open load. There is no suggestion when nobody covers any of them.
-- **One click assigns.** Cards are `aria-disabled` until something is selected, and each card's accessible name is the full sentence.
-- **The confirmation persists:** "✓ 2 sites assigned to رعد." with Undo and a dismiss stays in the panel until it is dismissed or the next selection starts. It never runs on a timer (WCAG 2.2.1). The same text is announced through the page's one persistent `role="status"` region. A step without a panel shows it as a bottom-centre message with the same rules. Leaving a step clears it (WCAG 2.4.11); Undo stays in History.
-
-### ReviewPanel
-
-The 360px right panel of DT review: the Site ID (18px/600) with type, province and contractor; Carried out, Submitted (Shamsi, Persian digits) and Waiting; the report files or a "No report attached" note; **Comment for the contractor**, with help text linked by `aria-describedby`; and Approve (primary) and Send back (danger, `aria-disabled` until the comment has 3+ characters). The open row has a 3px cobalt inset. **J / K** move only while focus is in the list (WCAG 2.1.4). After a decision the next row opens.
-
-### RecentActions (History)
-
-`?tab=history` on either page (and `/explorer?view=history`): "Your recent actions. Each one can be undone for 2 minutes." Columns are Time · Action · Undo, with "{s} s left", then "Can no longer be undone" or "Undone". The server decides whether an undo is still allowed (same user, two minutes, nothing acted on since).
-
-### States
-
-- **Empty:** "Nothing here right now", centred in the card.
-- **Loading:** strip and row skeletons at their final size, never a spinner.
-- **Error:** "Couldn't load {step}." with Retry inside the card; the rest of the page still renders.
-- **Saving:** the pressed control is disabled with `aria-busy`.
-
-## Drive test pages refined (UEP-31)
-
-Supersedes the strip, AssignPanel and WaitingCell notes above for the six Drive test work pages.
-
-### Flow strip
-
-One white card (1px `--uep-border`, radius 12) in three groups split by 1px dividers: **Health check** (1 · Assign → 2 · Checks), **Drive test** (3 · Assign → 4 · Tests) and **Exceptions** (Problematic basket, DT done). Group caption 12/500 `--uep-text-3`; a grey Carbon `chevron--right` between steps. Each step is a tab: label 13/500 `--uep-text-2`, the number 24/600 tabular, `N to decide` (13/500 cobalt) and `N late` (13/500 `--uep-danger`, only when > 0). Always "late", never "overdue". DT done shows a green `checkmark--filled` and is not a tab. No band notes, owner lines, hatching or fills. The page heading has no meta line and the rail shows no count for the four steps (`railCount: false`); Problematic basket and Submissions keep theirs.
-
-### Selected states (no blue fill)
-
-| Element | Selected look |
-|---|---|
-| Flow step | no fill; label `--uep-text` 600; a 3px line in the stage colour on the card's bottom edge (cobalt, `--uep-app-drive-test`, `--uep-app-monthly-plan`) |
-| Contractor button, team tile, assignment card | white, 1px `--uep-text` border + 1px inset ring; the contractor button adds an 18px dark circle with a white `checkmark` |
-| Batch row (Checks list) | `--uep-hover` + 3px inset left edge in `--uep-text` |
-| Ticked table row | `--uep-work-row-selected` (#F3F6FD) with the 3px cobalt edge |
-
-Solid cobalt is only the one primary action on a screen. Green is only Ready / DT done / completed, red only late and not ready, yellow only pending and due soon.
-
-### VillageCount
-
-`components/work/parts.jsx`. The number of villages (14/500 cobalt, tabular) and a 14px `chevron--down`; `N new` (12/500, `--uep-accent-hover`) when CPM added villages. A click (Enter, Space) opens a fixed-position popover (white, 1px border, radius 8, popover shadow): `N villages` (12/500 `--uep-text-3`), then one row per village, name in Vazirmatn 13 and code 12 tabular, `· New in CPM` when new. Esc, an outside click or a second click closes it and focus stays on the button. `aria-expanded`, `aria-label="3 villages, show names"`. The click never toggles the row.
-
-### Waiting cell
-
-Days only (`19 d`, tabular), `--uep-danger` 600 past the step SLA, with a hidden " late". No bar.
-
-### Assign: Contractors column
-
-The list card on the left and a 232px column on the right (`--uep-assign-column`, gap 16). Header `Contractors` 16/600 and `Manage` (13/500 cobalt) for users with the `contractors` feature. One 44px button per contractor shown in Drive test, A to Z, 8px apart: the name (14/500) and one number, the basket (14/600 tabular). `role="radiogroup"` / `role="radio"`, `aria-label="Pars Rayan, 18 sites in basket"`. Footer: `N sites · M villages` and Clear (or `No sites selected`), and the 40px primary `Assign to <contractor>` (`Assign` while disabled). A click with no sites selected shows "Select sites first".
-
-### Checks: inbox
-
-A 360px batch list (`--uep-inbox-list`, `role="listbox"`, Up / Down move, Enter opens) and the open batch on the right. A row: an 8px cobalt dot and a 600 code while results wait, the Round flag, the status pill (grey `Due in 23 h`, yellow under 12 h, red `Late 2 h`, green `Completed in 31 h`, red when completed after the SLA), a 6px bar of ready / not ready / pending, and `■ 6 ready ■ 1 not ready ■ 5 pending` with coloured squares. No contractor anywhere on the page.
-
-### Motion
-
-| What | Motion |
-|---|---|
-| Buttons, tiles, steps | press scale .98, `--uep-dur-press` (100 ms) |
-| Hover / selection | `--uep-dur-fast` (150 ms), standard ease |
-| Flow strip numbers | count up from 0 on the first open only, 700 ms ease-out |
-| Step line | grows from the centre, `--uep-dur-step-line` (240 ms), entrance ease |
-| Checks: another batch | fades in from 8px right, `--uep-dur-swap` (220 ms) |
-| Assign | rows slide out; the chosen contractor's number bumps (1 → 1.25 → 1, `--uep-dur-bump`) once the load reloads; check pops in, `--uep-dur-check-pop` |
-| Villages popover | fade + 4px rise, `--uep-dur-pop` (160 ms) |
-| Checks bars | fill from the left, `--uep-dur-fill`, on page open only |
-
-All of it stops under `prefers-reduced-motion` (and `data-uep-motion="reduce"`); none blocks input.
-
 ## Explorer (UEP-81)
 
 Explorer is a framed page (`shell/framedPages.js`) without a side bar: the
 yellow band, its own top bar with its own search, and white cards, light only.
 The frame, lists, cards and drawers are the insights kit's (`insights-kit.css`);
 `styles/explorer-pages.css` (`.xp-*`) holds only what the kit does not have.
-`styles/explorer.css` is what My drive tests still shares with the older look
-(the village chip and the technology tiles).
 
 - **Moving background.** On the pages without a side bar (Home, Explorer) the
   waves of the band keep moving, so there is a Pause button in the top bar. On
@@ -714,3 +609,26 @@ They stand in the frame of the Insights pages, always light. Parts:
 | Tabs, numbers, share bar | highlight glides, count runs, bar grows |
 
 Nothing replays while typing or on a refetch. Reduced motion turns all of it off.
+
+### Drive test app (UEP-83)
+
+`pages/dtapp/`, styles `styles/dt-app.css` (prefix `dta-`). It replaces the
+pipeline strip, the assign panels and the review panel of UEP-06 and UEP-31.
+
+- **Card.** One item is chosen from the start, so the card is never empty: the
+  contractors on the Assign pages, the site on the others. A batch or a letter
+  opens in the same place.
+- **Ticks** decide several rows at once; the card then speaks about all of them.
+- **Dates.** `ShamsiDateField`: typed or chosen from a calendar, future days off.
+  Arrow keys move by day and week, Page Up and Down by month.
+- **Site history** (`SiteStory`): newest first, one block per round. Red only for
+  a rejection, green only for DT done and In Mojri.
+- **Side sheet** for what is beside the task: history, share, owner, letter text.
+- **A phone** shows the list, then the card; a wide list scrolls sideways inside
+  its own card.
+
+| What | Motion |
+|---|---|
+| Decided rows | slide out, 320ms |
+| Another site or batch | the card slides 12px |
+| Assign | the number of the chosen contractor runs to its new value |

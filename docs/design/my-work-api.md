@@ -61,7 +61,10 @@ The tabs are **not a partition**: their counts do not sum to the total.
 - `letter_date` input is Shamsi `YYYY/MM/DD` and is converted by `core/jalali.py`.
   Every date in a response is sent twice: `…_date` (ISO Gregorian) and
   `…_date_shamsi` (`1405/04/11`, Latin digits). The browser does no calendar
-  arithmetic and only swaps digits for display.
+  arithmetic and only swaps digits for display. One exception (UEP-83): the
+  calendar of the letter date on Submissions (`work-kit/ShamsiDateField`,
+  `lib/shamsi.js`) lays out Shamsi months. It still sends the typed
+  `YYYY/MM/DD`, and the server converts and checks it.
 
 ### Errors
 
