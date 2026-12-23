@@ -1,5 +1,5 @@
 // UEP-40 screenshots at 1366×768 from the mocked API, for the PR (its Drive test
-// pages were replaced in UEP-83). Each page
+// pages were replaced in UEP-83, its Admin pages in UEP-84). Each page
 // is checked not to scroll before it is taken. Skipped in a normal run; to
 // take them:
 //   UEP40_CAPTURE_DIR=<out-dir> npx playwright test e2e/captureUep40.spec.js
@@ -9,7 +9,6 @@ import { HOME_ROLES, serveHome } from './homeRoles.js'
 import { signIn } from './mockApi.js'
 
 const out = process.env.UEP40_CAPTURE_DIR
-const ADMIN = { id: 2, username: 'admin', full_name: 'Mina Rahimi', role: { name: 'Admin' }, must_change_password: false }
 
 async function settle(page) {
   await page.waitForLoadState('networkidle')
@@ -48,15 +47,4 @@ test.describe('UEP-40 screenshots', () => {
     })
   }
 
-  for (const [list, label] of [['ict', null], ['cra', 'CRA rejection'], ['dt', 'DT send-back'], ['return', 'Validation return']]) {
-    test(`admin reasons, ${list}`, async ({ page }) => {
-      await signIn(page, ADMIN)
-      await page.goto('/admin?tab=reasons')
-      await expect(page.getByRole('table', { name: 'ICT rejection' })).toBeVisible()
-      if (label) await page.getByRole('button', { name: label }).click()
-      if (!label) await page.getByRole('button', { name: 'Edit' }).nth(2).click()
-      await settle(page)
-      await shot(page, `admin-reasons-${list}`)
-    })
-  }
 })

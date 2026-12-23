@@ -26,7 +26,7 @@ search or filter it reads **97 of 4,201 sites**.
 The **Stage** column has six marks and a word: *Not on air*, *Health check*,
 *Assignment*, *Drive test*, *Not sent to ICT*, *Acceptance* or **Accepted**. Black
 marks are done, yellow is the open one. It is red, with the days, when the site
-is over the time limit of that step (Admin > SLA policies).
+is over the time limit of that step (Admin > SLA).
 
 - Click a row to open the site. Click the number of villages to see them.
 - **Up and Down** move between sites, **Enter** opens one.

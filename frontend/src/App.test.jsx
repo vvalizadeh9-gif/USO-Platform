@@ -64,14 +64,22 @@ vi.mock('./pages/insights/activity/ActivityPage.jsx', () => located('insights-ac
 vi.mock('./pages/insights/ranking/RankingPage.jsx', () => located('ranking'))
 vi.mock('./pages/admin/activity/ActivityPage.jsx', () => page('activity'))
 vi.mock('./pages/reports/KpiMapping', () => page('province-owners'))
-vi.mock('./pages/mojri/MojriImport', () => page('mojri'))
-vi.mock('./pages/Admin', () => page('admin'))
+vi.mock('./pages/admin/AdminArea', async () => ({ default: (await vi.importActual('react-router-dom')).Outlet }))
+vi.mock('./pages/admin/Today', () => page('admin'))
+vi.mock('./pages/admin/People', () => located('people'))
+vi.mock('./pages/admin/people/PersonPage', () => page('person'))
+vi.mock('./pages/admin/Contractors', () => page('contractors'))
+vi.mock('./pages/admin/Sla', () => page('sla'))
+vi.mock('./pages/admin/ProblemCategories', () => page('problem-categories'))
+vi.mock('./pages/admin/Reasons', () => page('reasons'))
+vi.mock('./pages/admin/Data', () => page('data'))
+vi.mock('./pages/admin/System', () => page('system'))
 vi.mock('./pages/insights/gaps/GapsPage.jsx', () => page('gaps'))
 vi.mock('./pages/drivetest/SiteList', () => page('dt-sites'))
 // The standard no-access screen, which every refused route now shows.
 vi.mock('./components/NoAccess', () => page('no-access'))
 vi.mock('./pages/ChangePassword', () => page('change-password'))
-vi.mock('./pages/admin/SignInSettingsPage', () => page('signin-settings'))
+vi.mock('./pages/admin/SignInPage', () => page('signin-settings'))
 
 const mockAuth = vi.hoisted(() => ({ current: null }))
 vi.mock('./context/AuthContext', () => ({
@@ -223,27 +231,50 @@ describe('guarded routes', () => {
     expect(await landOn('/admin')).toBe('admin')
   })
 
-  // The Mojri reconciliation is the Admin/PM separation again: the import
-  // writes operational data, so PM alone reaches it. Admin takes the template
-  // from the Admin Console, which is a read, and the server refuses Admin both
-  // import endpoints regardless of what the interface offers.
-  it('lets a PM onto the Mojri reconciliation', async () => {
-    signedInAs('PM')
-    expect(await landOn('/mojri-tracker')).toBe('mojri')
+  // UEP-84: the Mojri list is brought in on the Data page. The page opens for
+  // whoever reads data; the server decides who may bring a file in.
+  it.each(['PM', 'Admin'])('sends %s from the old Mojri address to Data', async (role) => {
+    signedInAs(role)
+    expect(await landOn('/mojri-tracker')).toBe('data')
   })
 
-  it('sends an admin away from the Mojri import', async () => {
-    signedInAs('Admin')
+  it.each(['Coordinator', 'Contractor', 'RegionalManager'])('keeps %s off Data', async (role) => {
+    signedInAs(role)
     expect(await landOn('/mojri-tracker')).toBe('no-access')
   })
+})
 
-  it.each(['Coordinator', 'Contractor', 'RegionalManager', 'Viewer'])(
-    'keeps %s off the Mojri import',
-    async (role) => {
-      signedInAs(role)
-      expect(await landOn('/mojri-tracker')).toBe('no-access')
-    },
-  )
+// UEP-84: every address of the old Admin opens the page that took its place.
+describe('old Admin addresses', () => {
+  it.each([
+    ['/admin?tab=overview', 'admin'],
+    ['/admin?tab=validate', 'admin'],
+    ['/admin?tab=categories', 'problem-categories'],
+    ['/admin?tab=reasons', 'reasons'],
+    ['/admin?tab=import', 'data'],
+    ['/admin?tab=history', 'data'],
+    ['/admin?tab=mojri', 'data'],
+    ['/admin?tab=data-import', 'data'],
+    ['/admin?tab=health', 'system'],
+    ['/admin?tab=audit', 'system'],
+    ['/admin?tab=action-sla', 'sla'],
+    ['/admin?tab=unheard-of', 'admin'],
+  ])('%s opens %s', async (address, name) => {
+    signedInAs('Admin')
+    expect(await landOn(address)).toBe(name)
+  })
+
+  it.each([
+    ['/admin?tab=users', '/admin/people'],
+    ['/admin?tab=users&search=s.finder', '/admin/people?search=s.finder'],
+    ['/admin?tab=access', '/admin/people?view=access'],
+    ['/admin?tab=provinces', '/admin/people?view=provinces'],
+    ['/admin/provinces', '/admin/people?view=provinces'],
+  ])('%s opens %s', async (address, at) => {
+    signedInAs('Admin')
+    expect(await landOn(address)).toBe('people')
+    expect(screen.getByTestId('page').dataset.at).toBe(at)
+  })
 })
 
 // UEP role access: the matrix in the central permission map (lib/access.js).

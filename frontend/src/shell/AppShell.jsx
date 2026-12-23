@@ -13,7 +13,9 @@ import { hasHome } from '../lib/roles'
 import { framedPage } from './framedPages'
 import { appRoute, appState, appsFor, locate } from './appRegistry'
 import { useHomeData } from './HomeData'
+import { waitingKinds } from './adminToday'
 import { useSessionKeepAlive } from './useSessionKeepAlive'
+import { useAdminToday } from './useAdminToday'
 import { PageCrumbContext } from './crumbs'
 import { ShellContext } from './shellContext'
 import { useApplyTheme } from './theme'
@@ -72,7 +74,9 @@ const SKINNED_APPS = new Set(['drive-test'])
 export default function AppShell() {
   const { user, logout, mustChangePassword } = useAuth()
   const location = useLocation()
-  const { counts, late } = useHomeData()
+  const { counts: homeCounts, late } = useHomeData()
+  const adminToday = useAdminToday(mustChangePassword ? null : user)
+  const counts = useMemo(() => ({ ...homeCounts, admin_today: waitingKinds(adminToday.data).length }), [homeCounts, adminToday.data])
   const [pageMode, setPageMode] = useState(PAGE_MODE.scroll)
   const [pageCrumb, setPageCrumb] = useState(null)
   const pageModeValue = useMemo(() => ({ setMode: setPageMode }), [])
@@ -122,7 +126,7 @@ export default function AppShell() {
     () => crumbsFor(location.pathname, app, pageCrumb, pageCrumb ? lastListSearch() : ''),
     [location.pathname, app, pageCrumb],
   )
-  const shell = useMemo(() => ({ apps, crumbs, phone, registerHeader }), [apps, crumbs, phone, registerHeader])
+  const shell = useMemo(() => ({ apps, crumbs, phone, registerHeader, adminToday }), [apps, crumbs, phone, registerHeader, adminToday])
 
   return (
     <div className="uep-shell">

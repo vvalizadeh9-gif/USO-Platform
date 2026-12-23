@@ -1,11 +1,11 @@
-// UEP-47 smoke: the one 52px page header (Design C) on the Mojri tracker, at 1440×900 and 1366×768, in
+// UEP-47 smoke: the one 52px page header (Design C) on User activity, at 1440×900 and 1366×768, in
 // both themes; Home has its own top bar instead (home.spec.js), and so do the framed
 // pages (shell/framedPages.js). The header is exactly 52px, the page does not scroll, and nothing logs a console error.
 import { expect, test } from '@playwright/test'
 import { signIn } from './mockApi.js'
 
 const PAGES = [
-  { name: 'Mojri tracker', path: '/mojri-tracker', fits: true },
+  { name: 'User activity', path: '/admin/activity', fits: true },
 ]
 
 for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]) {
@@ -44,7 +44,7 @@ test.describe('page header interactions', () => {
 
   test('Ctrl K and / focus the search', async ({ page }) => {
     await signIn(page)
-    await page.goto('/mojri-tracker')
+    await page.goto('/admin/activity')
     await expect(page.getByTestId('page-header')).toBeVisible()
     const search = page.getByRole('combobox', { name: 'Search sites, villages, provinces and pages' })
     await page.keyboard.press('Control+k')

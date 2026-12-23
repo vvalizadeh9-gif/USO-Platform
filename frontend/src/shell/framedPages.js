@@ -31,6 +31,17 @@ const FRAMED_PAGES = [
   { path: '/my-submissions', sideBar: true },
   // Monthly plan (UEP-84)
   { path: '/monthly-plan', sideBar: true },
+  // Admin (UEP-84)
+  { path: '/admin', sideBar: true },
+  { path: '/admin/people', sideBar: true },
+  { path: '/admin/people/:id', sideBar: true },
+  { path: '/admin/contractors', sideBar: true },
+  { path: '/admin/sla', sideBar: true },
+  { path: '/admin/problem-categories', sideBar: true },
+  { path: '/admin/reasons', sideBar: true },
+  { path: '/admin/data', sideBar: true },
+  { path: '/admin/sign-in-page', sideBar: true },
+  { path: '/admin/system', sideBar: true },
 ]
 
 /** The page's frame, or undefined for a page that is not framed. */

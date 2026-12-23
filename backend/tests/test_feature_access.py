@@ -394,7 +394,7 @@ TABS = {
     "system_health": ("Viewer", "/admin/system-health"),
     "audit_log": ("Admin", "/admin/audit-logs"),
     "user_activity": ("PM", "/admin/activity/summary"),
-    "admin_overview": ("Admin", "/admin/stats"),
+    "admin_overview": ("Admin", "/admin/today"),
 }
 
 
@@ -404,8 +404,10 @@ def test_a_tab_that_is_off_is_refused_by_the_api(world, feature):
     uid = world["ids"][who]
     before = _get(world, who, path)
     assert before.status_code == 200, before.text
-    # mojri_upload also reads the template, for the page that uploads it.
-    keys = [feature, *(["mojri_upload"] if feature == "mojri_template" else [])]
+    # mojri_upload also reads the template, for the page that uploads it, and
+    # whoever decides CPM changes reads Today for those.
+    also = {"mojri_template": "mojri_upload", "admin_overview": "cpm_change_requests"}
+    keys = [feature, *([also[feature]] if feature in also else [])]
     for key in keys:
         r = _put(world, "Admin", f"/admin/access/users/{uid}/overrides/{key}", {"level": "none", "reason": "Off"})
         assert r.status_code == 200, r.text

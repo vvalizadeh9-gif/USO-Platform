@@ -146,6 +146,59 @@ class CpmImportService:
         ``stored_files`` and linked as ``batch.source_sha256`` (UEP-20) -- in
         the same transaction, so a rejected import keeps nothing.
         """
+        batch, mismatches = self._apply_file(source, filename)
+        if keep is not None:
+            ext = evidence_store.extension_of(filename) or "xlsx"
+            batch.source_sha256 = evidence_store.store_retained(self._db, ext, keep)
+
+        record_audit(
+            self._db,
+            user_id=self._user_id,
+            action=audit_actions.IMPORTED,
+            module="CPM",
+            entity_type="CpmImportBatch",
+            entity_id=batch.id,
+            new_value={"filename": filename, "rows": batch.total_rows},
+            reason="CPM import",
+        )
+        self._db.commit()
+        self._db.refresh(batch)
+        # Transient -- not a mapped column, so it rides along on this one
+        # response only and is never written to the batch's own row.
+        batch.header_warnings = mismatches
+        return batch
+
+    def preview_file(self, source, filename: str) -> dict:
+        """What importing this workbook would do (UEP-84): the import itself,
+        read and then rolled back, so the two can never disagree."""
+        try:
+            batch, mismatches = self._apply_file(source, filename)
+            self._db.flush()
+            return {
+                "total_rows": batch.total_rows,
+                "new_count": batch.new_count,
+                "new_villages_count": batch.new_villages_count,
+                "unchanged_count": batch.unchanged_count,
+                "skipped_satellite": batch.skipped_satellite,
+                "header_warnings": mismatches,
+                "changes": [
+                    {
+                        "site_code": cr.site_code,
+                        "change_type": cr.change_type,
+                        "field_name": cr.field_name,
+                        "old_value": cr.old_value,
+                        "new_value": cr.new_value,
+                        "detail": cr.detail,
+                        "payload_json": cr.payload_json,
+                    }
+                    for cr in batch.change_requests
+                ],
+            }
+        finally:
+            self._db.rollback()
+
+    def _apply_file(self, source, filename: str) -> tuple[CpmImportBatch, list[str]]:
+        """Write everything one workbook brings, without committing it."""
         df = pd.read_excel(source, sheet_name=C.SHEET_NAME, header=C.HEADER_ROW)
         rows = df.values.tolist()
 
@@ -211,27 +264,7 @@ class CpmImportService:
         # that saw each site and village on air. Same transaction as the batch.
         onair_history.record_on_air(self._db, batch.id, _dt.now(timezone.utc))
         sightings.record(self._db, self._sightings, _dt.now(timezone.utc), batch.id)
-
-        if keep is not None:
-            ext = evidence_store.extension_of(filename) or "xlsx"
-            batch.source_sha256 = evidence_store.store_retained(self._db, ext, keep)
-
-        record_audit(
-            self._db,
-            user_id=self._user_id,
-            action=audit_actions.IMPORTED,
-            module="CPM",
-            entity_type="CpmImportBatch",
-            entity_id=batch.id,
-            new_value={"filename": filename, "rows": len(rows)},
-            reason="CPM import",
-        )
-        self._db.commit()
-        self._db.refresh(batch)
-        # Transient -- not a mapped column, so it rides along on this one
-        # response only and is never written to the batch's own row.
-        batch.header_warnings = mismatches
-        return batch
+        return batch, mismatches
 
     # ---- cache loading ----
     def _load_reference_caches(self) -> None:

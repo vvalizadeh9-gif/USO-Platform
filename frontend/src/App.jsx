@@ -1,5 +1,7 @@
 import { Suspense, useState } from 'react'
-import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation, useParams, useSearchParams } from 'react-router-dom'
+import { TODAY_NEED } from './shell/adminToday'
+import { DATA_NEED, PEOPLE_NEED, SYSTEM_NEED } from './shell/appRegistry'
 import AppShell from './shell/AppShell'
 import { HomeDataProvider } from './shell/HomeData'
 import { useAuth } from './context/AuthContext'
@@ -39,15 +41,20 @@ const InsightsActivity = lazyPage(() => import('./pages/insights/activity/Activi
 const RankingPage = lazyPage(() => import('./pages/insights/ranking/RankingPage.jsx'))
 const ActivityPage = lazyPage(() => import('./pages/admin/activity/ActivityPage.jsx'))
 const LifecycleGaps = lazyPage(() => import('./pages/insights/gaps/GapsPage.jsx'))
-const MojriImport = lazyPage(() => import('./pages/mojri/MojriImport'))
 const Submissions = lazyPage(() => import('./pages/SubmissionsRoute'))
 const MySubmissions = lazyPage(() => import('./pages/MySubmissions'))
 const KpiMapping = lazyPage(() => import('./pages/reports/KpiMapping'))
-const Admin = lazyPage(() => import('./pages/Admin'))
-const SlaPoliciesPage = lazyPage(() => import('./pages/admin/SlaPoliciesPage'))
-const ProvinceAssignmentsPage = lazyPage(() => import('./pages/admin/ProvinceAssignmentsPage'))
-const ContractorsPage = lazyPage(() => import('./pages/admin/ContractorsPage'))
-const SignInSettingsPage = lazyPage(() => import('./pages/admin/SignInSettingsPage'))
+const AdminArea = lazyPage(() => import('./pages/admin/AdminArea'))
+const AdminToday = lazyPage(() => import('./pages/admin/Today'))
+const People = lazyPage(() => import('./pages/admin/People'))
+const PersonPage = lazyPage(() => import('./pages/admin/people/PersonPage'))
+const Contractors = lazyPage(() => import('./pages/admin/Contractors'))
+const Sla = lazyPage(() => import('./pages/admin/Sla'))
+const ProblemCategories = lazyPage(() => import('./pages/admin/ProblemCategories'))
+const Reasons = lazyPage(() => import('./pages/admin/Reasons'))
+const Data = lazyPage(() => import('./pages/admin/Data'))
+const SignInPage = lazyPage(() => import('./pages/admin/SignInPage'))
+const System = lazyPage(() => import('./pages/admin/System'))
 const ChangePassword = lazyPage(() => import('./pages/ChangePassword'))
 
 // UEP-32: ICT results and CRA results are /filing/ict and /filing/cra; a basket
@@ -103,17 +110,26 @@ function ValidationRoute() {
   return <Protected need={VALIDATION[name]}><ValidationPage key={name} authority={name} /></Protected>
 }
 
+// Admin was one page of tabs before UEP-84: an old link opens the page that
+// holds what the tab did.
+const ADMIN_TABS = {
+  overview: '/admin', validate: '/admin', users: '/admin/people', access: '/admin/people?view=access',
+  provinces: '/admin/people?view=provinces', categories: '/admin/problem-categories', reasons: '/admin/reasons',
+  import: '/admin/data', history: '/admin/data', mojri: '/admin/data', 'data-import': '/admin/data',
+  health: '/admin/system', audit: '/admin/system', 'action-sla': '/admin/sla',
+}
+function AdminRoute() {
+  const [params] = useSearchParams()
+  const page = ADMIN_TABS[params.get('tab')]
+  const search = params.get('search')
+  if (page) return <Navigate to={page === '/admin/people' && search ? `${page}?${new URLSearchParams({ search })}` : page} replace />
+  return <Protected need={TODAY_NEED}><AdminToday /></Protected>
+}
+
 // The one screen an account on an administrator-issued password may use. The
 // server refuses every other endpoint with a 403, so routing here is the
 // interface agreeing with the server rather than deciding anything itself.
 const CHANGE_PASSWORD_PATH = '/change-password'
-
-// The Admin page's views, each its own feature (UEP-25). Anyone with one of
-// them may open /admin; the page shows only the views they have.
-const ADMIN_PAGE = {
-  any: [F.ADMIN_OVERVIEW, F.USERS, F.ACCESS, F.CPM_IMPORT, [F.CPM_CHANGE_REQUESTS, 'edit'],
-    F.PROBLEM_CATEGORIES, F.REASONS, F.IMPORT_HISTORY, F.MOJRI_TEMPLATE, F.SYSTEM_HEALTH, F.AUDIT_LOG, F.DATA_IMPORT],
-}
 
 // Someone without a route's feature sees the standard no-access screen rather
 // than being bounced to "/": a silent redirect reads as a broken link. `need`
@@ -329,27 +345,27 @@ export default function App() {
               </Protected>
             }
           />
-          {/* The Mojri reconciliation writes operational data, so it is PM's
-              alone -- Admin is refused both import endpoints on the server and
-              takes only the template, from the Admin Console. */}
-          <Route
-            path="/mojri-tracker"
-            element={
-              <Protected need={[F.MOJRI_UPLOAD, 'edit']}>
-                <MojriImport />
-              </Protected>
-            }
-          />
+          {/* The Mojri list comes in on Admin > Data, like every other file. */}
+          <Route path="/mojri-tracker" element={<Navigate to="/admin/data" replace />} />
           {/* UEP-21: PM, Coordinator and Viewer; the server scopes and gates acting. */}
           <Route path="/submissions" element={<Protected need={AREA.SUBMISSIONS}><Submissions /></Protected>} />
           <Route path="/submissions/batches/:number" element={<Protected need={AREA.SUBMISSIONS}><Submissions /></Protected>} />
           <Route path="/acceptance" element={<FilingRedirect />} />
           <Route path="/my-acceptance" element={<FilingRedirect />} />
-          <Route path="/admin" element={<Protected need={ADMIN_PAGE}><Admin /></Protected>} />
-          <Route path="/admin/sla" element={<Protected need={F.SLA_POLICIES}><SlaPoliciesPage /></Protected>} />
-          <Route path="/admin/provinces" element={<Protected need={F.PROVINCE_ASSIGNMENTS}><ProvinceAssignmentsPage /></Protected>} />
-          <Route path="/admin/contractors" element={<Protected need={F.CONTRACTORS}><ContractorsPage /></Protected>} />
-          <Route path="/admin/sign-in-page" element={<Protected need={F.SIGNIN_SETTINGS}><SignInSettingsPage /></Protected>} />
+          {/* Admin (UEP-84): nine pages with one frame, message and motion switch. */}
+          <Route element={<AdminArea />}>
+            <Route path="/admin" element={<AdminRoute />} />
+            <Route path="/admin/people" element={<Protected need={PEOPLE_NEED}><People /></Protected>} />
+            <Route path="/admin/people/:id" element={<Protected need={F.USERS}><PersonPage /></Protected>} />
+            <Route path="/admin/contractors" element={<Protected need={F.CONTRACTORS}><Contractors /></Protected>} />
+            <Route path="/admin/sla" element={<Protected need={F.SLA_POLICIES}><Sla /></Protected>} />
+            <Route path="/admin/problem-categories" element={<Protected need={F.PROBLEM_CATEGORIES}><ProblemCategories /></Protected>} />
+            <Route path="/admin/reasons" element={<Protected need={F.REASONS}><Reasons /></Protected>} />
+            <Route path="/admin/data" element={<Protected need={DATA_NEED}><Data /></Protected>} />
+            <Route path="/admin/sign-in-page" element={<Protected need={F.SIGNIN_SETTINGS}><SignInPage /></Protected>} />
+            <Route path="/admin/system" element={<Protected need={SYSTEM_NEED}><System /></Protected>} />
+          </Route>
+          <Route path="/admin/provinces" element={<Navigate to="/admin/people?view=provinces" replace />} />
           <Route path="/admin/activity" element={<Protected need={F.USER_ACTIVITY}><ActivityPage /></Protected>} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />

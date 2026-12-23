@@ -14,7 +14,7 @@ import { useExport } from '../dtapp/useExport'
 import HistoryChart from './HistoryChart'
 import { ALL, BEHIND_PERCENT, contractorYear, monthsOfAll, worstFirst, yearRequest } from './history'
 import { STREAMS, streamOf } from './streams'
-import { useReads } from './useReads'
+import { useReads } from '../../lib/useReads'
 
 /** How many years the page offers, the running one first. */
 const YEARS = 4

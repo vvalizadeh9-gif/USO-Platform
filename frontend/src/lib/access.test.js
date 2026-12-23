@@ -5,7 +5,7 @@
 // same fixture.
 import { describe, expect, it } from 'vitest'
 import { seededAccess, userWithAccess } from '../test/seededAccess'
-import { AREA, FEATURE, can, canAccess, isException, isOffered, landingFor, levelOf, meets } from './access'
+import { AREA, FEATURE, can, canAccess, isOffered, landingFor, levelOf, meets } from './access'
 
 const CORE = ['PM', 'Coordinator', 'Viewer', 'Contractor']
 const FIVE = ['NwgPlanning', 'ManagedService', 'HuaweiCleanup', 'CpgPower', 'CpgRolloutPM']
@@ -66,11 +66,6 @@ describe('levels', () => {
     expect(can(user.access, 'explorer')).toBe(true)
     expect(can(null, 'explorer')).toBe(false)
     expect(can({ role: { name: 'PM' } }, 'explorer')).toBe(false)
-  })
-
-  it('marks a personal exception', () => {
-    expect(isException(user, 'explorer')).toBe(true)
-    expect(isException(user, 'hc_assign')).toBe(false)
   })
 
   it('reads a need as a feature, a [feature, level], any/all, or a function', () => {

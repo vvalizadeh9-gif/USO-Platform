@@ -381,6 +381,23 @@ def set_override(db: Session, user: User, key: str, *, level: str, reason: str,
     return row
 
 
+def set_levels(db: Session, user: User, levels: dict[str, str], *, actor: User,
+               reason: str | None = None, expires_at: datetime | None = None) -> None:
+    """Bring the person to these levels: an exception where the role has
+    another one, none where it has the same."""
+    for row in user_view(db, user):
+        level = levels.get(row["key"])
+        if level is None:
+            continue
+        if level == row["role_level"]:
+            remove_override(db, user, row["key"], actor=actor, reason=reason)
+        elif row["effective"] != level or reason or expires_at:
+            set_override(db, user, row["key"], level=level, actor=actor, expires_at=expires_at,
+                         reason=reason or "Set on the person's Access tab")
+    if unknown := set(levels) - {f.key for f in catalogue(db)}:
+        raise AccessRuleError(f"Unknown feature '{sorted(unknown)[0]}'.")
+
+
 def remove_override(db: Session, user: User, key: str, *, actor: User,
                     reason: str | None = None) -> bool:
     row = overrides_for(db, user.id).get(key)
@@ -457,6 +474,6 @@ def affected_users(db: Session, role_id: int) -> int:
 
 __all__ = [
     "AccessRuleError", "DATA_SCOPE_TYPES", "LANDINGS", "LEVEL_RANK", "LEVEL_VIEW",
-    "catalogue", "save_role", "duplicate_role", "delete_role", "set_override",
+    "catalogue", "save_role", "duplicate_role", "delete_role", "set_override", "set_levels",
     "remove_override", "expire_overrides", "user_view", "role_grants", "user_counts",
 ]

@@ -62,6 +62,8 @@ VERBS: dict[str, tuple[str, str]] = {
     A.CONTRACTOR_VISIBILITY_CHANGED: ("Showed or hid", KIND_CHANGE),
     A.REASON_CREATED: ("Added", KIND_CHANGE),
     A.REASON_CHANGED: ("Changed", KIND_CHANGE),
+    A.UNKNOWN_NAME_CLOSED: ("Closed the sign-in tries of", KIND_CHANGE),
+    A.ACCOUNT_KEPT: ("Kept the account of", KIND_CHANGE),
 }
 
 #: entity_type -> noun

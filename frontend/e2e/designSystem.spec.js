@@ -23,8 +23,8 @@ const PM_PAGES = [
   { name: 'submissions', path: '/submissions' },
   { name: 'filing', path: '/filing' },
   { name: 'monthly-plan', path: '/monthly-plan' },
-  { name: 'mojri-tracker', path: '/mojri-tracker' },
-  { name: 'cpm-changes', path: '/admin?tab=validate-cpm' },
+  { name: 'admin-today', path: '/admin' },
+  { name: 'admin-data', path: '/admin/data' },
 ]
 
 const CONTRACTOR_PAGES = [

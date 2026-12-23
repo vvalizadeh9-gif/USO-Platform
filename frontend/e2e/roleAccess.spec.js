@@ -41,7 +41,7 @@ const appsPanelNames = (page) =>
 
 /** The launcher is in the side bar, which Home and the framed pages do not have. */
 async function launcherNames(page) {
-  await page.goto('/mojri-tracker')
+  await page.goto('/admin/activity')
   await page.getByRole('button', { name: 'App launcher' }).click()
   const names = await page.getByRole('dialog', { name: 'Apps' }).locator('.uep-launcher-tile > span:last-child').allTextContents()
   await page.keyboard.press('Escape')

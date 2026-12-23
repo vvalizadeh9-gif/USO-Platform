@@ -105,7 +105,7 @@ export function resultGroups(pages, data) {
           key: `person:${p.id}`,
           label: p.full_name,
           meta: [p.username, roleLabel(p.role)],
-          to: `/admin?tab=users&search=${encodeURIComponent(p.username)}`,
+          to: `/admin/people?search=${encodeURIComponent(p.username)}`,
         })),
       },
     )

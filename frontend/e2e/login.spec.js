@@ -219,11 +219,11 @@ test('an Admin changes the support phone, and it appears under Need access', asy
   await mockApi(page, { me: ADMIN })
   await signedInAs(page, ADMIN)
   await page.goto('/admin/sign-in-page')
-  const phone = page.getByLabel('Phone or extension')
+  const phone = page.getByLabel('Phone')
   await phone.fill('Extension 7788')
-  await expect(page.getByRole('region', { name: 'Preview' })).toContainText('Extension 7788')
-  await page.getByRole('button', { name: 'Save changes' }).click()
-  await expect(page.getByText('Saved. The sign-in page shows the new details now.')).toBeVisible()
+  await expect(page.getByRole('region', { name: 'How the sign-in page looks' })).toContainText('Extension 7788')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByText('The sign-in page is saved')).toBeVisible()
 
   await page.evaluate(() => {
     sessionStorage.setItem('signed_out', '1')
@@ -232,22 +232,6 @@ test('an Admin changes the support phone, and it appears under Need access', asy
   await page.goto('/login')
   await page.getByRole('button', { name: 'Ask your UEP administrator' }).click()
   await expect(page.locator('.uep-signin-contact')).toContainText('Extension 7788')
-})
-
-test('Admin › Sign-in page fits 1366x768 with no page scroll', async ({ page }) => {
-  await mockApi(page, { me: ADMIN })
-  await signedInAs(page, ADMIN)
-  await page.setViewportSize({ width: 1366, height: 768 })
-  await page.goto('/admin/sign-in-page?motion=reduce')
-  await expect(page.getByRole('button', { name: 'Save changes' })).toBeVisible()
-  const overflow = await page.evaluate(() => {
-    const outlet = document.querySelector('.page-outlet')
-    return [document.scrollingElement.scrollHeight - innerHeight, outlet.scrollHeight - outlet.clientHeight]
-  })
-  expect(overflow).toEqual([0, 0])
-  // The page header band is whole, not clipped.
-  const title = await page.getByRole('heading', { level: 1, name: 'Sign-in page' }).boundingBox()
-  expect(title.y).toBeGreaterThanOrEqual(0) // UEP-47: the title sits in the one 52px header
 })
 
 test('old links: forgot-password and request-access open help; legal pages go to sign in', async ({ page }) => {

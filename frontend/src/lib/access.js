@@ -129,11 +129,6 @@ export function landingFor(subject) {
   return accessOf(subject)?.landing || 'standard'
 }
 
-/** Whether an access object came with a personal exception on `feature`. */
-export function isException(subject, feature) {
-  return (accessOf(subject)?.exceptions || []).includes(feature)
-}
-
 /**
  * A navigation requirement, as written in the app registry and route guards:
  * `'explorer'`, `['hc_assign', 'edit']`, `{ any: [...] }`, or a function of the user.

@@ -41,8 +41,8 @@ describe('matchPages', () => {
   })
 
   it('offers only the pages this role may open', () => {
-    expect(matchPages(appsFor('Contractor'), 'audit')).toEqual([])
-    expect(matchPages(appsFor('Admin'), 'audit').map((p) => p.to)).toEqual(['/admin?tab=audit'])
+    expect(matchPages(appsFor('Contractor'), 'reasons')).toEqual([])
+    expect(matchPages(appsFor('Admin'), 'reasons').map((p) => p.to)).toEqual(['/admin/reasons'])
   })
 })
 
@@ -61,7 +61,7 @@ describe('resultGroups', () => {
       '/explorer/sites/7?village=V1',
       '/explorer?province=3',
       '/explorer?dt_contractor=4',
-      '/admin?tab=users&search=s.finder',
+      '/admin/people?search=s.finder',
     ])
   })
 

@@ -28,6 +28,13 @@ const ENTITY_LABELS = {
   DriveTest: 'a drive test',
   Acceptance: 'an acceptance record',
   AcceptanceSubmission: 'an acceptance submission',
+  AllDataWipe: 'all data',
+  ProvinceCoordinator: 'the provinces of coordinators',
+  ProvinceMapping: 'a province',
+  ProblemCategory: 'problem category',
+  SlaPolicy: 'the SLA days',
+  ActionQueueSla: 'the SLA days',
+  mojri_import_run: 'a Mojri list',
 }
 
 // How each action reads in a sentence, after the actor's name. Present tense,
@@ -63,53 +70,10 @@ const ACTION_PHRASES = {
   DATA_WIPED: 'erased',
 }
 
-// Short labels for the filter dropdown, where a phrase like "failed to sign in"
-// reads oddly as an option.
-export const ACTION_LABELS = {
-  LOGIN_SUCCESS: 'Sign-in',
-  LOGIN_FAILED: 'Failed sign-in',
-  LOGOUT: 'Sign-out',
-  PASSWORD_CHANGED: 'Password changed',
-  PASSWORD_RESET: 'Password reset',
-  PASSWORD_RESET_REQUESTED: 'Reset requested',
-  USER_CREATED: 'User created',
-  USER_UPDATED: 'User updated',
-  USER_ACTIVATED: 'User activated',
-  USER_DEACTIVATED: 'User deactivated',
-  USER_SUSPENDED: 'User suspended',
-  USER_REACTIVATED: 'User reactivated',
-  USER_ROLE_CHANGED: 'Role changed',
-  USER_ACCESS_CHANGED: 'Access changed',
-  CREATED: 'Created',
-  UPDATED: 'Updated',
-  DELETED: 'Deleted',
-  IMPORTED: 'Imported',
-  SUBMITTED: 'Submitted',
-  APPROVED: 'Approved',
-  REJECTED: 'Rejected',
-  RETURNED: 'Returned',
-  ASSIGNED: 'Assigned',
-  REVIEWED: 'Reviewed',
-  UNDONE: 'Undone',
-  DATA_WIPED: 'Data erased',
-}
-
-// The authentication events, grouped so the audit screen can offer "everything
-// that happened at the front door" as one choice.
-export const AUTH_ACTIONS = [
+// About the person who acted, not about a record.
+const AUTH_ACTIONS = [
   'LOGIN_SUCCESS', 'LOGIN_FAILED', 'LOGOUT',
   'PASSWORD_CHANGED', 'PASSWORD_RESET', 'PASSWORD_RESET_REQUESTED',
-]
-
-export const ACCOUNT_ACTIONS = [
-  'USER_CREATED', 'USER_UPDATED', 'USER_ACTIVATED', 'USER_DEACTIVATED',
-  'USER_SUSPENDED', 'USER_REACTIVATED', 'USER_ROLE_CHANGED',
-  'USER_ACCESS_CHANGED',
-]
-
-export const PORTAL_ACTIONS = [
-  'CREATED', 'UPDATED', 'DELETED', 'IMPORTED', 'SUBMITTED',
-  'APPROVED', 'REJECTED', 'RETURNED', 'ASSIGNED', 'REVIEWED', 'UNDONE', 'DATA_WIPED',
 ]
 
 // An action the backend has added and this file has not: MY_NEW_ACTION becomes
@@ -118,10 +82,6 @@ function humanise(action) {
   if (!action) return ''
   const words = String(action).toLowerCase().split('_').filter(Boolean).join(' ')
   return words.charAt(0).toUpperCase() + words.slice(1)
-}
-
-export function actionLabel(action) {
-  return ACTION_LABELS[action] || humanise(action)
 }
 
 function entityLabel(entityType) {
@@ -135,6 +95,7 @@ function detail(entry) {
   const nv = entry.new_value || {}
 
   switch (entry.entity_type) {
+    case 'AllDataWipe':
     case 'CpmDataWipe': {
       const total = Object.values(nv).reduce((sum, v) => sum + (Number(v) || 0), 0)
       return `${formatNumber(total)} records removed`
@@ -155,74 +116,58 @@ function detail(entry) {
   }
 }
 
-// Who the User column should name.
-//
-// `user_id` is nullable, and "System" is the right word for a row a background
-// task wrote. It is the wrong word for a sign-in attempt against a username
-// nobody has — nothing systemic happened there, somebody tried a name. Showing
-// what they typed is both more honest and the only thing that tells one such
-// row from the next.
-export function actorLabel(entry) {
-  if (!entry) return 'System'
-  if (entry.user_full_name) return entry.user_full_name
-  const nv = entry.new_value || {}
-  return nv.username || nv.identifier || 'System'
+// Actions whose record says more than its number would.
+const quoted = (name) => (name ? ` “${name}”` : '')
+const SAID = {
+  'access.role_grant_changed': (nv) => `changed what the role${quoted(nv.role)} opens`,
+  'access.role_created': (nv) => `made the role${quoted(nv.role)}`,
+  'access.role_deleted': (nv, ov) => `deleted the role${quoted(nv.role ?? ov.role)}`,
+  'access.user_override_changed': (nv) => `changed what${quoted(nv.user) || ' a person'} opens`,
+  'access.user_override_expired': (nv) => `saw the extra access of${quoted(nv.user) || ' a person'} end`,
+  'today.unknown_name_closed': (nv) => `closed the sign-ins as${quoted(nv.username)}`,
+  'today.account_kept': (nv, ov, entry) => (entry.reason ? entry.reason.replace(/^K/, 'k') : 'kept an unused account'),
+  'signin_settings.changed': () => 'changed the sign-in page',
+  'contractor.created': (nv) => `added the contractor${quoted(nv.name)}`,
+  'contractor.visibility_changed': (nv, ov, entry) => `changed the jobs of contractor #${entry.entity_id}`,
+  'reason.created': (nv) => `added the reason${quoted(nv.label ?? nv.name)}`,
+  'reason.changed': (nv) => `changed the reason${quoted(nv.label ?? nv.name)}`,
+  'data_import.previewed': () => 'looked at a file of drive tests and letters',
+  'data_import.applied': () => 'brought in drive tests and letters',
+  'data_import.undone': () => 'took an import back out',
+  BACKUP_CONFIRMED: (nv) => `confirmed the backup of ${nv.confirmed_on ?? 'that day'}`,
 }
 
-export function describeAuditEntry(entry) {
-  if (!entry) return ''
-  const actor = entry.user_full_name || 'System'
+/**
+ * Who did it and what they did, as the two parts of one sentence.
+ * @returns {{ who: string, did: string }}
+ */
+export function auditWords(entry) {
+  const nv = entry.new_value || {}
+  const who = entry.user_full_name || 'System'
   const phrase = ACTION_PHRASES[entry.action] || humanise(entry.action).toLowerCase()
-  const idPart = entry.entity_id != null ? ` #${entry.entity_id}` : ''
 
   // The authentication events are about the actor themselves, so naming the
   // "user #7" they acted on would be saying the same person twice.
   if (AUTH_ACTIONS.includes(entry.action)) {
-    const nv = entry.new_value || {}
-    // A failed sign-in against a name nobody has, and a reset request for one,
-    // both have no user to resolve — so the only thing identifying them is
-    // what was typed. Without this the log shows a row of identical
-    // "Someone failed to sign in" lines, which is the shape of somebody
-    // working through a list of usernames and says nothing about which.
-    const who = entry.user_full_name || nv.username || nv.identifier || 'Someone'
-
-    if (entry.action === 'PASSWORD_RESET') {
-      // The one authentication event that is about somebody else: an
-      // administrator acting on another person's account.
-      return `${actor} reset the password for "${nv.username || 'a user'}"`
-    }
-
-    // Only on a refused sign-in, where the reason says *why* it was refused —
-    // a wrong password, or an account that is suspended. The other events'
-    // reasons restate what the action already said.
-    const why = entry.action === 'LOGIN_FAILED' && entry.reason
-      ? ` (${entry.reason})`
-      : ''
-    return `${who} ${phrase}${why}`
+    // An administrator acting on another person's account.
+    if (entry.action === 'PASSWORD_RESET') return { who, did: `reset the password for "${nv.username || 'a user'}"` }
+    // A name nobody has resolves to no user: what was typed is all there is,
+    // and without it a run of such lines would hide a list being tried.
+    const typed = entry.user_full_name || nv.username || nv.identifier || 'Someone'
+    // Only a refused sign-in has a reason that adds something.
+    const why = entry.action === 'LOGIN_FAILED' && entry.reason ? ` (${entry.reason})` : ''
+    return { who: typed, did: `${phrase}${why}` }
   }
 
-  const label = entityLabel(entry.entity_type)
+  const said = SAID[entry.action]
+  if (said) return { who, did: said(nv, entry.old_value || {}, entry) }
+  const idPart = entry.entity_id != null ? ` #${entry.entity_id}` : ''
   const extra = detail(entry)
-  const suffix = extra ? ` (${extra})` : ''
-  return `${actor} ${phrase} ${label}${idPart}${suffix}`
+  return { who, did: `${phrase} ${entityLabel(entry.entity_type)}${idPart}${extra ? ` (${extra})` : ''}` }
 }
 
-export const AUDIT_MODULES = ['Auth', 'Admin', 'CPM', 'Assignment', 'HealthCheck', 'DriveTest', 'Acceptance']
-
-export const AUDIT_ENTITY_TYPES = [
-  'User', 'PasswordResetRequest', 'CpmChangeRequest', 'CpmDataWipe',
-  'CpmImportBatch', 'WorkItem', 'WorkItemBulk', 'HcAssignment', 'HcTask',
-  'HcRemediation', 'DriveTest', 'Acceptance', 'AcceptanceSubmission',
-]
-
-export const AUDIT_RESULTS = ['Success', 'Failure']
-
-export function formatDateTime(iso) {
-  try {
-    return new Date(iso).toLocaleString(undefined, {
-      year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit',
-    })
-  } catch {
-    return iso
-  }
+export function describeAuditEntry(entry) {
+  if (!entry) return ''
+  const { who, did } = auditWords(entry)
+  return `${who} ${did}`
 }

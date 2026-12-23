@@ -173,7 +173,7 @@ pick it up on the next import.
 
 ### Erasing CPM data
 
-Admin Console → CPM Import → *Erase all CPM data* (`POST
+Admin → Data → *Erase CPM data* (`POST
 /admin/cpm/wipe-data`, Admin only, exact confirmation phrase) deletes
 everything derived from CPM so a fresh import can seed from scratch: sites,
 work items, villages, acceptances and submissions, letters, health checks and
@@ -874,7 +874,7 @@ reading the one it always read:
 | the coordinator's province grants (`user_province_access`) | Home and Acceptance Validation, through `services/visibility` |
 
 `services/province_assignment.py` is the **only writer** of a coordinator for
-all three, and writes them in one transaction (Admin → Province assignments,
+all three, and writes them in one transaction (Admin → People → Provinces,
 `PUT /admin/province-assignments`). It locks the provinces' rows, checks the
 client's `expected_coordinator_user_id` (409 when stale), then for each changed
 province (UEP-84; one CRA region may have several coordinators) sets `coordinator_user_id`, corrects `pso_coordinator` in place on the
@@ -1567,10 +1567,10 @@ Mojri's raw file is somebody else's, its layout moves, and parsing it is not
 attempted. Instead:
 
 ```
-Admin Console ──▶ mojri_template_1404_06.xlsx ──▶ filled by hand, outside UEP
+Admin → Data  ──▶ mojri_template_1404_06.xlsx ──▶ filled by hand, outside UEP
                     (one row per هدف village we                 │
                      have already approved)                     ▼
-                                              PM · Mojri Tracker: upload,
+                                              PM · Data: drop the file,
                                               preview, confirm
 ```
 
@@ -1691,7 +1691,7 @@ is read by the Lifecycle Gaps overview's two "missing in Mojri" figures (§5c).
 > **UEP-05:** the Action Center screen and its board endpoints were removed.
 > Home (`/home`) is each user's single view of their pending work. The queue
 > services in `services/action_queues/` (registry, SLA, done, context) feed
-> Home, the app rail counts, the daily digest and Admin *SLA policies*
+> Home, the app rail counts, the daily digest and Admin *SLA*
 > (`/admin/sla`, UEP-15); the settings endpoints are in `api/work_queues.py`. Where the text below
 > says "Action Center" or "board", read "the pending-work queues". The Fix
 > queue lives in the Drive test app, and is a category owner's only page there.
@@ -1792,8 +1792,8 @@ stays on "File villages" until the answer is filed.
 - Since UEP-15 every SLA is a **step** in `sla_policy`, read through
   `services/sla_policy.py` (`get_days`, `get_all`, cached per request). Each
   queue maps to a step in `sla_policy.QUEUE_STEP`; remediation has one step per
-  problem category (`remediation:<id>`). Set by PM or Admin on **Admin → SLA
-  policies** or `PUT /admin/sla-policies`. No deploy. Queues not mapped to a
+  problem category (`remediation:<id>`). Set by PM or Admin on **Admin → SLA**
+  or `PUT /admin/sla-policies`. No deploy. Queues not mapped to a
   step still read `action_queue_sla` (read-only, removed next release).
 - An item is overdue when `now − started_at > sla_days`, strictly: 14 days
   exactly is on time.
@@ -2331,7 +2331,7 @@ the work item rather than recomputed as a second SQL definition:
   the cache is logged and never blocks the business write. Safety nets: rows
   still NULL are filled at start-up (`bootstrap.init_db`), and the hourly jobs
   (`daily_jobs`) refresh all (≈2 s for 4,201 sites).
-- **Late** (`lifecycle_stage.stage_sla_days`, from Admin › SLA policies):
+- **Late** (`lifecycle_stage.stage_sla_days`, from Admin › SLA):
   health check = `hc_assign` + `hc_check` + `hc_decide`; assigned =
   `dt_assign`; dt_done = `dt_test` + `dt_review`; sent_to_ict = `submit_cycle`;
   acceptance = max(`ict_file`, `cra_file`) + `validate` + max(`ict_reply`,
@@ -2624,7 +2624,7 @@ Explorer's acceptance details show each side's case (state, basket, days).
 
 ## 5l. Data import (UEP-29)
 
-Admin › Data import loads drive test and acceptance history that was collected
+Admin › Data loads drive test and acceptance history that was collected
 outside UEP, for the first load and for big corrections. Code:
 `services/data_import/` (one job per module: `columns`, `template`, `reader`,
 `current`, `validate`, `diff`, `batches`, `confirm`, `apply_dt`,

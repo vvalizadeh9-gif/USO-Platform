@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **UEP-84, part 2: the new Admin.** User note: "be creative and create a simple, clean and premium admin page"
+  - **Screens.** Nine pages instead of sixteen tabs, in the frame of the Insights pages: **Today** (one thing at a time), **People**, **Contractors**, **SLA**, **Problem categories**, **Reasons**, **Data**, **Sign-in page** and **System**. PM and Viewer keep the pages they had, in the Data app. Old addresses open the new pages.
+  - **People.** A person is one page with four tabs: Details, Provinces, Access, Password. Adding one is the same four as steps. The admin types or generates the password; it is shown once and changed at the first sign-in. Provinces are given by pressing them on a map. Access lists all seven apps with every tab: Off, See or Change, for a role or for one person.
+  - **Contractors.** One switch per job, and a map of where each one works, read from CPM.
+  - **SLA.** The whole journey of a site as one bar, with the days it adds up to; a repair or a rejection lengthens it.
+  - **Data.** One place for every file: UEP recognises CPM, Mojri, or drive tests and letters, and shows what changes before anything is saved. The Mojri tracker page is part of it.
+  - **Changes** can be undone at once, and stay in the audit log.
+  - **Deploy:** frontend and backend images, no migration, no environment change. Part 1 goes first or together with it.
 - **UEP-84, part 1: a permission for every page, coordinators per province, contractors per job.** User note: "in access there should be all apps and which tabs; provinces instead of CRA regions; which contractors are shown for each job". The server side of the new Admin; the Admin pages themselves follow in part 2.
   - **Access.** Pages that shared one permission have their own now: Insights (six pages), Drive test (Assign, Results, Problematic, History, and the contractor's three pages), Acceptance (ICT and CRA results, ICT and CRA validation, My basket), Import history and the Mojri template. The server refuses a page that is Off and a change on a page at View; at View a page shows its lists without its buttons.
   - **Nobody's access changes on the day.** The migration copies every role's level and every running personal exception, with its reason, its end date and who gave it. A test compares each role and exceptions before and after.

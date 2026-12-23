@@ -14,6 +14,15 @@
  */
 import { FEATURE as F, meets } from '../lib/access'
 import { canOpenMonthlyPlan } from '../lib/roles'
+import { TODAY_NEED } from './adminToday'
+
+/** Admin's pages that hold more than one feature (UEP-84); App.jsx guards
+ * the routes with the same. */
+export const PEOPLE_NEED = { any: [F.USERS, F.PROVINCE_ASSIGNMENTS, F.ACCESS] }
+export const DATA_NEED = {
+  any: [[F.CPM_IMPORT, 'edit'], [F.MOJRI_UPLOAD, 'edit'], F.DATA_IMPORT, F.IMPORT_HISTORY, F.MOJRI_TEMPLATE],
+}
+export const SYSTEM_NEED = { any: [F.SYSTEM_HEALTH, F.AUDIT_LOG] }
 
 /**
  * @typedef {'rollout' | 'planning' | 'insights' | 'platform'} AppGroup
@@ -24,6 +33,7 @@ import { canOpenMonthlyPlan } from '../lib/roles'
  * @property {string} label
  * @property {string} route      Path, optionally with the query that selects a tab.
  * @property {*} [need]         What it needs (lib/access.js meets); absent: everyone who sees the app.
+ * @property {boolean} [exact]   Its route is not also the page of the addresses under it.
  * @property {boolean} [adminDuplicate] Also in the Admin app: listed here only when the Admin app is not.
  * @property {string[]} [also]  Other routes that make this page the active one,
  *                               matched on their path and exact `tab` (the
@@ -222,23 +232,17 @@ export const APPS = Object.freeze([
     color: '--uep-app-data',
     group: 'platform',
     pages: [
-      { id: 'cpm', label: 'CPM import', route: '/admin?tab=import', need: [F.CPM_IMPORT, 'edit'], icon: 'cloud--upload' },
-      { id: 'cpm-validate', label: 'CPM changes', route: '/admin?tab=validate', need: [F.CPM_CHANGE_REQUESTS, 'edit'], queues: ['cpm_changes'], icon: 'compare' },
-      { id: 'mojri', label: 'Mojri tracker', route: '/mojri-tracker', need: [F.MOJRI_UPLOAD, 'edit'], icon: 'list--checked' },
-      { id: 'history', label: 'Import history', route: '/admin?tab=history', need: F.IMPORT_HISTORY, icon: 'recently-viewed' },
-      // PM's way in to Admin > SLA policies (UEP-15), without adding an app to
-      // PM's Home. Viewer reads the same page at /admin/sla.
-      { id: 'sla-policies', label: 'SLA policies', route: '/admin/sla', need: [F.SLA_POLICIES, 'edit'], adminDuplicate: true, icon: 'timer' },
-      // PM's way in to Admin > Province assignments (UEP-17), the same way.
-      { id: 'province-assignments', label: 'Province assignments', route: '/admin/provinces', need: [F.PROVINCE_ASSIGNMENTS, 'edit'], adminDuplicate: true, icon: 'location' },
-      // UEP-31: PM's way in to Admin > Contractors, the same way.
-      { id: 'contractors', label: 'Contractors', route: '/admin/contractors', need: [F.CONTRACTORS, 'edit'], adminDuplicate: true, icon: 'enterprise' },
-      // UEP-25: PM and Viewer read Access and System health from here; anyone
-      // with the Admin app finds them there instead.
-      { id: 'access', label: 'Access', route: '/admin?tab=access', need: F.ACCESS, adminDuplicate: true, icon: 'locked' },
-      { id: 'system-health', label: 'System health', route: '/admin?tab=health', need: F.SYSTEM_HEALTH, adminDuplicate: true, icon: 'activity' },
-      // UEP-29: PM's way in to Admin > Data import.
-      { id: 'data-import', label: 'Data import', route: '/admin?tab=data-import', need: F.DATA_IMPORT, adminDuplicate: true, icon: 'upload' },
+      // UEP-84: the Data page takes every file. It, and the pages below, are
+      // PM's and Viewer's way in to Admin's pages; whoever has the Admin app
+      // finds them there instead.
+      { id: 'files', label: 'Files', route: '/admin/data', need: DATA_NEED, adminDuplicate: true, icon: 'cloud--upload' },
+      { id: 'cpm-validate', label: 'CPM changes', route: '/admin', exact: true, need: TODAY_NEED, queues: ['cpm_changes'], adminDuplicate: true, icon: 'compare' },
+      { id: 'sla-policies', label: 'SLA', route: '/admin/sla', need: F.SLA_POLICIES, adminDuplicate: true, icon: 'timer' },
+      { id: 'province-assignments', label: 'Provinces', route: '/admin/people?view=provinces', need: F.PROVINCE_ASSIGNMENTS, adminDuplicate: true, icon: 'location' },
+      { id: 'contractors', label: 'Contractors', route: '/admin/contractors', need: F.CONTRACTORS, adminDuplicate: true, icon: 'enterprise' },
+      { id: 'access', label: 'Access', route: '/admin/people?view=access', need: F.ACCESS, adminDuplicate: true, icon: 'locked' },
+      { id: 'reasons', label: 'Reasons', route: '/admin/reasons', need: F.REASONS, adminDuplicate: true, icon: 'edit' },
+      { id: 'system-health', label: 'System', route: '/admin/system', need: SYSTEM_NEED, adminDuplicate: true, icon: 'activity' },
       // UEP-48: was Insights › Exports.
       { id: 'province-owners', label: 'Province owners', route: '/admin/province-owners', need: F.KPI_MAPPING, icon: 'user--multiple' },
       // UEP-48: PM and Viewer read Admin › User activity from here, as they
@@ -253,71 +257,19 @@ export const APPS = Object.freeze([
     icon: 'settings',
     color: '--uep-app-admin',
     group: 'platform',
-    // The Admin app is for whoever administers something; read-only Access
-    // and System health alone (PM, Viewer) are listed under Data.
+    // The Admin app is for whoever administers something; the pages PM and
+    // Viewer have are listed under Data.
     need: { any: [F.ADMIN_OVERVIEW, F.USERS, [F.CPM_IMPORT, 'edit'], F.PROBLEM_CATEGORIES, F.AUDIT_LOG] },
     pages: [
-      { id: 'overview', label: 'Overview', route: '/admin?tab=overview', need: F.ADMIN_OVERVIEW, icon: 'dashboard' },
-      {
-        id: 'users', section: 'People', label: 'Users & roles', route: '/admin?tab=users', need: F.USERS,
-        icon: 'user--multiple', tile: '--uep-app-admin',
-      },
-      {
-        id: 'access', section: 'People', label: 'Access', route: '/admin?tab=access', need: F.ACCESS,
-        icon: 'locked', tile: '--uep-app-admin',
-      },
-      {
-        id: 'provinces', section: 'People', label: 'Province assignments', route: '/admin/provinces', need: F.PROVINCE_ASSIGNMENTS,
-        icon: 'location', tile: '--uep-app-admin',
-      },
-      // UEP-31: which contractors appear in Drive test; add one by hand.
-      {
-        id: 'contractors', section: 'People', label: 'Contractors', route: '/admin/contractors', need: F.CONTRACTORS,
-        icon: 'enterprise', tile: '--uep-app-admin',
-      },
-      {
-        id: 'sla', section: 'Workflow', label: 'SLA policies', route: '/admin/sla', need: F.SLA_POLICIES,
-        icon: 'timer', tile: '--uep-app-admin',
-      },
-      // UEP-26: the sign-in page's support contact and planned-update notice.
-      {
-        id: 'sign-in-page', section: 'Workflow', label: 'Sign-in page', route: '/admin/sign-in-page', need: F.SIGNIN_SETTINGS,
-        icon: 'login', tile: '--uep-app-admin',
-      },
-      {
-        id: 'reference', section: 'Workflow', label: 'Problem categories', route: '/admin?tab=categories', need: F.PROBLEM_CATEGORIES,
-        icon: 'list--checked', tile: '--uep-app-admin',
-      },
-      // UEP-40: the reasons people pick, kept by the admin.
-      {
-        id: 'reasons', section: 'Workflow', label: 'Reasons', route: '/admin?tab=reasons', need: F.REASONS,
-        icon: 'edit', tile: '--uep-app-admin',
-      },
-      {
-        id: 'cpm-import', section: 'Data', label: 'CPM import', route: '/admin?tab=import', need: [F.CPM_IMPORT, 'edit'],
-        icon: 'data--base', tile: '--uep-app-admin',
-      },
-      // UEP-29: drive test and acceptance data from Excel, with undo.
-      {
-        id: 'data-import', section: 'Data', label: 'Data import', route: '/admin?tab=data-import', need: F.DATA_IMPORT,
-        icon: 'cloud--upload', tile: '--uep-app-admin',
-      },
-      {
-        id: 'mojri-template', section: 'Data', label: 'Mojri template', route: '/admin?tab=mojri', need: F.MOJRI_TEMPLATE,
-        icon: 'download', tile: '--uep-app-admin',
-      },
-      {
-        id: 'system-health', section: 'Data', label: 'System health', route: '/admin?tab=health', need: F.SYSTEM_HEALTH,
-        icon: 'activity', tile: '--uep-app-admin',
-      },
-      {
-        id: 'audit', section: 'Data', label: 'Audit log', route: '/admin?tab=audit', need: F.AUDIT_LOG,
-        icon: 'document', tile: '--uep-app-admin',
-      },
-      {
-        id: 'user-activity', section: 'People', label: 'User activity', route: '/admin/activity', need: F.USER_ACTIVITY,
-        icon: 'activity', tile: '--uep-app-admin',
-      },
+      { id: 'today', label: 'Today', route: '/admin', exact: true, need: TODAY_NEED, queues: ['admin_today'], icon: 'dashboard' },
+      { id: 'people', label: 'People', route: '/admin/people', need: PEOPLE_NEED, icon: 'user--multiple' },
+      { id: 'contractors', label: 'Contractors', route: '/admin/contractors', need: F.CONTRACTORS, icon: 'enterprise' },
+      { id: 'sla', label: 'SLA', route: '/admin/sla', need: F.SLA_POLICIES, icon: 'timer' },
+      { id: 'problems', label: 'Problem categories', route: '/admin/problem-categories', need: F.PROBLEM_CATEGORIES, icon: 'list--checked' },
+      { id: 'reasons', label: 'Reasons', route: '/admin/reasons', need: F.REASONS, icon: 'edit' },
+      { id: 'files', label: 'Data', route: '/admin/data', need: DATA_NEED, icon: 'cloud--upload' },
+      { id: 'sign-in-page', label: 'Sign-in page', route: '/admin/sign-in-page', need: F.SIGNIN_SETTINGS, icon: 'login' },
+      { id: 'system', label: 'System', route: '/admin/system', need: SYSTEM_NEED, icon: 'activity' },
     ],
   },
 ])
@@ -330,12 +282,11 @@ export function appsFor(user) {
   const apps = APPS.filter((app) => offered(app.need, user))
     .map((app) => ({ ...app, pages: app.pages.filter((p) => offered(p.need, user)) }))
     .filter((app) => app.pages.length > 0)
-  // A page that is also in the Admin app (SLA policies, Province assignments)
-  // is listed under Data only for someone who has no Admin app.
-  const adminRoutes = new Set((apps.find((x) => x.id === 'admin')?.pages || []).map((p) => p.route))
+  // A page that is also in the Admin app is listed under Data only for someone who has no Admin app.
+  const adminRoutes = new Set((apps.find((x) => x.id === 'admin')?.pages || []).map((p) => splitRoute(p.route).path))
   return apps
     .map((app) => (app.id === 'admin' ? app : {
-      ...app, pages: app.pages.filter((p) => !(p.adminDuplicate && adminRoutes.has(p.route))),
+      ...app, pages: app.pages.filter((p) => !(p.adminDuplicate && adminRoutes.has(splitRoute(p.route).path))),
     }))
     .filter((app) => app.pages.length > 0)
 }
@@ -355,9 +306,9 @@ function splitRoute(route) {
 
 /** How well a page's route matches a location: -1 for no match, otherwise
  * the number of its query params the location carries (more is closer). */
-function matchScore(route, pathname, search) {
+function matchScore({ route, exact }, pathname, search) {
   const { path, params } = splitRoute(route)
-  if (pathname !== path && !pathname.startsWith(`${path}/`)) return -1
+  if (pathname !== path && (exact || !pathname.startsWith(`${path}/`))) return -1
   const here = new URLSearchParams(search)
   let score = 0
   for (const [k, v] of params) {
@@ -385,7 +336,7 @@ export function locate(apps, pathname, search = '', preferAppId = null) {
   for (const app of apps) {
     for (const page of app.pages) {
       const score = Math.max(
-        matchScore(page.route, pathname, search),
+        matchScore(page, pathname, search),
         ...(page.also || []).map((r) => aliasScore(r, pathname, search)),
       )
       const preferred = score >= 0 && score === best.score && app.id === preferAppId && best.app?.id !== preferAppId
