@@ -299,6 +299,7 @@ ALLOW_LIST = {
     "/api/v1/work-items", "/api/v1/work-items/counts", "/api/v1/work-items/{work_item_id}",
     "/api/v1/hc/sites/{work_item_id}/history", "/api/v1/hc/sites/{work_item_id}/card",
     "/api/v1/drive-tests/{drive_test_id}/ssv", "/api/v1/drive-tests/{drive_test_id}/ssv.zip",
+    "/api/v1/drive-tests/{drive_test_id}/result.xlsx",
     "/api/v1/drive-tests/evidence/{evidence_id}/download",
     "/api/v1/acceptance/evidence/{evidence_id}/download",
     # Fix closing and re-routing: the owner of the remediation's category,
