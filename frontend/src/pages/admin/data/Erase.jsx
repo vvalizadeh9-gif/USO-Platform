@@ -13,10 +13,19 @@ export const ERASE = {
   all: { name: 'Erase all data', icon: 'trash', url: '/admin/wipe-all-data', phrase: 'ERASE ALL DATA', short: 'All CPM data, and also files, notifications, snapshots and history.', gone: [...CPM, 'Uploaded files', 'Notifications', 'Daily snapshots', 'Audit log'], stays: STAYS },
 }
 
-export const EraseCard = ({ onAsk }) => (
-  <section className="adm-card adm-danger" aria-label="Erase">
-    {Object.entries(ERASE).map(([key, e]) => <div key={key}><span className="adm-tile is-bad"><Glyph name={e.icon} size={26} /></span><div><h2>{e.name}</h2><p>{e.short}</p></div><Quiet bad aria-label={e.name} onClick={() => onAsk(key)}>Erase…</Quiet></div>)}
-  </section>
+const list = (title, items, icon) => <section><h3>{title}</h3><ul>{items.map((x) => <li key={x}><Glyph name={icon} size={18} />{x}</li>)}</ul></section>
+
+/** What each way of erasing deletes and what it leaves, before anybody asks for it. */
+export const EraseCards = ({ onAsk }) => (
+  <div className="adm-two adm-danger">
+    {Object.entries(ERASE).map(([key, e]) => (
+      <section key={key} className="adm-card" aria-label={e.name}>
+        <header><span className="adm-tile is-bad"><Glyph name={e.icon} size={22} /></span><div><h2>{e.name}</h2><p>{e.short}</p></div></header>
+        <div className="adm-gone">{list('Deleted', e.gone, 'close')}{list('Stays', e.stays, 'tick')}</div>
+        <footer><span className="adm-hint">This cannot be undone.</span><Quiet bad aria-label={e.name} onClick={() => onAsk(key)}>Erase…</Quiet></footer>
+      </section>
+    ))}
+  </div>
 )
 
 /** Asks for the typed phrase before anything is deleted. */
@@ -34,7 +43,6 @@ export function EraseSheet({ kind, onErased, onClose }) {
       onClose()
     } catch (err) { fail(err); setBusy(false) }
   }
-  const list = (title, items, icon) => <section><h3>{title}</h3><ul>{items.map((x) => <li key={x}><Glyph name={icon} size={18} />{x}</li>)}</ul></section>
   return (
     <Sheet label={e.name} onClose={onClose} foot={<><Go disabled={busy || word.trim() !== e.phrase} onClick={erase}>{busy ? 'Erasing' : e.name}</Go><Quiet disabled={busy} onClick={onClose}>Go back</Quiet></>}>
       <span className="adm-tile is-bad"><Glyph name="trash" size={28} /></span>

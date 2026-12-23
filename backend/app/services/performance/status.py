@@ -664,11 +664,11 @@ OWN_CHAIN = tuple(
     for key, base, authority in CHAIN if key != "on_air"
 )
 LABELS = {
-    "assigned": "Total assigned", "on_air": "On air", "dt_done": "DT done",
-    "ict_approved": "approved", "cra_approved": "approved", "both_approved": "Approved by both",
+    "assigned": "Total assigned", "on_air": "On air", "dt_done": "Drive-tested",
+    "ict_approved": "approved", "cra_approved": "approved", "both_approved": "Accepted",
 }
 #: How a card or column names the step it is a share of: "62% of on air".
-BASE_LABELS = {"assigned": "assigned", "on_air": "on air", "dt_done": "DT done"}
+BASE_LABELS = {"assigned": "assigned", "on_air": "on air", "dt_done": "drive-tested"}
 #: UEP-63: a tile's On air and DT done are shares of work items (sites); the
 #: approvals are shares of the DT-done villages.
 WORK_ITEM_STEPS = ("on_air", "dt_done")
@@ -812,7 +812,7 @@ def _progress_state(village: F.VillageNow) -> str:
     if village.ict or village.cra:
         return "ICT approved" if village.ict else "CRA approved"
     if village.site.dt_done:
-        return "DT done"
+        return "Drive-tested"
     return "On air" if village.site.on_air else "Not on air"
 
 

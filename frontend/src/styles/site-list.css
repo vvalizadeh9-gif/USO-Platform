@@ -1,0 +1,31 @@
+/* The sites behind a number of the Drive test dashboard: one table, on the
+   work kit. */
+.sl-card { flex: 1; min-height: 0; }
+.sl-card .wk-rows { padding-top: 6px; }
+.sl-card .wk-rows tbody tr { cursor: default; }
+.sl-card .wk-rows tbody td { height: 44px; text-overflow: ellipsis; white-space: nowrap; }
+.sl-card .wk-rows td > span:not(.dta-site) { display: block; overflow: hidden; text-overflow: ellipsis; }
+.sl-card .is-number { text-align: end; font-variant-numeric: tabular-nums; }
+.sl-card .is-bad { color: var(--uep-hm-late); font-weight: var(--uep-weight-semibold); }
+.sl-card .wk-foot { min-height: 56px; padding-block: 8px; }
+.sl-c-site { width: 116px; }
+.sl-c-open { width: 52px; }
+.sl-c-hc_round { width: 116px; }
+.sl-c-dt_evidence_count { width: 84px; }
+.sl-c-max_days_late { width: 104px; }
+.sl-c-villages { width: 14%; }
+.sl-c-province { width: 14%; }
+.sl-c-fix_owners { width: 14%; }
+.sl-card .wk-rows td.sl-c-province { line-height: 18px; white-space: normal; }
+@media (max-width: 1340px) {
+  .sl-card .wk-rows :is(th, td) { padding-inline: 8px; }
+  .sl-card .wk-rows th:has(button) { padding-inline: 0; }
+  .sl-c-site { width: 92px; }
+  .sl-c-open { width: 40px; }
+  .sl-c-max_days_late, .sl-c-days_problematic, .sl-c-oldest_open_fix_days { width: 84px; }
+  .sl-c-villages { width: 12%; }
+  .sl-c-province { width: 13%; }
+}
+.sl-open { display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--uep-hm-r-label); color: var(--uep-hm-sub); }
+.sl-open:hover { background: var(--uep-hm-soft); color: var(--uep-hm-ink); }
+.sl-chip { flex: none; padding: 0 12px; border-radius: var(--uep-hm-r-box); background: var(--uep-hm-card); font-weight: var(--uep-weight-semibold); line-height: 40px; white-space: nowrap; }

@@ -22,9 +22,9 @@ const PARALLEL = new Set(['ict_approved', 'cra_approved'])
 const GAP = 88
 const MIN_BAR = 6
 const RIBBONS = [
-  ['assigned', 'on_air', 1], ['on_air', 'dt_done', 1],
-  ['dt_done', 'ict_approved', 0.9], ['dt_done', 'cra_approved', 0.9],
-  ['ict_approved', 'both_approved', 0.9], ['cra_approved', 'both_approved', 0.9],
+  ['assigned', 'on_air'], ['on_air', 'dt_done'],
+  ['dt_done', 'ict_approved'], ['dt_done', 'cra_approved'],
+  ['ict_approved', 'both_approved'], ['cra_approved', 'both_approved'],
 ]
 
 /**
@@ -56,7 +56,7 @@ export function layout(steps, w, h) {
     }
   })
   const at = Object.fromEntries(bars.map((b) => [b.step.key, b]))
-  const ribbons = RIBBONS.map(([from, to, opacity]) => {
+  const ribbons = RIBBONS.map(([from, to]) => {
     const a = at[from]
     const b = at[to]
     const x1 = a.x + bw / 2
@@ -64,9 +64,8 @@ export function layout(steps, w, h) {
     const m = (x1 + x2) / 2
     const [a1, a2] = [a.h / 2, b.h / 2]
     return {
-      key: `${from}-${to}`, opacity,
+      key: `${from}-${to}`,
       d: `M${x1},${a.cy - a1}C${m},${a.cy - a1} ${m},${b.cy - a2} ${x2},${b.cy - a2}L${x2},${b.cy + a2}C${m},${b.cy + a2} ${m},${a.cy + a1} ${x1},${a.cy + a1}Z`,
-      path: `M${x1},${a.cy}C${m},${a.cy} ${m},${b.cy} ${x2},${b.cy}`,
     }
   })
   return { bars, ribbons }

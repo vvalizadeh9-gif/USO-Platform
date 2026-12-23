@@ -41,7 +41,7 @@ export default function HomeTopBar({ user, apps, phone, exportQueues, onSignOut,
       {!phone && <Link to="/home" className="uh-brand" aria-label="UEP Home"><UepMark size={36} ink /></Link>}
       {children}
       <span className="uh-spacer" />
-      {!phone && <GlobalSearch apps={apps} compact />}
+      {!phone && <GlobalSearch apps={apps} compact brief />}
       {exportQueues && <ExportButton queues={exportQueues} />}
       {!phone && (
         <>

@@ -80,7 +80,7 @@ export default function SignInPage() {
   const { data, error, reload } = useReads([{ url: URL }])
   return (
     <AdminPage title="Sign-in page">
-      <div className="adm-place">
+      <div className="adm-place is-fit">
         {data ? <Editor saved={data[0]} canEdit={can(user, F.SIGNIN_SETTINGS, 'edit')} reload={reload} /> : <PageWait error={error} onRetry={reload} />}
       </div>
     </AdminPage>

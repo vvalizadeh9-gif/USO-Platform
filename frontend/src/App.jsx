@@ -43,7 +43,6 @@ const ActivityPage = lazyPage(() => import('./pages/admin/activity/ActivityPage.
 const LifecycleGaps = lazyPage(() => import('./pages/insights/gaps/GapsPage.jsx'))
 const Submissions = lazyPage(() => import('./pages/SubmissionsRoute'))
 const MySubmissions = lazyPage(() => import('./pages/MySubmissions'))
-const KpiMapping = lazyPage(() => import('./pages/reports/KpiMapping'))
 const AdminArea = lazyPage(() => import('./pages/admin/AdminArea'))
 const AdminToday = lazyPage(() => import('./pages/admin/Today'))
 const People = lazyPage(() => import('./pages/admin/People'))
@@ -278,7 +277,7 @@ export default function App() {
           {/* The name the page goes by in the design documents. */}
           <Route path="/reports/lifecycle-gaps" element={<Navigate to="/reports/gaps" replace />} />
           {/* Data › Province owners (UEP-48; was Insights › Exports). */}
-          <Route path="/admin/province-owners" element={<Protected need={F.KPI_MAPPING}><KpiMapping /></Protected>} />
+          <Route path="/admin/province-owners" element={<Protected need={F.KPI_MAPPING}><Navigate to="/admin/people?view=provinces&by=managers" replace /></Protected>} />
           {/* The Acceptance dashboard moved under Reports when that page was
               split into a read surface and a work surface; /acceptance below
               still answers, because it is in people's bookmarks.

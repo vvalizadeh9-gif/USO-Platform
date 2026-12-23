@@ -13,13 +13,12 @@ function readPref() {
   }
 }
 
-/** The rail is a 56px icon rail below 1380px, on Home (`startCollapsed`,
- * UEP-49 §3), or when the user collapses it; the user's own pick, once made,
- * wins and is remembered. */
-export function useRailCollapsed(startCollapsed = false) {
+/** The rail is a 56px icon rail below 1380px, or when the user collapses it;
+ * the user's own pick, once made, wins and is remembered. */
+export function useRailCollapsed() {
   const narrow = useMediaQuery(RAIL_NARROW)
   const [pref, setPref] = useState(readPref)
-  const collapsed = pref ? pref === 'collapsed' : narrow || startCollapsed
+  const collapsed = pref ? pref === 'collapsed' : narrow
   const toggle = useCallback(() => {
     const next = collapsed ? 'expanded' : 'collapsed'
     setPref(next)

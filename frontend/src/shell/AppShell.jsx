@@ -9,7 +9,7 @@ import AppHeader from './AppHeader'
 import AppRail from './AppRail'
 import InsightsSideBar from './InsightsSideBar'
 import MobileBar from './MobileBar'
-import { hasHome } from '../lib/roles'
+import { hasHome, homeFor } from '../lib/roles'
 import { framedPage } from './framedPages'
 import { appRoute, appState, appsFor, locate } from './appRegistry'
 import { useHomeData } from './HomeData'
@@ -100,10 +100,10 @@ export default function AppShell() {
     () => (mustChangePassword ? [] : appsFor(user)),
     [mustChangePassword, user],
   )
-  // UEP-55: Rollout today is the Viewer's home: the same collapsed rail, and
-  // no page header (the page has no tabs, search or filters).
+  // UEP-55: Rollout today is the Viewer's home: it stands in Home's place in
+  // the side bar, over the pages of Insights.
   const rollout = location.pathname === '/rollout'
-  const isHome = onHome || rollout
+  const startsOnRollout = homeFor(user) === '/rollout'
   // A page shared by two apps (a dashboard in its own app and in Insights)
   // stays in the app the user opened: the link's state says which, else the
   // app last shown (kept for the tab, so a reload keeps it too).
@@ -111,7 +111,7 @@ export default function AppShell() {
   const preferAppId = location.state?.app ?? lastApp.current
   const { app, page } = locate(apps, location.pathname, location.search, preferAppId)
   // UEP-52: the Drive test app takes Home's palette, so it follows the theme.
-  const skinned = !isHome && SKINNED_APPS.has(app?.id)
+  const skinned = !onHome && SKINNED_APPS.has(app?.id)
   useEffect(() => {
     if (!app) return
     lastApp.current = app.id
@@ -133,14 +133,12 @@ export default function AppShell() {
       {phone && <AppHeader user={user} apps={apps} crumbs={crumbs} onSignOut={logout} />}
       <ShellContext.Provider value={shell}>
         <div className="uep-shell-body">
-          {!phone && frame?.sideBar && <InsightsSideBar app={app} activePage={page} counts={counts} />}
+          {!phone && frame?.sideBar && <InsightsSideBar app={rollout ? apps.find((a) => a.id === 'insights') : app} activePage={page} counts={counts} home={startsOnRollout ? 'Rollout today' : 'Home'} onHome={rollout && startsOnRollout} />}
           {!phone && !onHome && !framed && (
-            <AppRail app={rollout ? null : app} activePage={page} counts={counts} late={late}
-              apps={apps} user={user} home={rollout} pinned={rollout ? apps.find((a) => a.id === 'insights') : null}
-              onSignOut={logout} />
+            <AppRail app={app} activePage={page} counts={counts} late={late} apps={apps} user={user} onSignOut={logout} />
           )}
-          <main className={`main main-${pageMode} uep-shell-main ${isHome ? 'is-home' : ''} ${skinned ? 'is-skin' : ''} ${framed ? 'is-framed' : ''}`.trim()}>
-            {!phone && !isHome && headers === 0 && <PageHeader fallback title={page?.label ?? app?.name ?? 'UEP'} />}
+          <main className={`main main-${pageMode} uep-shell-main ${onHome ? 'is-home' : ''} ${skinned ? 'is-skin' : ''} ${framed ? 'is-framed' : ''}`.trim()}>
+            {!phone && !onHome && headers === 0 && <PageHeader fallback title={page?.label ?? app?.name ?? 'UEP'} />}
             <PageCrumbContext.Provider value={setPageCrumb}>
             <PageModeContext.Provider value={pageModeValue}>
               <motion.div

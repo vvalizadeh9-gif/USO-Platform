@@ -17,7 +17,7 @@ const JOBS = [
   { name: 'Erase CPM data', also: 'delete wipe', to: '/admin/system?erase=cpm', need: [F.CPM_IMPORT, 'edit'] },
   { name: 'Erase all data', also: 'delete wipe everything', to: '/admin/system?erase=all', need: [F.CPM_IMPORT, 'edit'] },
   { name: 'Sign-in page', also: 'notice message support contact', to: '/admin/sign-in-page', need: F.SIGNIN_SETTINGS },
-  { name: 'See the history', also: 'audit log', to: '/admin/system', need: F.AUDIT_LOG },
+  { name: 'See the history', also: 'audit log', to: '/admin/system?view=history', need: F.AUDIT_LOG },
   { name: 'User activity', also: 'who used uep', to: '/admin/activity', need: F.USER_ACTIVITY },
   { name: 'See if UEP is healthy', also: 'system health backup', to: '/admin/system', need: F.SYSTEM_HEALTH },
 ]

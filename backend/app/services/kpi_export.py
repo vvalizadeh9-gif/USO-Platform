@@ -43,7 +43,7 @@ LENS_LABELS = {
 
 _HEATMAP_COLUMNS = (
     ("on_air", "On air"),
-    ("dt_done", "DT done"),
+    ("dt_done", "Drive-tested"),
     ("ict_approved", "ICT approved"),
     ("ict_rejected", "ICT rejected"),
     ("cra_approved", "CRA approved"),
@@ -190,7 +190,7 @@ def _summary_sheet(sheet, payload: dict) -> None:
                 _difference(work_items["on_air_pct"], work_items["country_on_air_pct"]),
             ],
             [
-                "DT done",
+                "Drive-tested",
                 work_items["dt_done"],
                 _pct_text(work_items["dt_done_pct"]),
                 work_items["remain_dt"],
@@ -215,7 +215,7 @@ def _summary_sheet(sheet, payload: dict) -> None:
              "scope", villages["remain_on_air"],
              _pct_text(villages["country_on_air_pct"]),
              _difference(villages["on_air_pct"], villages["country_on_air_pct"])],
-            ["DT done", villages["dt_done"], _pct_text(villages["dt_done_pct"]),
+            ["Drive-tested", villages["dt_done"], _pct_text(villages["dt_done_pct"]),
              "scope", villages["remain_dt"],
              _pct_text(villages["country_dt_done_pct"]),
              _difference(villages["dt_done_pct"], villages["country_dt_done_pct"])],
@@ -243,7 +243,7 @@ def _summary_sheet(sheet, payload: dict) -> None:
         [
             ["Villages on air", country["villages_on_air"], country["villages"],
              _pct_text(country["on_air_pct"])],
-            ["Villages DT done", country["villages_dt_done"], country["villages"],
+            ["Villages drive-tested", country["villages_dt_done"], country["villages"],
              _pct_text(country["dt_done_pct"])],
             ["ICT approved", country["ict_approved"], country["villages_dt_done"],
              _pct_text(country["ict_approved_pct"])],
@@ -445,7 +445,7 @@ def build_pdf(payload: dict, contractor_block: dict | None) -> bytes:
                     villages["remain_on_air"],
                 ],
                 [
-                    "DT done",
+                    "Drive-tested",
                     work_items["dt_done"],
                     _pct_text(work_items["dt_done_pct"]),
                     work_items["remain_dt"],
@@ -459,7 +459,7 @@ def build_pdf(payload: dict, contractor_block: dict | None) -> bytes:
                     "—",
                     "—",
                     villages["ict_approved"],
-                    f'{_pct_text(villages["ict_approved_pct"])} of DT done',
+                    f'{_pct_text(villages["ict_approved_pct"])} of drive-tested',
                     villages["ict_remained"],
                 ],
                 [
@@ -468,7 +468,7 @@ def build_pdf(payload: dict, contractor_block: dict | None) -> bytes:
                     "—",
                     "—",
                     villages["cra_approved"],
-                    f'{_pct_text(villages["cra_approved_pct"])} of DT done',
+                    f'{_pct_text(villages["cra_approved_pct"])} of drive-tested',
                     villages["cra_remained"],
                 ],
             ],
@@ -478,7 +478,7 @@ def build_pdf(payload: dict, contractor_block: dict | None) -> bytes:
     story.append(Spacer(1, 12))
 
     story.append(Paragraph("Provinces", section_style))
-    headers = ["Province", "CRA region", "Villages", "DT done"]
+    headers = ["Province", "CRA region", "Villages", "Drive-tested"]
     for _key, label in _HEATMAP_COLUMNS:
         headers.append(label)
     data = [headers]

@@ -124,7 +124,7 @@ export default function Contractors() {
   const filters = <>{canEdit && <Go onClick={() => setAdding(true)}><Glyph name="plus" size={18} />Add a contractor</Go>}</>
   return (
     <AdminPage title="Contractors" filters={filters} find={{ hint: 'Find a contractor', value: find, onChange: setFind }}>
-      <div className="adm-place">
+      <div className="adm-place is-fit">
         {!firms ? <PageWait error={error} onRetry={reload} /> : (
           <div className="adm-firmpage">
             <FirmTable firms={shown} at={at} onPick={setAt} onOver={setOver} onTurn={turn} canEdit={canEdit} />

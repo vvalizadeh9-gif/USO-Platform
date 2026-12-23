@@ -44,10 +44,10 @@ class Step:
 
 STEPS = (
     Step(gaps.STRETCH_ONAIR, "On air", "On air pending", "sites"),
-    Step(gaps.STRETCH_DT, "Drive test done", "Drive test pending", "sites"),
+    Step(gaps.STRETCH_DT, "Drive-tested", "Drive test pending", "sites"),
     Step(gaps.STRETCH_ICT, "ICT approved", "ICT pending", "villages"),
     Step(gaps.STRETCH_CRA, "CRA approved", "CRA pending", "villages"),
-    Step(gaps.STRETCH_BOTH, "Both approved", "Both pending", "villages"),
+    Step(gaps.STRETCH_BOTH, "Accepted", "Not accepted yet", "villages"),
 )
 
 

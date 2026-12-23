@@ -113,7 +113,7 @@ function ReasonList({ kind }) {
     run(() => api.post(url, kind.authority ? { authority: kind.authority, label, basket_role: owners[0][0] } : { label }), `${label} is added`)
   }
   return (
-    <div className="adm-place adm-reasons">
+    <div className="adm-place is-fit adm-reasons">
       <section className="adm-card" aria-label={kind.label}>
         <div className="adm-reason-head" aria-hidden="true"><span>Reason</span>{kind.authority && <><span>Villages open</span><span>Goes to</span></>}<span>In use</span></div>
         <Reorder.Group axis="y" values={ids} onReorder={setOrder} onPointerUp={() => order && keep(order)} className="adm-order">
@@ -122,8 +122,7 @@ function ReasonList({ kind }) {
         {canEdit && <form className="adm-add" onSubmit={add}><Glyph name="plus" size={20} /><input aria-label="New reason" placeholder="Add a reason" value={text} maxLength={kind.authority ? MAX_LABEL.owned : MAX_LABEL.plain} onChange={(e) => setText(e.target.value)} /><Quiet type="submit" disabled={!text.trim()}>Add</Quiet></form>}
       </section>
       <aside aria-label="How people see it">
-        <p className="adm-hint">How people see it</p>
-        <div className="adm-mock"><h3>{kind.asks}</h3><small>Why?</small><ul>{rows.filter((r) => r.active).map((r) => <motion.li layout key={r.id}><i />{r.label}</motion.li>)}</ul><em>{kind.press}</em></div>
+        <div className="adm-mock"><p className="adm-hint">How people see it</p><h3>{kind.asks}</h3><small>Why?</small><ul>{rows.filter((r) => r.active).map((r) => <motion.li layout key={r.id}><i />{r.label}</motion.li>)}</ul><em>{kind.press}</em></div>
       </aside>
       {moving && <MoveSheet {...moving} onClose={() => setMoving(null)} onMove={() => { setMoving(null); run(() => patch(moving.r.id, { basket_role: moving.role, confirm_move: true }), `${moving.name} gets ${moving.r.label}`) }} />}
     </div>

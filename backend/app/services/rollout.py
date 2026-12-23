@@ -29,8 +29,8 @@ from app.services.performance.periods import ShamsiMonth, Window, compare, last_
 log = logging.getLogger("uep.rollout")
 
 LABELS = {
-    "assigned": "Assigned", "on_air": "On air", "dt_done": "Drive Test",
-    "ict_approved": "ICT approved", "cra_approved": "CRA approved", "both_approved": "Fully accepted",
+    "assigned": "Assigned", "on_air": "On air", "dt_done": "Drive-tested",
+    "ict_approved": "ICT approved", "cra_approved": "CRA approved", "both_approved": "Accepted",
 }
 #: The chain step each dated measure counts, for "this month".
 MEASURES = {
@@ -160,7 +160,7 @@ def render(data: dict) -> tuple[str, str, str]:
     for s in data["funnel"]["steps"]:
         rate = "" if s["pct"] is None else f", {pct(s['pct'])} of {LABELS[s['base']]}"
         lines.append(f"  {s['label']}: {n(s['villages'])}{rate}")
-    lines += ["", "Fully accepted by province"]
+    lines += ["", "Accepted by province"]
     for title, key, fmt in (("By number", "number", n), ("By share of its own villages", "rate", pct)):
         group = data["provinces"][key]
         lines.append(f"  {title}")

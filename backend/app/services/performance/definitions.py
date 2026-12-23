@@ -45,11 +45,11 @@ class Measure:
 
 
 ON_AIR = Measure("on_air", "On air", SITES, recorded_from=None, villages_too=True)
-DT_DONE = Measure("dt_done", "DT done", SITES, recorded_from=None, villages_too=True)
+DT_DONE = Measure("dt_done", "Drive-tested", SITES, recorded_from=None, villages_too=True)
 ICT_APPROVED = Measure("ict_approved", "ICT approved", VILLAGES)
 CRA_APPROVED = Measure("cra_approved", "CRA approved", VILLAGES)
 #: The later of the two approvals, once both are in.
-FULLY_APPROVED = Measure("fully_approved", "Fully approved", VILLAGES)
+FULLY_APPROVED = Measure("fully_approved", "Accepted", VILLAGES)
 #: A confirmed ``Ready`` health check, dated by confirmation (``reviewed_at``).
 FULL_CONFIG = Measure("full_config", "Became full config", SITES)
 #: A confirmed ``NotReady`` whose previous confirmed result was ``Ready``.
@@ -117,10 +117,10 @@ RATES: dict[str, Rate] = {
     r.key: r
     for r in (
         Rate("on_air", "On air", "villages_on_air", "villages"),
-        Rate("dt_done", "DT done", "villages_dt_done", "villages"),
+        Rate("dt_done", "Drive-tested", "villages_dt_done", "villages"),
         Rate("ict", "ICT approved", "ict_approved", "villages_dt_done"),
         Rate("cra", "CRA approved", "cra_approved", "villages_dt_done"),
-        Rate("fully", "Fully accepted", "fully_approved", "villages"),
+        Rate("fully", "Accepted", "fully_approved", "villages"),
     )
 }
 

@@ -13,7 +13,7 @@ const MOVED = {
   map: '/reports/map',
   month: '/reports/status',
   area: '/reports/status',
-  mapping: '/admin/province-owners',
+  mapping: '/admin/people?view=provinces&by=managers',
 }
 
 /**
@@ -32,8 +32,9 @@ export function legacyKpiTarget(tab, search) {
     if (lens && key && lens !== 'country') params.set('scope', `${lens}:${key}`)
     params.set('tab', 'national')
   }
-  const text = params.toString()
-  return text ? `${path}?${text}` : path
+  const [page, own] = path.split('?')
+  const text = [own, params.toString()].filter(Boolean).join('&')
+  return text ? `${page}?${text}` : page
 }
 
 export const ROLE_LABELS = {

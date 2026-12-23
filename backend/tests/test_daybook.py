@@ -333,7 +333,7 @@ def test_a_village_row_says_everything_and_stays_without_an_id(client, actors):
     assert (filed["Activity"], filed["Village ID"], filed["Site ID"], filed["Letter"]) == (
         "ICT filed", "S5-v0", "S5", "M-db_beta")
     assert (filed["Contractor"], filed["Province"]) == (fx.BETA, "Tehran")
-    bare = next(r for r in rows if r["Activity"] == "DT done")
+    bare = next(r for r in rows if r["Activity"] == "Drive-tested")
     assert (bare["Village ID"], bare["Village name"], bare["Province"]) == (None, None, NO_PROVINCE)
     assert bare["Site ID"] == "'=S8"  # never a formula
 

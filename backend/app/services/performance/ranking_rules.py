@@ -29,7 +29,7 @@ class Item:
 
 
 ITEMS: tuple[Item, ...] = (
-    Item("dt", "DT done", 1),
+    Item("dt", "Drive-tested", 1),
     Item("ot", "On time", 1),
     Item("ict", "ICT", 2),
     Item("cra", "CRA", 2),

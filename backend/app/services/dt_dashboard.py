@@ -57,7 +57,7 @@ from app.services.monthly_plan import approved_pip_totals
 STATE_DONE, STATE_PROBLEMATIC, STATE_ONGOING, STATE_NOT_STARTED = "dn", "pr", "og", "ns"
 PENDING_STATES = (STATE_NOT_STARTED, STATE_ONGOING, STATE_PROBLEMATIC)
 STATE_LABELS = {
-    STATE_DONE: "DT done",
+    STATE_DONE: "Drive-tested",
     STATE_NOT_STARTED: "Not started",
     STATE_ONGOING: "Ongoing",
     STATE_PROBLEMATIC: "Problematic",
@@ -616,7 +616,7 @@ def contractor_options(db: Session, user, *, dt_only: bool = True) -> list[dict]
     ]
 
 
-ROOT_LABELS = {"onair": "On air", "dtdone": "DT done", "pending": "Pending"}
+ROOT_LABELS = {"onair": "On air", "dtdone": "Drive-tested", "pending": "Pending"}
 
 
 def _month_key(period: tuple[int, int] | None) -> str | None:

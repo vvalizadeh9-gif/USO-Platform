@@ -115,10 +115,10 @@ def month(payload: dict) -> BuiltWorkbook:
     ])
 
 
-_AREA_MEASURES = (("onair", "On air"), ("dt", "DT done"), ("full", "Fully approved"),
+_AREA_MEASURES = (("onair", "On air"), ("dt", "Drive-tested"), ("full", "Accepted"),
                   ("ict", "ICT approved"), ("cra", "CRA approved"))
 #: UEP-40: DT-done villages still waiting for each approval.
-_AREA_PENDING = (("full_pending", "Fully pending"), ("ict_pending", "ICT pending"),
+_AREA_PENDING = (("full_pending", "Not accepted yet"), ("ict_pending", "ICT pending"),
                  ("cra_pending", "CRA pending"))
 
 

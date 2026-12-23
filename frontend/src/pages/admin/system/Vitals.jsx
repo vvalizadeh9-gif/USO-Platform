@@ -6,11 +6,10 @@ import CountUp from '../../../components/work-kit/CountUp'
 import { useAdmin } from '../kit/adminContext'
 import { Go, Line, Link, Quiet, Sheet } from '../kit/parts'
 import { Nights, Ring } from '../kit/pictures'
-import { momentText, plural } from '../kit/words'
+import { daysAgo, momentText, plural } from '../kit/words'
 import { areaPoints, formatBytes, formatGrowth, gaugeState } from './healthModel'
 
-const BEAT = 'M0 40h60l8-6 8 6h20l6-30 10 56 8-26h14l10-10 10 10h46'
-const WORD = { ok: 'Calm', amber: 'Watch it', red: 'Too high', unknown: 'Not known' }
+const WORD = { ok: 'Calm', amber: 'Watch it', red: 'Too high' }
 const TONE = { amber: 'is-high', red: 'is-bad' }
 const [WIDE, HIGH] = [300, 84]
 const NAMES = { backend: 'API', frontend: 'Website' }
@@ -25,11 +24,13 @@ export function partsOf(health) {
   ]
 }
 
+/** UEP's state in words, and how long it runs when Kubernetes says so. */
 function Up({ health, onDetails }) {
+  const up = health.app?.last_start ? daysAgo(health.app.last_start) : null
   return (
     <section className="adm-card is-wide" aria-label="Status">
       <header><h2>{health.summary.status === 'normal' ? 'UEP is up' : health.summary.headline}</h2>{health.app?.version && <small>Version {health.app.version}</small>}</header>
-      <svg className="adm-beat" viewBox="0 0 800 80" preserveAspectRatio="none" aria-hidden="true"><g>{[0, 1, 2, 3, 4].map((i) => <path key={i} d={BEAT} transform={`translate(${i * 200} 0)`} />)}</g></svg>
+      {up !== null && <p className="adm-up"><b>{up === 0 ? 'Started today' : plural(up, 'day')}</b>{up > 0 && ' without a restart'}</p>}
       <ul>
         {partsOf(health).map((p) => <li key={p.name} className={p.ok ? '' : 'is-bad'}><Glyph name={p.ok ? 'tick' : 'warning'} size={18} />{p.name}{!p.ok && ' has a problem'}</li>)}
         <li><Link onClick={onDetails}>Details</Link></li>
@@ -38,13 +39,15 @@ function Up({ health, onDetails }) {
   )
 }
 
+/** Only what is measured is shown. */
 function Gauge({ name, gauge }) {
   const percent = gauge?.percent ?? null
+  if (percent === null) return null
   const state = gaugeState(percent)
   return (
     <section className="adm-card" aria-label={name}>
       <h2>{name}</h2>
-      <Ring share={(percent ?? 0) / 100} size={124} tone={TONE[state]}><b>{percent === null ? '?' : <><CountUp value={Math.round(percent)} />%</>}</b><small>{WORD[state]}</small></Ring>
+      <Ring share={percent / 100} size={124} tone={TONE[state]}><b><CountUp value={Math.round(percent)} />%</b><small>{WORD[state]}</small></Ring>
     </section>
   )
 }

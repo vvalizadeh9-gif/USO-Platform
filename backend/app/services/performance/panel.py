@@ -38,9 +38,9 @@ SECTIONS = (
 )
 STAGE_LABELS = {
     S.COLUMN_DT: "Drive test not done", S.COLUMN_ICT: "ICT not approved", S.COLUMN_CRA: "CRA not approved",
-    "assigned": "Total villages", "on_air": "On air", "dt_done": "Drive test done",
-    "ict_approved": "ICT approved", "cra_approved": "CRA approved", "both_approved": "Both approved",
-    S.STAGE_NOT_ON_AIR: "Not on air", S.STAGE_NOT_BOTH: "Not approved by both",
+    "assigned": "Total villages", "on_air": "On air", "dt_done": "Drive-tested",
+    "ict_approved": "ICT approved", "cra_approved": "CRA approved", "both_approved": "Accepted",
+    S.STAGE_NOT_ON_AIR: "Not on air", S.STAGE_NOT_BOTH: "Not accepted yet",
 }
 OWN_STAGE_LABELS = {**STAGE_LABELS, "assigned": "Assigned to you"}
 AGE_LABELS = {**{key: label for _, key, label in waiting.AGE_BANDS}, waiting.NO_DATE: waiting.NO_DATE_LABEL}
