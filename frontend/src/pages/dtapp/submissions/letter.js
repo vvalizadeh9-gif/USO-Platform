@@ -1,7 +1,6 @@
 import { tehranTodayIso } from '../../../lib/dtDate'
 import { extOf, MAX_FILE_MB } from '../../../lib/letterFiles'
-import { isoToDay, parseShamsiInput, shamsiInputError } from '../../../lib/shamsi'
-import { shamsiDay } from './format'
+import { shamsiDay, isoToDay, parseShamsiInput, shamsiInputError } from '../../../lib/shamsi'
 
 /** @typedef {{ no: string, date: string, file: File | null, error: string }} LetterForm
  *   date: Shamsi, "1405/10/01". error: why the last file was not taken. */

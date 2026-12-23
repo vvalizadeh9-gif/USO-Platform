@@ -31,7 +31,7 @@ export default function Funnel({ funnel }) {
 
   return (
     <div className="rt-funnel" ref={box}>
-      <svg viewBox={`0 0 ${size.w} ${size.h}`} role="group" aria-label="Funnel of villages from assigned to fully accepted">
+      <svg viewBox={`0 0 ${size.w} ${size.h}`} role="group" aria-label="Funnel of villages from assigned to accepted">
         <defs>
           <linearGradient id="rt-gold" x1="0" x2="0" y1="0" y2="1">
             <stop offset="0" className="rt-gold-0" /><stop offset=".55" className="rt-gold-1" /><stop offset="1" className="rt-gold-2" />

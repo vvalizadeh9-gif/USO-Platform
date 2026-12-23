@@ -7,6 +7,7 @@ import { useRegisterHeader, useShell } from '../../shell/shellContext'
 import BandWaves from '../band/BandWaves'
 import Icon from '../Icon'
 import NotificationCenter from '../NotificationCenter'
+import SearchField from '../work-kit/SearchField'
 import { useFillPage } from '../pageMode'
 import ExportMenu from './ExportMenu'
 import Glyph from './Glyph'
@@ -44,8 +45,8 @@ function ExportButton({ busy, disabled, onExport }) {
 
 /**
  * The frame of an Insights page on the UEP design system (UEP-75): the yellow
- * band with its top bar, the title row with the page's switch and filters, and
- * the stage below. The side bar beside it is the shell's (InsightsSideBar);
+ * band under a single row that holds the title, the page's switch and filters and
+ * the search, and the stage below it, so the content starts high (UEP-91). The side bar beside it is the shell's (InsightsSideBar);
  * shell/framedPages.js lists the pages drawn in this frame.
  *
  * - `switcher`: beside the title, changes the whole page.
@@ -58,16 +59,15 @@ function ExportButton({ busy, disabled, onExport }) {
  * - `className`: on the page, for the look of one app's pages.
  * - `aside`: a line of text at the right of the title row, in place of filters.
  * - `note`: a line under the title.
- * - `oneRow`: title and filters stand in the top bar, so the content starts
- *   right under it; the search field widens over them while it is used.
+ * - `find`: `{ hint, value, onChange }`, the search of the page's own list. It is
+ *   the top bar's search, so a page never has two (see GlobalSearch).
  * - `here`: what the search finds on this page itself (see GlobalSearch).
- * - `search`, `band`, `tools`, `head`: Admin's own top-bar search, moving band,
- *   extra top-bar buttons and title row, in place of the usual ones (UEP-84).
+ * - `headClass`, `head`: on the title row, and in place of it (Admin, UEP-84).
  * - `stageClass`: on the stage, for the look of one app's content.
  * - `view`: a string of everything that is filtered; the charts grow again
  *   when it changes.
  */
-export default function InsightsPage({ title, switcher, filters, onExport, exports, exporting = false, exportOff = false, aside, note, back, oneRow = false, className = '', here, search, band, tools, head, stageClass = '', view = '', children }) {
+export default function InsightsPage({ title, switcher, filters, onExport, exports, exporting = false, exportOff = false, aside, note, back, className = '', here, find, headClass = '', head, stageClass = '', view = '', children }) {
   useFillPage()
   useRegisterHeader()
   const { apps, phone } = useShell()
@@ -77,12 +77,12 @@ export default function InsightsPage({ title, switcher, filters, onExport, expor
   const exportButton = onExport && (exports
     ? <ExportMenu files={exports} busy={exporting} onPick={onExport} />
     : <ExportButton busy={exporting} disabled={exportOff} onExport={onExport} />)
-  const inBar = oneRow && !phone
   const titleRow = head ?? (
-    <div className="ik-head" data-testid="page-header">
+    <div className={`ik-head ${headClass}`.trim()} data-testid="page-header">
       {back && <Link to={back.to} className="ik-round" aria-label={back.label} title={back.label}><Glyph name="back" /></Link>}
       {note ? <div className="ik-titled"><h1><i>{title}</i></h1><p>{note}</p></div> : <h1><i>{title}</i></h1>}
       {phone && exportButton}
+      {phone && find && <SearchField {...find} />}
       {switcher}
       {filters && <div className="ik-filters" role="group" aria-label="Filters">{filters}</div>}
       {aside && <p className="ik-aside">{aside}</p>}
@@ -90,21 +90,19 @@ export default function InsightsPage({ title, switcher, filters, onExport, expor
   )
   return (
     <TipProvider>
-      <div className={`ik-page ${inBar ? 'is-one-row' : ''} ${className} ${motion}`.replace(/\s+/g, ' ').trim()}>
-        <div className="ik-band" aria-hidden="true"><div>{band ?? <BandWaves once />}</div></div>
+      <div className={`ik-page ${className} ${motion}`.replace(/\s+/g, ' ').trim()}>
+        <div className="ik-band" aria-hidden="true"><div><BandWaves once /></div></div>
         {!phone && (
           <header className="ik-top uep-chrome" data-testid="insights-top-bar">
-            {inBar && titleRow}
-            {search ?? <GlobalSearch apps={apps} compact brief={inBar} here={here} />}
-            {!inBar && <span className="ik-spacer" />}
+            {titleRow}
+            <GlobalSearch apps={apps} compact brief here={here} find={find} />
             {exportButton}
-            {tools}
             <NotificationCenter user={user} />
             <AccountButton className="ik-avatar" user={user} onSignOut={signOut} />
           </header>
         )}
         <div className={`ik-stage ${stageClass}`.trim()}>
-          {!inBar && titleRow}
+          {phone && titleRow}
           {children}
         </div>
       </div>

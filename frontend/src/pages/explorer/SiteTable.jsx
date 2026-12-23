@@ -4,6 +4,7 @@ import Glyph from '../../components/insights-kit/Glyph'
 import { Fa } from '../../components/work/parts'
 import { siteRecordPath } from '../../lib/explorerLinks'
 import { formatNumber } from '../../lib/numbers'
+import { provinceName } from '../../lib/provinceNames'
 import { lateText, plural, stageMarks, stageName } from './explorerModel'
 import { columnsFor, splitMatch, typeLabel } from './listModel'
 import VillageTag from './VillageTag'
@@ -51,7 +52,7 @@ const CELLS = {
       {isAddTech(row) && <span className="xp-tag">Add tech</span>}
     </>
   ),
-  province: ({ row, term }) => (row.province ? <Fa><Marked text={row.province} term={term} /></Fa> : <None />),
+  province: ({ row, term }) => (row.province ? <Marked text={provinceName(row.province)} term={term} /> : <None />),
   villages: (props) => <VillageCount {...props} />,
   tech: ({ row }) => (row.requested_technology.length ? row.requested_technology.join(', ') : <None />),
   dt_contractor: ({ row }) => (row.dt_contractor ? <Fa>{row.dt_contractor.name}</Fa> : <span className="xp-none">Not assigned</span>),

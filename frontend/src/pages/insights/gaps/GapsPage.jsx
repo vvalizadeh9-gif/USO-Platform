@@ -41,7 +41,7 @@ function Gaps({ asked }) {
   return (
     <InsightsPage
       title="Lifecycle gaps"
-      aside={data && <><b>{fmtCount(data.totals.eligible)}</b> villages with drive test done</>}
+      aside={data && <><b>{fmtCount(data.totals.eligible)}</b> drive-tested villages</>}
       onExport={mayExport ? () => page.save('/gaps/export.xlsx', {}, 'UEP-Lifecycle-gaps.xlsx') : undefined}
       exporting={page.busy}
       exportOff={!data}

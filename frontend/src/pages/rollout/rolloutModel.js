@@ -16,7 +16,7 @@ export const STEP_LINK = {
 export const provinceLink = (key) => `/reports/map?province=${encodeURIComponent(key)}`
 
 /** "of all villages": what a step's pass rate is a share of. */
-export const OF = { assigned: 'all villages', on_air: 'on air', dt_done: 'Drive Test' }
+export const OF = { assigned: 'all villages', on_air: 'on air', dt_done: 'drive-tested' }
 
 const PARALLEL = new Set(['ict_approved', 'cra_approved'])
 const GAP = 88
@@ -75,7 +75,7 @@ export function layout(steps, w, h) {
 /** "69% of all villages" under a step, or null for the first one. */
 export function passText(step) {
   if (step.pct == null) return null
-  return `${Math.round(step.pct)}% of ${OF[step.base] ?? 'Drive Test'}`
+  return `${Math.round(step.pct)}% of ${OF[step.base] ?? 'drive-tested'}`
 }
 
 /** What hovering or focusing a bar says. */

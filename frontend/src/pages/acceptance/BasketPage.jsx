@@ -20,7 +20,7 @@ export default function BasketPage() {
     url.open({ authority: name })
   })
   return (
-    <InsightsPage title="My basket" className="av-page"
+    <InsightsPage title="My basket" className="av-page" find={{ hint: 'Village, code or site', value: page.query, onChange: page.onQuery }}
       switcher={<GlidingTabs label="Authority" value={authority} onChange={showAuthority} options={AUTHORITIES} />}>
       <VillageWork key={authority} authority={authority} load={load} title="My basket" {...page} />
       {page.layers}

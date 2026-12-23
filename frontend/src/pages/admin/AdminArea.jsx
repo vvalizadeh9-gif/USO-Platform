@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom'
 import { Outlet } from 'react-router-dom'
 import Glyph from '../../components/insights-kit/Glyph'
 import { detailMessage } from '../../lib/apiError'
-import { reducedMotion, setMotion } from '../../lib/motionPreference'
+import { reducedMotion } from '../../lib/motionPreference'
 import { AdminContext } from './kit/adminContext'
 import { landStyle } from './kit/provinces'
 import '../../styles/admin.css'
@@ -20,10 +20,9 @@ function Toast({ toast, onUndo }) {
   )
 }
 
-/** Around every Admin page (UEP-84): its messages and its motion switch. */
+/** Around every Admin page (UEP-84): its messages and its motion. */
 export default function AdminArea() {
   const [toast, setToast] = useState(null)
-  const [moving, setMovingNow] = useState(() => !reducedMotion())
   useEffect(() => {
     if (!toast) return undefined
     const timer = setTimeout(() => setToast(null), TOAST_MS)
@@ -31,16 +30,15 @@ export default function AdminArea() {
   }, [toast])
   const say = useCallback((said, undo) => setToast({ id: Math.random(), said, undo }), [])
   const fail = useCallback((err) => setToast({ id: Math.random(), bad: true, said: detailMessage(err, 'That did not work. Try again.') }), [])
-  const setMoving = useCallback((on) => { setMotion(on ? 'full' : 'reduce'); setMovingNow(on) }, [])
   const undo = async () => {
     const back = toast.undo
     setToast(null)
     try { await back(); say('Undone') } catch (err) { fail(err) }
   }
-  const value = useMemo(() => ({ say, fail, moving, setMoving }), [say, fail, moving, setMoving])
+  const value = useMemo(() => ({ say, fail }), [say, fail])
   return (
     <AdminContext.Provider value={value}>
-      <MotionConfig reducedMotion={moving ? 'never' : 'always'}>
+      <MotionConfig reducedMotion={reducedMotion() ? 'always' : 'never'}>
         <div className="adm-area" style={landStyle}><Outlet /></div>
       </MotionConfig>
       {createPortal(<div className="adm-app adm-toast-zone" role="status">{toast && <Toast key={toast.id} toast={toast} onUndo={undo} />}</div>, document.body)}

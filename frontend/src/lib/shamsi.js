@@ -155,18 +155,18 @@ export function monthProgress(year, month, now = new Date()) {
  * moment, so the board and the email never name different days.
  */
 export function shamsiDayLabel(value) {
-  const day = shamsiDay(value)
+  const day = shamsiParts(value)
   return day && toPersianDigits(`${day.year}/${day.month}/${day.day}`)
 }
 
 /** "12 Azar 1405": the same day in English, for the Insights pages. */
 export function shamsiDayLabelEn(value) {
-  const day = shamsiDay(value)
+  const day = shamsiParts(value)
   return day && `${Number(day.day)} ${SHAMSI_MONTHS_EN[Number(day.month) - 1]} ${day.year}`
 }
 
 /** A moment's Shamsi day in Tehran, month and day in two digits, or null. */
-function shamsiDay(value) {
+function shamsiParts(value) {
   if (value == null) return null
   const moment = value instanceof Date ? value : new Date(value)
   if (Number.isNaN(moment.getTime())) return null
@@ -269,6 +269,21 @@ const two = (n) => String(n).padStart(2, '0')
 export function formatShamsiInput(number) {
   const { year, month, day } = dayToShamsi(number)
   return `${year}/${two(month)}/${two(day)}`
+}
+
+/** "1405/10/01" as the ISO (Gregorian) day the server keeps, or ''. */
+export function shamsiToIso(text) {
+  const day = parseShamsiInput(text)
+  return day === null ? '' : new Date(DAY_ZERO + day * DAY_MS).toISOString().slice(0, 10)
+}
+
+/** "1405/08/28" for a Gregorian day or a moment: how UEP writes the day of a
+ * letter, and what the date field holds. Display only; the server does the
+ * conversion that counts. */
+export function shamsiDay(value) {
+  if (!value) return ''
+  const moment = /^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T12:00:00Z` : value
+  return toLatinDigits(shamsiDayLabel(moment) || '')
 }
 
 /** What was typed, as the field shows it: Latin digits and slashes only. */

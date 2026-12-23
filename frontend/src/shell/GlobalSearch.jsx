@@ -2,8 +2,10 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 're
 import { useNavigate } from 'react-router-dom'
 import api from '../api/client'
 import Icon from '../components/Icon'
+import Glyph from '../components/insights-kit/Glyph'
 import { roleLabel } from '../lib/roles'
 import { EXPLORER_PATH, explorerListPath, siteRecordPath } from '../lib/explorerLinks'
+import { provinceName } from '../lib/provinceNames'
 import { appState } from './appRegistry'
 import SearchOption from './SearchOption'
 import { GROUP_LOOK } from './searchLook'
@@ -26,7 +28,7 @@ const fold = (s) => (s || '').toLocaleLowerCase()
 // eslint-disable-next-line react-refresh/only-export-components -- tested on its own
 export function matchHere(items, term) {
   const t = fold(term.trim())
-  return t ? items.filter((item) => fold(`${item.label} ${item.meta ?? ''}`).includes(t)).slice(0, MAX_PAGES) : []
+  return t ? items.filter((item) => fold(`${item.label} ${item.meta ?? ''} ${item.words ?? ''}`).includes(t)).slice(0, MAX_PAGES) : []
 }
 
 /** Every app and app page this role can open whose name contains `term`. */
@@ -64,7 +66,7 @@ export function resultGroups(pages, data) {
         items: data.sites.map((s) => ({
           key: `site:${s.id}`,
           label: s.site_code,
-          meta: [s.province, s.stage],
+          meta: [provinceName(s.province), s.stage],
           to: siteRecordPath(s.id),
         })),
       },
@@ -83,7 +85,7 @@ export function resultGroups(pages, data) {
         label: 'Provinces',
         items: data.provinces.map((p) => ({
           key: `province:${p.id}`,
-          label: p.name,
+          label: provinceName(p.name),
           meta: 'All sites in this province',
           to: explorerListPath({ province: p.id }),
         })),
@@ -178,8 +180,12 @@ function isShown(el) {
  *   items: { key: string, label: string, meta?: string, onPick: () => void }[] } }} props
  *   brief: the field says only "Search".
  *   here: things on the open page itself (the provinces of the map), listed first.
+ *   An item's `words` are found too, but not shown.
+ *   find: `{ hint, value, onChange }`, the search of the open page's own list. The
+ *   list follows while the person types, Enter keeps it, and the rest of UEP is
+ *   offered under it, so a page has one search box.
  */
-export default function GlobalSearch({ apps, compact = false, brief = false, here }) {
+export default function GlobalSearch({ apps, compact = false, brief = false, here, find }) {
   const navigate = useNavigate()
   const inputRef = useRef(null)
   const listRef = useRef(null)
@@ -188,10 +194,18 @@ export default function GlobalSearch({ apps, compact = false, brief = false, her
   const byKey = useRef(false)
   const lastView = useRef({ groups: [], term: '', message: null })
   const listId = useId()
-  const [q, setQ] = useState('')
+  const [q, setText] = useState(find?.value ?? '')
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
   const [remote, setRemote] = useState({ term: '', data: null, loading: false })
+
+  const setQ = (text) => {
+    setText(text)
+    find?.onChange(text)
+  }
+  // The page cleared its filters, or came back with some: the field follows.
+  const findValue = find?.value
+  useEffect(() => { if (findValue !== undefined) setText(findValue) }, [findValue])
 
   useEffect(() => {
     const onKey = (e) => {
@@ -229,12 +243,14 @@ export default function GlobalSearch({ apps, compact = false, brief = false, her
   }, [term])
 
   const canListSites = apps.some((a) => a.pages.some((p) => p.route === EXPLORER_PATH))
+  const hasFind = Boolean(find)
   const hereLabel = here?.label
   const hereItems = here?.items ?? NO_ITEMS
   const groups = useMemo(() => {
     const found = resultGroups(matchPages(apps, term), remote.term === term ? remote.data : null)
     const onPage = matchHere(hereItems, term)
     if (onPage.length) found.unshift({ id: 'here', label: hereLabel, items: onPage })
+    if (hasFind && term) found.unshift({ id: 'find', label: 'This page', items: [{ key: 'find', label: `Show “${term}” in this list`, keep: true }] })
     if (canListSites && term.length >= MIN_QUERY) {
       found.push({
         id: 'all',
@@ -243,7 +259,7 @@ export default function GlobalSearch({ apps, compact = false, brief = false, her
       })
     }
     return found
-  }, [apps, term, remote, canListSites, hereLabel, hereItems])
+  }, [apps, term, remote, canListSites, hereLabel, hereItems, hasFind])
   const options = useMemo(() => groups.flatMap((g) => g.items), [groups])
 
   useEffect(() => setActive(0), [term])
@@ -298,8 +314,8 @@ export default function GlobalSearch({ apps, compact = false, brief = false, her
   const go = (option) => {
     if (!option) return
     if (option.onPick) option.onPick()
-    else navigate(option.to, option.state ? { state: option.state } : undefined)
-    setQ('')
+    else if (!option.keep) navigate(option.to, option.state ? { state: option.state } : undefined)
+    if (!find) setText('')
     close()
     inputRef.current?.blur()
   }
@@ -336,7 +352,7 @@ export default function GlobalSearch({ apps, compact = false, brief = false, her
   return (
     <div className={`uep-search-zone${compact ? ' is-compact' : ''}`}>
       <form
-        className={`uep-search${open ? ' is-open' : ''}`}
+        className={`uep-search${open ? ' is-open' : ''}${find?.value ? ' is-set' : ''}`}
         role="search"
         onSubmit={onSubmit}
         onClick={(e) => {
@@ -359,7 +375,7 @@ export default function GlobalSearch({ apps, compact = false, brief = false, her
           onFocus={() => setOpen(true)}
           onKeyDown={onKeyDown}
           placeholder={brief ? 'Search' : compact ? 'Search sites, villages, pages' : 'Search sites, villages, provinces and pages'}
-          aria-label="Search sites, villages, provinces and pages"
+          aria-label={find?.hint ?? 'Search sites, villages, provinces and pages'}
           role="combobox"
           aria-autocomplete="list"
           aria-expanded={showing}
@@ -367,6 +383,9 @@ export default function GlobalSearch({ apps, compact = false, brief = false, her
           aria-activedescendant={showing && options.length ? optionId(active) : undefined}
           autoComplete="off"
         />
+        {find?.value && !open && (
+          <button type="button" className="uep-search-clear" aria-label="Clear the search" onClick={() => setQ('')}><Glyph name="close" size={16} /></button>
+        )}
         <span className="uep-search-kbd" aria-hidden="true">
           <kbd className="is-rest">{SHORTCUT}</kbd>
           <kbd className="is-esc">Esc</kbd>

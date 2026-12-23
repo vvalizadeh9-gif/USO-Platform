@@ -16,9 +16,9 @@ import { barWidth, clock, pill, provinceLink, sparkHeights } from './rolloutMode
 import '../../styles/rollout.css'
 
 const LISTS = [
-  ['Most fully accepted', 'By number', 'number', 'top'],
+  ['Most accepted', 'By number', 'number', 'top'],
   ['Highest rate', 'By % of own villages', 'rate', 'top'],
-  ['Fewest fully accepted', 'By number', 'number', 'bottom'],
+  ['Fewest accepted', 'By number', 'number', 'bottom'],
   ['Lowest rate', 'By % of own villages', 'rate', 'bottom'],
 ]
 
@@ -38,7 +38,7 @@ export default function RolloutToday() {
       <section className="rt-card rt-rise" style={{ '--i': 2 }} aria-labelledby="rt-provinces">
         <div className="rt-ch">
           <h2 id="rt-provinces">Provinces</h2>
-          <span>Fully accepted · click a province to open it in Insights</span>
+          <span>Accepted. Press a province to open it in Insights.</span>
         </div>
         <div className="rt-lists">
           {LISTS.map(([title, note, field, end]) => (

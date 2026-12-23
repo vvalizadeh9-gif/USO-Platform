@@ -1,6 +1,7 @@
 import Glyph from './Glyph'
 import SelectField from './SelectField'
 import WordSwitch from './WordSwitch'
+import { inEnglish } from '../../lib/provinceNames'
 
 const FIRST_YEAR = 1397
 const UNIT_NAMES = { villages: 'Villages', sites: 'Sites' }
@@ -35,7 +36,7 @@ export default function ScopeFilters({ data, isContractor, units, unit, scope, s
           <SelectField label="Contractor" options={named('All contractors', data?.contractors)} value={valueOf(scope.contractorId)}
             onChange={(value) => pick({ contractorId: idOf(value) })} changed={scope.contractorId != null} />
         )}
-      <SelectField label="Province" grow options={named('All provinces', data?.provinces)} value={valueOf(scope.provinceId)}
+      <SelectField label="Province" grow options={named('All provinces', inEnglish(data?.provinces))} value={valueOf(scope.provinceId)}
         onChange={(value) => pick({ provinceId: idOf(value) })} changed={scope.provinceId != null} />
       {changed && (
         <button type="button" className="ik-clear" aria-label="Reset the filters" title="Reset the filters" onClick={reset}>

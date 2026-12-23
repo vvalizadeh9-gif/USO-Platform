@@ -20,10 +20,10 @@ export const BANDS = Object.freeze([
  * it is drawn by. CRA works by region, everybody else by province. */
 export const LAYERS = Object.freeze([
   { key: 'onair', tab: 'On air', name: 'On air', pending: 'On air pending', shape: 'province', unit: 'sites', of: 'all sites', tone: 'air' },
-  { key: 'dt', tab: 'Drive test', name: 'Drive test done', pending: 'Drive test pending', shape: 'province', unit: 'sites', of: 'on air sites', tone: 'done' },
+  { key: 'dt', tab: 'Drive test', name: 'Drive-tested', pending: 'Drive test pending', shape: 'province', unit: 'sites', of: 'on air sites', tone: 'done' },
   { key: 'ict', tab: 'ICT', name: 'ICT approved', pending: 'ICT pending', shape: 'province', unit: 'villages', of: 'drive-tested villages', tone: 'done' },
   { key: 'cra', tab: 'CRA', name: 'CRA approved', pending: 'CRA pending', shape: 'region', unit: 'villages', of: 'drive-tested villages', tone: 'done' },
-  { key: 'both', tab: 'Both', name: 'Both approved', pending: 'Both pending', shape: 'province', unit: 'villages', of: 'drive-tested villages', tone: 'done' },
+  { key: 'both', tab: 'Accepted', name: 'Accepted', pending: 'Not accepted yet', shape: 'province', unit: 'villages', of: 'drive-tested villages', tone: 'done' },
 ])
 export const layerOf = (key) => LAYERS.find((l) => l.key === key) ?? LAYERS.find((l) => l.key === 'dt')
 

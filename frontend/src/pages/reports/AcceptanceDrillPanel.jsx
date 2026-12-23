@@ -12,6 +12,7 @@ import {
 import api from '../../api/client'
 import { useToast } from '../../context/ToastContext'
 import { describeBlobError, filenameFrom, saveBlob } from '../../lib/download'
+import { provinceName } from '../../lib/provinceNames'
 import { fmtCount } from './kpiTheme'
 
 /**
@@ -260,7 +261,7 @@ function AcceptanceDrillPanel({ focus, scope, onClose }) {
                     <tr key={`${row.site_id}-${row.village_code ?? row.village_name}`}>
                       <td className="dt-farsi" dir="auto">{row.village_name || '—'}</td>
                       <td className="tnum">{row.site_code || '—'}</td>
-                      <td className="dt-farsi">{row.province || '—'}</td>
+                      <td>{provinceName(row.province) || '—'}</td>
                       <td>{row.state || '—'}</td>
                     </tr>
                   ))}

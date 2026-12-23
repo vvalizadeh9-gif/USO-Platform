@@ -9,6 +9,7 @@ import * as api from './api'
 import BatchCard from './BatchCard'
 import BatchList from './BatchList'
 import SubmissionsView from './SubmissionsView'
+import ViewTabs from './ViewTabs'
 import { useSubmissions, useViewReload } from './submissionsContext'
 import { VILLAGE_VALUES, withVillage } from './VillageCells'
 
@@ -37,7 +38,7 @@ export default function BatchesView({ number, onBatch, find }) {
   return (
     <SubmissionsView filters={table.filters} load={list} onExport={onExport} exporting={exporting} exportOff={!batch}>
       {batches.length === 0 && open == null ? (
-        <NothingHere title="No batches yet">
+        <NothingHere head={<ViewTabs />} title="No batches yet">
           The first batch starts as a draft in Ready.{onImport && <> <button type="button" className="wk-link" onClick={onImport}>Import past batches</button></>}
         </NothingHere>
       ) : (

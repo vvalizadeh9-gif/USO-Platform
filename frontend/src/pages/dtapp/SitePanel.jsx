@@ -6,6 +6,7 @@ import SiteStory from '../../components/work-kit/SiteStory'
 import { stepNow } from '../../components/work-kit/siteStory'
 import { useAuth } from '../../context/AuthContext'
 import { FEATURE, can } from '../../lib/access'
+import { provinceName } from '../../lib/provinceNames'
 import { typeLabel } from '../explorer/listModel'
 import { HistoryState } from './SiteHistory'
 import { SitePanelContext } from './sitePanelContext'
@@ -15,7 +16,7 @@ import { Fa } from './cells'
 
 function Summary({ site }) {
   const facts = [typeLabel(site.site_type), site.technologies.join(' ')].filter(Boolean).join(', ')
-  return <><Fa>{site.province}</Fa>{site.province && facts ? ', ' : ''}{facts}</>
+  return <>{provinceName(site.province)}{site.province && facts ? ', ' : ''}{facts}</>
 }
 
 function VillageList({ villages }) {

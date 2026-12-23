@@ -7,7 +7,7 @@ import { LetterNo } from './AcceptanceBits'
 import LetterFile from './LetterFile'
 import { downloadEvidence } from './api'
 import { fileTabs, filesOf, isSheet } from './letterFileModel'
-import { longDay } from './words'
+import { shamsiDay } from '../../lib/shamsi'
 
 const ZOOMS = [100, 125, 150, 200]
 const START = { file: null, page: 1, zoom: 0 }
@@ -43,7 +43,7 @@ function Viewer({ letter, code, files, view, onView, head }) {
         <h2>Letter <LetterNo no={letter.number} /></h2>
         <Tool icon="download" name="Download" disabled={!file} onClick={() => downloadEvidence(file).catch(() => {})} />
         {head}
-        <p>{[letter.contractor, longDay(letter.date)].filter(Boolean).join(', ')}</p>
+        <p>{[letter.contractor, shamsiDay(letter.date)].filter(Boolean).join(', ')}</p>
       </header>
       <div className="av-viewer-bar">
         {files.length > 0 && (

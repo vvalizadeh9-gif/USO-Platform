@@ -12,19 +12,13 @@
 .ik-page .dta-late { flex: none; height: 32px; padding: 0 12px; border: 0; border-radius: var(--uep-hm-r-tile); background: var(--uep-hm-card); color: var(--uep-hm-late); font-weight: var(--uep-weight-semibold); white-space: nowrap; transition: background-color var(--uep-hm-fast); }
 .ik-page .dta-late:hover { background: var(--uep-hm-late-soft); }
 .ik-page .dta-late[aria-pressed='true'] { background: var(--uep-hm-late); color: var(--uep-hm-card); }
-.dta-find { position: relative; display: flex; align-items: center; box-sizing: border-box; width: 168px; height: 40px; border: 2px solid transparent; border-radius: var(--uep-hm-r-box); background: var(--uep-ik-field) padding-box; transition: background-color var(--uep-hm-fast); }
-.dta-find svg { position: absolute; left: 12px; pointer-events: none; }
-.ik-page .dta-find input { box-sizing: border-box; width: 100%; height: 100%; margin: 0; padding: 0 12px 0 40px; border: 0; border-radius: inherit; outline: 0; background: none; color: var(--uep-hm-ink); font: var(--uep-weight-semibold) 14px/20px var(--uep-font-text); text-overflow: ellipsis; }
-.dta-find input::placeholder { color: var(--uep-hm-ink); opacity: 1; }
-.dta-find:is(:hover, :focus-within, .is-set) { background: var(--uep-hm-card); }
-.dta-find:is(:hover, :focus-within) { border-color: var(--uep-hm-ink); }
 
 /* ---- 2. Layout: list left, action right. A card is as tall as its content,
    up to the page. ---- */
 .dta-page { --act: 380px; }
 .dta-page .wk-work { grid-template-columns: minmax(0, 1fr) var(--act); align-items: start; }
 .dta-page .wk-work.dta-one { grid-template-columns: minmax(0, 1fr); }
-.dta-page .wk-work.dta-inbox { grid-template-columns: 320px minmax(0, 1fr); }
+.dta-page .wk-work.dta-inbox { grid-template-columns: 372px minmax(0, 1fr); }
 .dta-page .wk-work > * { max-height: 100%; min-width: 0; }
 .dta-page .wk-card { padding-top: 12px; }
 /* The list beside a site's reports and their result (UEP-85). */
@@ -71,7 +65,7 @@
 .dta-page .dta-fill .wk-field textarea { height: 84px; }
 
 .dta-head { flex: none; display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 20px 8px; }
-.ik-page .dta-head h2 { font-size: 20px; line-height: 28px; white-space: nowrap; }
+.ik-page .dta-head h2 { font-size: 16px; line-height: 24px; white-space: nowrap; }
 .dta-head p { color: var(--uep-hm-sub); white-space: nowrap; }
 .dta-head :is(.is-end, .dta-legend, .dta-tools) { margin-inline-start: auto; }
 .dta-tools { display: flex; gap: 8px; }
@@ -267,10 +261,12 @@
 .dta-bar-tip { flex: 1; display: flex; }
 .dta-past-in { flex: none; align-self: flex-start; margin: 4px 12px 12px; }
 
-.dta-since { flex: none; display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 20px 4px 12px; }
-.ik-page .dta-word { height: 36px; padding: 0 12px; border: 0; border-radius: var(--uep-hm-r-tile); background: none; font-weight: var(--uep-weight-semibold); transition: background-color var(--uep-hm-fast); }
-.ik-page .dta-word:hover { background: var(--uep-hm-fill); }
-.ik-page .dta-word[aria-pressed='true'] { background: var(--uep-hm-ink); color: var(--uep-hm-card); }
+.dta-views { flex: none; display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px 8px; }
+.dta-since { flex: none; display: flex; align-items: center; gap: 8px; margin-inline-start: auto; }
+.ik-page .dta-nothing .dta-nothing { box-shadow: none; }
+.ik-page .dta-word { display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border: 0; border-radius: var(--uep-hm-r-tile); background: var(--uep-hm-fill); white-space: nowrap; font-weight: var(--uep-weight-semibold); transition: background-color var(--uep-hm-fast); }
+.ik-page .dta-word:hover { background: var(--uep-ik-off); }
+.dta-word span { color: var(--uep-hm-sub); font-weight: var(--uep-weight-regular); }
 .dta-since .wk-date { width: 148px; }
 .ik-page .dta-since .wk-date > input { box-sizing: border-box; width: 100%; height: 36px; margin: 0; padding: 0 40px 0 12px; border: 1px solid var(--uep-hm-edge); border-radius: var(--uep-hm-r-tile); outline: 0; background: var(--uep-hm-fill); color: var(--uep-hm-ink); font: inherit; }
 .ik-page .dta-since .wk-date > input:focus { border-color: var(--uep-hm-ink); background: var(--uep-hm-card); box-shadow: inset 0 0 0 1px var(--uep-hm-ink); }
@@ -364,13 +360,15 @@ html[data-uep-motion='reduce'] :is(.dta-split i, .dta-grow, .dta-act, .dta-wide,
 }
 @media (max-width: 1500px) {
   /* Views and two lists beside it: the box opens when it is used. */
-  .ik-filters:has(.wk-tabs):has(.is-grow ~ .is-grow) .dta-find:not(:focus-within, .is-set) { width: 40px; }
   .dta-page table:not(:has(.dta-wait)) .dta-c-site { width: 184px; }
   .dta-c-province { width: 128px; }
   .dta-c-site { width: 152px; }
   .dta-page { --act: 360px; }
   .dta-page .wk-work.dta-inbox { grid-template-columns: 312px minmax(0, 1fr); }
-  .dta-find { width: 150px; }
+}
+@media (max-width: 1500px) {
+  /* A long English name takes two lines. */
+  .ik-page td.dta-c-province { white-space: normal; line-height: 18px; }
 }
 @media (max-width: 1340px) {
   .dta-page { --act: 308px; }
@@ -378,14 +376,12 @@ html[data-uep-motion='reduce'] :is(.dta-split i, .dta-grow, .dta-act, .dta-wide,
   .dta-page table:has(.dta-wait) .dta-c-province { width: 112px; }
   .dta-page table:has(.dta-wait) .dta-c-con { width: 120px; }
   .dta-page .wk-work.dta-inbox { grid-template-columns: 304px minmax(0, 1fr); }
+  .dta-page .wk-work.dta-inbox:has(.dta-views) { grid-template-columns: 340px minmax(0, 1fr); }
   .dta-page .wk-work.dta-drive { grid-template-columns: 364px minmax(0, 1fr); }
   .dta-drive-card > .wk-foot { flex-wrap: wrap; gap: 8px 16px; }
   .dta-drive-card .dta-send { display: contents; }
   .dta-drive-card .dta-send p { order: -1; flex-basis: 100%; text-align: start; }
   .dta-drive-card .dta-send button { margin-inline-start: auto; }
-  .dta-find { width: 142px; }
-  .ik-page .dta-find input { padding: 0 4px 0 36px; }
-  .dta-find svg { left: 8px; }
   .dta-page .wk-rows { padding-inline: 8px; }
   .dta-page .wk-foot, .dta-page .wk-body, .dta-fill { padding-inline: 16px; }
   .dta-head { padding-inline: 16px; }

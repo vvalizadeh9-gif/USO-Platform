@@ -5,6 +5,7 @@ import { plural } from './explorerModel'
 import { typeLabel } from './listModel'
 import ProvinceMap from './ProvinceMap'
 import VillageTag from './VillageTag'
+import { provinceName } from '../../lib/provinceNames'
 
 /** How many villages fit on two lines, leaving room for "+n more". Everything
  * is drawn first, then the overflow is cut. */
@@ -76,7 +77,7 @@ export default function SitePassport({ record, lit, onLight, onMore }) {
       <div className="xp-passport">
         <div className="xp-where">
           <ProvinceMap province={g.province} />
-          <span><small>Province</small><b><Fa>{g.province}</Fa></b></span>
+          <span><small>Province</small><b>{provinceName(g.province)}</b></span>
         </div>
         <Villages villages={villages} started={started} lit={lit} onLight={onLight} onMore={onMore} />
         <dl className="xp-kind">

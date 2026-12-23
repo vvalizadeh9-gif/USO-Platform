@@ -1,7 +1,7 @@
 // UEP-35: the letter number and letter date checks, in words for the person.
 // The server checks both again (acceptance_letters.py).
-import { parseDtDate } from './dtDate'
 import { toLatinDigits } from './persianDigits'
+import { shamsiToIso } from './shamsi'
 
 export const LETTER_NO_MAX = 30
 
@@ -17,15 +17,15 @@ export function letterNumberError(value) {
   return null
 }
 
-/** `text` as typed or picked (28 Nov 2026, 2026-11-28, 28/11/2026);
+/** `text` as typed or picked in the letter's own calendar (1405/10/01);
  * `todayIso` is Tehran's today. The DT-date floor is the server's check. */
 export function letterDateError(text, todayIso) {
   if (!String(text || '').trim()) return 'Pick the letter date.'
-  const iso = parseDtDate(text)
-  if (!iso) return 'Use a date like 28 Nov 2026, or pick one.'
+  const iso = shamsiToIso(text)
+  if (!iso) return 'Write it as 1405/10/01, or pick a day.'
   if (todayIso && iso > todayIso) return 'The letter date can’t be in the future.'
   return null
 }
 
 /** The ISO date the server receives (UEP-35: Gregorian), or ''. */
-export const letterDateIso = (text) => parseDtDate(text) || ''
+export const letterDateIso = (text) => shamsiToIso(text)

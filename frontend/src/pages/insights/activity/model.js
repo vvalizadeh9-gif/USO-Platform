@@ -20,7 +20,7 @@ export const lensesFor = (own) => (own ? ['province'] : LENSES)
 
 /** The four totals: the cards, and the columns of the table. */
 export const TOTALS = [
-  { key: 'dt', name: 'DT done', unit: 'sites', mark: 'accepted', tone: 'accepted', icon: 'tested' },
+  { key: 'dt', name: 'Drive-tested', unit: 'sites', mark: 'accepted', tone: 'accepted', icon: 'tested' },
   { key: 'filed', name: 'Filed', unit: 'villages', mark: 'waiting', tone: 'waiting', icon: 'filed' },
   { key: 'ict', name: 'ICT approved', unit: 'villages', mark: 'accepted', tone: 'accepted', icon: 'accepted' },
   { key: 'cra', name: 'CRA approved', unit: 'villages', mark: 'accepted', tone: 'accepted', icon: 'accepted' },
@@ -128,7 +128,7 @@ const LOOKS = {
 }
 export const lookOf = (item) => LOOKS[item.type]
 export const titleOf = (item) => (item.type === 'dt' ? `Site ${item.site_code}` : amount(item.villages.length, 'villages'))
-export const tagOf = (item) => (item.type === 'dt' ? 'DT done' : `${item.authority} ${item.type}`)
+export const tagOf = (item) => (item.type === 'dt' ? 'Drive-tested' : `${item.authority} ${item.type}`)
 
 const tehran = (options) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Tehran', ...options })
 const CLOCK = tehran({ hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })

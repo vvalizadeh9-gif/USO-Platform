@@ -1,6 +1,7 @@
 // The words of Submissions, and what makes a letter complete.
+import { shamsiDay } from '../../../lib/shamsi'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cycleOf, dueWords, mojriParts, pasteText, shamsiDay, shareMessage, villageStatus } from './format'
+import { cycleOf, dueWords, mojriParts, pasteText, shareMessage, villageStatus } from './format'
 import { canSend, isChanged, letterFileProblem, newLetter } from './letter'
 
 const TODAY = '2026-12-22T09:00:00Z' // 1405/10/01

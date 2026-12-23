@@ -3,7 +3,6 @@ import Glyph from '../../components/insights-kit/Glyph'
 import InsightsPage from '../../components/insights-kit/InsightsPage'
 import { InsightsFailed } from '../../components/insights-kit/PageStates'
 import NumberStrip from '../../components/work-kit/NumberStrip'
-import SearchField from '../../components/work-kit/SearchField'
 import WorkBones from '../../components/work-kit/WorkBones'
 import WorkCard, { EmptyNote } from '../../components/work-kit/WorkCard'
 import WorkToast from '../../components/work-kit/WorkToast'
@@ -120,7 +119,7 @@ export default function ValidationPage({ authority }) {
     askBack: (some) => { choose(some[0]); setForm({ kind: 'back', rows: some }) },
   }
   return (
-    <InsightsPage title={title} className="av-page" filters={data && (
+    <InsightsPage title={title} className="av-page" find={{ hint: 'Village, code, site or letter', value: query, onChange: setQuery }} filters={data && (
       <>
         {hasFilter && <ClearButton onClear={() => setFilters(NO_FILTERS)} />}
         <AllOrOne label="Contractor" all="All contractors" options={data.contractors} value={filters.contractor} onChange={setFilter('contractor')} />
@@ -131,10 +130,7 @@ export default function ValidationPage({ authority }) {
       {data && (
         <div className="wk-work is-wide-form">
           <WorkCard label="Villages to check" head={(
-            <>
-              <NumberStrip label="Show villages" total={rows.length} parts={checkParts(rows)} value={part} onChange={setPart} />
-              <div className="wk-tools"><SearchField hint="Village, code, site or letter" value={query} onChange={setQuery} /></div>
-            </>
+            <NumberStrip label="Show villages" total={rows.length} parts={checkParts(rows)} value={part} onChange={setPart} />
           )}>
             {groups.length ? (
               <CheckList groups={groups} openId={group?.id ?? null} chosen={row?.key ?? null} ticks={ticks} leaving={checking.leaving}

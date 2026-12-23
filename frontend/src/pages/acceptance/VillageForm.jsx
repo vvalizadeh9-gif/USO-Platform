@@ -74,7 +74,7 @@ function ActFields({ row, book, edit }) {
     <>
       <ResultFields row={row} picks={form.picks} onPicks={edit.setPicks} />
       {outcomeOf(form.picks, openTechs(row)) === REJECTED && <WhyFields book={book} edit={edit} />}
-      <LetterFields letter={form} errors={shown} onChange={edit.put} files={files} today={edit.today} />
+      <LetterFields letter={form} errors={shown} onChange={edit.put} files={files} />
     </>
   )
 }

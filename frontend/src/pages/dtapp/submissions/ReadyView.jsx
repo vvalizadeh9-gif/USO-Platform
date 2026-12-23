@@ -1,12 +1,13 @@
 import { useCallback, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import Glyph from '../../../components/insights-kit/Glyph'
 import CountUp from '../../../components/work-kit/CountUp'
 import GrowBar from '../../../components/work-kit/GrowBar'
 import ShamsiDateField from '../../../components/work-kit/ShamsiDateField'
 import SortList from '../../../components/work-kit/SortList'
 import WorkCard from '../../../components/work-kit/WorkCard'
 import { tehranTodayIso } from '../../../lib/dtDate'
-import { isoToDay, parseShamsiInput } from '../../../lib/shamsi'
+import { shamsiDay, isoToDay, parseShamsiInput } from '../../../lib/shamsi'
 import { BASE_VALUES, Facts, PROVINCE_COLUMN, siteColumn } from '../cells'
 import { NothingHere } from '../DtAppPage'
 import { useExport } from '../useExport'
@@ -14,12 +15,13 @@ import { BY_PROVINCE, useListView } from '../useListView'
 import { useLoad } from '../useLoad'
 import { plural, shortDay } from '../words'
 import * as api from './api'
-import { REASONS, cycleOf, shamsiDay } from './format'
+import { REASONS, cycleOf } from './format'
 import { ShareButton } from './SharePanel'
 import SubmissionsView from './SubmissionsView'
 import { useSubmissions, useViewReload } from './submissionsContext'
 import { useVillageTicks } from './useVillageTicks'
 import VillagePicker from './VillagePicker'
+import ViewTabs from './ViewTabs'
 
 const NO_ROWS = []
 const SELECTS = [BY_PROVINCE]
@@ -41,7 +43,9 @@ const dayOf = (text) => {
 function NewSince({ on, value, onToggle, onChange }) {
   return (
     <div className="dta-since">
-      <button type="button" className="dta-word" aria-pressed={on} onClick={onToggle}>New since</button>
+      <button type="button" className="dta-word" aria-expanded={on} onClick={onToggle}>
+        New since{on ? '' : <>: <span>any day</span></>}<Glyph name={on ? 'close' : 'calendar'} size={16} />
+      </button>
       {on && <ShamsiDateField bare label="New since" value={value} onChange={onChange} />}
     </div>
   )
@@ -104,7 +108,7 @@ export default function ReadyView({ find }) {
     { key: 'villages', label: 'Villages', className: 'dta-c-pick', cell: (site) => <VillagePicker site={site} ticked={ticked} readOnly={!canAct} onToggle={toggleVillage} /> },
     PROVINCE_COLUMN,
     { key: 'reason', label: 'Reason', className: 'dta-c-con', cell: (site) => <span title={reasonWords(site)}>{reasonWords(site)}</span> },
-    { key: 'done', label: 'DT done', className: 'dta-c-date', cell: (site) => shortDay(site.dt_date) },
+    { key: 'done', label: 'Drive-tested', className: 'dta-c-date', cell: (site) => shortDay(site.dt_date) },
   ], [ticked, canAct, toggleVillage])
 
   const toggle = useCallback((site) => { if (canAct && canGo(site)) toggleSites([site]) }, [canAct, toggleSites])
@@ -130,10 +134,10 @@ export default function ReadyView({ find }) {
   return (
     <SubmissionsView filters={filters} load={list} onExport={onExport} exporting={exporting} exportOff={!table.shown.length}>
       {rows.length === 0 && !isAsked ? (
-        <NothingHere title="Nothing to submit">{summary.cycle.due_in == null ? 'Villages appear here when their drive test is confirmed.' : `The next batch is ${cycleOf(summary.cycle).due}.`}</NothingHere>
+        <NothingHere head={<ViewTabs />} title="Nothing to submit">{summary.cycle.due_in == null ? 'Villages appear here when their drive test is confirmed.' : `The next batch is ${cycleOf(summary.cycle).due}.`}</NothingHere>
       ) : (
         <div className="wk-work">
-          <WorkCard label="Ready to submit" head={<NewSince on={sinceOn} value={since} onToggle={() => setSinceOn(!sinceOn)} onChange={setSince} />}>
+          <WorkCard label="Ready to submit" head={<ViewTabs><NewSince on={sinceOn} value={since} onToggle={() => setSinceOn(!sinceOn)} onChange={setSince} /></ViewTabs>}>
             <SortList label="Ready to submit" rows={table.shown} rowKey={keyOf} columns={columns} sort={table.sort} onSort={table.onSort} leaving={decisions.leaving}
               empty="No sites match these filters." ticks={canAct ? new Set(chosen.map(keyOf)) : undefined} canTick={canGo} isPart={(site) => !isWhole(site)}
               onTick={toggle} onTickAll={() => toggleSites(table.shown.filter(canGo))} tickName={(site) => site.site_code} onChoose={canAct ? toggle : undefined} />

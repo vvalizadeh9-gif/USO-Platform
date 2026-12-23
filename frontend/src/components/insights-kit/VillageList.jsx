@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import api from '../../api/client'
 import { fmtCount } from './format'
+import { provinceName } from '../../lib/provinceNames'
 
 const PAGE = 100
 
@@ -52,7 +53,7 @@ export default function VillageList({ path, params, describe }) {
     <>
       <ul ref={listRef} className="ik-villages" aria-label="Villages">
         {rows.map((village) => {
-          const { code, site, days, note, place = village.province, aside = waited(days), to } = describe(village)
+          const { code, site, days, note, place = provinceName(village.province), aside = waited(days), to } = describe(village)
           const line = (
             <>
               <b dir="auto">{village.village_name || 'No name'}</b>

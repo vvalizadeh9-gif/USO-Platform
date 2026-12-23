@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import DetailsDrawer from '../../../components/insights-kit/DetailsDrawer'
 import { detailMessage } from '../../../lib/apiError'
+import { shamsiDay } from '../../../lib/shamsi'
 import { Facts } from '../cells'
 import { useSaveFile } from '../useSaveFile'
 import * as api from './api'
-import { LETTERS, shamsiDay } from './format'
+import { LETTERS } from './format'
 import { hasDay, isChanged, newLetter } from './letter'
 import LetterFields, { LetterFileField } from './LetterFields'
 

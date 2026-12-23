@@ -11,8 +11,8 @@ import { fmtCount } from '../../../components/insights-kit/format'
 export const GAPS = Object.freeze({
   pending_ict: { name: 'ICT pending', title: 'Pending ICT approval', open: 'ICT pending', rest: 'ICT approved', base: 'drive-tested', other: 'cra' },
   pending_cra: { name: 'CRA pending', title: 'Pending CRA approval', open: 'CRA pending', rest: 'CRA approved', base: 'drive-tested', other: 'ict' },
-  ict_remained: { name: 'CRA approved, ICT waiting', title: 'CRA approved, ICT waiting', open: 'ICT waiting', rest: 'Both approved', base: 'CRA-approved' },
-  cra_remained: { name: 'ICT approved, CRA waiting', title: 'ICT approved, CRA waiting', open: 'CRA waiting', rest: 'Both approved', base: 'ICT-approved' },
+  ict_remained: { name: 'CRA approved, ICT waiting', title: 'CRA approved, ICT waiting', open: 'ICT waiting', rest: 'Accepted', base: 'CRA-approved' },
+  cra_remained: { name: 'ICT approved, CRA waiting', title: 'ICT approved, CRA waiting', open: 'CRA waiting', rest: 'Accepted', base: 'ICT-approved' },
   // Mojri is compared with every approved village, drive test done or not.
   ict_missing_in_mojri: { name: 'ICT, not in Mojri', title: 'ICT approved, missing in Mojri', open: 'Missing', rest: 'In Mojri', base: 'ICT-approved', mojri: true },
   cra_missing_in_mojri: { name: 'CRA, not in Mojri', title: 'CRA approved, missing in Mojri', open: 'Missing', rest: 'In Mojri', base: 'CRA-approved', mojri: true },

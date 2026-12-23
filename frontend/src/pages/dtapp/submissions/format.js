@@ -1,7 +1,6 @@
 // The words of Submissions, kept apart from the components so they are tested
 // on their own.
-import { toLatinDigits } from '../../../lib/persianDigits'
-import { shamsiDayLabel } from '../../../lib/shamsi'
+import { shamsiDay } from '../../../lib/shamsi'
 import { plural } from '../words'
 
 export const REASONS = Object.freeze({ new_dt: 'New DT site', missed: 'Missed', became_target: 'Became هدف', resend: 'Send again' })
@@ -12,15 +11,6 @@ export const LETTERS = Object.freeze([
   { kind: 'ict', name: 'ICT HQ to provinces and CRA' },
   { kind: 'cra', name: 'CRA HQ to regions' },
 ])
-
-/** "1405/08/28" for a Gregorian day or a moment: how these pages write a
- * letter's day, and what the date field holds. Display only; the server does
- * the conversion that counts. */
-export function shamsiDay(value) {
-  if (!value) return ''
-  const moment = /^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T12:00:00Z` : value
-  return toLatinDigits(shamsiDayLabel(moment) || '')
-}
 
 /** "due in 5 days", "due today", "3 days late". */
 export function dueWords(days) {

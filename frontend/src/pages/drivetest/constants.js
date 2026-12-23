@@ -102,7 +102,7 @@ export const PROVINCE_LIMIT = 6
  */
 export const BUCKET_LABEL = {
   onair: 'on-air sites',
-  done: 'sites with their drive test done',
+  done: 'drive-tested sites',
   ongoing: 'ongoing sites',
   problematic: 'problematic sites',
   not_started: 'sites with no drive test started',
@@ -110,7 +110,7 @@ export const BUCKET_LABEL = {
   delivered: 'drive tests delivered',
   // A contractor's own lists (UEP-38); not offered to staff.
   assigned_all: 'assigned sites',
-  assigned_done: 'assigned sites with their drive test done',
+  assigned_done: 'assigned sites that are drive-tested',
   assigned_pending: 'assigned sites pending drive test',
 }
 

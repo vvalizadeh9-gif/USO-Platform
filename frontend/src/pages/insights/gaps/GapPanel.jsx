@@ -6,6 +6,7 @@ import WordSwitch from '../../../components/insights-kit/WordSwitch'
 import Icon from '../../../components/Icon'
 import { fmtCount } from '../../../components/insights-kit/format'
 import { siteRecordPath } from '../../../lib/explorerLinks'
+import { provinceName } from '../../../lib/provinceNames'
 import { GAPS, GROUPINGS, holdersOf, stateOf, sumOf, sumWarning, villages, whyNobody } from './model'
 
 /** The opened holder, and the row to go back to when it closes. */
@@ -59,7 +60,7 @@ export default function GapPanel({ gapKey, overview, lens, onLens, mayOpenSites,
       path={[{ key: holder ? `holder:${holder.name}` : gapKey, name: holder?.name ?? title }]}
       summary={holder
         ? <>{title}: <b>{villages(holder.count)}</b></>
-        : <><b>{villages(count)}</b>{mojri && ', drive test done or not'}</>}
+        : <><b>{villages(count)}</b>{mojri && ', drive-tested or not'}</>}
       onClose={onClose}
       onBack={holder ? goBack : undefined}
       top={!holder && tabs}
@@ -121,7 +122,7 @@ function Villages({ gapKey, selection, why, mayOpenSites }) {
   const describe = (village) => ({
     code: village.village_code,
     site: `Site ${village.site_code}`,
-    place: selection.lens === 'province' ? village.contractor : village.province,
+    place: selection.lens === 'province' ? village.contractor : provinceName(village.province),
     aside: stateOf(gapKey, village),
     to: mayOpenSites ? siteRecordPath(village.work_item_id, village.village_code) : undefined,
   })

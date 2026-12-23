@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import InsightsPage from '../../components/insights-kit/InsightsPage'
 import SelectField from '../../components/insights-kit/SelectField'
@@ -32,11 +32,14 @@ export default function ResultsPage({ authority }) {
   const isHistory = url.get('view') === 'history'
   const contractor = url.get('contractor')
   const load = useVillages(authority, { q: page.q, contractor }, !isHistory)
+  const [filingQuery, setFilingQuery] = useState(url.get('hq'))
+  const onFilingQuery = (hq) => { setFilingQuery(hq); url.set({ hq, filing: '' }) }
   useReturnedOnCra({ authority, url, data: isHistory ? null : load.data })
 
   const showView = (view) => leave(() => {
     page.onDirty(false)
     page.onQuery('')
+    setFilingQuery('')
     url.open(view === 'history' ? { view } : {})
   })
   const viewer = viewerOf(load.data?.can)
@@ -51,10 +54,11 @@ export default function ResultsPage({ authority }) {
     )
   return (
     <InsightsPage title={title} className="av-page"
+      find={isHistory ? { hint: 'Village, code, site or letter', value: filingQuery, onChange: onFilingQuery } : { hint: 'Village, code or site', value: page.query, onChange: page.onQuery }}
       switcher={<GlidingTabs label="View" value={isHistory ? 'history' : 'todo'} onChange={showView} options={VIEWS} />}
       filters={<>{filters}{(isHistory || viewer !== READER) && <ByLetterLink authority={authority} />}</>}>
       {isHistory
-        ? <HistoryView authority={authority} url={url} title={title} />
+        ? <HistoryView authority={authority} url={url} title={title} query={filingQuery} onQuery={onFilingQuery} />
         : <VillageWork authority={authority} load={load} title={title} {...page} />}
       {page.layers}
     </InsightsPage>

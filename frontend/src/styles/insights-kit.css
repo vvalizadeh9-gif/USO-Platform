@@ -212,6 +212,7 @@ button.ik-field {
   transition: background-color var(--uep-hm-fast), border-color var(--uep-hm-fast);
 }
 .ik-field span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ik-field .is-brief { display: none; }
 .ik-field svg { rotate: 90deg; transition: rotate 240ms var(--uep-ease-calm); }
 .ik-select.is-set .ik-field { background-color: var(--uep-hm-card); }
 .ik-field:hover, .ik-field[aria-expanded='true'] { border-color: var(--uep-hm-ink); background-color: var(--uep-hm-card); }
@@ -645,6 +646,12 @@ html[data-uep-motion='reduce'] :is(.ik-side, .ik-page, .ik-drawer-root, .ik-tip)
 @media (min-height: 850px) { .ik-board { grid-template-rows: minmax(0, 1.25fr) minmax(260px, 1fr); } }
 @media (max-height: 800px) { .ik-page { --top: 56px; } }
 @media (max-height: 740px) { .ik-page { --foot: 24px; } .ik-board { grid-template-rows: minmax(0, 1fr) 240px; } }
+@media (max-height: 640px) {
+  .ik-page { --gap: 12px; --foot: 16px; }
+  .ik-board { grid-template-rows: minmax(0, 1fr) 192px; }
+  .ik-totals { height: 96px; }
+  .ik-card { padding-block: 8px 12px; }
+}
 @media (min-width: 1500px) and (min-height: 850px) {
   .ik-page { --gap: 20px; }
   .ik-card { padding: 16px 24px 20px; }
@@ -655,7 +662,9 @@ html[data-uep-motion='reduce'] :is(.ik-side, .ik-page, .ik-drawer-root, .ik-tip)
   .ik-totals { --num: 28px; --tile: 44px; height: 132px; }
 }
 @media (max-width: 1500px) {
-  .is-one-row .ik-top .uep-search:not(.is-open) .uep-search-kbd { display: none; }
+  .ik-field .is-brief { display: block; }
+  .ik-field .is-long { display: none; }
+  .ik-page .ik-top .uep-search:not(.is-open) .uep-search-kbd { display: none; }
   .ik-totals { --pad: 16px; }
   .ik-total-top { gap: 10px; }
   .ik-totals[data-parts='3'] { --pad: 12px; --tile: 36px; --lead: 1.12fr; }
@@ -681,40 +690,63 @@ html[data-uep-motion='reduce'] :is(.ik-side, .ik-page, .ik-drawer-root, .ik-tip)
   .ik-ages:has(li:nth-child(7)) .ik-mon { font-size: 12px; }
 }
 
-/* ---- 9b. One row (`oneRow`): title, filters and search share the top bar, so
-   the numbers start right under it. The cards below the chart speak lower. ---- */
-.is-one-row {
-  .ik-band { height: calc(var(--top) + 52px); }
-  .ik-head { flex: 1 1 auto; min-width: 0; }
-  .ik-head h1 { font-size: 28px; line-height: 36px; }
-  .ik-head .ik-titled h1 { font-size: 24px; line-height: 28px; }
-  .ik-top .uep-search-icon { color: var(--uep-hm-ink); }
-  .ik-filters > .ik-own { flex: 0 1 auto; min-width: 96px; overflow: hidden; text-overflow: ellipsis; }
-  /* The search takes the room the filters leave and opens to its full width. */
-  .ik-top .uep-search-zone.is-compact { position: relative; z-index: 7; flex: 0 100 220px; min-width: 116px; height: 40px; }
-  .ik-top .uep-search-zone.is-compact .uep-search { position: absolute; right: 0; top: 0; max-width: none; }
-  .ik-top .uep-search-zone.is-compact .uep-search:not(.is-open) { width: 100%; }
-  .ik-top .uep-search input { font-size: 16px; font-weight: var(--uep-weight-semibold); }
-  .ik-top .uep-search input::placeholder { color: var(--uep-hm-ink); opacity: 1; }
-  .ik-top .uep-search-icon { stroke: currentcolor; stroke-width: 8; }
-  .ik-card h2 { font-size: 16px; line-height: 24px; }
-  .ik-card.is-trend h2 { font-size: 18px; }
-  .ik-card > header { min-height: 32px; }
-  .ik-round { width: 32px; height: 32px; }
-  /* The chosen month is marked at its name, not by a tall empty column. */
-  .ik-col[aria-pressed='true'] { background: none; }
-  .ik-col[aria-pressed='true']:hover { background: var(--uep-ik-over); }
-  .ik-col[aria-pressed='true'] > .ik-mon { align-self: center; padding: 0 12px; border-radius: var(--uep-hm-r-label); background: var(--uep-hm-soft); }
+/* ---- 9b. One row: title, filters and search share the top bar, so the content
+   starts right under it. On a phone the title row is in the page. ---- */
+@media (min-width: 768px) {
+  .ik-page {
+    .ik-band { height: calc(var(--top) + 52px); }
+    .ik-head { flex: 1 1 auto; min-width: 0; }
+    .ik-head h1 { font-size: 28px; line-height: 36px; }
+    .ik-head .ik-titled h1 { font-size: 24px; line-height: 28px; }
+    .ik-top .uep-search-icon { color: var(--uep-hm-ink); }
+    .ik-filters > .ik-own { flex: 0 1 auto; min-width: 96px; overflow: hidden; text-overflow: ellipsis; }
+    /* The search takes the room the filters leave and opens to its full width. */
+    .ik-top .uep-search-zone.is-compact { position: relative; z-index: 7; flex: 0 100 220px; min-width: 116px; height: 40px; }
+    .ik-top .uep-search-zone.is-compact .uep-search { position: absolute; right: 0; top: 0; max-width: none; }
+    .ik-top .uep-search-zone.is-compact .uep-search:not(.is-open) { width: 100%; }
+    .ik-top .uep-search input { font-size: 16px; font-weight: var(--uep-weight-semibold); }
+    .ik-top .uep-search input::placeholder { color: var(--uep-hm-ink); opacity: 1; }
+    .ik-top .uep-search-icon { stroke: currentcolor; stroke-width: 8; }
+    .uep-search.is-set:not(.is-open) { box-shadow: inset 0 0 0 2px var(--uep-hm-ink); }
+    .uep-search.is-set:not(.is-open) .uep-search-kbd { display: none; }
+    .uep-search-clear { flex: none; display: grid; place-items: center; width: 28px; height: 28px; margin-right: -4px; padding: 0; border: 0; border-radius: var(--uep-hm-r-chip); background: none; }
+    .uep-search-clear:hover { background: var(--uep-hm-fill); }
+    .ik-card h2 { font-size: 16px; line-height: 24px; }
+    .ik-card.is-trend h2 { font-size: 18px; }
+    .ik-card > header { min-height: 32px; }
+    /* A page whose title row is full uses the short names of its filters. */
+    &.is-full .ik-field .is-brief { display: block; }
+    &.is-full .ik-field .is-long { display: none; }
+    .ik-round { width: 32px; height: 32px; }
+    /* The chosen month is marked at its name, not by a tall empty column. */
+    .ik-col[aria-pressed='true'] { background: none; }
+    .ik-col[aria-pressed='true']:hover { background: var(--uep-ik-over); }
+    .ik-col[aria-pressed='true'] > .ik-mon { align-self: center; padding: 0 12px; border-radius: var(--uep-hm-r-label); background: var(--uep-hm-soft); }
+  }
+}
+
+/* A full title row on a small laptop: the search is its icon until it is used. */
+@media (min-width: 1181px) and (max-width: 1400px) {
+  .ik-page.is-full {
+    .ik-head { gap: 8px; }
+    .ik-head h1 { font-size: 24px; }
+    .ik-words:not(.is-small) button { padding: 0 10px; }
+    .ik-filters { gap: 4px; }
+    .ik-top .uep-search-zone.is-compact { flex-basis: 40px; min-width: 40px; }
+    .ik-top .uep-search:not(.is-open) { padding: 0; justify-content: center; }
+    .ik-top .uep-search:not(.is-open) :is(input, .uep-search-clear) { position: absolute; inset: 0; width: 100%; opacity: 0; }
+    .ik-top .uep-search:not(.is-open) .uep-search-clear { display: none; }
+  }
 }
 
 /* ---- 10. Tablet and phone: the page scrolls and the cards stack. ---- */
 @media (max-width: 1180px) {
   .ik-band { height: calc(var(--top) + 180px); }
   .ik-stage > * { flex-shrink: 0; }
-  .ik-page.is-one-row { grid-template-rows: auto minmax(0, 1fr); }
-  .is-one-row .ik-top.uep-chrome { flex-wrap: wrap; justify-content: flex-end; padding-block: 12px; }
-  .is-one-row .ik-head { order: 1; flex: 1 0 100%; }
-  .is-one-row .ik-band { height: 240px; }
+  .ik-page { grid-template-rows: auto minmax(0, 1fr); }
+  .ik-page .ik-top.uep-chrome { flex-wrap: wrap; justify-content: flex-end; padding-block: 12px; }
+  .ik-page .ik-head { order: 1; flex: 1 0 100%; }
+  .ik-page .ik-band { height: 240px; }
   .ik-table table { min-width: 720px; }
   .ik-head { flex-wrap: wrap; height: auto; }
   .ik-filters { flex-wrap: wrap; width: 100%; margin-left: 0; }

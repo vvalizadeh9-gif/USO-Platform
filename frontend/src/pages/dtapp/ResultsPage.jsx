@@ -41,9 +41,7 @@ function BatchDue({ batch }) {
   if (batch.completed_at) return <span className="dta-quiet">Done</span>
   const left = timeLeft(batch.due_at)
   if (!left) return null
-  // beside a round there is room for the short form only
-  const text = batch.round > 1 ? left.text.replace(/ days? /, ' d ') : left.text
-  return left.late ? <Chip tone="bad">{text}</Chip> : <span className="dta-quiet">{text}</span>
+  return left.late ? <Chip tone="bad">{left.text}</Chip> : <span className="dta-quiet">{left.text}</span>
 }
 
 function BatchRow({ batch, chosen, onOpen }) {

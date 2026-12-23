@@ -219,10 +219,10 @@ export default function KpiBand({ kpis, provinceId, series }) {
         kpi="done"
         direction={KPI_DIRECTION.total_dt_done}
         index={1}
-        title="DT done"
+        title="Drive-tested"
         value={done}
         href={doneLink(scope)}
-        ariaLabel={`Total DT done: ${done} sites`}
+        ariaLabel={`Total drive-tested: ${done} sites`}
         metric={kpis.total_dt_done}
         ofOnAir={donePct}
         series={series?.dtDone}
@@ -281,7 +281,7 @@ export function ContractorKpiBand({ data, provinceId }) {
   const scope = provinceId == null ? undefined : { provinceId }
   const tiles = [
     ['assigned', 'Total assigned', data.total_assigned, assignedAllLink(scope)],
-    ['done', 'DT done', data.total_dt_done, assignedDoneLink(scope)],
+    ['done', 'Drive-tested', data.total_dt_done, assignedDoneLink(scope)],
     ['pending', 'Pending DT', data.total_pending, assignedPendingLink(scope)],
   ]
   return (

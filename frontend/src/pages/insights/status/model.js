@@ -48,10 +48,10 @@ export const amount = (n, unit) => `${fmtCount(n)} ${unitWord(n, unit)}`
 const TOTALS = {
   assigned: { name: 'Total villages', own: 'Assigned to you', icon: 'all', tone: 'remaining' },
   on_air: { name: 'On air', icon: 'onAir', tone: 'tested', of: 'all sites' },
-  dt_done: { name: 'Drive test done', icon: 'tested', tone: 'accepted', of: 'the on air sites', ownOf: 'your sites' },
+  dt_done: { name: 'Drive-tested', icon: 'tested', tone: 'accepted', of: 'the on air sites', ownOf: 'your sites' },
   ict_approved: { name: 'ICT approved', icon: 'accepted', tone: 'accepted', of: 'the drive-tested villages', approval: true },
   cra_approved: { name: 'CRA approved', icon: 'accepted', tone: 'accepted', of: 'the drive-tested villages', approval: true },
-  both_approved: { name: 'Both approved', icon: 'both', tone: 'accepted', of: 'the drive-tested villages', approval: true },
+  both_approved: { name: 'Accepted', icon: 'both', tone: 'accepted', of: 'the drive-tested villages', approval: true },
 }
 
 /** The chain as TotalCard's props: villages first, sites below, and the
@@ -176,10 +176,10 @@ export function groupOf(asked, options, scope) {
 
 export const MEASURES = [
   { value: 'onair', label: 'On air' },
-  { value: 'dt', label: 'Drive test done' },
+  { value: 'dt', label: 'Drive-tested' },
   { value: 'ict', label: 'ICT approved' },
   { value: 'cra', label: 'CRA approved' },
-  { value: 'full', label: 'Both approved' },
+  { value: 'full', label: 'Accepted' },
 ]
 /** A contractor's chain has no on air step. */
 export const measuresFor = (own) => MEASURES.filter(({ value }) => !(own && value === 'onair'))

@@ -7,6 +7,7 @@ import { CardBody, Note, SiteHead } from './CardParts'
 import { Fa, Facts, Outcome, RoundChip } from './cells'
 import { useSiteHistory } from './useSiteHistory'
 import { shortDay } from './words'
+import { provinceName } from '../../lib/provinceNames'
 
 const RESULTS = [['Normal', 'Normal'], ['NotNormal', 'Not normal']]
 const NO_ANSWER = { result: '', comment: '' }
@@ -62,7 +63,7 @@ export default function HealthCheckForm({ task, answers, busy, onAnswer, onSend 
         </>
       )}>
       <CardBody label="Technologies">
-        <Facts facts={[['Site type', typeLabel(task.site_type)], ['Province', <Fa key="p">{task.province}</Fa>]]} />
+        <Facts facts={[['Site type', typeLabel(task.site_type)], ['Province', provinceName(task.province)]]} />
         {task.round_no > 1 && <LastProblem task={task} />}
         <h3 className="dta-label">Result per technology</h3>
         <ul className="dta-techs">
@@ -80,7 +81,7 @@ export function SentCheck({ task }) {
     <WorkCard label="Result" className="dta-act is-tall" head={<HeadOf task={task} />}
       foot={<p>{task.reviewed ? 'Locked. The coordinator has decided.' : 'Locked. The coordinator decides the next step.'}</p>}>
       <CardBody label="Technologies">
-        <Facts facts={[['Site type', typeLabel(task.site_type)], ['Province', <Fa key="p">{task.province}</Fa>], ['Batch', task.batch.code], ['Result', <Outcome key="r" good={ready}>{ready ? 'Ready' : 'Not ready'}</Outcome>]]} />
+        <Facts facts={[['Site type', typeLabel(task.site_type)], ['Province', provinceName(task.province)], ['Batch', task.batch.code], ['Result', <Outcome key="r" good={ready}>{ready ? 'Ready' : 'Not ready'}</Outcome>]]} />
         <h3 className="dta-label">Result per technology</h3>
         <ul className="dta-results">
           {(task.technologies || []).map((row) => (

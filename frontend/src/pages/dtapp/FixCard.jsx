@@ -6,6 +6,7 @@ import { CardBody, CardButtons, Note, SiteHead } from './CardParts'
 import { Chip, Fa, Facts } from './cells'
 import SiteHistory from './SiteHistory'
 import { plural } from './words'
+import { provinceName } from '../../lib/provinceNames'
 
 const LEAST_NOTE = 3
 
@@ -64,7 +65,7 @@ export default function FixCard({ fix, team, allowed, others, busy, readOnly, on
           </Reveal>
         ) : (
           <>
-            <Facts facts={[['Owning team', team], ['Province', <Fa key="p">{fix.province}</Fa>], ['Problem', fix.category], ['Technology', (fix.technologies || []).join(', ')]]} />
+            <Facts facts={[['Owning team', team], ['Province', provinceName(fix.province)], ['Problem', fix.category], ['Technology', (fix.technologies || []).join(', ')]]} />
             {fix.move && <MoveRequest fix={fix} team={team} busy={busy} readOnly={readOnly} onAnswer={onAnswer} />}
             <h3 className="dta-label">What happened</h3>
             <SiteHistory workItemId={fix.work_item_id} path={false} version={fix.move ? 'asked' : ''} />

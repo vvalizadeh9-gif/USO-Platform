@@ -5,6 +5,7 @@ import ReportRoute from '../../components/report-check/ReportRoute'
 import { TextArea } from '../../components/work-kit/Field'
 import WorkCard from '../../components/work-kit/WorkCard'
 import { useReasons } from '../../lib/reasons'
+import { provinceName } from '../../lib/provinceNames'
 import { CardBody, CardButtons, Choices, Note, SiteHead } from './CardParts'
 import { Fa, RoundChip } from './cells'
 import { resultOf, rowsSent } from './reportRows'
@@ -78,10 +79,10 @@ export default function ReviewCard({ tests, readOnly = false, busy, onDrop, onCl
   const one = tests.length === 1 ? tests[0] : null
   const buttons = asking
     ? { back: { label: 'Back', onClick: () => setAsking(false) }, main: { label: one ? `Send back as round ${one.round + 1}` : 'Send back', disabled: !back.ready, busy, onClick: () => onSendBack(back.text) } }
-    : { back: { label: 'Send back', disabled: busy, onClick: () => setAsking(true) }, main: { label: `Confirm ${one ? 'DT done' : `${tests.length} as DT done`}`, busy, onClick: () => onConfirm() } }
+    : { back: { label: 'Send back', disabled: busy, onClick: () => setAsking(true) }, main: { label: `Confirm ${one ? '' : `${tests.length} as `}drive-tested`, busy, onClick: () => onConfirm() } }
   return (
     <WorkCard label="Drive test" className={one ? 'dta-drive-card' : 'dta-act is-tall'} foot={!readOnly && <CardButtons {...buttons} />}
-      head={one ? <SiteHead site={one} history><RoundChip site={one} round={one.round} /><span className="dta-quiet"><bdi>{one.contractor}</bdi>, <bdi>{one.province}</bdi>, tested {gregorianText(one.execution_date)}</span></SiteHead> : (
+      head={one ? <SiteHead site={one} history><RoundChip site={one} round={one.round} /><span className="dta-quiet"><bdi>{one.contractor}</bdi>, {provinceName(one.province)}, tested {gregorianText(one.execution_date)}</span></SiteHead> : (
         <header className="dta-head"><h2>{tests.length} sites selected</h2><button type="button" className="wk-link is-end" onClick={onClear}>Clear</button></header>
       )}>
       {one && <OneTest test={one} compact={asking} />}

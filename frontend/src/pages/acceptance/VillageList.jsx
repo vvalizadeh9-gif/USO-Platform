@@ -1,7 +1,6 @@
 import { useMemo } from 'react'
 import Glyph from '../../components/insights-kit/Glyph'
 import NumberStrip from '../../components/work-kit/NumberStrip'
-import SearchField from '../../components/work-kit/SearchField'
 import ShareBar from '../../components/work-kit/ShareBar'
 import SortList from '../../components/work-kit/SortList'
 import WorkCard, { EmptyNote } from '../../components/work-kit/WorkCard'
@@ -27,14 +26,14 @@ function emptyTitle({ narrowed, viewer }) {
 }
 
 /**
- * The villages at the left: their numbers, which filter them, a search, and
- * the sorted list.
+ * The villages at the left: their numbers, which filter them, and the
+ * sorted list. The page's search is in the top bar.
  * @param {{ authority: string, viewer: string, rows: object[], parts: object[], total: number, part: string, onPart: (part: string) => void,
- *   query: string, onQuery: (q: string) => void, narrowed: boolean, onClear: () => void, chosen: number | null,
+ *   narrowed: boolean, onClear: () => void, chosen: number | null,
  *   onOpen: (row: object) => void, sort: object, onSort: (key: string) => void, leaving: object | null }} props
  */
 export default function VillageList({
-  authority, viewer, rows, parts, total, part, onPart, query, onQuery, narrowed, onClear, chosen, onOpen, sort, onSort, leaving,
+  authority, viewer, rows, parts, total, part, onPart, narrowed, onClear, chosen, onOpen, sort, onSort, leaving,
 }) {
   const columns = useMemo(() => columnsFor(viewer).map((column) => ({
     ...column, cell: (row, isChosen) => column.cell(row, isChosen, { authority, viewer, onOpen }),
@@ -44,12 +43,11 @@ export default function VillageList({
       <>
         <NumberStrip label="Show villages" total={total} parts={parts} value={part} onChange={onPart} />
         {viewer !== TEAM && <ShareBar parts={parts} />}
-        <div className="wk-tools">
-          <SearchField hint="Village, code or site" value={query} onChange={onQuery} />
-          {part === RETURNED && (
+        {part === RETURNED && (
+          <div className="wk-tools">
             <button type="button" className="ik-chip" onClick={() => onPart('')}><span>Returned villages</span><Glyph name="close" size={14} /><span className="sr-only">, show all</span></button>
-          )}
-        </div>
+          </div>
+        )}
       </>
     )}>
       {rows.length ? (

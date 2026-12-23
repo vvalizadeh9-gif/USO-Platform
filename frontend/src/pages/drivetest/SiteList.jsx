@@ -389,7 +389,7 @@ export default function SiteList() {
               bucket === 'problematic'
                 ? 'Stuck for'
                 : bucket === 'assigned_done'
-                  ? 'Assignment to DT done'
+                  ? 'Assignment to drive-tested'
                   : 'Waiting'
             }
             value={searchParams.get('age_band') || ''}

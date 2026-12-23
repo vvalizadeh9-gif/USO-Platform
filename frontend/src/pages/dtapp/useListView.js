@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { pressSort, sortedBy } from '../../components/work-kit/listSort'
 import { matchesFind } from './words'
+import { provinceName } from '../../lib/provinceNames'
 
 const ALL = ''
 const NO_SELECTS = []
@@ -47,4 +48,4 @@ export function useListView(rows, { selects = NO_SELECTS, isLate, values, desc, 
   return { shown, filters, sort, onSort, late, lateCount: lateRows.length, toggleLate: () => setLate((on) => !on) }
 }
 
-export const BY_PROVINCE = { key: 'province', label: 'Province', all: 'All provinces', of: (row) => row.province }
+export const BY_PROVINCE = { key: 'province', label: 'Province', all: 'All provinces', of: (row) => row.province, name: provinceName }

@@ -8,6 +8,7 @@
  */
 
 import { STAGE_KEYS, stageName } from './explorerModel'
+import { inEnglish } from '../../lib/provinceNames'
 
 export const PAGE_SIZE = 50
 
@@ -38,7 +39,7 @@ const named = (values = []) => values.map((v) => ({ value: String(v.id), label: 
  * the choices (from GET /explorer/sites/filters, or fixed). */
 const FILTER_FIELDS = Object.freeze([
   { key: 'stage', label: 'Stage', all: 'All stages', choices: () => STAGE_KEYS.map((k) => ({ value: k, label: stageName(k) })) },
-  { key: 'province', label: 'Province', all: 'All provinces', choices: (o) => named(o?.provinces) },
+  { key: 'province', label: 'Province', all: 'All provinces', choices: (o) => named(inEnglish(o?.provinces)) },
   { key: 'type', label: 'Site type', all: 'All types', choices: (o) => (o?.types ?? []).map((t) => ({ value: t, label: typeLabel(t) })) },
   { key: 'tech', label: 'Technology', all: 'All technologies', choices: (o) => same(o?.technologies) },
   { key: 'dt_contractor', label: 'DT contractor', all: 'All contractors', choices: (o) => [...named(o?.dt_contractors), { value: NOT_ASSIGNED, label: 'Not assigned' }] },
