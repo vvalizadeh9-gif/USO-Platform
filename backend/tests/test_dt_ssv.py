@@ -1,11 +1,13 @@
 """UEP-52: an SSV report per village is mandatory when a contractor sends a drive test.
+UEP-85: each is uploaded on its own and has to pass Resolution 283 first.
 
 Run with:  cd backend && pytest tests/test_dt_ssv.py -q
 """
 import io
 import os
 import sys
-from datetime import date
+import zipfile
+from datetime import date, datetime, timezone
 
 import pytest
 
@@ -25,6 +27,7 @@ from app.core.deps import ADMIN, CONTRACTOR, COORDINATOR, PM as PM_ROLE  # noqa:
 from app.core.security import hash_password  # noqa: E402
 from app.services import cpm_columns as C  # noqa: E402
 from tests.conftest import create_schema, login_form  # noqa: E402
+from tests.report_fixture import report, ssv_zip  # noqa: E402
 
 # A one-pixel PNG. The evidence store checks magic bytes, so the content has
 # to really be the type its extension claims.
@@ -132,8 +135,6 @@ def world(client):
 
 
 pytestmark = pytest.mark.ssv_required
-PDF = b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF"
-
 
 def _site(world, villages=2):
     from app.models.workitem import Site, WorkItem, Village
@@ -144,12 +145,12 @@ def _site(world, villages=2):
         site = Site(site_code=code, province_id=world["province_id"])
         db.add(site)
         db.flush()
-        wi = WorkItem(site_id=site.id, site_type="Greenfield", requested_technology="2G", last_stage=C.STAGE_PERM_ONAIR)
+        wi = WorkItem(site_id=site.id, site_type="Greenfield", requested_technology="2G3G4G", last_stage=C.STAGE_PERM_ONAIR)
         db.add(wi)
         db.flush()
         ids = []
         for n in range(villages):
-            v = Village(work_item_id=wi.id, village_code=f"{900 + n}", village_name=f"V{n}", target_classification=C.TARGET_PURE)
+            v = Village(work_item_id=wi.id, village_code=f"{252416 + n}", village_name=f"V{n}", target_classification=C.TARGET_PURE)
             db.add(v)
             db.flush()
             ids.append(v.id)
@@ -163,68 +164,153 @@ def _ready_for_dt(client, world, villages=2):
     wi, ids = _site(world, villages)
     r = client.post("/api/v1/hc/assignments", headers=_login(client, "my_pm"), json={"contractor_id": world["alpha_id"], "work_item_ids": [wi]})
     task = r.json()["tasks"][0]["id"]
-    client.post(f"/api/v1/hc/tasks/{task}/result", headers=_login(client, "my_pm"), json={"technology_results": [{"technology": "2G", "result": "Normal"}]})
+    client.post(f"/api/v1/hc/tasks/{task}/result", headers=_login(client, "my_pm"), json={"technology_results": [{"technology": t, "result": "Normal"} for t in ("2G", "3G", "4G")]})
     client.post(f"/api/v1/hc/tasks/{task}/review", headers=_login(client, "my_pm"), json={"problem_categories": []})
     r = client.post("/api/v1/work-items/assign", headers=_login(client, "my_pm"), json={"work_item_ids": [wi], "contractor_id": world["alpha_id"], "assignment_type": "official"})
     assert r.status_code == 200, r.text
     return wi, ids
 
 
-def _send(client, wi, pairs, user="my_alpha", comment=None):
-    data = {"execution_date": date.today().isoformat(), "village_ids": [str(v) for v, _ in pairs]}
-    if comment:
-        data["comment"] = comment
-    files = [("files", (name, io.BytesIO(PDF if name.endswith(".pdf") else b"x"), "application/octet-stream")) for _, name in pairs]
-    return client.post(f"/api/v1/work-items/{wi}/drive-test/upload", headers=_login(client, user), data=data, files=files)
+def _put(client, wi, village, name="report.xlsx", user="my_alpha", code=252416, content=None, **made):
+    content = report(f"SSV_{code}_V", **made) if content is None else content
+    return client.put(f"/api/v1/work-items/{wi}/villages/{village}/report", headers=_login(client, user),
+                      files={"file": (name, io.BytesIO(content), "application/octet-stream")})
+
+
+def _send(client, wi, comment=None, user="my_alpha"):
+    body = {"execution_date": date.today().isoformat(), **({"comment": comment} if comment else {})}
+    return client.post(f"/api/v1/work-items/{wi}/drive-test", headers=_login(client, user), json=body)
+
+
+def _both(client, wi, a, b):
+    assert _put(client, wi, a, "a.xlsx").status_code == 200
+    assert _put(client, wi, b, "b.zip", code=252417, content=ssv_zip(report("SSV_252417_V"))).status_code == 200
+
+
+def _todo(client, wi, user="my_alpha"):
+    rows = client.get("/api/v1/drive-tests/my/queue?tab=todo", headers=_login(client, user)).json()
+    return next(r for r in rows if r["work_item_id"] == wi)
 
 
 def test_missing_village_is_refused_and_named(client, world):
     wi, (a, b) = _ready_for_dt(client, world)
-    r = _send(client, wi, [(a, "a.pdf")])
-    assert r.status_code == 422 and "V1" in r.json()["detail"]
-    assert _send(client, wi, []).status_code == 422
+    assert _send(client, wi).status_code == 422
+    assert _put(client, wi, a).status_code == 200
+    r = _send(client, wi)
+    assert r.status_code == 422 and "V1" in r.json()["detail"] and "V0" not in r.json()["detail"]
 
 
-def test_wrong_type_and_repeated_village_are_refused(client, world):
+def test_a_red_report_says_why_and_does_not_count(client, world):
     wi, (a, b) = _ready_for_dt(client, world)
-    assert _send(client, wi, [(a, "a.pdf"), (b, "b.exe")]).status_code == 422
-    assert _send(client, wi, [(a, "a.pdf"), (a, "b.pdf")]).status_code == 422
-    assert _send(client, wi, [(a, "a.pdf"), (999999, "b.pdf")]).status_code == 422
+    _both(client, wi, a, b)
+    r = _put(client, wi, a, counts={"RSCP": (900, 0, 100, 0)})
+    assert r.status_code == 200 and r.json()["status"] == "red"
+    assert [c["label"] for c in r.json()["criteria"] if not c["ok"]] == ["3G signal level"]
+    # It replaced the green one, so the village needs a report again.
+    assert [x["village_id"] for x in _todo(client, wi)["ssv_ready"]] == [b]
+    assert _send(client, wi).status_code == 422
 
 
-def test_one_report_per_village_is_accepted_and_listed(client, world):
+def test_what_cannot_be_checked_is_refused(client, world):
     wi, (a, b) = _ready_for_dt(client, world)
-    r = _send(client, wi, [(a, "a.pdf"), (b, "b.pdf")])
+    assert _put(client, wi, a, "a.pdf", content=b"%PDF-1.4").status_code == 422
+    assert "not for village" in _put(client, wi, b).json()["detail"]
+    assert _put(client, wi, 999999).status_code == 404
+    assert _put(client, wi, a, user="my_beta").status_code in (403, 404)
+
+
+def test_a_report_over_the_limit_is_refused(client, world, monkeypatch):
+    from app.core.config import get_settings
+
+    wi, (a, _) = _ready_for_dt(client, world)
+    monkeypatch.setattr(get_settings(), "max_report_mb", 1)
+    r = _put(client, wi, a, content=b"PK\x03\x04" + b"0" * (1024 * 1024))
+    assert r.status_code == 422 and "1 MB" in r.json()["detail"]
+
+
+def test_files_with_the_drive_test_do_not_go_around_the_check(client, world):
+    wi, _ = _ready_for_dt(client, world)
+    r = client.post(f"/api/v1/work-items/{wi}/drive-test/upload", headers=_login(client, "my_alpha"),
+                    data={"execution_date": date.today().isoformat()}, files=[("files", ("a.png", io.BytesIO(PNG), "image/png"))])
+    assert r.status_code == 422
+
+
+def test_checked_reports_wait_for_the_form_and_can_be_taken_back(client, world):
+    wi, (a, b) = _ready_for_dt(client, world)
+    _both(client, wi, a, b)
+    ready = _todo(client, wi)["ssv_ready"]
+    assert {r["village_id"]: r["name"] for r in ready} == {a: "a.xlsx", b: "b.zip"}
+    assert all(r["check"]["status"] == "green" for r in ready)
+    assert client.delete(f"/api/v1/work-items/{wi}/villages/{a}/report", headers=_login(client, "my_alpha")).status_code == 204
+    assert [r["village_id"] for r in _todo(client, wi)["ssv_ready"]] == [b]
+
+
+def test_a_report_of_an_earlier_assignment_does_not_count(client, world):
+    from app.models.workitem import DriveTestReport
+
+    wi, (a, b) = _ready_for_dt(client, world)
+    _both(client, wi, a, b)
+    with SessionLocal() as db:
+        db.query(DriveTestReport).filter(DriveTestReport.village_id == a).update(
+            {"uploaded_at": datetime(2020, 1, 1, tzinfo=timezone.utc)})
+        db.commit()
+    assert [r["village_id"] for r in _todo(client, wi)["ssv_ready"]] == [b]
+    assert _send(client, wi).status_code == 422
+
+
+def test_green_reports_are_sent_with_their_result(client, world):
+    from app.models.workitem import DriveTestReport
+
+    wi, (a, b) = _ready_for_dt(client, world)
+    _both(client, wi, a, b)
+    r = _send(client, wi)
     assert r.status_code == 200, r.text
     dt = r.json()["drive_test_id"]
     rows = client.get(f"/api/v1/drive-tests/{dt}/ssv", headers=_login(client, "my_pm")).json()
-    assert sorted(x["village_id"] for x in rows) == sorted([a, b])
+    assert {x["village_id"]: x["check"]["passed"] for x in rows} == {a: 12, b: 12}
+    listed = client.get("/api/v1/drive-test/tests?tab=review", headers=_login(client, "my_pm")).json()["rows"]
+    row = next(x for x in listed if x["work_item_id"] == wi)
+    assert [x["check"]["status"] for x in row["reports"]] == ["green", "green"]
+    with SessionLocal() as db:
+        assert db.query(DriveTestReport).filter(DriveTestReport.work_item_id == wi).count() == 0
     z = client.get(f"/api/v1/drive-tests/{dt}/ssv.zip", headers=_login(client, "my_pm"))
-    assert z.status_code == 200 and z.content[:2] == b"PK"
+    assert z.status_code == 200
+    assert zipfile.ZipFile(io.BytesIO(z.content)).namelist() == [f"{a}_a.xlsx", f"{b}_b.zip"]
+    # Nothing can be added while it waits for approval.
+    assert _put(client, wi, a).status_code == 409
 
 
 def test_resend_after_send_back_replaces_only_some_villages(client, world):
     wi, (a, b) = _ready_for_dt(client, world)
-    dt = _send(client, wi, [(a, "a.pdf"), (b, "b.pdf")]).json()["drive_test_id"]
+    _both(client, wi, a, b)
+    dt = _send(client, wi).json()["drive_test_id"]
     r = client.post(f"/api/v1/drive-tests/{dt}/coordinator-review", headers=_login(client, "my_pm"), json={"decision": "Returned", "comment": "wrong report"})
     assert r.status_code == 200, r.text
-    assert _send(client, wi, [(b, "b2.pdf")]).status_code == 422  # needs the "what changed" comment
-    r = _send(client, wi, [(b, "b2.pdf")], comment="new report for V1")
+    row = _todo(client, wi)
+    assert row["status"] == "sent_back" and row["ssv_kept"] == sorted([a, b]) and row["ssv_ready"] == []
+    assert _put(client, wi, b, "b2.xlsx", code=252417).status_code == 200
+    assert _send(client, wi).status_code == 422  # needs the "what changed" comment
+    r = _send(client, wi, comment="new report for V1")
     assert r.status_code == 200, r.text
     rows = client.get(f"/api/v1/drive-tests/{r.json()['drive_test_id']}/ssv", headers=_login(client, "my_pm")).json()
-    assert {x["village_id"]: x["filename"] for x in rows} == {a: "a.pdf", b: "b2.pdf"}
+    assert {x["village_id"]: x["filename"] for x in rows} == {a: "a.xlsx", b: "b2.xlsx"}
+
+
+def test_an_earlier_report_that_was_never_checked_is_asked_for_again(client, world):
+    from app.models.workitem import DriveTestEvidence
+
+    wi, (a, b) = _ready_for_dt(client, world)
+    _both(client, wi, a, b)
+    dt = _send(client, wi).json()["drive_test_id"]
+    with SessionLocal() as db:
+        db.query(DriveTestEvidence).filter(DriveTestEvidence.village_id == a).update({"report_check": None})
+        db.commit()
+    client.post(f"/api/v1/drive-tests/{dt}/coordinator-review", headers=_login(client, "my_pm"), json={"decision": "Returned", "comment": "redo"})
+    assert _todo(client, wi)["ssv_kept"] == [b]
 
 
 def test_other_contractor_cannot_read_the_reports(client, world):
     wi, (a, b) = _ready_for_dt(client, world)
-    dt = _send(client, wi, [(a, "a.pdf"), (b, "b.pdf")]).json()["drive_test_id"]
+    _both(client, wi, a, b)
+    dt = _send(client, wi).json()["drive_test_id"]
     assert client.get(f"/api/v1/drive-tests/{dt}/ssv", headers=_login(client, "my_beta")).status_code == 404
-
-
-def test_sent_back_queue_row_lists_the_villages_whose_report_is_kept(client, world):
-    wi, (a, b) = _ready_for_dt(client, world)
-    dt = _send(client, wi, [(a, "a.pdf"), (b, "b.pdf")]).json()["drive_test_id"]
-    client.post(f"/api/v1/drive-tests/{dt}/coordinator-review", headers=_login(client, "my_pm"), json={"decision": "Returned", "comment": "redo"})
-    rows = client.get("/api/v1/drive-tests/my/queue?tab=todo", headers=_login(client, "my_alpha")).json()
-    row = next(r for r in rows if r["work_item_id"] == wi)
-    assert row["status"] == "sent_back" and row["ssv_kept"] == sorted([a, b])

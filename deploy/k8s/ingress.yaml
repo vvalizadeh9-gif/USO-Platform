@@ -6,14 +6,14 @@
 # Applied last; UEP can be deployed and checked without it.
 #
 # The annotations are for ingress-nginx. Another controller needs the same four
-# settings in its own form: a 25 MB request body, 600 s read/send timeouts (a
+# settings in its own form: a 55 MB request body, 600 s read/send timeouts (a
 # full CPM import), and no request buffering (uploads stream through).
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: uep
   annotations:
-    nginx.ingress.kubernetes.io/proxy-body-size: 25m
+    nginx.ingress.kubernetes.io/proxy-body-size: 55m
     nginx.ingress.kubernetes.io/proxy-read-timeout: "600"
     nginx.ingress.kubernetes.io/proxy-send-timeout: "600"
     nginx.ingress.kubernetes.io/proxy-request-buffering: "off"

@@ -210,7 +210,7 @@ Send IT a **cluster modification request** with this text (fill in the two blank
 > Please add an Ingress for the UEP application in namespace **prd-uep** on cluster **mtn-local**:
 > - Host name: **\_\_\_\_\_\_\_\_** (please suggest one if we have no preference)
 > - Path `/` → Service **frontend**, port **8080** (ClusterIP)
-> - Request body limit: **25 MB** (staff upload letters and CPM workbooks)
+> - Request body limit: **55 MB** (contractors upload drive test reports of about 27 MB)
 > - Proxy read and send timeouts: **600 seconds** (a full monthly CPM import takes several minutes)
 > - Request buffering: off, if your controller supports it
 > - TLS: a certificate for the host name, please — as Secret **uep-tls** in prd-uep, or terminated at your controller
@@ -339,6 +339,6 @@ Practice deploys use the real database `uep_prd` (there is no test database), so
 | Import refused: `must specify limits.ephemeral-storage` (or `requests.…`), or `exceeded quota … ephemeral-storage` | The cluster wants pods to declare disk use | Ask IT for the values (and to raise the ephemeral-storage quota from 0), then use `deploy/k8s/optional/ephemeral-storage.yaml` as its header explains. |
 | kubectl: `Unauthorized` / `You must be logged in to the server` | Your kubeconfig token expired | Download a fresh kubeconfig from Rancher (section 1.6). |
 | Rancher **Kubectl Shell** or **Execute Shell** says *Disconnected* after a few seconds | Live connections do not work over the VPN | Use the Rancher screens and task pods in this guide, or the Admin server. |
-| Upload fails with **413** | A file is larger than the limit somewhere on the way | UEP allows 20 MB (`MAX_UPLOAD_MB`); nginx 25 MB. If the Ingress refuses first, ask IT to set its body limit to 25 MB (section 7). |
+| Upload fails with **413** | A file is larger than the limit somewhere on the way | UEP allows 20 MB (`MAX_UPLOAD_MB`) and 50 MB for a drive test report (`MAX_REPORT_MB`); nginx 25 MB and 55 MB. If the Ingress refuses first, ask IT to set its body limit to 55 MB (section 7). |
 | CPM import ends with **504** | The Ingress gave up waiting | Ask IT to set the Ingress read/send timeouts to 600 s (section 7). The import may still finish in the background; check Import History before retrying. |
 | Backend pods **Running** but **0/1** ready | They cannot reach the database right now | Usually temporary; they become ready on their own. If it lasts, check the database with the task pod (`app.scripts.db_preflight`). |

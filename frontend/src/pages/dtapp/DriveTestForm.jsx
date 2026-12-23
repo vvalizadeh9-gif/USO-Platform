@@ -1,18 +1,17 @@
 import { useMemo, useState } from 'react'
-import { missingSsv } from '../../components/SsvUpload'
 import DateField from '../../components/work-kit/DateField'
 import { TextArea } from '../../components/work-kit/Field'
 import Glyph from '../../components/insights-kit/Glyph'
 import WorkCard from '../../components/work-kit/WorkCard'
+import { matchFiles, missingReports } from '../../lib/villageReport'
 import { dtDateError, formatDtDate, parseDtDate, tehranDayOf, tehranTodayIso } from '../../lib/dtDate'
 import { CardBody, CardButtons, Note, SiteHead } from './CardParts'
 import { Fa, Facts } from './cells'
 import { DueChip } from './DueChip'
 import SsvUploads from './SsvUploads'
-import { matchFiles } from './ssvFiles'
 import { plural } from './words'
 
-export const EMPTY_FORM = Object.freeze({ date: '', reports: Object.freeze({}), comment: '', cannot: '' })
+export const EMPTY_FORM = Object.freeze({ date: '', comment: '', cannot: '' })
 const LEAST_REASON = 3
 const NO_VILLAGES = []
 const listed = (words) => words.join(', ').replace(/, ([^,]*)$/, ' and $1')
@@ -44,26 +43,25 @@ function CannotTest({ row, value, busy, onChange, onBack, onGiveBack }) {
 
 /** One drive test: its date, one SSV report per village, and what changed
  * when it was sent back. It is locked once sent. */
-export default function DriveTestForm({ row, form, busy, onChange, onSend, onGiveBack, onLost }) {
+export default function DriveTestForm({ row, form, reports, busy, onChange, onAddReport, onRemoveReport, onSend, onGiveBack, onLost }) {
   const [cannot, setCannot] = useState(false)
   const today = useMemo(() => tehranTodayIso(), [])
   const villages = row.villages ?? NO_VILLAGES
   const kept = row.ssv_kept ?? NO_VILLAGES
   const again = row.status === 'sent_back'
   const dateError = dtDateError(form.date, { today, onAir: row.on_air_date })
-  const missing = missingSsv(villages, form.reports, kept).length
-  const needed = [dateError && 'date', missing > 0 && plural(missing, 'report'), again && !form.comment.trim() && 'comment'].filter(Boolean)
+  const missing = missingReports(villages, reports, kept).length
+  const needed = [dateError && 'date', missing > 0 && plural(missing, 'passed report'), again && !form.comment.trim() && 'comment'].filter(Boolean)
 
   const addFiles = (files, village) => {
-    const { reports, lost } = matchFiles(villages, files, village)
-    onChange({ reports: { ...form.reports, ...reports } })
+    const { matched, lost } = matchFiles(villages, files, village)
+    matched.forEach(([id, file]) => onAddReport(id, file))
     if (lost.length) onLost(`No village ID in the name of ${lost.join(', ')}. Add it on its village.`)
   }
   const { over, drop } = useDrop(addFiles)
   const send = () => onSend({
     execution_date: parseDtDate(form.date),
     comment: again ? form.comment.trim() : undefined,
-    reports: Object.fromEntries(Object.entries(form.reports).filter(([, entry]) => entry.file).map(([id, entry]) => [id, entry.file])),
   })
 
   if (cannot) return <CannotTest row={row} value={form.cannot} busy={busy} onChange={(text) => onChange({ cannot: text })} onBack={() => setCannot(false)} onGiveBack={onGiveBack} />
@@ -80,8 +78,7 @@ export default function DriveTestForm({ row, form, busy, onChange, onSend, onGiv
           {again && row.sent_back_comment && <Note icon="back" title={`Sent back: ${row.sent_back_comment}`} />}
           <DateField label="Drive test date" text={form.date} today={today} error={form.date ? dateError : ''} onChange={(date) => onChange({ date })} />
           {villages.length > 0 && (
-            <SsvUploads villages={villages} reports={form.reports} kept={kept} onFiles={addFiles}
-              onRemove={(id) => onChange({ reports: Object.fromEntries(Object.entries(form.reports).filter(([key]) => key !== String(id))) })} />
+            <SsvUploads villages={villages} reports={reports} kept={kept} onFiles={addFiles} onRemove={onRemoveReport} />
           )}
           {again && <TextArea label="What did you change?" rows={2} maxLength={1000} value={form.comment} onChange={(comment) => onChange({ comment })} />}
           <button type="button" className="wk-link dta-cannot" onClick={() => setCannot(true)}>Can&apos;t test this site?</button>

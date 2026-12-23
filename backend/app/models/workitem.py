@@ -5,6 +5,7 @@ from datetime import date, datetime, timezone
 from typing import TYPE_CHECKING
 
 from sqlalchemy import (
+    JSON,
     Boolean,
     Date,
     DateTime,
@@ -376,5 +377,33 @@ class DriveTestEvidence(Base):
     village_id: Mapped[int | None] = mapped_column(
         ForeignKey("villages.id", ondelete="SET NULL", name="fk_drive_test_evidence_village_id"), index=True
     )
+    # UEP-85: the Resolution 283 result (services/dt_report_check). Null on
+    # reports sent before every report was checked.
+    report_check: Mapped[dict | None] = mapped_column(JSON)
 
     drive_test: Mapped[DriveTest] = relationship(back_populates="evidence")
+
+
+class DriveTestReport(Base):
+    """A village's checked report that waits for its drive test to be sent (UEP-85).
+
+    Reports are uploaded and checked one by one, before the drive test is sent;
+    sending turns the row into a ``DriveTestEvidence`` and removes it. Only a
+    report that passed Resolution 283 is kept, one for each village.
+    """
+
+    __tablename__ = "drive_test_reports"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    work_item_id: Mapped[int] = mapped_column(
+        ForeignKey("work_items.id", ondelete="CASCADE"), nullable=False, index=True)
+    village_id: Mapped[int] = mapped_column(
+        ForeignKey("villages.id", ondelete="CASCADE"), nullable=False, unique=True)
+    sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    stored_path: Mapped[str] = mapped_column(String(500), nullable=False)
+    original_filename: Mapped[str] = mapped_column(String(255), nullable=False)
+    content_type: Mapped[str | None] = mapped_column(String(100))
+    size_bytes: Mapped[int] = mapped_column(Integer, nullable=False)
+    uploaded_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    uploaded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    report_check: Mapped[dict] = mapped_column(JSON, nullable=False)

@@ -1,4 +1,5 @@
 import Glyph from '../../components/insights-kit/Glyph'
+import ReportCheck from '../../components/report-check/ReportCheck'
 import { formatBytes } from '../../lib/numbers'
 import { Fa } from './cells'
 import { useSaveFile } from './useSaveFile'
@@ -38,6 +39,7 @@ export default function SsvReports({ test }) {
               <button type="button" className="ik-round" aria-label={`Open the report of ${code ? `village ${code}` : name}`} title="Open the report"
                 onClick={() => save(`/drive-tests/evidence/${report.id}/download`, report.name)}><Glyph name="download" /></button>
             )}
+            {report?.village_id && <ReportCheck check={report.check} name={code ? `village ${code}` : name} />}
           </li>
         ))}
       </ul>

@@ -530,12 +530,15 @@ def contractor_dt_todo(db: Session, user: User) -> list[dict]:
     facts = _site_facts(db, [wi for wi in work_items if wi.id in listed])
     sla_days = _dt_test_sla_days(db)
     by_id = {wi.id: wi for wi in work_items}
+    ready = dt_ssv.ready_rows(db, listed)
     for row in rows:
         dt = latest_dt.get(row["work_item_id"])
         row["active_drive_test_id"] = dt.id if dt else None
         row.update(facts[row["work_item_id"]], sla_days=sla_days)
         # UEP-52: villages whose SSV report from an earlier round is kept.
         row["ssv_kept"] = sorted(dt_ssv.earlier_reports(by_id[row["work_item_id"]])) if row["status"] == "sent_back" else []
+        # UEP-85: checked reports that wait for the drive test to be sent.
+        row["ssv_ready"] = ready.get(row["work_item_id"], [])
     return rows
 
 

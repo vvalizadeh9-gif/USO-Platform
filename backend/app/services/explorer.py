@@ -277,7 +277,7 @@ def _attach_cases(db: Session, user: User, villages: list[dict]) -> None:
             village[authority.lower()]["case"] = found.get((village["id"], authority))
 
 
-def _workflow(wi: WorkItem) -> dict:
+def _workflow(db: Session, wi: WorkItem) -> dict:
     """What the Take action drawer needs: the same facts the old detail
     page gated its forms on."""
     dt = active_drive_test(wi)
@@ -288,6 +288,7 @@ def _workflow(wi: WorkItem) -> dict:
         "dt_sent_back": was_sent_back(wi),
         # UEP-52: villages whose SSV report from an earlier round is kept.
         "ssv_kept": sorted(dt_ssv.earlier_reports(wi)) if was_sent_back(wi) else [],
+        "ssv_ready": dt_ssv.ready_rows(db, [wi.id]).get(wi.id, []),
     }
 
 
@@ -334,5 +335,5 @@ def site_record(
         "counts": J.counts(villages),
         "letters": letters,
         "village_history": village_history(db, wi.id, {v.village_code: v.village_name for v in hadaf}),
-        "workflow": _workflow(wi),
+        "workflow": _workflow(db, wi),
     }

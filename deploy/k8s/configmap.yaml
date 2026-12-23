@@ -33,6 +33,8 @@ data:
   CORS_ORIGINS: "https://from-site-env"  # from site.env (host part)
   APP_BASE_URL: "https://from-site-env"  # from site.env (host part)
   MAX_UPLOAD_MB: "20"
+  # One village's drive test report, the regulator's Excel form or its ZIP.
+  MAX_REPORT_MB: "50"
   LOG_LEVEL: "INFO"
   LOG_FORMAT: "json"
 

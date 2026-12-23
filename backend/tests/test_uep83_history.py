@@ -214,7 +214,7 @@ def test_review_rows_carry_the_date_and_the_reports(client, pm):
                if x["work_item_id"] == wi_id)
     assert row["execution_date"] == date.today().isoformat()
     assert row["reports"] == [{"id": r.json()["id"], "village_id": None, "name": "route.png",
-                               "size": len(flow.PNG)}]
+                               "size": len(flow.PNG), "check": None}]
 
 
 def test_a_sites_card_says_where_it_is_and_names_its_villages(client, pm, full):

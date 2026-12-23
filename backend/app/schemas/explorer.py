@@ -194,6 +194,8 @@ class WorkflowOut(BaseModel):
     dt_sent_back: bool = False
     #: UEP-52: villages whose SSV report from an earlier round stands.
     ssv_kept: list[int] = []
+    #: UEP-85: checked reports that wait for the drive test to be sent.
+    ssv_ready: list[dict] = []
 
 
 class EventLetterOut(BaseModel):

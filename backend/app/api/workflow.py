@@ -10,6 +10,7 @@ from fastapi import (
     Response,
     UploadFile,
 )
+from fastapi.responses import StreamingResponse
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -39,6 +40,7 @@ from app.schemas import (
     BulkAssignmentCreate,
     DriveTestCreate,
     MyDtCounts,
+    ReportCheckOut,
     ReturnToCoordinatorRequest,
     ReviewRequest,
 )
@@ -371,14 +373,53 @@ def submit_drive_test_with_files(
     report_link: str | None = Form(None, max_length=500),
     comment: str | None = Form(None, max_length=1000),
     files: list[UploadFile] = File(default=[]),
-    village_ids: list[int] = Form(default=[]),
     db: Session = Depends(get_db),
     user: User = Depends(require_access(F.FIELD_RESULTS, "edit")),
 ):
-    """The submission with its SSV reports (UEP-52): ``files[i]`` is the report
-    of village ``village_ids[i]``, and every village of the site needs one
-    (a site sent back keeps the reports it already has)."""
-    return _submit_drive_test(db, user, work_item_id, execution_date, report_link, files, comment, village_ids)
+    """A submission with files, for a site without villages. The report of a
+    village is uploaded and checked on its own first (UEP-85)."""
+    return _submit_drive_test(db, user, work_item_id, execution_date, report_link, files, comment)
+
+
+def _report_village(db: Session, user: User, work_item_id: int, village_id: int) -> tuple[WorkItem, Village]:
+    if user.role.name == CONTRACTOR:
+        check(user, F.MY_DRIVE_TESTS, "edit")
+    wi = _load_work_item(work_item_id, db, user)
+    _require_active_assignment(wi, user)
+    village = dt_ssv.site_villages(db, wi).get(village_id)
+    if village is None:
+        raise HTTPException(404, "This village is not on this site.")
+    if any(d.status == "Submitted" for d in wi.drive_tests):
+        raise HTTPException(409, DT_ALREADY_WAITING)
+    return wi, village
+
+
+@router.put("/work-items/{work_item_id}/villages/{village_id}/report", response_model=ReportCheckOut)
+def upload_village_report(
+    work_item_id: int,
+    village_id: int,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    user: User = Depends(require_access(F.FIELD_RESULTS, "edit")),
+):
+    """Check one village's report against Resolution 283 (UEP-85). Green: it is
+    kept until the drive test is sent. Red: the answer says what failed, and
+    nothing is kept. 422: not a report, or another village's."""
+    wi, village = _report_village(db, user, work_item_id, village_id)
+    return dt_ssv.receive(db, wi, village, file, user.id)
+
+
+@router.delete("/work-items/{work_item_id}/villages/{village_id}/report", status_code=204)
+def remove_village_report(
+    work_item_id: int,
+    village_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_access(F.FIELD_RESULTS, "edit")),
+):
+    """Take back a report that has not been sent yet."""
+    _, village = _report_village(db, user, work_item_id, village_id)
+    dt_ssv.drop(db, village.id)
+    db.commit()
 
 
 DT_ALREADY_WAITING = "A drive test for this site is already waiting for review."
@@ -440,24 +481,25 @@ def _store_evidence(db: Session, dt: DriveTest, file: UploadFile, user: User) ->
 
 def _submit_drive_test(db: Session, user: User, work_item_id: int, execution_date,
                        report_link: str | None, files: list[UploadFile],
-                       comment: str | None = None, village_ids: list[int] | None = None) -> dict:
+                       comment: str | None = None) -> dict:
     if user.role.name == CONTRACTOR:
         check(user, F.MY_DRIVE_TESTS, "edit")  # Their own tab decides too.
     wi = _load_work_item(work_item_id, db, user)
     _require_active_assignment(wi, user)
     villages = dt_ssv.site_villages(db, wi)
-    if len(files) > max(evidence_store.MAX_FILES_PER_SUBMISSION, len(villages)):
+    if len(files) > evidence_store.MAX_FILES_PER_SUBMISSION:
         raise HTTPException(
-            422, f"Attach at most {max(evidence_store.MAX_FILES_PER_SUBMISSION, len(villages))} files to one drive test.",
+            422, f"Attach at most {evidence_store.MAX_FILES_PER_SUBMISSION} files to one drive test.",
         )
     _check_drive_test_submission(wi, execution_date, comment)
     new_reports = earlier = {}
-    if dt_ssv.SSV_REQUIRED and villages:
-        new_reports = dt_ssv.pair_files(villages, files, village_ids or [])
+    by_village = dt_ssv.SSV_REQUIRED and bool(villages)
+    if by_village:
+        if files:
+            raise HTTPException(422, "Upload the report of each village on its own, then send the drive test.")
+        new_reports = {r.village_id: r for r in dt_ssv.ready_reports(db, [wi.id])}
         earlier = dt_ssv.earlier_reports(wi)
         dt_ssv.require_complete(dt_ssv.missing_villages(villages, new_reports, earlier))
-    else:
-        new_reports = {i: f for i, f in enumerate(files)}
     for prev in wi.drive_tests:
         if prev.is_active:
             prev.is_active = False
@@ -475,10 +517,8 @@ def _submit_drive_test(db: Session, user: User, work_item_id: int, execution_dat
     )
     wi.drive_tests.append(dt)
     db.flush()
-    if dt_ssv.SSV_REQUIRED and villages:
-        for vid, file in new_reports.items():
-            _store_evidence(db, dt, file, user).village_id = vid
-        db.add_all(dt_ssv.carry_over(dt, villages, new_reports, earlier))
+    if by_village:
+        dt_ssv.attach(db, dt, villages, new_reports, earlier)
     else:
         for file in files:
             _store_evidence(db, dt, file, user)
@@ -665,7 +705,7 @@ def list_drive_test_ssv(
             "evidence_id": ev.id, "village_id": ev.village_id,
             "village_name": names[ev.village_id].village_name if ev.village_id in names else None,
             "village_code": names[ev.village_id].village_code if ev.village_id in names else None,
-            "filename": ev.original_filename, "size_bytes": ev.size_bytes,
+            "filename": ev.original_filename, "size_bytes": ev.size_bytes, "check": ev.report_check,
         }
         for ev in sorted(dt.evidence, key=lambda e: e.id) if ev.village_id is not None
     ]
@@ -676,21 +716,11 @@ def download_drive_test_ssv_zip(
     drive_test_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user),
 ):
     """Every SSV report of a drive test in one ZIP, each named after its village."""
-    import io
-    import zipfile
-
     dt = _visible_drive_test(db, user, drive_test_id)
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w", zipfile.ZIP_STORED) as zf:
-        for ev in sorted(dt.evidence, key=lambda e: e.id):
-            if ev.village_id is None:
-                continue
-            try:
-                zf.writestr(f"{ev.village_id}_{ev.original_filename.replace('/', '_')}", evidence_store.read(db, ev.stored_path))
-            except evidence_store.FileMissing:
-                continue
-    return Response(
-        content=buf.getvalue(), media_type="application/zip",
+    files = [(f"{ev.village_id}_{ev.original_filename.replace('/', '_')}", ev.stored_path)
+             for ev in sorted(dt.evidence, key=lambda e: e.id) if ev.village_id is not None]
+    return StreamingResponse(
+        dt_ssv.zip_stream(files), media_type="application/zip",
         headers={"Content-Disposition": f'attachment; filename="ssv_drive_test_{dt.id}.zip"', "X-Content-Type-Options": "nosniff"},
     )
 

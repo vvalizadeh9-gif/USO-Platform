@@ -26,6 +26,8 @@
 .ssv-up { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 1px dashed var(--uep-border-strong); border-radius: var(--uep-radius-control); background: none; color: var(--uep-text-2); font: inherit; font-size: var(--uep-t-12); font-weight: var(--uep-weight-semibold); cursor: pointer; transition: border-color 120ms, background-color 120ms; }
 .ssv-up:hover { border-color: var(--uep-text); background: var(--uep-chrome-hover); color: var(--uep-text); }
 .ssv-file { display: flex; align-items: center; gap: 8px; max-width: 240px; animation: ssv-in 240ms var(--uep-m-ease) both; }
+.ssv-file.is-moving { width: 240px; }
+.ssv-row > .rc { grid-column: 1 / -1; }
 .ssv-icon { position: relative; display: grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: var(--uep-radius-control); background: var(--uep-chrome-fill); color: var(--uep-text-2); }
 .ssv-ok { position: absolute; right: -4px; bottom: -4px; display: grid; place-items: center; width: 16px; height: 16px; border: 2px solid var(--uep-surface); border-radius: var(--uep-radius-pill); background: var(--uep-ins-done); }
 .ssv-ok svg { width: 8px; height: 8px; fill: none; stroke: var(--uep-on-accent); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }

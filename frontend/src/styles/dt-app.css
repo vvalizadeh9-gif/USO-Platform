@@ -160,7 +160,9 @@
 
 .dta-ssv { display: grid; gap: 4px; }
 .dta-ssv > header { display: flex; align-items: center; justify-content: space-between; min-height: 28px; }
-.dta-reports li { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 4px 0; }
+.dta-reports li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 44px; padding: 4px 0; }
+.dta-reports .rc { flex: 0 0 100%; box-sizing: border-box; padding: 0 0 8px 44px; }
+.dta-two .rc-upload { max-width: 100%; }
 .dta-reports li + li { border-top: 1px solid var(--uep-hm-line); }
 .dta-reports .ik-round { flex: none; background: none; box-shadow: none; }
 .dta-reports .ik-round:hover { background: var(--uep-hm-soft); color: inherit; }

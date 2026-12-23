@@ -1,0 +1,33 @@
+/* The upload and the Resolution 283 result of a drive test report (UEP-85).
+   Used on the Drive test pages (always light) and in Explorer (both themes). */
+.rc, .rc-upload { --rc-sub: var(--uep-text-3); --rc-good: var(--uep-ins-done); --rc-bad: var(--uep-danger); --rc-line: var(--uep-border); --rc-off: var(--uep-chrome-fill); }
+.ik-page :is(.rc, .rc-upload) { --rc-sub: var(--uep-hm-sub); --rc-good: var(--uep-hm-good); --rc-bad: var(--uep-hm-late); --rc-line: var(--uep-hm-line); --rc-off: var(--uep-ik-off); }
+
+.rc { display: grid; gap: 4px; min-width: 0; font-size: 14px; line-height: 20px; }
+.rc p { margin: 0; }
+.rc-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.rc-result { font-weight: var(--uep-weight-semibold); }
+.rc-result.is-green { color: var(--rc-good); }
+.rc-result.is-red { color: var(--rc-bad); }
+:is(.rc, .ik-page .rc) .rc-more { flex: none; height: 28px; padding: 0 4px; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.rc-more:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.rc-quiet { color: var(--rc-sub); }
+.rc p.rc-warning { padding: 8px 12px; border-radius: var(--uep-radius-control); background: var(--rc-off); }
+
+.rc-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; padding: 8px 0; border-top: 1px solid var(--rc-line); font-variant-numeric: tabular-nums; }
+.rc-row > :last-child { text-align: end; }
+.rc-row b { font-weight: var(--uep-weight-semibold); }
+.rc-row small { display: block; color: var(--rc-sub); font-size: 12px; line-height: 16px; }
+.rc-row.is-failed :is(b, span:last-child small) { color: var(--rc-bad); }
+
+.rc-upload { display: grid; gap: 4px; width: 100%; font-variant-numeric: tabular-nums; }
+.rc-upload > small { overflow: visible; white-space: normal; }
+.rc-upload progress { width: 100%; height: 4px; overflow: hidden; border: 0; border-radius: 2px; background: var(--rc-off); appearance: none; }
+.rc-upload progress::-webkit-progress-bar { background: var(--rc-off); }
+.rc-upload progress::-webkit-progress-value { background: var(--rc-good); transition: width 240ms linear; }
+.rc-upload progress::-moz-progress-bar { background: var(--rc-good); }
+.rc-upload.is-checking progress { animation: rc-wait 900ms infinite alternate ease-in-out; }
+@keyframes rc-wait { to { opacity: .4; } }
+@media (prefers-reduced-motion: reduce) {
+  .rc-upload progress, .rc-upload progress::-webkit-progress-value { animation: none; transition: none; }
+}
