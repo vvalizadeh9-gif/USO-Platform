@@ -1,23 +1,26 @@
-import { useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { gregorianText } from '../../components/DateText'
 import Glyph from '../../components/insights-kit/Glyph'
+import VillageDrive from '../../components/report-check/VillageDrive'
 import { TextArea } from '../../components/work-kit/Field'
 import WorkCard from '../../components/work-kit/WorkCard'
 import { useReasons } from '../../lib/reasons'
 import { CardBody, CardButtons, Choices, Note, SiteHead } from './CardParts'
-import { Facts, Fa, RoundChip } from './cells'
-import SsvReports from './SsvReports'
+import { Fa, RoundChip } from './cells'
+import { rowsSent } from './driveRows'
+import { useSaveFile } from './useSaveFile'
 import { plural } from './words'
 
-function OneTest({ test }) {
+/** One test as the contractor sent it: every village, every item. */
+function OneTest({ test, compact, driveRef }) {
+  const save = useSaveFile()
+  const rows = useMemo(() => rowsSent(test.villages ?? [], test.reports), [test])
+  const reportOf = (id) => test.reports.find((r) => r.village_id === id)
   return (
     <>
-      <Facts facts={[
-        ['Contractor', <Fa key="c">{test.contractor}</Fa>], ['Province', <Fa key="p">{test.province}</Fa>],
-        ['Drive test', gregorianText(test.execution_date)], ['Technology', test.technologies.join(', ')],
-      ]} />
       {test.round > 1 && test.contractor_comment && <Note icon="back" title="What changed"><Fa>{test.contractor_comment}</Fa></Note>}
-      <SsvReports test={test} />
+      <VillageDrive rows={rows} technologies={test.technologies} compact={compact} driveRef={driveRef}
+        onOpen={(id) => save(`/drive-tests/evidence/${reportOf(id).id}/download`, reportOf(id).name)} />
     </>
   )
 }
@@ -62,19 +65,23 @@ function useSendBack() {
 export default function ReviewCard({ tests, readOnly = false, busy, onDrop, onClear, onConfirm, onSendBack }) {
   const [asking, setAsking] = useState(false)
   const back = useSendBack()
+  const drive = useRef(null)
+  const tellEnd = (kind) => () => drive.current?.play(kind)
   const one = tests.length === 1 ? tests[0] : null
   const buttons = asking
-    ? { back: { label: 'Back', onClick: () => setAsking(false) }, main: { label: one ? `Send back as round ${one.round + 1}` : 'Send back', disabled: !back.ready, busy, onClick: () => onSendBack(back.text) } }
-    : { back: { label: 'Send back', disabled: busy, onClick: () => setAsking(true) }, main: { label: `Confirm ${one ? 'DT done' : `${tests.length} as DT done`}`, busy, onClick: onConfirm } }
+    ? { back: { label: 'Back', onClick: () => setAsking(false) }, main: { label: one ? `Send back as round ${one.round + 1}` : 'Send back', disabled: !back.ready, busy, onClick: () => onSendBack(back.text, tellEnd('back')) } }
+    : { back: { label: 'Send back', disabled: busy, onClick: () => setAsking(true) }, main: { label: `Confirm ${one ? 'DT done' : `${tests.length} as DT done`}`, busy, onClick: () => onConfirm(tellEnd('done')) } }
   return (
-    <WorkCard label="Drive test" className="dta-act is-tall" foot={!readOnly && <CardButtons {...buttons} />}
-      head={one ? <SiteHead site={one} history><RoundChip site={one} round={one.round} /></SiteHead> : (
+    <WorkCard label="Drive test" className={one ? 'dta-drive-card' : 'dta-act is-tall'} foot={!readOnly && <CardButtons {...buttons} />}
+      head={one ? <SiteHead site={one} history><RoundChip site={one} round={one.round} /><span className="dta-quiet"><bdi>{one.contractor}</bdi>, <bdi>{one.province}</bdi>, tested {gregorianText(one.execution_date)}</span></SiteHead> : (
         <header className="dta-head"><h2>{tests.length} sites selected</h2><button type="button" className="wk-link is-end" onClick={onClear}>Clear</button></header>
       )}>
-      <CardBody label="Details">
-        {asking ? <><h3 className="dta-question">Why send {one ? 'it' : `these ${tests.length}`} back?</h3>{back.form}</>
-          : one ? <OneTest test={one} /> : <ManyTests tests={tests} onDrop={onDrop} />}
-      </CardBody>
+      {one && <OneTest test={one} compact={asking} driveRef={drive} />}
+      {(asking || !one) && (
+        <CardBody label="Details">
+          {asking ? <><h3 className="dta-question">Why send {one ? 'it' : `these ${tests.length}`} back?</h3>{back.form}</> : <ManyTests tests={tests} onDrop={onDrop} />}
+        </CardBody>
+      )}
     </WorkCard>
   )
 }

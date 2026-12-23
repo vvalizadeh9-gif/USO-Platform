@@ -6,7 +6,7 @@ import WorkCard from '../../components/work-kit/WorkCard'
 import { useLeaveGuard } from '../../components/work-kit/useLeaveGuard'
 import { submitDriveTest } from '../../lib/driveTestSubmit'
 import { formatDtDate } from '../../lib/dtDate'
-import { BASE_VALUES, Chip, PROVINCE_COLUMN, VILLAGES_COLUMN, siteColumn } from './cells'
+import { BASE_VALUES, Chip, VILLAGES_COLUMN, siteColumn } from './cells'
 import DriveTestForm, { EMPTY_FORM, SentTest } from './DriveTestForm'
 import DtAppPage, { NothingHere } from './DtAppPage'
 import { useDecisions } from './useDecisions'
@@ -34,8 +34,7 @@ const isTyped = (form) => Boolean(form.date || form.comment || form.cannot)
 
 const columnsOf = (view) => [
   { ...siteColumn((row) => row.status === 'sent_back' && <Chip title={row.sent_back_comment || undefined}>Sent back</Chip>), className: 'dta-c-note' },
-  VILLAGES_COLUMN, PROVINCE_COLUMN,
-  { key: 'tech', label: 'Technology', className: 'dta-c-con', cell: (row) => (row.requested_technologies || []).join(', ') },
+  VILLAGES_COLUMN,
   view === 'todo'
     ? { key: 'due', label: 'Due', cell: (row) => <DueChip row={row} /> }
     : { key: 'date', label: 'Drive test', cell: (row) => formatDtDate(row.execution_date) },
@@ -66,9 +65,10 @@ export default function MyDriveTestsPage({ view, onView, itemId, status, late, f
       uploads.forget(id)
     }
   }
-  const send = (payload) => finish({
+  const send = (payload, tellEnd) => finish({
     call: async () => {
       await submitDriveTest(row.work_item_id, payload)
+      await tellEnd()
       return { text: `${row.site_code} sent for approval` }
     },
   })
@@ -85,7 +85,7 @@ export default function MyDriveTestsPage({ view, onView, itemId, status, late, f
     <DtAppPage title="Drive tests" views={{ value: view, onChange: (next) => leave(() => onView(next)), options: OPTIONS }} filters={table.filters} load={list} message={decisions.message}
       flag={{ count: table.lateCount, on: table.late, onToggle: table.toggleLate }}>
       {rows.length === 0 ? <NothingHere title={title}>{words}</NothingHere> : (
-        <div className="wk-work">
+        <div className="wk-work dta-drive">
           <WorkCard label={view === 'todo' ? 'Drive tests to do' : 'Sent for approval'}>
             <SortList label={view === 'todo' ? 'Drive tests to do' : 'Sent for approval'} rows={table.shown} rowKey={keyOf} columns={columns} sort={table.sort} onSort={table.onSort}
               leaving={decisions.leaving} empty="No sites match these filters." chosen={row?.work_item_id} onChoose={(x) => setOpenId(x.work_item_id)} />

@@ -1,19 +1,21 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import DateField from '../../components/work-kit/DateField'
 import { TextArea } from '../../components/work-kit/Field'
-import Glyph from '../../components/insights-kit/Glyph'
+import VillageDrive from '../../components/report-check/VillageDrive'
 import WorkCard from '../../components/work-kit/WorkCard'
-import { matchFiles, missingReports } from '../../lib/villageReport'
+import { REPORT_ACCEPT, matchFiles, missingReports } from '../../lib/villageReport'
 import { dtDateError, formatDtDate, parseDtDate, tehranDayOf, tehranTodayIso } from '../../lib/dtDate'
 import { CardBody, CardButtons, Note, SiteHead } from './CardParts'
-import { Fa, Facts } from './cells'
 import { DueChip } from './DueChip'
-import SsvUploads from './SsvUploads'
+import { rowsSent, rowsToSend } from './driveRows'
 import { plural } from './words'
 
 export const EMPTY_FORM = Object.freeze({ date: '', comment: '', cannot: '' })
 const LEAST_REASON = 3
 const NO_VILLAGES = []
+const ALL_TECHNOLOGIES = ['2G', '3G', '4G']
+/** What is checked: what the site was asked for, or all three when that is not known. */
+const technologiesOf = (row) => (row.requested_technologies?.length ? row.requested_technologies : ALL_TECHNOLOGIES)
 const listed = (words) => words.join(', ').replace(/, ([^,]*)$/, ' and $1')
 
 /** Dropping files anywhere on the card is dropping them on the form. */
@@ -41,8 +43,8 @@ function CannotTest({ row, value, busy, onChange, onBack, onGiveBack }) {
   )
 }
 
-/** One drive test: its date, one SSV report per village, and what changed
- * when it was sent back. It is locked once sent. */
+/** One drive test: the road past its villages with one SSV report for each, its
+ * date, and what changed when it was sent back. It is locked once sent. */
 export default function DriveTestForm({ row, form, reports, busy, onChange, onAddReport, onRemoveReport, onSend, onGiveBack, onLost }) {
   const [cannot, setCannot] = useState(false)
   const today = useMemo(() => tehranTodayIso(), [])
@@ -62,49 +64,59 @@ export default function DriveTestForm({ row, form, reports, busy, onChange, onAd
   const send = () => onSend({
     execution_date: parseDtDate(form.date),
     comment: again ? form.comment.trim() : undefined,
-  })
+  }, () => drive.current?.play('sent'))
+
+  const input = useRef(null)
+  const target = useRef(undefined)
+  const drive = useRef(null)
+  const rows = useMemo(() => rowsToSend(villages, reports, kept), [villages, reports, kept])
+  const pick = (id) => {
+    target.current = villages.find((v) => v.id === id)
+    input.current.multiple = !target.current
+    input.current.click()
+  }
 
   if (cannot) return <CannotTest row={row} value={form.cannot} busy={busy} onChange={(text) => onChange({ cannot: text })} onBack={() => setCannot(false)} onGiveBack={onGiveBack} />
   return (
     <div className="dta-drop" {...drop}>
-      <WorkCard label="Drive test form" className={`dta-act is-tall${over ? ' is-over' : ''}`} head={<SiteHead site={row} history><DueChip row={row} /></SiteHead>}
+      <WorkCard label="Drive test form" className={`dta-drive-card${over ? ' is-over' : ''}`}
+        head={(
+          <SiteHead site={row} history>
+            <DueChip row={row} />
+            <button type="button" className="wk-link dta-cannot" onClick={() => setCannot(true)}>Can&apos;t test this site?</button>
+          </SiteHead>
+        )}
         foot={(
           <>
-            <p className="dta-foot-line">{needed.length ? `Still needed: ${listed(needed)}` : 'You cannot change it after sending'}</p>
-            <button type="button" className="ik-main-button" disabled={needed.length > 0 || busy} aria-busy={busy || undefined} onClick={send}>Send for approval</button>
+            <DateField label="Drive test date" text={form.date} today={today} error={form.date ? dateError : ''} onChange={(date) => onChange({ date })} />
+            {again && <TextArea label="What did you change?" rows={1} maxLength={1000} value={form.comment} onChange={(comment) => onChange({ comment })} />}
+            <div className="dta-send">
+              <p>{needed.length ? `Still needed: ${listed(needed)}` : 'You cannot change it after sending'}</p>
+              <button type="button" className="ik-main-button" disabled={needed.length > 0 || busy} aria-busy={busy || undefined} onClick={send}>Send for approval</button>
+            </div>
           </>
         )}>
-        <CardBody label="Date and reports">
-          {again && row.sent_back_comment && <Note icon="back" title={`Sent back: ${row.sent_back_comment}`} />}
-          <DateField label="Drive test date" text={form.date} today={today} error={form.date ? dateError : ''} onChange={(date) => onChange({ date })} />
-          {villages.length > 0 && (
-            <SsvUploads villages={villages} technologies={row.requested_technologies ?? NO_VILLAGES} reports={reports} kept={kept} onFiles={addFiles} onRemove={onRemoveReport} />
-          )}
-          {again && <TextArea label="What did you change?" rows={2} maxLength={1000} value={form.comment} onChange={(comment) => onChange({ comment })} />}
-          <button type="button" className="wk-link dta-cannot" onClick={() => setCannot(true)}>Can&apos;t test this site?</button>
-        </CardBody>
+        {again && row.sent_back_comment && <Note icon="back" title={`Sent back: ${row.sent_back_comment}`} />}
+        {villages.length > 0 && (
+          <>
+            <VillageDrive rows={rows} technologies={technologiesOf(row)} editable driveRef={drive} onPick={pick}
+              onRemove={(id) => onRemoveReport(id, reports[id])} onFiles={(id, files) => addFiles(files.slice(0, 1), villages.find((v) => v.id === id))} />
+            <input ref={input} type="file" hidden multiple accept={REPORT_ACCEPT} aria-label="SSV report files"
+              onChange={(e) => { const files = [...e.target.files]; if (files.length) addFiles(files, target.current); target.current = undefined; e.target.value = '' }} />
+          </>
+        )}
       </WorkCard>
     </div>
   )
 }
 
-/** A drive test that waits for approval. */
+/** A drive test that waits for approval: its villages at night, all lit. */
 export function SentTest({ row }) {
-  const names = row.evidence_filenames || []
+  const rows = useMemo(() => rowsSent(row.villages ?? NO_VILLAGES, row.reports), [row])
   return (
-    <WorkCard label="Sent drive test" className="dta-act is-tall" head={<SiteHead site={row} history />} foot={<p>Waiting for approval. The reviewer can send it back.</p>}>
-      <CardBody label="Details">
-        <Facts facts={[
-          ['Province', <Fa key="p">{row.province}</Fa>], ['Technology', (row.requested_technologies || []).join(', ')],
-          ['Drive test', formatDtDate(row.execution_date)], ['Sent', formatDtDate(tehranDayOf(row.submitted_at))],
-        ]} />
-        <h3 className="dta-label">{names.length ? 'SSV reports' : 'Villages'}</h3>
-        <ul className="dta-reports">
-          {names.length
-            ? names.map((name) => <li key={name} className="has-report"><span className="dta-doc"><Glyph name="file" /></span><span className="dta-two"><b><bdi>{name}</bdi></b></span></li>)
-            : (row.villages || []).map((v) => <li key={v.id}><span className="dta-two"><b><Fa>{v.name}</Fa></b><small>Village {v.code}</small></span></li>)}
-        </ul>
-      </CardBody>
+    <WorkCard label="Sent drive test" className="dta-drive-card" foot={<p>Waiting for approval. The reviewer can send it back.</p>}
+      head={<SiteHead site={row} history><span className="dta-quiet">Tested {formatDtDate(row.execution_date)}, sent {formatDtDate(tehranDayOf(row.submitted_at))}</span></SiteHead>}>
+      <VillageDrive rows={rows} technologies={technologiesOf(row)} night />
     </WorkCard>
   )
 }

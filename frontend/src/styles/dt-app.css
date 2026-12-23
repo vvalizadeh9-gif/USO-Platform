@@ -27,6 +27,27 @@
 .dta-page .wk-work.dta-inbox { grid-template-columns: 320px minmax(0, 1fr); }
 .dta-page .wk-work > * { max-height: 100%; min-width: 0; }
 .dta-page .wk-card { padding-top: 12px; }
+/* The list beside the road past its villages (UEP-85). */
+.dta-page .wk-work.dta-drive { grid-template-columns: 372px minmax(0, 1fr); align-items: stretch; }
+.dta-drive > .wk-card:first-child { align-self: start; }
+.dta-page .dta-drive .wk-rows table { min-width: 0; }
+.dta-page .dta-drive .wk-rows .dta-c-villages { width: 74px; }
+.dta-page .dta-drive .wk-rows :is(th, td):last-child { width: 96px; }
+.dta-page .dta-drive .wk-rows :is(.dta-c-note, .dta-c-site) { width: auto; }
+.dta-drive .wk-rows .dta-wait u { display: none; }
+.dta-drive .dta-cannot { align-self: center; margin-inline-start: 0; }
+.dta-drive > .dta-drop { min-height: 0; }
+.dta-drive .dta-drive-card { flex: 1; }
+.dta-drive-card.is-over { box-shadow: inset 0 0 0 2px var(--uep-hm-ink); }
+.dta-drive-card > .dta-note { flex: none; margin: 0 12px 8px; }
+.dta-drive-card > .dta-body { flex: 1; }
+.dta-drive-card > .wk-foot { flex: none; display: flex; align-items: flex-end; gap: 16px; }
+.dta-drive-card > .wk-foot > .wk-field { flex: 1 1 168px; min-width: 168px; max-width: 280px; margin: 0; white-space: nowrap; }
+.dta-drive-card > .wk-foot > .dta-do { min-width: 340px; margin-inline-start: auto; }
+.ik-page .dta-drive-card > .wk-foot .wk-field textarea { height: 40px; min-height: 40px; }
+.dta-send { display: flex; align-items: center; justify-content: flex-end; gap: 16px; margin-inline-start: auto; }
+.dta-send p { color: var(--uep-hm-sub); text-align: end; }
+.dta-send button { flex: none; }
 .dta-act.is-tall { min-height: min(100%, 460px); }
 .dta-drop { display: flex; flex-direction: column; }
 .dta-drop > .wk-card { min-height: 0; }
@@ -160,9 +181,7 @@
 
 .dta-ssv { display: grid; gap: 4px; }
 .dta-ssv > header { display: flex; align-items: center; justify-content: space-between; min-height: 28px; }
-.dta-reports li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 44px; padding: 4px 0; }
-.dta-reports .rc { flex: 0 0 100%; box-sizing: border-box; padding: 0 0 8px 44px; }
-.dta-two .rc-upload { max-width: 100%; }
+.dta-reports li { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 4px 0; }
 .dta-reports li + li { border-top: 1px solid var(--uep-hm-line); }
 .dta-reports .ik-round { flex: none; background: none; box-shadow: none; }
 .dta-reports .ik-round:hover { background: var(--uep-hm-soft); color: inherit; }
@@ -347,6 +366,8 @@ html[data-uep-motion='reduce'] :is(.dta-split i, .dta-grow, .dta-act, .dta-wide,
   .dta-page table:has(.dta-wait) .dta-c-province { width: 112px; }
   .dta-page table:has(.dta-wait) .dta-c-con { width: 120px; }
   .dta-page .wk-work.dta-inbox { grid-template-columns: 304px minmax(0, 1fr); }
+  .dta-page .wk-work.dta-drive { grid-template-columns: 296px minmax(0, 1fr); }
+  .dta-drive .wk-rows .dta-c-villages { display: none; }
   .dta-find { width: 142px; }
   .ik-page .dta-find input { padding: 0 4px 0 36px; }
   .dta-find svg { left: 8px; }
@@ -365,12 +386,12 @@ html[data-uep-motion='reduce'] :is(.dta-split i, .dta-grow, .dta-act, .dta-wide,
 }
 /* A phone or a narrow window: the card stands under the list. */
 @media (max-width: 1000px) {
-  .dta-page .wk-work, .dta-page .wk-work.dta-inbox, .dta-page .wk-work.dta-one { grid-template-columns: minmax(0, 1fr); }
+  .dta-page .wk-work, .dta-page .wk-work.dta-inbox, .dta-page .wk-work.dta-drive, .dta-page .wk-work.dta-one { grid-template-columns: minmax(0, 1fr); }
   .dta-page .wk-work > *, .dta-page .dta-batches { max-height: none; }
   .dta-page .dta-batches { max-height: 40vh; }
   .dta-page .wk-rows { overflow: auto; }
   .dta-page .wk-rows table { min-width: 620px; }
-  .dta-head, .dta-letter, .dta-tally { flex-wrap: wrap; }
+  .dta-head, .dta-letter, .dta-tally, .dta-drive-card > .wk-foot, .dta-send { flex-wrap: wrap; }
   .dta-letter .wk-field { flex: 1 1 160px; }
   .dta-wide > .wk-foot > p { flex-basis: 100%; }
 }

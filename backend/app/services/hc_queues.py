@@ -591,6 +591,8 @@ def contractor_dt_submitted(db: Session, user: User) -> list[dict]:
                 "submitted_at": submitted_at,
                 "days_waiting": _days_since(submitted_at) or 0,
                 "evidence_filenames": [e.original_filename for e in dt.evidence],
+                "reports": [{"id": e.id, "village_id": e.village_id, "name": e.original_filename,
+                             "size": e.size_bytes, "check": e.report_check} for e in dt.evidence],
             }
         )
     return out

@@ -57,18 +57,20 @@ export default function ReviewPage({ view, onView, find, late }) {
 
   const columns = useMemo(() => {
     const scale = waitScale(rows, (row) => row.waiting, () => allowed)
+    const place = view === 'with' ? [PROVINCE_COLUMN, contractorColumn] : []
     return [
-      siteColumn((row) => <RoundChip site={row} round={row.round} />), VILLAGES_COLUMN, PROVINCE_COLUMN, contractorColumn,
+      siteColumn((row) => <RoundChip site={row} round={row.round} />), VILLAGES_COLUMN, ...place,
       { key: 'waiting', label: waitLabel('Waiting', allowed), cell: (row) => <WaitCell days={row.waiting} allowed={allowed} scale={scale} /> },
     ]
-  }, [rows, allowed])
+  }, [rows, allowed, view])
 
   /** The server takes one site at a time. */
-  const review = (decision, comment, text) => decisions.decide({
+  const review = (decision, comment, text, tellEnd) => decisions.decide({
     keys: tests.map(keyOf),
     way: decision === 'Approved' ? 'on' : 'back',
     call: async () => {
       for (const test of tests) await api.post(`/drive-tests/${test.drive_test_id}/coordinator-review`, { decision, comment })
+      await tellEnd()
       return { text }
     },
   })
@@ -79,7 +81,7 @@ export default function ReviewPage({ view, onView, find, late }) {
     <DtAppPage title="Review drive tests" views={{ value: view, onChange: onView, options: OPTIONS }} filters={table.filters} load={list} message={decisions.message}
       flag={{ count: table.lateCount, on: table.late, onToggle: table.toggleLate }} onExport={onExport} exporting={exporting} exportOff={!table.shown.length}>
       {rows.length === 0 ? <NothingHere title={title}>{words}</NothingHere> : (
-        <div className={`wk-work${view === 'with' ? ' dta-one' : ''}`}>
+        <div className={`wk-work ${view === 'with' ? 'dta-one' : 'dta-drive'}`}>
           <WorkCard label={view === 'review' ? 'Drive tests to review' : 'Drive tests with contractors'}>
             <SortList label={view === 'review' ? 'Drive tests to review' : 'Drive tests with contractors'} rows={table.shown} rowKey={keyOf} columns={columns}
               sort={table.sort} onSort={table.onSort} leaving={decisions.leaving} empty="No sites match these filters."
@@ -88,8 +90,8 @@ export default function ReviewPage({ view, onView, find, late }) {
           </WorkCard>
           {view === 'review' && tests.length > 0 && (
             <ReviewCard key={tests.map(keyOf).join()} tests={tests} readOnly={readOnly} busy={decisions.busy} onDrop={toggle} onClear={clear}
-              onConfirm={() => review('Approved', null, `${names} confirmed as DT done`)}
-              onSendBack={(reason) => review('Returned', reason, `${names} sent back: ${reason}`)} />
+              onConfirm={(tellEnd) => review('Approved', null, `${names} confirmed as DT done`, tellEnd)}
+              onSendBack={(reason, tellEnd) => review('Returned', reason, `${names} sent back: ${reason}`, tellEnd)} />
           )}
         </div>
       )}
