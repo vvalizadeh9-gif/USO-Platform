@@ -20,7 +20,7 @@ function periods() {
     return {
       year: 1405, month: i + 1, label: `${name} 1405`, future, is_open: i === 8,
       on_air: c(on), dt_done: c(dn), plan: PLAN[i],
-      cum_on_air: c(cumOn), cum_dt_done: c(cumDn), pending_start: c(start), pending_end: c(cumOn - cumDn),
+      cum_on_air: c(cumOn), cum_dt_done: c(cumDn), pending_start: c(start), pending_end: c(cumOn - cumDn), basket: null,
     }
   })
 }
@@ -60,4 +60,68 @@ export const dtxDrill = {
     { key: 'age', title: 'How long it has waited', drillable: false, rows: BANDS.slice(0, 6).map(([key, label], i) => ({ key, label, ...c(AGE[i][0] + AGE[i][1] + AGE[i][2]) })) },
     { key: 'province', title: 'By province', drillable: true, rows: Array.from({ length: 14 }, (_, i) => ({ key: String(i + 1), label: `Province ${i + 1}`, ...c(120 - i * 8) })) },
   ],
+}
+
+// One contractor in force: the basket closes every month
+// (start + new - tested - moved = end, which is the next month's start).
+const NEW = [30, 26, 34, 28, 31, 25, 29, 33, 18]
+const OUT = [22, 27, 25, 30, 24, 29, 26, 31, 14]
+const MOVED = [0, 0, 3, 0, 0, 0, 2, 0, 1]
+function basketPeriods() {
+  let held = 96
+  let onAir = 610
+  let tested = 514
+  return MONTHS.map((name, i) => {
+    const [came, done, moved] = [NEW, OUT, MOVED].map((list) => list[i] ?? 0)
+    const start = held
+    held += came - done - moved
+    onAir += came - moved
+    tested += done
+    return {
+      ...dtxDashboard.periods[i], on_air: c(came), dt_done: c(done), plan: [28, 28, 30, 30, 30, 30, 32, 32, 32, 34, 34, 34][i],
+      cum_on_air: c(onAir), cum_dt_done: c(tested), pending_start: c(start), pending_end: c(held),
+      basket: { start: c(start), new: c(came), tested: c(done), moved: c(moved), end: c(held) },
+    }
+  })
+}
+const own = basketPeriods()
+const HELD = own.at(-1).pending_end.sites
+export const dtxContractor = {
+  ...dtxDashboard,
+  totals: { on_air: c(850 + HELD), dt_done: c(850), pending: c(HELD), not_started: c(20), ongoing: c(HELD - 38), problematic: c(18) },
+  periods: own,
+  contractors: dtxDashboard.contractors.slice(0, 1),
+  contractor_id: 1,
+}
+
+/** What the server answers for a year, and for one contractor. */
+export function dtxFor(url, user) {
+  const query = new URL(url, 'http://x').searchParams
+  const base = user?.role?.name === 'Contractor' ? dtxContractor
+    : query.has('contractor_id') ? { ...dtxContractor, contractors: dtxDashboard.contractors } : dtxDashboard
+  const year = query.get('year')
+  if (year === 'all') return allYears(base)
+  if (!year || Number(year) === base.today.year) return base
+  return pastYear(base, Number(year))
+}
+
+/** Every month closed, the status still today's. */
+export function pastYear(base, year) {
+  return {
+    ...base, year, as_of_today: false, status_today_only: true,
+    periods: base.periods.map((p, i) => ({
+      ...p, year, label: `${MONTHS[i]} ${year}`, future: false, is_open: false,
+      ...(p.future ? { on_air: c(150), dt_done: c(140) } : {}),
+    })),
+  }
+}
+
+export function allYears(base) {
+  return {
+    ...base, year: null,
+    periods: Array.from({ length: 9 }, (_, i) => ({
+      ...base.periods[i], year: 1397 + i, month: null, label: String(1397 + i), is_open: i === 8, future: false,
+      plan: i > 6 ? 200 : null,
+    })),
+  }
 }

@@ -163,6 +163,8 @@
 /* ---- 3. Title row, switches and filters ---- */
 .ik-head { position: relative; z-index: 6; flex: none; display: flex; align-items: center; gap: 16px; height: 48px; white-space: nowrap; }
 .ik-head h1 { font-size: 32px; line-height: 40px; letter-spacing: -0.025em; }
+.ik-head .ik-titled h1 { line-height: 29px; }
+.ik-titled p { color: var(--uep-hm-ink); line-height: 18px; }
 .ik-head h1 i { display: inline-block; }
 .ik-filters { display: flex; align-items: center; gap: 8px; min-width: 0; margin-left: auto; }
 .ik-head .ik-aside { margin-left: auto; }
@@ -388,7 +390,8 @@ button.ik-field {
 /* The name's capitals start at the tile's top edge, the digits stand on its
    bottom edge. */
 .ik-total-name { display: block; margin-top: -4px; font-weight: var(--uep-weight-semibold); line-height: 20px; }
-.ik-total-value { display: block; overflow-x: clip; text-overflow: ellipsis; margin-bottom: calc(var(--num) * -.17 - 3px); color: var(--uep-hm-sub); line-height: var(--num); }
+/* With no room for the unit, it wraps out of sight: the number is never cut. */
+.ik-total-value { display: block; height: var(--num); white-space: normal; overflow: clip; overflow-clip-margin: 4px; margin-bottom: calc(var(--num) * -.17 - 3px); color: var(--uep-hm-sub); line-height: var(--num); }
 .ik-total-value > span { margin-left: -1px; color: var(--uep-hm-ink); font: var(--uep-weight-semibold) var(--num)/1 var(--uep-font-title); font-variant-numeric: tabular-nums; letter-spacing: -0.03em; }
 .ik-total-second { display: flex; justify-content: space-between; color: var(--uep-hm-sub); line-height: 20px; }
 .ik-total-second b { color: var(--uep-hm-ink); font-size: 16px; font-variant-numeric: tabular-nums; }
@@ -463,6 +466,7 @@ button.ik-field {
 .ik-space .is-start { background: var(--uep-ik-start); }
 .ik-space .is-in { background: var(--uep-ik-air); }
 .ik-space .is-out { background: var(--uep-ik-done); }
+.ik-space .is-moved { background: var(--uep-ik-none); }
 .ik-space .is-now { background: var(--uep-hm-ink); }
 .ik-space b { position: absolute; inset: auto -24px 100%; font: var(--uep-weight-semibold) 20px/28px var(--uep-font-title); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; white-space: nowrap; }
 .ik-space .is-in b { color: var(--uep-ik-air); }
@@ -485,6 +489,10 @@ button.ik-field {
 .ik-pile { display: flex; flex-direction: column; gap: 3px; width: min(38px, 70%); max-height: calc(100% - 22px); }
 .ik-pile i { min-height: 4px; flex-basis: 0; border-radius: var(--uep-ik-r-bar); }
 .is-wait .ik-quiet.is-count { display: none; }
+/* A line under the title stays one line: it runs on below the "Now" beside it. */
+.is-wait > header > div:first-child:has(p) { min-width: 0; }
+.is-wait > header > div:first-child:has(p) ~ .ik-tag { align-self: flex-start; }
+.is-wait > header p { white-space: nowrap; }
 .is-wait > .ik-legend { height: 28px; padding-top: 6px; }
 button.ik-chip { display: flex; align-items: center; gap: 6px; min-width: 0; height: 26px; padding: 0 10px; border: 0; border-radius: var(--uep-hm-r-label); background: var(--uep-hm-soft); font-weight: var(--uep-weight-semibold); white-space: nowrap; }
 .ik-page .ik-chip { color: var(--uep-hm-ink); }
@@ -551,7 +559,7 @@ button.ik-chip { display: flex; align-items: center; gap: 6px; min-width: 0; hei
 .ik-drawer-body { flex: 1; min-height: 0; padding: 0 12px 12px; overflow: auto; }
 .ik-drawer-body > p { padding: 12px; }
 .ik-drawer h3 { padding: 16px 12px 4px; font-size: 16px; line-height: 24px; }
-.ik-breakdown button { display: grid; grid-template-columns: minmax(0, 1.3fr) 1fr 52px 40px; align-items: center; gap: 12px; width: 100%; height: 40px; padding: 0 12px; border: 0; border-radius: var(--uep-hm-r-tile); background: none; text-align: left; }
+.ik-breakdown > :is(button, div) { display: grid; grid-template-columns: minmax(0, 1.3fr) 1fr 52px 40px; align-items: center; gap: 12px; width: 100%; height: 40px; padding: 0 12px; border: 0; border-radius: var(--uep-hm-r-tile); background: none; text-align: left; }
 .ik-breakdown button:hover { background: var(--uep-hm-soft); }
 .ik-breakdown span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ik-breakdown b, .ik-breakdown small { font-size: 14px; font-variant-numeric: tabular-nums; text-align: right; }
@@ -699,7 +707,7 @@ html[data-uep-motion='reduce'] :is(.ik-side, .ik-page, .ik-drawer-root, .ik-tip)
   .ik-total-group > .ik-total { border-radius: var(--uep-hm-r-card) var(--uep-hm-r-card) 0 0; }
   .ik-total-parts { grid-template-columns: minmax(0, 1fr); border-left: 0; border-top: 1px solid var(--uep-hm-line); }
   .ik-total-parts .ik-total:last-child { border-radius: 0 0 var(--uep-hm-r-card) var(--uep-hm-r-card); }
-  .ik-total-parts .ik-total + .ik-total::after { inset: 0 18px auto; width: auto; height: 1px; }
+  .ik-total-parts .ik-total + .ik-total::after, .is-linked .ik-total-parts .ik-total + .ik-total::after { inset: 0 18px auto; width: auto; height: 1px; }
   .ik-totals .ik-sign, .ik-totals[data-parts='3'] .ik-sign { left: calc(50% - 10px); top: -10px; }
   .ik-board { grid-template: 340px repeat(3, 280px) / minmax(0, 1fr); grid-template-areas: 'trend' 'month' 'wait' 'why'; }
   .is-trend .ik-legend { flex-wrap: wrap; gap: 4px 12px; }

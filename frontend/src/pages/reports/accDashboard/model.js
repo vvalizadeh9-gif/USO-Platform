@@ -3,8 +3,6 @@
 // GET /acceptance/dashboard and GET /acceptance/progress. No React here.
 import { fmtCount, fmtSigned } from '../../../components/insights-kit/format'
 
-export const FIRST_YEAR = 1397
-
 /** Who accepts, and the words that go with it. `key` is the API's stream; the
  * states are what is left, bottom of a waiting column first; they are always as
  * of today (`today`). */
@@ -44,10 +42,6 @@ const NO_DATE = 'no_date'
 /** More reasons than this: the six largest, and the rest as "Others". */
 const MAX_REASONS = 7
 const OTHERS = 'others'
-
-export const otherUnit = (unit) => (unit === 'villages' ? 'sites' : 'villages')
-export const unitWord = (n, unit) => (n === 1 ? unit.slice(0, -1) : unit)
-export const amount = (count, unit) => `${fmtCount(count[unit])} ${unitWord(count[unit], unit)}`
 
 /** The query of every dashboard endpoint. */
 export function scopeParams({ year, provinceId, contractorId }) {
@@ -119,22 +113,6 @@ export function remainingOf(period, stream, unit) {
   const end = (period.cum_dt_done[unit] ?? 0) - (period.cum_approved[stream][unit] ?? 0)
   const change = (period.dt_done[unit] ?? 0) - (period.approved[stream][unit] ?? 0)
   return { start: end - change, end }
-}
-
-/** The month in focus: the picked one, else the open month, else the last past one. */
-export function resolveFocus(picked, periods) {
-  if (picked != null && picked < periods.length) return picked
-  const open = periods.findIndex((p) => p.is_open)
-  if (open >= 0) return open
-  return Math.max(0, periods.map((p) => !p.future).lastIndexOf(true))
-}
-
-export const periodKey = (p) => `${p.year}-${String(p.month).padStart(2, '0')}`
-
-/** ?month=1405-07 as an index into the periods, or null. */
-export function monthIndex(value, periods) {
-  const i = periods.findIndex((p) => p.month != null && periodKey(p) === value)
-  return i >= 0 ? i : null
 }
 
 const planMonth = (progress, period) =>
@@ -222,9 +200,6 @@ export function monthFacts(month, model, { done, gapView }) {
     ...(month.gap == null ? [] : [{ label: gapWords(month, model) }]),
   ]
 }
-
-export const spoken = (title, facts) =>
-  `${title}. ${facts.map(({ label, value }) => (value == null ? label : `${label} ${value}`)).join(', ')}.`
 
 /** The month card's steps: at the start + tested − accepted = now. All years
  * together have no start. */

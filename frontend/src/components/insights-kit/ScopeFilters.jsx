@@ -1,9 +1,9 @@
-import Glyph from '../../../components/insights-kit/Glyph'
-import SelectField from '../../../components/insights-kit/SelectField'
-import WordSwitch from '../../../components/insights-kit/WordSwitch'
-import { FIRST_YEAR } from './model'
+import Glyph from './Glyph'
+import SelectField from './SelectField'
+import WordSwitch from './WordSwitch'
 
-const UNITS = [{ value: 'villages', label: 'Villages' }, { value: 'sites', label: 'Sites' }]
+const FIRST_YEAR = 1397
+const UNIT_NAMES = { villages: 'Villages', sites: 'Sites' }
 const ALL = ''
 
 /** Newest first, then all of them. */
@@ -16,16 +16,17 @@ const named = (all, list = []) => [{ value: ALL, label: all }, ...list.map(({ id
 const idOf = (value) => (value === ALL ? null : Number(value))
 const valueOf = (id) => (id == null ? ALL : String(id))
 
-/** Villages or sites, then year, contractor and province. A contractor's own
- * account reads its name instead of choosing one. */
-export default function Filters({ data, isContractor, unit, scope, setUnit, setYear, pick, reset }) {
+/** Villages or sites (`units`, the default first), then year, contractor and
+ * province. A contractor's own account reads its name instead of choosing one.
+ * The rest is `usePageScope`. */
+export default function ScopeFilters({ data, isContractor, units, unit, scope, setUnit, setYear, pick, reset }) {
   const current = data?.today.year
   const year = scope.year ?? (current ? String(current) : undefined)
   const yearSet = scope.year != null && scope.year !== String(current)
-  const changed = unit !== 'villages' || yearSet || scope.provinceId != null || scope.contractorId != null
+  const changed = unit !== units[0] || yearSet || scope.provinceId != null || scope.contractorId != null
   return (
     <>
-      <WordSwitch label="Count" options={UNITS} value={unit} onChange={setUnit} />
+      <WordSwitch label="Count" options={units.map((value) => ({ value, label: UNIT_NAMES[value] }))} value={unit} onChange={setUnit} />
       <SelectField label="Year" options={current ? yearOptions(current) : [{ value: year, label: year === 'all' ? 'All years' : year ?? 'Year' }]}
         value={year} onChange={setYear} changed={yearSet} />
       {isContractor

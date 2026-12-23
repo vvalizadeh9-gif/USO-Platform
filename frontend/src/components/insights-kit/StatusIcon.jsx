@@ -37,21 +37,26 @@ const Calendar = () => (
 
 const TICK = 'm19.6 23.2 2.4 2.4 4.5-4.8'
 const CLOCK = 'M23 18.8V23l2.8 1.8'
+const CROSS = 'm20.4 20.4 5.2 5.2M25.6 20.4l-5.2 5.2'
+const DASH = 'M19.8 23h6.4'
 
 const ICONS = {
   all: [Pin],
   onAir: [Mast],
   tested: [Pin, TICK],
+  ongoing: [Pin, CLOCK],
+  problematic: [Pin, CROSS],
+  notStarted: [Pin, DASH],
   accepted: [Paper, TICK],
   both: [Paper, 'm17.8 23.2 2.2 2.3 3.8-4.3M23.6 25.3l.2.2 3.9-4.3'],
   remaining: [Calendar, CLOCK],
   waiting: [Paper, CLOCK],
-  rejected: [Paper, 'm20.4 20.4 5.2 5.2M25.6 20.4l-5.2 5.2'],
+  rejected: [Paper, CROSS],
   filed: [Paper, 'M23 26.6v-7M19.8 22.6l3.2-3.2 3.2 3.2'],
-  notFiled: [Paper, 'M19.8 23h6.4'],
+  notFiled: [Paper, DASH],
 }
 
-/** @param {{ name: 'all'|'onAir'|'both'|'tested'|'accepted'|'remaining'|'waiting'|'rejected'|'filed'|'notFiled' }} props */
+/** @param {{ name: 'all'|'onAir'|'both'|'tested'|'ongoing'|'problematic'|'notStarted'|'accepted'|'remaining'|'waiting'|'rejected'|'filed'|'notFiled' }} props */
 export default function StatusIcon({ name }) {
   const [Shape, mark] = ICONS[name]
   return (

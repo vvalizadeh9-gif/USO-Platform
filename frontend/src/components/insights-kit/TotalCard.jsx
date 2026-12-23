@@ -19,12 +19,12 @@ function ShareLine({ percent, lit }) {
  * percentage below, and the share as a line. The whole card opens the details.
  *
  * @param {{ tone: string, icon: string, name: string, value: number, unit: string, second: import('react').ReactNode,
- *   percent?: number | null, line?: boolean, label: string, sign?: string, lit?: [number, number] | null }} props
+ *   percent?: number | null, quiet?: boolean, line?: boolean, label: string, sign?: string, lit?: [number, number] | null }} props
  *   percent: null for a total that is a share of nothing; line: false leaves the
- *   line out too. second: the other
+ *   line's place empty. quiet: the percentage is only in the line, not written. second: the other
  *   unit, written out. sign: = or + before a part of a sum.
  */
-export default function TotalCard({ tone, icon, name, value, unit, second, percent, line = true, label, sign, lit, className = '', ...rest }) {
+export default function TotalCard({ tone, icon, name, value, unit, second, percent, quiet = false, line = true, label, sign, lit, className = '', ...rest }) {
   return (
     <button type="button" className={`ik-total ik-tone-${tone} ${className}`.trim()} aria-label={label} {...rest}>
       {sign && <span className="ik-sign" aria-hidden="true">{sign}</span>}
@@ -35,8 +35,8 @@ export default function TotalCard({ tone, icon, name, value, unit, second, perce
           <span className="ik-total-value"><CountUp value={value} duration={900} /> {unit}</span>
         </span>
       </span>
-      <span className="ik-total-second">{second}{percent != null && <b>{percent}%</b>}</span>
-      {line && <ShareLine percent={percent ?? 100} lit={lit} />}
+      <span className="ik-total-second">{second}{percent != null && !quiet && <b>{percent}%</b>}</span>
+      {line ? <ShareLine percent={percent ?? 100} lit={lit} /> : <span className="ik-share" />}
     </button>
   )
 }

@@ -30,6 +30,7 @@ from app.core import jalali
 from app.models.reference import Contractor, Province
 from app.models.workitem import Assignment, Village, WorkItem
 from app.services import cpm_columns as C
+from app.services import dt_basket
 from app.services.drive_test_analytics import (
     AGE_BAND_KEY_BY_LABEL,
     AGE_BANDS,
@@ -168,7 +169,15 @@ def ongoing_stage(wi: WorkItem) -> str:
 
 def year_end(year: int) -> date:
     """The last day of Esfand of a Shamsi year."""
-    return jalali.from_shamsi_date(year + 1, 1, 1) - timedelta(days=1)
+    return month_start(year + 1, 1) - timedelta(days=1)
+
+
+def month_start(year: int, month: int) -> date:
+    return jalali.from_shamsi_date(year, month, 1)
+
+
+def next_month_start(year: int, month: int) -> date:
+    return month_start(year + 1, 1) if month == 12 else month_start(year, month + 1)
 
 
 # ------------------------------------------------------------------ the cut
@@ -219,6 +228,7 @@ class DriveTestDashboard:
         own = own_contractor_id(user)
         self._contractor_id = own if own is not None else contractor_id
         self._analytics = DriveTestAnalytics(db, user, province_id=province_id)
+        self._touched: list[WorkItem] | None = None
         self._items: list[WorkItem] | None = None
         self._villages: dict[int, int] | None = None
         self._today = jalali.tehran_today()
@@ -233,10 +243,20 @@ class DriveTestDashboard:
         return self._contractor_id
 
     # ---- loading
+    def _touched_items(self) -> list[WorkItem]:
+        """Scoped on-air work items the contractor filter holds or ever held;
+        without one, all of them. The basket needs the ones since moved away."""
+        if self._touched is None:
+            items = self._analytics.onair_items()
+            if self._contractor_id is not None:
+                items = [w for w in items if dt_basket.touched(w, self._contractor_id)]
+            self._touched = items
+        return self._touched
+
     def items(self) -> list[WorkItem]:
         """Scoped on-air work items, narrowed to the contractor filter."""
         if self._items is None:
-            items = self._analytics.onair_items()
+            items = self._touched_items()
             if self._contractor_id is not None:
                 items = [w for w in items if effective_contractor_id(w) == self._contractor_id]
             self._items = items
@@ -244,7 +264,7 @@ class DriveTestDashboard:
 
     def villages(self, wi: WorkItem) -> int:
         if self._villages is None:
-            self._villages = self._load_villages([w.id for w in self.items()])
+            self._villages = self._load_villages([w.id for w in self._touched_items()])
         return self._villages.get(wi.id, 0)
 
     def _load_villages(self, ids: list[int]) -> dict[int, int]:
@@ -319,8 +339,22 @@ class DriveTestDashboard:
             row, cum_on, cum_done = self._column(
                 key, periods, on_by, done_by, plan, current, cum_on, cum_done
             )
-            rows.append(row)
+            rows.append({**row, "basket": None})
+        if self._contractor_id is not None:
+            baskets = self._baskets([periods for _, periods in columns])
+            rows = [{**row, "basket": basket} for row, basket in zip(rows, baskets, strict=True)]
         return {"periods": rows, "unplaced": unplaced.as_dict()}
+
+    def _baskets(self, columns: list[list[tuple[int, int]]]) -> list[dict]:
+        """The contractor's basket in each column (``dt_basket``)."""
+        bounds = [(month_start(*periods[0]), next_month_start(*periods[-1])) for periods in columns]
+        books = [{flow: Tally() for flow in dt_basket.FLOWS} for _ in bounds]
+        for wi in self._touched_items():
+            spans = dt_basket.spans(wi, self._contractor_id, self._today)
+            for i, (start, end) in enumerate(bounds):
+                for flow in dt_basket.flows(spans, start, end):
+                    books[i][flow].add(self.villages(wi))
+        return [{flow: tally.as_dict() for flow, tally in book.items()} for book in books]
 
     def _placed(self, carry_undated: bool = False) -> tuple[_Buckets, _Buckets, Tally]:
         """On air and DT done by month. With ``carry_undated`` (the as-of-today

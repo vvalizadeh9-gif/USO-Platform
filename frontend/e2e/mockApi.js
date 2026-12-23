@@ -13,7 +13,7 @@ import * as INS from './insightsFixtures.js'
 import { explorerHistory, explorerSite, explorerSites, letterEmail, letterSheet } from './explorerFixtures.js'
 import * as SB from './submissionsFixtures.js'
 import { accxDashboard, accxDrill, accxProgress, accxVillages } from './accxFixtures.js'
-import { dtxDashboard, dtxDrill } from './dtxFixtures.js'
+import { dtxDrill, dtxFor } from './dtxFixtures.js'
 import { AcceptanceServer } from './acceptanceFixtures.js'
 import { FILTER_OPTIONS, siteVillages } from '../src/pages/explorer/fixtures.js'
 import { readFileSync } from 'node:fs'
@@ -48,7 +48,7 @@ const ROUTES = {
   '/home/summary': F.homeSummaryPm,
   '/me/home': F.homeSummaryPm,
   '/drive-test/overview': F.dtOverview,
-  '/drive-test/dashboard': dtxDashboard,
+  '/drive-test/dashboard': dtxFor,
   '/drive-test/dashboard/drill': dtxDrill,
   '/drive-test/plan-delivery': F.dtPlan,
   '/drive-test/trend': F.dtTrend,
@@ -161,6 +161,14 @@ export async function signIn(page, user = F.PM, { acceptance = new AcceptanceSer
         body: villagesXlsx(3),
       })
     }
+    if (path === '/drive-test/dashboard/drill/export' || path === '/drive-test/export') {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        headers: { 'content-disposition': 'attachment; filename="UEP_dt-sites.xlsx"' },
+        body: villagesXlsx(120),
+      })
+    }
     if (path === '/acceptance/dashboard/export') {
       return route.fulfill({
         status: 200,
@@ -219,7 +227,7 @@ export async function signIn(page, user = F.PM, { acceptance = new AcceptanceSer
       return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ scan_id: 'scan-token', filename: 'letter.pdf', content_type: 'application/pdf', size_bytes: 10, expires_at: '2030-01-01T00:00:00Z' }) })
     }
     const entry = path in ROUTES ? ROUTES[path] : []
-    const body = typeof entry === 'function' ? entry(route.request().url()) : entry
+    const body = typeof entry === 'function' ? entry(route.request().url(), user) : entry
     if (LATE[path]) await new Promise((r) => setTimeout(r, LATE[path]))
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
   })

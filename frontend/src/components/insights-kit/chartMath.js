@@ -64,7 +64,7 @@ export function stepScale(steps) {
   const levels = steps.flatMap((s) => [s.from, s.to]).filter((n) => n > 0)
   const top = Math.max(1, ...levels)
   const low = Math.min(top, ...levels)
-  const cut = low > top * 0.6
+  const cut = levels.length > 0 && low > top * 0.6
   const y = (n) => {
     if (n <= 0) return 0
     return cut ? FOOT + ((100 - FOOT) * (n - low)) / Math.max(1, top - low) : (n / top) * 100

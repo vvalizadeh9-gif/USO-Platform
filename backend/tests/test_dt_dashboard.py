@@ -265,3 +265,125 @@ def test_year_tested_is_drillable_and_not_repeated(client, world):
 def test_drill_export_refuses_unknown_filters(client, world):
     r = client.get(f"{URL}/drill/export", headers=world["admin"], params={"root": "dtdone", "f": ["nope:1"]})
     assert r.status_code == 422
+
+
+# ---------------------------------------------------------------- the basket (UEP-74)
+#
+# Every case is a site of 1403 held by Gamma or Delta, so the months are whole
+# and closed whatever day the suite runs; the open month is checked apart.
+def _day(month, day, year=1403):
+    return jalali.from_shamsi_date(year, month, day)
+
+
+@pytest.fixture(scope="module")
+def basket(client, world):
+    from app.models.reference import Contractor, Province
+    from app.models.workitem import Assignment, Site, Village, WorkItem
+
+    db = SessionLocal()
+    gamma = Contractor(name="Gamma DT", type="drive_test", active=True)
+    delta = Contractor(name="Delta DT", type="drive_test", active=True)
+    gilan = Province(name="Gilan")
+    db.add_all([gamma, delta, gilan])
+    db.flush()
+    site = Site(site_code="DB-BASKET", province_id=gilan.id)
+    db.add(site)
+    db.flush()
+
+    def item(tag, *given, cpm=None, launch=None, tested=None, done=None, live=-1, villages=1):
+        """``given``: (contractor, day) in order; ``live`` indexes the active one."""
+        done = tested is not None if done is None else done
+        wi = WorkItem(site_id=site.id, site_type=tag, last_stage=ONAIR, current_stage="New",
+                      dt_status="Done" if done else "Ongoing", dt_date_gregorian=tested,
+                      dt_sc_contractor_id=cpm and cpm.id, launch_date_gregorian=launch)
+        db.add(wi)
+        db.flush()
+        for n in range(villages):
+            db.add(Village(work_item_id=wi.id, village_code=f"{tag}-{n}", target_classification=TARGET))
+        for i, (who, day) in enumerate(given):
+            db.add(Assignment(
+                work_item_id=wi.id, assignment_type="official", contractor_id=who.id,
+                assigned_at=datetime(day.year, day.month, day.day, 9, tzinfo=timezone.utc),
+                is_active=live is not None and i == live % len(given),
+            ))
+
+    launched = _day(1, 5)
+    item("reassigned", (gamma, _day(2, 10)), (delta, _day(5, 3)), launch=launched, villages=3)
+    item("new-round", (gamma, _day(2, 10)), (gamma, _day(4, 3)), launch=launched)
+    item("undated", cpm=gamma, launch=_day(3, 12), tested=_day(6, 20))
+    item("no-dates", cpm=gamma)
+    item("first-day", (gamma, _day(2, 4)), launch=launched, tested=_day(7, 1))
+    item("last-day", (gamma, _day(2, 4)), launch=launched, tested=_day(7, 30))
+    item("same-day", (gamma, _day(9, 9)), launch=launched, tested=_day(9, 9))
+    item("recorded-late", (gamma, _day(11, 2)), launch=_day(8, 1), tested=_day(10, 15))
+    item("tested-then-given", (gamma, _day(2, 4)), (delta, _day(12, 1)), launch=launched, tested=_day(8, 8))
+    item("undone-import", (gamma, _day(3, 3)), (delta, _day(4, 4)), launch=launched, live=0)
+    item("withdrawn", (gamma, _day(3, 3)), launch=launched, live=None)
+    item("done-undated", (gamma, _day(3, 3)), launch=launched, done=True)
+    db.commit()
+    ids = {"gamma": gamma.id, "delta": delta.id, "gilan": gilan.id}
+    db.close()
+    return {
+        **ids,
+        "gamma_user": _make_user(client, world["admin"], "dash_gamma", "Contractor", ids["gamma"]),
+    }
+
+
+def _baskets(body, unit="sites"):
+    return [{k: v[unit] for k, v in p["basket"].items()} for p in body["periods"]]
+
+
+@pytest.mark.parametrize("year", ["1402", "1403", "1404", None, "all"])
+@pytest.mark.parametrize("who", ["gamma", "delta", "alfa", "beta"])
+def test_the_basket_closes_every_month(client, world, basket, who, year):
+    ids = {**world, **basket}
+    params = {"contractor_id": ids[who], **({"year": year} if year else {})}
+    body = _get(client, world["admin"], **params)
+    for unit in ("sites", "villages"):
+        rows = _baskets(body, unit)
+        for row in rows:
+            assert row["start"] + row["new"] - row["tested"] - row["moved"] == row["end"]
+        assert [r["end"] for r in rows[:-1]] == [r["start"] for r in rows[1:]]
+        for period in (p for p in body["periods"] if p["is_open"]):
+            assert period["basket"]["end"][unit] == body["totals"]["pending"][unit]
+
+
+def test_the_basket_month_by_month(client, world, basket):
+    rows = _baskets(_get(client, world["admin"], contractor_id=basket["gamma"], year="1403"))
+    column = {flow: [r[flow] for r in rows] for flow in rows[0]}
+    assert column["start"][0] == 1  # no-dates: before the first column
+    #                       1  2  3  4  5  6  7  8  9 10 11 12
+    assert column["new"] == [0, 5, 2, 0, 0, 0, 0, 1, 1, 0, 0, 0]
+    # A test on the first and on the last day both belong to their month.
+    assert column["tested"] == [0, 0, 0, 0, 0, 1, 2, 1, 1, 1, 0, 0]
+    assert column["moved"] == [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0]
+    delta = _baskets(_get(client, world["admin"], contractor_id=basket["delta"], year="1403"))
+    assert [i + 1 for i, r in enumerate(delta) if r["new"]] == [5]
+    assert not any(r["tested"] or r["moved"] for r in delta)
+
+
+def test_the_basket_counts_villages(client, world, basket):
+    body = _get(client, world["admin"], contractor_id=basket["delta"], year="1403")
+    assert body["periods"][4]["basket"]["new"] == {"sites": 1, "villages": 3}
+    gamma = _get(client, world["admin"], contractor_id=basket["gamma"], year="1403")
+    assert gamma["periods"][4]["basket"]["moved"] == {"sites": 1, "villages": 3}
+
+
+def test_all_years_has_one_basket_per_year(client, world, basket):
+    body = _get(client, world["admin"], contractor_id=basket["gamma"], year="all")
+    year = next(p for p in body["periods"] if p["year"] == 1403)["basket"]
+    assert {k: v["sites"] for k, v in year.items()} == {
+        "start": 1, "new": 9, "tested": 6, "moved": 1, "end": 3,
+    }
+
+
+def test_no_basket_without_one_contractor(client, world, basket):
+    for params in ({}, {"province_id": basket["gilan"]}, {"year": "all"}):
+        assert all(p["basket"] is None for p in _get(client, world["admin"], **params)["periods"])
+
+
+def test_a_contractor_reads_only_its_own_basket(client, world, basket):
+    asked = _get(client, basket["gamma_user"], contractor_id=basket["delta"], year="1403")
+    own = _get(client, world["admin"], contractor_id=basket["gamma"], year="1403")
+    assert asked["contractor_id"] == basket["gamma"]
+    assert _baskets(asked) == _baskets(own)

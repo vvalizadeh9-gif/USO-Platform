@@ -5,7 +5,7 @@ import { stepScale } from './chartMath'
  * the ground, a change floats between two levels, and a thin line carries the
  * level to the next bar. A step with `onOpen` is a button.
  *
- * @param {{ steps: { key: string, tone: 'start'|'in'|'out'|'now', name: string, from: number, to: number,
+ * @param {{ steps: { key: string, tone: 'start'|'in'|'out'|'moved'|'now', name: string, from: number, to: number,
  *   text: string, onOpen?: () => void, title?: string }[] }} props
  */
 export default function StepsChart({ steps }) {
@@ -14,11 +14,11 @@ export default function StepsChart({ steps }) {
     <div className="ik-steps" style={{ '--n': steps.length }}>
       {steps.map((step, i) => {
         const low = y(step.from)
-        const level = y(step.tone === 'out' ? step.from : step.to)
+        const level = y(step.tone === 'out' || step.tone === 'moved' ? step.from : step.to)
         const body = (
           <>
             <span className="ik-space">
-              <i className={`is-${step.tone}${cut && !step.from ? ' is-cut' : ''}`} style={{ bottom: `${low}%`, height: `${y(step.to) - low}%`, '--i': i }}>
+              <i className={`is-${step.tone}${cut && !step.from && step.to > 0 ? ' is-cut' : ''}`} style={{ bottom: `${low}%`, height: `${y(step.to) - low}%`, '--i': i }}>
                 <b>{step.text}</b>
               </i>
               {i < steps.length - 1 && <u style={{ bottom: `${level}%` }} />}

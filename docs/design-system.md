@@ -80,7 +80,7 @@ Example: https://claude.ai/artifact/QaiPjYrGaGxYVwgRHRn5wG, source `../home-unit
 **Start every next screen from this section.** Copy the frame, then fill it with the new page's own content.
 
 - Live example: https://claude.ai/artifact/U8DDfZqxaJGdsrS5XoQfMR
-- Code: `frontend/src/components/insights-kit/` (the frame, filters, cards, charts and details drawer), `src/shell/InsightsSideBar.jsx`, `src/styles/insights-kit.css`, tokens `--uep-ik-*`. A page joins by adding its route to `FRAMED_PAGES` in `src/shell/AppShell.jsx` and rendering `InsightsPage`. Pages: Acceptance (UEP-75), Status (UEP-76), Map (UEP-77), Activity (UEP-78), Ranking (UEP-79), Lifecycle gaps (UEP-80).
+- Code: `frontend/src/components/insights-kit/` (the frame, filters, cards, charts and details drawer), `src/shell/InsightsSideBar.jsx`, `src/styles/insights-kit.css`, tokens `--uep-ik-*`. A page joins by adding its route to `FRAMED_PAGES` in `src/shell/framedPages.js` and rendering `InsightsPage`. The month chart, month card and filters are shared too (`TrendCharts`, `MonthCard`, `ScopeFilters`, `usePageScope`). Pages: Drive test (UEP-74), Acceptance (UEP-75), Status (UEP-76), Map (UEP-77), Activity (UEP-78), Ranking (UEP-79), Lifecycle gaps (UEP-80).
 
 ### Rules Vahid set
 1. A newcomer understands a card in one look. If it needs a sentence, change the drawing.
@@ -159,6 +159,11 @@ Cards rise 20px in 0.6s, columns grow and lines wipe in 0.7s, once. A filter cha
 
 ### Rejected, do not repeat
 Rings and donuts as main charts, bright tiles, percentages on totals, filter pop-ups, counts in lists, large number cards, grey track behind thick bars, boxes inside cards, more than four data colours.
+
+### Drive test (UEP-74): what differs
+- One contractor: the column is the basket on day 1, filled from the bottom by the tests; no gap tab for a contractor account. A grey step "Moved" stands before the last one only in a month when sites went to another contractor.
+- More than six reasons: the five largest and "Others", which opens the details.
+- A past year: a line under the title says that pending is as of today, and the cards of today carry "Now".
 
 ### Acceptance (UEP-75): what differs
 - Blue is drive-tested and green is accepted.
@@ -483,13 +488,13 @@ Home and `GET /me/home`: [design/uep-home.md](design/uep-home.md).
 
 ## Card headers inside one app (UEP-04)
 
-When every card on a page belongs to the same app, such as the Drive Test dashboard, the header is white: padding 12px 16px, a 1px `--uep-divider` rule under it, and a 28px app tile (radius 7) holding a white 16px icon. Use Home's tinted header band only when the cards stand for different apps.
+When every card on a page belongs to the same app, the header is white: padding 12px 16px, a 1px `--uep-divider` rule under it, and a 28px app tile (radius 7) holding a white 16px icon. Use Home's tinted header band only when the cards stand for different apps.
 
 Implementation: `Section` in `pages/drivetest` draws the tile from a Carbon icon name (`tile`, default `cell-tower`); the colour comes from `styles/dt-dashboard.css`. Inside a page that belongs to one app, figures are `--uep-text`, cobalt is the data colour for "done", `--uep-danger` is only for something bad, and nothing is green or teal in a chart.
 
 ## KPI strip
 
-Home and the Drive Test dashboard share one strip (`styles/kpi-strip.css`, `components/KpiSpark.jsx`): a white container holding four transparent tiles. Each tile has a label, a 32px figure, a 12px change line and a 28px sparkline that draws in over 900ms, after which its 8% area fades in. The change line uses `--uep-danger` only when the change is bad, and a flat month reads "No change". Home lifts its first tile as the hero; the dashboard has no hero.
+Home and the Drive Test dashboard (until UEP-74) shared one strip (`styles/kpi-strip.css`, `components/KpiSpark.jsx`): a white container holding four transparent tiles. Each tile has a label, a 32px figure, a 12px change line and a 28px sparkline that draws in over 900ms, after which its 8% area fades in. The change line uses `--uep-danger` only when the change is bad, and a flat month reads "No change". Home lifts its first tile as the hero; the dashboard has no hero.
 
 **Home keeps this standard size.** The Drive Test dashboard uses the **dense dashboard variant** (UEP-04a), scoped under `.dt-page` in `styles/dt-dashboard.css` so Home is never affected:
 

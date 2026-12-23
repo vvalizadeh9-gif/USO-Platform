@@ -61,10 +61,15 @@ def _add_sites(db, n):
     """*n* drive-tested, on-air sites, each with two approved villages."""
     global _added
     from app.models.acceptance import Acceptance
-    from app.models.reference import Province
+    from app.models.reference import Contractor, Province
     from app.models.workitem import Site, Village, WorkItem
 
     province = db.query(Province).order_by(Province.id).first()
+    contractor = db.query(Contractor).order_by(Contractor.id).first()
+    if contractor is None:
+        contractor = Contractor(name="Query DT", type="drive_test", active=True)
+        db.add(contractor)
+        db.flush()
     for _ in range(n):
         _added += 1
         site = Site(site_code=f"QRY-{_added:05d}", province_id=province.id)
@@ -73,7 +78,7 @@ def _add_sites(db, n):
         wi = WorkItem(
             site_id=site.id, site_type="Macro", requested_technology="2G/4G",
             last_stage=C.STAGE_PERM_ONAIR, dt_status="Done",
-            dt_date_gregorian=date(2026, 3, 1),
+            dt_date_gregorian=date(2026, 3, 1), dt_sc_contractor_id=contractor.id,
         )
         db.add(wi)
         db.flush()
@@ -144,8 +149,17 @@ def _dt_overview(db, user):
     analytics.monthly_flow()
 
 
+def _dt_dashboard(db, user):
+    """With one contractor in force, so the basket is counted as well."""
+    from app.models.reference import Contractor
+    from app.services.dt_dashboard import DriveTestDashboard
+
+    contractor_id = db.query(Contractor.id).order_by(Contractor.id).limit(1).scalar()
+    DriveTestDashboard(db, user, contractor_id=contractor_id).summary(1404)
+
+
 @pytest.mark.parametrize(
-    "compute", [_acceptance_overview, _acceptance_trend, _dt_overview]
+    "compute", [_acceptance_overview, _acceptance_trend, _dt_overview, _dt_dashboard]
 )
 def test_queries_do_not_grow_with_the_programme(db, compute):
     _add_sites(db, 10)

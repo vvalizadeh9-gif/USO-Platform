@@ -44,7 +44,7 @@ describe('the shell around a framed page', () => {
   })
 
   it('leaves the other pages as they were', () => {
-    draw('/reports/drive-test')
+    draw('/monthly-plan')
     expect(screen.getByRole('complementary', { name: 'Side bar' })).not.toHaveClass('ik-side')
     expect(document.body).toHaveClass('dark')
   })

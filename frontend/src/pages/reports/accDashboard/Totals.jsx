@@ -1,5 +1,6 @@
 import TotalsRow from '../../../components/insights-kit/TotalsRow'
-import { amount, otherUnit, totalsOf, unitWord } from './model'
+import { amount, otherUnit, unitWord } from '../../../components/insights-kit/format'
+import { totalsOf } from './model'
 
 const ICONS = { tested: 'tested', accepted: 'accepted', remaining: 'remaining', waiting: 'waiting', review: 'waiting', rejected: 'rejected', notFiled: 'notFiled' }
 

@@ -2,8 +2,9 @@
 import { describe, expect, it } from 'vitest'
 import { accxDashboard, accxProgress } from '../../../../e2e/accxFixtures.js'
 import {
-  causesOf, drillParams, monthFacts, monthModel, planKind, remainingOf, rowName, shares, spoken, stepsOf, totalsOf, waitingOf,
+  causesOf, drillParams, monthFacts, monthModel, planKind, remainingOf, rowName, shares, stepsOf, totalsOf, waitingOf,
 } from './model'
+import { spoken } from '../../../components/insights-kit/periods'
 
 const sum = (list) => list.reduce((a, b) => a + b, 0)
 const year = (changes) => ({ data: accxDashboard, progress: accxProgress, stream: 'village', unit: 'villages', allYears: false, oneContractor: false, ...changes })

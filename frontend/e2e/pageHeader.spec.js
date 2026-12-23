@@ -1,11 +1,11 @@
-// UEP-47 smoke: the one 52px page header (Design C) on Drive Test, at 1440×900 and 1366×768, in
-// both themes; Home has its own top bar instead (home.spec.js), and so do the Acceptance dashboard
-// (accDashboard.spec.js) and Explorer (explorer.spec.js). The header is exactly 52px, the dashboard does not scroll, and nothing logs a console error.
+// UEP-47 smoke: the one 52px page header (Design C) on Monthly plan, at 1440×900 and 1366×768, in
+// both themes; Home has its own top bar instead (home.spec.js), and so do the framed
+// pages (shell/framedPages.js). The header is exactly 52px, the page does not scroll, and nothing logs a console error.
 import { expect, test } from '@playwright/test'
 import { signIn } from './mockApi.js'
 
 const PAGES = [
-  { name: 'Drive Test', path: '/reports/drive-test', ready: 'Month by month', fits: true },
+  { name: 'Monthly plan', path: '/monthly-plan', ready: 'Plans', fits: true },
 ]
 
 for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]) {
@@ -31,8 +31,6 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768
           if (p.fits) {
             const doc = await page.evaluate(() => [document.scrollingElement.scrollHeight, window.innerHeight])
             expect(doc[0]).toBeLessThanOrEqual(doc[1])
-            const [sh, ch] = await page.locator('.dtx').evaluate((el) => [el.scrollHeight, el.clientHeight])
-            expect(sh).toBeLessThanOrEqual(ch)
           }
           expect(errors).toEqual([])
         })
@@ -44,10 +42,10 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768
 test.describe('page header interactions', () => {
   test.use({ viewport: { width: 1440, height: 900 } })
 
-  test('Ctrl K and / focus the search; the filter popover applies at once', async ({ page }) => {
+  test('Ctrl K and / focus the search', async ({ page }) => {
     await signIn(page)
-    await page.goto('/reports/drive-test')
-    await expect(page.getByRole('heading', { name: 'Month by month' })).toBeVisible()
+    await page.goto('/monthly-plan')
+    await expect(page.getByTestId('page-header')).toBeVisible()
     const search = page.getByRole('combobox', { name: 'Search sites, villages, provinces and pages' })
     await page.keyboard.press('Control+k')
     await expect(search).toBeFocused()
@@ -56,13 +54,5 @@ test.describe('page header interactions', () => {
     await page.keyboard.press('/')
     await expect(search).toBeFocused()
     await page.keyboard.press('Escape')
-
-    const filters = page.getByRole('button', { name: /^Filters:/ })
-    await filters.click()
-    const panel = page.getByRole('dialog', { name: 'Filters' })
-    await panel.getByRole('group', { name: 'Count by' }).getByRole('button', { name: 'Sites' }).click()
-    await expect(filters).toHaveAttribute('aria-label', /Sites/)
-    await page.keyboard.press('Escape')
-    await expect(filters).toBeFocused()
   })
 })
