@@ -1,4 +1,4 @@
-import { Download, ExternalLink, X } from '../../components/carbon'
+import { Download, ExternalLink, X } from '../../components/lineIcons'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import api from '../../api/client'

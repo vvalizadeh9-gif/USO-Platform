@@ -14,7 +14,7 @@ export default function AppFooter({ data, failed }) {
   return (
     <footer className="hf-footer">
       <span className={`hf-status ${problem ? 'is-down' : ''}`.trim()} role="status">
-        {/* A real health check (UEP-13 §3.14f): a Carbon mark, no dot. */}
+        {/* A real health check (UEP-13 §3.14f): a line mark, no dot. */}
         <Icon name={problem ? 'warning--alt' : 'checkmark--outline'} size={14} />
         {text}
       </span>

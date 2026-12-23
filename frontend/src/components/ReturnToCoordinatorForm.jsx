@@ -1,4 +1,4 @@
-import { ChevronDown, CornerUpLeft } from './carbon'
+import { ChevronDown, CornerUpLeft } from './lineIcons'
 import { useState } from 'react'
 import { ConfirmDialog } from './ui'
 

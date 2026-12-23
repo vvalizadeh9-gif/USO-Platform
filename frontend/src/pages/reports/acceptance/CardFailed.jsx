@@ -1,4 +1,4 @@
-import { AlertCircle, RefreshCw } from '../../../components/carbon'
+import { AlertCircle, RefreshCw } from '../../../components/lineIcons'
 
 /**
  * A source that failed, in the KPI strip's place: the Drive test dashboard's

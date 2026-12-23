@@ -13,14 +13,12 @@
 
 /* ---- 1. Side bar ---- */
 .ik-side {
-  --side: 240px;
-  --row: 40px;
   flex: none;
   box-sizing: border-box;
-  width: var(--side);
+  width: var(--uep-side-w);
   display: flex;
   flex-direction: column;
-  padding: 12px;
+  padding: 12px 10px;
   overflow: auto;
   background: var(--uep-hm-card);
   color: var(--uep-hm-ink);
@@ -38,48 +36,51 @@
   font: var(--uep-weight-semibold) 20px/28px var(--uep-font-title);
   text-decoration: none;
 }
+/* Explorer's top bar has the mark too, at its own size. */
+.ik-side .ik-brand { gap: 10px; margin-bottom: 8px; padding: 0 6px; font-size: 18px; line-height: 24px; }
 .ik-side h2 {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin: 12px 0 6px;
-  padding: 0 8px;
+  gap: 10px;
+  margin: 10px 0 4px;
+  padding: 0 6px;
   font: var(--uep-weight-semibold) 16px/24px var(--uep-font-title);
   letter-spacing: -0.01em;
 }
-.ik-side .uh-tile {
+.ik-side .uh-tile.is-solid {
   --glyph-tile: var(--uep-hm-ink);
   flex: none;
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: var(--uep-hm-r-tile);
+  width: 28px;
+  height: 28px;
+  border-radius: var(--uep-hm-r-label);
   background: var(--uep-hm-ink);
   color: var(--uep-hm-card);
 }
-.ik-side .uh-tile svg { width: 20px; height: 20px; }
+.ik-side .uh-tile svg { width: 18px; height: 18px; }
 .ik-nav {
   display: flex;
   align-items: center;
-  gap: 12px;
-  height: var(--row);
-  padding: 0 12px;
-  border-radius: var(--uep-hm-r-tile);
+  gap: 10px;
+  height: var(--uep-side-row);
+  padding: 0 10px;
+  border-radius: var(--uep-hm-r-chip);
   color: var(--uep-hm-sub);
-  font-size: 16px;
-  font-weight: var(--uep-weight-semibold);
-  line-height: 24px;
+  font-size: 14px;
+  font-weight: var(--uep-weight-medium);
+  line-height: 20px;
   white-space: nowrap;
   text-decoration: none;
   transition: background-color var(--uep-hm-fast), color var(--uep-hm-fast);
 }
 .ik-nav:hover { background: var(--uep-hm-fill); color: var(--uep-hm-ink); }
-.ik-nav[aria-current], .ik-nav[aria-current]:hover { background: none; color: var(--uep-hm-ink); }
+.ik-nav[aria-current], .ik-nav[aria-current]:hover { background: none; color: var(--uep-hm-ink); font-weight: var(--uep-weight-semibold); }
 /* The current page's yellow, one element that glides from page to page. */
 .ik-side nav { position: relative; isolation: isolate; }
-.ik-nav-pill { position: absolute; z-index: -1; border-radius: var(--uep-hm-r-tile); background: var(--uep-hm-yellow); pointer-events: none; }
-.ik-side h3 { margin: 12px 0 4px; padding: 0 12px; color: var(--uep-hm-sub); font: var(--uep-weight-semibold) 14px/20px var(--uep-font-text); }
+.ik-nav-pill { position: absolute; z-index: -1; border-radius: var(--uep-hm-r-chip); background: var(--uep-hm-yellow); pointer-events: none; }
+/* A group's caption is a heading: bold ink over the grey page names. */
+.ik-side h3 { margin: 14px 0 4px; padding: 0 10px; color: var(--uep-hm-ink); font: var(--uep-weight-bold) 14px/20px var(--uep-font-text); }
 .ik-nav small { margin-left: auto; color: var(--uep-hm-ink); font-size: 14px; font-weight: var(--uep-weight-semibold); font-variant-numeric: tabular-nums; }
 .ik-nav small.is-others { color: var(--uep-hm-sub); font-weight: var(--uep-weight-regular); }
 
@@ -644,9 +645,6 @@ html[data-uep-motion='reduce'] :is(.ik-side, .ik-page, .ik-drawer-root, .ik-tip)
 @media (min-height: 850px) { .ik-board { grid-template-rows: minmax(0, 1.25fr) minmax(260px, 1fr); } }
 @media (max-height: 800px) { .ik-page { --top: 56px; } }
 @media (max-height: 740px) { .ik-page { --foot: 24px; } .ik-board { grid-template-rows: minmax(0, 1fr) 240px; } }
-@media (min-width: 1500px) {
-  .ik-side { --side: 256px; --row: 44px; }
-}
 @media (min-width: 1500px) and (min-height: 850px) {
   .ik-page { --gap: 20px; }
   .ik-card { padding: 16px 24px 20px; }
@@ -668,8 +666,6 @@ html[data-uep-motion='reduce'] :is(.ik-side, .ik-page, .ik-drawer-root, .ik-tip)
   .ik-field { max-width: 168px; padding: 0 8px 0 12px; }
 }
 @media (max-width: 1340px) {
-  .ik-side { --side: 224px; }
-  .ik-nav { gap: 8px; padding: 0 8px; }
   .ik-head { gap: 12px; }
   .ik-head h1 { font-size: 28px; line-height: 36px; }
   .ik-words:not(.is-small) button { padding: 0 10px; }

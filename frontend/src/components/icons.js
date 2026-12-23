@@ -1,393 +1,121 @@
-// The UEP icon set: IBM Carbon (Apache 2.0), bundled from node_modules, so no
-// icon is fetched at run time. No other pack is mixed in on UEP-foundation
-// pages. Each icon has Carbon's 16px glyph and its 20px glyph; the Icon
-// component picks the one drawn for the size asked for.
-import chartStacked16 from '@carbon/icons/es/chart--stacked/16.js'
-import chartStacked20 from '@carbon/icons/es/chart--stacked/20.js'
-import map16 from '@carbon/icons/es/map/16.js'
-import map20 from '@carbon/icons/es/map/20.js'
-import trophy16 from '@carbon/icons/es/trophy/16.js'
-import trophy20 from '@carbon/icons/es/trophy/20.js'
-import book16 from '@carbon/icons/es/book/16.js'
-import book20 from '@carbon/icons/es/book/20.js'
-import dataTable16 from '@carbon/icons/es/data-table/16.js'
-import dataTable20 from '@carbon/icons/es/data-table/20.js'
-import maximize16 from '@carbon/icons/es/maximize/16.js'
-import maximize20 from '@carbon/icons/es/maximize/20.js'
-import minimize16 from '@carbon/icons/es/minimize/16.js'
-import minimize20 from '@carbon/icons/es/minimize/20.js'
-import car16 from '@carbon/icons/es/car/16.js'
-import car20 from '@carbon/icons/es/car/20.js'
-import portfolio16 from '@carbon/icons/es/portfolio/16.js'
-import portfolio20 from '@carbon/icons/es/portfolio/20.js'
-import connectionSignal16 from '@carbon/icons/es/connection-signal/16.js'
-import connectionSignal20 from '@carbon/icons/es/connection-signal/20.js'
-import building16 from '@carbon/icons/es/building/16.js'
-import building20 from '@carbon/icons/es/building/20.js'
-import taskComplete16 from '@carbon/icons/es/task--complete/16.js'
-import taskComplete20 from '@carbon/icons/es/task--complete/20.js'
-import hourglass16 from '@carbon/icons/es/hourglass/16.js'
-import hourglass20 from '@carbon/icons/es/hourglass/20.js'
-import meter16 from '@carbon/icons/es/meter/16.js'
-import meter20 from '@carbon/icons/es/meter/20.js'
-import pending16 from '@carbon/icons/es/pending/16.js'
-import pending20 from '@carbon/icons/es/pending/20.js'
-import caretUp16 from '@carbon/icons/es/caret--up/16.js'
-import caretUp20 from '@carbon/icons/es/caret--up/20.js'
-import caretDown16 from '@carbon/icons/es/caret--down/16.js'
-import caretDown20 from '@carbon/icons/es/caret--down/20.js'
-import close16 from '@carbon/icons/es/close/16.js'
-import close20 from '@carbon/icons/es/close/20.js'
-import download16 from '@carbon/icons/es/download/16.js'
-import download20 from '@carbon/icons/es/download/20.js'
-import undo16 from '@carbon/icons/es/undo/16.js'
-import undo20 from '@carbon/icons/es/undo/20.js'
-import document16 from '@carbon/icons/es/document/16.js'
-import document20 from '@carbon/icons/es/document/20.js'
-import recentlyViewed16 from '@carbon/icons/es/recently-viewed/16.js'
-import recentlyViewed20 from '@carbon/icons/es/recently-viewed/20.js'
-import attachment16 from '@carbon/icons/es/attachment/16.js'
-import attachment20 from '@carbon/icons/es/attachment/20.js'
-import checkmarkFilled16 from '@carbon/icons/es/checkmark--filled/16.js'
-import checkmarkFilled20 from '@carbon/icons/es/checkmark--filled/20.js'
-import arrowLeft16 from '@carbon/icons/es/arrow--left/16.js'
-import arrowLeft20 from '@carbon/icons/es/arrow--left/20.js'
-import arrowRight16 from '@carbon/icons/es/arrow--right/16.js'
-import arrowRight20 from '@carbon/icons/es/arrow--right/20.js'
-import checkmark16 from '@carbon/icons/es/checkmark/16.js'
-import checkmark20 from '@carbon/icons/es/checkmark/20.js'
-import directionFork16 from '@carbon/icons/es/direction--fork/16.js'
-import directionFork20 from '@carbon/icons/es/direction--fork/20.js'
-import time16 from '@carbon/icons/es/time/16.js'
-import time20 from '@carbon/icons/es/time/20.js'
-import tools16 from '@carbon/icons/es/tools/16.js'
-import tools20 from '@carbon/icons/es/tools/20.js'
-import calendar16 from '@carbon/icons/es/calendar/16.js'
-import chat16 from '@carbon/icons/es/chat/16.js'
-import chat20 from '@carbon/icons/es/chat/20.js'
-import calendar20 from '@carbon/icons/es/calendar/20.js'
-import taskApproved16 from '@carbon/icons/es/task--approved/16.js'
-import taskApproved20 from '@carbon/icons/es/task--approved/20.js'
-import dataCheck16 from '@carbon/icons/es/data--check/16.js'
-import dataCheck20 from '@carbon/icons/es/data--check/20.js'
-import toolKit16 from '@carbon/icons/es/tool-kit/16.js'
-import toolKit20 from '@carbon/icons/es/tool-kit/20.js'
-import cellTower16 from '@carbon/icons/es/cell-tower/16.js'
-import cellTower20 from '@carbon/icons/es/cell-tower/20.js'
-import certificateCheck16 from '@carbon/icons/es/certificate--check/16.js'
-import certificateCheck20 from '@carbon/icons/es/certificate--check/20.js'
-import chartColumn16 from '@carbon/icons/es/chart--column/16.js'
-import chartColumn20 from '@carbon/icons/es/chart--column/20.js'
-import chevronDown16 from '@carbon/icons/es/chevron--down/16.js'
-import chevronDown20 from '@carbon/icons/es/chevron--down/20.js'
-import chevronRight16 from '@carbon/icons/es/chevron--right/16.js'
-import chevronRight20 from '@carbon/icons/es/chevron--right/20.js'
-import dataBase16 from '@carbon/icons/es/data--base/16.js'
-import dataBase20 from '@carbon/icons/es/data--base/20.js'
-import errorFilled16 from '@carbon/icons/es/error--filled/16.js'
-import errorFilled20 from '@carbon/icons/es/error--filled/20.js'
-import home16 from '@carbon/icons/es/home/16.js'
-import home20 from '@carbon/icons/es/home/20.js'
-import logout16 from '@carbon/icons/es/logout/16.js'
-import logout20 from '@carbon/icons/es/logout/20.js'
-import login16 from '@carbon/icons/es/login/16.js'
-import login20 from '@carbon/icons/es/login/20.js'
-import notification16 from '@carbon/icons/es/notification/16.js'
-import notification20 from '@carbon/icons/es/notification/20.js'
-import password16 from '@carbon/icons/es/password/16.js'
-import password20 from '@carbon/icons/es/password/20.js'
-import renew16 from '@carbon/icons/es/renew/16.js'
-import renew20 from '@carbon/icons/es/renew/20.js'
-import search16 from '@carbon/icons/es/search/16.js'
-import search20 from '@carbon/icons/es/search/20.js'
-import settings16 from '@carbon/icons/es/settings/16.js'
-import settings20 from '@carbon/icons/es/settings/20.js'
-import switcher16 from '@carbon/icons/es/switcher/16.js'
-import switcher20 from '@carbon/icons/es/switcher/20.js'
-import task16 from '@carbon/icons/es/task/16.js'
-import task20 from '@carbon/icons/es/task/20.js'
-import user16 from '@carbon/icons/es/user/16.js'
-import user20 from '@carbon/icons/es/user/20.js'
-import view16 from '@carbon/icons/es/view/16.js'
-import view20 from '@carbon/icons/es/view/20.js'
-import viewOff16 from '@carbon/icons/es/view--off/16.js'
-import viewOff20 from '@carbon/icons/es/view--off/20.js'
-import warningAlt16 from '@carbon/icons/es/warning--alt/16.js'
-import warningAlt20 from '@carbon/icons/es/warning--alt/20.js'
-import flag16 from '@carbon/icons/es/flag/16.js'
-import flag20 from '@carbon/icons/es/flag/20.js'
-import checkmarkOutline16 from '@carbon/icons/es/checkmark--outline/16.js'
-import checkmarkOutline20 from '@carbon/icons/es/checkmark--outline/20.js'
-import settingsAdjust16 from '@carbon/icons/es/settings--adjust/16.js'
-import settingsAdjust20 from '@carbon/icons/es/settings--adjust/20.js'
-import location16 from '@carbon/icons/es/location/16.js'
-import location20 from '@carbon/icons/es/location/20.js'
-import userMultiple16 from '@carbon/icons/es/user--multiple/16.js'
-import userMultiple20 from '@carbon/icons/es/user--multiple/20.js'
-import chevronLeft16 from '@carbon/icons/es/chevron--left/16.js'
-import chevronLeft20 from '@carbon/icons/es/chevron--left/20.js'
-import filter16 from '@carbon/icons/es/filter/16.js'
-import filter20 from '@carbon/icons/es/filter/20.js'
-import copy16 from '@carbon/icons/es/copy/16.js'
-import copy20 from '@carbon/icons/es/copy/20.js'
-import arrowUp16 from '@carbon/icons/es/arrow--up/16.js'
-import arrowUp20 from '@carbon/icons/es/arrow--up/20.js'
-import arrowDown16 from '@carbon/icons/es/arrow--down/16.js'
-import arrowDown20 from '@carbon/icons/es/arrow--down/20.js'
-import enterprise16 from '@carbon/icons/es/enterprise/16.js'
-import enterprise20 from '@carbon/icons/es/enterprise/20.js'
-import return16 from '@carbon/icons/es/return/16.js'
-import return20 from '@carbon/icons/es/return/20.js'
-import phone16 from '@carbon/icons/es/phone/16.js'
-import phone20 from '@carbon/icons/es/phone/20.js'
-import save16 from '@carbon/icons/es/save/16.js'
-import save20 from '@carbon/icons/es/save/20.js'
-import warning16 from '@carbon/icons/es/warning/16.js'
-import warning20 from '@carbon/icons/es/warning/20.js'
-import activity16 from '@carbon/icons/es/activity/16.js'
-import activity20 from '@carbon/icons/es/activity/20.js'
-import add16 from '@carbon/icons/es/add/16.js'
-import add20 from '@carbon/icons/es/add/20.js'
-import archive16 from '@carbon/icons/es/archive/16.js'
-import archive20 from '@carbon/icons/es/archive/20.js'
-import arrowDownRight16 from '@carbon/icons/es/arrow--down-right/16.js'
-import arrowDownRight20 from '@carbon/icons/es/arrow--down-right/20.js'
-import arrowUpRight16 from '@carbon/icons/es/arrow--up-right/16.js'
-import arrowUpRight20 from '@carbon/icons/es/arrow--up-right/20.js'
-import arrowsHorizontal16 from '@carbon/icons/es/arrows--horizontal/16.js'
-import arrowsHorizontal20 from '@carbon/icons/es/arrows--horizontal/20.js'
-import cloudUpload16 from '@carbon/icons/es/cloud--upload/16.js'
-import cloudUpload20 from '@carbon/icons/es/cloud--upload/20.js'
-import compare16 from '@carbon/icons/es/compare/16.js'
-import compare20 from '@carbon/icons/es/compare/20.js'
-import dashboard16 from '@carbon/icons/es/dashboard/16.js'
-import dashboard20 from '@carbon/icons/es/dashboard/20.js'
-import documentBlank16 from '@carbon/icons/es/document--blank/16.js'
-import documentBlank20 from '@carbon/icons/es/document--blank/20.js'
-import dotMark16 from '@carbon/icons/es/dot-mark/16.js'
-import dotMark20 from '@carbon/icons/es/dot-mark/20.js'
-import edit16 from '@carbon/icons/es/edit/16.js'
-import edit20 from '@carbon/icons/es/edit/20.js'
-import help16 from '@carbon/icons/es/help/16.js'
-import help20 from '@carbon/icons/es/help/20.js'
-import information16 from '@carbon/icons/es/information/16.js'
-import information20 from '@carbon/icons/es/information/20.js'
-import launch16 from '@carbon/icons/es/launch/16.js'
-import launch20 from '@carbon/icons/es/launch/20.js'
-import link16 from '@carbon/icons/es/link/16.js'
-import link20 from '@carbon/icons/es/link/20.js'
-import listChecked16 from '@carbon/icons/es/list--checked/16.js'
-import listChecked20 from '@carbon/icons/es/list--checked/20.js'
-import locationFilled16 from '@carbon/icons/es/location--filled/16.js'
-import locationFilled20 from '@carbon/icons/es/location--filled/20.js'
-import locked16 from '@carbon/icons/es/locked/16.js'
-import locked20 from '@carbon/icons/es/locked/20.js'
-import misuse16 from '@carbon/icons/es/misuse/16.js'
-import misuse20 from '@carbon/icons/es/misuse/20.js'
-import repeat16 from '@carbon/icons/es/repeat/16.js'
-import repeat20 from '@carbon/icons/es/repeat/20.js'
-import scales16 from '@carbon/icons/es/scales/16.js'
-import scales20 from '@carbon/icons/es/scales/20.js'
-import security16 from '@carbon/icons/es/security/16.js'
-import security20 from '@carbon/icons/es/security/20.js'
-import send16 from '@carbon/icons/es/send/16.js'
-import send20 from '@carbon/icons/es/send/20.js'
-import playFilled16 from '@carbon/icons/es/play--filled/16.js'
-import pauseFilled16 from '@carbon/icons/es/pause--filled/16.js'
-import restart16 from '@carbon/icons/es/restart/16.js'
-import subtract16 from '@carbon/icons/es/subtract/16.js'
-import subtract20 from '@carbon/icons/es/subtract/20.js'
-import table16 from '@carbon/icons/es/table/16.js'
-import table20 from '@carbon/icons/es/table/20.js'
-import network316 from '@carbon/icons/es/network--3/16.js'
-import network320 from '@carbon/icons/es/network--3/20.js'
-import timer16 from '@carbon/icons/es/timer/16.js'
-import timer20 from '@carbon/icons/es/timer/20.js'
-import trashCan16 from '@carbon/icons/es/trash-can/16.js'
-import trashCan20 from '@carbon/icons/es/trash-can/20.js'
-import unlink16 from '@carbon/icons/es/unlink/16.js'
-import unlink20 from '@carbon/icons/es/unlink/20.js'
-import upload16 from '@carbon/icons/es/upload/16.js'
-import upload20 from '@carbon/icons/es/upload/20.js'
-import userFollow16 from '@carbon/icons/es/user--follow/16.js'
-import userFollow20 from '@carbon/icons/es/user--follow/20.js'
-import searchLocate16 from '@carbon/icons/es/search--locate/16.js'
-import searchLocate20 from '@carbon/icons/es/search--locate/20.js'
-import chevronUp16 from '@carbon/icons/es/chevron--up/16.js'
-import chevronUp20 from '@carbon/icons/es/chevron--up/20.js'
-import zoomIn16 from '@carbon/icons/es/zoom--in/16.js'
-import zoomIn20 from '@carbon/icons/es/zoom--in/20.js'
-import zoomOut16 from '@carbon/icons/es/zoom--out/16.js'
-import zoomOut20 from '@carbon/icons/es/zoom--out/20.js'
-import documentPdf16 from '@carbon/icons/es/document--pdf/16.js'
-import documentPdf20 from '@carbon/icons/es/document--pdf/20.js'
-import image16 from '@carbon/icons/es/image/16.js'
-import image20 from '@carbon/icons/es/image/20.js'
-import upgrade16 from '@carbon/icons/es/upgrade/16.js'
-import upgrade20 from '@carbon/icons/es/upgrade/20.js'
-import inventoryManagement16 from '@carbon/icons/es/inventory-management/16.js'
-import inventoryManagement20 from '@carbon/icons/es/inventory-management/20.js'
-import email16 from '@carbon/icons/es/email/16.js'
-import email20 from '@carbon/icons/es/email/20.js'
-// UEP-47: the rail's theme switch and collapse toggle.
-import asleep16 from '@carbon/icons/es/asleep/16.js'
-import asleep20 from '@carbon/icons/es/asleep/20.js'
-import light16 from '@carbon/icons/es/light/16.js'
-import light20 from '@carbon/icons/es/light/20.js'
-import sidePanelClose16 from '@carbon/icons/es/side-panel--close/16.js'
-import sidePanelClose20 from '@carbon/icons/es/side-panel--close/20.js'
-import sidePanelOpen16 from '@carbon/icons/es/side-panel--open/16.js'
-import sidePanelOpen20 from '@carbon/icons/es/side-panel--open/20.js'
+// The UEP icon set: Phosphor bold (MIT), one path each on a 256 grid, the same
+// line icons as the Insights, work and Admin pages (insights-kit/glyphs.js),
+// so an icon looks the same on every page. Nothing is fetched at run time.
+import { GLYPHS } from './insights-kit/glyphs'
 
-/**
- * @typedef {{ elem: string, attrs: Record<string, string | number>, content?: CarbonNode[] }} CarbonNode
- * @typedef {CarbonNode & { name: string, size: number }} CarbonGlyph
- */
-
-/** Purpose → glyphs. The left column is the name pages use. */
+/** Name → path. Every glyph, plus the purposes the `Icon` component names. */
 export const ICONS = Object.freeze({
-  home: { 16: home16, 20: home20 },
-  task: { 16: task16, 20: task20 },
-  'cell-tower': { 16: cellTower16, 20: cellTower20 },
-  'certificate--check': { 16: certificateCheck16, 20: certificateCheck20 },
-  calendar: { 16: calendar16, 20: calendar20 },
-  'chart--column': { 16: chartColumn16, 20: chartColumn20 },
-  'data--base': { 16: dataBase16, 20: dataBase20 },
-  settings: { 16: settings16, 20: settings20 },
-  switcher: { 16: switcher16, 20: switcher20 },
-  search: { 16: search16, 20: search20 },
-  notification: { 16: notification16, 20: notification20 },
-  'chevron--down': { 16: chevronDown16, 20: chevronDown20 },
-  'chevron--right': { 16: chevronRight16, 20: chevronRight20 },
-  // UEP-27: Home's change against 7 days ago.
-  'caret--up': { 16: caretUp16, 20: caretUp20 },
-  'caret--down': { 16: caretDown16, 20: caretDown20 },
-  'arrow--left': { 16: arrowLeft16, 20: arrowLeft20 },
-  user: { 16: user16, 20: user20 },
-  password: { 16: password16, 20: password20 },
-  login: { 16: login16, 20: login20 },
-  logout: { 16: logout16, 20: logout20 },
-  view: { 16: view16, 20: view20 },
-  'view--off': { 16: viewOff16, 20: viewOff20 },
-  renew: { 16: renew16, 20: renew20 },
-  'warning--alt': { 16: warningAlt16, 20: warningAlt20 },
-  'error--filled': { 16: errorFilled16, 20: errorFilled20 },
-  'arrow--right': { 16: arrowRight16, 20: arrowRight20 },
-  'checkmark': { 16: checkmark16, 20: checkmark20 },
-  'direction--fork': { 16: directionFork16, 20: directionFork20 },
-  'time': { 16: time16, 20: time20 },
-  'tools': { 16: tools16, 20: tools20 },
-  'close': { 16: close16, 20: close20 },
-  'download': { 16: download16, 20: download20 },
-  'undo': { 16: undo16, 20: undo20 },
-  'document': { 16: document16, 20: document20 },
-  'recently-viewed': { 16: recentlyViewed16, 20: recentlyViewed20 },
-  'attachment': { 16: attachment16, 20: attachment20 },
-  'checkmark--filled': { 16: checkmarkFilled16, 20: checkmarkFilled20 },
-  'flag': { 16: flag16, 20: flag20 },
-  'checkmark--outline': { 16: checkmarkOutline16, 20: checkmarkOutline20 },
-  'settings--adjust': { 16: settingsAdjust16, 20: settingsAdjust20 },
-  location: { 16: location16, 20: location20 },
-  'user--multiple': { 16: userMultiple16, 20: userMultiple20 },
-  'chevron--left': { 16: chevronLeft16, 20: chevronLeft20 },
-  // Explorer's record page (UEP-11).
-  'car': { 16: car16, 20: car20 },
-  'portfolio': { 16: portfolio16, 20: portfolio20 },
-  'connection-signal': { 16: connectionSignal16, 20: connectionSignal20 },
-  'building': { 16: building16, 20: building20 },
-  'task--complete': { 16: taskComplete16, 20: taskComplete20 },
-  'hourglass': { 16: hourglass16, 20: hourglass20 },
-  'meter': { 16: meter16, 20: meter20 },
-  'pending': { 16: pending16, 20: pending20 },
-  // Explorer's list (UEP-11a).
-  'filter': { 16: filter16, 20: filter20 },
-  'copy': { 16: copy16, 20: copy20 },
-  'arrow--up': { 16: arrowUp16, 20: arrowUp20 },
-  'arrow--down': { 16: arrowDown16, 20: arrowDown20 },
-  // Header search results (UEP-12).
-  'enterprise': { 16: enterprise16, 20: enterprise20 },
-  'return': { 16: return16, 20: return20 },
-  'warning': { 16: warning16, 20: warning20 },
-  'activity': { 16: activity16, 20: activity20 },
-  'add': { 16: add16, 20: add20 },
-  'archive': { 16: archive16, 20: archive20 },
-  'arrow--down-right': { 16: arrowDownRight16, 20: arrowDownRight20 },
-  'arrow--up-right': { 16: arrowUpRight16, 20: arrowUpRight20 },
-  'arrows--horizontal': { 16: arrowsHorizontal16, 20: arrowsHorizontal20 },
-  'cloud--upload': { 16: cloudUpload16, 20: cloudUpload20 },
-  'compare': { 16: compare16, 20: compare20 },
-  'dashboard': { 16: dashboard16, 20: dashboard20 },
-  'document--blank': { 16: documentBlank16, 20: documentBlank20 },
-  'dot-mark': { 16: dotMark16, 20: dotMark20 },
-  'edit': { 16: edit16, 20: edit20 },
-  'help': { 16: help16, 20: help20 },
-  'information': { 16: information16, 20: information20 },
-  'launch': { 16: launch16, 20: launch20 },
-  'link': { 16: link16, 20: link20 },
-  'list--checked': { 16: listChecked16, 20: listChecked20 },
-  'location--filled': { 16: locationFilled16, 20: locationFilled20 },
-  'locked': { 16: locked16, 20: locked20 },
-  'misuse': { 16: misuse16, 20: misuse20 },
-  'repeat': { 16: repeat16, 20: repeat20 },
-  'scales': { 16: scales16, 20: scales20 },
-  'security': { 16: security16, 20: security20 },
-  'send': { 16: send16, 20: send20 },
-  'play--filled': { 16: playFilled16, 20: playFilled16 },
-  'pause--filled': { 16: pauseFilled16, 20: pauseFilled16 },
-  'restart': { 16: restart16, 20: restart16 },
-  'subtract': { 16: subtract16, 20: subtract20 },
-  'table': { 16: table16, 20: table20 },
-  'network--3': { 16: network316, 20: network320 },
-  'timer': { 16: timer16, 20: timer20 },
-  'trash-can': { 16: trashCan16, 20: trashCan20 },
-  'unlink': { 16: unlink16, 20: unlink20 },
-  'upload': { 16: upload16, 20: upload20 },
-  'user--follow': { 16: userFollow16, 20: userFollow20 },
-  'search--locate': { 16: searchLocate16, 20: searchLocate20 },
-  'chevron--up': { 16: chevronUp16, 20: chevronUp20 },
-  'task--approved': { 16: taskApproved16, 20: taskApproved20 },
-  'data--check': { 16: dataCheck16, 20: dataCheck20 },
-  'tool-kit': { 16: toolKit16, 20: toolKit20 },
-  // UEP-16 evidence viewer.
-  'zoom--in': { 16: zoomIn16, 20: zoomIn20 },
-  'zoom--out': { 16: zoomOut16, 20: zoomOut20 },
-  'document--pdf': { 16: documentPdf16, 20: documentPdf20 },
-  'image': { 16: image16, 20: image20 },
-  'email': { 16: email16, 20: email20 },
-  'upgrade': { 16: upgrade16, 20: upgrade20 },
-  // UEP-22 Insights › Acceptance baskets.
-  'inventory-management': { 16: inventoryManagement16, 20: inventoryManagement20 },
-  // UEP-26 sign-in help panel and Admin › Sign-in page.
-  'phone': { 16: phone16, 20: phone20 },
-  'save': { 16: save16, 20: save20 },
-  // UEP-32 letter viewer: the Excel tab and full screen.
-  'data-table': { 16: dataTable16, 20: dataTable20 },
-  'maximize': { 16: maximize16, 20: maximize20 },
-  'minimize': { 16: minimize16, 20: minimize20 },
-  // UEP-41 notification center: a comment row's tile.
-  'chat': { 16: chat16, 20: chat20 },
-  // UEP-47 rail.
-  'asleep': { 16: asleep16, 20: asleep20 },
-  'light': { 16: light16, 20: light20 },
-  'side-panel--close': { 16: sidePanelClose16, 20: sidePanelClose20 },
-  'side-panel--open': { 16: sidePanelOpen16, 20: sidePanelOpen20 },
-  // UEP-51 Insights rail.
-  'chart--stacked': { 16: chartStacked16, 20: chartStacked20 },
-  'map': { 16: map16, 20: map20 },
-  'trophy': { 16: trophy16, 20: trophy20 },
-  'book': { 16: book16, 20: book20 },
+  ...GLYPHS,
+  // Another name for a glyph.
+  task: GLYPHS.acceptance,
+  'cell-tower': GLYPHS.tests,
+  'certificate--check': GLYPHS.seal,
+  'data--base': GLYPHS.database,
+  notification: GLYPHS.bell,
+  'chevron--right': GLYPHS.chevron,
+  'arrow--left': GLYPHS.back,
+  password: GLYPHS.key,
+  login: GLYPHS['sign-in'],
+  view: GLYPHS.eye,
+  'arrow--right': GLYPHS.arrow,
+  checkmark: GLYPHS.tick,
+  time: GLYPHS.clock,
+  document: GLYPHS.file,
+  'recently-viewed': GLYPHS.history,
+  'checkmark--outline': GLYPHS.approved,
+  location: GLYPHS.pin,
+  'user--multiple': GLYPHS.users,
+  'chevron--left': GLYPHS.left,
+  'connection-signal': GLYPHS['drive-test'],
+  hourglass: GLYPHS.gaps,
+  enterprise: GLYPHS.buildings,
+  add: GLYPHS.plus,
+  information: GLYPHS.info,
+  'list--checked': GLYPHS.list,
+  locked: GLYPHS.lock,
+  security: GLYPHS.shield,
+  subtract: GLYPHS.minus,
+  'trash-can': GLYPHS.trash,
+  'user--follow': GLYPHS.assign,
+  'task--approved': GLYPHS.acceptance,
+  'data--check': GLYPHS.tests,
+  'tool-kit': GLYPHS.basket,
+  'zoom--in': GLYPHS['zoom-in'],
+  'zoom--out': GLYPHS['zoom-out'],
+  'inventory-management': GLYPHS.tray,
+  'data-table': GLYPHS.table,
+  maximize: GLYPHS['full-screen'],
+  chat: GLYPHS.comment,
+  'chart--stacked': GLYPHS.status,
+  trophy: GLYPHS.ranking,
+  // Drawn only through Icon. The carets, dot, filled marks and the player's
+  // buttons are Phosphor fill: they are solid shapes.
+  'chart--column': 'M224,196h-4V40a12,12,0,0,0-12-12H152a12,12,0,0,0-12,12V76H96A12,12,0,0,0,84,88v36H48a12,12,0,0,0-12,12v60H32a12,12,0,0,0,0,24H224a12,12,0,0,0,0-24ZM164,52h32V196H164Zm-56,48h32v96H108ZM60,148H84v48H60Z',
+  settings: 'M128,76a52,52,0,1,0,52,52A52.06,52.06,0,0,0,128,76Zm0,80a28,28,0,1,1,28-28A28,28,0,0,1,128,156Zm113.86-49.57A12,12,0,0,0,236,98.34L208.21,82.49l-.11-31.31a12,12,0,0,0-4.25-9.12,116,116,0,0,0-38-21.41,12,12,0,0,0-9.68.89L128,37.27,99.83,21.53a12,12,0,0,0-9.7-.9,116.06,116.06,0,0,0-38,21.47,12,12,0,0,0-4.24,9.1l-.14,31.34L20,98.35a12,12,0,0,0-5.85,8.11,110.7,110.7,0,0,0,0,43.11A12,12,0,0,0,20,157.66l27.82,15.85.11,31.31a12,12,0,0,0,4.25,9.12,116,116,0,0,0,38,21.41,12,12,0,0,0,9.68-.89L128,218.73l28.14,15.74a12,12,0,0,0,9.7.9,116.06,116.06,0,0,0,38-21.47,12,12,0,0,0,4.24-9.1l.14-31.34,27.81-15.81a12,12,0,0,0,5.85-8.11A110.7,110.7,0,0,0,241.86,106.43Zm-22.63,33.18-26.88,15.28a11.94,11.94,0,0,0-4.55,4.59c-.54,1-1.11,1.93-1.7,2.88a12,12,0,0,0-1.83,6.31L184.13,199a91.83,91.83,0,0,1-21.07,11.87l-27.15-15.19a12,12,0,0,0-5.86-1.53h-.29c-1.14,0-2.3,0-3.44,0a12.08,12.08,0,0,0-6.14,1.51L93,210.82A92.27,92.27,0,0,1,71.88,199l-.11-30.24a12,12,0,0,0-1.83-6.32c-.58-.94-1.16-1.91-1.7-2.88A11.92,11.92,0,0,0,63.7,155L36.8,139.63a86.53,86.53,0,0,1,0-23.24l26.88-15.28a12,12,0,0,0,4.55-4.58c.54-1,1.11-1.94,1.7-2.89a12,12,0,0,0,1.83-6.31L71.87,57A91.83,91.83,0,0,1,92.94,45.17l27.15,15.19a11.92,11.92,0,0,0,6.15,1.52c1.14,0,2.3,0,3.44,0a12.08,12.08,0,0,0,6.14-1.51L163,45.18A92.27,92.27,0,0,1,184.12,57l.11,30.24a12,12,0,0,0,1.83,6.32c.58.94,1.16,1.91,1.7,2.88A11.92,11.92,0,0,0,192.3,101l26.9,15.33A86.53,86.53,0,0,1,219.23,139.61Z',
+  switcher: 'M76,60A16,16,0,1,1,60,44,16,16,0,0,1,76,60Zm52-16a16,16,0,1,0,16,16A16,16,0,0,0,128,44Zm68,32a16,16,0,1,0-16-16A16,16,0,0,0,196,76ZM60,112a16,16,0,1,0,16,16A16,16,0,0,0,60,112Zm68,0a16,16,0,1,0,16,16A16,16,0,0,0,128,112Zm68,0a16,16,0,1,0,16,16A16,16,0,0,0,196,112ZM60,180a16,16,0,1,0,16,16A16,16,0,0,0,60,180Zm68,0a16,16,0,1,0,16,16A16,16,0,0,0,128,180Zm68,0a16,16,0,1,0,16,16A16,16,0,0,0,196,180Z',
+  'chevron--down': 'M216.49,104.49l-80,80a12,12,0,0,1-17,0l-80-80a12,12,0,0,1,17-17L128,159l71.51-71.52a12,12,0,0,1,17,17Z',
+  'caret--up': 'M215.39,163.06A8,8,0,0,1,208,168H48a8,8,0,0,1-5.66-13.66l80-80a8,8,0,0,1,11.32,0l80,80A8,8,0,0,1,215.39,163.06Z',
+  'caret--down': 'M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,48,88H208a8,8,0,0,1,5.66,13.66Z',
+  logout: 'M124,216a12,12,0,0,1-12,12H48a12,12,0,0,1-12-12V40A12,12,0,0,1,48,28h64a12,12,0,0,1,0,24H60V204h52A12,12,0,0,1,124,216Zm108.49-96.49-40-40a12,12,0,0,0-17,17L195,116H112a12,12,0,0,0,0,24h83l-19.52,19.51a12,12,0,0,0,17,17l40-40A12,12,0,0,0,232.49,119.51Z',
+  'view--off': 'M56.88,31.93A12,12,0,1,0,39.12,48.07l16,17.65C20.67,88.66,5.72,121.58,5,123.13a12.08,12.08,0,0,0,0,9.75c.37.82,9.13,20.26,28.49,39.61C59.37,198.34,92,212,128,212a131.34,131.34,0,0,0,51-10l20.09,22.1a12,12,0,0,0,17.76-16.14ZM128,188c-29.59,0-55.47-10.73-76.91-31.88A130.69,130.69,0,0,1,29.52,128c5.27-9.31,18.79-29.9,42-44.29l90.09,99.11A109.33,109.33,0,0,1,128,188Zm123-55.12c-.36.81-9,20-28,39.16a12,12,0,1,1-17-16.9A130.48,130.48,0,0,0,226.48,128a130.36,130.36,0,0,0-21.57-28.12C183.46,78.73,157.59,68,128,68c-3.35,0-6.7.14-10,.42a12,12,0,1,1-2-23.91c3.93-.34,8-.51,12-.51,36,0,68.63,13.67,94.49,39.52,19.35,19.35,28.11,38.8,28.48,39.61A12.08,12.08,0,0,1,251,132.88Z',
+  'warning--alt': 'M240.26,186.1,152.81,34.23h0a28.74,28.74,0,0,0-49.62,0L15.74,186.1a27.45,27.45,0,0,0,0,27.71A28.31,28.31,0,0,0,40.55,228h174.9a28.31,28.31,0,0,0,24.79-14.19A27.45,27.45,0,0,0,240.26,186.1Zm-20.8,15.7a4.46,4.46,0,0,1-4,2.2H40.55a4.46,4.46,0,0,1-4-2.2,3.56,3.56,0,0,1,0-3.73L124,46.2a4.77,4.77,0,0,1,8,0l87.44,151.87A3.56,3.56,0,0,1,219.46,201.8ZM116,136V104a12,12,0,0,1,24,0v32a12,12,0,0,1-24,0Zm28,40a16,16,0,1,1-16-16A16,16,0,0,1,144,176Z',
+  'error--filled': 'M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm-8,56a8,8,0,0,1,16,0v56a8,8,0,0,1-16,0Zm8,104a12,12,0,1,1,12-12A12,12,0,0,1,128,184Z',
+  'direction--fork': 'M236,64a36,36,0,1,0-48,33.94V112a4,4,0,0,1-4,4H96a27.8,27.8,0,0,0-4,.29V97.94a36,36,0,1,0-24,0v60.12a36,36,0,1,0,24,0V144a4,4,0,0,1,4-4h88a28,28,0,0,0,28-28V97.94A36.07,36.07,0,0,0,236,64ZM80,52A12,12,0,1,1,68,64,12,12,0,0,1,80,52Zm0,152a12,12,0,1,1,12-12A12,12,0,0,1,80,204ZM200,76a12,12,0,1,1,12-12A12,12,0,0,1,200,76Z',
+  'checkmark--filled': 'M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm45.66,85.66-56,56a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35a8,8,0,0,1,11.32,11.32Z',
+  flag: 'M40.14,46.88A12,12,0,0,0,36,56V224a12,12,0,0,0,24,0V181.72c22.84-17.12,42.1-9.12,70.68,5,16.23,8,34.74,17.2,54.8,17.2,14.72,0,30.28-4.94,46.38-18.88A12,12,0,0,0,236,176V56a12,12,0,0,0-19.86-9.07c-24.71,21.41-44.53,13.31-74.82-1.68C113.19,31.27,78.17,13.94,40.14,46.88ZM212,170.26c-22.84,17.13-42.1,9.11-70.68-5C118.16,153.76,90.33,140,60,153.87V61.69c22.84-17.12,42.1-9.12,70.68,5,16.23,8,34.74,17.2,54.8,17.2A63,63,0,0,0,212,78.08Z',
+  'settings--adjust': 'M40,92H70.06a36,36,0,0,0,67.88,0H216a12,12,0,0,0,0-24H137.94a36,36,0,0,0-67.88,0H40a12,12,0,0,0,0,24Zm64-24A12,12,0,1,1,92,80,12,12,0,0,1,104,68Zm112,96H201.94a36,36,0,0,0-67.88,0H40a12,12,0,0,0,0,24h94.06a36,36,0,0,0,67.88,0H216a12,12,0,0,0,0-24Zm-48,24a12,12,0,1,1,12-12A12,12,0,0,1,168,188Z',
+  portfolio: 'M100,100a12,12,0,0,1,12-12h32a12,12,0,0,1,0,24H112A12,12,0,0,1,100,100ZM236,68V196a20,20,0,0,1-20,20H40a20,20,0,0,1-20-20V68A20,20,0,0,1,40,48H76V40a28,28,0,0,1,28-28h48a28,28,0,0,1,28,28v8h36A20,20,0,0,1,236,68ZM100,48h56V40a4,4,0,0,0-4-4H104a4,4,0,0,0-4,4ZM44,72v35.23A180.06,180.06,0,0,0,128,128a180,180,0,0,0,84-20.78V72ZM212,192V133.94A204.27,204.27,0,0,1,128,152a204.21,204.21,0,0,1-84-18.06V192Z',
+  building: 'M232,220H212V36h4a12,12,0,0,0,0-24H40a12,12,0,0,0,0,24h4V220H24a12,12,0,0,0,0,24H232a12,12,0,0,0,0-24ZM68,36H188V220H164V184a12,12,0,0,0-12-12H104a12,12,0,0,0-12,12v36H68Zm72,184H116V196h24ZM84,64A12,12,0,0,1,96,52h12a12,12,0,0,1,0,24H96A12,12,0,0,1,84,64Zm52,0a12,12,0,0,1,12-12h12a12,12,0,0,1,0,24H148A12,12,0,0,1,136,64ZM84,104A12,12,0,0,1,96,92h12a12,12,0,0,1,0,24H96A12,12,0,0,1,84,104Zm52,0a12,12,0,0,1,12-12h12a12,12,0,0,1,0,24H148A12,12,0,0,1,136,104ZM84,144a12,12,0,0,1,12-12h12a12,12,0,0,1,0,24H96A12,12,0,0,1,84,144Zm52,0a12,12,0,0,1,12-12h12a12,12,0,0,1,0,24H148A12,12,0,0,1,136,144Z',
+  'task--complete': 'M79.51,144.49a12,12,0,1,1,17-17L112,143l47.51-47.52a12,12,0,0,1,17,17l-56,56a12,12,0,0,1-17,0ZM228,48V208a20,20,0,0,1-20,20H48a20,20,0,0,1-20-20V48A20,20,0,0,1,48,28H208A20,20,0,0,1,228,48Zm-24,4H52V204H204Z',
+  meter: 'M209.88,69.83A115.19,115.19,0,0,0,128,36h-.41C63.85,36.22,12,88.76,12,153.13V176a20,20,0,0,0,20,20H224a20,20,0,0,0,20-20V152A115.25,115.25,0,0,0,209.88,69.83ZM220,172H127.32l46.44-65A12,12,0,1,0,154.24,93L97.82,172H36V153.13c0-1.72,0-3.43.14-5.13H56a12,12,0,0,0,0-24H40.62c10.91-33.39,40-58.52,75.38-63.21V80a12,12,0,0,0,24,0V60.8A92,92,0,0,1,215.66,124H200a12,12,0,0,0,0,24h19.9c.06,1.33.1,2.66.1,4Z',
+  pending: 'M128,20A108,108,0,1,0,236,128,108.12,108.12,0,0,0,128,20Zm0,192a84,84,0,1,1,84-84A84.09,84.09,0,0,1,128,212Zm-16-84a16,16,0,1,1-16-16A16,16,0,0,1,112,128Zm64,0a16,16,0,1,1-16-16A16,16,0,0,1,176,128Z',
+  filter: 'M234.29,47.91A20,20,0,0,0,216,36H40A20,20,0,0,0,25.2,69.45l.12.14L92,140.75V216a20,20,0,0,0,31.1,16.64l32-21.33A20,20,0,0,0,164,194.66V140.75l66.67-71.16.12-.14A20,20,0,0,0,234.29,47.91Zm-91,79.89A12,12,0,0,0,140,136v56.52l-24,16V136a12,12,0,0,0-3.25-8.2L49.23,60H206.77Z',
+  'arrow--up': 'M208.49,120.49a12,12,0,0,1-17,0L140,69V216a12,12,0,0,1-24,0V69L64.49,120.49a12,12,0,0,1-17-17l72-72a12,12,0,0,1,17,0l72,72A12,12,0,0,1,208.49,120.49Z',
+  'arrow--down': 'M208.49,152.49l-72,72a12,12,0,0,1-17,0l-72-72a12,12,0,0,1,17-17L116,187V40a12,12,0,0,1,24,0V187l51.51-51.52a12,12,0,0,1,17,17Z',
+  return: 'M204,32V176a12,12,0,0,1-12,12H77l27.52,27.51a12,12,0,0,1-17,17l-48-48a12,12,0,0,1,0-17l48-48a12,12,0,1,1,17,17L77,164H180V32a12,12,0,0,1,24,0Z',
+  archive: 'M224,44H32A20,20,0,0,0,12,64V88a20,20,0,0,0,16,19.6V192a20,20,0,0,0,20,20H208a20,20,0,0,0,20-20V107.6A20,20,0,0,0,244,88V64A20,20,0,0,0,224,44ZM36,68H220V84H36ZM52,188V108H204v80Zm112-52a12,12,0,0,1-12,12H104a12,12,0,0,1,0-24h48A12,12,0,0,1,164,136Z',
+  'arrow--down-right': 'M204,88V192a12,12,0,0,1-12,12H88a12,12,0,0,1,0-24h75L55.51,72.48a12,12,0,0,1,17-17L180,163V88a12,12,0,0,1,24,0Z',
+  'arrow--up-right': 'M204,64V168a12,12,0,0,1-24,0V93L72.49,200.49a12,12,0,0,1-17-17L163,76H88a12,12,0,0,1,0-24H192A12,12,0,0,1,204,64Z',
+  'arrows--horizontal': 'M216.49,184.49l-32,32a12,12,0,0,1-17-17L179,188H48a12,12,0,0,1,0-24H179l-11.52-11.51a12,12,0,0,1,17-17l32,32A12,12,0,0,1,216.49,184.49Zm-145-64a12,12,0,0,0,17-17L77,92H208a12,12,0,0,0,0-24H77L88.49,56.49a12,12,0,0,0-17-17l-32,32a12,12,0,0,0,0,17Z',
+  'cloud--upload': 'M196.49,151.51a12,12,0,0,1-17,17L168,157v51a12,12,0,0,1-24,0V157l-11.51,11.52a12,12,0,1,1-17-17l32-32a12,12,0,0,1,17,0ZM160,36A92.08,92.08,0,0,0,79,84.37,68,68,0,1,0,72,220h28a12,12,0,0,0,0-24H72a44,44,0,0,1-1.81-87.95A91.7,91.7,0,0,0,68,128a12,12,0,0,0,24,0,68,68,0,1,1,132.6,21.29,12,12,0,1,0,22.8,7.51A92.06,92.06,0,0,0,160,36Z',
+  dashboard: 'M100,36H56A20,20,0,0,0,36,56v44a20,20,0,0,0,20,20h44a20,20,0,0,0,20-20V56A20,20,0,0,0,100,36ZM96,96H60V60H96ZM200,36H156a20,20,0,0,0-20,20v44a20,20,0,0,0,20,20h44a20,20,0,0,0,20-20V56A20,20,0,0,0,200,36Zm-4,60H160V60h36Zm-96,40H56a20,20,0,0,0-20,20v44a20,20,0,0,0,20,20h44a20,20,0,0,0,20-20V156A20,20,0,0,0,100,136Zm-4,60H60V160H96Zm104-60H156a20,20,0,0,0-20,20v44a20,20,0,0,0,20,20h44a20,20,0,0,0,20-20V156A20,20,0,0,0,200,136Zm-4,60H160V160h36Z',
+  'document--blank': 'M216.49,79.52l-56-56A12,12,0,0,0,152,20H56A20,20,0,0,0,36,40V216a20,20,0,0,0,20,20H200a20,20,0,0,0,20-20V88A12,12,0,0,0,216.49,79.52ZM160,57l23,23H160ZM60,212V44h76V92a12,12,0,0,0,12,12h48V212Z',
+  'dot-mark': 'M232,128A104,104,0,1,1,128,24,104.13,104.13,0,0,1,232,128Z',
+  help: 'M144,180a16,16,0,1,1-16-16A16,16,0,0,1,144,180Zm92-52A108,108,0,1,1,128,20,108.12,108.12,0,0,1,236,128Zm-24,0a84,84,0,1,0-84,84A84.09,84.09,0,0,0,212,128ZM128,64c-24.26,0-44,17.94-44,40v4a12,12,0,0,0,24,0v-4c0-8.82,9-16,20-16s20,7.18,20,16-9,16-20,16a12,12,0,0,0-12,12v8a12,12,0,0,0,23.73,2.56C158.31,137.88,172,122.37,172,104,172,81.94,152.26,64,128,64Z',
+  launch: 'M228,104a12,12,0,0,1-24,0V69l-59.51,59.51a12,12,0,0,1-17-17L187,52H152a12,12,0,0,1,0-24h64a12,12,0,0,1,12,12Zm-44,24a12,12,0,0,0-12,12v64H52V84h64a12,12,0,0,0,0-24H48A20,20,0,0,0,28,80V208a20,20,0,0,0,20,20H176a20,20,0,0,0,20-20V140A12,12,0,0,0,184,128Z',
+  'location--filled': 'M128,16a88.1,88.1,0,0,0-88,88c0,75.3,80,132.17,83.41,134.55a8,8,0,0,0,9.18,0C136,236.17,216,179.3,216,104A88.1,88.1,0,0,0,128,16Zm0,56a32,32,0,1,1-32,32A32,32,0,0,1,128,72Z',
+  misuse: 'M168.49,104.49,145,128l23.52,23.51a12,12,0,0,1-17,17L128,145l-23.51,23.52a12,12,0,0,1-17-17L111,128,87.51,104.49a12,12,0,0,1,17-17L128,111l23.51-23.52a12,12,0,0,1,17,17ZM236,128A108,108,0,1,1,128,20,108.12,108.12,0,0,1,236,128Zm-24,0a84,84,0,1,0-84,84A84.09,84.09,0,0,0,212,128Z',
+  repeat: 'M20,128A76.08,76.08,0,0,1,96,52h99l-3.52-3.51a12,12,0,1,1,17-17l24,24a12,12,0,0,1,0,17l-24,24a12,12,0,0,1-17-17L195,76H96a52.06,52.06,0,0,0-52,52,12,12,0,0,1-24,0Zm204-12a12,12,0,0,0-12,12,52.06,52.06,0,0,1-52,52H61l3.52-3.51a12,12,0,1,0-17-17l-24,24a12,12,0,0,0,0,17l24,24a12,12,0,1,0,17-17L61,204h99a76.08,76.08,0,0,0,76-76A12,12,0,0,0,224,116Z',
+  scales: 'M243.14,131.54l-32-80h0a12,12,0,0,0-13.73-7.25L140,57V40a12,12,0,0,0-24,0V62.37L53.4,76.29a12,12,0,0,0-8.54,7.25h0l0,0v0l-32,79.92A12,12,0,0,0,12,168c0,12.13,6.2,22.43,17.45,29A55,55,0,0,0,56,204a55,55,0,0,0,26.55-7C93.8,190.43,100,180.13,100,168a12,12,0,0,0-.86-4.46L72.38,96.65,116,87V204H104a12,12,0,0,0,0,24h48a12,12,0,0,0,0-24H140V81.63l40.42-9-23.56,58.9A12,12,0,0,0,156,136c0,12.13,6.2,22.43,17.45,29a53.78,53.78,0,0,0,53.1,0C237.8,158.43,244,148.13,244,136A12,12,0,0,0,243.14,131.54ZM56,180c-3.71,0-18-1.87-19.81-10.18L56,120.31l19.81,49.51C74,178.13,59.71,180,56,180Zm144-32c-3.71,0-18-1.87-19.81-10.18L200,88.31l19.81,49.51C218,146.13,203.71,148,200,148Z',
+  'play--filled': 'M240,128a15.74,15.74,0,0,1-7.6,13.51L88.32,229.65a16,16,0,0,1-16.2.3A15.86,15.86,0,0,1,64,216.13V39.87a15.86,15.86,0,0,1,8.12-13.82,16,16,0,0,1,16.2.3L232.4,114.49A15.74,15.74,0,0,1,240,128Z',
+  'pause--filled': 'M216,48V208a16,16,0,0,1-16,16H160a16,16,0,0,1-16-16V48a16,16,0,0,1,16-16h40A16,16,0,0,1,216,48ZM96,32H56A16,16,0,0,0,40,48V208a16,16,0,0,0,16,16H96a16,16,0,0,0,16-16V48A16,16,0,0,0,96,32Z',
+  restart: 'M228,128a100,100,0,0,1-98.66,100H128a99.39,99.39,0,0,1-68.62-27.29,12,12,0,0,1,16.48-17.45,76,76,0,1,0-1.57-109c-.13.13-.25.25-.39.37L54.89,92H72a12,12,0,0,1,0,24H24a12,12,0,0,1-12-12V56a12,12,0,0,1,24,0V76.72L57.48,57.06A100,100,0,0,1,228,128Z',
+  'network--3': 'M160,116h48a20,20,0,0,0,20-20V48a20,20,0,0,0-20-20H160a20,20,0,0,0-20,20V60H128a28,28,0,0,0-28,28v28H76v-4A20,20,0,0,0,56,92H24A20,20,0,0,0,4,112v32a20,20,0,0,0,20,20H56a20,20,0,0,0,20-20v-4h24v28a28,28,0,0,0,28,28h12v12a20,20,0,0,0,20,20h48a20,20,0,0,0,20-20V160a20,20,0,0,0-20-20H160a20,20,0,0,0-20,20v12H128a4,4,0,0,1-4-4V88a4,4,0,0,1,4-4h12V96A20,20,0,0,0,160,116ZM52,140H28V116H52Zm112,24h40v40H164Zm0-112h40V92H164Z',
+  unlink: 'M195.8,60.2a28,28,0,0,0-39.51-.09L144.68,72.28a12,12,0,1,1-17.36-16.56L139,43.43l.2-.2a52,52,0,0,1,73.54,73.54l-.2.2-12.29,11.71a12,12,0,0,1-16.56-17.36l12.17-11.61A28,28,0,0,0,195.8,60.2ZM111.32,183.72,99.71,195.89a28,28,0,0,1-39.6-39.6l12.17-11.61a12,12,0,0,0-16.56-17.36L43.43,139l-.2.2a52,52,0,0,0,73.54,73.54l.2-.2,11.71-12.29a12,12,0,1,0-17.36-16.56ZM216,148H192a12,12,0,0,0,0,24h24a12,12,0,0,0,0-24ZM40,108H64a12,12,0,0,0,0-24H40a12,12,0,0,0,0,24Zm120,72a12,12,0,0,0-12,12v24a12,12,0,0,0,24,0V192A12,12,0,0,0,160,180ZM96,76a12,12,0,0,0,12-12V40a12,12,0,0,0-24,0V64A12,12,0,0,0,96,76Z',
+  'search--locate': 'M108,80a20,20,0,1,1,20,20A20,20,0,0,1,108,80ZM60,80a68,68,0,0,1,136,0c0,62.25-59.51,97-62.05,98.42a12,12,0,0,1-11.9,0C119.51,177,60,142.25,60,80Zm24,0c0,38.2,30.71,64.2,44,73.64C141.21,144.15,172,118,172,80a44,44,0,0,0-88,0Zm124.57,65.6a12,12,0,1,0-9.14,22.19C213.56,173.61,220,180.27,220,184c0,4-7.13,11.07-22.77,17.08-18.3,7-42.89,10.92-69.23,10.92s-50.93-3.88-69.23-10.92C43.12,195.07,36,188,36,184c0-3.73,6.44-10.39,20.57-16.21a12,12,0,1,0-9.14-22.19C31.27,152.25,12,164.31,12,184c0,34.14,58.36,52,116,52,29.22,0,56.86-4.44,77.85-12.52C220.1,218,244,205.59,244,184,244,164.31,224.73,152.25,208.57,145.6Z',
+  'chevron--up': 'M216.49,168.49a12,12,0,0,1-17,0L128,97,56.49,168.49a12,12,0,0,1-17-17l80-80a12,12,0,0,1,17,0l80,80A12,12,0,0,1,216.49,168.49Z',
+  'document--pdf': 'M200,164v8h12a12,12,0,0,1,0,24H200v12a12,12,0,0,1-24,0V152a12,12,0,0,1,12-12h32a12,12,0,0,1,0,24ZM92,172a32,32,0,0,1-32,32H56v4a12,12,0,0,1-24,0V152a12,12,0,0,1,12-12H60A32,32,0,0,1,92,172Zm-24,0a8,8,0,0,0-8-8H56v16h4A8,8,0,0,0,68,172Zm100,8a40,40,0,0,1-40,40H112a12,12,0,0,1-12-12V152a12,12,0,0,1,12-12h16A40,40,0,0,1,168,180Zm-24,0a16,16,0,0,0-16-16h-4v32h4A16,16,0,0,0,144,180ZM36,108V40A20,20,0,0,1,56,20h96a12,12,0,0,1,8.49,3.52l56,56A12,12,0,0,1,220,88v20a12,12,0,0,1-24,0v-4H148a12,12,0,0,1-12-12V44H60v64a12,12,0,0,1-24,0ZM160,57V80h23Z',
+  image: 'M144,96a16,16,0,1,1,16,16A16,16,0,0,1,144,96Zm92-40V200a20,20,0,0,1-20,20H40a20,20,0,0,1-20-20V56A20,20,0,0,1,40,36H216A20,20,0,0,1,236,56ZM44,60v79.72l33.86-33.86a20,20,0,0,1,28.28,0L147.31,147l17.18-17.17a20,20,0,0,1,28.28,0L212,149.09V60Zm0,136H162.34L92,125.66l-48,48Zm168,0V183l-33.37-33.37L164.28,164l32,32Z',
+  email: 'M224,44H32A12,12,0,0,0,20,56V192a20,20,0,0,0,20,20H216a20,20,0,0,0,20-20V56A12,12,0,0,0,224,44ZM193.15,68,128,127.72,62.85,68ZM44,188V83.28l75.89,69.57a12,12,0,0,0,16.22,0L212,83.28V188Z',
+  upgrade: 'M232.49,111.51l-96-96a12,12,0,0,0-17,0l-96,96A12,12,0,0,0,32,132H68v4a12,12,0,0,0,12,12h96a12,12,0,0,0,12-12v-4h36a12,12,0,0,0,8.49-20.49ZM176,108a12,12,0,0,0-12,12v4H92v-4a12,12,0,0,0-12-12H61l67-67,67,67Zm12,108a12,12,0,0,1-12,12H80a12,12,0,0,1,0-24h96A12,12,0,0,1,188,216Zm0-40a12,12,0,0,1-12,12H80a12,12,0,0,1,0-24h96A12,12,0,0,1,188,176Z',
+  phone: 'M224,154.8l-47.09-21.11-.18-.08a19.94,19.94,0,0,0-19,1.75,13.08,13.08,0,0,0-1.12.84l-22.31,19c-13-7.05-26.43-20.37-33.49-33.21l19.06-22.66a11.76,11.76,0,0,0,.85-1.15,20,20,0,0,0,1.66-18.83,1.42,1.42,0,0,1-.08-.18L101.2,32A20.06,20.06,0,0,0,80.42,20.15,60.27,60.27,0,0,0,28,80c0,81.61,66.39,148,148,148a60.27,60.27,0,0,0,59.85-52.42A20.06,20.06,0,0,0,224,154.8ZM176,204A124.15,124.15,0,0,1,52,80,36.29,36.29,0,0,1,80.48,44.46l18.82,42L80.14,109.28a12,12,0,0,0-.86,1.16A20,20,0,0,0,78,130.08c9.42,19.28,28.83,38.56,48.31,48A20,20,0,0,0,146,176.63a11.63,11.63,0,0,0,1.11-.85l22.43-19.07,42,18.81A36.29,36.29,0,0,1,176,204Z',
+  save: 'M222.14,69.17,186.83,33.86A19.86,19.86,0,0,0,172.69,28H48A20,20,0,0,0,28,48V208a20,20,0,0,0,20,20H208a20,20,0,0,0,20-20V83.31A19.86,19.86,0,0,0,222.14,69.17ZM164,204H92V160h72Zm40,0H188V156a20,20,0,0,0-20-20H88a20,20,0,0,0-20,20v48H52V52H171l33,33ZM164,84a12,12,0,0,1-12,12H96a12,12,0,0,1,0-24h56A12,12,0,0,1,164,84Z',
+  minimize: 'M148,96V48a12,12,0,0,1,24,0V84h36a12,12,0,0,1,0,24H160A12,12,0,0,1,148,96ZM96,148H48a12,12,0,0,0,0,24H84v36a12,12,0,0,0,24,0V160A12,12,0,0,0,96,148Zm112,0H160a12,12,0,0,0-12,12v48a12,12,0,0,0,24,0V172h36a12,12,0,0,0,0-24ZM96,36A12,12,0,0,0,84,48V84H48a12,12,0,0,0,0,24H96a12,12,0,0,0,12-12V48A12,12,0,0,0,96,36Z',
+  asleep: 'M236.37,139.4a12,12,0,0,0-12-3A84.07,84.07,0,0,1,119.6,31.59a12,12,0,0,0-15-15A108.86,108.86,0,0,0,49.69,55.07,108,108,0,0,0,136,228a107.09,107.09,0,0,0,64.93-21.69,108.86,108.86,0,0,0,38.44-54.94A12,12,0,0,0,236.37,139.4Zm-49.88,47.74A84,84,0,0,1,68.86,69.51,84.93,84.93,0,0,1,92.27,48.29Q92,52.13,92,56A108.12,108.12,0,0,0,200,164q3.87,0,7.71-.27A84.79,84.79,0,0,1,186.49,187.14Z',
+  light: 'M116,36V20a12,12,0,0,1,24,0V36a12,12,0,0,1-24,0Zm80,92a68,68,0,1,1-68-68A68.07,68.07,0,0,1,196,128Zm-24,0a44,44,0,1,0-44,44A44.05,44.05,0,0,0,172,128ZM51.51,68.49a12,12,0,1,0,17-17l-12-12a12,12,0,0,0-17,17Zm0,119-12,12a12,12,0,0,0,17,17l12-12a12,12,0,1,0-17-17ZM196,72a12,12,0,0,0,8.49-3.51l12-12a12,12,0,0,0-17-17l-12,12A12,12,0,0,0,196,72Zm8.49,115.51a12,12,0,0,0-17,17l12,12a12,12,0,0,0,17-17ZM48,128a12,12,0,0,0-12-12H20a12,12,0,0,0,0,24H36A12,12,0,0,0,48,128Zm80,80a12,12,0,0,0-12,12v16a12,12,0,0,0,24,0V220A12,12,0,0,0,128,208Zm108-92H220a12,12,0,0,0,0,24h16a12,12,0,0,0,0-24Z',
+  'side-panel--close': 'M216,36H40A20,20,0,0,0,20,56V200a20,20,0,0,0,20,20H216a20,20,0,0,0,20-20V56A20,20,0,0,0,216,36ZM44,60H76V196H44ZM212,196H100V60H212Z',
+  'side-panel--open': 'M216,36H40A20,20,0,0,0,20,56V200a20,20,0,0,0,20,20H216a20,20,0,0,0,20-20V56A20,20,0,0,0,216,36ZM44,60H76V196H44ZM212,196H100V60H212Z',
+  book: 'M232,44H160a43.86,43.86,0,0,0-32,13.85A43.86,43.86,0,0,0,96,44H24A12,12,0,0,0,12,56V200a12,12,0,0,0,12,12H96a20,20,0,0,1,20,20,12,12,0,0,0,24,0,20,20,0,0,1,20-20h72a12,12,0,0,0,12-12V56A12,12,0,0,0,232,44ZM96,188H36V68H96a20,20,0,0,1,20,20V192.81A43.79,43.79,0,0,0,96,188Zm124,0H160a43.71,43.71,0,0,0-20,4.83V88a20,20,0,0,1,20-20h60Z',
 })
 
 /** @typedef {keyof typeof ICONS} IconName */
 
 /**
- * The glyph drawn for `size`: Carbon's 16px one up to 16px, its 20px one above.
  * @param {IconName} name
- * @param {number} size
- * @returns {CarbonGlyph}
+ * @returns {string} The icon's path.
  */
-export function glyphFor(name, size) {
-  const glyphs = ICONS[name]
-  if (!glyphs) throw new Error(`Unknown icon "${name}"`)
-  return size <= 16 ? glyphs[16] : glyphs[20]
+export function glyphFor(name) {
+  const path = Object.hasOwn(ICONS, name) ? ICONS[name] : null
+  if (!path) throw new Error(`Unknown icon "${name}"`)
+  return path
 }

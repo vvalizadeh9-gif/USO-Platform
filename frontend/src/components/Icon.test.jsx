@@ -2,8 +2,9 @@ import { render } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import Icon from './Icon'
 import { ICONS, glyphFor } from './icons'
+import { GLYPHS } from './insights-kit/glyphs'
 
-// The purposes in docs/design-system.md, each mapped to its Carbon glyph.
+// The purposes in docs/design-system.md, each drawn by Icon.
 const SPEC_MAPPING = [
   'home', 'task', 'cell-tower', 'certificate--check', 'calendar', 'chart--column',
   'data--base', 'settings', 'switcher', 'search', 'notification', 'chevron--down',
@@ -11,15 +12,15 @@ const SPEC_MAPPING = [
 ]
 
 describe('Icon', () => {
-  it.each(SPEC_MAPPING)('has the %s glyph at both sizes', (name) => {
-    expect(ICONS[name][16].name).toBe(name)
-    expect(ICONS[name][20].name).toBe(name)
+  it.each(SPEC_MAPPING)('draws %s', (name) => {
+    const { container } = render(<Icon name={name} />)
+    expect(container.querySelector('path').getAttribute('d')).toMatch(/^M[\d.]/)
   })
 
-  it('uses the 16px glyph up to 16px and the 20px one above', () => {
-    expect(glyphFor('user', 16).size).toBe(16)
-    expect(glyphFor('user', 18).size).toBe(20)
-    expect(glyphFor('user', 22).size).toBe(20)
+  it('is the same line set as the framed pages: one drawing per meaning', () => {
+    for (const [name, path] of Object.entries(GLYPHS)) expect(ICONS[name]).toBe(path)
+    expect(glyphFor('recently-viewed')).toBe(GLYPHS.history)
+    expect(glyphFor('user--follow')).toBe(GLYPHS.assign)
   })
 
   it('draws at the requested size, in currentColor', () => {
@@ -39,6 +40,6 @@ describe('Icon', () => {
   })
 
   it('refuses an icon outside the set', () => {
-    expect(() => glyphFor('not-an-icon', 16)).toThrow(/Unknown icon/)
+    expect(() => glyphFor('not-an-icon')).toThrow(/Unknown icon/)
   })
 })

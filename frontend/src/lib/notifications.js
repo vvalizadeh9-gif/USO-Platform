@@ -5,7 +5,7 @@
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const pad = (n) => String(n).padStart(2, '0')
 
-/** The icon tile: colour carries the meaning, the Carbon icon repeats it. */
+/** The icon tile: colour carries the meaning, the line icon repeats it. */
 const TILES = {
   returned: { tone: 'danger', icon: 'undo' },
   dt_sent_back: { tone: 'danger', icon: 'undo' },

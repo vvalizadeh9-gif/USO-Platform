@@ -22,7 +22,7 @@ import {
   ListChecks,
   Users,
   Wrench,
-} from '../components/carbon'
+} from '../components/lineIcons'
 import { FEATURE as F, meets } from './access'
 import { canOpenMonthlyPlan, hasHome } from './roles'
 

@@ -1,7 +1,7 @@
 // Small shared presentational components. Keeping status→style mapping
 // in one place avoids duplicating the logic across every table.
 import { motion } from 'framer-motion'
-import { AlertTriangle, CheckCircle2, ChevronRight, Inbox, Info, XCircle } from './carbon'
+import { AlertTriangle, CheckCircle2, ChevronRight, Inbox, Info, XCircle } from './lineIcons'
 import { Fragment, useId, useRef } from 'react'
 import PageHeader from './PageHeader'
 import { useDialogFocus } from './useDialogFocus'
@@ -87,7 +87,7 @@ export const fadeUp = {
  *
  * A tab may also carry:
  *
- * * `icon` -- an icon component (components/carbon) drawn before the label;
+ * * `icon` -- an icon component (components/lineIcons) drawn before the label;
  * * `count` -- a neutral count chip (accent on the selected tab), shown when
  *   above zero;
  * * `alert` -- a second chip in danger ink, e.g. "4 late";

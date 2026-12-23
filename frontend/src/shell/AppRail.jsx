@@ -4,7 +4,7 @@ import Icon from '../components/Icon'
 import AppTile from './AppTile'
 import RailBrand from './RailBrand'
 import RailGlobal from './RailGlobal'
-import { HOME_APP, appRoute, appState, pageCount } from './appRegistry'
+import { appRoute, appState, pageCount } from './appRegistry'
 import { useRailCollapsed } from './useRailCollapsed'
 import { formatNumber } from '../lib/numbers'
 import '../styles/chrome.css'
@@ -15,8 +15,8 @@ import '../styles/chrome.css'
  *
  * - brand: the UEP mark (Home), the app launcher and the collapse button;
  * - app: Home, then the current app as one group (Rollout today, UEP-55, pins Insights under Home instead): its tile and name, and its
- *   pages under it (a Carbon icon, the label, the UEP-32 pending count or late
- *   pill), joined to the name by a guide line. On Home only
+ *   pages under it (its line icon, the label, the UEP-32 pending count or late
+ *   pill) under bold group captions, sized like InsightsSideBar. On Home only
  *   Home is listed: the Apps panel lists the apps (UEP-49 §3);
  * - global: notifications, the Light | Dark switch and the account row.
  *
@@ -32,7 +32,7 @@ export default function AppRail({ app, activePage, counts = {}, late = {}, apps 
       <RailBrand apps={apps} collapsed={collapsed} onToggle={toggle} />
       <div className="uep-rail-app">
         <Link to="/home" className={`uep-rail-item${app ? '' : ' is-active'}`} aria-current={app ? undefined : 'page'} data-tip={pinned ? 'Rollout today' : 'Home'}>
-          <AppTile app={HOME_APP} size={24} />
+          <span className="uep-rail-glyph" aria-hidden="true"><Icon name="home" size={20} /></span>
           <span className="uep-rail-label uep-rail-row-label">{pinned ? 'Rollout today' : 'Home'}</span>
         </Link>
         {pinned && (
@@ -84,7 +84,7 @@ function RailItem({ app, page, active, counts, late }) {
       aria-current={active ? 'page' : undefined}
       data-tip={page.label}
     >
-      <span className="uep-rail-glyph" aria-hidden="true"><Icon name={page.icon} size={16} /></span>
+      <span className="uep-rail-glyph" aria-hidden="true"><Icon name={page.icon} size={20} /></span>
       <span className="uep-rail-label uep-rail-row-label">{page.label}</span>
       {count > 0 && (
         <span

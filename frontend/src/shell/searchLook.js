@@ -2,7 +2,7 @@
 // group, matched text, and which parts are Persian.
 
 /**
- * Each result group's Carbon icon and tile tone. The tones reuse the app
+ * Each result group's line icon and tile tone. The tones reuse the app
  * tiles' hues (`.uep-search-tile[data-tone]` in shell.css): no new colours.
  */
 export const GROUP_LOOK = Object.freeze({

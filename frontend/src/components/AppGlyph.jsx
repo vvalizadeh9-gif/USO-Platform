@@ -1,6 +1,6 @@
 // UEP's own two-tone app icons (UEP-73), drawn on a 32 grid in one colour:
-// the pale tone is the same colour at 36 %. Home only; every other page keeps
-// the Carbon icons of the app registry.
+// the pale tone is the same colour at 36 %. The same drawing on Home, in the
+// side bars and in the app launcher.
 //
 // Acceptance's tick is cut out of its badge, so it takes the tile's colour.
 
@@ -65,6 +65,11 @@ const GLYPHS = {
   ),
 }
 
+/** The drawing alone, or null for something that is not an app (Home). */
+export function AppDrawing({ id }) {
+  return GLYPHS[id] ? <svg viewBox="0 0 32 32" fill="currentColor" focusable="false">{GLYPHS[id]}</svg> : null
+}
+
 /**
  * An app's 46px tile on Home. `solid` is the app's colour with a white icon
  * (the work cards); otherwise a pale tile with the icon in the app's colour
@@ -75,7 +80,7 @@ const GLYPHS = {
 export default function AppGlyph({ app, solid = false }) {
   return (
     <span className={`uh-tile${solid ? ' is-solid' : ''}`} style={{ '--glyph-app': `var(${app.color})` }} aria-hidden="true">
-      <svg viewBox="0 0 32 32" fill="currentColor" focusable="false">{GLYPHS[app.id]}</svg>
+      <AppDrawing id={app.id} />
     </span>
   )
 }
