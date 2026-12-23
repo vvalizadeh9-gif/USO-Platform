@@ -375,10 +375,11 @@ html[data-uep-motion='reduce'] :is(.dta-split i, .dta-grow, .dta-act, .dta-wide,
 @media (max-width: 1340px) {
   .dta-page { --act: 308px; }
   .ik-page .dta-act .dta-do > button { padding-inline: 8px; }
-  .dta-page table:has(.dta-wait) .dta-c-site { width: 168px; }
+  .dta-page table:has(.dta-wait) .dta-c-site { width: 180px; }
   .dta-page table:has(.dta-wait) .dta-c-villages { width: 80px; }
   .dta-page table:has(.dta-wait) .dta-c-province { width: 126px; }
-  .dta-page table:has(.dta-wait) .dta-c-con { width: 108px; }
+  .dta-page table:has(.dta-wait) .dta-c-con { width: 104px; }
+  .dta-page .dta-views button { padding-inline: 10px; }
   /* The round is beside the batch's name at the right too. */
   .dta-batches .dta-line > .dta-chip:not(.is-bad, .is-soon) { display: none; }
   .dta-page .wk-work.dta-inbox { grid-template-columns: 304px minmax(0, 1fr); }

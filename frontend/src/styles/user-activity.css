@@ -17,7 +17,7 @@
 .ua-days > div { display: grid; grid-template-columns: var(--columns); align-items: center; gap: 3px; min-width: min-content; height: 35px; }
 .ua-days > div > :first-child { position: sticky; left: 0; z-index: 1; overflow: hidden; padding-right: 12px; background: var(--uep-hm-card); color: var(--uep-hm-sub); line-height: 35px; text-overflow: ellipsis; white-space: nowrap; }
 .ua-days > div > :first-child b { color: var(--uep-hm-ink); }
-.ua-days > div > :last-child { font-variant-numeric: tabular-nums; text-align: end; }
+.ua-days > div > :last-child { position: sticky; right: 0; z-index: 1; background: var(--uep-hm-card); line-height: 35px; font-variant-numeric: tabular-nums; text-align: end; }
 .ua-days > .is-head { position: sticky; top: 0; z-index: 2; background: var(--uep-hm-card); color: var(--uep-hm-sub); }
 .ua-days > .is-head span { white-space: nowrap; }
 .ua-days > .is-head span:not(:first-child, :last-child) { text-align: center; }

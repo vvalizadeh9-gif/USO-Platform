@@ -100,7 +100,7 @@
 }
 @media (max-width: 1340px) {
   .ik-page .st-line { padding-inline: 10px; gap: 0; }
-  .ik-page .st-line button { gap: 5px; padding: 0 5px; }
+  .ik-page .st-line button { gap: 4px; padding: 0 2px; }
   .ik-card:is(.is-stop, .is-holders, .is-rank) .ik-legend { gap: 10px; margin-left: 6px; }
   .ik-card.is-stop > .ik-legend { margin-left: 0; }
 }
@@ -116,6 +116,7 @@
 
 @media (max-height: 640px) and (min-width: 1181px) {
   .ik-totals.st-totals { height: 92px; }
+  .st-totals .ik-total-top { height: 38px; }
   .is-stop > h3 { padding-top: 0; }
   .is-stop > .ik-ages { height: 68px; }
 }

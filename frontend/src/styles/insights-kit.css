@@ -649,7 +649,8 @@ html[data-uep-motion='reduce'] :is(.ik-side, .ik-page, .ik-drawer-root, .ik-tip)
 @media (max-height: 640px) {
   .ik-page { --gap: 12px; --foot: 16px; }
   .ik-board { grid-template-rows: minmax(0, 1fr) 192px; }
-  .ik-totals { height: 96px; }
+  .ik-totals { --tile: 36px; height: 96px; }
+  .ik-total { padding-block: 10px 8px; }
   .ik-card { padding-block: 8px 12px; }
 }
 @media (min-width: 1500px) and (min-height: 850px) {
