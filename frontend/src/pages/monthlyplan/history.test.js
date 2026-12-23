@@ -2,7 +2,7 @@
 // the year, that a missing plan is a dash rather than a zero, and the order of
 // the list.
 import { describe, expect, it } from 'vitest'
-import { BEHIND_PERCENT, contractorYear, contractorsOf, percentOf, shortMonthName, signedNumber, worstFirst } from './history'
+import { ALL, BEHIND_PERCENT, contractorYear, contractorsOf, monthsOfAll, percentOf, worstFirst } from './history'
 
 const month = (m, over = {}) => ({
   shamsi_month: m, shamsi_month_name: String(m), plan: 100, delivered: 100, internal: 120,
@@ -19,16 +19,6 @@ describe('percentOf', () => {
     expect(percentOf(796, 1000)).toBe(80)
     expect(percentOf(10, null)).toBeNull()
     expect(percentOf(10, 0)).toBeNull()
-  })
-})
-
-describe('signedNumber', () => {
-  it('uses a real minus, an explicit plus and ±0', () => {
-    expect([signedNumber(5), signedNumber(-3), signedNumber(0)]).toEqual(['+5', '−3', '±0'])
-  })
-
-  it('names a month in three letters', () => {
-    expect([1, 2, 8, 10, 12].map(shortMonthName)).toEqual(['فرو', 'ارد', 'آبا', 'دی', 'اسف'])
   })
 })
 
@@ -70,32 +60,27 @@ describe('contractorYear', () => {
 })
 
 describe('worstFirst', () => {
-  it('orders contractors by the lower of their two shares, and a missing share last', () => {
-    const dt = [
+  it('orders contractors by the share of the plan they delivered, one without a plan last', () => {
+    const months = [
       month(1, {
         contractors: [
+          { id: 3, name: 'Carol', plan: null, delivered: 4 },
           { id: 1, name: 'Beta', plan: 100, delivered: 95 },
-          { id: 2, name: 'Alpha', plan: 100, delivered: 90 },
-          { id: 3, name: 'Carol', plan: null, delivered: 4 },
+          { id: 2, name: 'Alpha', plan: 100, delivered: 60 },
         ],
       }),
     ]
-    const acceptance = [
-      month(1, {
-        contractors: [
-          { id: 1, name: 'Beta', plan: 100, delivered: 60 },
-          { id: 2, name: 'Alpha', plan: 100, delivered: 100 },
-          { id: 3, name: 'Carol', plan: null, delivered: 4 },
-        ],
-      }),
-    ]
-    const list = worstFirst({ dt, acceptance })
-    expect(list.map((p) => p.name)).toEqual(['Beta', 'Alpha', 'Carol'])
-    expect(list[0].pct).toEqual({ dt: 95, acceptance: 60 })
-    expect(list[2].pct).toEqual({ dt: null, acceptance: null })
+    expect(worstFirst(months).map((c) => [c.name, c.total.pct])).toEqual([['Alpha', 60], ['Beta', 95], ['Carol', null]])
+    expect(worstFirst(undefined)).toEqual([])
   })
 
   it('lists the contractors the year names, alphabetical', () => {
     expect(contractorsOf([month(1)])).toEqual([{ id: 2, name: 'Alpha' }, { id: 1, name: 'Beta' }])
+  })
+})
+
+describe('monthsOfAll', () => {
+  it('reads the programme like one contractor', () => {
+    expect(contractorYear(monthsOfAll([month(1, { plan: 200, delivered: 150 })]), ALL).total).toEqual({ pip: 200, actual: 150, gap: -50, pct: 75 })
   })
 })

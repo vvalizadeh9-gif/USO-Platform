@@ -44,6 +44,7 @@ from app.models.data_import import ImportBatch, ImportChange, ImportRow
 from app.models.kpi import ProvinceMapping
 from app.models.mojri import MojriImportRun, MojriTrackerStatus
 from app.models.performance import LifecycleStatusHistory
+from app.models.coordinator_pip import CoordinatorPip
 from app.models.monthly_plan import ContractorMonthlyPlan
 from app.models.province_assignment import ProvinceAssignmentHistory
 from app.models.ranking import RankingPointRule
@@ -136,6 +137,7 @@ __all__ = [
     "letter_villages",
     "Contractor",
     "ContractorMonthlyPlan",
+    "CoordinatorPip",
     "MojriImportRun",
     "MojriTrackerStatus",
     "ProvinceMapping",

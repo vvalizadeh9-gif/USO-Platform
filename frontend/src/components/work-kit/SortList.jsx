@@ -51,13 +51,14 @@ function useGrowing(count, chosenAt, onNearEnd) {
  *   sort: { key: string, dir: 1 | -1 }, onSort: (key: string) => void,
  *   chosen?: string | number | null, onChoose?: (row: Row) => void,
  *   ticks?: Set<string | number>, onTick?: (row: Row) => void, onTickAll?: () => void, tickName?: (row: Row) => string, canTick?: (row: Row) => boolean, isPart?: (row: Row) => boolean,
- *   leaving?: { keys: Set<string | number>, way: 'on' | 'back' } | null, onNearEnd?: () => void, empty?: string }} props
+ *   leaving?: { keys: Set<string | number>, way: 'on' | 'back' } | null, onNearEnd?: () => void, empty?: string, foot?: React.ReactNode }} props
  *   canTick: the rows that have a box, all of them when it is not given. isPart: a ticked row of which only a part is chosen. empty: said when no row is left.
+ *   foot: table rows with the totals, which stay in view at the bottom.
  *   leaving: the decided rows; 'on' slides them right, 'back' left. Drop them from `rows` after ROW_LEAVE_MS.
  */
 export default function SortList({
   label, rows, rowKey, columns, sort, onSort, chosen = null, onChoose,
-  ticks, onTick, onTickAll, tickName, canTick = always, isPart, leaving = null, onNearEnd, empty,
+  ticks, onTick, onTickAll, tickName, canTick = always, isPart, leaving = null, onNearEnd, empty, foot,
 }) {
   const boxRef = useRef(null)
   const chosenAt = useMemo(() => rows.findIndex((row) => rowKey(row) === chosen), [rows, rowKey, chosen])
@@ -102,6 +103,7 @@ export default function SortList({
             )
           })}
         </tbody>
+        {foot && <tfoot>{foot}</tfoot>}
       </table>
       {empty && !rows.length && <p className="wk-none">{empty}</p>}
     </div>

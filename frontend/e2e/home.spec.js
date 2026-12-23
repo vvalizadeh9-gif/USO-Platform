@@ -89,9 +89,9 @@ test.describe('Home', () => {
     await signIn(page)
     await openHome(page)
     await expect(page.locator('body')).toHaveClass(/light/)
-    // Monthly plan still follows the theme; Drive test is light only (UEP-83).
-    await page.locator('.uh-app[data-app="monthly-plan"]').click()
-    await expect(page).toHaveURL(/monthly-plan/)
+    // Data still follows the theme; Monthly plan is light only (UEP-84).
+    await page.locator('.uh-app[data-app="data"]').click()
+    await expect(page).not.toHaveURL(/home/)
     await expect(page.locator('body')).toHaveClass(/dark/)
   })
 

@@ -213,39 +213,14 @@ export const pipOverview = (url) => {
   }
 }
 
-// GET /pip/queue, UEP-08: every contractor (plus one more, so the Plans list
-// holds seven rows and scrolls inside itself) has DT and Acceptance waiting
-// for the planning month; one has a revision on the running month.
-const QUEUE_PEOPLE = [...CONTRACTORS, 'مخابرات نوین']
-export const pipQueue = (url) => {
-  const params = new URL(url).searchParams
-  const stream = params.get('stream')
-  const running = Number(params.get('month')) === RUNNING.month && Number(params.get('year')) === RUNNING.year
-  const row = (k, over) => ({
-    contractor_id: k + 1, contractor_name: QUEUE_PEOPLE[k], plan_id: 100 + k + (stream === 'DT' ? 0 : 50),
-    status: 'Submitted', committed_count: 40 + k * 3, previous_month_committed: 38 + k * 2, version: 1,
-    submitted_at: '2026-10-05T08:00:00Z', is_late: false, return_comment: null, in_force_count: null,
-    revision_reason: null, revision_comment: null, assignment: 60 - k * 6, pip: 50, delivered: 20, ...over,
-  })
-  let rows = []
-  if (running) {
-    rows = stream === 'DT'
-      ? [row(0, { plan_id: 900, status: 'RevisionRequested', committed_count: 44, in_force_count: 52, revision_reason: 'SITES_BLOCKED' })]
-      : []
-  } else if (stream === 'DT' || stream === 'ACCEPTANCE') {
-    rows = QUEUE_PEOPLE.map((_, k) => row(k))
-  }
-  return { label: '', stream, rows, current_month: {} }
-}
-
-// GET /pip/internal-target (UEP-18): the target and last month's.
-export const pipInternalTarget = (url) => {
-  const stream = new URL(url).searchParams.get('stream')
-  return { stream, current: { stream, target_count: 150 }, previous: { stream, target_count: 145 }, history: [] }
-}
-
-// GET /pip/scorecard (UEP-18): the DT assignment, left empty here.
-export const pipScorecard = () => ({ months: [], summable: [], balances: [], is_contractor: false })
+// GET /pip/scorecard: the drive tests each contractor held (`available`).
+export const pipScorecard = () => ({
+  months: MONTHS.slice(0, RUNNING.month).map((_, i) => {
+    const rows = CONTRACTORS.map((_name, k) => ({ contractor_id: k + 1, available: 70 + k * 6 + ((i * 5) % 12) }))
+    return { shamsi_month: i + 1, available: rows.reduce((sum, r) => sum + r.available, 0), rows }
+  }),
+  summable: [], balances: [], is_contractor: false,
+})
 
 // ----- Lifecycle Gaps ------------------------------------------------------
 //

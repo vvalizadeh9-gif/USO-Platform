@@ -217,8 +217,6 @@ def test_opens_on_the_running_month(client, world, monkeypatch):
     assert data["shamsi_month_name"] == jalali.month_name(RUNNING[1])
     assert data["day_of_month"] == 10
     assert data["days_in_month"] == jalali.days_in_month(*RUNNING)
-    assert data["revision_window_open"] is True
-    assert data["revisions_close_on"] == "1406/03/15"
 
 
 def test_each_status(client, world, monkeypatch):
@@ -356,39 +354,6 @@ def test_since_start_starts_at_the_first_plan(client, world, monkeypatch):
     acc = data["acceptance"]
     # Gamma's revised Acceptance PIP counts once, at the approved 5.
     assert _row(acc, world["ids"]["c"])["pip"] == 5
-
-
-# ---------------------------------------------------------------------------
-# Needs attention
-# ---------------------------------------------------------------------------
-def _kinds(data):
-    return {(n["name"], n["stream"], n["kind"]) for n in data["needs_attention"]}
-
-
-def test_needs_attention_after_the_deadline(client, world, monkeypatch):
-    _on_day(monkeypatch, 4)   # the day after the deadline (day 3)
-    kinds = _kinds(_get(client, world))
-    assert ("Gamma Ov", "DT", "not_submitted") in kinds
-    assert ("Beta Ov", "DT", "revision_requested") in kinds
-    assert ("Alpha Ov", "DT", "pip_above_assignment") in kinds
-    assert ("Beta Ov", "ACCEPTANCE", "awaiting_approval") in kinds
-    # A returned plan is filed; it is not "not submitted".
-    assert ("Alpha Ov", "ACCEPTANCE", "not_submitted") not in kinds
-    chip = next(n for n in _get(client, world)["needs_attention"] if n["kind"] == "awaiting_approval")
-    assert (chip["shamsi_year"], chip["shamsi_month"]) == PLANNING
-    assert chip["plan_id"] is not None
-
-
-def test_not_submitted_waits_for_the_deadline(client, world, monkeypatch):
-    _on_day(monkeypatch, 3)   # the deadline day itself: not passed yet
-    kinds = _kinds(_get(client, world))
-    assert not any(k == "not_submitted" for _, _, k in kinds)
-    assert ("Beta Ov", "DT", "revision_requested") in kinds
-
-
-def test_the_revision_window_closes_after_day_15(client, world, monkeypatch):
-    _on_day(monkeypatch, 16)
-    assert _get(client, world)["revision_window_open"] is False
 
 
 # ---------------------------------------------------------------------------
@@ -552,7 +517,6 @@ def test_streams_limits_the_work_and_leaves_the_rest_out(client, world, monkeypa
     full = _get(client, world, "?period=year")
     data = _get(client, world, "?period=year&streams=dt,acceptance")
     assert data["ict"] is None and data["cra"] is None
-    assert data["needs_attention"] == []
     # The streams that were asked for are exactly what the full read gives.
     assert data["dt"] == full["dt"]
     assert data["acceptance"] == full["acceptance"]

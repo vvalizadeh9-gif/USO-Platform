@@ -21,6 +21,7 @@ Who hears what (the PM-approved list):
 * PM, coordinator -- contractor filings and recoveries waiting to be checked,
   and drive tests
   submitted or sent again;
+* coordinator -- their PIPs waiting for an answer, again when the PM reminds;
 * the Submissions owner -- a draft batch created (UEP-62), and a reminder when
   it has no MTN letter number after 3 days.
 
@@ -34,6 +35,7 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
+from app.core import jalali
 from app.core.deps import COORDINATOR, PM
 from app.models.acceptance_case import (
     BASKET_CONTRACTOR,
@@ -53,6 +55,7 @@ from app.models.acceptance_workflow import (
     SOURCE_CONTRACTOR,
     AcceptanceSubmission,
 )
+from app.models.coordinator_pip import PIP_ASSIGNED, CoordinatorPip
 from app.models.reference import User
 from app.models.submission import BATCH_DRAFT, SubmissionBatch
 from app.models.workitem import DriveTest, Village
@@ -349,6 +352,27 @@ def batch_items(db: Session, user: User, since: datetime, now: datetime) -> list
     return out
 
 
+def pip_items(db: Session, user: User, since: datetime) -> list[Item]:
+    """The caller's PIPs waiting for an answer: one item a month, new again
+    each time the PM reminds."""
+    asked: dict[tuple[int, int], datetime] = {}
+    for pip in db.execute(
+        select(CoordinatorPip).where(
+            CoordinatorPip.coordinator_id == user.id,
+            CoordinatorPip.is_current.is_(True),
+            CoordinatorPip.status == PIP_ASSIGNED,
+        )
+    ).scalars():
+        at = Item("", "", "", pip.reminded_at or pip.set_at).moment
+        month = (pip.shamsi_year, pip.shamsi_month)
+        asked[month] = max(at, asked.get(month, at))
+    return [
+        Item(f"pip:{y}-{m}:{int(at.timestamp())}", "pip_to_answer", f"Your PIP for {jalali.month_name_en(m)} is ready",
+             at, None, "Confirm it or ask for another number", {"page": "monthly_plan", "year": y, "month": m})
+        for (y, m), at in asked.items() if at >= since
+    ]
+
+
 # --------------------------------------------------------------------------
 # The feed
 # --------------------------------------------------------------------------
@@ -371,6 +395,7 @@ def items(db: Session, user: User, now: datetime | None = None) -> list[Item]:
         found += recovery_items(db, user, since)
         found += dt_submitted_items(db, user, since)
         found += batch_items(db, user, since, now)
+        found += pip_items(db, user, since)
     # An imported verdict is stamped at noon (Tehran) on its day, so before
     # noon it lies ahead of now; it is news once its moment has come. Kept
     # back until then, it can never outrank "Mark all as read".

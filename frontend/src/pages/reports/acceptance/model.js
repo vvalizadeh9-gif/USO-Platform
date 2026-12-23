@@ -339,7 +339,7 @@ function missingPlan(month, row) {
   const waiting = row.plans_waiting ?? 0
   let line = null
   if (waiting > 0) line = `${fmt(waiting)} monthly ${waiting === 1 ? 'plan is' : 'plans are'} waiting for you`
-  else if (row.plan_submitted) line = 'Your plan is waiting for the PM’s approval'
+  else if (row.plan_submitted) line = 'The PM has not set your PIP yet'
   return { title: `No approved PIP for ${month.label}`, line, to: '/monthly-plan' }
 }
 

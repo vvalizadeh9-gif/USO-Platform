@@ -6,7 +6,7 @@ import * as F from './fixtures.js'
 import * as W from './workFixtures.js'
 import * as DTA from './dtAppFixtures.js'
 import { villagesXlsx } from './xlsx.js'
-import { pipMy, pipRevisions } from './planFixtures.js'
+import { pipBoard } from './pipServer.js'
 import { rpArea, rpMonth } from './rolesFixtures.js'
 import * as ST from './statusFixtures.js'
 import * as INS from './insightsFixtures.js'
@@ -54,8 +54,7 @@ const ROUTES = {
   '/drive-test/trend': F.dtTrend,
   '/drive-test/flow': F.dtFlow,
   '/pip/overview': F.pipOverview,
-  '/pip/queue': F.pipQueue,
-  '/pip/internal-target': F.pipInternalTarget,
+  '/pip/board': (url, user) => pipBoard().read(url, user),
   '/pip/scorecard': F.pipScorecard,
   '/hc/basket': W.hcBasket,
   '/hc/queues/in-progress': W.hcInProgress,
@@ -134,8 +133,6 @@ const PATTERNS = [
   [/^\/kpi\/status\/panel\/villages$/, ST.panelVillages],
   [/^\/admin\/activity\/summary$/, INS.activitySummary],
   [/^\/kpi\/status\/drill$/, ST.rpStatusDrill],
-  [/^\/pip\/revisions$/, (url) => pipRevisions(url)],
-  [/^\/pip\/my$/, (url) => pipMy(url)],
   [/^\/me\/queues\/[^/]+\/items$/, (url) => F.queueItems(url)],
 ]
 

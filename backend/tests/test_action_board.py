@@ -17,9 +17,10 @@ hc_fixes            My Fix Queue
 dt_assign / review  the Drive Test tabs
 dt_todo / redo      My Drive Tests' To Do tab, by row status
 ict_* / cra_*       My Work's tab count for that authority (``limit=0``)
-plans_approve       the plans awaiting the PM's decision
+plans_approve       the PIP comments awaiting the PM's decision
 cpm_changes         the pending CPM change requests in scope
-plan_submit         the contractor's open plan gaps
+pip_answer          the coordinator's own PIPs with no answer
+plan_submit         the targets not shared for next month
 ==================  ========================================================
 
 It also checks scope: a coordinator never sees another province's work, and a
@@ -125,6 +126,16 @@ def _seed_acceptance_and_plans(db, rng):
             contractor_id=contractors[0].id, stream=stream, shamsi_year=year,
             shamsi_month=month, status=status, committed_count=10,
             submitted_at=T0, is_current=True,
+        ))
+
+    # A coordinator with one PIP to answer and one comment for the PM.
+    from app.models.coordinator_pip import CoordinatorPip
+
+    coordinator = db.query(User).filter_by(username="p_coord_home").one().id
+    for stream, status in (("DT", "Assigned"), ("ICT", "Commented")):
+        db.add(CoordinatorPip(
+            coordinator_id=coordinator, stream=stream, shamsi_year=year, shamsi_month=month, version=1,
+            is_current=True, count=10, status=status, set_by=coordinator, set_at=T0,
         ))
 
     batch = CpmImportBatch(filename="parity.xlsx")
@@ -237,13 +248,20 @@ def _screen_count(db, user, key):  # noqa: C901 -- one branch per screen
 
         return 0 if follow_up.latest_file_date(db) is None else 1
     if key == "plans_approve":
-        return len(plans.plans_awaiting_pm(db))
+        return _pips(db, "Commented")
     if key == "cpm_changes":
         return len(plans.pending_change_requests(db, user))
+    if key == "pip_answer":
+        return _pips(db, "Assigned", coordinator_id=user.id)
     if key == "plan_submit":
-        gaps = plans.contractor_plan_gaps(db, user.contractor_id, jalali.tehran_today())
-        return len(gaps.missing) + len(gaps.returned)
+        return len(plans.missing_targets(db, user.contractor_id, jalali.next_period(*jalali.current_shamsi_period())))
     raise AssertionError(f"no screen known for {key}")
+
+
+def _pips(db, status, **who):
+    from app.models.coordinator_pip import CoordinatorPip
+
+    return db.query(CoordinatorPip).filter_by(is_current=True, status=status, **who).count()
 
 
 def _tickets(db, user):
@@ -273,7 +291,7 @@ def test_every_ticket_matches_the_screen_it_opens(db, username):
         ("p_pm", {"hc_assign", "hc_review", "hc_reroutes", "dt_assign", "dt_review",
                   "ict_follow_up", "cra_follow_up", "plans_approve", "cpm_changes"}),
         ("p_coord_home", {"hc_review", "dt_assign", "ict_to_file", "ict_to_validate",
-                          "cra_to_file", "cra_to_validate"}),
+                          "cra_to_file", "cra_to_validate", "pip_answer"}),
         ("p_sc0", {"hc_submit", "dt_todo", "dt_redo", "ict_to_file", "ict_refile",
                    "ict_returned", "plan_submit"}),
         ("p_power", {"hc_fixes"}),
@@ -298,7 +316,7 @@ def test_each_role_gets_exactly_its_queues(db):
                  "plans_approve", "cpm_changes", *F9_QUEUES},
         "p_coord_home": {"hc_assign", "hc_review", "hc_reroutes", "dt_assign", "dt_review",
                          "ict_to_file", "ict_to_validate", "cra_to_file", "cra_to_validate",
-                         *F9_QUEUES},
+                         "pip_answer", *F9_QUEUES},
         "p_sc0": {"hc_submit", "dt_todo", "dt_redo", "ict_to_file", "ict_refile",
                   "ict_returned", "cra_to_file", "cra_refile", "cra_returned", "plan_submit"},
         "p_power": {"hc_fixes"},

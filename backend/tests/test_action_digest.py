@@ -180,12 +180,12 @@ def test_the_email_reads_in_shamsi_with_persian_digits_and_absolute_links(db, mo
     summaries = boards.queue_summaries(QueueContext(db, user, NOW), queues_for("Contractor"))
     message = action_digest.render(user, SATURDAY, summaries)
 
-    # Two villages to file (one per authority), and four monthly plan streams
-    # unfiled past the day-3 deadline.
-    assert message.subject == "UEP — 6 pending, 4 overdue"
+    # Two villages to file (one per authority), and next month's target in
+    # three streams, due on its day 3.
+    assert message.subject == "UEP — 5 pending, 0 overdue"
     assert "۱۴۰۵/۰۷/۱۱" in message.text  # 3 October 2026
     assert "since ۱۴۰۵/۰۷/۰۱" in message.text  # floored to the tracking epoch
-    assert "due ۱۴۰۵/۰۷/۰۳" in message.text  # the plan deadline, day 3
+    assert "due ۱۴۰۵/۰۸/۰۳" in message.text  # the target's day
     assert "https://uep.example.ir/my-work?authority=ICT&tab=not_filed" in message.text
     assert "https://uep.example.ir/home" in message.html
     assert "Rejected" not in message.text, "zero-count tickets are left out"

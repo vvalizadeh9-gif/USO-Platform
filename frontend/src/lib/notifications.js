@@ -17,6 +17,7 @@ const TILES = {
   recovery_to_check: { tone: 'waiting', icon: 'time' },
   dt_submitted: { tone: 'waiting', icon: 'time' },
   batch_created: { tone: 'waiting', icon: 'send' },
+  pip_to_answer: { tone: 'waiting', icon: 'time' },
   batch_remind: { tone: 'danger', icon: 'time' },
 }
 const NEUTRAL_TILE = { tone: 'neutral', icon: 'chat' }
@@ -73,6 +74,7 @@ export function timeLabel(iso, now) {
  */
 export function targetPath(item, isContractor) {
   const t = item.target || {}
+  if (t.page === 'monthly_plan') return `/monthly-plan?year=${t.year}&month=${t.month}`
   if (t.page === 'submission_batch') return `/submissions/batches/${t.number}`
   if (t.page === 'validation') return `/validation/${String(t.authority).toLowerCase()}`
   if (t.page === 'filing') return `/filing/${String(t.authority).toLowerCase()}?village=${t.village_id}`

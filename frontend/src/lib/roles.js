@@ -83,11 +83,6 @@ export function canSeeInternalPip(user) {
   return can(user, FEATURE.INTERNAL_PIP)
 }
 
-// The Acceptance Dashboard's monthly target.
-export function canSetAcceptancePlan(user) {
-  return can(user, FEATURE.ACCEPTANCE_TARGET, 'edit')
-}
-
 // Roles Performance.
 export function canSeeKpi(user) {
   return can(user, FEATURE.ROLES_PERFORMANCE)

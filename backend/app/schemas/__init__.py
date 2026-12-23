@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -12,17 +12,12 @@ from app.schemas.my_work import CpmFacts, SideDetailOut
 # imported here so the request schema and the rule cannot disagree.
 from app.services.monthly_plan import (
     MAX_COMMITTED_COUNT,
-    MAX_RETURN_COMMENT,
-    MAX_REVISION_COMMENT,
     MAX_SHAMSI_YEAR,
     MIN_SHAMSI_YEAR,
 )
 
-#: The PIP streams and the revision reasons, as request types. The same
-#: values as ``models/monthly_plan.PLAN_STREAMS`` / ``REVISION_REASONS``, which
-#: the service checks again for callers that do not come through a schema.
+#: The same values as ``models/monthly_plan.PLAN_STREAMS``.
 PlanStream = Literal["DT", "ACCEPTANCE", "ICT", "CRA"]
-RevisionReason = Literal["SITES_BLOCKED", "SCOPE_CHANGE", "PERMITS", "OTHER"]
 
 
 class ORMModel(BaseModel):
@@ -2122,241 +2117,6 @@ class AuditLogListOut(BaseModel):
 # apart -- the failure mode being a 422 the service would have allowed, or
 # worse, a 200 the service then refuses.
 # ---------------------------------------------------------------------------
-class MonthlyPlanOut(ORMModel):
-    """One version of one contractor's plan for one month."""
-
-    id: int
-    contractor_id: int
-    stream: str
-    shamsi_year: int
-    shamsi_month: int
-    version: int
-    is_current: bool
-    committed_count: int | None
-    status: str
-    is_default: bool
-    submitted_by: int | None
-    submitted_at: datetime | None
-    decided_by: int | None
-    decided_at: datetime | None
-    return_comment: str | None
-    revision_reason: str | None = None
-    revision_comment: str | None = None
-    #: Set when the PM approved a different number: what was asked for, and
-    #: why it was changed. ``committed_count`` is then the approved figure.
-    asked_count: int | None = None
-    decision_comment: str | None = None
-    #: Handed in after day 3 of the month it covers. Derived from
-    #: ``submitted_at``, not stored -- see services/monthly_plan.is_late.
-    is_late: bool = False
-
-
-class PlanningMonth(BaseModel):
-    """The month being submitted: the number, its standing, and the clock.
-
-    Everything about the month the contractor is filing *for*, in one place,
-    so the form has one object to read rather than a plan that may be null and
-    five sibling fields that describe it anyway.
-
-    ``days_remaining`` is computed here rather than in the browser because the
-    arithmetic needs the length of a Shamsi month, and the platform's rule is
-    that one implementation converts dates and it is the server's.
-    """
-
-    shamsi_year: int
-    shamsi_month: int
-    shamsi_month_name: str
-    #: "مهر 1405" — the month as a person reads it.
-    label: str
-    stream: str = "DT"
-    version: int | None = None
-    #: None when nothing has been filed. Not an error and not a 404: on day
-    #: one of the month it is the normal state, and it is the state the form
-    #: most needs to render.
-    status: str | None = None
-    committed_count: int | None = None
-    return_comment: str | None = None
-    #: The PM who wrote that comment, by display name. The comment is the
-    #: first thing the contractor should read and "somebody sent this back"
-    #: is a worse thing to be told than who did.
-    returned_by: str | None = None
-    deadline_shamsi: str
-    deadline_gregorian: date
-    deadline_passed: bool
-    is_late: bool = False
-    #: Signed: negative once the deadline is behind us. "Three days late" and
-    #: "due today" are different things to be told.
-    days_remaining: int
-    #: The approved number this contractor is held to for the month, and its
-    #: version. Differs from ``committed_count`` while a revision is pending
-    #: or after one was returned: the approved number stays in force until a
-    #: revision of it is approved. None when nothing has been approved.
-    in_force_count: int | None = None
-    in_force_version: int | None = None
-    #: On a revision request: why the contractor asked.
-    revision_reason: str | None = None
-    revision_comment: str | None = None
-    #: On an approved plan the PM changed: the number the contractor asked for
-    #: and the PM's reason. ``in_force_count`` is then what was approved.
-    asked_count: int | None = None
-    decision_comment: str | None = None
-    #: Whether an approved plan for this month may still be revised -- the
-    #: running month, up to the end of day 15, Tehran time.
-    revision_open: bool = False
-
-
-class MonthStanding(BaseModel):
-    """Where the contractor stands in the month now running.
-
-    The three figures, and the split behind the first of them. They come from
-    the computation the stream's dashboard reads (``DriveTestAnalytics.scorecard``
-    for DT, ``acceptance_progress`` for the village streams), so this screen and
-    that one cannot report different numbers for the same contractor and month.
-    """
-
-    shamsi_year: int
-    shamsi_month: int
-    shamsi_month_name: str
-    label: str
-    #: Sites held this month: ``carried_in + newly_assigned``. A stock, not a
-    #: flow — two months of it cannot be added together, because a site open
-    #: across both is in both.
-    assignment: int
-    carried_in: int
-    newly_assigned: int
-    #: None, never 0. A contractor with no approved plan has not committed to
-    #: nothing, they have not committed.
-    pip: int | None = None
-    delivered: int
-    #: Days elapsed over days in the Shamsi month, as a percentage. Display
-    #: only — nothing decides anything from it.
-    pace_pct: float
-
-
-class PlanMonthPoint(BaseModel):
-    """One month on the contractor's six-month chart.
-
-    No percentages: a percentage is a way of drawing two numbers that are
-    already here, and computing it on both sides of the wire is how the two
-    come to disagree. The screen divides.
-    """
-
-    shamsi_year: int
-    shamsi_month: int
-    shamsi_month_name: str
-    label: str
-    assignment: int
-    pip: int | None = None
-    delivered: int
-    #: True on the last entry only — the month still being worked on, whose
-    #: figures are not final.
-    in_progress: bool = False
-
-
-class MonthlyPlanContext(BaseModel):
-    """This month's plan plus what the SC needs in order to fill it in.
-
-    One response rather than four calls, because it is all one screen: the
-    number being submitted, where the running month stands, and the six months
-    behind it.
-
-    The four fields above ``planning`` are the response's older shape and are
-    kept so that nothing reading ``/pip/my`` breaks; the screen reads the
-    blocks below them.
-    """
-
-    shamsi_year: int
-    shamsi_month: int
-    shamsi_month_name: str
-    #: The caller's own company.
-    contractor_name: str | None = None
-    plan: MonthlyPlanOut | None = None
-    previous_month_committed: int | None = None
-    open_assignments: int
-    deadline_shamsi: str
-    deadline_gregorian: date
-    deadline_passed: bool
-    planning: PlanningMonth
-    current_month: MonthStanding
-    #: Oldest first, the running month last. Six entries unless the programme
-    #: itself is younger than that.
-    history: list[PlanMonthPoint] = []
-
-
-class MonthlyPlanHistoryRow(BaseModel):
-    """One month of a contractor's own history.
-
-    ``committed_count`` is filled in only for an approved plan. A number that
-    was submitted and not yet decided is a proposal, and showing it in a
-    history of commitments would make it look like one.
-    """
-
-    shamsi_year: int
-    shamsi_month: int
-    shamsi_month_name: str
-    committed_count: int | None = None
-    status: str | None = None
-    version: int | None = None
-
-
-class MonthlyPlanQueueRow(BaseModel):
-    """One contractor in the PM's queue for a month, whether they filed or not.
-
-    Two months meet in this row and they are not the same month. The plan
-    fields — ``committed_count``, ``status``, ``version`` — belong to the month
-    being decided. The three figures below them belong to the month now
-    running, and are what the PM is judging the proposal against: a number is
-    credible or not in the light of what this company is holding and finishing
-    right now.
-    """
-
-    contractor_id: int
-    contractor_name: str
-    plan_id: int | None = None
-    status: str | None = None
-    committed_count: int | None = None
-    previous_month_committed: int | None = None
-    version: int | None = None
-    submitted_at: datetime | None = None
-    is_late: bool = False
-    return_comment: str | None = None
-    #: The approved number in force for the month being decided. Differs
-    #: from ``committed_count`` while a revision is pending: that is the
-    #: number asked for, this is the one that stands until it is approved.
-    in_force_count: int | None = None
-    revision_reason: str | None = None
-    revision_comment: str | None = None
-    asked_count: int | None = None
-    decision_comment: str | None = None
-    #: Sites held in the month now running: carried in plus newly assigned.
-    assignment: int = 0
-    #: What was approved for the running month. None, never 0.
-    pip: int | None = None
-    #: Drive tests completed in the running month.
-    delivered: int = 0
-
-
-class MonthlyPlanQueueOut(BaseModel):
-    """Every contractor's standing for the month being decided.
-
-    ``current_month`` is the programme's own version of the three figures on
-    each row — the same computation, summed — so the PM reads the month as a
-    whole above the companies that make it up.
-    """
-
-    shamsi_year: int
-    shamsi_month: int
-    shamsi_month_name: str
-    #: "مهر 1405" — the month being decided, as a person reads it.
-    label: str
-    stream: str = "DT"
-    deadline_shamsi: str
-    deadline_passed: bool
-    days_remaining: int
-    current_month: MonthStanding
-    rows: list[MonthlyPlanQueueRow]
-
-
 class ScorecardRow(BaseModel):
     """One contractor inside one month of the scorecard."""
 
@@ -2410,43 +2170,6 @@ class ScorecardOut(BaseModel):
     summable: list[str]
     balances: list[str]
     is_contractor: bool
-
-
-class PlanRevision(BaseModel):
-    """One version of one contractor's plan, in the order it happened.
-
-    Who did what and when: ``submitted_*`` is the contractor's act (handing
-    the plan in, or asking for the revision), ``decided_*`` the PM's
-    (approving or returning it).
-    """
-
-    version: int
-    status: str
-    committed_count: int | None
-    is_current: bool
-    #: The approved version this contractor is held to. Exactly one row
-    #: carries it once anything has been approved.
-    in_force: bool = False
-    is_late: bool
-    return_comment: str | None
-    revision_reason: str | None = None
-    revision_comment: str | None = None
-    submitted_by: str | None = None
-    submitted_at: datetime | None = None
-    submitted_shamsi: str | None
-    decided_at: datetime | None = None
-    decided_shamsi: str | None
-    decided_by: str | None
-
-
-class PlanRevisionsOut(BaseModel):
-    contractor_id: int
-    contractor_name: str
-    stream: str = "DT"
-    shamsi_year: int
-    shamsi_month: int
-    shamsi_month_name: str
-    revisions: list[PlanRevision]
 
 
 # ----- /pip/overview: the PM's Monthly Plan page, both streams -----
@@ -2552,18 +2275,6 @@ class OverviewStream(BaseModel):
     months: list[OverviewYearMonth] | None = None
 
 
-class OverviewAttention(BaseModel):
-    contractor_id: int
-    name: str
-    stream: PlanStream
-    #: not_submitted | awaiting_approval | revision_requested | pip_above_assignment
-    kind: str
-    label: str
-    shamsi_year: int
-    shamsi_month: int
-    plan_id: int | None = None
-
-
 class OverviewMonth(BaseModel):
     shamsi_year: int
     shamsi_month: int
@@ -2581,118 +2292,117 @@ class PipOverviewOut(BaseModel):
     #: Today's day in the selected month; None unless it is the running month.
     day_of_month: int | None = None
     days_in_month: int
-    revision_window_open: bool
-    revisions_close_on: str | None = None
     #: None only for a stream left out with ``?streams=``; every stream is
     #: there when the parameter is not given.
     dt: OverviewStream | None
     acceptance: OverviewStream | None
     ict: OverviewStream | None
     cra: OverviewStream | None
-    needs_attention: list[OverviewAttention]
 
 
-#: A sanity ceiling on an internal target, well above any real programme
-#: figure (the cumulative acceptance target counts every village ever
-#: accepted), so a typo'd extra digits is refused rather than stored.
-MAX_INTERNAL_TARGET = 1_000_000
+#: The streams a PIP is given for (``pip_board.STREAMS``).
+PipStream = Literal["DT", "ICT", "CRA"]
+PipCount = Annotated[int, Field(strict=True, ge=0, le=MAX_COMMITTED_COUNT)]
 
 
-class InternalTargetPeriod(BaseModel):
-    """One version of one stream's MTN internal target.
+class PipFacts(BaseModel):
+    """One person's PIP for one stream, with the work behind it."""
 
-    ``target_count`` is a monthly amount for every stream -- see
-    ``models/acceptance_plan.py``. Shown as "Internal PIP".
-    """
+    pip: int | None
+    #: Coordinators only: Assigned | Confirmed | Commented | Approved.
+    status: str | None = None
+    #: A contractor's shared target, or what the coordinator asked for.
+    asked: int | None
+    comment: str | None = None
+    #: Where the PM starts from: the shared target, last month's PIP, or usual.
+    start: int
+    #: Open work now, the average of the last closed months, done this month.
+    holds: int
+    usual: int
+    done: int
 
-    stream: PlanStream
+
+class PipCoordinator(BaseModel):
+    id: int
+    name: str
+    #: The CRA regions they hold.
+    regions: list[str]
+    streams: dict[PipStream, PipFacts]
+
+
+class PipContractor(BaseModel):
+    id: int
+    name: str
+    streams: dict[PipStream, PipFacts]
+
+
+class PipBoardOut(BaseModel):
     shamsi_year: int
     shamsi_month: int
-    shamsi_month_name: str
-    version: int
-    target_count: int
-    set_by: str | None = None
-    set_at: datetime | None = None
-    note: str | None = None
+    assigned: bool
+    #: Today's day of the month; None unless it is the running month.
+    day: int | None
+    days: int
+    coordinators: list[PipCoordinator]
+    contractors: list[PipContractor]
 
 
-class InternalTargetOut(BaseModel):
-    stream: PlanStream
-    shamsi_year: int
-    shamsi_month: int
-    shamsi_month_name: str
-    current: InternalTargetPeriod | None
-    previous: InternalTargetPeriod | None
-    history: list[InternalTargetPeriod]
-
-
-class InternalTargetWrite(BaseModel):
-    model_config = ConfigDict(extra="forbid", populate_by_name=True)
-
-    stream: PlanStream
-    shamsi_year: int = Field(alias="year", ge=MIN_SHAMSI_YEAR, le=MAX_SHAMSI_YEAR)
-    shamsi_month: int = Field(alias="month", ge=1, le=12)
-    target_count: int = Field(ge=0, le=MAX_INTERNAL_TARGET, strict=True)
-    note: str | None = Field(default=None, max_length=MAX_RETURN_COMMENT)
-
-
-class MonthlyPlanWrite(BaseModel):
-    """Save or submit this month's plan.
-
-    ``committed_count`` is optional because a draft may legitimately not have
-    one yet; the service requires it when ``submit`` is true, which is the only
-    moment it becomes a commitment.
-    """
-
-    model_config = ConfigDict(extra="forbid", populate_by_name=True)
-
-    shamsi_year: int = Field(alias="year", ge=MIN_SHAMSI_YEAR, le=MAX_SHAMSI_YEAR)
-    shamsi_month: int = Field(alias="month", ge=1, le=12)
-    #: DT unless said otherwise, so the screen that predates streams keeps
-    #: filing the plan it always filed.
-    stream: PlanStream = "DT"
-    committed_count: int | None = Field(default=None, ge=0, le=MAX_COMMITTED_COUNT)
-    submit: bool = False
-
-
-class MonthlyPlanRevisionRequest(BaseModel):
-    """Ask the PM to change an approved plan's number.
-
-    ``committed_count`` is strict: a whole number sent as a JSON integer.
-    ``12.5``, ``12.0`` and ``"12"`` are all refused rather than coerced -- a
-    commitment is a count, and a value that needed converting is a value
-    somebody did not mean to send. The stream is required, unlike on
-    ``MonthlyPlanWrite``: there is no older caller to stay compatible with,
-    and a revision aimed at the wrong stream is worse than a 422.
-    """
-
-    model_config = ConfigDict(extra="forbid", populate_by_name=True)
-
-    shamsi_year: int = Field(alias="year", ge=MIN_SHAMSI_YEAR, le=MAX_SHAMSI_YEAR)
-    shamsi_month: int = Field(alias="month", ge=1, le=12)
-    stream: PlanStream
-    committed_count: int = Field(strict=True, ge=0, le=MAX_COMMITTED_COUNT)
-    reason: RevisionReason
-    #: Required when ``reason`` is OTHER; the service checks that, because it
-    #: depends on another field.
-    comment: str | None = Field(default=None, max_length=MAX_REVISION_COMMENT)
-
-
-class MonthlyPlanReturn(BaseModel):
-    """A PM sending a plan back. The comment is the point of the endpoint."""
-
+class PipPeriod(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    comment: str = Field(min_length=1, max_length=MAX_RETURN_COMMENT)
+    year: int = Field(ge=MIN_SHAMSI_YEAR, le=MAX_SHAMSI_YEAR)
+    month: int = Field(ge=1, le=12)
+
+    @property
+    def period(self) -> tuple[int, int]:
+        return self.year, self.month
 
 
-class MonthlyPlanApproveAdjusted(BaseModel):
-    """A PM approving a different number from the one asked, with the reason."""
-
+class PipNumber(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    committed_count: int = Field(strict=True, ge=0, le=MAX_COMMITTED_COUNT)
-    comment: str = Field(min_length=1, max_length=MAX_RETURN_COMMENT)
+    side: Literal["coordinator", "contractor"]
+    id: int
+    stream: PipStream
+    count: PipCount
+
+
+class PipNumbers(PipPeriod):
+    """The PM's numbers."""
+
+    numbers: list[PipNumber] = Field(min_length=1, max_length=2000)
+
+
+class PipTarget(PipPeriod):
+    """A contractor's own target."""
+
+    DT: PipCount
+    ICT: PipCount
+    CRA: PipCount
+
+    @property
+    def counts(self) -> dict[str, int]:
+        return {"DT": self.DT, "ICT": self.ICT, "CRA": self.CRA}
+
+
+class PipAnswer(BaseModel):
+    """Only a stream confirms it; another number needs a comment."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    stream: PipStream
+    count: PipCount | None = None
+    comment: str | None = Field(default=None, max_length=1000)
+
+    @model_validator(mode="after")
+    def _number_and_reason_together(self):
+        if (self.count is None) != (not self.comment):
+            raise ValueError("Another number needs a comment")
+        return self
+
+
+class PipAnswers(PipPeriod):
+    answers: list[PipAnswer] = Field(min_length=1, max_length=3)
 
 
 UserOut.model_rebuild()
