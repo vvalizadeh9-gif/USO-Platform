@@ -19,16 +19,12 @@ const CASE_PAGES = [
 const PAGES = [
   { name: 'DT dashboard', path: '/reports/drive-test', ready: 'Month by month', fits: true, body: '.dtx' },
   // The Monthly Plan tabs: monthlyPlan.spec.js.
-  // The Health check, Drive test and Explorer list pages: workPages.spec.js.
   // Explorer's site record page: explorer.spec.js.
   { name: 'Acceptance Fully accepted', path: '/reports/acceptance', ready: 'Month by month', fits: true, body: '.ik-stage' },
   { name: 'Acceptance ICT', path: '/reports/acceptance?tab=ict', ready: 'Month by month', fits: true, body: '.ik-stage' },
   { name: 'Acceptance CRA', path: '/reports/acceptance?tab=cra', ready: 'Month by month', fits: true, body: '.ik-stage' },
-  // UEP-21 Submissions: all three views and a batch (1366×768 in submissions.spec.js).
-  { name: 'Submissions Ready', path: '/submissions', ready: 'Ready to submit', fits: true },
-  { name: 'Submissions Batches', path: '/submissions?view=batches', ready: 'All batches', fits: true },
-  { name: 'Submissions Follow up', path: '/submissions?view=follow-up', ready: 'Sent, not in Mojri after 30 days', fits: true },
-  { name: 'Submissions batch', path: '/submissions/batches/40', ready: 'Batch #40', fits: true },
+  // The Drive test app (UEP-83), Submissions included: workPages.spec.js,
+  // myDriveTests.spec.js and submissions.spec.js.
   // UEP-22: the Acceptance app (1366×768 too, below).
   ...CASE_PAGES,
 ]

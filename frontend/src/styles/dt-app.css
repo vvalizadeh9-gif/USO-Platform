@@ -80,7 +80,7 @@
 
 .dta-c-code { width: 96px; }
 .dta-c-site { width: 164px; }
-.dta-c-villages { width: 84px; }
+.dta-c-villages { width: 100px; }
 .dta-c-province { width: 132px; }
 .dta-c-con { width: 116px; }
 .dta-c-team { width: 148px; }
@@ -330,6 +330,8 @@ html[data-uep-motion='reduce'] :is(.dta-split i, .dta-grow, .dta-act, .dta-wide,
   .dta-page .wk-work.dta-inbox { grid-template-columns: 360px minmax(0, 1fr); }
 }
 @media (max-width: 1500px) {
+  .dta-c-province { width: 128px; }
+  .dta-c-site { width: 152px; }
   .dta-page { --act: 360px; }
   .dta-page .wk-work.dta-inbox { grid-template-columns: 312px minmax(0, 1fr); }
   .dta-find { width: 150px; }
@@ -347,10 +349,8 @@ html[data-uep-motion='reduce'] :is(.dta-split i, .dta-grow, .dta-act, .dta-wide,
   .dta-head { padding-inline: 16px; }
   .ik-page .dta-who button { grid-template-columns: 20px 108px minmax(0, 1fr) 24px; gap: 8px; }
   .dta-legend { column-gap: 12px; }
-  .dta-c-open { width: 104px; }
+  .dta-c-open { width: 112px; }
   .dta-c-open .dta-wait u { display: none; }
-  .dta-c-province { width: 128px; }
-  .dta-c-site { width: 152px; }
 }
 @media (max-height: 740px) {
   .ik-page .dta-who button { height: 44px; }
@@ -366,4 +366,5 @@ html[data-uep-motion='reduce'] :is(.dta-split i, .dta-grow, .dta-act, .dta-wide,
   .dta-page .wk-rows table { min-width: 620px; }
   .dta-head, .dta-letter, .dta-tally { flex-wrap: wrap; }
   .dta-letter .wk-field { flex: 1 1 160px; }
+  .dta-wide > .wk-foot > p { flex-basis: 100%; }
 }

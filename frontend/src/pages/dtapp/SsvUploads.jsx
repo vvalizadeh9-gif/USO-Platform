@@ -48,7 +48,7 @@ export default function SsvUploads({ villages, reports, kept, onFiles, onRemove 
         <Glyph name="upload" />
         <span><b>Drop all files here</b><small>Matched by the village ID in the name. PDF, XLSX or ZIP, {SSV_MAX_MB} MB</small></span>
       </button>
-      <input ref={inputRef} type="file" hidden accept={ACCEPT} aria-label="SSV report files"
+      <input ref={inputRef} type="file" hidden multiple accept={ACCEPT} aria-label="SSV report files"
         onChange={(e) => { const files = [...e.target.files]; if (files.length) onFiles(files, target.current); e.target.value = '' }} />
     </section>
   )

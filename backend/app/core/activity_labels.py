@@ -95,6 +95,7 @@ NOUNS: dict[str, str] = {
     "CpmChangeRequest": "a CPM change",
     "mojri_import_run": "the Mojri tracker",
     "home_list": "a Home list",
+    "list": "a list",
     "SlaPolicy": "an SLA policy",
     "SignInSettings": "the sign-in page",
     "RankingPointRule": "the ranking points",
