@@ -7,7 +7,7 @@ const TOO_LARGE = 'The server did not accept a file this large. Tell your UEP ad
 const ACTIVE = ['waiting', 'sending', 'checking']
 
 /** @typedef {{ state: 'waiting' | 'sending' | 'checking' | 'green' | 'red' | 'refused', name: string, size: number,
- *   sent?: number, secondsLeft?: number, check?: object, error?: string }} Report */
+ *   run?: number, sent?: number, secondsLeft?: number, check?: object, error?: string }} Report */
 
 const fromServer = (ready = []) => Object.fromEntries(ready.map((r) => [r.village_id, { state: 'green', name: r.name, size: r.size, check: r.check }]))
 const present = (reports) => Object.fromEntries(Object.entries(reports).filter(([, report]) => report))
@@ -21,6 +21,7 @@ export function useReportUploads() {
   const [sites, setSites] = useState({})
   const queue = useRef(Promise.resolve())
   const uploads = useRef(new Map())
+  const runs = useRef(0)
 
   useEffect(() => {
     const open = uploads.current
@@ -31,9 +32,9 @@ export function useReportUploads() {
     setSites((old) => ({ ...old, [siteId]: { ...old[siteId], [villageId]: report } }))
   }, [])
 
-  const upload = useCallback(async (siteId, villageId, file, control) => {
+  const upload = useCallback(async (siteId, villageId, file, control, run) => {
     if (control.signal.aborted) return
-    const about = { name: file.name, size: file.size }
+    const about = { name: file.name, size: file.size, run }
     const show = (more) => { if (!control.signal.aborted) put(siteId, villageId, { ...about, ...more }) }
     show({ state: 'sending', sent: 0 })
     try {
@@ -51,14 +52,15 @@ export function useReportUploads() {
   const add = useCallback((siteId, villageId, file) => {
     uploads.current.get(villageId)?.abort()
     const error = reportProblem(file)
+    const run = ++runs.current
     if (error) {
-      put(siteId, villageId, { state: 'refused', name: file.name, size: file.size, error })
+      put(siteId, villageId, { state: 'refused', name: file.name, size: file.size, run, error })
       return
     }
     const control = new AbortController()
     uploads.current.set(villageId, control)
-    put(siteId, villageId, { state: 'waiting', name: file.name, size: file.size })
-    queue.current = queue.current.then(() => upload(siteId, villageId, file, control))
+    put(siteId, villageId, { state: 'waiting', name: file.name, size: file.size, run })
+    queue.current = queue.current.then(() => upload(siteId, villageId, file, control, run))
   }, [put, upload])
 
   /** Stops the upload, or takes the file back from the server. */

@@ -78,7 +78,7 @@ export default function DriveTestForm({ row, form, reports, busy, onChange, onAd
           {again && row.sent_back_comment && <Note icon="back" title={`Sent back: ${row.sent_back_comment}`} />}
           <DateField label="Drive test date" text={form.date} today={today} error={form.date ? dateError : ''} onChange={(date) => onChange({ date })} />
           {villages.length > 0 && (
-            <SsvUploads villages={villages} reports={reports} kept={kept} onFiles={addFiles} onRemove={onRemoveReport} />
+            <SsvUploads villages={villages} technologies={row.requested_technologies ?? NO_VILLAGES} reports={reports} kept={kept} onFiles={addFiles} onRemove={onRemoveReport} />
           )}
           {again && <TextArea label="What did you change?" rows={2} maxLength={1000} value={form.comment} onChange={(comment) => onChange({ comment })} />}
           <button type="button" className="wk-link dta-cannot" onClick={() => setCannot(true)}>Can&apos;t test this site?</button>
