@@ -701,8 +701,9 @@ html[data-uep-motion='reduce'] :is(.ik-side, .ik-page, .ik-drawer-root, .ik-tip)
     .ik-head .ik-titled h1 { font-size: 24px; line-height: 28px; }
     .ik-top .uep-search-icon { color: var(--uep-hm-ink); }
     .ik-filters > .ik-own { flex: 0 1 auto; min-width: 96px; overflow: hidden; text-overflow: ellipsis; }
-    /* The search takes the room the filters leave and opens to its full width. */
-    .ik-top .uep-search-zone.is-compact { position: relative; z-index: 7; flex: 0 100 220px; min-width: 116px; height: 40px; }
+    /* The search takes the room the filters leave (it alone shrinks, so no filter
+       runs past the title row) and opens to its full width. */
+    .ik-top .uep-search-zone.is-compact { position: relative; z-index: 7; flex: 0 9999 220px; min-width: 116px; height: 40px; }
     .ik-top .uep-search-zone.is-compact .uep-search { position: absolute; right: 0; top: 0; max-width: none; }
     .ik-top .uep-search-zone.is-compact .uep-search:not(.is-open) { width: 100%; }
     .ik-top .uep-search input { font-size: 16px; font-weight: var(--uep-weight-semibold); }
