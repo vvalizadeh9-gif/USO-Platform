@@ -51,7 +51,7 @@ export default function DetailsDrawer({ path, onStep, summary, onClose, footer, 
   return createPortal(
     <div className={`ik-drawer-root${bySide ? ' is-by-side' : ''}${leaving ? ' is-leaving' : ''}`}>
       <div className="ik-scrim" onClick={close} data-testid="scrim" />
-      <aside ref={panelRef} className="ik-drawer" role="dialog" aria-modal="true" aria-labelledby={id}>
+      <div ref={panelRef} className="ik-drawer" role="dialog" aria-modal="true" aria-labelledby={id}>
         <header>
           {onBack && <button type="button" className="ik-icon-button" aria-label="Back" title="Back" onClick={onBack}><Glyph name="left" /></button>}
           <div>
@@ -74,7 +74,7 @@ export default function DetailsDrawer({ path, onStep, summary, onClose, footer, 
         <div className="ik-drawer-body" tabIndex={0} role="region" aria-labelledby={id}>{children}</div>
         {bottom}
         {footer && <footer>{footer}</footer>}
-      </aside>
+      </div>
     </div>,
     document.body,
   )
