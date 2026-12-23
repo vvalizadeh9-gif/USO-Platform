@@ -2123,7 +2123,8 @@ change is also in the audit log.
 **What the board shows.** For each person and stream: the PIP, the work held,
 the usual month (average of the last three closed months) and what is done. A
 coordinator's work is that of their provinces, so a province without a
-coordinator is in nobody's PIP. A contractor gets its own row and no
+coordinator is in nobody's PIP. Contractors are DT contractors only
+(`monthly_plan.is_dt_contractor`), never site contractors. A contractor gets its own row and no
 coordinators. A month is late when, at today's pace, it ends under 95% of its
 PIP (`frontend/src/pages/monthlyplan/board.js`).
 

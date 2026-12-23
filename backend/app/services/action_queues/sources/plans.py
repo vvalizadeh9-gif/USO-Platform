@@ -15,7 +15,7 @@ from app.core import jalali
 from app.models.acceptance import CpmChangeRequest
 from app.models.coordinator_pip import PIP_ASSIGNED, PIP_COMMENTED, CoordinatorPip
 from app.models.monthly_plan import STATUS_APPROVED, STATUS_SUBMITTED, ContractorMonthlyPlan
-from app.models.reference import User
+from app.models.reference import Contractor, User
 from app.models.workitem import Site, WorkItem
 from app.services import monthly_plan as plans
 from app.services.action_queues.context import QueueContext
@@ -43,7 +43,10 @@ def _pips(db: Session, status: str, now: datetime) -> Iterable[CoordinatorPip]:
 
 
 def missing_targets(db: Session, contractor_id: int, period: tuple[int, int]) -> list[str]:
-    """Streams with neither a shared target nor a PIP for the month."""
+    """Streams with neither a shared target nor a PIP for the month. None for
+    a company that is no DT contractor: it has no PIP."""
+    if db.scalar(select(Contractor.id).where(Contractor.id == contractor_id, plans.is_dt_contractor())) is None:
+        return []
     known = set(
         db.execute(
             select(ContractorMonthlyPlan.stream).where(

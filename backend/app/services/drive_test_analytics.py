@@ -46,7 +46,7 @@ from app.models.reference import Contractor, Province
 from app.models.workitem import WorkItem
 from app.services import cpm_columns as C
 from app.services import dt_universe
-from app.services.monthly_plan import approved_pip_in_force
+from app.services.monthly_plan import approved_pip_in_force, is_dt_contractor
 from app.services.workflow import (
     STAGE_ASSIGNED,
     STAGE_DT_SUBMITTED,
@@ -1294,7 +1294,7 @@ class DriveTestAnalytics:
         """The contractors who are expected to have a plan for this month.
 
         Same rule as the PM's PIP queue (``monthly_plan.queue_rows``): every
-        active contractor, plus any inactive one that filed for this month —
+        active DT contractor, plus any other one that filed for this month —
         deactivating a company must not make its commitment disappear. Kept as
         its own query rather than borrowed from the queue because the queue
         returns a plan and a previous-month figure per contractor, neither of
@@ -1306,7 +1306,7 @@ class DriveTestAnalytics:
             ContractorMonthlyPlan.shamsi_month == month,
         )
         stmt = select(Contractor.id, Contractor.name).where(
-            Contractor.active.is_(True) | Contractor.id.in_(with_a_plan)
+            (Contractor.active.is_(True) & is_dt_contractor()) | Contractor.id.in_(with_a_plan)
         )
         own = self._own_contractor_id()
         if own is not None:

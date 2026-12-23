@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Monthly plan for DT contractors only.** User note: "monthly plan should be based on DT contractor, not site contractor"
+  - **Rule.** The Contractor PIP lists the drive test contractors: the ones CPM names as DT contractor and the ones added in Admin > Contractors, with their Monthly plan switch on. Site contractors are out of the board, the targets and the PIP lists. One that already has a PIP for the month stays until the PM sets it to 0. Past plans stay.
+  - **Deploy:** frontend and backend images, no migration, no environment change.
 - **A smaller side bar and one icon set.** User note: "side bar is too big, the headers should be a bit bold, icons must match for the whole UEP"
   - **Side bar.** 208px on every screen (it was 224 to 256px), 36px rows, 14px names and 20px icons. Group names such as Health check, Drive test and Exceptions are bold headings. The pages not redesigned yet (Province owners, User activity, the site list) have the same side bar sizes, in light and dark.
   - **Icons.** Every line icon is Phosphor bold now; the app mixed it with IBM Carbon, and `@carbon/icons` is removed. A page has one icon, declared in the app registry. The app launcher draws the same app icons as Home.

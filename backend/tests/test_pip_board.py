@@ -23,7 +23,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from app.core import jalali  # noqa: E402
 from app.core.database import SessionLocal  # noqa: E402
-from tests.conftest import create_schema, login_as_role, login_form  # noqa: E402
+from tests.conftest import create_schema, login_as_role, login_form, seed_plan  # noqa: E402
 
 API = "/api/v1"
 PASSWORD = "Test-Fixture-Passphrase"
@@ -208,6 +208,35 @@ def test_a_contractor_sees_its_own_pip_and_never_the_internal_one(world):
     assert board["coordinators"] == []
     assert [c["id"] for c in board["contractors"]] == [world["ids"]["a"]]
     assert _board(world, "admin")["coordinators"] == [], "Admin has no Internal PIP access"
+
+
+def test_only_dt_contractors_have_a_pip(world):
+    """A site contractor is left out; one that CPM also names as a site's DT
+    contractor is in; one with an old PIP stays until the PM sets it to 0."""
+    from app.models.reference import Contractor
+    from app.models.workitem import WorkItem
+
+    with SessionLocal() as db:
+        site, both, old = (Contractor(name=n, type="site") for n in ("Builder", "Builder and DT", "Old PIP"))
+        db.add_all([site, both, old])
+        db.flush()
+        ids = site.id, both.id, old.id
+        item = db.query(WorkItem).filter_by(dt_sc_contractor_id=world["ids"]["b"]).first() or db.query(WorkItem).first()
+        item_id, before = item.id, item.dt_sc_contractor_id
+        item.dt_sc_contractor_id = both.id
+        item.site_contractor_id = site.id
+        db.commit()
+    seed_plan(ids[2], *NEXT, 7)
+    try:
+        shown = {c["id"] for c in _board(world, "pm")["contractors"]}
+        assert shown & set(ids) == {ids[1], ids[2]}
+    finally:
+        with SessionLocal() as db:
+            db.get(WorkItem, item_id).dt_sc_contractor_id = before
+            db.get(WorkItem, item_id).site_contractor_id = None
+            for cid in ids:
+                db.query(Contractor).filter_by(id=cid).update({"active": False})
+            db.commit()
 
 
 def test_assigning_covers_everybody_and_only_this_or_next_month(world):

@@ -103,10 +103,16 @@ export function CoordinatorPage() {
 
 /** A contractor: shares its target, then sees the PIP the PM has set. */
 export function ContractorPage() {
-  const { month, run, me, before, error, reload, busy, send } = useOwn('contractors', () => true)
+  const { month, next, run, me, before, error, reload, busy, send } = useOwn('contractors', () => true)
   const { say, message } = useSay()
   const [typed, setTyped] = useState({})
-  if (!me) return <InsightsPage title={`Your target for ${month}`} className="pb-page pl-page"><BoardState error={error} onRetry={reload} /></InsightsPage>
+  if (!me) {
+    return (
+      <InsightsPage title={`Your target for ${month}`} className="pb-page pl-page">
+        {next ? <div className="ik-card"><EmptyNote title="No PIP for your company">The monthly plan is for drive test contractors.</EmptyNote></div> : <BoardState error={error} onRetry={reload} />}
+      </InsightsPage>
+    )
+  }
   const facts = (k) => me.streams[k]
   const isSet = KEYS.some((k) => facts(k).pip != null)
   const isShared = KEYS.every((k) => facts(k).asked != null)

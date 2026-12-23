@@ -585,10 +585,11 @@ def _acceptance_universe(
     """Contractors expected to have a plan for this acceptance stream this month.
 
     The same rule as the DT scorecard's and the PM queue's: every active
-    contractor, plus an inactive one that filed for the month. Narrowed to the
+    DT contractor, plus an inactive one that filed for the month. Narrowed to the
     caller's own company in the query for a contractor account.
     """
     from app.models.reference import Contractor
+    from app.services.monthly_plan import is_dt_contractor
 
     with_a_plan = select(ContractorMonthlyPlan.contractor_id).where(
         ContractorMonthlyPlan.stream == stream,
@@ -596,7 +597,7 @@ def _acceptance_universe(
         ContractorMonthlyPlan.shamsi_month == month,
     )
     stmt = select(Contractor.id, Contractor.name).where(
-        Contractor.active.is_(True) | Contractor.id.in_(with_a_plan)
+        (Contractor.active.is_(True) & is_dt_contractor()) | Contractor.id.in_(with_a_plan)
     )
     if own is not None:
         stmt = stmt.where(Contractor.id == own)
