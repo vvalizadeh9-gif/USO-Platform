@@ -1943,14 +1943,42 @@ scroll inside themselves. Tokens and components: `docs/design-system.md`,
 
 ---
 
-## 5g. The work pages: one pipeline (UEP-06)
+## 5g. The work pages of the Drive test app (UEP-06, UEP-83)
 
 Health check (`/health-check`) and Drive test (`/drive-test`) are one
-pipeline on two pages: six steps, the DT done outcome and three side loops,
-drawn as one strip on both. The step is the URL's `?tab=`; the map from tab
-to step, the legacy keys and the redirects live in
-`frontend/src/lib/pipelineSteps.js`, and both pages render
-`pages/pipeline/PipelinePage.jsx`.
+pipeline on two addresses; the page is `?tab=` and its list `?view=`.
+`frontend/src/lib/dtAppAddress.js` is the only place that knows the tabs, and
+what every older `tab`, `view` and `filter` means now. The pages are in
+`pages/dtapp/`:
+
+| Part | Job |
+|---|---|
+| `DtAppPage` | the frame: title, views, filters, export, side sheet |
+| `useLoad`, `useListView`, `useTicks` | reading, filtering and ticking a list |
+| `useDecisions` | a decision: send, slide the rows out, say it, reload; a refusal of the server reloads the list too |
+| `SitePanel`, `useSiteHistory` | the history of a site, from any card |
+| `submissions/` | the four views of Submissions |
+
+The parts that are not about this app are in `components/work-kit/`
+(`SiteStory`, `ShamsiDateField`).
+
+### History of a site (UEP-83)
+
+`GET /hc/sites/{id}/history` is one list of events, newest first, each with its
+`phase` and `phase_round`. Health checks, fixes and drive tests come from
+`services/health_check.site_history`; batches, letters and Mojri from
+`services/submissions/history.submission_events`. A contractor does not get
+batch letters. `GET /hc/sites/history` (`services/site_history_list.py`) is the
+list: step, open teams, number of rejections, last change. It orders and counts
+in SQL before it reads the rows of one page. `GET /hc/sites/{id}/card` is one
+row of it, for the panel. All three keep the caller's scope: a site outside it
+is 404.
+
+### Exports (UEP-83)
+
+`services/dt_app_export.py`: one row per village, for the lists by key and for
+History. It needs Exports. The browser sends the site IDs of its filtered list,
+and the server keeps only those that are in its own list for this user.
 
 ### Pipeline summary: `GET /drive-test/pipeline/summary`
 
@@ -2418,6 +2446,24 @@ to next batch sent) and `mojri_follow_up` (30 days, sent to in Mojri).
 
 **Counts** come from `services/submissions/counts.py` alone: the view tiles,
 the side panel, the rail badge (Home's `submit_to_ict`) and Home's rows.
+
+**Sharing chosen villages** (UEP-83, `services/submissions/share.py`): a
+selection of village ids, read as a batch when it is exactly one. Every village
+must be visible to the caller, or the whole request is 404. A link belongs to
+one batch **or** to a set of villages (`submission_package_link_villages`, one
+row per village; a check constraint keeps it to one of the two), lives 7 days,
+opens only for signed-in users who may act in Submissions, and can be turned
+off. ZIPs are streamed in parts.
+
+**Letters after sending** (UEP-83): `POST /submissions/batches/{n}/letters/{kind}/file`
+adds or replaces the file of a letter that is on record. The number and the date
+of the MTN letter are fixed when the batch is sent.
+
+**The contractor's view** (UEP-83, `GET /submissions/mine`, `services/submissions/mine.py`):
+sites whose drive test is theirs, each village submitted (an item in a sent
+batch, sent outside UEP, or in Mojri) or not. It carries the batch number and
+the letter date, never the letter's number or file. It is the one route of this
+router that a contractor may call.
 
 **Roles**: area `submissions` in the permission map (PM, Coordinator, Viewer).
 Acting is the PM's and the owner coordinator's (`submission_settings`, set by

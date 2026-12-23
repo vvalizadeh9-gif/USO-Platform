@@ -330,6 +330,9 @@ html[data-uep-motion='reduce'] :is(.dta-split i, .dta-grow, .dta-act, .dta-wide,
   .dta-page .wk-work.dta-inbox { grid-template-columns: 360px minmax(0, 1fr); }
 }
 @media (max-width: 1500px) {
+  /* Views and two lists beside it: the box opens when it is used. */
+  .ik-filters:has(.wk-tabs):has(.is-grow ~ .is-grow) .dta-find:not(:focus-within, .is-set) { width: 40px; }
+  .dta-page table:not(:has(.dta-wait)) .dta-c-site { width: 184px; }
   .dta-c-province { width: 128px; }
   .dta-c-site { width: 152px; }
   .dta-page { --act: 360px; }
@@ -342,8 +345,6 @@ html[data-uep-motion='reduce'] :is(.dta-split i, .dta-grow, .dta-act, .dta-wide,
   .dta-find { width: 142px; }
   .ik-page .dta-find input { padding: 0 4px 0 36px; }
   .dta-find svg { left: 8px; }
-  /* Views and two lists beside it: the box opens when it is used. */
-  .ik-filters:has(.wk-tabs):has(.is-grow ~ .is-grow) .dta-find:not(:focus-within, .is-set) { width: 40px; }
   .dta-page .wk-rows { padding-inline: 8px; }
   .dta-page .wk-foot, .dta-page .wk-body, .dta-fill { padding-inline: 16px; }
   .dta-head { padding-inline: 16px; }
