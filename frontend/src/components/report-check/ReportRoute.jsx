@@ -6,7 +6,7 @@ import './reportRoute'
  * @param {{ rows: object[], technologies: string[], editable?: boolean, stage?: 'open' | 'leaving' | 'sent' | 'review', compact?: boolean,
  *   onPick?: (id: number | null) => void, onRemove?: (id: number) => void, onRetry?: (id: number) => void, onOpen?: (id: number) => void,
  *   onFiles?: (id: number, files: File[]) => void, onDownload?: () => void }} props
- *   compact: the result without the table.
+ *   compact: the result in one line, without the items.
  */
 export default function ReportRoute({ rows, technologies, editable = false, stage = 'open', compact = false, onPick, onRemove, onRetry, onOpen, onFiles, onDownload }) {
   const ref = useRef(null)

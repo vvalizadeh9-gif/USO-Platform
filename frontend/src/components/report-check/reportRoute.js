@@ -4,9 +4,8 @@ import { WORDS } from './reportRouteWords'
 
 /**
  * <uep-report-route>: the drive test reports of a site and their Resolution 283
- * result (UEP-85). Its villages are the stops of a route and the columns of a
- * table; the items are the rows. An upload fills its village's column while the
- * marker is on its way there, then every item gets its result.
+ * result (UEP-85). Its villages are the stops of a route. The items of the
+ * chosen village, or the lowest of all villages, are bars around their limit.
  *
  * A web component without a framework, so any page can use it:
  *   route.data = { rows, technologies, editable, stage, canDownload, words }
@@ -20,9 +19,9 @@ import { WORDS } from './reportRouteWords'
  */
 const STEP_MS = 80
 const SPOKEN_EVERY_MS = 10000
-const MOST_FAILURES = 4
-const MOVING = ['waiting', 'sending', 'checking']
-const MOST_WITH_TAIL = 5
+const ALL = 'all'
+/** Where every bar has its limit. */
+const LIMIT_AT = 0.6
 
 const item = (tech, word, label, limit, unit) => ({ tech, word, label: `${tech} ${label}`, limit, unit })
 const signal = (tech, quality) => [item(tech, 'level', 'signal level', 97, '%'), item(tech, 'quality', 'signal quality', quality, '%')]
@@ -32,10 +31,15 @@ const ITEMS = [...signal('2G', 97), ...signal('3G', 90), ...speed('3G', 1500, 98
 
 const clamp = (v) => Math.min(1, Math.max(0, v))
 /** Never rounded up: 96.996% must not read as the 97% it missed. */
-const cut = (value, digits = 0) => (Math.floor(value * 100 + 1e-6) / 100).toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: 2 })
+const cut = (value) => (Math.floor(value * 100 + 1e-6) / 100).toLocaleString('en-US', { maximumFractionDigits: 2 })
 const shown = (value, unit) => (unit === '%' ? `${cut(value)}%` : `${value < 1000 ? (value / 1000).toFixed(3) : cut(value / 1000)} Mbps`)
-/** In a cell the unit is left out: the row says it once, beside its limit. */
-const inCell = (value, unit) => (unit === '%' ? `${cut(value, value === 100 ? 0 : 1)}%` : value < 1000 ? (value / 1000).toFixed(3) : cut(value / 1000, 2))
+/** How far a bar goes. A share has little room above its limit and a speed has
+ * a lot, so each has its own scale; the limit is at the same place on both. */
+const reach = (value, { limit, unit }) => {
+  if (value == null) return 0.04
+  const above = unit === '%' ? (value - limit) / (100 - limit) : (value / limit - 1) / 4
+  return Math.max(0.04, clamp(unit !== '%' && value < limit ? LIMIT_AT * (value / limit) : LIMIT_AT + (1 - LIMIT_AT) * above))
+}
 /** A name in Persian stays in one piece in an English line. */
 const apart = (name) => `\u2068${name}\u2069`
 const isStill = () => document.documentElement.dataset.uepMotion === 'reduce' || Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
@@ -52,15 +56,17 @@ const button = (text, onClick, label) => {
   el.addEventListener('click', onClick)
   return el
 }
+const setText = (el, text) => { if (el.textContent !== text) el.textContent = text }
 const when = (iso) => (iso ? new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Tehran' }).format(new Date(iso)) : '')
 
-const STOP = '<svg class="stop" viewBox="0 0 22 22" aria-hidden="true"><circle class="o" cx="11" cy="11" r="10"/><path class="yes" d="M6.500 11.500l3 3 6-6.500"/><path class="no" d="M7.500 7.500l7 7M14.500 7.500l-7 7"/></svg>'
+const STOP = '<svg class="stop" viewBox="0 0 22 22" aria-hidden="true"><circle class="o" cx="11" cy="11" r="10"/><path class="yes" d="M6.5 11.5l3 3 6-6.5"/><path class="no" d="M7.5 7.5l7 7M14.5 7.5l-7 7"/></svg>'
 const VAN = '<svg class="van" viewBox="0 0 30 16" aria-hidden="true"><rect x="1" y="1" width="28" height="14" rx="5" fill="#ffcb05" stroke="#1d1d1f" stroke-width="2"/><path fill="#1d1d1f" d="M19 4h3.500v8H19zM7 4h3v8H7z"/></svg>'
-const RESULT = '<span><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="8"/><path class="yes" d="M4.500 8.300l2.400 2.400 4.600-5"/><path class="no" d="M5.300 5.300l5.400 5.400M10.700 5.300l-5.400 5.400"/></svg><b></b></span>'
+const DOT = '<svg class="dot" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7.25"/><path class="yes" d="M4.5 8.300l2.4 2.4 4.6-5"/><path class="no" d="M5.3 5.300l5.4 5.400M10.7 5.300l-5.4 5.4"/></svg>'
 const HTML = `<style>${css}</style>
-<div class="band"><svg class="seal" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="18"/><path class="yes" pathLength="1" d="M10.500 18.500l5 5L26 13"/><path class="no" pathLength="1" d="M12 12l12 12M24 12L12 24"/></svg><div><h3></h3><p></p></div><button type="button" class="download"></button><button type="button" class="add"></button></div>
-<ul class="failures" hidden></ul>
-<div class="table" tabindex="0" role="region"><table><colgroup></colgroup><thead></thead><tbody></tbody><tfoot></tfoot></table><ul class="notes"></ul></div>
+<div class="band"><span class="seal" aria-hidden="true"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="21"/><circle class="ring" cx="24" cy="24" r="21" pathLength="1"/><path class="yes" pathLength="1" d="M15 25l6.5 6.500L34 17.5"/><path class="no" pathLength="1" d="M17 17l14 14M31 17L17 31"/></svg><span></span></span><div><h3></h3><p></p></div><button type="button" class="download"></button><button type="button" class="add"></button></div>
+<div class="route" role="group"></div>
+<div class="board" role="group"><div class="cards"></div></div>
+<section class="about" hidden></section>
 <span class="sr" role="status"></span>`
 
 class ReportRoute extends HTMLElement {
@@ -68,10 +74,12 @@ class ReportRoute extends HTMLElement {
   #words = WORDS
   #plays = new Map()
   #items = []
-  #heads = new Map()
-  #cells = new Map()
-  #zones = new Map()
-  #drawn = ''
+  /** The village the person opened; without one the page follows the work. */
+  #picked = null
+  #stops = new Map()
+  #cells = []
+  #facts
+  #drawn = { route: '', board: '', facts: '' }
   #frame = 0
   #last = 0
   #spoken = { at: 0, text: '' }
@@ -82,9 +90,10 @@ class ReportRoute extends HTMLElement {
     const root = this.attachShadow({ mode: 'open' })
     root.innerHTML = HTML
     const $ = (selector) => root.querySelector(selector)
-    this.#el = { band: $('.band'), seal: $('.seal'), title: $('h3'), line: $('.band p'), add: $('.add'), download: $('.download'), failures: $('.failures'), box: $('.table'), table: $('table'), cols: $('colgroup'), head: $('thead'), body: $('tbody'), foot: $('tfoot'), notes: $('.notes'), status: $('[role=status]') }
+    this.#el = { band: $('.band'), seal: $('.seal'), percent: $('.seal span'), title: $('h3'), line: $('.band p'), add: $('.add'), download: $('.download'), route: $('.route'), board: $('.board'), cards: $('.cards'), about: $('.about'), status: $('[role=status]') }
     this.#el.add.addEventListener('click', () => this.#tell('route-pick', { id: null }))
     this.#el.download.addEventListener('click', () => this.#tell('route-download'))
+    this.#el.about.addEventListener('keydown', (e) => { if (e.key === 'Escape') this.#closeAbout() })
   }
 
   disconnectedCallback() {
@@ -95,22 +104,45 @@ class ReportRoute extends HTMLElement {
   connectedCallback() { this.#wake() }
 
   set data(data) {
+    const isOther = data.rows.length !== this.#data.rows.length || data.rows.some((row, n) => row.id !== this.#data.rows[n].id)
     this.#data = data
     this.#words = { ...WORDS, ...data.words }
     this.#items = ITEMS.filter((i) => data.technologies.includes(i.tech))
+    if (isOther) this.#follow()
     data.rows.forEach((row) => {
+      if (this.#plays.has(this.#key(row))) return
       // Only an upload of now is played; what was checked before is simply there.
-      if (!this.#plays.has(this.#key(row))) this.#plays.set(this.#key(row), row.run ? { up: 0, step: 0, over: false } : { up: 1, step: this.#items.length, over: true })
+      this.#plays.set(this.#key(row), row.run ? { up: 0, step: 0, over: false } : { up: 1, step: this.#items.length, over: true })
+      if (row.run) this.#follow()
     })
-    this.#render()
+    this.#draw()
     this.#wake()
+  }
+
+  #follow() {
+    this.#picked = null
+    this.#el.about.hidden = true
   }
 
   #tell(name, detail) { this.dispatchEvent(new CustomEvent(name, { detail })) }
   #key(row) { return `${row.id}:${row.run ?? 0}` }
   #play(row) { return this.#plays.get(this.#key(row)) }
   #answers(row) { return this.#items.map((i) => (row.state === 'kept' ? { ok: true } : row.check?.criteria.find((c) => c.label === i.label) ?? null)) }
-  #labelOf(i) { return `${i.tech} ${this.#words.items[i.word].replace(/^./, (c) => c.toLowerCase())}` }
+  #labelOf(i) { return `${i.tech} ${this.#words.long[i.word]}` }
+  #isBad(row) { return this.#play(row).over && (Boolean(row.error) || row.check?.status === 'red') }
+  #isGood(row) { return this.#play(row).over && !row.error && (row.check?.status === 'green' || row.state === 'kept') }
+  #busy() {
+    const open = this.#data.rows.filter((row) => !this.#play(row).over)
+    return open.find((row) => row.state !== 'waiting') ?? open[0]
+  }
+
+  /** The row that is shown, or none for all villages together. */
+  #chosen() {
+    const { rows } = this.#data
+    if (rows.length === 1) return rows[0]
+    if (this.#picked != null) return rows.find((row) => row.id === this.#picked)
+    return this.#busy() ?? rows.find((row) => this.#isBad(row))
+  }
 
   #wake() {
     if (this.#frame || !this.isConnected) return
@@ -123,10 +155,9 @@ class ReportRoute extends HTMLElement {
     const ms = Math.min(now - this.#last, 100)
     this.#last = now
     const still = isStill()
-    this.#el.box.classList.toggle('is-still', still)
+    Object.values(this.#el).forEach((el) => el.classList.toggle('is-still', still))
     this.#data.rows.forEach((row) => this.#advance(row, this.#play(row), ms, still))
-    this.#render()
-    this.#data.rows.forEach((row) => this.#draw(row, this.#play(row)))
+    this.#draw()
     this.#say(now)
     if (this.#data.rows.some((row) => !this.#play(row).over && row.state !== 'waiting')) this.#frame = requestAnimationFrame((next) => this.#tick(next))
   }
@@ -144,235 +175,66 @@ class ReportRoute extends HTMLElement {
     }
   }
 
-  /** What a village's column shows: a way in, its upload, what went wrong, or its items. */
-  #modeOf(row) {
-    if (row.error) return 'error'
-    if (row.state === 'none') return 'none'
-    if (row.state === 'done' && !row.check) return 'old'
-    return this.#play(row).up < 1 || (MOVING.includes(row.state) && !row.check) ? 'way' : 'items'
+  #draw() {
+    if (!this.#items.length) return
+    const row = this.#chosen()
+    this.#drawBand()
+    this.#drawRoute(row)
+    this.#drawBoard(row)
+    this.#drawFacts(row)
   }
 
-  /** The table is built again only when a column changes what it is. */
-  #render() {
-    const { rows, editable, stage, technologies, canDownload } = this.#data
-    const drawn = JSON.stringify([rows.map((r) => [this.#key(r), r.name, r.state, r.file, r.error, this.#modeOf(r)]), editable, stage, technologies, canDownload])
-    if (drawn === this.#drawn || !this.#items.length) return
-    this.#drawn = drawn
-    const { add, download, table, box } = this.#el
+  // The band: the answer first, in one line.
+
+  #drawBand() {
+    const { band, seal, percent, title, line, add, download } = this.#el
+    const { big, small, tone, up } = this.#summary()
+    setText(title, big)
+    setText(line, small)
+    line.title = small
+    band.className = `band${tone ? ` is-${tone}` : ''}${isStill() ? ' is-still' : ''}`
+    seal.hidden = !tone && up == null
+    seal.style.setProperty('--up', up ?? 0)
+    seal.style.setProperty('--on', up ? 1 : 0)
+    setText(percent, up == null ? '' : `${Math.floor(up * 100)}%`)
+    setText(add, this.#words.addReports)
+    setText(download, this.#words.download)
+    add.hidden = !this.#data.editable
+    download.hidden = !this.#data.canDownload
+  }
+
+  #summary() {
     const w = this.#words
-    add.textContent = w.addReports
-    download.textContent = w.download
-    add.hidden = !editable
-    download.hidden = !canDownload
-    box.setAttribute('aria-label', w.table)
-    table.setAttribute('aria-label', w.table)
-    const hasTail = rows.length <= MOST_WITH_TAIL
-    table.style.setProperty('--count', rows.length)
-    table.style.setProperty('--tail', hasTail ? '84px' : '0px')
-    this.#el.cols.replaceChildren(make('col', 'c-tech'), make('col', 'c-item'), ...rows.map(() => make('col', 'c-town')), ...(hasTail ? [make('col')] : []))
-    this.#renderHead(hasTail)
-    this.#renderBody(hasTail)
-    this.#renderFoot()
-  }
-
-  #renderHead(hasTail) {
-    const { rows, stage } = this.#data
-    const w = this.#words
-    const first = make('th')
-    first.colSpan = 2
-    first.scope = 'col'
-    const heads = make('span', 'heads')
-    heads.append(make('span', '', w.item), make('span', '', w.needs))
-    first.append(heads)
-    this.#heads.clear()
-    const towns = rows.map((row) => {
-      const th = make('th', 'town')
-      th.scope = 'col'
-      const name = make('bdi', 'name', row.name)
-      name.title = row.name
-      const rail = make('span', 'rail')
-      rail.innerHTML = `<i></i>${STOP}${VAN}`
-      const under = make('span', 'under')
-      const act = make('span', 'do')
-      const [word, event] = this.#actionOf(row)
-      if (word) act.append(button(word, () => this.#tell(event, { id: row.id }), w.actionOn(word, row.name)))
-      th.append(name, rail, under, act)
-      this.#heads.set(row.id, { th, rail, under })
-      return th
-    })
-    const tr = make('tr')
-    tr.append(first, ...towns)
-    if (hasTail) {
-      const tail = make('th', `town tail${stage === 'open' ? '' : ' is-end'}`)
-      tail.scope = 'col'
-      const rail = make('span', 'rail')
-      rail.innerHTML = `<i></i>${STOP}`
-      rail.style.setProperty('--at', stage === 'open' ? 0 : 1)
-      tail.append(make('span', 'name', w.approval), rail, make('span', 'under', stage === 'sent' ? w.waitingForIt : stage === 'review' ? w.yourDecision : ''))
-      tr.append(tail)
-    }
-    this.#el.head.replaceChildren(tr)
-  }
-
-  #actionOf(row) {
-    const w = this.#words
-    if (!this.#data.editable) return row.canOpen ? [w.open, 'route-open'] : []
-    if (row.state === 'none') return []
-    if (MOVING.includes(row.state)) return [w.stop, 'route-remove']
-    return row.state === 'green' ? [w.remove, 'route-remove'] : [w.replace, 'route-pick']
-  }
-
-  #renderBody(hasTail) {
     const { rows } = this.#data
-    const w = this.#words
-    this.#cells.clear()
-    this.#zones.clear()
-    const modes = rows.map((row) => this.#modeOf(row))
-    this.#el.body.replaceChildren(...this.#items.map((i, n) => {
-      const isFirst = this.#items[n - 1]?.tech !== i.tech
-      const tr = make('tr', this.#items[n + 1]?.tech !== i.tech ? 'is-last' : '')
-      if (isFirst) {
-        const tech = make('th', 'tech', i.tech)
-        tech.scope = 'rowgroup'
-        tech.rowSpan = this.#items.filter((x) => x.tech === i.tech).length
-        tr.append(tech)
-      }
-      const th = make('th', 'item')
-      th.scope = 'row'
-      const line = make('span', '', w.items[i.word])
-      line.append(make('small', '', w.atLeast(shown(i.limit, i.unit))))
-      th.append(line)
-      tr.append(th)
-      rows.forEach((row, at) => {
-        if (modes[at] === 'items') {
-          const td = make('td', 'cell')
-          td.innerHTML = RESULT
-          this.#cells.set(row.id, [...(this.#cells.get(row.id) ?? []), td])
-          tr.append(td)
-        } else if (n === 0) tr.append(this.#zone(row, modes[at]))
-      })
-      if (hasTail) tr.append(make('td', 'blank'))
-      return tr
-    }))
-  }
-
-  #zone(row, mode) {
-    const w = this.#words
-    const td = make('td', 'zone')
-    td.rowSpan = this.#items.length
-    if (mode === 'none' && this.#data.editable) {
-      const add = button('', () => this.#tell('route-pick', { id: row.id }), `${w.add}: ${row.name}`)
-      add.append(make('b', '', w.drop), make('span', '', w.choose))
-      td.append(add)
-    } else if (mode === 'way') {
-      const fill = make('div', 'fill')
-      fill.append(make('b'), make('span'), make('span'))
-      this.#zones.set(row.id, fill)
-      td.append(fill)
-    } else if (mode === 'error') {
-      const wrong = make('div', 'wrong')
-      wrong.append(make('span', '', row.error))
-      if (row.canRetry) wrong.append(button(w.tryAgain, () => this.#tell('route-retry', { id: row.id }), w.actionOn(w.tryAgain, row.name)))
-      td.append(wrong)
-    } else {
-      const plain = make('div')
-      plain.append(make('span', '', mode === 'old' ? w.before : w.noReport))
-      td.append(plain)
+    const each = this.#items.length
+    const busy = this.#busy()
+    if (busy) {
+      const play = this.#play(busy)
+      if (play.up === 1) return { big: w.checkingNow(apart(busy.name)), small: w.itemsChecked(Math.floor(play.step), each), up: 1 }
+      const left = this.#left(busy)
+      return { big: w.uploadingNow(apart(busy.name)), small: [w.of(formatBytes(play.up * busy.size).replace(/ MB$/, ''), formatBytes(busy.size)), left].filter(Boolean).join(', '), up: play.up }
     }
-    if (this.#data.editable) {
-      td.addEventListener('dragover', (e) => { e.preventDefault(); td.classList.add('is-over') })
-      td.addEventListener('dragleave', () => td.classList.remove('is-over'))
-      td.addEventListener('drop', (e) => {
-        e.preventDefault()
-        e.stopPropagation()
-        td.classList.remove('is-over')
-        this.#tell('route-files', { id: row.id, files: [...e.dataTransfer.files] })
-      })
+    const good = rows.filter((row) => this.#isGood(row)).length
+    const failures = this.#failures()
+    if (failures.length) {
+      const failed = rows.reduce((sum, row) => sum + this.#answers(row).filter((a) => a && !a.ok).length, 0)
+      const [name, text] = failures[0]
+      return { big: failed ? w.failed(failed) : w.refused, small: `${apart(name)}: ${text}${failures.length > 1 ? w.andMore(failures.length - 1) : ''}`, tone: 'bad' }
     }
-    return td
+    if (!good && this.#data.editable) return { big: w.nothingYet(rows.length), small: w.howTo }
+    const small = w.villagesPassed(good, rows.length)
+    return good === rows.length ? { big: w.allPassed(good * each), small, tone: 'good' } : { big: w.passed(good * each, rows.length * each), small }
   }
 
-  /** Who checked what, and when: the part an auditor reads. */
-  #renderFoot() {
-    const { rows } = this.#data
-    const w = this.#words
-    const isAny = (of) => rows.some((row) => of(row))
-    const lines = [
-      [w.file, (row) => row.file], [w.sentBy, (row) => row.check?.audit?.sent_by], [w.checkedAt, (row) => when(row.check?.audit?.checked_at)],
-      [w.print, (row) => row.check?.audit?.sha256, (value) => `${value.slice(0, 8)}…`],
-    ].filter(([, of]) => isAny(of))
-    this.#el.foot.replaceChildren(...lines.map(([label, of, short]) => {
-      const tr = make('tr')
-      const th = make('th', '', label)
-      th.scope = 'row'
-      th.colSpan = 2
-      tr.append(th, ...rows.map((row) => {
-        const value = of(row) ?? ''
-        const td = make('td')
-        td.append(make('bdi', '', value && short ? short(value) : value))
-        td.title = value
-        return td
-      }))
-      return tr
-    }))
-    const checked = rows.filter((row) => row.check && this.#play(row).over)
-    const rules = [...new Set(checked.map((row) => row.check.audit?.rules).filter(Boolean))]
-    const missing = checked[0]?.check.missing ?? []
-    const notes = [
-      ...checked.flatMap((row) => row.check.warnings.map((text) => [`${apart(row.name)}: ${text}`, 'is-warning'])),
-      ...rules.map((text) => [`${w.rules}: ${text}.`]),
-      ...(missing.length ? [[w.missing(missing.join(', '))]] : []),
-    ]
-    this.#el.notes.replaceChildren(...notes.map(([text, className]) => make('li', className, text)))
-  }
-
-  #draw(row, play) {
-    const w = this.#words
-    const all = this.#items.length
-    const { th, rail, under } = this.#heads.get(row.id)
-    const isBad = play.over && (Boolean(row.error) || row.check?.status === 'red')
-    const isGood = play.over && !isBad && (row.check?.status === 'green' || row.state === 'kept')
-    const isBusy = !play.over && row.state !== 'waiting'
-    th.className = `town${isGood ? ' is-good' : isBad ? ' is-bad' : isBusy ? ' is-busy' : ''}`
-    rail.style.setProperty('--at', isBusy ? play.up / 2 + (play.step / all) / 2 : isGood ? 1 : isBad ? 0.5 : 0)
-    rail.lastElementChild.style.display = isBusy && row === this.#data.rows.find((r) => !this.#play(r).over && r.state !== 'waiting') ? '' : 'none'
-    const answers = this.#answers(row)
-    const passed = answers.filter((a, n) => a?.ok && (play.over || n + 1 <= play.step)).length
-    under.textContent = row.state === 'none' ? row.note ?? '' : row.error ? '' : row.state === 'waiting' ? w.waiting : play.up < 1 ? `${Math.floor(play.up * 100)}%`
-      : row.check ? w.of(passed, all) : row.state === 'kept' ? w.kept : row.state === 'done' ? w.notChecked : w.checking
-    if (row.state === 'kept') under.title = w.keptLong
-    const fill = this.#zones.get(row.id)
-    if (fill) {
-      const [percent, size, left] = fill.children
-      fill.style.setProperty('--up', play.up)
-      percent.textContent = `${Math.floor(play.up * 100)}%`
-      size.textContent = row.state === 'waiting' ? formatBytes(row.size) : w.of(formatBytes(play.up * row.size).replace(/ MB$/, ''), formatBytes(row.size))
-      left.textContent = row.state === 'waiting' ? w.waiting : play.up === 1 ? w.checking : this.#left(row.secondsLeft)
-    }
-    this.#cells.get(row.id)?.forEach((td, n) => this.#drawCell(td, this.#items[n], answers[n], play, n))
-  }
-
-  #drawCell(td, i, answer, play, n) {
-    const mode = !answer || (play.step < n + 1 && !play.over) ? '' : answer.ok ? 'is-pass' : 'is-fail'
-    if (!mode || td.classList.contains(mode)) return
-    const w = this.#words
-    const value = 'value' in answer ? (answer.value == null ? w.none : inCell(answer.value, i.unit)) : ''
-    td.classList.add(mode)
-    if (!play.over) td.classList.add('is-fresh')
-    td.querySelector('b').textContent = value
-    td.querySelector('b').style.fontWeight = 'inherit'
-    td.append(make('span', 'sr', answer.ok ? w.passedWord : w.failedWord))
-    td.title = answer.note ?? ''
-  }
-
-  #left(seconds) {
-    if (!Number.isFinite(seconds)) return ''
-    return seconds < 60 ? this.#words.secondsLeft(Math.max(1, Math.round(seconds))) : this.#words.minutesLeft(Math.round(seconds / 60))
+  #left(row) {
+    if (row.state === 'waiting') return this.#words.waiting
+    if (!Number.isFinite(row.secondsLeft)) return ''
+    return row.secondsLeft < 60 ? this.#words.secondsLeft(Math.max(1, Math.round(row.secondsLeft))) : this.#words.minutesLeft(Math.round(row.secondsLeft / 60))
   }
 
   #failures() {
     const w = this.#words
-    return this.#data.rows.filter((row) => this.#play(row).over).flatMap((row) => {
+    return this.#data.rows.filter((row) => this.#isBad(row)).flatMap((row) => {
       if (row.error) return [[row.name, row.error]]
       return this.#answers(row).flatMap((a, n) => {
         const i = this.#items[n]
@@ -381,55 +243,234 @@ class ReportRoute extends HTMLElement {
     })
   }
 
-  /** Who sent these reports and when the last one was checked, for the line under the result. */
-  #sentBy() {
-    const audits = this.#data.rows.map((row) => row.check?.audit).filter(Boolean)
-    if (!audits.length || this.#data.stage === 'open') return []
-    return [this.#words.uploadedBy([...new Set(audits.map((a) => apart(a.sent_by)))], when(audits.map((a) => a.checked_at).sort().at(-1)))]
+  // The route: a stop for each village.
+
+  #drawRoute(chosen) {
+    const { rows, stage, editable } = this.#data
+    const drawn = JSON.stringify([rows.map((row) => [row.id, row.name]), stage, editable])
+    if (drawn !== this.#drawn.route) {
+      this.#drawn.route = drawn
+      this.#renderRoute()
+    }
+    const moving = this.#busy()
+    const every = this.#stops.get(ALL)
+    every?.setAttribute('aria-pressed', String(!chosen))
+    every?.style.setProperty('--at', rows[0] === moving ? this.#play(rows[0]).up > 0 ? 1 : 0 : this.#isGood(rows[0]) || this.#isBad(rows[0]) ? 1 : 0)
+    rows.forEach((row) => {
+      const play = this.#play(row)
+      const stop = this.#stops.get(row.id)
+      const isBusy = row === moving && row.state !== 'waiting'
+      const state = this.#isGood(row) ? ' is-good' : this.#isBad(row) ? ' is-bad' : isBusy ? ' is-busy' : ''
+      stop.className = `town${state}`
+      stop.setAttribute('aria-pressed', String(row === chosen))
+      stop.style.setProperty('--at', isBusy ? play.up / 2 + play.step / this.#items.length / 2 : this.#isGood(row) ? 1 : this.#isBad(row) ? 0.5 : 0)
+      stop.querySelector('.van').style.display = isBusy ? '' : 'none'
+      setText(stop.querySelector('.under'), this.#under(row, play))
+    })
   }
 
-  /** The answer first, in one line, and what is behind it. */
-  #summary(failures) {
+  /** Under a stop only what its mark does not say already. */
+  #under(row, play) {
     const w = this.#words
-    const { rows } = this.#data
-    const villages = rows.filter((row) => this.#play(row).over && (row.check?.status === 'green' || row.state === 'kept')).length
-    const line = w.villagesPassed(villages, rows.length)
-    const busy = rows.find((row) => !this.#play(row).over && row.state !== 'waiting')
-    if (busy) {
-      const play = this.#play(busy)
-      return [play.up < 1 ? w.uploadingNow(apart(busy.name), Math.floor(play.up * 100)) : w.checkingNow(apart(busy.name), Math.floor(play.step), this.#items.length), line, '']
+    if (!play.over) return row.state === 'waiting' ? w.waiting : play.up < 1 ? `${Math.floor(play.up * 100)}%` : w.checking
+    if (row.check?.status === 'red') return w.of(row.check.passed, row.check.total)
+    return row.state === 'done' && !row.check ? w.notChecked : ''
+  }
+
+  #renderRoute() {
+    const { rows, stage, editable } = this.#data
+    const w = this.#words
+    const isOpen = stage === 'open' || stage === 'leaving'
+    const stop = (tag, className, name, under, marks) => {
+      const el = make(tag, className)
+      const rail = make('span', 'rail')
+      rail.innerHTML = `<i></i>${marks}`
+      const title = make('bdi', 'name', name)
+      el.title = name
+      el.append(title, rail, make('span', 'under', under))
+      return el
     }
-    const failed = rows.reduce((sum, row) => sum + this.#answers(row).filter((a) => a && !a.ok).length, 0)
-    if (failed) return [w.failed(failed), line, 'bad']
-    if (failures.length) return [w.refused, line, 'bad']
-    if (!villages) return [w.nothingYet(rows.length), this.#data.editable ? w.howTo : line, '']
-    const all = rows.length * this.#items.length
-    return villages === rows.length ? [w.allPassed(all), [line, ...this.#sentBy()].join('\n'), 'good'] : [w.passed(villages * this.#items.length, all), line, '']
+    const pick = (el, id) => {
+      el.type = 'button'
+      el.addEventListener('click', () => { this.#picked = id; this.#el.about.hidden = true; this.#draw() })
+      this.#stops.set(id, el)
+      return el
+    }
+    this.#stops.clear()
+    this.#el.route.setAttribute('aria-label', w.villages)
+    const towns = rows.map((row) => {
+      const el = pick(stop('button', 'town', row.name, '', `${STOP}${VAN}`), row.id)
+      if (row.note) el.title = `${row.name}, ${row.note}`
+      if (editable) this.#takesFiles(el, row.id)
+      return el
+    })
+    const all = rows.length > 1 ? [pick(stop('button', 'town every', w.all, '', '<svg class="stop" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" fill="#1d1d1f"/><path style="opacity:1" d="M6.5 8h9M6.5 11h9M6.5 14h9"/></svg>'), ALL)] : []
+    const tail = stop('div', `tail${isOpen ? '' : ' is-end'}`, w.approval, stage === 'sent' ? w.waitingForIt : stage === 'review' ? w.yourDecision : '', STOP)
+    tail.style.setProperty('--at', isOpen ? 0 : 1)
+    this.#el.route.replaceChildren(...all, ...towns, tail)
+  }
+
+  #takesFiles(el, id) {
+    el.addEventListener('dragover', (e) => e.preventDefault())
+    el.addEventListener('drop', (e) => {
+      e.preventDefault()
+      e.stopPropagation()
+      this.#tell('route-files', { id, files: [...e.dataTransfer.files] })
+    })
+  }
+
+  // The board: the items of the chosen village, or the lowest of all.
+
+  #drawBoard(chosen) {
+    const techs = [...new Set(this.#items.map((i) => i.tech))]
+    if (techs.join() !== this.#drawn.board) {
+      this.#drawn.board = techs.join()
+      this.#renderBoard(techs)
+    }
+    const play = chosen && this.#play(chosen)
+    const answers = chosen ? this.#answers(chosen).map((a, n) => (play.over || n + 1 <= play.step ? a : null)) : this.#lowest()
+    this.#cells.forEach((cell, n) => this.#drawCell(cell, this.#items[n], answers[n], Boolean(play && !play.over)))
+    this.#el.cards.querySelectorAll('[data-tech]').forEach((card) => {
+      const of = answers.filter((a, n) => this.#items[n].tech === card.dataset.tech)
+      const mark = of.some((a) => a && !a.ok) ? 'is-fail' : of.every(Boolean) ? 'is-pass' : ''
+      if (card.firstChild.className !== mark) card.firstChild.className = mark
+    })
+  }
+
+  #lowest() {
+    const all = this.#data.rows.filter((row) => this.#play(row).over && !row.error).map((row) => this.#answers(row))
+    const low = (a) => (!('value' in a) ? Infinity : a.value ?? -1)
+    return this.#items.map((_, n) => {
+      const of = all.map((answers) => answers[n]).filter(Boolean)
+      // One that failed comes before a lower one that passed on its quality.
+      return of.sort((a, b) => a.ok - b.ok || low(a) - low(b))[0] ?? null
+    })
+  }
+
+  #renderBoard(techs) {
+    const w = this.#words
+    this.#el.board.setAttribute('aria-label', w.result)
+    this.#cells = []
+    const cards = techs.map((tech) => {
+      const card = make('section', 'card')
+      card.dataset.tech = tech
+      const head = make('h4')
+      head.innerHTML = `<span>${tech}</span>${DOT}`
+      const list = make('ul')
+      list.append(...this.#items.filter((i) => i.tech === tech).map((i) => {
+        const li = make('li', 'item')
+        li.innerHTML = `${DOT}<span class="label"></span><b class="value"></b><span class="gauge" aria-hidden="true"><i></i></span><small class="limit"></small><span class="sr"></span>`
+        li.querySelector('.label').textContent = w.items[i.word]
+        li.querySelector('.limit').textContent = w.atLeast(shown(i.limit, i.unit))
+        this.#cells.push(li)
+        return li
+      }))
+      card.append(head, list)
+      return card
+    })
+    this.#facts = make('section', 'card facts')
+    this.#drawn.facts = ''
+    const first = make('div', 'first')
+    // 2G has two items only, so what is known of the report goes below it.
+    first.append(...(techs[0] === '2G' ? [cards.shift()] : []), this.#facts)
+    this.#el.cards.replaceChildren(first, ...cards)
+  }
+
+  #drawCell(li, i, answer, isPlaying) {
+    const w = this.#words
+    const key = answer ? `${answer.ok}:${answer.value}` : ''
+    if (li.dataset.key === key) return
+    li.dataset.key = key
+    li.className = `item${answer ? (answer.ok ? ' is-pass' : ' is-fail') : ''}${answer && isPlaying ? ' is-fresh' : ''}`
+    li.querySelector('.value').textContent = !answer || !('value' in answer) ? '' : answer.value == null ? w.none : shown(answer.value, i.unit)
+    li.querySelector('.gauge').style.setProperty('--to', !answer ? 0 : 'value' in answer ? reach(answer.value, i) : 1)
+    li.lastElementChild.textContent = !answer ? w.notYet : answer.ok ? w.passedWord : w.failedWord
+    li.title = [`${this.#labelOf(i)}, ${w.atLeast(shown(i.limit, i.unit))}`, answer?.note].filter(Boolean).join('. ')
+  }
+
+  // What is known of the report: its file, who sent it, and what to do with it.
+
+  #drawFacts(chosen) {
+    const { rows, editable } = this.#data
+    const shownRows = chosen ? [chosen] : rows
+    const drawn = JSON.stringify([shownRows.map((r) => [this.#key(r), r.name, r.state, r.file, r.error, this.#play(r).over]), Boolean(chosen), editable])
+    if (drawn === this.#drawn.facts) return
+    this.#drawn.facts = drawn
+    const w = this.#words
+    const checked = shownRows.filter((row) => row.check && this.#play(row).over)
+    const audits = checked.map((row) => row.check.audit).filter(Boolean)
+    const title = make('h4')
+    title.append(make('bdi', '', chosen ? chosen.name : w.all))
+    const lines = chosen ? [this.#stateOf(chosen)] : checked.length ? [w.lowest(checked.length)] : [w.noReport]
+    if (audits.length) lines.push(w.uploadedBy([...new Set(audits.map((a) => apart(a.sent_by)))], when(audits.map((a) => a.checked_at).sort().at(-1))))
+    const actions = make('div')
+    if (chosen) actions.append(...this.#actionsOf(chosen).map(([word, event]) => button(word, () => this.#tell(event, { id: chosen.id }), w.actionOn(word, chosen.name))))
+    if (checked.length) {
+      const notes = checked.reduce((sum, row) => sum + row.check.warnings.length, 0)
+      actions.append(button(notes ? w.withNotes(notes) : w.about, () => this.#openAbout(chosen, checked)))
+    }
+    this.#facts.replaceChildren(title, ...lines.filter(Boolean).map((text, n) => {
+      const p = make('p', n ? 'extra' : '', text)
+      p.title = text
+      return p
+    }), actions)
+  }
+
+  #stateOf(row) {
+    const w = this.#words
+    if (row.state === 'none') return w.noReport
+    if (row.state === 'kept') return w.keptLong
+    if (row.state === 'done' && !row.check) return w.before
+    return row.size ? `${row.file}, ${formatBytes(row.size)}` : row.file ?? ''
+  }
+
+  #actionsOf(row) {
+    const w = this.#words
+    if (!this.#data.editable) return row.canOpen ? [[w.open, 'route-open']] : []
+    if (row.state === 'none') return [[w.add, 'route-pick']]
+    if (!this.#play(row).over) return [[w.stop, 'route-remove']]
+    const replace = [w.replace, 'route-pick']
+    if (row.error && row.canRetry) return [[w.tryAgain, 'route-retry'], replace]
+    return row.state === 'green' ? [replace, [w.remove, 'route-remove']] : [replace]
+  }
+
+  /** The part an auditor reads: everything known of the check. */
+  #openAbout(chosen, checked) {
+    const w = this.#words
+    const { about } = this.#el
+    const unique = (of) => [...new Set(checked.flatMap(of).filter(Boolean))].join(', ')
+    const audit = chosen?.check.audit
+    const facts = [
+      [w.file, chosen?.file], [w.sentBy, unique((row) => row.check.audit?.sent_by)], [w.checkedAt, audit && when(audit.checked_at)], [w.print, audit?.sha256],
+      [w.rules, unique((row) => row.check.audit?.rules)], [w.missing, unique((row) => row.check.missing)],
+      [w.notes, checked.flatMap((row) => row.check.warnings.map((text) => (chosen ? text : `${apart(row.name)}: ${text}`))).join(' ')],
+    ].filter(([, value]) => value)
+    const head = make('header')
+    const close = button(w.close, () => this.#closeAbout())
+    head.append(make('span', '', chosen ? `${w.about}: ${apart(chosen.name)}` : w.about), close)
+    const list = make('dl')
+    list.append(...facts.flatMap(([label, value]) => {
+      const dd = make('dd')
+      dd.append(make('bdi', '', value))
+      return [make('dt', '', label), dd]
+    }))
+    about.setAttribute('aria-label', w.about)
+    about.replaceChildren(head, list)
+    about.hidden = false
+    close.focus()
+  }
+
+  #closeAbout() {
+    this.#el.about.hidden = true
+    this.#facts.querySelector('button:last-child')?.focus()
   }
 
   #say(now) {
-    const { title, line, seal, failures: list, status } = this.#el
-    const failures = this.#failures()
-    const [big, small, tone] = this.#summary(failures)
-    if (title.textContent !== big) title.textContent = big
-    if (line.textContent !== small) line.textContent = small
-    seal.style.display = tone ? '' : 'none'
-    seal.classList.toggle('is-bad', tone === 'bad')
-    const key = JSON.stringify(failures)
-    if (list.dataset.key !== key) {
-      list.dataset.key = key
-      list.hidden = !failures.length
-      list.replaceChildren(...failures.slice(0, MOST_FAILURES).map(([name, text]) => {
-        const li = make('li')
-        li.append(make('bdi', '', name), `: ${text}`)
-        return li
-      }), ...(failures.length > MOST_FAILURES ? [make('li', '', this.#words.andMore(failures.length - MOST_FAILURES))] : []))
-      this.#renderFoot()
-    }
-    if (big === this.#spoken.text || (!tone && now - this.#spoken.at < SPOKEN_EVERY_MS)) return
-    this.#spoken = { at: now, text: big }
-    status.textContent = [`${big}. ${small}`, ...failures.slice(0, MOST_FAILURES).map(([name, text]) => `${name}: ${text}`)].join('. ').replaceAll('\n', '. ')
-    this.#renderFoot()
+    const { big, small, tone, up } = this.#summary()
+    const text = `${big}. ${up == null || up === 1 ? small : `${Math.floor(up * 100)}%`}`
+    if (text === this.#spoken.text || (!tone && now - this.#spoken.at < SPOKEN_EVERY_MS)) return
+    this.#spoken = { at: now, text }
+    this.#el.status.textContent = text
   }
 }
 

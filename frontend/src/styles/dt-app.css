@@ -406,3 +406,9 @@ html[data-uep-motion='reduce'] :is(.dta-split i, .dta-grow, .dta-act, .dta-wide,
   .dta-letter .wk-field { flex: 1 1 160px; }
   .dta-wide > .wk-foot > p { flex-basis: 100%; }
 }
+/* A small laptop: the drive test form fits without scrolling. */
+@media (max-height: 740px) and (min-width: 761px) {
+  .dta-drive-card .dta-head { min-height: 40px; }
+  .dta-drive-card > .dta-note { min-height: 32px; margin-bottom: 4px; padding-block: 4px; }
+  .dta-page .dta-drive-card > .wk-foot { padding-block: 8px; }
+}
