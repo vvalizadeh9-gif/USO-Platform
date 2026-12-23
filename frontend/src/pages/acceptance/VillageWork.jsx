@@ -84,7 +84,7 @@ export default function VillageWork({ authority, load, url, query, onQuery, titl
   return (
     <div className="wk-work">
       <VillageList authority={authority} viewer={viewer} rows={rows} parts={parts} total={total}
-        part={part} onPart={(key) => set({ bucket: key })} query={query} onQuery={onQuery}
+        part={part} onPart={(key) => set({ bucket: key })}
         narrowed={narrowed} onClear={() => { onQuery(''); set({ bucket: '', contractor: '', q: '' }) }}
         chosen={at < 0 ? null : row.village_id} onOpen={open} leaving={leaving}
         sort={sort} onSort={(key) => setSort((old) => pressSort(old, key, FROM_LARGEST))} />

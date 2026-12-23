@@ -5,12 +5,12 @@ const STEP = 10
 const SIDE = 8.4
 const EDGE = (STEP - SIDE) / 2
 
-/** 100 squares, filled column by column. `lit` is the part that stays bright. */
-function Squares({ parts, rows, lit }) {
+/** Squares of `size` villages, filled column by column. `lit` is the part that stays bright. */
+function Squares({ parts, size, rows, lit }) {
   const rest = parts.length - 1
   return (
     <svg viewBox={`0 0 ${(100 / rows) * STEP} ${rows * STEP}`} aria-hidden="true">
-      {squaresOf(parts).map((part, i) => {
+      {squaresOf(parts, size).map((part, i) => {
         const column = Math.floor(i / rows)
         const mark = `is-${parts[part].mark}${lit >= 0 && lit !== part ? ' is-dim' : ''}`
         return (

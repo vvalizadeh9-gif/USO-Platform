@@ -23,7 +23,7 @@ const EVENTS = {
   fixed: { icon: 'tools', tone: 'good', text: toDetail('Fixed', 'by') },
   test_assigned: { icon: 'assign', text: toDetail('Assigned for a drive test', 'to') },
   test_sent: { icon: 'send', text: always('Drive test sent') },
-  test_approved: { icon: 'tick', tone: 'good', text: always('Confirmed as DT done') },
+  test_approved: { icon: 'tick', tone: 'good', text: always('Confirmed as drive-tested') },
   test_handed_back: { icon: 'left', tone: 'bad', text: withDetail('Handed back') },
   test_sent_back: { icon: 'left', tone: 'bad', text: withDetail('Sent back') },
   sent_to_ict: { icon: 'send', text: (e) => `Sent to ICT${e.detail ? `, batch ${e.detail}` : ''}` },

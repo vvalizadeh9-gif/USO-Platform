@@ -104,9 +104,9 @@ export function Line({ label, note, value, onChange, big, ...rest }) {
   )
 }
 
-export function Find({ label, placeholder, value, onChange, band = false, ...rest }) {
+export function Find({ label, placeholder, value, onChange, ...rest }) {
   return (
-    <label className={`adm-find${band ? ' is-band' : ''}`}>
+    <label className="adm-find">
       <Glyph name="search" size={18} />
       <input aria-label={label} placeholder={placeholder} value={value} onChange={(e) => onChange(e.target.value)} {...rest} />
     </label>

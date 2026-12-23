@@ -37,15 +37,17 @@ function SentCard({ sent, isContractor, title, onBack, onAnother }) {
   )
 }
 
+/** Grey until there is a letter number, its date and a village. */
 function LetterFoot({ letter, wrong, busy, onSave }) {
   const count = letter.rows.length
+  const isReady = Boolean(count && letter.no.trim() && letter.date)
   const rejected = letter.rows.filter((row) => isRejected(letter, row)).length
   return (
     <>
       <p role="status" className={wrong ? 'is-bad' : undefined}>
-        {wrong || (count > 0 && <><span className="is-good">{count - rejected} approved</span>, <span className={rejected ? 'is-bad' : undefined}>{rejected} rejected</span></>)}
+        {wrong || (!isReady && 'Needs the letter number, its date and its villages') || (count > 0 && <><span className="is-good">{count - rejected} approved</span>, <span className={rejected ? 'is-bad' : undefined}>{rejected} rejected</span></>)}
       </p>
-      <button type="button" className="ik-main-button" title="Ctrl Enter" disabled={busy} onClick={onSave}>
+      <button type="button" className="ik-main-button" title="Ctrl Enter" disabled={busy || !isReady} onClick={onSave}>
         {busy ? 'Submitting' : `Submit ${count ? villages(count) : ''}`.trim()}
       </button>
     </>
@@ -114,7 +116,7 @@ export default function LetterPage({ authority }) {
         <div ref={workRef} className="wk-work is-wide-list" onKeyDown={onKeyDown}>
           <WorkCard label="Letter">
             <form className={`wk-body av-letter-form${drop.isOver ? ' is-over' : ''}`} noValidate {...drop.bind} onSubmit={(e) => { e.preventDefault(); save() }}>
-              <LetterFields letter={letter} errors={shown} onChange={edit.put} files={edit.files} today={edit.today} />
+              <LetterFields letter={letter} errors={shown} onChange={edit.put} files={edit.files} />
               <CodeBox letter={letter} villages={data?.rows ?? []} error={shown.rows} busy={edit.finding} inputRef={codesRef}
                 onText={addText} onRows={edit.addRows} onDropRefused={edit.dropRefused} />
               <TextArea label="Comment" rows={2} placeholder="Goes to every village in this letter" value={letter.comment} error={shown.comment} onChange={(comment) => edit.put({ comment })} />

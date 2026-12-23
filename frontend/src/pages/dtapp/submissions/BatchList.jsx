@@ -1,10 +1,12 @@
+import { shamsiDay } from '../../../lib/shamsi'
 import { useTip } from '../../../components/insights-kit/tip'
 import SplitBar from '../../../components/work-kit/SplitBar'
 import WorkCard from '../../../components/work-kit/WorkCard'
 import { Chip } from '../cells'
 import { useRadioKeys } from '../useRadioKeys'
 import { plural } from '../words'
-import { mojriParts, shamsiDay } from './format'
+import { mojriParts } from './format'
+import ViewTabs from './ViewTabs'
 
 function BatchRow({ batch, chosen, tabStop, onOpen }) {
   const tip = useTip()
@@ -28,7 +30,7 @@ export default function BatchList({ batches, chosen, onOpen, onImport }) {
   const isListed = batches.some((batch) => batch.number === chosen)
   const onKeyDown = useRadioKeys('option')
   return (
-    <WorkCard label="Batches">
+    <WorkCard label="Batches" head={<ViewTabs />}>
       <div className="dta-batches" role="listbox" aria-label="Batches" onKeyDown={onKeyDown}>
         {batches.map((batch, i) => <BatchRow key={batch.number} batch={batch} chosen={batch.number === chosen} tabStop={isListed ? batch.number === chosen : i === 0} onOpen={onOpen} />)}
       </div>

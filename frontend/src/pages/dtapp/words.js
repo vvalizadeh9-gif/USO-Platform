@@ -2,6 +2,7 @@
 import { gregorianText } from '../../components/DateText'
 import { formatNumber } from '../../lib/numbers'
 import { roleLabel } from '../../lib/roles'
+import { provinceWords } from '../../lib/provinceNames'
 
 /** "1 site", "1,200 sites". */
 export const plural = (n, one, many = `${one}s`) => `${formatNumber(n)} ${n === 1 ? one : many}`
@@ -27,7 +28,7 @@ export function timeLeft(due, now = Date.now()) {
 export function matchesFind(row, text) {
   const wanted = text.trim().toLowerCase()
   if (!wanted) return true
-  const names = [row.site_code, row.province, ...(row.villages || []).flatMap((v) => [v.name, v.code])]
+  const names = [row.site_code, provinceWords(row.province), ...(row.villages || []).flatMap((v) => [v.name, v.code])]
   return names.some((name) => name != null && String(name).toLowerCase().includes(wanted))
 }
 

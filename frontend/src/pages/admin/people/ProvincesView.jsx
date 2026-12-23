@@ -1,21 +1,22 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import api from '../../../api/client'
 import Glyph from '../../../components/insights-kit/Glyph'
+import WordSwitch from '../../../components/insights-kit/WordSwitch'
 import { useAuth } from '../../../context/AuthContext'
 import { FEATURE as F, can } from '../../../lib/access'
 import { useReads } from '../../../lib/useReads'
 import HistorySheet from '../kit/HistorySheet'
 import { PageWait } from '../kit/AdminPage'
 import { useAdmin } from '../kit/adminContext'
-import { Face, Link, Quiet } from '../kit/parts'
-import { MAP_BOX, PROVINCES, englishName, provinceOf } from '../kit/provinces'
+import { Face, Link } from '../kit/parts'
+import { PROVINCES, englishName } from '../kit/provinces'
 import { plural } from '../kit/words'
+import Land from './Land'
+import ManagersView from './ManagersView'
 
 const API = '/admin/province-assignments'
-/** The provinces with room for their name on the map. */
-const ROOMY = ['Semnan', 'Isfahan', 'Yazd', 'Fars', 'Kerman', 'Hormozgan', 'Razavi Khorasan', 'South Khorasan', 'Khuzestan', 'Mazandaran', 'Sistan & Baluchestan']
-const LONG = 7
+const KEEPERS = [{ value: 'coordinators', label: 'Coordinators' }, { value: 'managers', label: 'Regional managers' }]
 
 const historyRows = (canEdit) => (changes) => changes.map((c) => ({
   key: c.change_id, at: c.at, who: c.by,
@@ -23,24 +24,13 @@ const historyRows = (canEdit) => (changes) => changes.map((c) => ({
   undo: canEdit ? () => api.post(`${API}/revert/${c.change_id}`) : undefined,
 }))
 
-function MapName({ name }) {
-  const { at } = provinceOf(name)
-  const words = name.split(/(?<=&) | (?=Khorasan)/)
-  return (
-    <text className={name.length > LONG ? 'is-long' : ''} x={at[0]} y={at[1]}>
-      {words.map((word, i) => <tspan key={word} x={at[0]} dy={i ? 28 : words.length > 1 ? -6 : 8}>{word}</tspan>)}
-    </text>
-  )
-}
-
 /** Which coordinator has which province: pick a person, then press provinces. */
-export default function ProvincesView() {
+function CoordinatorsView({ switcher }) {
   const { user } = useAuth()
   const navigate = useNavigate()
   const { say, fail } = useAdmin()
   const { data, error, reload } = useReads([{ url: API }])
   const [who, setWho] = useState(null)
-  const [over, setOver] = useState('')
   const [history, setHistory] = useState(false)
   if (!data) return <PageWait error={error} onRetry={reload} />
 
@@ -62,10 +52,6 @@ export default function ProvincesView() {
     } catch (err) { fail(err) }
     await reload()
   }
-  const press = (name) => (canEdit && me ? {
-    role: 'button', 'aria-label': `${name}, ${keeperOf(name)?.name ?? 'nobody yet'}. Press to give to ${first(me)}`,
-    onClick: () => give(name), onKeyDown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); give(name) } },
-  } : { role: 'img', 'aria-label': `${name}, ${keeperOf(name)?.name ?? 'nobody yet'}` })
   const shade = (name) => {
     const keeper = keeperOf(name)
     if (!keeper) return 'none'
@@ -73,32 +59,31 @@ export default function ProvincesView() {
   }
   return (
     <section className="adm-card adm-map" aria-label="Provinces">
-      <div className="adm-land">
-        <svg viewBox={MAP_BOX} role="group" aria-label="The provinces">
-          {PROVINCES.map((p) => (
-            <path key={p.name} d={p.path} tabIndex={0} data-keeper={shade(p.name)} {...press(p.name)}
-              onPointerEnter={() => setOver(p.name)} onPointerLeave={() => setOver('')} onFocus={() => setOver(p.name)} onBlur={() => setOver('')} />
-          ))}
-          {over && <path d={provinceOf(over).path} className="adm-edge" />}
-          {ROOMY.map((name) => <MapName key={name} name={name} />)}
-        </svg>
-        <p className="adm-land-say" aria-live="polite">{over ? <><b>{over}</b><span>{keeperOf(over)?.name ?? 'Nobody yet'}</span></> : <span>Hold the pointer over a province</span>}</p>
-      </div>
+      <Land shade={shade} says={(name) => keeperOf(name)?.name ?? 'Nobody yet'} does={() => `Press to give to ${first(me)}`} onPress={canEdit && me ? give : undefined} />
       <div className="adm-keepers">
-        <h2>{canEdit ? 'Give provinces to' : 'Coordinators'}</h2>
+        {switcher ?? <h2>{canEdit ? 'Give provinces to' : 'Coordinators'}</h2>}
         <ul>{team.map((p) => (
           <li key={p.user_id}><button type="button" aria-pressed={me === p} onClick={() => setWho(p.user_id)}><Face name={p.name} /><span><b>{p.name}</b><small>{plural(p.provinces, 'province')}</small></span></button></li>
         ))}</ul>
         {team.length === 0 && <p className="adm-hint">No coordinator yet. Add one in People first.</p>}
         {canEdit && team.length > 0 && <p className="adm-hint">Pick a person, then press provinces on the map. A province has one coordinator.</p>}
         {free.length > 0 && <p className="adm-warn"><Glyph name="warning" size={20} />Nobody has {free.length > 2 ? `${free.length} provinces` : free.join(' and ')}</p>}
-        {me && can(user, F.USERS) && <Quiet onClick={() => navigate(`/admin/people/${me.user_id}`)}>Open {me.name}</Quiet>}
         <p className="adm-links">
+          {me && can(user, F.USERS) && <Link onClick={() => navigate(`/admin/people/${me.user_id}`)}>Open {me.name}</Link>}
           <Link onClick={() => setHistory(true)}>History</Link>
-          {can(user, F.KPI_MAPPING) && <Link onClick={() => navigate('/admin/province-owners')}>Province owners</Link>}
         </p>
       </div>
       {history && <HistorySheet title="Province changes" url={`${API}/history`} rows={historyRows(canEdit)} onUndone={reload} onClose={() => setHistory(false)} />}
     </section>
   )
+}
+
+/** Who has each province: its coordinator, and for a PM its regional manager too. */
+export default function ProvincesView() {
+  const { user } = useAuth()
+  const [params, setParams] = useSearchParams()
+  if (!can(user, F.KPI_MAPPING)) return <CoordinatorsView />
+  const by = params.get('by') === 'managers' ? 'managers' : 'coordinators'
+  const switcher = <WordSwitch small label="Whose provinces" options={KEEPERS} value={by} onChange={(next) => setParams({ view: 'provinces', ...(next === 'managers' && { by: next }) })} />
+  return by === 'managers' ? <ManagersView switcher={switcher} /> : <CoordinatorsView switcher={switcher} />
 }

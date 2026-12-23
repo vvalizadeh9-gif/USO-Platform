@@ -10,7 +10,7 @@ import { canSeeMojri } from '../../../lib/roles'
 import { useFetch } from '../../drivetest/dashboard/hooks'
 import GapCard from './GapCard'
 import GapPanel from './GapPanel'
-import { cardsFor, lensOf } from './model'
+import { cardsFor, lensOf, squareSize, villages } from './model'
 import '../../../styles/gaps.css'
 
 /** The map left this page (UEP-13); its old link still finds it. */
@@ -37,11 +37,12 @@ function Gaps({ asked }) {
   const cards = cardsFor(canSeeMojri(user))
   // With two cards a square of the usual height would be too wide.
   const rows = cards.length > 2 ? 5 : 4
+  const size = data ? squareSize(cards.flatMap((card) => card.gaps.map((key) => data.gaps[key]).filter(Boolean))) : 1
 
   return (
     <InsightsPage
       title="Lifecycle gaps"
-      aside={data && <><b>{fmtCount(data.totals.eligible)}</b> villages with drive test done</>}
+      aside={data && <><i className="ik-key is-rejected" />1 square is {villages(size)}<span className="gaps-total-of"><b>{fmtCount(data.totals.eligible)}</b> drive-tested villages</span></>}
       onExport={mayExport ? () => page.save('/gaps/export.xlsx', {}, 'UEP-Lifecycle-gaps.xlsx') : undefined}
       exporting={page.busy}
       exportOff={!data}
@@ -51,7 +52,7 @@ function Gaps({ asked }) {
       {data && (
         <div className="gaps-cards" style={{ '--n': cards.length }}>
           {cards.map((card) => (
-            <GapCard key={card.key} card={card} data={data} rows={rows} canImport={can(user, FEATURE.MOJRI_UPLOAD, 'edit')} onOpen={setOpened} />
+            <GapCard key={card.key} card={card} data={data} size={size} rows={rows} canImport={can(user, FEATURE.MOJRI_UPLOAD, 'edit')} onOpen={setOpened} />
           ))}
         </div>
       )}

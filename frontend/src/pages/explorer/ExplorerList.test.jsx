@@ -83,25 +83,26 @@ const heads = () => screen.getAllByRole('columnheader').map((h) => h.textContent
 const table = () => document.querySelector('.xp-table')
 
 describe('the table', () => {
-  it('has a count, 50 sites and six columns', async () => {
+  it('has a count, 50 sites and seven columns', async () => {
     await draw()
     expect(screen.getByRole('heading', { level: 1, name: 'Explorer' })).toBeInTheDocument()
     expect(screen.getByText('120 sites')).toBeInTheDocument()
     expect(siteLinks()).toHaveLength(50)
-    expect(heads()).toEqual(['Site', 'Province', 'Villages', 'Technology', 'DT contractor', 'Stage'])
+    expect(heads()).toEqual(['Site', 'Province', 'Villages', 'Technology', 'DT contractor', 'Stage', 'Waiting'])
   })
 
   it('has no DT contractor for a contractor', async () => {
     auth.role = 'Contractor'
     await draw()
-    expect(heads()).toEqual(['Site', 'Province', 'Villages', 'Technology', 'Stage'])
+    expect(heads()).toEqual(['Site', 'Province', 'Villages', 'Technology', 'Stage', 'Waiting'])
     expect(screen.queryByRole('button', { name: /^DT contractor: / })).toBeNull()
   })
 
   it('says the stage in words, and how late it is', async () => {
-    page = () => ({ items: [siteRow(1, { stage: 'dt_done', stage_late: true, stage_late_days: 3 }), siteRow(2, { stage: 'done', stage_late: false })], total: 2, next_cursor: null })
+    page = () => ({ items: [siteRow(1, { stage: 'dt_done', stage_late: true, stage_days: 10, stage_late_days: 3 }), siteRow(2, { stage: 'done', stage_late: false })], total: 2, next_cursor: null })
     await draw()
-    expect(document.querySelector('.xp-stage.is-late')).toHaveTextContent('Drive test3 days late')
+    expect(document.querySelector('.xp-stage.is-late')).toHaveTextContent('Drive test')
+    expect(document.querySelector('.xp-waiting')).toHaveTextContent('10 days3 days late')
     expect(document.querySelector('.xp-stage.is-done')).toHaveTextContent('Accepted')
   })
 
@@ -239,12 +240,10 @@ describe('ticked sites and export', () => {
 })
 
 describe('the frame', () => {
-  it('pauses the background, and opens your recent actions', async () => {
+  it('opens your recent actions', async () => {
     const user = userEvent.setup()
     await draw()
-    await user.click(screen.getByRole('button', { name: /pause/i }))
-    expect(document.querySelector('.xp-page')).toHaveClass('is-paused')
-    await user.click(screen.getByRole('button', { name: 'History' }))
+    await user.click(screen.getByRole('button', { name: 'Your recent actions' }))
     expect(where()).toBe('/explorer?view=history')
     expect(screen.getByRole('dialog')).toHaveTextContent('Your recent actions')
   })

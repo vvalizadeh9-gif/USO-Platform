@@ -149,7 +149,7 @@ function CoordinatorReviewAction({ submissionDate, onDecide }) {
       </div>
       <p className="muted" style={{ fontSize: 13, marginBottom: 16, maxWidth: '60ch' }}>
         Carried out on <b className="tnum">{submissionDate || '—'}</b>. Approving is the
-        final step: the site is marked DT Done and counted on the dashboard.
+        final step: the site is marked as drive-tested and counted on the dashboard.
       </p>
 
       <div className="field" style={{ maxWidth: 480 }}>
@@ -187,7 +187,7 @@ function CoordinatorReviewAction({ submissionDate, onDecide }) {
         title={pending === 'Approved' ? 'Approve this drive test?' : 'Reject this drive test?'}
         message={
           pending === 'Approved'
-            ? 'This completes the drive test for this site. It will be marked DT Done and counted on the Drive test dashboard. This is the final step — there is no further approval.'
+            ? 'This completes the drive test for this site. It will be marked as drive-tested and counted on the Drive test dashboard. This is the final step — there is no further approval.'
             : 'The contractor will be notified and can resubmit. The site returns to their queue.'
         }
         confirmLabel={pending === 'Approved' ? 'Yes, approve' : 'Yes, reject'}

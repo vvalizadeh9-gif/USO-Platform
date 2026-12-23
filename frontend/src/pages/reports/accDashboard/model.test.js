@@ -118,9 +118,10 @@ describe('what is left', () => {
     expect(causesOf(data, 'ict', 'villages').lines.map((l) => l.name)).not.toContain('Others')
   })
 
-  it('counts what has no date apart, and one line on its own', () => {
+  it('keeps what has no date in a last column, and one line on its own', () => {
     const all = waitingOf(accxDashboard, 'village', 'villages', null)
-    expect([all.bands.length, all.noDate, all.total]).toEqual([6, 12, 809])
+    expect([all.bands.length, all.bands.at(-1).short, all.total]).toEqual([7, 'No date', 809])
+    expect(sum(all.bands.at(-1).parts.map((p) => p.n))).toBe(12)
     const [first] = causesOf(accxDashboard, 'village', 'villages').lines
     const one = waitingOf(accxDashboard, 'village', 'villages', first)
     expect(one.bands[0].parts).toEqual([{ mark: 'waiting', label: 'Waiting for both', n: Math.round((120 * 260) / 567) }])

@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import Glyph from '../../../components/insights-kit/Glyph'
 import { Fa } from '../cells'
+import { provinceName } from '../../../lib/provinceNames'
 
 /** What Mojri says about a village, or where it stands, in words with an icon. */
 export function StateMark({ state }) {
@@ -26,7 +27,7 @@ export const VILLAGE_VALUES = {
   site: (row) => row.site_code || '',
   code: (row) => row.village_code || '',
   name: (row) => row.village_name || '',
-  province: (row) => row.province || '',
+  province: (row) => provinceName(row.province),
 }
 
 /** Rows of single villages, as the find field reads them. */

@@ -78,7 +78,7 @@ export function lensLabel(key) {
 /** The eight columns of the heatmap, after Province and Villages. */
 export const HEATMAP_COLUMNS = [
   { key: 'on_air', label: 'On air' },
-  { key: 'dt_done', label: 'DT done' },
+  { key: 'dt_done', label: 'Drive-tested' },
   { key: 'ict_approved', label: 'ICT approved' },
   { key: 'ict_rejected', label: 'ICT rejected' },
   { key: 'cra_approved', label: 'CRA approved' },

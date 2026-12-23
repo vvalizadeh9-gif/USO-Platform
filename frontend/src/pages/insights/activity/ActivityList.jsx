@@ -5,6 +5,7 @@ import Glyph from '../../../components/insights-kit/Glyph'
 import StatusIcon from '../../../components/insights-kit/StatusIcon'
 import { fmtCount } from '../../../components/insights-kit/format'
 import { siteRecordPath } from '../../../lib/explorerLinks'
+import { provinceName } from '../../../lib/provinceNames'
 import { byDay, clockOf, listSummary, lookOf, tagOf, titleOf } from './model'
 
 /**
@@ -104,7 +105,7 @@ function Line({ item }) {
   return (
     <>
       <span className={`ik-tile ik-tone-${tone}`}><StatusIcon name={icon} /></span>
-      <span className="act-what"><b>{titleOf(item)}</b> {tagOf(item)}<small>{item.contractor}, {item.province}</small></span>
+      <span className="act-what"><b>{titleOf(item)}</b> {tagOf(item)}<small>{item.contractor}, {provinceName(item.province)}</small></span>
       <time dateTime={item.at}>{clockOf(item)}</time>
     </>
   )

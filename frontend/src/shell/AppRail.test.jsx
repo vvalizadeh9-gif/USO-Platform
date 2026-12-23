@@ -83,31 +83,29 @@ describe('the Design C rail', () => {
   })
 
   it('shows notifications, the theme switch and the account in the global block', async () => {
-    render(<MemoryRouter><AppRail app={null} home user={user} /></MemoryRouter>)
+    render(<MemoryRouter><AppRail app={null} user={user} /></MemoryRouter>)
     expect(await screen.findByRole('button', { name: /notification/i })).toHaveTextContent('3')
-    const theme = screen.getByRole('button', { name: /Switch to (dark|light) theme/ })
-    const before = theme.textContent
-    fireEvent.click(theme)
-    expect(theme.textContent).not.toBe(before)
-    expect(document.body.classList.contains(before === 'Dark theme' ? 'dark' : 'light')).toBe(true)
+    const theme = within(screen.getByRole('group', { name: 'Theme' }))
+    fireEvent.click(theme.getByRole('button', { name: 'Dark' }))
+    expect(theme.getByRole('button', { name: 'Dark' })).toHaveAttribute('aria-pressed', 'true')
+    expect(document.body.classList.contains('dark')).toBe(true)
     fireEvent.click(screen.getByRole('button', { name: 'Account menu' }))
     expect(screen.getByRole('dialog', { name: 'Account' })).toHaveTextContent('Vahid Valizadeh')
   })
 
-  // UEP-49 §3: Home lists only Home and starts collapsed; an app lists Home,
-  // then its own pages; the open rail has a Light | Dark switch.
-  it('on Home starts collapsed and lists only Home, until the user opens it', () => {
-    render(<MemoryRouter><AppRail app={null} home user={user} /></MemoryRouter>)
+  // An app lists Home, then its own pages; a collapsed rail has one theme button.
+  it('on Home lists only Home, open until the user collapses it', () => {
+    render(<MemoryRouter><AppRail app={null} user={user} /></MemoryRouter>)
     const rail = screen.getByRole('complementary', { name: 'Side bar' })
-    expect(rail).toHaveClass('is-collapsed')
+    expect(rail).not.toHaveClass('is-collapsed')
     expect(within(rail).getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page')
     expect(within(rail).queryByRole('navigation')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Expand the side bar' }))
-    expect(rail).not.toHaveClass('is-collapsed')
-    const theme = within(rail).getByRole('group', { name: 'Theme' })
-    fireEvent.click(within(theme).getByRole('button', { name: 'Dark' }))
-    expect(within(theme).getByRole('button', { name: 'Dark' })).toHaveAttribute('aria-pressed', 'true')
-    expect(document.body.classList.contains('dark')).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse the side bar' }))
+    expect(rail).toHaveClass('is-collapsed')
+    const theme = within(rail).getByRole('button', { name: /Switch to (dark|light) theme/ })
+    const before = theme.textContent
+    fireEvent.click(theme)
+    expect(theme.textContent).not.toBe(before)
   })
 
   it('inside an app lists Home first, then the app’s pages as plain rows', () => {

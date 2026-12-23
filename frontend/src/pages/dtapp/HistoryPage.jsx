@@ -32,7 +32,7 @@ const ARCHIVE = {
     load: () => api.get('/drive-test/tests', { params: { tab: 'reviewed' } }).then((r) => r.data.rows),
     key: (row) => row.drive_test_id ?? `site-${row.work_item_id}`,
     columns: [siteColumn((row) => <RoundChip site={row} round={row.round} />), PROVINCE_COLUMN, contractorColumn, dayColumn,
-      { key: 'out', label: 'Outcome', cell: (row) => (row.outcome === 'DT done' ? <Outcome good>DT done</Outcome> : <Outcome icon="back">Sent back</Outcome>) }],
+      { key: 'out', label: 'Outcome', cell: (row) => (row.outcome === 'DT done' ? <Outcome good>Drive-tested</Outcome> : <Outcome icon="back">Sent back</Outcome>) }],
   },
   checks: {
     label: 'Past health checks',

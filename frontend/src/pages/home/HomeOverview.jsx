@@ -9,6 +9,7 @@ function KeyNumber({ count, label, mark, filterKey, filter, onFilter, testId }) 
     <button
       type="button"
       className="uh-number"
+      data-hot={filterKey === 'late' && count > 0 ? '' : undefined}
       data-status={filterKey ?? 'all'}
       aria-pressed={filter === filterKey}
       aria-label={`${formatNumber(count)} ${label}`}
@@ -30,10 +31,10 @@ export default function HomeOverview({ totals, filter, onFilter }) {
   return (
     <section className="uh-numbers" aria-label="Your numbers">
       <div className="uh-glass is-own">
-        <KeyNumber {...shared} filterKey={null} label="To do" count={totals.todo || 0} testId="todo-number" />
         {statusParts(totals).map((p) => (
           <KeyNumber key={p.key} {...shared} filterKey={p.key} label={p.label} mark={p.cls} count={p.count} />
         ))}
+        <KeyNumber {...shared} filterKey={null} label="To do" count={totals.todo || 0} testId="todo-number" />
       </div>
       <div className="uh-glass">
         <KeyNumber {...shared} filterKey={WAITING} label="With others" count={totals.waiting || 0} testId="waiting-number" />

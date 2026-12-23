@@ -362,9 +362,9 @@ describe('role access matrix routes', () => {
     expect(await landOn('/admin/activity')).toBe('no-access')
   })
 
-  it('opens Province owners for the PM only', async () => {
+  it('opens the province owners in People, for the PM only', async () => {
     signedInAs('PM')
-    expect(await landOn('/admin/province-owners')).toBe('province-owners')
+    expect(await landOn('/admin/province-owners')).toBe('people')
     cleanup()
     signedInAs('Viewer')
     expect(await landOn('/admin/province-owners')).toBe('no-access')
@@ -404,9 +404,9 @@ describe('old Roles performance links', () => {
     expect(screen.getByTestId('page').dataset.at).toBe(to)
   })
 
-  it('sends the old mapping page to Data › Province owners', async () => {
+  it('sends the old mapping page to People', async () => {
     signedInAs('PM')
-    expect(await landOn('/reports/kpi/mapping')).toBe('province-owners')
+    expect(await landOn('/reports/kpi/mapping')).toBe('people')
   })
 })
 

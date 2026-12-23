@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Drive test dashboard: the numbers start under one top row.** User note: "my eyes look at the top, but the screen starts 20 percent lower; the titles below are too big; move everything up"
+  - **Screen.** Title, filters and search share the top bar, so the totals start 68px higher and the yellow band is shorter. The search says only "Search", in bold, and a click anywhere on the field starts it. The titles of the month, Waiting time and Why problematic are 16px. The chosen month is marked at its name instead of by a tall yellow column. Persian month names under the chart are written whole. For a past year the line under the title says "Pending as of today".
+  - **Waiting time.** Sites with no start date are a column of their own, "No date", so the columns add up to the total. No count has changed.
+  - **For the next pages.** `oneRow` on `InsightsPage` gives a page this top. No other page uses it yet.
+  - **Deploy:** frontend image only, no migration, no environment change.
+
 - **UEP-85: every drive test report is checked against Resolution 283.** User note: "every report must pass the criteria, and only when it is green do we submit it; the checking should be automatic"
   - **Check.** The contractor uploads one report per village: the regulator's Excel form, or the SSV ZIP that has it, up to 50 MB. UEP reads it at once and compares up to 12 items with their limits: signal level and quality of 2G, 3G and 4G, and the FTP speeds of 3G and 4G. Only the technologies the site was asked for are checked. What the report does not have, such as call KPIs, is listed and does not fail it. A report for another village, a PDF, or one that cannot be read is refused with the reason.
   - **Send for approval** stays locked until the report of every village has passed, and the server refuses it too. A village's report is replaced on its own; one that passed in the last round is kept. A report from before this change has to be uploaded again when its site is sent back.

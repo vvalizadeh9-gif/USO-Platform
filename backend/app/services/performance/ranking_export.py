@@ -85,7 +85,7 @@ _VILLAGE_COLUMNS = [
     Column("Site ID", _read("site_id")), Column("State", _read("state"), 11),
     Column("Province", _read("province"), 26), Column("Contractor", _read("contractor"), 20),
     Column("Coordinator", _read("coordinator"), 18), Column("Regional manager", _read("regional_manager"), 18),
-    Column("Assigned", _read("assigned"), 16, _DAY), Column("Drive test done", _read("tested"), 16, _DAY),
+    Column("Assigned", _read("assigned"), 16, _DAY), Column("Drive-tested", _read("tested"), 16, _DAY),
     Column("ICT approved", _read("ict"), 16, _DAY), Column("CRA approved", _read("cra"), 16, _DAY),
 ]
 

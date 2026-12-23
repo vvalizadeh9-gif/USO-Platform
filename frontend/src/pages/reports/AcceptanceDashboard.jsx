@@ -51,6 +51,7 @@ export default function AcceptanceDashboard() {
       title="Acceptance"
       view={[stream, unit, scope.year, scope.provinceId, scope.contractorId].join('|')}
       switcher={<WordSwitch label="Accepted by" options={VIEWS} value={stream} onChange={page.setStream} />}
+      className="is-full"
       filters={<ScopeFilters units={UNITS} data={data} isContractor={isContractor} {...page} />}
       onExport={mayExport ? exportAll : undefined}
       exporting={busy}

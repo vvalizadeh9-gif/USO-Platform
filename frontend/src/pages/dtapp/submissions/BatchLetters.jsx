@@ -1,7 +1,8 @@
+import { shamsiDay } from '../../../lib/shamsi'
 import Glyph from '../../../components/insights-kit/Glyph'
 import { useSaveFile } from '../useSaveFile'
 import { letterFileUrl } from './api'
-import { LETTERS, shamsiDay } from './format'
+import { LETTERS } from './format'
 
 function Letter({ name, kind, letter, canAct, onOpen }) {
   const save = useSaveFile()

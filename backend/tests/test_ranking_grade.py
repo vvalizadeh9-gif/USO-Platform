@@ -392,7 +392,7 @@ def test_villages_keep_a_row_without_an_id_and_the_file_is_safe(client, actors):
     assert first["Village ID"] is None and first["Village name"] is None and first["State"] == "Done"
     assert next(r for r in rows if r["Site ID"] == "RG-S002")["Village name"] == "'=روستا"
     undated = next(r for r in rows if r["Site ID"] == "RG-S009")
-    assert undated["Drive test done"] == "No date"
+    assert undated["Drive-tested"] == "No date"
     assert sheet.freeze_panes == "B2" and sheet.auto_filter.ref.startswith("A1:L")
     assert sheet["A1"].fill.fgColor.rgb.endswith("FFCC00")
     assert 'filename="UEP-Ranking-Drive-test-all-to-Mehr-1405.xlsx"' in response.headers["content-disposition"]

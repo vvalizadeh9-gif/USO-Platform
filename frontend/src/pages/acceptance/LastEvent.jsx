@@ -30,7 +30,7 @@ export default function LastEvent({ row, short, onHistory, historyRef }) {
     <div className={`av-event is-${tone}`}>
       <Glyph name={icon} />
       <div><b>{title}</b>{text && !short && <p dir="auto">{text}</p>}</div>
-      <button type="button" ref={historyRef} className="wk-link" onClick={onHistory}>History</button>
+      <button type="button" ref={historyRef} className="wk-link" onClick={onHistory}>Village history</button>
     </div>
   )
 }

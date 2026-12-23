@@ -1,3 +1,4 @@
+import { provinceName } from '../../../lib/provinceNames'
 import iranMap from '../../insights/map/iranMap.json'
 
 /** Iran's 31 provinces as the Admin pages use them: by English name, with
@@ -12,10 +13,9 @@ export const provinceOf = (name) => PROVINCES.find((p) => p.name === name)
 /** All of Iran, in place of a list of names. */
 export const ALL = 'all'
 
-const ENGLISH = Object.fromEntries(PROVINCES.map((p) => [p.fa, p.name]))
-export const englishName = (fa) => ENGLISH[fa] ?? fa
+export { provinceName as englishName }
 /** The ids of these English names, from GET /reference/provinces. */
-export const idsOf = (names, rows) => rows.filter((row) => names.includes(englishName(row.name))).map((row) => row.id)
+export const idsOf = (names, rows) => rows.filter((row) => names.includes(provinceName(row.name))).map((row) => row.id)
 
 /** Provinces in a few words. */
 export function placesText(places) {

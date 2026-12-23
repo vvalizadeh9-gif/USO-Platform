@@ -38,7 +38,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768
       test(`${p.name} has no serious axe violation`, async ({ page }) => {
         await open(page, p)
         const { violations } = await new AxeBuilder({ page })
-          .include('.ins')
+          .include('.ik-page')
           .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
           .analyze()
         const serious = violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')

@@ -5,12 +5,13 @@ import { stepNow } from '../../components/work-kit/siteStory'
 import SortList from '../../components/work-kit/SortList'
 import WorkCard from '../../components/work-kit/WorkCard'
 import { CardBody, SiteHead } from './CardParts'
-import { Fa, PROVINCE_COLUMN, siteColumn } from './cells'
+import { PROVINCE_COLUMN, siteColumn } from './cells'
 import DtAppPage, { NothingHere } from './DtAppPage'
 import SiteHistory from './SiteHistory'
 import { useExport } from './useExport'
 import { useLoad } from './useLoad'
 import { plural, shortDay } from './words'
+import { provinceName } from '../../lib/provinceNames'
 
 const PAGE = 200
 const MOST = 500
@@ -73,7 +74,7 @@ export default function SitesHistory({ views, find: firstFind = '' }) {
               onNearEnd={() => { if (rows.length < total && limit <= rows.length) setLimit(limit + PAGE) }} />
           </WorkCard>
           {site && (
-            <WorkCard label={`History of ${site.site_code}`} className="dta-act is-tall" head={<SiteHead site={site}><span className="is-end dta-quiet"><Fa>{site.province}</Fa></span></SiteHead>}>
+            <WorkCard label={`History of ${site.site_code}`} className="dta-act is-tall" head={<SiteHead site={site}><span className="is-end dta-quiet">{provinceName(site.province)}</span></SiteHead>}>
               <CardBody label="What happened"><SiteHistory workItemId={site.work_item_id} /></CardBody>
             </WorkCard>
           )}

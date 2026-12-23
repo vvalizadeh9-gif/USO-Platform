@@ -82,5 +82,3 @@ export const monthOf = (rows) => inTurn(rows.filter((r) => r.stage === MONTH && 
 
 /** From the first day to the last of some placed rows. */
 export const spanOf = (rows) => (rows.length ? Math.max(...rows.map((r) => r.from + r.days)) - Math.min(...rows.map((r) => r.from)) : 0)
-/** Whole weeks that hold this many days, with a day to spare. */
-export const weeksFor = (days) => Math.ceil((days + 1) / 7) * 7

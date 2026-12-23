@@ -84,14 +84,13 @@ test.describe('Home', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^Good (morning|afternoon|evening)/)
   })
 
-  test('is always light, and the stored dark theme returns on a page that has it', async ({ page }) => {
+  test('is always light, and so is the page opened from it, whatever theme is stored', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('uep-theme', 'dark'))
     await signIn(page)
     await openHome(page)
     await expect(page.locator('body')).toHaveClass(/light/)
-    // User activity still follows the theme; the framed pages are light only (UEP-84).
     await page.goto('/admin/activity')
-    await expect(page.locator('body')).toHaveClass(/dark/)
+    await expect(page.locator('body')).toHaveClass(/light/)
   })
 
   test('is never scaled or zoomed, at any width', async ({ page }) => {

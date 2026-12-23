@@ -119,21 +119,24 @@ function WorkCards({ groups, quiet, filter, onOpenQueue }) {
 function HomeFrame({ user, scope, exportQueues = null, numbers, late, expand, busy, footer, children }) {
   const { apps, phone } = useShell()
   const { logout } = useAuth()
-  const [paused, setPaused] = useState(false)
   const now = new Date()
   const firstName = user?.first_name || (user?.full_name || '').split(' ')[0]
   const words = `${greeting(now)}${firstName ? `, ${firstName}` : ''}`.split(' ')
+  const hello = (
+    <div className="uh-hello">
+      <h1>{words.map((word, i) => <span key={i}>{i > 0 && ' '}<i style={{ '--i': i }}>{word}</i></span>)}</h1>
+      <p>{englishDate(now)}</p>
+      {scope && <p data-testid="home-scope">{scope}</p>}
+    </div>
+  )
   return (
     <div className="uep-home-page">
-      <div className="uh-band"><div className="uh-band-fill"><BandWaves paused={paused} /></div></div>
+      <div className="uh-band"><div className="uh-band-fill"><BandWaves once /></div></div>
       <div className="uh-page" aria-busy={busy}>
-        <HomeTopBar user={user} apps={apps} phone={phone} exportQueues={exportQueues}
-          paused={paused} onTogglePause={() => setPaused((p) => !p)} onSignOut={logout} />
-        <div className="uh-hello">
-          <h1>{words.map((word, i) => <span key={i}>{i > 0 && ' '}<i style={{ '--i': i }}>{word}</i></span>)}</h1>
-          <p>{englishDate(now)}</p>
-          {scope && <p data-testid="home-scope">{scope}</p>}
-        </div>
+        <HomeTopBar user={user} apps={apps} phone={phone} exportQueues={exportQueues} onSignOut={logout}>
+          {!phone && hello}
+        </HomeTopBar>
+        {phone && hello}
         {numbers}
         {children}
         <AppsPanel user={user} late={late} expand={expand} />

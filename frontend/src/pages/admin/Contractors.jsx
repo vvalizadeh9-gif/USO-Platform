@@ -8,7 +8,7 @@ import { FEATURE as F, can } from '../../lib/access'
 import { useReads } from '../../lib/useReads'
 import AdminPage, { PageWait } from './kit/AdminPage'
 import { useAdmin } from './kit/adminContext'
-import { Face, Find, Go, Line, Quiet, Sheet, Switch } from './kit/parts'
+import { Face, Go, Line, Quiet, Sheet, Switch } from './kit/parts'
 import { MAP_BOX, PROVINCES, provinceOf } from './kit/provinces'
 import { plural } from './kit/words'
 import { PEOPLE } from './people/usePeople'
@@ -121,10 +121,10 @@ export default function Contractors() {
     try { await put(jobs); say(said, async () => { await put(was); await reload() }) } catch (err) { fail(err) }
     await reload()
   }
-  const filters = <><Find band label="Find a contractor" placeholder="Name or province" value={find} onChange={setFind} />{canEdit && <Go onClick={() => setAdding(true)}><Glyph name="plus" size={18} />Add a contractor</Go>}</>
+  const filters = <>{canEdit && <Go onClick={() => setAdding(true)}><Glyph name="plus" size={18} />Add a contractor</Go>}</>
   return (
-    <AdminPage title="Contractors" filters={filters}>
-      <div className="adm-place">
+    <AdminPage title="Contractors" filters={filters} find={{ hint: 'Find a contractor', value: find, onChange: setFind }}>
+      <div className="adm-place is-fit">
         {!firms ? <PageWait error={error} onRetry={reload} /> : (
           <div className="adm-firmpage">
             <FirmTable firms={shown} at={at} onPick={setAt} onOver={setOver} onTurn={turn} canEdit={canEdit} />

@@ -248,7 +248,7 @@ def test_drill_export_holds_exactly_the_panel_selection(client, world):
 
     described, rows = _export_rows(client, world["admin"], root="dtdone", f=[f"dt_month:{month}"])
     assert len(rows) == 3
-    assert described.startswith("DT done › Done in ")
+    assert described.startswith("Drive-tested › Done in ")
 
 
 def test_year_tested_is_drillable_and_not_repeated(client, world):

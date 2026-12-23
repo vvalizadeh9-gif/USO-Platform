@@ -30,7 +30,7 @@ async function settled(page, path, user = PM, options) {
 
 async function fillLetter(form, number) {
   await form.getByLabel('Letter number').fill(number)
-  await form.getByLabel('Letter date').fill('1 Dec 2026')
+  await form.getByRole('textbox', { name: 'Letter date' }).fill('1405/09/10')
   await form.getByLabel('Comment').fill(`Result of letter ${number}`)
 }
 
@@ -218,8 +218,8 @@ test.describe('axe', () => {
     expect(await axe(page)).toEqual([])
     await form.locator('input[type=file]').last().setInputFiles({ name: 'notes.docx', mimeType: 'application/octet-stream', buffer: Buffer.from('PK') })
     await expect(form.locator('.wk-file.is-error')).toBeVisible()
-    await form.locator('.wk-date > button').click()
-    await expect(page.getByRole('dialog', { name: 'Pick the letter date' })).toBeInViewport()
+    await form.getByRole('button', { name: 'Letter date: open the calendar' }).click()
+    await expect(page.getByRole('dialog', { name: 'Letter date' })).toBeInViewport()
     expect(await axe(page)).toEqual([])
   })
 

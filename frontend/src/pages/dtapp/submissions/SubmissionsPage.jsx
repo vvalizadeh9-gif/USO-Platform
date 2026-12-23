@@ -25,7 +25,9 @@ const VILLAGES = { value: 'villages', label: 'Your villages' }
  * "No SSV" is there when it has rows. */
 function viewsFor(summary, noSsv) {
   if (summary.scoped) return [VILLAGES, BATCHES]
-  return [READY, BATCHES, FOLLOW, ...(noSsv ? [NO_SSV] : [])]
+  const { late } = summary.follow_up
+  const follow = late ? { ...FOLLOW, label: <>Follow up <b className="dta-bad">{late}</b></> } : FOLLOW
+  return [READY, BATCHES, follow, ...(noSsv ? [NO_SSV] : [])]
 }
 
 function Panel({ panel, onClose, onSaved }) {
@@ -72,7 +74,6 @@ export default function SubmissionsPage({ view, onView, number, onBatch, find })
       canAct: summary.can_act,
       openPanel: setPanel,
       views: { value, onChange: onView, options },
-      flag: summary.scoped ? undefined : { count: summary.follow_up.late, words: 'to follow up', on: value === FOLLOW.value, onToggle: () => onView(value === FOLLOW.value ? READY.value : FOLLOW.value) },
     }
   }, [summary, decisions, noSsv, view, onView])
 

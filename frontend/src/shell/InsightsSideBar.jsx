@@ -29,9 +29,10 @@ function PageLink({ app, page, active, counts }) {
  * and the app's pages under their group captions, each with its open work
  * (UEP-82, the numbers of Home). Always open. Search, notifications and the
  * account are in the page's top bar. Pages not redesigned yet keep AppRail.
+ * `home`: what the person's first page is called; `onHome`: it is open.
  */
-export default function InsightsSideBar({ app, activePage, counts = {} }) {
-  const { ref, pillRef } = useGlidingPill(`${app?.id} ${activePage?.id}`)
+export default function InsightsSideBar({ app, activePage, counts = {}, home = 'Home', onHome = false }) {
+  const { ref, pillRef } = useGlidingPill(`${app?.id} ${activePage?.id} ${onHome}`)
   return (
     <aside className="ik-side" aria-label="Side bar">
       <Link to="/home" className="ik-brand" aria-label="UEP Home">
@@ -40,7 +41,7 @@ export default function InsightsSideBar({ app, activePage, counts = {} }) {
       </Link>
       <nav aria-label="Main" ref={ref}>
         <i ref={pillRef} className="ik-nav-pill" aria-hidden="true" />
-        <Link to="/home" className="ik-nav"><Icon name="home" size={20} /><span>Home</span></Link>
+        <Link to="/home" className="ik-nav" aria-current={onHome ? 'page' : undefined}><Icon name="home" size={20} /><span>{home}</span></Link>
         {app && (
           <>
             <h2><AppGlyph app={app} solid />{app.name}</h2>

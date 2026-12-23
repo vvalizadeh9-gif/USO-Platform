@@ -117,12 +117,20 @@ describe('why problematic', () => {
   })
 })
 
+describe('a month name under its column', () => {
+  it('is cut in English and whole in Persian', () => {
+    const named = (label) => ({ ...dtxDashboard, periods: [{ ...dtxDashboard.periods[0], label }] })
+    expect(monthModel(named('Shahrivar 1405'), 'sites').months[0].short).toBe('Sha')
+    expect(monthModel(named('شهریور 1405'), 'sites').months[0].short).toBe('شهریور')
+  })
+})
+
 describe('waiting time', () => {
-  it('counts everything pending, or one reason, and keeps the undated apart', () => {
+  it('counts everything pending, or one reason, with the undated in a column of their own', () => {
     const all = waitingOf(dtxDashboard, 'sites', null)
-    expect(all.bands).toHaveLength(6)
-    expect(all.noDate).toBe(15)
-    expect(all.total).toBe(sum(all.bands.flatMap((b) => b.parts.map((p) => p.n))) + 15)
+    expect(all.bands).toHaveLength(7)
+    expect(all.bands.at(-1)).toMatchObject({ key: 'no_date', short: 'No date' })
+    expect(all.total).toBe(sum(all.bands.flatMap((b) => b.parts.map((p) => p.n))))
     const one = waitingOf(dtxDashboard, 'sites', 'MS')
     expect(one.bands[0].parts).toEqual([{ mark: 'rejected', label: 'MS', n: 2 }])
   })

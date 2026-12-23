@@ -24,6 +24,7 @@ export const ROOTS = {
 /** Age bands: the name in a tooltip or list, and the one under a column. */
 const AGES = {
   lte_1w: ['Up to 1 week', '≤ 1 wk'], w1_2: ['1 to 2 weeks', '1–2 wk'], w2_3: ['2 to 3 weeks', '2–3 wk'],
+  no_date: ['No start date', 'No date'],
   w3_1m: ['3 weeks to 1 month', '≤ 1 mo'], m1_2: ['1 to 2 months', '1–2 mo'], gt_2m: ['More than 2 months', '> 2 mo'],
 }
 const NO_DATE = 'no_date'
@@ -33,6 +34,13 @@ const MAX_REASONS = 6
 export const OTHERS = 'others'
 
 const val = (count, unit) => count?.[unit] ?? 0
+
+/** A month under its column. The server's names are Persian and stay whole: cut
+ * short, some become other words. */
+const shortMonth = (label) => {
+  const name = label.split(' ')[0]
+  return /[a-z]/i.test(name) ? name.slice(0, 3) : name
+}
 
 /** The query of every dashboard endpoint. */
 export function scopeParams({ year, provinceId, contractorId }) {
@@ -91,7 +99,7 @@ export function monthModel({ periods, today, plan_available: available }, unit) 
     const done = val(p.dt_done, unit)
     const held = Object.fromEntries(['start', 'new', 'tested', 'moved', 'end'].map((k) => [k, val(p.basket?.[k], unit)]))
     return {
-      key: periodKey(p), label: p.label, short: p.month ? p.label.slice(0, 3) : String(p.year),
+      key: periodKey(p), label: p.label, short: p.month ? shortMonth(p.label) : String(p.year),
       year: p.year, month: p.month, future: p.future, open: p.is_open,
       onAir: val(p.on_air, unit), done, first: basket ? held.start : val(p.on_air, unit), held,
       start: val(p.pending_start, unit), end: val(p.pending_end, unit),
@@ -185,16 +193,18 @@ export function reasonsOf({ pending }, unit) {
 
 export const WAITING_LEGEND = STATES.map(({ mark, name }) => ({ mark, label: name }))
 
-/** Waiting time, for everything pending or for one reason. */
+/** Waiting time, for everything pending or for one reason. What has no start
+ * date is a column of its own, last, so the columns add up to the total. */
 export function waitingOf({ pending }, unit, reason) {
   const marks = reason ? [{ value: `pr:${reason}`, name: reason, mark: 'rejected' }] : STATES
   const bands = pending.ages.map((age) => ({
     key: age.key, name: AGES[age.key]?.[0], short: AGES[age.key]?.[1],
     parts: marks.map(({ value, name, mark }) => ({ mark, label: name, n: val(age.counts[value], unit) })),
   }))
-  const count = (list) => list.reduce((sum, band) => sum + band.parts.reduce((n, part) => n + part.n, 0), 0)
+  const count = (band) => band.parts.reduce((n, part) => n + part.n, 0)
   return {
-    bands: bands.filter((band) => band.key !== NO_DATE), noDate: count(bands.filter((band) => band.key === NO_DATE)), total: count(bands),
+    bands: bands.filter((band) => band.key !== NO_DATE || count(band) > 0),
+    total: bands.reduce((sum, band) => sum + count(band), 0),
   }
 }
 

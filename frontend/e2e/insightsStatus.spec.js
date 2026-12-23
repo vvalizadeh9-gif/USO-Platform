@@ -118,7 +118,7 @@ test.describe('Status', () => {
     const asked = page.waitForRequest((r) => r.url().includes('/kpi/status/panel/villages.xlsx'))
     await page.getByRole('dialog').getByRole('button', { name: 'Export' }).click()
     const filters = new URL((await asked).url()).searchParams.getAll('f')
-    expect(filters).toEqual(['col:dt', 'reason:Handed back', 'reason:Permit', 'reason:Waiting for review', 'reason:Access road', 'contractor:Kavir Towers'])
+    expect(filters).toEqual(['col:dt', 'reason:Ongoing (from CPM)', 'reason:Waiting for re-check', 'reason:Handed back', 'reason:Permit', 'reason:Waiting for review', 'reason:Access road', 'contractor:Kavir Towers'])
     await page.getByRole('button', { name: 'Open village list' }).click()
     await expect(page.getByRole('list', { name: 'Villages' }).getByText('No village ID')).toBeVisible()
 

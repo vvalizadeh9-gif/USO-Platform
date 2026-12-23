@@ -12,13 +12,13 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { pickOption } from '../../test/pickOption'
 
 vi.mock('../../api/client', () => ({
   default: { get: vi.fn() },
 }))
 
 const mockAuth = vi.hoisted(() => ({ current: null }))
+vi.mock('../../components/NotificationCenter', () => ({ default: () => null }))
 vi.mock('../../context/AuthContext', () => ({
   useAuth: () => globalThis.withSeededAccess(mockAuth.current),
 }))
@@ -150,15 +150,17 @@ describe('what the page is a list of', () => {
     draw('/drive-test/sites?bucket=problematic&category=Temp%20Power')
 
     expect(
-      await screen.findByRole('heading', { name: '64 problematic sites · Temp Power' }),
+      await screen.findByRole('heading', { level: 1, name: '64 sites' }),
     ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Figure: Problematic' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Category: Temp Power' })).toBeInTheDocument()
   })
 
   it('says how much of the list is on screen', async () => {
     serve(payload({ total: 412 }))
     draw()
 
-    expect(await screen.findByText('Showing 1–2 of 412')).toBeInTheDocument()
+    expect(await screen.findByText('1 to 2 of 412')).toBeInTheDocument()
   })
 
   it('reads every filter out of the URL and asks the endpoint for exactly that', async () => {
@@ -179,45 +181,31 @@ describe('what the page is a list of', () => {
     })
   })
 
-  it('shows a pill per applied filter, named in words', async () => {
-    serve(
-      payload({
-        filters_applied: {
-          bucket: 'ongoing',
-          age_band: 'm1_2',
-          province_id: '7',
-          contractor_id: '1',
-        },
-      }),
-    )
+  it('shows each filter of the link in its field, named in words', async () => {
+    serve(payload({ filters_applied: { bucket: 'ongoing', age_band: 'm1_2', province_id: '7', contractor_id: '1' } }))
     draw('/drive-test/sites?bucket=ongoing&age_band=m1_2&province_id=7&contractor_id=1')
 
-    const pills = await screen.findByLabelText('Active filters')
     // The names come from the reference lists, not from the raw ids.
-    expect(within(pills).getByText(/1–2 months/)).toBeInTheDocument()
-    expect(within(pills).getByText(/Kerman/)).toBeInTheDocument()
-    expect(within(pills).getByText(/Alfa Drive Tests/)).toBeInTheDocument()
-    // The figure itself is not a pill: it is what the page is, not a filter
-    // on it, and removing it would leave a list of nothing in particular.
-    expect(within(pills).queryByText(/ongoing/)).not.toBeInTheDocument()
+    for (const name of ['Figure: Ongoing', 'Waiting: 1–2 months', 'Province: Kerman', 'Contractor: Alfa Drive Tests']) {
+      expect(await screen.findByRole('button', { name })).toBeInTheDocument()
+    }
   })
 
-  it('removes a filter from the URL when its pill is dismissed', async () => {
-    serve(
-      payload({ filters_applied: { bucket: 'ongoing', province_id: '7' } }),
-    )
+  it('says a month and a fix owner that no field shows, as the server applied them', async () => {
+    serve(payload({ filters_applied: { bucket: 'problematic', owner_role_id: 4 } }))
+    draw('/drive-test/sites?bucket=problematic&owner_role_id=4')
+
+    expect(await screen.findByText('One fix owner')).toBeInTheDocument()
+  })
+
+  it('clears every filter from the address, and keeps the figure', async () => {
+    serve(payload({ filters_applied: { bucket: 'ongoing', province_id: '7' } }))
     draw('/drive-test/sites?bucket=ongoing&province_id=7')
 
-    await screen.findByLabelText('Active filters')
-    await userEvent.click(screen.getByRole('button', { name: 'Remove filter Kerman' }))
+    await screen.findByRole('button', { name: 'Province: Kerman' })
+    await userEvent.click(screen.getByRole('button', { name: 'Clear all filters' }))
 
-    await waitFor(() =>
-      expect(lastCall('/drive-test/sites')[1].params).toEqual({
-        bucket: 'ongoing',
-        limit: 100,
-        offset: 0,
-      }),
-    )
+    await waitFor(() => expect(lastCall('/drive-test/sites')[1].params).toEqual({ bucket: 'ongoing', limit: 100, offset: 0 }))
   })
 })
 
@@ -227,11 +215,11 @@ describe('the filter bar', () => {
     draw('/drive-test/sites?bucket=ongoing')
 
     await screen.findByText('K-0001')
-    expect(screen.getByLabelText('Waiting')).toBeInTheDocument()
-    expect(screen.getByLabelText('Stage')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Waiting: / })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Stage: / })).toBeInTheDocument()
     // An age band on a problematic list would answer a question that figure
     // never asked, so it is not offered there — and the endpoint refuses it.
-    expect(screen.queryByLabelText('Category')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Category: / })).not.toBeInTheDocument()
   })
 
   it('offers the problematic filters on a problematic list, and no others', async () => {
@@ -239,13 +227,13 @@ describe('the filter bar', () => {
     draw('/drive-test/sites?bucket=problematic')
 
     await screen.findByText('K-0001')
-    expect(screen.getByLabelText('Category')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Category: / })).toBeInTheDocument()
     // The age filter is offered here too, on the problematic clock -- and it
     // is named for that clock rather than borrowing the ongoing one's word,
     // because a blocked site is not a queued one.
-    expect(screen.getByLabelText('Stuck for')).toBeInTheDocument()
-    expect(screen.queryByLabelText('Waiting')).not.toBeInTheDocument()
-    expect(screen.queryByLabelText('Stage')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Stuck for: / })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Waiting: / })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Stage: / })).not.toBeInTheDocument()
   })
 
   it('drops the filters that do not travel when the figure changes', async () => {
@@ -253,7 +241,8 @@ describe('the filter bar', () => {
     draw('/drive-test/sites?bucket=problematic&category=Temp%20Power')
 
     await screen.findByText('K-0001')
-    await pickOption(screen.getByLabelText('Figure'), 'ongoing')
+    await userEvent.click(screen.getByRole('button', { name: /^Figure: / }))
+    await userEvent.click(screen.getByRole('option', { name: 'Ongoing' }))
 
     await waitFor(() =>
       expect(lastCall('/drive-test/sites')[1].params).toEqual({
@@ -271,7 +260,7 @@ describe('the filter bar', () => {
     draw('/drive-test/sites?bucket=problematic', CONTRACTOR)
 
     await screen.findByText('K-0001')
-    expect(screen.queryByLabelText('Contractor')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Contractor: / })).not.toBeInTheDocument()
     expect(api.get).not.toHaveBeenCalledWith('/reference/contractors')
   })
 })
@@ -293,8 +282,7 @@ describe('the table', () => {
     const row = (await screen.findByText('K-0002')).closest('tr')
     const cell = within(row)
       .getAllByText('—')
-      .map((node) => node.closest('td'))
-      .find((td) => td.title?.startsWith('Flagged by CPM import'))
+      .find((dash) => dash.title?.startsWith('Flagged by CPM import'))
     expect(cell).toBeTruthy()
   })
 
@@ -302,7 +290,7 @@ describe('the table', () => {
     serve()
     draw()
 
-    const header = await screen.findByRole('button', { name: 'Oldest open fix' })
+    const header = await screen.findByText('Fix open')
     expect(header).toHaveAttribute(
       'title',
       'Days since the current fix opened. A re-routed fix restarts its clock.',
@@ -311,15 +299,15 @@ describe('the table', () => {
 
   it('sorts by a whitelisted column, and turns the sort round on a second click', async () => {
     serve()
-    draw()
+    draw('/drive-test/sites?bucket=ongoing')
 
     await screen.findByText('K-0001')
-    await userEvent.click(screen.getByRole('button', { name: 'Days since launch' }))
+    await userEvent.click(screen.getByRole('button', { name: /^Days on air/ }))
     await waitFor(() =>
       expect(lastCall('/drive-test/sites')[1].params.sort).toBe('days_since_launch'),
     )
 
-    await userEvent.click(screen.getByRole('button', { name: 'Days since launch' }))
+    await userEvent.click(screen.getByRole('button', { name: /^Days on air/ }))
     await waitFor(() =>
       expect(lastCall('/drive-test/sites')[1].params.sort).toBe('-days_since_launch'),
     )
@@ -343,7 +331,7 @@ describe('the export', () => {
     draw('/drive-test/sites?bucket=problematic&category=Temp%20Power&province_id=7')
 
     await screen.findByText('K-0001')
-    await userEvent.click(screen.getByRole('button', { name: /Export this list/ }))
+    await userEvent.click(screen.getByRole('button', { name: /^Export/ }))
 
     await waitFor(() => expect(lastCall('/drive-test/sites/export')).toBeTruthy())
     const [, config] = lastCall('/drive-test/sites/export')
@@ -368,7 +356,7 @@ describe('the export', () => {
     draw('/drive-test/sites?bucket=problematic')
 
     await screen.findByText('K-0001')
-    await userEvent.click(screen.getByRole('button', { name: /Export this list/ }))
+    await userEvent.click(screen.getByRole('button', { name: /^Export/ }))
 
     expect(await screen.findByText(/would hold 40000 rows/)).toBeInTheDocument()
     expect(screen.getByText(/400/)).toBeInTheDocument()
@@ -381,7 +369,7 @@ describe('the export', () => {
     draw('/drive-test/sites?bucket=problematic')
 
     await screen.findByText('K-0001')
-    await userEvent.click(screen.getByRole('button', { name: /Export this list/ }))
+    await userEvent.click(screen.getByRole('button', { name: /^Export/ }))
 
     expect(
       await screen.findByText(/not available on the server this page is talking to/),

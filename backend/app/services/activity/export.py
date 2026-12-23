@@ -18,7 +18,7 @@ from app.services.insights_sheet import Column, add_sheet
 
 SHEET_VILLAGES = "Activity by village"
 _SHEETS = {Q.LENS_CONTRACTOR: "Contractors", Q.LENS_COORDINATOR: "Coordinators", Q.LENS_PROVINCE: "Provinces"}
-_METRICS = {"dt": "DT done (sites)", "filed": "Filed (villages)", "ict": "ICT approved (villages)",
+_METRICS = {"dt": "Drive-tested (sites)", "filed": "Filed (villages)", "ict": "ICT approved (villages)",
             "cra": "CRA approved (villages)"}
 _SPOOL_BYTES = 8 * 1024 * 1024
 
@@ -28,7 +28,7 @@ def _read(key: str):
 
 
 def _activity(row: dict) -> str:
-    return "DT done" if row["type"] == F.T_DT else f"{row['authority']} {row['type']}"
+    return "Drive-tested" if row["type"] == F.T_DT else f"{row['authority']} {row['type']}"
 
 
 _VILLAGE_COLUMNS = (

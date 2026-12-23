@@ -6,6 +6,7 @@
  * tiles' hues (`.uep-search-tile[data-tone]` in shell.css): no new colours.
  */
 export const GROUP_LOOK = Object.freeze({
+  find: { icon: 'search', tone: 'accent' },
   here: { icon: 'location', tone: 'insights' },
   pages: { icon: 'document', tone: 'neutral' },
   sites: { icon: 'cell-tower', tone: 'drive-test' },

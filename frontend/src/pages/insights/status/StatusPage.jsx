@@ -52,7 +52,7 @@ export default function StatusPage() {
       {!error && !data && <StatusBones />}
       {!error && data && (
         <>
-          <Totals chain={data.chain} own={own} onOpen={setDrill} />
+          <Totals chain={data.chain} own={own} slim={view !== 'why'} onOpen={setDrill} />
           <View data={data} page={page} own={own} scopeParams={scopeParams} comparer={canCompare(user)} onOpen={setDrill} />
         </>
       )}

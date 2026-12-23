@@ -12,6 +12,7 @@ import {
 import { Link } from 'react-router-dom'
 import api from '../../api/client'
 import { describeBlobError, filenameFrom, saveBlob } from '../../lib/download'
+import { provinceName } from '../../lib/provinceNames'
 import { useToast } from '../../context/ToastContext'
 import { BUCKET_LABEL } from './constants'
 import { count } from './format'
@@ -263,7 +264,7 @@ function DrillPanel({ focus, onClose }) {
                   {rows.map((row) => (
                     <tr key={row.work_item_id}>
                       <td className="tnum">{row.site_code || '—'}</td>
-                      <td className="dt-farsi">{row.province || '—'}</td>
+                      <td>{provinceName(row.province) || '—'}</td>
                       <td className="dt-farsi">{row.contractor || '—'}</td>
                       <td>{row.bucket}</td>
                       {/* The band on whichever clock applies to this row:

@@ -19,6 +19,7 @@ const LISTS = {
   '/hc/batches': W.hcBatches,
   '/hc/results': W.hcResults,
   '/hc/my/assignments': W.myAssignments,
+  '/search': () => ({ sites: [], villages: [], provinces: [], contractors: [], people: [] }),
   '/hc/sites/history': D.siteHistory,
   '/drive-test/tests': D.driveTests,
   '/drive-tests/my/queue': D.myQueue,

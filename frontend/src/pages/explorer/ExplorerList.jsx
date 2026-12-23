@@ -11,6 +11,7 @@ import { plural } from './explorerModel'
 import ListFilters from './ListFilters'
 import { apiParams, countText, isFiltered, listParams, listSearch, nextSort, readListState, recallList, rememberList } from './listModel'
 import SiteTable from './SiteTable'
+import TitleRow from './TitleRow'
 import useSiteList from './useSiteList'
 
 /** As long as the rows take to arrive one after the other. */
@@ -183,12 +184,12 @@ export default function ExplorerList() {
 
   return (
     <>
-      <header className="ik-head" data-testid="page-header">
+      <TitleRow>
         <h1><i>Explorer</i></h1>
         <output className="xp-count" aria-live="polite">{countText(list.total, allTotal, filtered)}</output>
         <ListFilters options={options} filters={state.filters} isContractor={isContractor} isFiltered={filtered}
           onChange={(key, value) => change({ filters: { ...state.filters, [key]: value } })} onClear={clearAll} />
-      </header>
+      </TitleRow>
       {list.status === 'error' ? <InsightsFailed what="The sites" onRetry={list.retry} />
         : list.status === 'loading' && !list.items.length ? <Bones />
           : (

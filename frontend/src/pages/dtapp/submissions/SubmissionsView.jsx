@@ -1,7 +1,10 @@
+import { shamsiDay } from '../../../lib/shamsi'
+import { InsightsFailed } from '../../../components/insights-kit/PageStates'
+import WorkCard from '../../../components/work-kit/WorkCard'
 import DtAppPage from '../DtAppPage'
-import { shamsiDay } from './format'
 import { useSubmissions } from './submissionsContext'
 import Glyph from '../../../components/insights-kit/Glyph'
+import ViewTabs from './ViewTabs'
 
 /** The Mojri file is old: what the pages say about Mojri may be old too. */
 function OldMojri({ mojri, isPM }) {
@@ -16,13 +19,15 @@ function OldMojri({ mojri, isPM }) {
 }
 
 /** The frame of one view of Submissions: its title row, the old Mojri file's
- * notice, and its cards. Takes the props of DtAppPage. */
-export default function SubmissionsView({ children, ...page }) {
-  const { summary, views, flag, decisions } = useSubmissions()
+ * notice, and its cards. A view that did not load keeps the way to the others.
+ * Takes the props of DtAppPage. */
+export default function SubmissionsView({ children, load, ...page }) {
+  const { summary, decisions } = useSubmissions()
+  const failed = load.data == null && load.error
   return (
-    <DtAppPage title="Submissions" views={views} flag={flag} message={decisions.message} {...page}>
+    <DtAppPage title="Submissions" message={decisions.message} load={failed ? undefined : load} {...page}>
       <OldMojri mojri={summary.mojri} isPM={summary.is_pm} />
-      {children}
+      {failed ? <WorkCard label="Submissions" head={<ViewTabs />}><InsightsFailed what="This list" onRetry={load.reload} /></WorkCard> : children}
     </DtAppPage>
   )
 }

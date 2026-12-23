@@ -2,7 +2,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Count from './Count'
-import { reducedMotion } from '../../lib/motionPreference'
 import { STEP_LINK, layout, passText, stepLabel, tipLines } from './rolloutModel'
 import { formatNumber } from '../../lib/numbers'
 
@@ -31,21 +30,9 @@ export default function Funnel({ funnel }) {
 
   return (
     <div className="rt-funnel" ref={box}>
-      <svg viewBox={`0 0 ${size.w} ${size.h}`} role="group" aria-label="Funnel of villages from assigned to fully accepted">
-        <defs>
-          <linearGradient id="rt-gold" x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0" className="rt-gold-0" /><stop offset=".55" className="rt-gold-1" /><stop offset="1" className="rt-gold-2" />
-          </linearGradient>
-        </defs>
-        {ribbons.map((r, i) => (
-          <path key={r.key} d={r.d} className="rt-rib" fillOpacity={r.opacity} style={{ '--j': i }} />
-        ))}
-        {!reducedMotion() && ribbons.map((r, i) => [0, 4.5].map((lag) => (
-          <path key={`${r.key}${lag}`} d="M-3,-4L1.5,0L-3,4" className="rt-chev">
-            <animateMotion dur="9s" begin={`${-(lag + i * 0.9)}s`} repeatCount="indefinite" rotate="auto" path={r.path} />
-          </path>
-        )))}
-        {bars.map((b, j) => (
+      <svg viewBox={`0 0 ${size.w} ${size.h}`} role="group" aria-label="Funnel of villages from assigned to accepted">
+        {ribbons.map((r) => <path key={r.key} d={r.d} className="rt-rib" />)}
+        {bars.map((b) => (
           <Link
             key={b.step.key}
             to={STEP_LINK[b.step.key]}
@@ -55,12 +42,8 @@ export default function Funnel({ funnel }) {
             onFocus={() => setTip({ step: b.step, x: b.x, y: b.top })}
             onBlur={() => setTip(null)}
           >
-            <rect className={`rt-bar${b.step.key === 'both_approved' ? ' is-goal' : ''}`} style={{ '--j': j }}
-              x={b.x - b.width / 2} y={b.top} width={b.width} height={b.h} rx="10" />
-            {b.step.key === bottleneck && (
-              <rect className="rt-ping" x={b.x - b.width / 2} y={b.top} width={b.width} height={b.h} rx="10" />
-            )}
-            <Labels bar={b} index={j} />
+            <rect className={`rt-bar${b.step.key === 'both_approved' ? ' is-goal' : ''}`} x={b.x - b.width / 2} y={b.top} width={b.width} height={b.h} rx="8" />
+            <Labels bar={b} />
           </Link>
         ))}
         {worst && <Chip bar={worst} />}
@@ -75,13 +58,13 @@ export default function Funnel({ funnel }) {
   )
 }
 
-function Labels({ bar, index }) {
+function Labels({ bar }) {
   const { step, x, parallel, labelTop } = bar
   const pass = passText(step)
   const sites = SITE_STEPS.has(step.key)
   const y = (plain, par) => (parallel ? labelTop + par : plain)
   return (
-    <g className="rt-lab" style={{ '--j': index }}>
+    <g>
       <text className="rt-nm" x={x} y={y(18, 14)} textAnchor="middle">{step.label}</text>
       <text className="rt-vv" x={x} y={y(44, 40)} textAnchor="middle"><Count value={step.villages} /></text>
       {sites && <text className="rt-st" x={x} y={68} textAnchor="middle">{formatNumber(step.sites)} sites</text>}
@@ -91,13 +74,12 @@ function Labels({ bar, index }) {
 }
 
 function Chip({ bar }) {
-  const width = 'Bottleneck'.length * 7.4 + 36
+  const width = 102
   const y = bar.cy + bar.h / 2 + 22
   return (
-    <g className="rt-lab rt-chip" style={{ '--j': 5 }}>
-      <rect x={bar.x - width / 2} y={y - 14} width={width} height="28" rx="14" />
-      <circle cx={bar.x - width / 2 + 16} cy={y} r="4" />
-      <text x={bar.x + 8} y={y + 5} textAnchor="middle">Bottleneck</text>
+    <g className="rt-worst">
+      <rect x={bar.x - width / 2} y={y - 14} width={width} height="28" rx="8" />
+      <text x={bar.x} y={y + 5} textAnchor="middle">Bottleneck</text>
     </g>
   )
 }

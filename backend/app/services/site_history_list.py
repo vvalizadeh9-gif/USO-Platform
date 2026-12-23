@@ -44,7 +44,7 @@ STEP_WORDS = {
     "hc_assign": "Waiting for a health check", "hc_check": "In health check",
     "hc_decide": "Result to decide", "fixing": "Problematic",
     "dt_assign": "Waiting for a drive test", "dt_test": "With contractor, drive test",
-    "dt_review": "Drive test in review", "dt_done": "DT done, not submitted", SUBMITTED: "Submitted to ICT",
+    "dt_review": "Drive test in review", "dt_done": "Drive-tested, not submitted", SUBMITTED: "Submitted to ICT",
 }
 SORTS = ("changed", "site", "province", "rejected")
 

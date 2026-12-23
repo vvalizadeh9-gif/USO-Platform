@@ -73,11 +73,11 @@ describe('the list’s words', () => {
   it('offers the stages and ids, and leaves the contractor out for a contractor', () => {
     const [stage, province, type] = filterFieldsFor(false)
     expect(stage.choices(null).map((c) => c.label)).toEqual(['Not on air', 'Health check', 'Assignment', 'Drive test', 'Not sent to ICT', 'Acceptance', 'Accepted'])
-    expect(province.choices({ provinces: [{ id: 3, name: 'کرمان' }] })).toEqual([{ value: '3', label: 'کرمان' }])
+    expect(province.choices({ provinces: [{ id: 3, name: 'کرمان' }] })).toEqual([{ value: '3', label: 'Kerman' }])
     expect(type.choices(null)).toEqual([])
     expect(filterFieldsFor(true).map((f) => f.key)).toEqual(['stage', 'province', 'type', 'tech'])
-    expect(columnsFor(true).map((c) => c.label)).toEqual(['Site', 'Province', 'Villages', 'Technology', 'Stage'])
-    expect(columnsFor(false)).toHaveLength(6)
+    expect(columnsFor(true).map((c) => c.label)).toEqual(['Site', 'Province', 'Villages', 'Technology', 'Stage', 'Waiting'])
+    expect(columnsFor(false)).toHaveLength(7)
   })
 })
 

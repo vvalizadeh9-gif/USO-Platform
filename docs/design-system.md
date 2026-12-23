@@ -162,6 +162,8 @@ Cards rise 20px in 0.6s, columns grow and lines wipe in 0.7s, once. A filter cha
 Rings and donuts as main charts, bright tiles, percentages on totals, filter pop-ups, counts in lists, large number cards, grey track behind thick bars, boxes inside cards, more than four data colours.
 
 ### Drive test (UEP-74): what differs
+- One top row (`oneRow` on `InsightsPage`, 23 December 2026): title, filters and search share the top bar and the content starts right under it. Page title 28/36, chart title 18px, titles of the cards below 16/24, round buttons 32px, a search field that says only "Search" (16px semibold, icon 20px). The chosen month is a pale yellow label at its name, never a full column.
+- Waiting time has a last column "No date" when some sites have no start date.
 - One contractor: the column is the basket on day 1, filled from the bottom by the tests; no gap tab for a contractor account. A grey step "Moved" stands before the last one only in a month when sites went to another contractor.
 - More than six reasons: the five largest and "Others", which opens the details.
 - A past year: a line under the title says that pending is as of today, and the cards of today carry "Now".

@@ -8,10 +8,12 @@ import WorkCard from '../../components/work-kit/WorkCard'
 import { CardBody, SiteHead } from './CardParts'
 import { BASE_VALUES, Fa, Facts, Outcome, PROVINCE_COLUMN, VILLAGES_COLUMN, siteColumn } from './cells'
 import DtAppPage, { NothingHere } from './DtAppPage'
-import { dueWords, shamsiDay } from './submissions/format'
+import { dueWords } from './submissions/format'
 import { BY_PROVINCE, useListView } from './useListView'
 import { useLoad } from './useLoad'
 import { plural } from './words'
+import { provinceName } from '../../lib/provinceNames'
+import { shamsiDay } from '../../lib/shamsi'
 
 const OPTIONS = [{ value: 'all', label: 'All' }, { value: 'no', label: 'Not submitted' }, { value: 'yes', label: 'Submitted' }]
 const isWhole = (site) => site.submitted === site.total
@@ -50,7 +52,7 @@ function Tally({ sites }) {
 
 function SubmissionCard({ site, nextIn }) {
   const batch = batchOf(site)
-  const facts = [['DT done', gregorianText(site.dt_date)], ['Province', <Fa key="p">{site.province}</Fa>]]
+  const facts = [['Drive-tested', gregorianText(site.dt_date)], ['Province', provinceName(site.province)]]
   if (batch) facts.push(['Batch', `#${batch.batch_number}`], ['Letter date', shamsiDay(batch.letter_date)])
   return (
     <WorkCard label={`Submission of ${site.site_code}`} className="dta-act is-tall" head={<SiteHead site={site} history />}

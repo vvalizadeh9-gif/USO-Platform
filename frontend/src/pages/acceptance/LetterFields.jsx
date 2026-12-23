@@ -1,6 +1,6 @@
-import DateField from '../../components/work-kit/DateField'
 import { FieldError, TextField } from '../../components/work-kit/Field'
 import FileField from '../../components/work-kit/FileField'
+import ShamsiDateField from '../../components/work-kit/ShamsiDateField'
 import { ATTACHMENT_RULE, SCAN_RULE } from '../../lib/letterFiles'
 import { toLatinDigits } from '../../lib/persianDigits'
 
@@ -9,14 +9,14 @@ import { toLatinDigits } from '../../lib/persianDigits'
  * and on Fill by letter.
  *
  * @param {{ letter: { no: string, date: string, scans: object[], attachments: object[] }, errors: Record<string, string>,
- *   onChange: (patch: object) => void, files: ReturnType<typeof import('./useLetterFiles').default>, today: string }} props
+ *   onChange: (patch: object) => void, files: ReturnType<typeof import('./useLetterFiles').default> }} props
  */
-export default function LetterFields({ letter, errors, onChange, files, today }) {
+export default function LetterFields({ letter, errors, onChange, files }) {
   return (
     <>
       <div className="wk-pair">
         <TextField label="Letter number" value={letter.no} error={errors.no} onChange={(no) => onChange({ no: toLatinDigits(no) })} />
-        <DateField label="Letter date" text={letter.date} error={errors.date} today={today} onChange={(date) => onChange({ date })} />
+        <ShamsiDateField label="Letter date" value={letter.date} error={errors.date} onChange={(date) => onChange({ date })} />
       </div>
       <div className="wk-pair av-files">
         <FileField label="Letter scan" button="Add a scan" rule={SCAN_RULE} files={letter.scans}

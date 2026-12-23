@@ -22,7 +22,7 @@ const KINDS = {
   dt_returned: { icon: 'back', title: () => 'Returned by the contractor' },
   dt_submitted: { icon: 'upload', title: () => 'Drive test sent', note: (e) => (e.subject ? plural(Number(e.subject), 'SSV report') : null) },
   dt_rejected: { icon: 'back', tone: 'bad', title: (e) => (e.detail ? `Sent back: ${e.detail}` : 'Sent back'), note: () => null },
-  dt_approved: { icon: 'tick', tone: 'good', title: () => 'Confirmed as DT done' },
+  dt_approved: { icon: 'tick', tone: 'good', title: () => 'Confirmed as drive-tested' },
   submitted: { icon: 'submit', title: same },
   raised: { icon: 'bell', title: same },
   resent: { icon: 'renew', title: same },
@@ -35,7 +35,7 @@ export function eventWords(event) {
   const note = kind.note ? kind.note(event) : event.detail
   const by = event.actor && event.actor !== note ? event.actor : null
   const aging = event.aging?.replace(/ · /g, ', ')
-  return { icon: kind.icon, tone: kind.tone, title: kind.title(event), note: note || null, by: [by, aging].filter(Boolean).join(', ') || null }
+  return { icon: kind.icon, tone: kind.tone, title: kind.title(event), note: note || null, by, aging: aging || null }
 }
 
 const PHASES = {
@@ -67,7 +67,7 @@ const STEPS = {
   dt_assign: { at: 2, words: 'Waiting for a drive test' },
   dt_test: { at: 2, words: 'With contractor, drive test' },
   dt_review: { at: 2, words: 'Drive test in review' },
-  dt_done: { at: 3, words: 'DT done, not submitted' },
+  dt_done: { at: 3, words: 'Drive-tested, not submitted' },
   submitted: { at: 3, words: 'Submitted to ICT' },
 }
 

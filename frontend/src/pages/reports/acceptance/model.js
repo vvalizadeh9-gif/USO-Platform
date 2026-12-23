@@ -18,7 +18,7 @@
 // ------------------------------------------------------------------ streams
 /** The page's three tabs, in order. `key` is the tab and the payload key. */
 export const STREAMS = [
-  { key: 'village', label: 'Fully accepted', noun: 'village', title: 'Fully accepted against plan' },
+  { key: 'village', label: 'Accepted', noun: 'village', title: 'Accepted against plan' },
   { key: 'ict', label: 'ICT', noun: 'ICT', title: 'ICT approvals against plan', authority: 'ICT', dot: 'var(--uep-ict)' },
   { key: 'cra', label: 'CRA', noun: 'CRA', title: 'CRA approvals against plan', authority: 'CRA', dot: 'var(--uep-cra)' },
 ]
@@ -104,7 +104,7 @@ export function buildKpis(overview, streamKey, { thisMonth = null } = {}) {
   // A contractor's strip (UEP-38): its villages in acceptance stand where On
   // air and Drive test done stand for staff, which are the same number for it.
   const own = kpis.in_acceptance != null
-  const base = own ? 'in acceptance' : 'DT done'
+  const base = own ? 'in acceptance' : 'drive-tested'
   const shareOfDt = pct1(approved, dtDone)
   const approvedLine = [
     thisMonth != null && `+${fmt(thisMonth)} this month`,
@@ -122,19 +122,19 @@ export function buildKpis(overview, streamKey, { thisMonth = null } = {}) {
     },
     {
       key: 'dt_done',
-      title: 'Drive test done',
+      title: 'Drive-tested',
       figure: dtDone,
-      drill: { metric: 'dt_done', label: 'Drive test done villages' },
+      drill: { metric: 'dt_done', label: 'Drive-tested villages' },
       line: pct1(dtDone, onair) == null ? [] : [{ text: `${pct1(dtDone, onair)} of on air` }],
       visual: { meter: share(dtDone, onair) },
     },
     {
       key: 'approved',
-      title: authority ? `${authority} approved` : 'Fully accepted',
+      title: authority ? `${authority} approved` : 'Accepted',
       figure: approved,
       drill: authority
         ? { metric: 'approved', authority, label: `${authority} approved villages` }
-        : { metric: 'approved', label: 'Fully accepted villages' },
+        : { metric: 'approved', label: 'Accepted villages' },
       line: approvedLine.length ? [{ text: approvedLine.join(' · ') }] : [],
       visual: { meter: share(approved, dtDone) },
     },

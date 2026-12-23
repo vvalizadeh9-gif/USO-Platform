@@ -24,6 +24,9 @@ export default function SelectField({ label, options, value, onChange, changed =
   const chosen = placeholder ? found : Math.max(0, found)
   const name = options[chosen]?.label ?? placeholder ?? label
 
+  // "All provinces" reads "Province" where the row is short, instead of being cut.
+  const brief = !changed && name.startsWith('All ')
+
   const close = useCallback((refocus) => {
     setOpen(false)
     if (refocus) buttonRef.current?.focus()
@@ -59,7 +62,8 @@ export default function SelectField({ label, options, value, onChange, changed =
         onClick={() => setOpen(!open)}
         onKeyDown={onFieldKey}
       >
-        <span title={name}>{name}</span>
+        <span title={name} className={brief ? 'is-long' : undefined}>{name}</span>
+        {brief && <span className="is-brief" aria-hidden="true">{label}</span>}
         <Glyph name="chevron" size={18} />
       </button>
       {open && (

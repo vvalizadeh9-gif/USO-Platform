@@ -274,15 +274,16 @@ export function waitingOf(data, stream, unit, line) {
     ? [{ mark: line.mark, name: line.name, keys: line.ageKeys }]
     : streamOf(stream).states.map((state) => ({ mark: state.mark, name: state.name, keys: [state.count] }))
   const bands = data.remaining[stream].ages.map((age) => ({
-    key: age.key, name: AGE_NAMES[age.key], short: age.label,
+    key: age.key, name: AGE_NAMES[age.key], short: age.key === NO_DATE ? 'No date' : age.label,
     parts: marks.map(({ mark, name, keys }) => ({
       mark, label: name, n: keys.reduce((sum, key) => sum + (age.counts[key]?.[unit] ?? 0), 0),
     })),
   }))
   const count = (list) => list.reduce((sum, band) => sum + band.parts.reduce((n, part) => n + part.n, 0), 0)
+  // "No date" is a column of its own, the last one, when anything is in it.
+  const undated = bands.filter((band) => band.key === NO_DATE && count([band]) > 0)
   return {
-    bands: bands.filter((band) => band.key !== NO_DATE),
-    noDate: count(bands.filter((band) => band.key === NO_DATE)),
+    bands: [...bands.filter((band) => band.key !== NO_DATE), ...undated],
     total: count(bands),
   }
 }

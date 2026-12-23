@@ -10,13 +10,6 @@ import { seededAccess, signIn } from './mockApi.js'
 const homeAppNames = (page) =>
   page.getByRole('complementary', { name: 'Apps' }).locator('.uh-app-name').allTextContents()
 
-async function launcherNames(page) {
-  await page.getByRole('button', { name: 'App launcher' }).click()
-  const names = await page.getByRole('dialog', { name: 'Apps' }).locator('.uep-launcher-tile > span:last-child').allTextContents()
-  await page.keyboard.press('Escape')
-  return names
-}
-
 const json = (body) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
 
 test('Admin grants Explorer to a contractor: it appears after a reload', async ({ page }) => {
@@ -57,6 +50,9 @@ test('a CPO made from Viewer signs in to its landing with exactly its features',
   await page.goto('/')
   await expect(page).toHaveURL(/\/explorer$/)
   await page.goto('/admin/activity')
-  expect(await launcherNames(page)).toEqual(['Home', 'Explorer', 'Insights'])
   await expect(page.getByText("It isn't part of your role in UEP.")).toBeVisible()
+  await page.goto('/reports/gaps')
+  const sideBar = page.getByRole('complementary', { name: 'Side bar' })
+  await expect(sideBar.getByRole('link', { name: 'Lifecycle gaps' })).toBeVisible()
+  await expect(sideBar.getByRole('link', { name: 'Acceptance' })).toHaveCount(0)
 })

@@ -47,6 +47,7 @@ function useListQuery() {
 export default function ExplorerSearch() {
   const [query, setQuery] = useListQuery()
   const [text, setText] = useState(query)
+  const [open, setOpen] = useState(false)
   const inputRef = useRef(null)
   const sent = useRef(query)
   const send = useRef(setQuery)
@@ -76,15 +77,17 @@ export default function ExplorerSearch() {
     inputRef.current?.focus()
   }
   return (
-    <div className="xp-search" role="search">
+    <div className={`xp-search${text ? ' is-set' : ''}`} role="search">
+     <div>
       <Glyph name="search" />
-      <input ref={inputRef} type="text" value={text} placeholder={PLACEHOLDER} aria-label={`Search by ${PLACEHOLDER}`}
+      <input ref={inputRef} type="text" value={text} placeholder={open ? PLACEHOLDER : 'Search'} onFocus={() => setOpen(true)} onBlur={() => setOpen(false)} aria-label={`Search by ${PLACEHOLDER}`}
         aria-keyshortcuts="/ Control+K" autoComplete="off" spellCheck={false}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => { if (e.key === 'Escape' && text) clear() }} />
       {text
         ? <button type="button" aria-label="Clear the search" onClick={clear}><Glyph name="close" size={18} /></button>
         : <kbd aria-hidden="true">Ctrl K</kbd>}
+     </div>
     </div>
   )
 }

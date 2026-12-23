@@ -37,7 +37,7 @@ beforeEach(() => vi.resetAllMocks())
 describe('Ready', () => {
   it('starts with nothing ticked and makes the draft of the ticked sites', async () => {
     await draw('/submissions')
-    expect(headers()).toEqual(['Site', 'Villages', 'Province', 'Reason', 'DT done'])
+    expect(headers()).toEqual(['Site', 'Villages', 'Province', 'Reason', 'Drive-tested'])
     expect(button('Create draft #41')).toBeDisabled()
     api.post.mockResolvedValue({ data: { number: 41 } })
     tick('E3400')
@@ -63,7 +63,7 @@ describe('Ready', () => {
 
   it('asks the server for what is new since a day', async () => {
     await draw('/submissions')
-    await press('New since')
+    await press(/^New since/)
     const asked = api.get.mock.calls.filter(([path]) => path === '/submissions/ready').at(-1)[1].params
     expect(asked.since).toMatch(/^14\d\d\/\d\d\/\d\d$/)
   })
@@ -237,12 +237,12 @@ describe('Follow up', () => {
 describe('villages without an SSV report', () => {
   it('have a view of their own only when there are some', async () => {
     await draw('/submissions')
-    expect(views()).toEqual(['Ready', 'Batches', 'Follow up'])
+    expect(views()).toEqual(['Ready', 'Batches', 'Follow up 9'])
   })
 
   it('can be sent after all when Mojri counted them', async () => {
     await draw('/submissions?view=no-ssv', { '/submissions/cpm-only': S.cpmOnly() })
-    expect(views()).toEqual(['Ready', 'Batches', 'Follow up', 'No SSV'])
+    expect(views()).toEqual(['Ready', 'Batches', 'Follow up 9', 'No SSV'])
     expect(rows()).toHaveLength(20)
     await press('Send village 81012 to ICT after all')
     expect(posts(api)[0]).toEqual(['/submissions/counted/clear', { village_ids: [6012] }])

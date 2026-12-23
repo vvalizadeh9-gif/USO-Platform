@@ -35,8 +35,8 @@ test.describe('the forms at the smallest screen', () => {
   test('a result that is not ready', async ({ page }) => {
     await open(page, RESULTS)
     await page.getByRole('checkbox', { name: 'Select HC1-1' }).check()
-    await expect(page.getByRole('button', { name: 'Ready for drive test' })).toBeDisabled()
-    await page.getByRole('button', { name: 'Problematic' }).click()
+    await expect(page.getByRole('button', { name: 'Send to drive test' })).toBeDisabled()
+    await page.getByRole('button', { name: 'Send to problematic' }).click()
     await expect(page.getByRole('button', { name: 'Send to basket' })).toBeInViewport({ ratio: 1 })
     await expectOneScreen(page)
     expect(await axe(page)).toEqual([])
@@ -51,7 +51,7 @@ test.describe('the forms at the smallest screen', () => {
     expect(await axe(page)).toEqual([])
     await page.getByRole('button', { name: 'Back', exact: true }).click()
     await page.getByRole('checkbox', { name: 'Select all' }).check()
-    await expect(page.getByRole('button', { name: 'Confirm 30 as DT done' })).toBeInViewport({ ratio: 1 })
+    await expect(page.getByRole('button', { name: 'Confirm 30 as drive-tested' })).toBeInViewport({ ratio: 1 })
     await expectOneScreen(page)
   })
 
@@ -108,7 +108,7 @@ test('an entrance plays once: typing in the find field moves nothing in again', 
     window.started = []
     document.addEventListener('animationstart', (e) => window.started.push(e.animationName), true)
   })
-  await page.getByRole('textbox', { name: 'Find a site or village in this list' }).fill('SITE-1')
+  await page.getByRole('combobox', { name: 'Find a site or village in this list' }).fill('SITE-1')
   await page.waitForTimeout(400)
-  expect(await page.evaluate(() => window.started)).toEqual([])
+  expect(await page.evaluate(() => window.started.filter((name) => !name.startsWith('uep-search')))).toEqual([])
 })

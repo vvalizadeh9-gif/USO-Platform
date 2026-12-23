@@ -8,6 +8,7 @@ import { canFileAcceptance } from '../../lib/roles'
 import { usePageCrumb } from '../../shell/crumbs'
 import { hasOpenVillage, lateText, stageName, stageOf } from './explorerModel'
 import { lastListSearch } from './listModel'
+import TitleRow from './TitleRow'
 import useListWalk from './useListWalk'
 
 function StageBadge({ status }) {
@@ -71,12 +72,12 @@ export default function SiteHeader({ siteId, record, onHistory, onTakeAction }) 
     if (!walked) titleRef.current?.focus({ preventScroll: true })
   }, [walked])
   return (
-    <header className="ik-head xp-head" data-testid="page-header">
-      <Link className="ik-icon-button" to={`${EXPLORER_PATH}${lastListSearch()}`} aria-label="Back to the list" title="Back to the list"><span className="xp-back"><Glyph name="arrow" size={24} /></span></Link>
+    <TitleRow className="xp-head">
+      <Link className="ik-round" to={`${EXPLORER_PATH}${lastListSearch()}`} aria-label="Back to the list" title="Back to the list"><Glyph name="back" /></Link>
       <h1 ref={titleRef} tabIndex={-1}><i>{title}</i></h1>
       {record && <StageBadge status={record.status} />}
       {walk && <Walk walk={walk} />}
       {record && <Actions record={record} onHistory={onHistory} onTakeAction={onTakeAction} />}
-    </header>
+    </TitleRow>
   )
 }

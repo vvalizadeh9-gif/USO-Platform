@@ -100,7 +100,7 @@ export default function ReviewPage({ view, onView, find, late }) {
           </WorkCard>
           {view === 'review' && tests.length > 0 && (
             <ReviewCard key={tests.map(keyOf).join()} tests={tests} readOnly={readOnly} busy={decisions.busy} onDrop={toggle} onClear={clear}
-              onConfirm={() => review('Approved', null, `${names} confirmed as DT done`)}
+              onConfirm={() => review('Approved', null, `${names} confirmed as drive-tested`)}
               onSendBack={(reason) => review('Returned', reason, `${names} sent back: ${reason}`)} />
           )}
         </div>

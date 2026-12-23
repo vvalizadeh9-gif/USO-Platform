@@ -9,6 +9,8 @@ vi.mock('../../../api/client', () => ({ default: { get: vi.fn() } }))
 vi.mock('../../../context/AuthContext', () => ({
   useAuth: () => globalThis.withSeededAccess({ user: { role: { name: 'PM' } } }),
 }))
+vi.mock('../../../context/ToastContext', () => ({ useToast: () => ({ success: vi.fn(), error: vi.fn() }) }))
+vi.mock('../../../components/NotificationCenter', () => ({ default: () => null }))
 const api = (await import('../../../api/client')).default
 const ActivityPage = (await import('./ActivityPage.jsx')).default
 
@@ -43,7 +45,7 @@ const renderAt = (path) => render(
 describe('User activity', () => {
   it('lists quiet users until a cell is picked, then that user\'s day', async () => {
     renderAt('/admin/activity')
-    expect(await screen.findByText('last signed in 12 days ago')).toBeInTheDocument()
+    expect(await screen.findByText(/12 days ago/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'A. Karimi, 20 Azar: 7 actions' }))
     expect(await screen.findByText('Validated an ICT letter')).toBeInTheDocument()
     expect(screen.getByText('V-1204')).toBeInTheDocument()

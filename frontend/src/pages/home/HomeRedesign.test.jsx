@@ -97,7 +97,7 @@ describe('the key numbers', () => {
     as('PM')
     draw()
     expect(within(overview()).getAllByRole('button').map((b) => b.getAttribute('aria-label')))
-      .toEqual(['35 To do', '6 Late', '10 Due soon', '19 On time', '49 With others'])
+      .toEqual(['6 Late', '10 Due soon', '19 On time', '35 To do', '49 With others'])
     expect(number('35 To do')).toHaveAttribute('aria-pressed', 'true')
     // The figures count up once, then rest on the value.
     await waitFor(() => expect(screen.getByTestId('todo-number')).toHaveTextContent('35'), { timeout: 2000 })
@@ -280,12 +280,11 @@ describe('the top bar', () => {
     expect(screen.queryByRole('button', { name: 'Export to Excel' })).not.toBeInTheDocument()
   })
 
-  it('pauses the band’s motion', () => {
+  it('moves the band once and rests, so it needs no pause button', () => {
     as('PM')
     const { container } = draw()
-    fireEvent.click(screen.getByRole('button', { name: 'Pause background motion' }))
-    expect(container.querySelector('.uep-band-waves')).toHaveClass('is-paused')
-    expect(screen.getByRole('button', { name: 'Play background motion' })).toBeInTheDocument()
+    expect(container.querySelector('.uep-band-waves')).toHaveClass('is-once')
+    expect(screen.queryByRole('button', { name: /background motion/ })).toBeNull()
   })
 })
 
@@ -417,7 +416,7 @@ describe("a contractor's list (UEP-38)", () => {
     const dialog = await openList('Contractor', OWN)
     expect(dialog.queryByRole('group', { name: 'Group by' })).not.toBeInTheDocument()
     expect(screen.getByRole('dialog')).not.toHaveTextContent('Arya')
-    expect(screen.getByRole('dialog')).toHaveTextContent('تهران · 3 villages')
+    expect(screen.getByRole('dialog')).toHaveTextContent('Tehran · 3 villages')
     expect(screen.getByRole('dialog')).toHaveTextContent('0 of 2 days')
     expect(dialog.getByRole('searchbox', { name: 'Find in this list' }))
       .toHaveAttribute('placeholder', 'Find a site or village')

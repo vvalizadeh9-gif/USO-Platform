@@ -41,9 +41,7 @@ function BatchDue({ batch }) {
   if (batch.completed_at) return <span className="dta-quiet">Done</span>
   const left = timeLeft(batch.due_at)
   if (!left) return null
-  // beside a round there is room for the short form only
-  const text = batch.round > 1 ? left.text.replace(/ days? /, ' d ') : left.text
-  return left.late ? <Chip tone="bad">{text}</Chip> : <span className="dta-quiet">{text}</span>
+  return left.late ? <Chip tone="bad">{left.text}</Chip> : <span className="dta-quiet">{left.text}</span>
 }
 
 function BatchRow({ batch, chosen, onOpen }) {
@@ -74,7 +72,7 @@ function BatchList({ batches, chosen, onOpen }) {
 
 function Result({ site }) {
   if (!site.result) return <span className="dta-quiet">With the contractor</span>
-  const decided = site.decision && (site.result === 'Ready' ? 'Sent to drive test' : 'In the problematic basket')
+  const decided = site.decision && (site.result === 'Ready' ? 'Sent to drive test' : 'Sent to problematic')
   if (site.result === 'Ready') return <Outcome good note={decided}>Ready</Outcome>
   const why = site.not_normal.map((x) => [x.technology, x.comment].filter(Boolean).join(' ')).join(', ')
   return <Outcome note={decided || (why && <Fa>{why}</Fa>)}>Not ready</Outcome>
@@ -102,7 +100,7 @@ function BatchCard({ batch, sites, load, sort, onSort, decisions, readOnly }) {
     keys: taskIds,
     call: async () => {
       const { data } = await api.post('/hc/results/confirm', { task_ids: taskIds })
-      return { text: `${plural(taskIds.length, 'site')} ready for a drive test`, undoUrl: `/hc/results/confirm/${data.batch_id}/undo` }
+      return { text: `${plural(taskIds.length, 'site')} sent to drive test`, undoUrl: `/hc/results/confirm/${data.batch_id}/undo` }
     },
   })
   const send = (names) => decide({
@@ -110,7 +108,7 @@ function BatchCard({ batch, sites, load, sort, onSort, decisions, readOnly }) {
     way: 'back',
     call: async () => {
       await api.post('/hc/results/review-bulk', { task_ids: taskIds, problem_categories: names })
-      return { text: `${plural(taskIds.length, 'site')} sent to the problematic basket: ${names.join(', ')}` }
+      return { text: `${plural(taskIds.length, 'site')} sent to problematic: ${names.join(', ')}` }
     },
   })
 

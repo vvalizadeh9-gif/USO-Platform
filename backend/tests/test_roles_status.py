@@ -999,7 +999,7 @@ def test_rollout_email_goes_out_once_on_monday_from_eight(client, actors):
         assert rollout.send_due(db, monday, box) == 1
         assert rollout.send_due(db, monday + timedelta(hours=5), box) == 0     # same week
         assert [m.to for m in box.sent] == ["viewer@example.test"]
-        assert box.sent[0].subject == "Rollout today, Mehr 1405" and "Fully accepted" in box.sent[0].text
+        assert box.sent[0].subject == "Rollout today, Mehr 1405" and "Accepted by province" in box.sent[0].text
         assert rollout.send_due(db, monday + timedelta(days=7), box) == 1      # next Monday
         db.query(RolloutSubscription).delete()
         db.commit()

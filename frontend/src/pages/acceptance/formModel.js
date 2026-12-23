@@ -1,8 +1,8 @@
 // The form of one village (UEP-82): what it holds, what still stops a save in
 // words, its footer, and the request it becomes. Plain functions.
-import { formatDtDate } from '../../lib/dtDate'
 import { fileIds, isUploading } from '../../lib/letterFiles'
 import { letterDateError, letterDateIso, letterNumberError } from '../../lib/letterRules'
+import { shamsiDay } from '../../lib/shamsi'
 import { REJECTED, hasRejection, openTechs, outcomeOf } from './villageModel'
 import { ownerOn } from './reasonModel'
 
@@ -16,7 +16,7 @@ export function blankForm(row, act) {
   if (!back) return form
   return {
     ...form, picks: { ...back.techs }, category: back.category ?? '', owner: back.owner_role ?? '',
-    no: back.letter_no ?? '', date: formatDtDate(back.letter_date), comment: back.comment ?? '',
+    no: back.letter_no ?? '', date: shamsiDay(back.letter_date), comment: back.comment ?? '',
   }
 }
 
@@ -113,9 +113,12 @@ export const isCommentOnly = (form, row) => form.act === 'comment'
   || (form.act === 'owner' && isSameReason(form, row))
   || (form.act === 'letter' && resultOf(form, row) === 'none')
 
+/** A letter's button stays grey until a result is entered. */
+export const needsResult = (form, row) => form.act === 'letter' && resultOf(form, row) === 'none'
+
 export const saveLabel = (form, row) => {
   if (form.act === 'recover') return 'Recovered'
-  if (isCommentOnly(form, row)) return 'Save comment'
+  if (form.act !== 'letter' && isCommentOnly(form, row)) return 'Save comment'
   return form.act === 'owner' ? 'Save change' : 'Submit and next'
 }
 

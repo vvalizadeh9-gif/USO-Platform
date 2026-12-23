@@ -271,7 +271,7 @@ describe('chartSeries (the year chart)', () => {
   })
 
   it('summarises itself in words for assistive technology', () => {
-    expect(chartSummary(series, 'village', '۱۴۰۵')).toMatch(/^Fully accepted against plan, ۱۴۰۵\. /)
+    expect(chartSummary(series, 'village', '۱۴۰۵')).toMatch(/^Accepted against plan, ۱۴۰۵\. /)
     expect(chartSummary(series, 'village', '۱۴۰۵')).toContain('آذر: planned 330')
   })
 })
@@ -318,15 +318,15 @@ describe('buildKpis (the strip)', () => {
 
   it('builds four tiles, each with one line', () => {
     const tiles = buildKpis(overview, 'village', { thisMonth: 92 })
-    expect(tiles.map((t) => t.title)).toEqual(['Villages on air', 'Drive test done', 'Fully accepted', 'Remaining'])
+    expect(tiles.map((t) => t.title)).toEqual(['Villages on air', 'Drive-tested', 'Accepted', 'Remaining'])
     expect(tiles[0].line).toEqual([{ text: '773 awaiting drive test' }])
     expect(tiles[0].visual).toBeNull()
     expect(tiles[1].line).toEqual([{ text: '85.2% of on air' }])
-    expect(tiles[2].line).toEqual([{ text: '+92 this month · 65.0% of DT done' }])
+    expect(tiles[2].line).toEqual([{ text: '+92 this month · 65.0% of drive-tested' }])
   })
 
   it('leaves out "+n this month" while it is not known', () => {
-    expect(buildKpis(overview, 'village').at(2).line).toEqual([{ text: '65.0% of DT done' }])
+    expect(buildKpis(overview, 'village').at(2).line).toEqual([{ text: '65.0% of drive-tested' }])
   })
 
   it('splits Village Remaining into rejected and waiting, each opening its own list', () => {

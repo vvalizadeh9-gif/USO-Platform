@@ -54,6 +54,7 @@ export default function RankingPage() {
   return (
     <InsightsPage
       title="Ranking"
+      className="is-full"
       switcher={<WordSwitch label="League" options={LEAGUES} value={view.league} onChange={(value) => change({ league: value })} />}
       filters={<RankingFilters view={view} months={months} onChange={change} onClear={clear} />}
       onExport={mayExport ? () => page.save('/kpi/ranking/grade.xlsx', params, 'UEP-Ranking.xlsx') : undefined}

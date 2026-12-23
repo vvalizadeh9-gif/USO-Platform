@@ -13,8 +13,9 @@
 .ik-page .act-today:hover { background: var(--uep-ik-field); }
 
 /* ---- Totals: no share, so a lower card ---- */
-.ik-totals.act-totals { grid-template-columns: repeat(4, minmax(0, 1fr)); height: 104px; }
+.ik-totals.act-totals { grid-template-columns: repeat(4, minmax(0, 1fr)); height: 112px; }
 .act-totals .ik-total { padding-bottom: 14px; }
+.act-totals .ik-total-second { margin-top: 8px; }
 .act-totals .is-bad { color: var(--uep-ik-bad); font-weight: var(--uep-weight-semibold); }
 .act-totals .ik-total[aria-pressed='true'] { --card: var(--uep-hm-soft); }
 .act-totals .ik-total[aria-pressed='true']:hover { --card: var(--uep-ik-soft-over); }

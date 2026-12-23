@@ -1,10 +1,10 @@
-import { formatGregorian } from '../../lib/dates'
+import { shamsiDay } from '../../lib/shamsi'
 import { plural } from './explorerModel'
 
 const RESULT = { approved: 'Approved', rejected: 'Rejected', mixed: 'Approved and rejected' }
 
 export const letterTitle = (letter) => `${letter.authority} letter ${letter.number}`
-export const letterFacts = (letter) => [RESULT[letter.result], formatGregorian(letter.date)].filter(Boolean).join(', ')
+export const letterFacts = (letter) => [RESULT[letter.result], shamsiDay(letter.date)].filter(Boolean).join(', ')
 
 /** What stands behind a letter button. */
 export function filesText({ files }) {

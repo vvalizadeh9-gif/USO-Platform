@@ -9,7 +9,7 @@ import { useReads } from '../../lib/useReads'
 import AdminPage, { PageWait } from './kit/AdminPage'
 import { useAdmin } from './kit/adminContext'
 import { Line, SaveBar, Switch } from './kit/parts'
-import Waves from './kit/Waves'
+import BandWaves from '../../components/band/BandWaves'
 import { LIMITS, formFromServer, isDirty, lastSavedText, toPayload, validateForm } from './signInSettings'
 
 const URL = '/admin/signin-settings'
@@ -20,7 +20,7 @@ function Live({ form }) {
   const window = [form.notice_from && `From ${when(form.notice_from)}`, form.notice_to && `until ${when(form.notice_to)}`].filter(Boolean).join(' ')
   return (
     <section className="adm-live" aria-label="How the sign-in page looks">
-      <div className="adm-live-band"><Waves /><span className="adm-live-mark"><UepMark size={44} brand /></span><strong>Good to see you.</strong><p>Every USO site, from on air to accepted.</p></div>
+      <div className="adm-live-band"><BandWaves once /><span className="adm-live-mark"><UepMark size={44} brand /></span><strong>Good to see you.</strong><p>Every USO site, from on air to accepted.</p></div>
       <div className="adm-live-side">
         <AnimatePresence>
           {form.notice_enabled && (
@@ -80,7 +80,7 @@ export default function SignInPage() {
   const { data, error, reload } = useReads([{ url: URL }])
   return (
     <AdminPage title="Sign-in page">
-      <div className="adm-place">
+      <div className="adm-place is-fit">
         {data ? <Editor saved={data[0]} canEdit={can(user, F.SIGNIN_SETTINGS, 'edit')} reload={reload} /> : <PageWait error={error} onRetry={reload} />}
       </div>
     </AdminPage>

@@ -198,9 +198,9 @@ describe('GlobalSearch', () => {
     expect(panel.querySelector('[role="option"]')).not.toBeNull()
   })
 
-  it('bolds the matched text and isolates Persian parts in <bdi>', async () => {
+  it('bolds the matched text and isolates each part in <bdi>', async () => {
     api.get.mockResolvedValue({
-      data: { ...EMPTY, sites: [{ id: 7, site_code: 'TEH-001', province: 'کرمان', stage: 'Acceptance' }] },
+      data: { ...EMPTY, sites: [{ id: 7, site_code: 'TEH-001', province: 'سایت کرمان', stage: 'Acceptance' }] },
     })
     renderSearch()
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'teh' } })
@@ -211,9 +211,9 @@ describe('GlobalSearch', () => {
     const option = screen.getByRole('option', { name: /TEH-001/ })
     expect(option.querySelector('.uep-search-option-label b')).toHaveTextContent('TEH')
     const persian = option.querySelector('bdi[lang="fa"]')
-    expect(persian).toHaveTextContent('کرمان')
+    expect(persian).toHaveTextContent('سایت کرمان')
     expect([...option.querySelectorAll('.uep-search-option-meta bdi')].map((b) => b.textContent)).toEqual([
-      'کرمان',
+      'سایت کرمان',
       'Acceptance',
     ])
   })
@@ -246,6 +246,7 @@ describe('GlobalSearch', () => {
 describe('GROUP_LOOK', () => {
   it('maps every group to its line icon', () => {
     expect(Object.fromEntries(Object.entries(GROUP_LOOK).map(([k, v]) => [k, v.icon]))).toEqual({
+      find: 'search',
       here: 'location',
       pages: 'document',
       sites: 'cell-tower',

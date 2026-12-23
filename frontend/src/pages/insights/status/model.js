@@ -48,10 +48,10 @@ export const amount = (n, unit) => `${fmtCount(n)} ${unitWord(n, unit)}`
 const TOTALS = {
   assigned: { name: 'Total villages', own: 'Assigned to you', icon: 'all', tone: 'remaining' },
   on_air: { name: 'On air', icon: 'onAir', tone: 'tested', of: 'all sites' },
-  dt_done: { name: 'Drive test done', icon: 'tested', tone: 'accepted', of: 'the on air sites', ownOf: 'your sites' },
+  dt_done: { name: 'Drive-tested', icon: 'tested', tone: 'accepted', of: 'the on air sites', ownOf: 'your sites' },
   ict_approved: { name: 'ICT approved', icon: 'accepted', tone: 'accepted', of: 'the drive-tested villages', approval: true },
   cra_approved: { name: 'CRA approved', icon: 'accepted', tone: 'accepted', of: 'the drive-tested villages', approval: true },
-  both_approved: { name: 'Both approved', icon: 'both', tone: 'accepted', of: 'the drive-tested villages', approval: true },
+  both_approved: { name: 'Accepted', icon: 'both', tone: 'accepted', of: 'the drive-tested villages', approval: true },
 }
 
 /** The chain as TotalCard's props: villages first, sites below, and the
@@ -73,8 +73,8 @@ export function totalsOf(chain, own) {
 
 // ----- Why not done -------------------------------------------------------
 
-/** More reasons than this: the nine largest, and the rest as Others. */
-const MOST_REASONS = 10
+/** More reasons than this: the seven largest, and the rest as Others. */
+const MOST_REASONS = 8
 export const OTHERS = 'others'
 const MAX_NAMED_IN_TIP = 8
 
@@ -131,24 +131,34 @@ export function reasonsOf(column, unit) {
   return [...lines.slice(0, MOST_REASONS - 1), othersOf(lines.slice(MOST_REASONS - 1))]
 }
 
+/** The lines in two groups, so that a place in the work is never read as a
+ * reason: where it waits first, then what went wrong. */
+export function groupedReasons(lines, words) {
+  const groups = [
+    ['Where it waits', lines.filter((line) => line.state !== 'pr')],
+    [words.pr === CASE_WORDS.pr ? 'Why rejected' : 'Why problematic', lines.filter((line) => line.state === 'pr')],
+  ]
+  return groups.flatMap(([head, group]) => group.map((line, i) => (i ? line : { ...line, head })))
+}
+
+const NO_DATE = 'no_date'
 const BANDS = [
   { key: 'lt_1m', name: 'Under 1 month', short: '< 1 mo' },
   { key: 'm1_3', name: '1 to 3 months', short: '1–3 mo' },
   { key: 'm3_6', name: '3 to 6 months', short: '3–6 mo' },
   { key: 'gt_6m', name: 'Over 6 months', short: '> 6 mo' },
+  { key: NO_DATE, name: 'No start date', short: 'No date' },
 ]
-/** How long these lines have waited, for AgeColumns, and how many of them
- * have no start date. */
+/** How long these lines have waited, for AgeColumns. What has no start date is
+ * a column of its own, the last one, when there is any. */
 export function waitingOf(lines, words) {
   const ages = sumAges(lines.flatMap((line) => Object.entries(line.ages).map(([state, bands]) => ({ state, ages: bands }))))
   const at = (state, band) => ages[state]?.[band] ?? 0
-  return {
-    bands: BANDS.map((band) => ({
-      ...band,
-      parts: STATES.map(({ key, mark }) => ({ mark, label: words[key], n: at(key, band.key) })).filter((part) => part.n > 0),
-    })),
-    noDate: STATES.reduce((sum, { key }) => sum + at(key, 'no_date'), 0),
-  }
+  const bands = BANDS.map((band) => ({
+    ...band,
+    parts: STATES.map(({ key, mark }) => ({ mark, label: words[key], n: at(key, band.key) })).filter((part) => part.n > 0),
+  }))
+  return bands.filter((band) => band.key !== NO_DATE || band.parts.length > 0)
 }
 
 // ----- Groupings, and who holds it ----------------------------------------
@@ -176,10 +186,10 @@ export function groupOf(asked, options, scope) {
 
 export const MEASURES = [
   { value: 'onair', label: 'On air' },
-  { value: 'dt', label: 'Drive test done' },
+  { value: 'dt', label: 'Drive-tested' },
   { value: 'ict', label: 'ICT approved' },
   { value: 'cra', label: 'CRA approved' },
-  { value: 'full', label: 'Both approved' },
+  { value: 'full', label: 'Accepted' },
 ]
 /** A contractor's chain has no on air step. */
 export const measuresFor = (own) => MEASURES.filter(({ value }) => !(own && value === 'onair'))

@@ -32,6 +32,8 @@ function Card({ stream, at, n, number, facts, onDrag, state, run, now, children 
     </section>
   )
 }
+/** The foot of the three cards: what happens next, and the one button. */
+const Foot = ({ words, children }) => <footer className="ik-card pb-act"><p key={words} className="wk-enter">{words}</p>{children}</footer>
 const Said = ({ children }) => <span className="wk-state"><DrawnTick size={16} />{children}</span>
 
 /** The month being planned and the running one, for the person who signed in. */
@@ -96,7 +98,9 @@ export function CoordinatorPage() {
           )
         })}
       </div>
-      <div className="pb-act">{open.length ? <button type="button" className="ik-main-button" disabled={busy} onClick={answer}>{label}</button> : <p className="wk-enter">{word}</p>}</div>
+      <Foot words={open.length ? 'Confirm the numbers, or comment on one.' : word}>
+        {open.length > 0 && <button type="button" className="ik-main-button" disabled={busy} onClick={answer}>{label}</button>}
+      </Foot>
     </InsightsPage>
   )
 }
@@ -141,9 +145,9 @@ export function ContractorPage() {
           )
         })}
       </div>
-      <div className="pb-act">{editing
-        ? <button type="button" className="ik-main-button" disabled={busy || KEYS.some((k) => parseCount(textOf(k)) == null)} onClick={share}>Share my target</button>
-        : <p className="wk-enter">{isSet ? 'Set by the PM' : 'The PM now sets your PIP'}</p>}</div>
+      <Foot words={editing ? 'The PM sees your three numbers, then sets your PIP.' : isSet ? 'Set by the PM' : 'The PM now sets your PIP'}>
+        {editing && <button type="button" className="ik-main-button" disabled={busy || KEYS.some((k) => parseCount(textOf(k)) == null)} onClick={share}>Share my target</button>}
+      </Foot>
     </InsightsPage>
   )
 }

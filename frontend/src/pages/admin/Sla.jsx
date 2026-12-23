@@ -8,13 +8,11 @@ import { useReads } from '../../lib/useReads'
 import AdminPage, { PageWait } from './kit/AdminPage'
 import HistorySheet from './kit/HistorySheet'
 import { useAdmin } from './kit/adminContext'
-import { Link, Quiet, SaveBar, Switch } from './kit/parts'
+import { Quiet, SaveBar, Stepper, Switch } from './kit/parts'
 import { plural } from './kit/words'
-import Bar from './sla/Bar'
-import { MONTH, STAGES, isRepair, layOut, monthOf, rowsOf, spanOf, weeksFor } from './sla/journey'
+import { MONTH, STAGES, isRepair, layOut, monthOf, rowsOf, spanOf } from './sla/journey'
 
 const API = '/admin/sla-policies'
-const ALL = 'all'
 
 const historyRows = (canEdit) => (changes) => changes.map((c) => ({
   key: c.change_id, at: c.at, who: c.by,
@@ -22,39 +20,45 @@ const historyRows = (canEdit) => (changes) => changes.map((c) => ({
   undo: canEdit ? () => api.post(`${API}/revert/${c.change_id}`) : undefined,
 }))
 
-/** The whole journey in one line; every number is one SLA. */
-function Road({ at, onPick, rows, steps, month, on, hot, onHot, wasOf }) {
-  const placed = (id) => (id === MONTH ? month : steps.filter((r) => r.stage === id))
+/** The journey as one line: every step as long as its days. The numbers
+ * stand once, in the steps under it. */
+function Line({ steps, hot, onHot, wasOf }) {
   const seg = (r) => (
-    <em key={r.id} className={[hot === r.id && 'is-hot', !r.copy && r.days !== wasOf(r.id) && 'is-changed'].filter(Boolean).join(' ')} style={{ flexGrow: r.days }}
-      title={`${r.name}: ${plural(r.days, 'day')}`} onPointerEnter={() => onHot(r.id)} onPointerLeave={() => onHot(null)}>{r.days}</em>
+    <em key={r.id} className={[r.lane === 'extra' && 'is-extra', hot === r.id && 'is-hot', !r.copy && r.days !== wasOf(r.id) && 'is-changed'].filter(Boolean).join(' ')} style={{ flexGrow: r.days }}
+      title={`${r.name}: ${plural(r.days, 'day')}`} onPointerEnter={() => onHot(r.id)} onPointerLeave={() => onHot(null)} />
   )
   return (
-    <div className={`adm-road${at === ALL ? ' is-all' : ''}`}>
-      {STAGES.map((g) => {
-        const days = spanOf(placed(g.id))
-        const cra = placed(g.id).filter((r) => r.lane === 'cra')
-        const side = rows.filter((r) => r.stage === g.id && (r.lane === 'watch' || (r.lane === 'extra' && !on.includes(r.id))))
+    <div className="adm-sla-line" aria-hidden="true">
+      {STAGES.filter((g) => g.id !== MONTH).map((g) => {
+        const placed = steps.filter((r) => r.stage === g.id)
+        const cra = placed.filter((r) => r.lane === 'cra')
+        const days = spanOf(placed)
         return (
-          <button key={g.id} type="button" className={g.id === MONTH ? 'is-month' : ''} aria-pressed={at === g.id} style={{ flexGrow: days }} onClick={() => onPick(at === g.id ? ALL : g.id)}>
-            <span><b>{g.name}</b><small>{plural(days, 'day')}</small></span>
-            <i>{placed(g.id).filter((r) => r.lane !== 'cra').map(seg)}</i>
+          <div key={g.id} style={{ flexGrow: days }}>
+            <i>{placed.filter((r) => r.lane !== 'cra').map(seg)}</i>
             {cra.length > 0 && <i>{cra.map(seg)}</i>}
-            {side.length > 0 && <i className="is-side">{side.map(seg)}</i>}
-          </button>
+          </div>
         )
       })}
     </div>
   )
 }
 
+function Step({ row, was, hot, onHot, onChange, disabled, children }) {
+  return (
+    <li className={hot ? 'is-hot' : ''} onPointerEnter={() => onHot(row.id)} onPointerLeave={() => onHot(null)}>
+      <span><b>{row.name}</b><small>{row.who}</small></span>
+      {children}
+      <Stepper label={row.name} value={row.days} was={was} onChange={onChange} disabled={disabled} />
+    </li>
+  )
+}
+
 function Journey({ saved, canEdit, reload }) {
   const { say, fail } = useAdmin()
   const [draft, setDraft] = useState({})
-  const [at, setAt] = useState(ALL)
   const [on, setOn] = useState([])
   const [hot, setHot] = useState(null)
-  const [held, setHeld] = useState(null)
   const [busy, setBusy] = useState(false)
 
   const rows = saved.map((r) => ({ ...r, days: draft[r.id] ?? r.days }))
@@ -63,19 +67,8 @@ function Journey({ saved, canEdit, reload }) {
   const plain = layOut(rows).total
   const before = layOut(saved).total
   const { steps, total } = layOut(rows, on)
-  const month = monthOf(rows)
   // A site has one repair at a time.
   const flip = (r) => setOn(on.includes(r.id) ? on.filter((id) => id !== r.id) : [...on.filter((id) => !(isRepair(r.id) && isRepair(id))), r.id])
-
-  const seen = at === MONTH ? month : steps.filter((r) => at === ALL || r.stage === at)
-  const first = at === ALL ? 0 : Math.min(...seen.map((r) => r.from))
-  const main = seen.map((r) => ({ ...r, from: r.from - first }))
-  const here = (lane) => rows.filter((r) => r.lane === lane && (at === ALL || r.stage === at))
-  const extra = here('extra')
-  const watch = here('watch')
-  const scale = held ?? weeksFor(Math.max(...main.map((r) => r.from + r.days), 6))
-  const small = held ?? weeksFor(Math.max(...[...extra, ...watch].map((r) => r.days), 6))
-  const hotRow = [...rows, ...steps].find((r) => r.id === hot)
 
   const save = async () => {
     setBusy(true)
@@ -87,41 +80,30 @@ function Journey({ saved, canEdit, reload }) {
     await reload()
     setBusy(false)
   }
-  const bar = (r, more) => <Bar key={r.id} row={r} was={r.copy ? r.days : wasOf(r.id)} hot={hot === r.id} onHot={setHot} onHold={setHeld} disabled={!canEdit || busy} onChange={(days) => setDraft({ ...draft, [r.id]: days })} {...more} />
-  const legs = at === ALL ? STAGES.filter((g) => g.id !== MONTH) : STAGES.filter((g) => g.id === at)
+  const step = (r, children) => <Step key={r.id} row={r} was={wasOf(r.id)} hot={hot === r.id} onHot={setHot} disabled={!canEdit || busy} onChange={(days) => setDraft({ ...draft, [r.id]: days })}>{children}</Step>
   return (
-    <>
-      <section className="adm-card adm-path" aria-label="The journey">
-        <header>
-          <p><b><CountUp value={total} /></b> days from on air to accepted{total === plain ? ', if every step takes all of its time' : `, ${total - plain} of them for what went wrong`}</p>
-          <p className={`adm-readout${hotRow ? ' is-on' : ''}`} aria-hidden="true">{hotRow ? <>{hotRow.name} <strong>{plural(hotRow.days, 'day')}</strong></> : 'Every number is one SLA'}</p>
-        </header>
-        <Road at={at} onPick={setAt} rows={rows} steps={steps} month={month} on={on} hot={hot} onHot={setHot} wasOf={wasOf} />
-      </section>
-      <section className="adm-card adm-gantt" aria-label="Steps">
-        <header><h2>{at === ALL ? 'The whole journey' : legs[0].name}</h2><p>{at === ALL ? `${plain} days without problems` : <Link onClick={() => setAt(ALL)}>Show the whole journey</Link>}</p></header>
-        {legs.map((g) => (
-          <div key={g.id} className="adm-leg">
-            {at === ALL && <h3>{g.name}<small>{plural(spanOf(steps.filter((r) => r.stage === g.id)), 'day')}</small></h3>}
-            <ul>{main.filter((r) => r.stage === g.id).map((r) => bar(r, { scale }))}</ul>
-          </div>
-        ))}
-        {at === ALL && <p className="adm-hint">ICT and CRA run at the same time, so only the longer one counts. The monthly plan is not part of a site’s journey.</p>}
-      </section>
-      {extra.length > 0 && (
-        <section className="adm-card adm-gantt is-extra" aria-label="Only if something goes wrong">
-          <header><h2>Only if something goes wrong</h2><p>Switch one on to see what it does to the journey</p></header>
-          <ul>{extra.map((r) => bar(r, { scale: small, children: <Switch label={`Count ${r.name}`} on={on.includes(r.id)} onChange={() => flip(r)} /> }))}</ul>
-        </section>
-      )}
-      {watch.length > 0 && (
-        <section className="adm-card adm-gantt" aria-label="Reminders">
-          <header><h2>Reminders</h2><p>They run beside the work and add no days</p></header>
-          <ul>{watch.map((r) => bar(r, { scale: small }))}</ul>
-        </section>
-      )}
+    <section className="adm-card adm-sla" aria-label="The journey">
+      <header><p><b><CountUp value={total} /></b> days from on air to accepted{total === plain ? ', if every step takes all of its time' : `, ${total - plain} of them for what went wrong`}</p></header>
+      <Line steps={steps} hot={hot} onHot={setHot} wasOf={wasOf} />
+      <div className="adm-sla-stages">
+        {STAGES.map((g) => {
+          const lane = (name) => rows.filter((r) => r.stage === g.id && r.lane === name)
+          const [extra, watch, cra] = [lane('extra'), lane('watch'), lane('cra')]
+          const days = spanOf(g.id === MONTH ? monthOf(rows) : steps.filter((r) => r.stage === g.id))
+          return (
+            <section key={g.id} aria-label={g.name}>
+              <header><h2>{g.name}</h2><small>{plural(days, 'day')}</small></header>
+              <ul>{lane('main').map((r) => step(r))}</ul>
+              {g.id === MONTH && <p className="adm-hint">Not part of a site’s journey.</p>}
+              {cra.length > 0 && <><h3>At the same time</h3><ul>{cra.map((r) => step(r))}</ul></>}
+              {extra.length > 0 && <><h3>If something goes wrong</h3><ul>{extra.map((r) => step(r, <Switch label={`Count ${r.name}`} on={on.includes(r.id)} onChange={() => flip(r)} />))}</ul></>}
+              {watch.length > 0 && <><h3>Reminders, add no days</h3><ul>{watch.map((r) => step(r))}</ul></>}
+            </section>
+          )
+        })}
+      </div>
       {changed.length > 0 && <SaveBar busy={busy} onSave={save} onDiscard={() => setDraft({})}><b>{plural(changed.length, 'change')}</b>{plain !== before && ` A site gets ${plain} days, not ${before}.`}</SaveBar>}
-    </>
+    </section>
   )
 }
 
@@ -135,7 +117,7 @@ export default function Sla() {
   const canEdit = can(user, F.SLA_POLICIES, 'edit')
   return (
     <AdminPage title="SLA" filters={<Quiet onClick={() => setHistory(true)}><Glyph name="history" size={18} />History</Quiet>}>
-      <div className="adm-place">{saved ? <Journey saved={saved} canEdit={canEdit} reload={reload} /> : <PageWait error={error} onRetry={reload} />}</div>
+      <div className="adm-place is-fit">{saved ? <Journey saved={saved} canEdit={canEdit} reload={reload} /> : <PageWait error={error} onRetry={reload} />}</div>
       {history && <HistorySheet title="SLA changes" url={`${API}/history`} rows={historyRows(canEdit)} onUndone={reload} onClose={() => setHistory(false)} />}
     </AdminPage>
   )

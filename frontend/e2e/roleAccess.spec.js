@@ -39,15 +39,6 @@ async function signInAsOwner(page, who, fixes = 7) {
 const appsPanelNames = (page) =>
   page.getByRole('complementary', { name: 'Apps' }).locator('.uh-app-name').allTextContents()
 
-/** The launcher is in the side bar, which Home and the framed pages do not have. */
-async function launcherNames(page) {
-  await page.goto('/admin/activity')
-  await page.getByRole('button', { name: 'App launcher' }).click()
-  const names = await page.getByRole('dialog', { name: 'Apps' }).locator('.uep-launcher-tile > span:last-child').allTextContents()
-  await page.keyboard.press('Escape')
-  return names
-}
-
 async function expectNoPageScroll(page) {
   const m = await page.evaluate(() => ({
     sh: document.scrollingElement.scrollHeight, h: window.innerHeight,
@@ -68,7 +59,6 @@ test.describe('Regional manager', () => {
     await expect(page.getByRole('region', { name: 'Your numbers' })).toHaveCount(0)
     await expect(page.getByRole('heading', { name: 'Your work' })).toHaveCount(0)
     expect(await appsPanelNames(page)).toEqual(['Explorer', 'Status', 'Map', 'Activity', 'Ranking', 'Lifecycle gaps'])
-    expect(await launcherNames(page)).toEqual(['Home', 'Explorer', 'Insights'])
   })
 
   test('each region number opens Status › Against national on its measure', async ({ page }) => {
@@ -116,7 +106,6 @@ test.describe('problem-category owners', () => {
       // UEP-22: a team basket role also works Acceptance › Filing.
       const acceptance = role === 'HuaweiCleanup' ? [] : ['Acceptance']
       expect(await appsPanelNames(page)).toEqual(['Explorer', 'Drive test', ...acceptance])
-      expect(await launcherNames(page)).toEqual(['Home', 'Explorer', 'Drive test', ...acceptance])
       for (const path of ['/reports/status', '/reports/gaps', '/reports/drive-test']) {
         await page.goto(path)
         await expect(page.getByText("You don't have access to this page")).toBeVisible()

@@ -8,6 +8,7 @@ import { useAuth } from '../../context/AuthContext'
 import { describeBlobError, filenameFrom, saveBlob } from '../../lib/download'
 import { formatNumber } from '../../lib/numbers'
 import useDebounced from '../../lib/useDebounced'
+import { provinceName } from '../../lib/provinceNames'
 import { NO_GROUP, STATUSES, ageBar, openUrl, unitFor } from './homeLogic'
 
 /**
@@ -170,7 +171,7 @@ function OwnMeta({ item }) {
   const holder = item.holder_name === item.contractor ? null : item.holder_name
   const parts = [
     item.village_name && item.site_id,
-    item.province && <span key="p" className="hd-province" dir="auto">{item.province}</span>,
+    item.province && <span key="p" className="hd-province">{provinceName(item.province)}</span>,
     holder,
     item.villages != null && `${formatNumber(item.villages)} ${unitFor(item.villages, 'villages')}`,
   ].filter(Boolean)
@@ -179,7 +180,7 @@ function OwnMeta({ item }) {
 }
 
 function ItemRow({ item, index, own }) {
-  const meta = [item.village_name && item.site_id, item.province, item.holder_name].filter(Boolean).join(' · ')
+  const meta = [item.village_name && item.site_id, provinceName(item.province), item.holder_name].filter(Boolean).join(' · ')
   return (
     <div className="hd-item" style={{ '--r': index }} data-status={item.status}>
       <b>{item.label}{item.village_name && item.village_name !== item.label ? ` ${item.village_name}` : ''}</b>
@@ -311,7 +312,7 @@ const STATUS_UNITS = [['villages', 'Villages'], ['sites', 'Sites']]
 
 function StatusItem({ item, unit, own }) {
   const where = [
-    item.province && <span key="p" className="hd-province" dir="auto">{item.province}</span>,
+    item.province && <span key="p" className="hd-province">{provinceName(item.province)}</span>,
     !own && item.contractor,
     unit === 'sites' && `${formatNumber(item.villages)} ${unitFor(item.villages, 'villages')}`,
     item.days != null && `${formatNumber(item.days)} ${unitFor(item.days, 'days')}`,

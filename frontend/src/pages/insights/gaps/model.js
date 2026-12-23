@@ -11,8 +11,8 @@ import { fmtCount } from '../../../components/insights-kit/format'
 export const GAPS = Object.freeze({
   pending_ict: { name: 'ICT pending', title: 'Pending ICT approval', open: 'ICT pending', rest: 'ICT approved', base: 'drive-tested', other: 'cra' },
   pending_cra: { name: 'CRA pending', title: 'Pending CRA approval', open: 'CRA pending', rest: 'CRA approved', base: 'drive-tested', other: 'ict' },
-  ict_remained: { name: 'CRA approved, ICT waiting', title: 'CRA approved, ICT waiting', open: 'ICT waiting', rest: 'Both approved', base: 'CRA-approved' },
-  cra_remained: { name: 'ICT approved, CRA waiting', title: 'ICT approved, CRA waiting', open: 'CRA waiting', rest: 'Both approved', base: 'ICT-approved' },
+  ict_remained: { name: 'CRA approved, ICT waiting', title: 'CRA approved, ICT waiting', open: 'ICT waiting', rest: 'Accepted', base: 'CRA-approved' },
+  cra_remained: { name: 'ICT approved, CRA waiting', title: 'ICT approved, CRA waiting', open: 'CRA waiting', rest: 'Accepted', base: 'ICT-approved' },
   // Mojri is compared with every approved village, drive test done or not.
   ict_missing_in_mojri: { name: 'ICT, not in Mojri', title: 'ICT approved, missing in Mojri', open: 'Missing', rest: 'In Mojri', base: 'ICT-approved', mojri: true },
   cra_missing_in_mojri: { name: 'CRA, not in Mojri', title: 'CRA approved, missing in Mojri', open: 'Missing', rest: 'In Mojri', base: 'CRA-approved', mojri: true },
@@ -47,14 +47,23 @@ export function shareText(n, base) {
   return n / base < 0.01 ? '<1%' : `${Math.round((n / base) * 100)}%`
 }
 
-const SQUARES = 100
+const MOST_SQUARES = 100
+const ROUND = [1, 2, 5]
 
-/** How many villages one square stands for. */
-export function scaleText(base) {
-  if (!base) return 'Nothing counted yet'
-  if (base < SQUARES) return '1 square = 1%'
-  return `1 square ${base % SQUARES ? '≈' : '='} ${villages(Math.round(base / SQUARES))}`
+/** How many villages one square stands for: one round number for the whole
+ * page, so that two gaps can be compared by eye. */
+export function squareSize(gaps) {
+  const most = Math.max(0, ...gaps.map(({ base }) => base)) / MOST_SQUARES
+  for (let ten = 1; ; ten *= 10) {
+    const size = ROUND.find((n) => n * ten >= most)
+    if (size) return size * ten
+  }
 }
+
+/** The approved villages of Mojri's base that have no finished drive test:
+ * the other card counts the same approvals among drive-tested villages. */
+const TESTED_BASE = { ict_missing_in_mojri: 'cra_remained', cra_missing_in_mojri: 'ict_remained' }
+export const notTested = (key, gaps) => Math.max(0, gaps[key].base - (gaps[TESTED_BASE[key]]?.base ?? gaps[key].base))
 
 /**
  * What a gap's squares are made of: the gap, the cells of Mojri's file nobody
@@ -72,22 +81,21 @@ export function partsOf(key, { count, base, needs_look: unclear = 0 }) {
 }
 
 /**
- * Which part each of the 100 squares belongs to, as an index into `parts`.
- * One square is one percent, and a part above 0 has at least one square.
+ * Which part each square belongs to, as an index into `parts`; `size` villages
+ * a square. A part above 0 has at least one square.
  */
-export function squaresOf(parts) {
+export function squaresOf(parts, size) {
   const total = parts.reduce((sum, part) => sum + part.n, 0)
-  const last = parts.length - 1
-  if (!total) return Array(SQUARES).fill(last)
+  const all = Math.max(Math.ceil(total / size), parts.filter((part) => part.n).length)
   let sum = 0
   let end = 0
   const ends = parts.map(({ n }, i) => {
     sum += n
     const later = parts.slice(i + 1).filter((part) => part.n).length
-    if (n) end = Math.min(SQUARES - later, Math.max(end + 1, Math.round((sum / total) * SQUARES)))
+    if (n) end = Math.min(all - later, Math.max(end + 1, Math.round((sum / total) * all)))
     return end
   })
-  return Array.from({ length: SQUARES }, (_, square) => ends.findIndex((at) => square < at))
+  return Array.from({ length: all }, (_, square) => ends.findIndex((at) => square < at))
 }
 
 const OWNED = 'owned'

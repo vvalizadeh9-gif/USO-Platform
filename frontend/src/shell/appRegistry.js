@@ -209,7 +209,7 @@ export const APPS = Object.freeze([
     // Acceptance baskets is gone (Status › Who holds it answers it); Exports
     // moved to Data › Province owners.
     pages: [
-      { id: 'dashboards', label: 'Drive test', route: '/reports/drive-test', need: F.INSIGHTS_DRIVE_TEST, icon: 'drive-test' },
+      { id: 'dashboards', label: 'Drive test', route: '/reports/drive-test', also: ['/drive-test/sites'], need: F.INSIGHTS_DRIVE_TEST, icon: 'drive-test' },
       { id: 'acceptance-dashboard', label: 'Acceptance', route: '/reports/acceptance', need: F.INSIGHTS_ACCEPTANCE, icon: 'acceptance' },
       {
         id: 'status', label: 'Status', route: '/reports/status', need: F.INSIGHTS_STATUS, icon: 'status',
@@ -243,8 +243,6 @@ export const APPS = Object.freeze([
       { id: 'access', label: 'Access', route: '/admin/people?view=access', need: F.ACCESS, adminDuplicate: true, icon: 'lock' },
       { id: 'reasons', label: 'Reasons', route: '/admin/reasons', need: F.REASONS, adminDuplicate: true, icon: 'comment' },
       { id: 'system-health', label: 'System', route: '/admin/system', need: SYSTEM_NEED, adminDuplicate: true, icon: 'pulse' },
-      // UEP-48: was Insights › Exports.
-      { id: 'province-owners', label: 'Province owners', route: '/admin/province-owners', need: F.KPI_MAPPING, icon: 'users' },
       // UEP-48: PM and Viewer read Admin › User activity from here, as they
       // do Access and System health.
       { id: 'user-activity', label: 'User activity', route: '/admin/activity', need: F.USER_ACTIVITY, adminDuplicate: true, icon: 'activity' },

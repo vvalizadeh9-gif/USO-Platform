@@ -167,6 +167,19 @@ test.describe('Drive test dashboard', () => {
     await expect(search).toBeFocused()
   })
 
+  test('the search is in sight, and a click on its icon starts it', async ({ page }) => {
+    for (const width of [1280, 1920]) {
+      await page.setViewportSize({ width, height: 800 })
+      await open(page, { path: `${PATH}?year=1404` })
+      const field = page.locator('.uep-search')
+      expect((await field.boundingBox()).width).toBeGreaterThan(110)
+      await field.click({ position: { x: 16, y: 20 } })
+      await page.keyboard.type('w4')
+      await expect(page.getByRole('option', { name: /^W4-1021/ })).toBeVisible()
+      await page.unrouteAll({ behavior: 'ignoreErrors' })
+    }
+  })
+
   test('has no accessibility violation in any state', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     for (const { name, ...view } of VIEWS.slice(0, 4)) {
@@ -228,14 +241,14 @@ test.describe('Drive test dashboard', () => {
     expect(moving).toBe(0)
   })
 
-  test('is light only, and leaving it gives the theme back', async ({ page }) => {
+  test('is light only, and so is the site list it opens', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('uep-theme', 'dark'))
     await open(page)
     await expect(page.locator('body')).toHaveClass(/light/)
     await page.getByTestId('total-dtdone').click()
     await page.getByRole('dialog').getByRole('link', { name: 'Open site list' }).click()
     await expect(page).toHaveURL(/\/drive-test\/sites/)
-    await expect(page.locator('body')).toHaveClass(/dark/)
+    await expect(page.locator('body')).toHaveClass(/light/)
   })
 
   test('stacks on a phone without scrolling sideways', async ({ page }) => {

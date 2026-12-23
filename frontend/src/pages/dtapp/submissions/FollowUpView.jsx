@@ -1,3 +1,4 @@
+import { shamsiDay } from '../../../lib/shamsi'
 import { useMemo, useState } from 'react'
 import { TextArea } from '../../../components/work-kit/Field'
 import SortList from '../../../components/work-kit/SortList'
@@ -11,9 +12,9 @@ import { useLoad } from '../useLoad'
 import { useTicks } from '../useTicks'
 import { plural } from '../words'
 import * as api from './api'
-import { shamsiDay } from './format'
 import { ShareButton } from './SharePanel'
 import SubmissionsView from './SubmissionsView'
+import ViewTabs from './ViewTabs'
 import { useSubmissions, useViewReload } from './submissionsContext'
 import { BatchLink, VILLAGE_COLUMN, VILLAGE_ID_COLUMN, VILLAGE_VALUES, withVillage } from './VillageCells'
 
@@ -91,9 +92,9 @@ export default function FollowUpView({ find }) {
 
   return (
     <SubmissionsView filters={table.filters} load={list} onExport={onExport} exporting={exporting} exportOff={!rows.length}>
-      {rows.length === 0 ? <NothingHere title="Nothing to follow up">Every batch older than {mojri.follow_up_days} days is in Mojri.</NothingHere> : (
+      {rows.length === 0 ? <NothingHere head={<ViewTabs />} title="Nothing to follow up">Every batch older than {mojri.follow_up_days} days is in Mojri.</NothingHere> : (
         <div className="wk-work">
-          <WorkCard label="To follow up">
+          <WorkCard label="To follow up" head={<ViewTabs />}>
             <SortList label={`Sent, not in Mojri after ${mojri.follow_up_days} days`} rows={table.shown} rowKey={keyOf} columns={COLUMNS} sort={table.sort} onSort={table.onSort}
               leaving={decisions.leaving} empty="No villages match these filters." ticks={ticks} onTick={toggle} onTickAll={() => toggleAll(table.shown)}
               tickName={(row) => `village ${row.village_code}`} onChoose={toggle} />

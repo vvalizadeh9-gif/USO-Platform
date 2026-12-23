@@ -1,5 +1,6 @@
 import Glyph from '../../components/insights-kit/Glyph'
 import { toPersianDigits } from '../../lib/persianDigits'
+import { provinceName } from '../../lib/provinceNames'
 import { nameOf } from './words'
 
 /** A Persian name inside an English line. */
@@ -19,7 +20,7 @@ export function NameCell({ row, chosen, onOpen }) {
 
 /** Two short lines: the main word and a quiet one under it. */
 export const TwoLines = ({ children, small }) => <span className="wk-two"><span>{children}</span><small>{small}</small></span>
-export const SiteCell = ({ row }) => <TwoLines small={row.province && <Fa>{row.province}</Fa>}>{row.site_code}</TwoLines>
+export const SiteCell = ({ row }) => <TwoLines small={provinceName(row.province)}>{row.site_code}</TwoLines>
 
 const RESULTS = { approved: 'tick', rejected: 'close' }
 /** Every technology with its result. @param {{ techs: { tech: string, state: string }[] }} props */
@@ -49,7 +50,7 @@ export function StatusCell({ name, tone, note }) {
 
 /** The heading of a card about one village: its name, and where it is. */
 export function VillageHead({ id, row, withContractor = true, headingRef, children }) {
-  const place = [row.village_code, row.site_code, row.province, withContractor && row.contractor].filter(Boolean)
+  const place = [row.village_code, row.site_code, provinceName(row.province), withContractor && row.contractor].filter(Boolean)
   return (
     <header className="wk-head">
       <h2 id={id} ref={headingRef} tabIndex={-1} dir={row.village_name ? 'rtl' : undefined}>{row.village_name ? <Fa>{nameOf(row)}</Fa> : nameOf(row)}</h2>

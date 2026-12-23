@@ -13,6 +13,8 @@ const FRAMED_PAGES = [
   { path: '/reports/activity', sideBar: true },
   { path: '/reports/ranking', sideBar: true },
   { path: '/reports/gaps', sideBar: true },
+  { path: '/rollout', sideBar: true },
+  { path: '/drive-test/sites', sideBar: true },
   // Acceptance (UEP-82)
   { path: '/filing/:authority', sideBar: true },
   { path: '/filing/:authority/letter', sideBar: true },
@@ -29,6 +31,7 @@ const FRAMED_PAGES = [
   { path: '/my-health-check', sideBar: true },
   { path: '/my-drive-tests', sideBar: true },
   { path: '/my-submissions', sideBar: true },
+  { path: '/my-fix-queue', sideBar: true },
   // Monthly plan (UEP-84)
   { path: '/monthly-plan', sideBar: true },
   // Admin (UEP-84)
@@ -42,6 +45,7 @@ const FRAMED_PAGES = [
   { path: '/admin/data', sideBar: true },
   { path: '/admin/sign-in-page', sideBar: true },
   { path: '/admin/system', sideBar: true },
+  { path: '/admin/activity', sideBar: true },
 ]
 
 /** The page's frame, or undefined for a page that is not framed. */

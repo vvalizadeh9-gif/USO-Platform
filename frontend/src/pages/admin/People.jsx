@@ -6,7 +6,7 @@ import { useAuth } from '../../context/AuthContext'
 import { FEATURE as F, can } from '../../lib/access'
 import RoleAccess from './access/RoleAccess'
 import AdminPage, { PageWait } from './kit/AdminPage'
-import { Find, Go, Pick } from './kit/parts'
+import { Go, Pick } from './kit/parts'
 import PeopleList, { SWITCHED_OFF } from './people/PeopleList'
 import ProvincesView from './people/ProvincesView'
 import { roleChoices } from './people/roles'
@@ -30,12 +30,11 @@ function Everyone({ switcher }) {
   const filters = (
     <>
       <Pick label="Role" value={role} options={options} onChange={setRole} />
-      <Find band label="Find a person" placeholder="Name, company, province" value={find} onChange={setFind} />
       {canAdd && <Go onClick={() => navigate('/admin/people/new')}><Glyph name="plus" size={18} />Add a person</Go>}
     </>
   )
   return (
-    <AdminPage title="People" switcher={switcher} filters={filters}>
+    <AdminPage title="People" switcher={switcher} filters={filters} find={{ hint: 'Find a person', value: find, onChange: setFind }}>
       <div className="adm-place">
         {ready ? <PeopleList people={people} firms={firms} role={role} find={find} canAdd={canAdd} /> : <PageWait error={error} onRetry={reload} />}
       </div>
