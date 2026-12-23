@@ -8,6 +8,8 @@ import WorkBones from '../../components/work-kit/WorkBones'
 import WorkCard, { EmptyNote } from '../../components/work-kit/WorkCard'
 import WorkToast from '../../components/work-kit/WorkToast'
 import { useSay } from '../../components/work-kit/useSay'
+import { useAuth } from '../../context/AuthContext'
+import { FEATURE, can } from '../../lib/access'
 import { isPlainKey } from '../../lib/keyboard'
 import { BackForm, ChangeForm, CommentForm, DecideBar } from './CheckFoot'
 import CheckList from './CheckList'
@@ -72,6 +74,7 @@ function SideCard({ group, row, authority, onFailed }) {
  * for Undo.
  */
 export default function ValidationPage({ authority }) {
+  const readOnly = !can(useAuth().user, authority === 'ICT' ? FEATURE.ICT_VALIDATION : FEATURE.CRA_VALIDATION, 'edit')
   const [filters, setFilters] = useState(NO_FILTERS)
   const [part, setPart] = useState('')
   const [query, setQuery] = useState('')
@@ -97,7 +100,7 @@ export default function ValidationPage({ authority }) {
   const tick = (next) => { setForm(null); setTicks((old) => tickOne(old, next, listed)) }
   useArrowKeys((way) => { const next = group?.rows[group.rows.indexOf(row) + way]; if (next) choose(next) })
   useCheckKeys({
-    row, onTick: tick,
+    row: readOnly ? null : row, onTick: tick,
     onConfirm: () => { const some = listed.filter((r) => ticks.has(r.key)); if (some.length) checking.confirm(some) },
     onEscape: () => { setTicks(new Set()); setForm(null) },
   })
@@ -135,13 +138,13 @@ export default function ValidationPage({ authority }) {
           )}>
             {groups.length ? (
               <CheckList groups={groups} openId={group?.id ?? null} chosen={row?.key ?? null} ticks={ticks} leaving={checking.leaving}
-                changing={form?.kind === 'change' ? form.rows[0].key : null} on={on} />
+                changing={form?.kind === 'change' ? form.rows[0].key : null} readOnly={readOnly} on={on} />
             ) : (
               <EmptyNote icon={<Glyph name={narrowed ? 'search' : 'tick'} size={28} />} title={narrowed ? 'No village matches' : `No ${authority} villages to check`}>
                 {narrowed && <button type="button" className="ik-second-button" onClick={clear}>Show all</button>}
               </EmptyNote>
             )}
-            <CheckFoot checking={checking} group={group} book={book} narrowed={narrowed} />
+            {!readOnly && <CheckFoot checking={checking} group={group} book={book} narrowed={narrowed} />}
           </WorkCard>
           <SideCard group={group} row={row} authority={authority} onFailed={say.bad} />
         </div>

@@ -1,4 +1,6 @@
 """Notification and reference data endpoints."""
+from typing import Literal
+
 from fastapi import APIRouter, Depends
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -8,6 +10,7 @@ from app.core.database import get_db
 from app.core.deps import get_current_user
 from app.models.acceptance import Notification
 from app.models.reference import (
+    CONTRACTOR_JOBS,
     Contractor,
     ProblemCategory,
     Province,
@@ -63,10 +66,18 @@ def list_roles(db: Session = Depends(get_db), _: User = Depends(get_current_user
 
 
 @router.get("/reference/contractors", response_model=list[ContractorOut])
-def list_contractors(db: Session = Depends(get_db), _: User = Depends(get_current_user)):
+def list_contractors(
+    job: Literal["hc", "dt", "acceptance", "plan"] | None = None,
+    db: Session = Depends(get_db),
+    _: User = Depends(get_current_user),
+):
+    """``job``: only those offered for it (Admin > Contractors)."""
     # A status word (Done, Ongoing, ...) is never a company, even if an old
     # import left a row for it.
-    rows = db.query(Contractor).filter(Contractor.active.is_(True)).all()
+    query = db.query(Contractor).filter(Contractor.active.is_(True))
+    if job is not None:
+        query = query.filter(CONTRACTOR_JOBS[job].is_(True))
+    rows = query.all()
     return [c for c in rows if not cpm_columns.is_status_word(c.name)]
 
 

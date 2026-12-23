@@ -25,7 +25,7 @@ export default function ActionForms({ record, actions, onDone }) {
 
   useEffect(() => {
     if (!actions.assign) return
-    api.get('/reference/contractors').then((r) => setContractors(r.data)).catch(() => {})
+    api.get('/reference/contractors?job=dt').then((r) => setContractors(r.data)).catch(() => {})
   }, [actions.assign])
 
   // Returns the response body: the drive-test submission needs the new

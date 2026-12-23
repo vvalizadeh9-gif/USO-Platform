@@ -1,14 +1,22 @@
 import { Navigate } from 'react-router-dom'
+import NoAccess from '../components/NoAccess'
+import { useAuth } from '../context/AuthContext'
+import { FEATURE as F, can } from '../lib/access'
 import AssignPage from './dtapp/AssignPage'
 import HistoryPage from './dtapp/HistoryPage'
 import ReviewPage from './dtapp/ReviewPage'
 import { useAddress } from './dtapp/useAddress'
 
+/** Each page is its own permission (Admin › Access). */
+const PAGE = { assign: F.DT_ASSIGNMENT, tests: F.DT_REVIEW, history: F.DT_HISTORY }
+
 /** /drive-test: Assign, Review and History (UEP-83). */
 export default function DriveTest() {
+  const { user } = useAuth()
   const { address, redirect, onView } = useAddress('dt')
   if (redirect) return <Navigate to={redirect} replace />
   const { tab, view, find, late } = address
+  if (!can(user, PAGE[tab])) return <NoAccess />
   if (tab === 'tests') return <ReviewPage key={find} view={view} onView={onView} find={find} late={late} />
   if (tab === 'history') return <HistoryPage key={find} view={view} onView={onView} find={find} />
   return <AssignPage key={find} process="dt" find={find} late={late} />

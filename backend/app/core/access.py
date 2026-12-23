@@ -27,7 +27,7 @@ from __future__ import annotations
 
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from enum import StrEnum
@@ -64,20 +64,22 @@ class Feature(StrEnum):
     silent "nobody may"; a test asserts this list equals the ``features``
     table."""
 
-    # The pre-UEP-25 areas.
-    ROLES_PERFORMANCE = "roles_performance"
+    # Insights: one key per tab (UEP-84).
+    INSIGHTS_DRIVE_TEST = "insights_drive_test"
+    INSIGHTS_ACCEPTANCE = "insights_acceptance"
+    INSIGHTS_STATUS = "insights_status"
+    INSIGHTS_MAP = "insights_map"
+    INSIGHTS_ACTIVITY = "insights_activity"
+    INSIGHTS_RANKING = "insights_ranking"
     LIFECYCLE_GAPS = "lifecycle_gaps"
     #: The "ICT vs CRA vs Mojri tracker" card on Lifecycle Gaps and its exports.
     MOJRI_SECTION = "mojri_section"
-    #: Insights > Drive test dashboard and Acceptance dashboard.
-    INSIGHTS_DASHBOARDS = "insights_dashboards"
     EXPLORER = "explorer"
     #: Explorer and header search read every site rather than the caller's
     #: usual row scope. Read only. Never grantable to a contractor, province or
     #: region role (see services/access_admin.py).
     EXPLORER_ALL_SITES = "explorer_all_sites"
     ACCEPTANCE_WORKSPACE = "acceptance_workspace"
-    ACCEPTANCE_CASES = "acceptance_cases"
     ACCEPTANCE_BASKETS = "acceptance_baskets"
     MONTHLY_PLAN_QUEUE = "monthly_plan_queue"
     INTERNAL_PIP = "internal_pip"
@@ -86,18 +88,26 @@ class Feature(StrEnum):
     SUBMISSIONS = "submissions"
 
     # Drive test.
-    HC_WORK = "hc_work"
+    HC_ASSIGN = "hc_assign"
+    HC_RESULTS = "hc_results"
+    HC_PROBLEMATIC = "hc_problematic"
+    DT_HISTORY = "dt_history"
     DT_ASSIGNMENT = "dt_assignment"
     DT_REVIEW = "dt_review"
     DT_EVIDENCE = "dt_evidence"
     FIELD_RESULTS = "field_results"
-    CONTRACTOR_WORK = "contractor_work"
+    MY_HEALTH_CHECK = "my_health_check"
+    MY_DRIVE_TESTS = "my_drive_tests"
+    MY_SUBMISSIONS = "my_submissions"
     FIX_QUEUE = "fix_queue"
     REASSIGN_WORK = "reassign_work"
     # Acceptance.
-    ACCEPTANCE_FILING = "acceptance_filing"
-    ACCEPTANCE_APPROVE = "acceptance_approve"
-    VALIDATION = "validation"
+    ICT_RESULTS = "ict_results"
+    CRA_RESULTS = "cra_results"
+    ICT_VALIDATION = "ict_validation"
+    CRA_VALIDATION = "cra_validation"
+    #: The rejected villages a team owns (UEP-22), for both authorities.
+    MY_BASKET = "my_basket"
     SCAN_UPLOAD = "scan_upload"
     # Planning.
     CONTRACTOR_PLAN = "contractor_plan"
@@ -122,10 +132,12 @@ class Feature(StrEnum):
     PROVINCES = "provinces"
     ACTION_SLA = "action_sla"
     CPM_IMPORT = "cpm_import"
+    IMPORT_HISTORY = "import_history"
     CPM_CHANGE_REQUESTS = "cpm_change_requests"
     #: Admin > Data import (UEP-29): drive test and acceptance from Excel.
     DATA_IMPORT = "data_import"
     MOJRI_UPLOAD = "mojri_upload"
+    MOJRI_TEMPLATE = "mojri_template"
     ADMIN_OVERVIEW = "admin_overview"
     SYSTEM_HEALTH = "system_health"
     AUDIT_LOG = "audit_log"
@@ -135,6 +147,15 @@ class Feature(StrEnum):
 
 #: The pre-UEP-25 name, kept so the area checks read as they did.
 Area = Feature
+
+#: The tabs that read delivery and acceptance numbers through services/kpi.
+#: What they share (the "whose?" picker, a region's Home) needs any one of them.
+KPI_TABS = (
+    Feature.INSIGHTS_STATUS, Feature.INSIGHTS_MAP, Feature.INSIGHTS_ACTIVITY, Feature.INSIGHTS_RANKING,
+)
+#: Each authority's own tab.
+RESULTS_TAB = {"ICT": Feature.ICT_RESULTS, "CRA": Feature.CRA_RESULTS}
+VALIDATION_TAB = {"ICT": Feature.ICT_VALIDATION, "CRA": Feature.CRA_VALIDATION}
 
 
 # --------------------------------------------------------------------------
@@ -265,6 +286,25 @@ def check(user: User, area: str, level: str = LEVEL_VIEW) -> None:
         raise HTTPException(status.HTTP_403_FORBIDDEN, FORBIDDEN)
 
 
+def allows_any(user: User, features: Iterable[str], level: str = LEVEL_VIEW) -> bool:
+    """Whether the user has at least ``level`` on one of ``features``."""
+    return any(has(user, feature, level) for feature in features)
+
+
+def check_any(user: User, features: Iterable[str], level: str = LEVEL_VIEW) -> None:
+    """403 unless the user has at least ``level`` on one of ``features``."""
+    if not allows_any(user, features, level):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, FORBIDDEN)
+
+
+def results_tabs(user: User, authority: str | None = None) -> tuple[Feature, ...]:
+    """Where a person records ICT and CRA results: a team that owns a basket
+    works My basket, everyone else each authority's own tab."""
+    if user.role.data_scope_type == "team_basket":
+        return (Feature.MY_BASKET,)
+    return (RESULTS_TAB[authority],) if authority else tuple(RESULTS_TAB.values())
+
+
 def access_map(user: User, db: Session | None = None) -> dict:
     """What GET /me/access returns: every feature the user has, its level,
     and the ones that are usable but not offered in menus."""
@@ -305,12 +345,18 @@ def landing_for(user: User) -> str:
 
 def require_access(feature: str, level: str = LEVEL_VIEW) -> Callable[..., User]:
     """FastAPI dependency: the current user, refused with 403 below ``level``
-    on ``feature``. Writes ask for ``edit``.
+    on ``feature``. Writes ask for ``edit``."""
+    return require_any((feature,), level)
+
+
+def require_any(features: Iterable[str], level: str = LEVEL_VIEW) -> Callable[..., User]:
+    """``require_access`` for what several tabs share: any one of ``features``
+    is enough.
 
     The guard carries ``feature`` and ``level`` so a test can list every route
     and fail when one has no feature check (tests/test_feature_access.py).
     """
-    feature = Feature(feature)
+    features = tuple(Feature(f) for f in features)
     if level not in (LEVEL_VIEW, LEVEL_EDIT):
         raise ValueError(f"level must be view or edit, not {level!r}")
 
@@ -318,11 +364,12 @@ def require_access(feature: str, level: str = LEVEL_VIEW) -> Callable[..., User]
         current_user: User = Depends(get_current_user),
         db: Session = Depends(get_db),
     ) -> User:
-        if not has(current_user, feature, level, db):
+        if not any(has(current_user, feature, level, db) for feature in features):
             raise HTTPException(status.HTTP_403_FORBIDDEN, FORBIDDEN)
         return current_user
 
-    guard.feature = feature  # type: ignore[attr-defined]
+    guard.feature = features[0]  # type: ignore[attr-defined]
+    guard.features = features  # type: ignore[attr-defined]
     guard.level = level  # type: ignore[attr-defined]
-    guard.__name__ = f"require_access_{feature.value}_{level}"
+    guard.__name__ = f"require_access_{'_or_'.join(f.value for f in features)}_{level}"
     return guard

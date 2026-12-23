@@ -63,20 +63,20 @@ export const NAV_SECTIONS = [
     // screens that happen to be next to each other.
     label: 'Drive test',
     items: [
-      { to: '/reports/drive-test', label: 'Dashboard', icon: LayoutDashboard, need: F.INSIGHTS_DASHBOARDS },
+      { to: '/reports/drive-test', label: 'Dashboard', icon: LayoutDashboard, need: F.INSIGHTS_DRIVE_TEST },
       // Two shapes behind Monthly Plan: the contractor's own form, and the
       // month's queue for everyone with an oversight interest in it. Admin is
       // not offered the queue (URL-only), which is what keeps it out of their
       // sidebar.
       { to: '/monthly-plan', label: 'Monthly Plan', step: true, need: canOpenMonthlyPlan },
-      { to: '/health-check', label: 'Health check', step: true, need: [F.HC_WORK, 'edit'], key: 'hc' },
-      { to: '/my-health-check', label: 'My Health Check', step: true, need: F.CONTRACTOR_WORK },
+      { to: '/health-check', label: 'Health check', step: true, need: F.HC_ASSIGN, key: 'hc' },
+      { to: '/my-health-check', label: 'My Health Check', step: true, need: F.MY_HEALTH_CHECK },
       // Same two roles as Health Check: assigning a drive test and approving
       // one are the same authority as reviewing a health check.
-      { to: '/drive-test', label: 'Drive test', step: true, need: [F.DT_ASSIGNMENT, 'edit'], key: 'dt' },
+      { to: '/drive-test', label: 'Drive test', step: true, need: F.DT_ASSIGNMENT, key: 'dt' },
       // One place for a contractor to work instead of knowing which sites to
       // open on Work Items -- the same reason My Health Check exists.
-      { to: '/my-drive-tests', label: 'My Drive Tests', step: true, need: F.CONTRACTOR_WORK, key: 'mydt' },
+      { to: '/my-drive-tests', label: 'My Drive Tests', step: true, need: F.MY_DRIVE_TESTS, key: 'mydt' },
       { to: '/explorer', label: 'Explorer', icon: ListChecks, end: true, need: F.EXPLORER },
     ],
   },
@@ -85,16 +85,16 @@ export const NAV_SECTIONS = [
     // village (pages/acceptance/) -- so it sits with its dashboard.
     label: 'Acceptance',
     items: [
-      { to: '/reports/acceptance', label: 'Dashboard', icon: ClipboardCheck, need: F.INSIGHTS_DASHBOARDS },
+      { to: '/reports/acceptance', label: 'Dashboard', icon: ClipboardCheck, need: F.INSIGHTS_ACCEPTANCE },
       { to: '/my-work', label: 'My Work', icon: Briefcase, need: F.ACCEPTANCE_WORKSPACE, key: 'mywork' },
     ],
   },
   {
     label: 'Performance',
     items: [
-      // Admin has no roles_performance grant, which keeps this out of their sidebar
+      // Admin has no insights_status grant, which keeps this out of their sidebar
       // -- and the server refuses them every endpoint behind it.
-      { to: '/reports/status', label: 'Status', icon: Users, need: F.ROLES_PERFORMANCE },
+      { to: '/reports/status', label: 'Status', icon: Users, need: F.INSIGHTS_STATUS },
       // Same roles, and for the same reason: it reads the same villages under
       // the same scope rule, and the server refuses Admin every endpoint
       // behind it.

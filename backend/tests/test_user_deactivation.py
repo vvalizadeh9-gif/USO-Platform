@@ -15,6 +15,7 @@ still name them.
 import os
 import sys
 from datetime import datetime, timezone
+from uuid import uuid4
 
 import pytest
 
@@ -116,7 +117,7 @@ def reviewer(client, admin_headers):
         json={
             "username": f"reviewer_{datetime.now(timezone.utc).timestamp()}",
             "password": REVIEWER_PASSWORD,
-            "first_name": "Maryam the", "family_name": "Reviewer",
+            "first_name": "Maryam the", "family_name": f"Reviewer {uuid4().hex[:6]}",
             "role_id": _role_id("Coordinator"),
             "sees_all_provinces": False,
             "province_ids": provinces,
@@ -214,7 +215,7 @@ def test_deactivating_a_reviewer_leaves_the_health_check_history_attributable(
     # ...and that id still resolves to a real person with a real name.
     user = _user(reviewer["id"])
     assert user is not None, "the user row must not be deleted"
-    assert user.full_name == "Maryam the Reviewer"
+    assert user.full_name.startswith("Maryam the Reviewer")
     assert user.active is False
 
 

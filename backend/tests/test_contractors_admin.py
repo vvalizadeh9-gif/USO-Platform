@@ -12,7 +12,6 @@ Run with:  cd backend && pytest tests/test_contractors_admin.py -q
 """
 import os
 import sys
-from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -56,12 +55,15 @@ def pm(client):
     return login_as_role(client, _admin_token(client), "PM")
 
 
+ALL_JOBS = {"hc": True, "dt": True, "acceptance": True, "plan": True}
+
+
 def _contractor(name, kind="drive_test", shown=True):
     from app.models.reference import Contractor
 
     db = SessionLocal()
     try:
-        c = Contractor(name=name, type=kind, active=True, show_in_drive_test=shown)
+        c = Contractor(name=name, type=kind, active=True, show_in_hc=shown, show_in_dt=shown, show_in_acceptance=shown, show_in_plan=shown)
         db.add(c)
         db.commit()
         return c.id
@@ -77,7 +79,7 @@ def test_get_lists_drive_test_contractors_only(client, pm):
     rows = {c["id"]: c for c in r.json()}
     assert dt in rows and site not in rows
     assert set(rows[dt]) == {
-        "id", "name", "source", "show_in_drive_test", "created_at", "open_hc", "open_dt", "provinces",
+        "id", "name", "source", "jobs", "created_at", "open_hc", "open_dt", "provinces", "sites",
     }
     assert rows[dt]["source"] == "cpm" and rows[dt]["open_hc"] == 0
 
@@ -87,7 +89,7 @@ def test_post_adds_a_shown_manual_contractor_that_is_offered_at_once(client, pm)
     assert r.status_code == 201, r.text
     body = r.json()
     assert body["name"] == "Ariana Telecom"
-    assert body["source"] == "manual" and body["show_in_drive_test"] is True and body["created_at"]
+    assert body["source"] == "manual" and body["jobs"] == ALL_JOBS and body["created_at"]
     for url in ("/hc/contractors/load", "/drive-test/contractors/load"):
         names = [c["name"] for c in client.get(f"{API}{url}", headers=pm).json()]
         assert "Ariana Telecom" in names
@@ -105,10 +107,8 @@ def test_patch_switches_and_audits(client, pm):
     from app.models.acceptance import AuditLog
 
     cid = _contractor("Zagros Link")
-    r = client.patch(f"{URL}/{cid}", headers=pm, json={"show_in_drive_test": False})
-    assert r.status_code == 200 and r.json()["show_in_drive_test"] is False
-    names = [c["name"] for c in client.get(f"{API}/hc/contractors/load", headers=pm).json()]
-    assert "Zagros Link" not in names
+    r = client.patch(f"{URL}/{cid}", headers=pm, json={"jobs": {"hc": False}})
+    assert r.status_code == 200 and r.json()["jobs"] == {**ALL_JOBS, "hc": False}
     db = SessionLocal()
     try:
         entry = (
@@ -118,11 +118,11 @@ def test_patch_switches_and_audits(client, pm):
             .first()
         )
         assert entry.action == audit_actions.CONTRACTOR_VISIBILITY_CHANGED
-        assert entry.old_value == {"show_in_drive_test": True}
-        assert entry.new_value == {"show_in_drive_test": False}
+        assert entry.old_value == {"jobs": ALL_JOBS}
+        assert entry.new_value == {"jobs": {**ALL_JOBS, "hc": False}}
     finally:
         db.close()
-    assert client.patch(f"{URL}/999999", headers=pm, json={"show_in_drive_test": True}).status_code == 404
+    assert client.patch(f"{URL}/999999", headers=pm, json={"jobs": {"hc": True}}).status_code == 404
 
 
 def test_admin_edits_viewer_reads_others_are_refused(client, admin):
@@ -131,10 +131,10 @@ def test_admin_edits_viewer_reads_others_are_refused(client, admin):
     coordinator = login_as_role(client, token, "Coordinator")
     cid = _contractor("Toos Net")
 
-    assert client.patch(f"{URL}/{cid}", headers=admin, json={"show_in_drive_test": False}).status_code == 200
+    assert client.patch(f"{URL}/{cid}", headers=admin, json={"jobs": {"hc": False}}).status_code == 200
     assert client.get(URL, headers=viewer).status_code == 200
     assert client.post(URL, headers=viewer, json={"name": "Viewer Co"}).status_code == 403
-    assert client.patch(f"{URL}/{cid}", headers=viewer, json={"show_in_drive_test": True}).status_code == 403
+    assert client.patch(f"{URL}/{cid}", headers=viewer, json={"jobs": {"hc": True}}).status_code == 403
     assert client.get(URL, headers=coordinator).status_code == 403
 
 
@@ -151,64 +151,43 @@ def test_cpm_import_creates_a_new_name_hidden_except_on_an_empty_system(client):
         site = svc._contractor("Brand New Builder", kind="site")
         existing = svc._contractor("pars rayan", kind="drive_test")
         db.flush()
-        assert new.show_in_drive_test is False and new.source == "cpm" and new.created_at
-        assert site.show_in_drive_test is True
-        assert existing.show_in_drive_test is True and existing.source == "cpm"
+        assert not (new.show_in_hc or new.show_in_dt or new.show_in_acceptance or new.show_in_plan) and new.source == "cpm" and new.created_at
+        assert site.show_in_dt is True
+        assert existing.show_in_dt is True and existing.source == "cpm"
 
         # Empty: nothing shown yet, so the first import's names are shown.
-        db.query(Contractor).update({Contractor.show_in_drive_test: False})
+        db.query(Contractor).update({Contractor.show_in_hc: False, Contractor.show_in_dt: False})
         svc = CpmImportService(db, None)
         svc._load_reference_caches()
-        assert svc._contractor("Arvand Link", kind="drive_test").show_in_drive_test is True
+        assert svc._contractor("Arvand Link", kind="drive_test").show_in_dt is True
     finally:
         db.rollback()
         db.close()
 
 
-def test_migration_hides_only_contractors_idle_for_180_days(client):
-    import importlib.util
-    from pathlib import Path
+def _names(client, headers, path, **params) -> list[str]:
+    r = client.get(f"{API}{path}", headers=headers, params=params)
+    assert r.status_code == 200, r.text
+    rows = r.json()
+    rows = rows["rows"] if isinstance(rows, dict) else rows
+    return [c.get("name") or c.get("contractor_name") for c in rows]
 
-    from app.core.database import engine
-    from app.models.health_check import HcAssignment, HcTask
-    from app.models.reference import Contractor
-    from app.models.workitem import Site, WorkItem
 
-    now = datetime.now(timezone.utc)
-    db = SessionLocal()
-    try:
-        db.query(Contractor).update({Contractor.show_in_drive_test: False})
-        idle = Contractor(name="Idle Old Name", type="drive_test", active=True, show_in_drive_test=True)
-        recent = Contractor(name="Recent Worker", type="drive_test", active=True, show_in_drive_test=True)
-        busy = Contractor(name="Old But Busy", type="drive_test", active=True, show_in_drive_test=True)
-        builder = Contractor(name="Idle Builder", type="site", active=True, show_in_drive_test=True)
-        db.add_all([idle, recent, busy, builder])
-        site = Site(site_code="UEP31-MIG")
-        db.add(site)
-        db.flush()
-        wi = WorkItem(site_id=site.id, site_type="New Site")
-        db.add(wi)
-        db.flush()
-        a_recent = HcAssignment(code="HC-UEP31-1", contractor_id=recent.id, assigned_at=now - timedelta(days=10))
-        a_old = HcAssignment(code="HC-UEP31-2", contractor_id=busy.id, assigned_at=now - timedelta(days=400))
-        db.add_all([a_recent, a_old])
-        db.flush()
-        db.add(HcTask(hc_assignment_id=a_old.id, work_item_id=wi.id))  # still open
-        db.commit()
-        ids = {"idle": idle.id, "recent": recent.id, "busy": busy.id, "builder": builder.id}
-    finally:
-        db.close()
-
-    path = next(Path(__file__).resolve().parents[1].glob("alembic/versions/*_contractor_visibility.py"))
-    spec = importlib.util.spec_from_file_location("uep31_migration", path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    with engine.begin() as conn:
-        assert module.hide_inactive(conn, now) == ["Idle Old Name"]
-
-    db = SessionLocal()
-    try:
-        shown = {k: db.get(Contractor, v).show_in_drive_test for k, v in ids.items()}
-        assert shown == {"idle": False, "recent": True, "busy": True, "builder": True}
-    finally:
-        db.close()
+@pytest.mark.parametrize("job, path, params", [
+    ("hc", "/hc/contractors/load", {}),
+    ("dt", "/drive-test/contractors/load", {}),
+    ("dt", "/reference/contractors", {"job": "dt"}),
+    ("plan", "/pip/queue", {"year": 1405, "month": 9, "stream": "DT"}),
+    ("acceptance", "/pip/queue", {"year": 1405, "month": 9, "stream": "ICT"}),
+])
+def test_a_contractor_is_hidden_from_one_job_and_offered_for_the_others(client, pm, job, path, params):
+    name = f"Only {job} {path}"
+    cid = _contractor(name)
+    assert name in _names(client, pm, path, **params)
+    everything_else = {j: False for j in ALL_JOBS if j != job}
+    needed = {"plan"} if job == "acceptance" else set()
+    client.patch(f"{URL}/{cid}", headers=pm, json={"jobs": {j: v for j, v in everything_else.items() if j not in needed}})
+    assert name in _names(client, pm, path, **params), "hidden for other jobs only"
+    client.patch(f"{URL}/{cid}", headers=pm, json={"jobs": {job: False}})
+    assert name not in _names(client, pm, path, **params)
+    assert name in _names(client, pm, "/reference/contractors"), "still a contractor, with their work"

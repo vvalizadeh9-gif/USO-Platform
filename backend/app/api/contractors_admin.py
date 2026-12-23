@@ -1,22 +1,23 @@
-"""Admin > Contractors (UEP-31): which drive-test contractors appear in Drive
-test, and contractors added by hand.
+"""Admin > Contractors (UEP-31): which contractors are offered for each job,
+and contractors added by hand.
 
-PM and Admin edit; Viewer reads; every other role gets 403. Hiding a
-contractor only takes them out of the Assign columns: open sites, history and
-login stay. Every change is audit-logged.
+PM and Admin edit; Viewer reads; every other role gets 403. A contractor who
+is hidden for a job is not offered when that job is given out: open work,
+history and login stay. Every change is audit-logged.
 """
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
-from sqlalchemy import select
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core import audit_actions
 from app.core.access import Feature as F, require_access
 from app.core.database import get_db
-from app.models.reference import Contractor, User
-from app.services import contractor_load
+from app.models.reference import CONTRACTOR_JOBS, Contractor, Province, User
+from app.models.workitem import Site, WorkItem
+from app.services import contractor_load, kpi
 from app.services.action_queues.context import QueueContext
 from app.services.audit import record_audit
 
@@ -26,12 +27,24 @@ can_read = require_access(F.CONTRACTORS, "view")
 can_edit = require_access(F.CONTRACTORS, "edit")
 
 
+class JobsIn(BaseModel):
+    """Only the switches being changed."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    hc: bool | None = None
+    dt: bool | None = None
+    acceptance: bool | None = None
+    plan: bool | None = None
+
+
 class ContractorIn(BaseModel):
     name: str = Field(min_length=1, max_length=150)
+    jobs: JobsIn = JobsIn()
 
 
 class VisibilityIn(BaseModel):
-    show_in_drive_test: bool
+    jobs: JobsIn
 
 
 def _key(name: str) -> str:
@@ -39,7 +52,33 @@ def _key(name: str) -> str:
     return " ".join(name.split()).lower()
 
 
-def _row(c: Contractor, hc: dict, dt: dict) -> dict:
+def _jobs(c: Contractor) -> dict[str, bool]:
+    return {job: getattr(c, column.key) for job, column in CONTRACTOR_JOBS.items()}
+
+
+def _set_jobs(c: Contractor, jobs: JobsIn) -> None:
+    for job, on in jobs.model_dump(exclude_none=True).items():
+        setattr(c, CONTRACTOR_JOBS[job].key, on)
+
+
+def _sites(db: Session) -> dict[int, list[dict]]:
+    """Where each contractor works, from the sites CPM gives them: provinces
+    by English name, most sites first."""
+    counts = db.execute(
+        select(WorkItem.dt_sc_contractor_id, Province.name, func.count())
+        .join(Site, WorkItem.site_id == Site.id)
+        .join(Province, Site.province_id == Province.id)
+        .where(WorkItem.dt_sc_contractor_id.is_not(None))
+        .group_by(WorkItem.dt_sc_contractor_id, Province.name)
+        .order_by(func.count().desc(), Province.name)
+    )
+    out: dict[int, list[dict]] = {}
+    for contractor_id, province, sites in counts:
+        out.setdefault(contractor_id, []).append({"province": kpi.province_label(province), "sites": sites})
+    return out
+
+
+def _row(c: Contractor, hc: dict, dt: dict, sites: dict) -> dict:
     load_hc, load_dt = hc.get(c.id, {}), dt.get(c.id, {})
     provinces = []
     for share in load_dt.get("provinces", []) + load_hc.get("provinces", []):
@@ -49,11 +88,12 @@ def _row(c: Contractor, hc: dict, dt: dict) -> dict:
         "id": c.id,
         "name": c.name,
         "source": c.source,
-        "show_in_drive_test": c.show_in_drive_test,
+        "jobs": _jobs(c),
         "created_at": c.created_at,
         "open_hc": load_hc.get("open", 0),
         "open_dt": load_dt.get("open", 0),
         "provinces": provinces,
+        "sites": sites.get(c.id, []),
     }
 
 
@@ -72,7 +112,8 @@ def list_contractors(db: Session = Depends(get_db), user: User = Depends(can_rea
     found = db.execute(
         select(Contractor).where(Contractor.type == "drive_test").order_by(Contractor.name)
     ).scalars()
-    return [_row(c, hc, dt) for c in found]
+    sites = _sites(db)
+    return [_row(c, hc, dt, sites) for c in found]
 
 
 @router.post("", status_code=201)
@@ -82,16 +123,17 @@ def add_contractor(body: ContractorIn, db: Session = Depends(get_db), user: User
         raise HTTPException(422, "Enter a name.")
     if any(_key(n) == _key(name) for n in db.execute(select(Contractor.name)).scalars()):
         raise HTTPException(409, "A contractor with this name already exists.")
-    c = Contractor(name=name, type="drive_test", active=True, show_in_drive_test=True, source="manual")
+    c = Contractor(name=name, type="drive_test", active=True, source="manual")
+    _set_jobs(c, body.jobs)
     db.add(c)
     db.flush()
     db.refresh(c)
     record_audit(
         db, user_id=user.id, action=audit_actions.CONTRACTOR_CREATED, module="admin",
-        entity_type="contractor", entity_id=c.id, new_value={"name": name, "show_in_drive_test": True},
+        entity_type="contractor", entity_id=c.id, new_value={"name": name, "jobs": _jobs(c)},
     )
     db.commit()
-    return _row(c, {}, {})
+    return _row(c, {}, {}, {})
 
 
 @router.patch("/{contractor_id}")
@@ -101,14 +143,14 @@ def set_visibility(
     c = db.get(Contractor, contractor_id)
     if c is None or c.type != "drive_test":
         raise HTTPException(404, "Contractor not found.")
-    before = c.show_in_drive_test
-    c.show_in_drive_test = body.show_in_drive_test
-    if before != body.show_in_drive_test:
+    before = _jobs(c)
+    _set_jobs(c, body.jobs)
+    if before != _jobs(c):
         record_audit(
             db, user_id=user.id, action=audit_actions.CONTRACTOR_VISIBILITY_CHANGED, module="admin",
             entity_type="contractor", entity_id=c.id,
-            old_value={"show_in_drive_test": before}, new_value={"show_in_drive_test": body.show_in_drive_test},
+            old_value={"jobs": before}, new_value={"jobs": _jobs(c)},
         )
     db.commit()
     hc, dt = _loads(db, user)
-    return _row(c, hc, dt)
+    return _row(c, hc, dt, _sites(db))

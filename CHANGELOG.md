@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **UEP-84, part 1: a permission for every page, coordinators per province, contractors per job.** User note: "in access there should be all apps and which tabs; provinces instead of CRA regions; which contractors are shown for each job". The server side of the new Admin; the Admin pages themselves follow in part 2.
+  - **Access.** Pages that shared one permission have their own now: Insights (six pages), Drive test (Assign, Results, Problematic, History, and the contractor's three pages), Acceptance (ICT and CRA results, ICT and CRA validation, My basket), Import history and the Mojri template. The server refuses a page that is Off and a change on a page at View; at View a page shows its lists without its buttons.
+  - **Nobody's access changes on the day.** The migration copies every role's level and every running personal exception, with its reason, its end date and who gave it. A test compares each role and exceptions before and after.
+  - **Provinces.** A coordinator is given single provinces, and a province has one coordinator. Today's coordinators stay. Provinces given on the user form go through the same rule and the same history. Taking a province from a coordinator without a new one leaves it with "No coordinator". Reports by CRA region are unchanged.
+  - **Contractors.** One switch per job instead of "Show in Drive test": health check, drive test, acceptance and monthly plan, each starting as the old switch was. Hidden means not offered for new work; open work and history stay.
+  - **Users.** An optional phone number.
+  - **API.** `PUT /admin/province-assignments` takes `province_id` instead of `cra_region`. `/admin/contractors` answers and takes `jobs` instead of `show_in_drive_test`, and adds `sites` per province. `GET /reference/contractors` takes `job`. Users have `phone`.
+  - **Not changed for staff:** a Viewer can no longer fetch the Excel of a health check batch by its address; no page ever offered it to them.
+  - **Deploy:** backend and frontend images together and **one migration** (`a7d3e9f1b5c2`), no environment change.
+
 - **UEP-74: Drive test dashboard in the new UEP design, with the contractor's basket.** User note: "totals without percentages, each month against its plan, and one simple picture of what we had, what came in, what was tested and what is left"
   - **Screen.** `/reports/drive-test` has the frame of the other Insights pages, always light, no page scroll from 1280×720 up. Sites or Villages, year, contractor and province stand in the title row, with an x that resets them. Six totals, **Pending = Ongoing + Problematic + Not started**; Not started opens its details too. **Month by month** shows on air, drive-tested, the plan and what was missed; **Gap, cumulative** the pending since the project began (not for contractor accounts). The month card has four steps instead of the PIP ring. **Why problematic** shows up to six reasons, or the five largest and "Others"; a reason filters **Waiting time**. The details panel has the new look and says "Drive-tested" for "DT done".
   - **The basket of a contractor.** With one contractor chosen, or signed in as one, the month starts with the sites they had on day 1, then **New**, **Tested** and what is left. **Moved** is a fifth step, only in a month when sites went to another contractor.

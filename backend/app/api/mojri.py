@@ -25,7 +25,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, Upl
 from sqlalchemy.orm import Session
 
 from app.core import audit_actions
-from app.core.access import Feature as F, require_access
+from app.core.access import Feature as F, require_access, require_any
 from app.core.database import get_db
 from app.core.jalali import parse_day, tehran_today
 from app.models.reference import User
@@ -54,7 +54,7 @@ def _upload(file: UploadFile) -> bytes:
 @router.get("/template.xlsx")
 def download_template(
     db: Session = Depends(get_db),
-    _: User = Depends(require_access(F.MOJRI_UPLOAD, "view")),
+    _: User = Depends(require_any((F.MOJRI_TEMPLATE, F.MOJRI_UPLOAD))),
 ) -> Response:
     """The fill-in template: one row per village we have already approved.
 

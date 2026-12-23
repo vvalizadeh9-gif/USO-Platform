@@ -9,6 +9,7 @@ import { useDecisions } from './useDecisions'
 import { listExport, useExport } from './useExport'
 import { BY_PROVINCE, useListView } from './useListView'
 import { useLoad } from './useLoad'
+import { FEATURE } from '../../lib/access'
 import { useReadOnly } from './useReadOnly'
 import { teamLabel } from './words'
 
@@ -34,7 +35,7 @@ const loadFixes = async () => {
  * what can be done at the right (UEP-83).
  * @param {{ view: 'all' | 'moves', onView: Function, find?: string, late?: boolean }} props */
 export default function ProblematicPage({ view, onView, find, late }) {
-  const readOnly = useReadOnly()
+  const readOnly = useReadOnly(FEATURE.HC_PROBLEMATIC)
   const list = useLoad(loadFixes, 'fixes')
   const all = list.data ?? NO_ROWS
   const rows = useMemo(() => (view === 'moves' ? all.filter((fix) => fix.move) : all), [all, view])

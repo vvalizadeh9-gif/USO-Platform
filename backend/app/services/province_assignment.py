@@ -1,9 +1,11 @@
-"""Province assignments (UEP-17): one coordinator per CRA region.
+"""Province assignments: one coordinator per province (UEP-17, per province
+since UEP-84).
 
-The 31 provinces are fixed to the 9 CRA regions (``province_mapping.cra_region``,
-seeded from ``core/province_directory``). A coordinator is given a whole region,
-never a single province, and the change is a plain overwrite: there are no
-effective dates, so past months move to the new coordinator too.
+A coordinator is given single provinces; a province has one coordinator, so
+giving it to one takes it from the other. The change is a plain overwrite:
+there are no effective dates, so past months move to the new coordinator too.
+The CRA region of a province is fixed (``province_mapping.cra_region``) and is
+never changed here.
 
 A coordinator's ownership is read from three places, and this module is the
 only writer that keeps them in step:
@@ -11,7 +13,7 @@ only writer that keeps them in step:
 * ``provinces.coordinator_user_id`` -- the Acceptance filters and the Action
   Center's owner names;
 * ``province_mapping.pso_coordinator`` on the open rows, written as the
-  account's ``kpi_person_name`` -- Roles Performance and Lifecycle Gaps;
+  account's ``kpi_person_name`` -- Insights;
 * the coordinators' province grants (``user_province_access``) -- Home and
   Acceptance Validation, through ``services/visibility``.
 
@@ -41,7 +43,10 @@ from app.services.audit import record_audit
 COLOUR_COUNT = 4
 
 #: The 422 every other screen answers when asked to set a coordinator.
-PER_REGION_ONLY = "Coordinators are assigned per CRA region in Province assignments"
+SET_ELSEWHERE = "Coordinators are given their provinces in Province assignments"
+
+#: What ``province_mapping`` names for a province nobody coordinates.
+NOBODY = "No coordinator"
 
 
 class AssignmentError(Exception):
@@ -49,25 +54,21 @@ class AssignmentError(Exception):
 
 
 class StaleChange(Exception):
-    """Someone saved meanwhile: ``stale`` maps region to its current owner id."""
+    """Someone saved meanwhile: ``stale`` maps province id to its current owner id."""
 
-    def __init__(self, stale: dict[str, int | None]):
-        super().__init__("These regions were changed by someone else")
+    def __init__(self, stale: dict[int, int | None]):
+        super().__init__("These provinces were changed by someone else")
         self.stale = stale
 
 
 @dataclass
-class Region:
-    """One CRA region as it stands: its open mapping rows, its provinces and
-    the coordinator account that owns it (None when no account does)."""
+class Held:
+    """One province as it stands: its open mapping row and the coordinator
+    account that owns it (None when no account does)."""
 
-    name: str
-    rows: list[ProvinceMapping]
-    provinces: list[Province]
+    province: Province
+    row: ProvinceMapping
     owner_id: int | None
-    #: The coordinator as the mapping names them, for a region whose owner has
-    #: no active account (a fresh install before accounts are linked).
-    owner_name: str | None
 
 
 def _now() -> datetime:
@@ -117,105 +118,81 @@ def _names(db: Session, ids: set[int | None]) -> dict[int, str]:
     return {u.id: display_name(u) for u in users}
 
 
-# --------------------------------------------------------------- regions --
-def _regions(db: Session, accounts: list[User], *, lock: bool = False) -> list[Region]:
-    """Every CRA region with its open rows and provinces, in name order.
+# ------------------------------------------------------------- provinces --
+def _provinces(db: Session, accounts: list[User], *, lock: bool = False) -> list[Held]:
+    """Every mapped province, by CRA region and name.
 
     ``lock`` takes row locks on both stores (PostgreSQL), so two saves cannot
     both pass the optimistic check and then interleave their writes.
     """
-    rows_q = (
-        select(ProvinceMapping)
+    q = (
+        select(ProvinceMapping, Province)
+        .join(Province, Province.name == ProvinceMapping.province_fa)
         .where(ProvinceMapping.effective_to.is_(None))
         .order_by(ProvinceMapping.cra_region, ProvinceMapping.province_en)
     )
-    if lock:
-        rows_q = rows_q.with_for_update()
-    rows = list(db.execute(rows_q).scalars())
-
-    prov_q = select(Province).where(Province.name.in_([r.province_fa for r in rows]))
-    if lock:
-        prov_q = prov_q.with_for_update()
-    provinces = {p.name: p for p in db.execute(prov_q).scalars()}
-
-    grouped: dict[str, list[ProvinceMapping]] = {}
-    for row in rows:
-        grouped.setdefault(row.cra_region, []).append(row)
-
     people = _by_person(accounts)
-    out = []
-    for name in sorted(grouped):
-        region_rows = grouped[name]
-        region_provinces = [provinces[r.province_fa] for r in region_rows if r.province_fa in provinces]
-        owner_name = Counter(r.pso_coordinator for r in region_rows).most_common(1)[0][0]
-        out.append(Region(
-            name=name,
-            rows=region_rows,
-            provinces=region_provinces,
-            owner_id=_owner_id(region_provinces, owner_name, people),
-            owner_name=owner_name,
-        ))
-    return out
+    return [
+        Held(province, row, _owner_id(province, row, people))
+        for row, province in db.execute(q.with_for_update() if lock else q)
+    ]
 
 
-def _owner_id(provinces: list[Province], owner_name: str, people: dict[str, User]) -> int | None:
-    """The account that owns a region. ``provinces.coordinator_user_id`` when
-    set (the stores agree after the UEP-17 migration); else the account the
-    mapping's name is linked to."""
-    held = Counter(p.coordinator_user_id for p in provinces if p.coordinator_user_id)
-    if held:
-        return held.most_common(1)[0][0]
-    account = people.get(owner_name.casefold())
+def _owner_id(province: Province, row: ProvinceMapping, people: dict[str, User]) -> int | None:
+    """``provinces.coordinator_user_id`` when set; else the account the
+    mapping's name is linked to (a fresh install, before accounts exist)."""
+    if province.coordinator_user_id:
+        return province.coordinator_user_id
+    account = people.get(row.pso_coordinator.casefold())
     return account.id if account else None
 
 
-def region_coordinator_name(db: Session, cra_region: str) -> str | None:
-    """The coordinator the mapping names for a region, or None for a region
-    with no open rows yet."""
-    names = db.execute(
-        select(ProvinceMapping.pso_coordinator).where(
-            ProvinceMapping.effective_to.is_(None),
-            func.lower(ProvinceMapping.cra_region) == cra_region.strip().lower(),
-        )
-    ).scalars().all()
-    return Counter(names).most_common(1)[0][0] if names else None
+def require_same_coordinator(row: ProvinceMapping, pso_coordinator: str) -> str:
+    """Refuse a coordinator that differs from the province's own (422).
 
-
-def require_region_coordinator(db: Session, cra_region: str, pso_coordinator: str) -> str:
-    """Refuse a per-province coordinator that differs from its region's (422).
-
-    For the KPI mapping endpoints, which still correct and reassign a
-    province's regional manager. Returns the name spelled as the region
+    For the Province owners endpoints, which still correct and reassign a
+    province's regional manager. Returns the name spelled as the mapping
     spells it, so a differently capitalised echo is never written back.
     """
-    current = region_coordinator_name(db, cra_region)
-    if current is None:
-        return pso_coordinator.strip()
-    if current.casefold() != pso_coordinator.strip().casefold():
-        raise AssignmentError(PER_REGION_ONLY)
-    return current
+    if row.pso_coordinator.casefold() != pso_coordinator.strip().casefold():
+        raise AssignmentError(SET_ELSEWHERE)
+    return row.pso_coordinator
 
 
 # -------------------------------------------------------------- overview --
 def get_overview(db: Session) -> dict:
-    """The page's one read: regions, coordinator columns and the last change."""
+    """The page's one read: provinces by CRA region, coordinators and the last
+    change. A region's own coordinator is the one who has all of it."""
     accounts = coordinator_accounts(db)
-    regions = _regions(db, accounts)
-    owned_regions = Counter(r.owner_id for r in regions)
-    owned_provinces = Counter()
-    for r in regions:
-        owned_provinces[r.owner_id] += len(r.rows)
+    held = _provinces(db, accounts)
+    names = _names(db, {h.owner_id for h in held})
+    regions: dict[str, list[Held]] = {}
+    for h in held:
+        regions.setdefault(h.row.cra_region, []).append(h)
+    whole = {
+        name: owners.pop() if len(owners := {h.owner_id for h in group}) == 1 else None
+        for name, group in regions.items()
+    }
+    owned = Counter(h.owner_id for h in held)
+    owned_regions = Counter(whole.values())
 
     last = history(db, limit=1)
     return {
         "regions": [
             {
-                "name": r.name,
-                "provinces": [{"fa": row.province_fa, "en": row.province_en} for row in r.rows],
-                "coordinator_user_id": r.owner_id,
-                "coordinator_name": r.owner_name,
+                "name": name,
+                "provinces": [
+                    {
+                        "id": h.province.id, "fa": h.province.name, "en": h.row.province_en,
+                        "coordinator_user_id": h.owner_id,
+                        "coordinator_name": names.get(h.owner_id, h.row.pso_coordinator),
+                    }
+                    for h in group
+                ],
+                "coordinator_user_id": whole[name],
+                "coordinator_name": " and ".join(sorted({h.row.pso_coordinator for h in group})),
             }
-            for r in regions
+            for name, group in regions.items()
         ],
         "coordinators": [
             {
@@ -225,18 +202,18 @@ def get_overview(db: Session) -> dict:
                 "colour_index": i % COLOUR_COUNT,
                 "linked": bool(a.kpi_person_name),
                 "regions": owned_regions.get(a.id, 0),
-                "provinces": owned_provinces.get(a.id, 0),
+                "provinces": owned.get(a.id, 0),
             }
             for i, a in enumerate(accounts)
         ],
-        "total_provinces": sum(len(r.rows) for r in regions),
+        "total_provinces": len(held),
         "last_change": {"at": last[0]["at"], "by": last[0]["by"]} if last else None,
     }
 
 
 # ---------------------------------------------------------------- writes --
 def _eligible(db: Session, user_id: int) -> User:
-    """The account a region may be given, or a 422 saying why not."""
+    """The account a province may be given, or a 422 saying why not."""
     account = db.get(User, user_id)
     if account is None or account.role.name != COORDINATOR or not account.active:
         raise AssignmentError("That user is not an active Coordinator")
@@ -249,158 +226,167 @@ def _name_for(db: Session, account: User, actor: User) -> str:
     An account is chosen on the page as itself; the mapping still records
     coordinators by name (it names people the KPI pages report on), so an
     account that has none yet gets its full name from Users & roles, set
-    here and audit-logged. Refuses (422) a name another coordinator account
-    already holds: the two would share each other's regions.
+    here and audit-logged. Refuses (422) a name another active coordinator
+    already holds: the two would share each other's provinces. A deactivated
+    account gives its name up: this is that person's new account.
     """
     if account.kpi_person_name:
         return account.kpi_person_name
     name = account.full_name
-    taken = db.execute(
-        select(User.id)
+    holders = db.execute(
+        select(User)
         .join(Role, User.role_id == Role.id)
         .where(
             Role.name == COORDINATOR,
             User.id != account.id,
             func.lower(User.kpi_person_name) == name.lower(),
         )
-    ).first()
-    if taken:
+    ).scalars().all()
+    if any(holder.active for holder in holders):
         raise AssignmentError(
             f"Another coordinator account already reports as {name!r}. "
             "Give one of them a different name in Users & roles."
         )
+    for holder in holders:
+        holder.kpi_person_name = None
     account.kpi_person_name = name
     record_audit(
         db, user_id=actor.id, action=audit_actions.UPDATED, module="Admin",
         entity_type="User", entity_id=account.id,
         old_value={"kpi_person_name": None}, new_value={"kpi_person_name": name},
-        reason="Named in province_mapping when first given a CRA region",
+        reason="Named in province_mapping when first given a province",
     )
     return name
 
 
-def _move_grants(db: Session, provinces: list[Province], owner: User) -> None:
-    """Give the region's province grants to ``owner`` and take them from every
-    other coordinator account, so Home and Acceptance Validation follow."""
-    ids = {p.id for p in provinces}
+def _move_grants(db: Session, province: Province, owner: User | None) -> None:
+    """Give the province's grant to ``owner`` and take it from every other
+    coordinator account, so Home and Acceptance Validation follow."""
     others = db.execute(
         select(User)
         .join(Role, User.role_id == Role.id)
-        .where(
-            Role.name == COORDINATOR,
-            User.id != owner.id,
-            User.sees_all_provinces.is_(False),
-            User.provinces.any(Province.id.in_(ids)),
-        )
+        .where(Role.name == COORDINATOR, User.provinces.any(Province.id == province.id))
     ).scalars()
     for other in others:
-        other.provinces = [p for p in other.provinces if p.id not in ids]
-    if not owner.sees_all_provinces:
-        held = {p.id for p in owner.provinces}
-        owner.provinces.extend(p for p in provinces if p.id not in held)
-
-
-def _apply(
-    db: Session, region: Region, owner: User, actor: User, change_id: uuid.UUID, now: datetime
-) -> None:
-    """Write one region's new owner to all three stores, and its history."""
-    for row in region.rows:
-        if row.pso_coordinator != owner.kpi_person_name:
-            kpi_mapping.correct(
-                db, row,
-                cra_region=row.cra_region,
-                pso_coordinator=owner.kpi_person_name,
-                regional_manager=row.regional_manager,
-            )
-    for province in region.provinces:
-        province.coordinator_user_id = owner.id
-    _move_grants(db, region.provinces, owner)
-    db.add(ProvinceAssignmentHistory(
-        change_id=change_id, cra_region=region.name,
-        old_coordinator_user_id=region.owner_id, new_coordinator_user_id=owner.id,
-        changed_by=actor.id, changed_at=now,
-    ))
+        if other is not owner:
+            other.provinces.remove(province)
+    if owner is not None and not owner.sees_all_provinces and province not in owner.provinces:
+        owner.provinces.append(province)
 
 
 def _commit_plan(
-    db: Session, plan: list[tuple[Region, User]], actor: User, *, reason: str | None = None
+    db: Session, plan: list[tuple[Held, User | None]], actor: User, *, reason: str | None = None
 ) -> uuid.UUID:
-    """Apply ``(region, new owner)`` pairs as one change and audit it."""
+    """Apply ``(province, new owner)`` pairs as one change: all three stores,
+    the history and the audit log. An owner of None leaves nobody."""
     change_id = uuid.uuid4()
     if not plan:
         return change_id
     now = _now()
-    for region, owner in plan:
-        _name_for(db, owner, actor)
-        _apply(db, region, owner, actor, change_id, now)
+    for held, owner in plan:
+        _name_row(db, held.row, _name_for(db, owner, actor) if owner else NOBODY)
+        held.province.coordinator_user_id = owner.id if owner else None
+        _move_grants(db, held.province, owner)
+        db.add(ProvinceAssignmentHistory(
+            change_id=change_id, cra_region=held.row.cra_region, province_fa=held.province.name,
+            old_coordinator_user_id=held.owner_id, new_coordinator_user_id=owner.id if owner else None,
+            changed_by=actor.id, changed_at=now,
+        ))
     db.flush()
     record_audit(
         db, user_id=actor.id, action=audit_actions.UPDATED, module="Admin",
-        entity_type="CraRegionCoordinator", entity_id=None,
+        entity_type="ProvinceCoordinator", entity_id=None,
         old_value={"change_id": str(change_id),
-                   "coordinators": {r.name: r.owner_id for r, _ in plan}},
+                   "coordinators": {h.row.province_en: h.owner_id for h, _ in plan}},
         new_value={"change_id": str(change_id),
-                   "coordinators": {r.name: o.id for r, o in plan}},
+                   "coordinators": {h.row.province_en: o.id if o else None for h, o in plan}},
         reason=reason,
     )
     return change_id
 
 
 def update(db: Session, changes: list[dict], user: User) -> uuid.UUID:
-    """Apply ``[{cra_region, coordinator_user_id, expected_coordinator_user_id}]``
-    atomically. Raises :class:`AssignmentError` (422) for an unknown region, a
-    repeated region or an ineligible account, and :class:`StaleChange` (409)
+    """Apply ``[{province_id, coordinator_user_id, expected_coordinator_user_id}]``
+    atomically. Raises :class:`AssignmentError` (422) for an unknown province, a
+    repeated province or an ineligible account, and :class:`StaleChange` (409)
     when any expected owner is no longer current. The caller commits."""
-    regions = {r.name: r for r in _regions(db, coordinator_accounts(db), lock=True)}
-    seen: set[str] = set()
-    stale: dict[str, int | None] = {}
-    plan: list[tuple[Region, User]] = []
+    provinces = {h.province.id: h for h in _provinces(db, coordinator_accounts(db), lock=True)}
+    seen: set[int] = set()
+    stale: dict[int, int | None] = {}
+    plan: list[tuple[Held, User | None]] = []
     for change in changes:
-        name = change["cra_region"]
-        region = regions.get(name)
-        if region is None:
-            raise AssignmentError(f"Unknown CRA region {name!r}")
-        if name in seen:
-            raise AssignmentError(f"{name} appears more than once")
-        seen.add(name)
+        key = change["province_id"]
+        held = provinces.get(key)
+        if held is None:
+            raise AssignmentError("Unknown province")
+        if key in seen:
+            raise AssignmentError(f"{held.row.province_en} appears more than once")
+        seen.add(key)
         owner = _eligible(db, change["coordinator_user_id"])
-        if change["expected_coordinator_user_id"] != region.owner_id:
-            stale[name] = region.owner_id
-        elif owner.id != region.owner_id:
-            plan.append((region, owner))
+        if change["expected_coordinator_user_id"] != held.owner_id:
+            stale[key] = held.owner_id
+        elif owner.id != held.owner_id:
+            plan.append((held, owner))
     if stale:
         raise StaleChange(stale)
     return _commit_plan(db, plan, user)
+
+
+def set_person(db: Session, account: User, province_ids: list[int], actor: User) -> None:
+    """Make ``account``'s provinces exactly these: the ones added come from
+    whoever had them, the ones taken away have nobody until they are given to
+    someone. For a person's own page, and for an account that stops being a
+    coordinator (no provinces). The caller commits."""
+    wanted = set(province_ids)
+    plan = []
+    for held in _provinces(db, coordinator_accounts(db), lock=True):
+        if held.province.id in wanted:
+            if held.owner_id != account.id:
+                plan.append((held, account))
+        elif held.owner_id == account.id:
+            plan.append((held, None))
+    _commit_plan(db, plan, actor)
+    # Grants without ownership, left from before a province had one owner.
+    account.provinces = list(db.scalars(select(Province).where(Province.id.in_(wanted))))
+
+
+def rename(db: Session, account: User) -> None:
+    """The mapping follows when a coordinator who has provinces is linked to
+    another name. The caller commits."""
+    if account.kpi_person_name is None:
+        return
+    for held in _provinces(db, coordinator_accounts(db), lock=True):
+        if held.owner_id == account.id:
+            _name_row(db, held.row, account.kpi_person_name)
+
+
+def _name_row(db: Session, row: ProvinceMapping, name: str) -> None:
+    if row.pso_coordinator != name:
+        kpi_mapping.correct(
+            db, row, cra_region=row.cra_region, pso_coordinator=name, regional_manager=row.regional_manager,
+        )
 
 
 def revert(db: Session, change_id: uuid.UUID, user: User) -> uuid.UUID:
     """Restore the coordinators before ``change_id``, as a new change.
 
     Raises ``LookupError`` for an unknown change and :class:`AssignmentError`
-    when a previous coordinator can no longer be given a region.
+    when a previous coordinator can no longer be given a province.
     """
     entries = db.execute(
         select(ProvinceAssignmentHistory).where(ProvinceAssignmentHistory.change_id == change_id)
     ).scalars().all()
     if not entries:
         raise LookupError(str(change_id))
-    regions = {r.name: r for r in _regions(db, coordinator_accounts(db), lock=True)}
+    provinces = {h.province.name: h for h in _provinces(db, coordinator_accounts(db), lock=True)}
     plan = []
     for entry in entries:
-        region = regions.get(entry.cra_region)
+        held = provinces.get(entry.province_fa)
         old = entry.old_coordinator_user_id
-        if region is None or old is None or old == region.owner_id:
+        if held is None or old is None or old == held.owner_id:
             continue
-        plan.append((region, _eligible(db, old)))
+        plan.append((held, _eligible(db, old)))
     return _commit_plan(db, plan, user, reason=f"Reverted change {change_id}")
-
-
-def changed_regions(db: Session, change_id: uuid.UUID) -> list[str]:
-    """The regions one change gave to someone, for the page's toast."""
-    return sorted(db.execute(
-        select(ProvinceAssignmentHistory.cra_region)
-        .where(ProvinceAssignmentHistory.change_id == change_id)
-    ).scalars())
 
 
 # --------------------------------------------------------------- history --
@@ -422,7 +408,7 @@ def history(db: Session, limit: int = 50) -> list[dict]:
     entries = db.execute(
         select(ProvinceAssignmentHistory)
         .where(ProvinceAssignmentHistory.change_id.in_([h.change_id for h in heads]))
-        .order_by(ProvinceAssignmentHistory.cra_region)
+        .order_by(ProvinceAssignmentHistory.cra_region, ProvinceAssignmentHistory.id)
     ).scalars().all()
     grouped: dict[uuid.UUID, list[ProvinceAssignmentHistory]] = {}
     for e in entries:
@@ -431,7 +417,8 @@ def history(db: Session, limit: int = 50) -> list[dict]:
     people = _names(db, {e.old_coordinator_user_id for e in entries}
                     | {e.new_coordinator_user_id for e in entries})
     actors = _first_names(db, {e.changed_by for e in entries})
-    sizes = _region_sizes(db)
+    english = dict(db.execute(select(ProvinceMapping.province_fa, ProvinceMapping.province_en)
+                              .where(ProvinceMapping.effective_to.is_(None))).all())
     out = []
     for head in heads:
         group = grouped.get(head.change_id, [])
@@ -440,15 +427,7 @@ def history(db: Session, limit: int = 50) -> list[dict]:
             "change_id": str(head.change_id),
             "by": actors.get(by, "System") if by else "System",
             "at": head.at,
-            "changes": [
-                {
-                    "cra_region": e.cra_region,
-                    "provinces": sizes.get(e.cra_region, 0),
-                    "old": people.get(e.old_coordinator_user_id),
-                    "new": people.get(e.new_coordinator_user_id),
-                }
-                for e in group
-            ],
+            "changes": _by_region(group, people, english),
         })
     return out
 
@@ -462,9 +441,16 @@ def _first_names(db: Session, ids: set[int | None]) -> dict[int, str]:
     return {u.id: u.first_name or u.full_name for u in users}
 
 
-def _region_sizes(db: Session) -> dict[str, int]:
-    return dict(db.execute(
-        select(ProvinceMapping.cra_region, func.count())
-        .where(ProvinceMapping.effective_to.is_(None))
-        .group_by(ProvinceMapping.cra_region)
-    ).all())
+def _by_region(entries: list[ProvinceAssignmentHistory], people: dict[int, str],
+               english: dict[str, str]) -> list[dict]:
+    """One change's provinces, those of a region that moved together as one line."""
+    lines: dict[tuple, dict] = {}
+    for e in entries:
+        line = lines.setdefault((e.cra_region, e.old_coordinator_user_id, e.new_coordinator_user_id), {
+            "cra_region": e.cra_region, "provinces": 0, "names": [],
+            "old": people.get(e.old_coordinator_user_id),
+            "new": people.get(e.new_coordinator_user_id),
+        })
+        line["provinces"] += 1
+        line["names"].append(english.get(e.province_fa, e.province_fa))
+    return list(lines.values())

@@ -18,7 +18,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.core import audit_actions
-from app.core.access import Feature as F, require_access
+from app.core.access import Feature as F, check, require_access, require_any
 from app.core.database import get_db
 from app.core.deps import (
     CONTRACTOR,
@@ -96,6 +96,10 @@ EXPORTER = Depends(require_access(F.EXPORTS))
 # scope, matching ``_load_village`` in the acceptance module: a contractor must
 # not be able to map which task ids belong to a competitor by reading the
 # difference between "no" and "not yours".
+#: One batch: assigning it, its results, and the contractor working it.
+_BATCH_TABS = (F.HC_ASSIGN, F.HC_RESULTS, F.MY_HEALTH_CHECK)
+
+
 def _load_assignment(db: Session, user: User, assignment_id: int) -> HcAssignment:
     assignment = db.execute(
         hc.visible_assignments(db, user).where(HcAssignment.id == assignment_id)
@@ -103,6 +107,13 @@ def _load_assignment(db: Session, user: User, assignment_id: int) -> HcAssignmen
     if assignment is None:
         raise HTTPException(404, "Assignment not found")
     return assignment
+
+
+def _check_own_tab(user: User) -> None:
+    """A contractor hands in results from My health checks, so that tab
+    decides too; the PM does it for them with "Submit field results" alone."""
+    if user.role.name == CONTRACTOR:
+        check(user, F.MY_HEALTH_CHECK, "edit")
 
 
 def _load_task(db: Session, user: User, task_id: int) -> HcTask:
@@ -118,7 +129,7 @@ def _load_task(db: Session, user: User, task_id: int) -> HcTask:
 @router.get("/basket", response_model=list[HcBasketItem])
 def hc_basket(
     db: Session = Depends(get_db),
-    user: User = Depends(require_access(F.HC_WORK, "view")),
+    user: User = Depends(require_access(F.HC_ASSIGN, "view")),
 ):
     """On-air sites still needing a health check, in the user's provinces."""
     return hc_queues.with_villages(db, hc.get_basket(db, user))
@@ -128,7 +139,7 @@ def hc_basket(
 def create_hc_assignment(
     payload: HcAssignmentCreate,
     db: Session = Depends(get_db),
-    user: User = Depends(require_access(F.HC_WORK, "edit")),
+    user: User = Depends(require_access(F.HC_ASSIGN, "edit")),
 ):
     """Assign one or many sites to a subcontractor for health check."""
     try:
@@ -159,7 +170,7 @@ def create_hc_assignment(
 def undo_hc_assignment(
     assignment_id: int,
     db: Session = Depends(get_db),
-    user: User = Depends(require_access(F.HC_WORK, "edit")),
+    user: User = Depends(require_access(F.HC_ASSIGN, "edit")),
 ):
     """Withdraw an assignment you made in the last two minutes, before any of
     its sites reported back. The sites return to the pool."""
@@ -178,7 +189,7 @@ def undo_hc_assignment(
 @router.get("/contractors/load", response_model=list[ContractorLoadRow])
 def hc_contractor_load(
     db: Session = Depends(get_db),
-    user: User = Depends(require_access(F.HC_WORK, "edit")),
+    user: User = Depends(require_access(F.HC_ASSIGN, "view")),
 ):
     """Each contractor's health-check workload, for the assign panel."""
     return contractor_load.contractor_load(QueueContext(db, user), "hc")
@@ -187,7 +198,7 @@ def hc_contractor_load(
 @router.get("/assignments", response_model=list[HcAssignmentListItem])
 def list_hc_assignments(
     db: Session = Depends(get_db),
-    user: User = Depends(require_access(F.HC_WORK, "view")),
+    user: User = Depends(require_any((F.HC_ASSIGN, F.HC_RESULTS, F.DT_HISTORY), "view")),
 ):
     # ``HcAssignment.tasks`` uses lazy="selectin", so reading a.tasks over the
     # 200 assignments issues a single extra IN-query for all their tasks (not
@@ -228,7 +239,7 @@ def list_hc_assignments(
 def get_hc_assignment(
     assignment_id: int,
     db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_any(_BATCH_TABS)),
 ):
     return hc.build_assignment_out(_load_assignment(db, user, assignment_id))
 
@@ -254,7 +265,7 @@ def hc_results(
     limit: int = Query(default=200, ge=1, le=MAX_RESULTS_PAGE),
     offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
-    user: User = Depends(require_access(F.HC_WORK, "view")),
+    user: User = Depends(require_any((F.HC_RESULTS, F.DT_HISTORY), "view")),
 ):
     """Completed health check results (Ready / Not Ready) with site info.
 
@@ -316,7 +327,7 @@ def hc_results(
 @router.get("/results/export", dependencies=[EXPORTER])
 def hc_results_export(
     db: Session = Depends(get_db),
-    user: User = Depends(require_access(F.HC_WORK, "view")),
+    user: User = Depends(require_any((F.HC_RESULTS, F.DT_HISTORY), "view")),
 ):
     """Download every completed health-check result as an Excel, all details."""
     stmt = (
@@ -380,7 +391,7 @@ def hc_results_export(
 @router.get("/queues/counts", response_model=HcQueueCounts, deprecated=True)
 def queue_counts(
     db: Session = Depends(get_db),
-    user: User = Depends(require_access(F.HC_WORK, "edit")),
+    user: User = Depends(require_any((F.HC_ASSIGN, F.HC_RESULTS, F.HC_PROBLEMATIC), "view")),
 ):
     """How many items wait in each queue.
 
@@ -394,7 +405,7 @@ def queue_counts(
 @router.get("/queues/in-progress", response_model=list[HcInProgressRow])
 def queue_in_progress(
     db: Session = Depends(get_db),
-    user: User = Depends(require_access(F.HC_WORK, "edit")),
+    user: User = Depends(require_access(F.HC_RESULTS, "view")),
 ):
     """Health checks out with a subcontractor, longest outstanding first."""
     return hc_queues.in_progress(db, user)
@@ -403,7 +414,7 @@ def queue_in_progress(
 @router.get("/queues/remediations", response_model=list[HcRemediationRow])
 def queue_remediations(
     db: Session = Depends(get_db),
-    user: User = Depends(require_access(F.HC_WORK, "edit")),
+    user: User = Depends(require_access(F.HC_PROBLEMATIC, "view")),
 ):
     """Every open fix in scope — the board the people who routed them lacked."""
     return hc_queues.remediations(db, user)
@@ -412,7 +423,7 @@ def queue_remediations(
 @router.get("/queues/reroutes", response_model=list[HcRerouteRow])
 def queue_reroutes(
     db: Session = Depends(get_db),
-    user: User = Depends(require_access(F.HC_WORK, "edit")),
+    user: User = Depends(require_access(F.HC_PROBLEMATIC, "view")),
 ):
     """Fixes whose owner disputes the category, awaiting a decision."""
     return hc_queues.reroutes(db, user)
@@ -421,7 +432,7 @@ def queue_reroutes(
 @router.get("/queues/dt-assignment", response_model=list[DtAssignmentRow])
 def queue_dt_assignment(
     db: Session = Depends(get_db),
-    user: User = Depends(require_access(F.DT_ASSIGNMENT, "edit")),
+    user: User = Depends(require_access(F.DT_ASSIGNMENT, "view")),
 ):
     """Confirmed-Ready sites awaiting an official drive-test assignment."""
     return hc_queues.with_villages(db, hc_queues.dt_assignment(db, user))
@@ -430,7 +441,7 @@ def queue_dt_assignment(
 @router.get("/queues/dt-in-progress", response_model=list[DtInProgressRow])
 def queue_dt_in_progress(
     db: Session = Depends(get_db),
-    user: User = Depends(require_access(F.DT_ASSIGNMENT, "edit")),
+    user: User = Depends(require_access(F.DT_ASSIGNMENT, "view")),
 ):
     """Assigned sites the contractor still owes a drive test for.
 
@@ -443,7 +454,7 @@ def queue_dt_in_progress(
 @router.get("/queues/dt-review", response_model=list[DtReviewRow])
 def queue_dt_review(
     db: Session = Depends(get_db),
-    user: User = Depends(require_access(F.DT_REVIEW, "edit")),
+    user: User = Depends(require_access(F.DT_REVIEW, "view")),
 ):
     """Drive tests submitted and awaiting approval."""
     return hc_queues.dt_review(db, user)
@@ -453,7 +464,7 @@ def queue_dt_review(
 @router.get("/my/assignments", response_model=list[HcAssignmentOut])
 def my_hc_assignments(
     db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_any(_BATCH_TABS)),
 ):
     """HC assignments belonging to the logged-in subcontractor's company.
 
@@ -489,6 +500,7 @@ def submit_hc_result(
     user: User = Depends(require_access(F.FIELD_RESULTS, "edit")),
 ):
     """Subcontractor submits per-technology results for one site (final)."""
+    _check_own_tab(user)
     task = _load_task(db, user, task_id)
     if task.overall_result is not None:
         raise HTTPException(
@@ -536,7 +548,7 @@ def review_hc_result(
     task_id: int,
     payload: HcReviewSubmit,
     db: Session = Depends(get_db),
-    user: User = Depends(require_access(F.HC_WORK, "edit")),
+    user: User = Depends(require_access(F.HC_RESULTS, "edit")),
 ):
     """Coordinator/PM validates a completed result.
 
@@ -571,7 +583,7 @@ def review_hc_result(
 def confirm_ready_results(
     payload: HcConfirmRequest,
     db: Session = Depends(get_db),
-    user: User = Depends(require_access(F.HC_WORK, "edit")),
+    user: User = Depends(require_access(F.HC_RESULTS, "edit")),
 ):
     """Confirm several Ready results at once (Confirm ready, Confirm all).
 
@@ -601,7 +613,7 @@ def confirm_ready_results(
 def review_problematic_results(
     payload: HcBulkReviewRequest,
     db: Session = Depends(get_db),
-    user: User = Depends(require_access(F.HC_WORK, "edit")),
+    user: User = Depends(require_access(F.HC_RESULTS, "edit")),
 ):
     """Send several results to remediation at once, with the categories the
     reviewer picked (UEP-24 F13). One transaction: all or none."""
@@ -632,7 +644,7 @@ def review_problematic_results(
 def undo_confirm_ready(
     batch_id: int,
     db: Session = Depends(get_db),
-    user: User = Depends(require_access(F.HC_WORK, "edit")),
+    user: User = Depends(require_access(F.HC_RESULTS, "edit")),
 ):
     """Put a confirmed batch back in HC Review: same user, within two
     minutes, and none of its sites sent for a drive test since."""
@@ -728,7 +740,7 @@ def decide_reroute(
     remediation_id: int,
     payload: HcRerouteDecision,
     db: Session = Depends(get_db),
-    user: User = Depends(require_access(F.HC_WORK, "edit")),
+    user: User = Depends(require_access(F.HC_PROBLEMATIC, "edit")),
 ):
     """PM or Coordinator approves or rejects a proposed re-route.
 
@@ -763,7 +775,7 @@ def site_history_list(
     limit: int = Query(100, ge=1, le=500),
     offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_any((F.DT_HISTORY, F.MY_HEALTH_CHECK, F.MY_DRIVE_TESTS, F.MY_SUBMISSIONS))),
 ):
     """UEP-83: every site in the caller's scope with its rejections, where it
     is now and its last change. Same scope as one site's history below."""
@@ -834,7 +846,7 @@ def _assert_may_work_fix(user: User, rem: HcRemediation) -> None:
 def download_template(
     assignment_id: int,
     db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_any(_BATCH_TABS)),
 ):
     """Download a pre-filled Excel template for bulk result entry."""
     assignment = _load_assignment(db, user, assignment_id)
@@ -855,6 +867,7 @@ def upload_template(
     user: User = Depends(require_access(F.FIELD_RESULTS, "edit")),
 ):
     """Apply a filled bulk template: computes every site's Ready/NotReady."""
+    _check_own_tab(user)
     assignment = _load_assignment(db, user, assignment_id)
     if not file.filename.lower().endswith((".xlsx", ".xls")):
         raise HTTPException(400, "Only Excel files are accepted")
@@ -893,7 +906,7 @@ def upload_template(
 def export_assignment_feedback(
     assignment_id: int,
     db: Session = Depends(get_db),
-    user: User = Depends(require_access(F.HC_WORK, "view")),
+    user: User = Depends(require_any((F.HC_RESULTS, F.DT_HISTORY), "view")),
 ):
     """Download one assignment's feedback (summary + per-site detail) as Excel.
 
@@ -924,7 +937,7 @@ def hc_batches(
     contractor_id: int | None = None,
     q: str | None = None,
     db: Session = Depends(get_db),
-    user: User = Depends(require_access(F.HC_WORK, "edit")),
+    user: User = Depends(require_access(F.HC_RESULTS, "view")),
 ):
     """Assignment batches with their result counts, and each filter's count."""
     if status and status not in dt_workflow.BATCH_STATUSES:
@@ -936,7 +949,7 @@ def hc_batches(
 def hc_batch_detail(
     assignment_id: int,
     db: Session = Depends(get_db),
-    user: User = Depends(require_access(F.HC_WORK, "edit")),
+    user: User = Depends(require_access(F.HC_RESULTS, "view")),
 ):
     """One batch's sites, villages, results and decisions."""
     return dt_workflow.batch_detail(db, user, _load_assignment(db, user, assignment_id))

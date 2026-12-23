@@ -6,8 +6,8 @@ import { useAuth } from './context/AuthContext'
 import { Loading } from './components/ui'
 import { lazyPage } from './lib/lazyPage'
 import { loginPathFor } from './lib/returnTo'
-import { AREA, FEATURE as F, meets } from './lib/access'
-import { HOME_ROLES, canCompare, canFile, canOpenMonthlyPlan, homeFor, isTeamBasketRole } from './lib/roles'
+import { AREA, FEATURE as F, can, meets } from './lib/access'
+import { HOME_ROLES, canCompare, canOpenMonthlyPlan, homeFor } from './lib/roles'
 import { legacyKpiTarget } from './pages/insights/shared/model'
 import NoAccess from './components/NoAccess'
 import Login from './pages/Login'
@@ -57,15 +57,17 @@ const ChangePassword = lazyPage(() => import('./pages/ChangePassword'))
 function filingTarget(search, user) {
   const params = new URLSearchParams(search)
   if (params.get('tab') === 'filled') return '/validation/ict'
+  const cra = (params.get('authority') || '').toUpperCase() === 'CRA' || !can(user, F.ICT_RESULTS)
+  const page = cra && can(user, F.CRA_RESULTS) ? '/filing/cra' : '/filing/ict'
   // Baskets and Home links name a village; it stays selected.
   const village = params.get('village') ? `?village=${encodeURIComponent(params.get('village'))}` : ''
-  if (isTeamBasketRole(user)) return `/acceptance/basket${search}`
+  if (can(user, F.MY_BASKET)) return `/acceptance/basket${search}`
   // UEP-40: Home's "Returned" row: the returned villages (ICT first; the page
   // moves on to CRA when ICT has none).
   if (params.get('tab') === 'returned') {
-    return `${(params.get('authority') || '').toUpperCase() === 'CRA' ? '/filing/cra' : '/filing/ict'}?bucket=returned`
+    return `${page}?bucket=returned`
   }
-  return `${(params.get('authority') || '').toUpperCase() === 'CRA' ? '/filing/cra' : '/filing/ict'}${village}`
+  return `${page}${village}`
 }
 
 function FilingRedirect() {
@@ -75,13 +77,19 @@ function FilingRedirect() {
 }
 
 const FILING_AUTHORITIES = { ict: 'ICT', cra: 'CRA' }
+const RESULTS = { ICT: F.ICT_RESULTS, CRA: F.CRA_RESULTS }
+const VALIDATION = { ICT: F.ICT_VALIDATION, CRA: F.CRA_VALIDATION }
 
 /** /filing/ict, /filing/cra and their Fill by letter; keyed by authority. */
 function FilingRoute({ letter = false }) {
   const { authority } = useParams()
   const name = FILING_AUTHORITIES[String(authority || '')]
   if (!name) return <Navigate to="/filing/ict" replace />
-  return letter ? <LetterPage key={name} authority={name} /> : <ResultsPage key={name} authority={name} />
+  return (
+    <Protected need={letter ? [RESULTS[name], 'edit'] : RESULTS[name]}>
+      {letter ? <LetterPage key={name} authority={name} /> : <ResultsPage key={name} authority={name} />}
+    </Protected>
+  )
 }
 
 const VALIDATION_AUTHORITIES = { ict: 'ICT', cra: 'CRA' }
@@ -92,7 +100,7 @@ function ValidationRoute() {
   const { authority } = useParams()
   const name = VALIDATION_AUTHORITIES[String(authority || '').toLowerCase()]
   if (!name || authority !== authority.toLowerCase()) return <Navigate to="/validation/ict" replace />
-  return <ValidationPage key={name} authority={name} />
+  return <Protected need={VALIDATION[name]}><ValidationPage key={name} authority={name} /></Protected>
 }
 
 // The one screen an account on an administrator-issued password may use. The
@@ -104,14 +112,17 @@ const CHANGE_PASSWORD_PATH = '/change-password'
 // them may open /admin; the page shows only the views they have.
 const ADMIN_PAGE = {
   any: [F.ADMIN_OVERVIEW, F.USERS, F.ACCESS, F.CPM_IMPORT, [F.CPM_CHANGE_REQUESTS, 'edit'],
-    F.PROBLEM_CATEGORIES, F.MOJRI_UPLOAD, F.SYSTEM_HEALTH, F.AUDIT_LOG, F.DATA_IMPORT],
+    F.PROBLEM_CATEGORIES, F.REASONS, F.IMPORT_HISTORY, F.MOJRI_TEMPLATE, F.SYSTEM_HEALTH, F.AUDIT_LOG, F.DATA_IMPORT],
 }
 
 // Someone without a route's feature sees the standard no-access screen rather
 // than being bounced to "/": a silent redirect reads as a broken link. `need`
-// names the feature (lib/access.js `meets`): 'explorer', ['hc_work', 'edit'],
+// names the feature (lib/access.js `meets`): 'explorer', ['mojri_upload', 'edit'],
 // { any: [...] } or a function of the user. Read from GET /me/access, so a
 // tick in Admin › Access opens or closes the page without a deploy.
+/** Rollout today reads the numbers every one of these pages reads. */
+const KPI_PAGE = { any: [F.INSIGHTS_STATUS, F.INSIGHTS_MAP, F.INSIGHTS_ACTIVITY, F.INSIGHTS_RANKING] }
+
 /** UEP-48: an old /reports/kpi/<tab> link, query kept, to its new page. */
 function LegacyKpiRedirect({ page }) {
   const { tab } = useParams()
@@ -215,8 +226,8 @@ export default function App() {
           <Route path="/home" element={<HomeRoute />} />
           {/* Where each role lands: see homeFor in lib/roles.js. */}
           <Route path="/" element={<Navigate to={homeFor(user)} replace />} />
-          <Route path="/reports/drive-test" element={<Protected need={AREA.INSIGHTS_DASHBOARDS}><DriveTestProject /></Protected>} />
-          <Route path="/reports/acceptance" element={<Protected need={AREA.INSIGHTS_DASHBOARDS}><AcceptanceDashboard /></Protected>} />
+          <Route path="/reports/drive-test" element={<Protected need={F.INSIGHTS_DRIVE_TEST}><DriveTestProject /></Protected>} />
+          <Route path="/reports/acceptance" element={<Protected need={F.INSIGHTS_ACCEPTANCE}><AcceptanceDashboard /></Protected>} />
           {/* Insights (UEP-48): a flat list of pages. Admin is refused every
               KPI endpoint, so these are closed to it here as well. Acceptance baskets is gone; its address
               lands on Status. */}
@@ -224,13 +235,13 @@ export default function App() {
           {/* UEP-55: Viewer's landing; PM may open it too. */}
           <Route
             path="/rollout"
-            element={<Protected need={{ all: [AREA.ROLES_PERFORMANCE, canCompare] }}><RolloutToday /></Protected>}
+            element={<Protected need={{ all: [KPI_PAGE, canCompare] }}><RolloutToday /></Protected>}
           />
-          <Route path="/reports/status" element={<Protected need={AREA.ROLES_PERFORMANCE}><StatusPage /></Protected>} />
-          <Route path="/reports/map" element={<Protected need={AREA.ROLES_PERFORMANCE}><MapPage /></Protected>} />
-          <Route path="/reports/activity" element={<Protected need={AREA.ROLES_PERFORMANCE}><InsightsActivity /></Protected>} />
+          <Route path="/reports/status" element={<Protected need={F.INSIGHTS_STATUS}><StatusPage /></Protected>} />
+          <Route path="/reports/map" element={<Protected need={F.INSIGHTS_MAP}><MapPage /></Protected>} />
+          <Route path="/reports/activity" element={<Protected need={F.INSIGHTS_ACTIVITY}><InsightsActivity /></Protected>} />
           <Route path="/reports/daybook" element={<LegacyKpiRedirect page="daybook" />} />
-          <Route path="/reports/ranking" element={<Protected need={AREA.ROLES_PERFORMANCE}><RankingPage /></Protected>} />
+          <Route path="/reports/ranking" element={<Protected need={F.INSIGHTS_RANKING}><RankingPage /></Protected>} />
           {/* Every old Roles performance address (/reports/kpi/<tab>, query
               kept) lands on its new page; /reports/kpi/mapping moved to
               Data › Province owners. */}
@@ -260,15 +271,15 @@ export default function App() {
               to the dashboard; it is now the drive test work screen, which is
               what a person typing it is looking for. The dashboard keeps its
               own path under Reports and its sidebar item. */}
-          <Route path="/drive-test" element={<Protected need={{ any: [[F.DT_ASSIGNMENT, 'edit'], [F.DT_REVIEW, 'edit'], [F.HC_WORK, 'edit']] }}><DriveTest /></Protected>} />
+          <Route path="/drive-test" element={<Protected need={{ any: [F.DT_ASSIGNMENT, F.DT_REVIEW, F.DT_HISTORY] }}><DriveTest /></Protected>} />
           {/* The dashboard's drill-through: the sites behind any figure on it.
               A deeper path than /drive-test, which is exact and does not
               swallow it. */}
-          <Route path="/drive-test/sites" element={<Protected need={AREA.INSIGHTS_DASHBOARDS}><DriveTestSiteList /></Protected>} />
-          <Route path="/health-check" element={<Protected need={[F.HC_WORK, 'edit']}><HealthCheck /></Protected>} />
-          <Route path="/my-health-check" element={<Protected need={F.CONTRACTOR_WORK}><MyHealthCheck /></Protected>} />
-          <Route path="/my-drive-tests" element={<Protected need={F.CONTRACTOR_WORK}><MyDriveTests /></Protected>} />
-          <Route path="/my-submissions" element={<Protected need={F.CONTRACTOR_WORK}><MySubmissions /></Protected>} />
+          <Route path="/drive-test/sites" element={<Protected need={F.INSIGHTS_DRIVE_TEST}><DriveTestSiteList /></Protected>} />
+          <Route path="/health-check" element={<Protected need={{ any: [F.HC_ASSIGN, F.HC_RESULTS, F.HC_PROBLEMATIC] }}><HealthCheck /></Protected>} />
+          <Route path="/my-health-check" element={<Protected need={F.MY_HEALTH_CHECK}><MyHealthCheck /></Protected>} />
+          <Route path="/my-drive-tests" element={<Protected need={F.MY_DRIVE_TESTS}><MyDriveTests /></Protected>} />
+          <Route path="/my-submissions" element={<Protected need={F.MY_SUBMISSIONS}><MySubmissions /></Protected>} />
           <Route
             path="/my-fix-queue"
             element={
@@ -296,19 +307,15 @@ export default function App() {
               React Router, so selecting a village unmounted the workspace and
               remounted it — silently resetting the chosen bucket and the
               search box on every click. */}
-          <Route path="/filing" element={<Protected need={AREA.ACCEPTANCE_CASES}><FilingRedirect /></Protected>} />
-          <Route path="/filing/:authority" element={<Protected need={canFile}><FilingRoute /></Protected>} />
-          <Route path="/filing/:authority/letter" element={<Protected need={canFile}><FilingRoute letter /></Protected>} />
-          <Route path="/acceptance/basket" element={<Protected need={isTeamBasketRole}><BasketPage /></Protected>} />
+          <Route path="/filing" element={<FilingRedirect />} />
+          <Route path="/filing/:authority" element={<FilingRoute />} />
+          <Route path="/filing/:authority/letter" element={<FilingRoute letter />} />
+          <Route path="/acceptance/basket" element={<Protected need={F.MY_BASKET}><BasketPage /></Protected>} />
           <Route path="/my-work/*" element={<FilingRedirect />} />
           {/* ICT and CRA validation (UEP-16): the PM's and coordinators'. */}
           <Route
             path="/validation/:authority"
-            element={
-              <Protected need={F.VALIDATION}>
-                <ValidationRoute />
-              </Protected>
-            }
+            element={<ValidationRoute />}
           />
           <Route path="/validation" element={<Navigate to="/validation/ict" replace />} />
           {/* Admin is not offered the monthly plan queue (URL-only API access),

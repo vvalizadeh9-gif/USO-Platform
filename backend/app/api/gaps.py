@@ -60,7 +60,7 @@ def gap_overview(
 @router.get("/map")
 def gap_map(
     db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_access(F.INSIGHTS_MAP)),
 ) -> dict:
     """The five layers' figures for every province (by its CPM province) and every
     CRA region, for the coverage map. PM sees the country; every other role
@@ -73,7 +73,7 @@ def gap_map_export(
     province: str | None = Query(None, description="Persian name: only this province's villages"),
     region: str | None = Query(None, description="CRA region: only this region's villages"),
     db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_access(F.INSIGHTS_MAP)),
 ):
     """The map as Excel (UEP-77): every province and CRA region step by step,
     then one row per village, of the whole scope or of the chosen place. Same

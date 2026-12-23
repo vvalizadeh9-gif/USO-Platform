@@ -1,4 +1,6 @@
 import { useAuth } from '../../context/AuthContext'
+import { can } from '../../lib/access'
 
-/** A Viewer reads every list and decides nothing; the server says the same. */
-export const useReadOnly = () => useAuth().user?.role?.name === 'Viewer'
+/** Whether the page is at See for this person: every list, no decision. The
+ * server refuses the same. */
+export const useReadOnly = (feature) => !can(useAuth().user, feature, 'edit')

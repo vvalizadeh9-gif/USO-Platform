@@ -13,6 +13,7 @@ import { useDecisions } from './useDecisions'
 import { useExport } from './useExport'
 import { useLoad } from './useLoad'
 import { useRadioKeys } from './useRadioKeys'
+import { FEATURE } from '../../lib/access'
 import { useReadOnly } from './useReadOnly'
 import { useTicks } from './useTicks'
 import { matchesFind, plural, shortDay, timeLeft } from './words'
@@ -138,7 +139,7 @@ function BatchCard({ batch, sites, load, sort, onSort, decisions, readOnly }) {
  * decision at the right (UEP-83).
  * @param {{ view: string, onView: Function, find?: string, late?: boolean, batchId: number | null, onBatch: (id: number) => void }} props */
 export default function ResultsPage({ view, onView, find: firstFind = '', late: firstLate = false, batchId, onBatch }) {
-  const readOnly = useReadOnly()
+  const readOnly = useReadOnly(FEATURE.HC_RESULTS)
   const [find, setFind] = useState(firstFind)
   const [late, setLate] = useState(firstLate)
   const list = useLoad(() => api.get('/hc/batches', { params: { status: STATUS[view] } }).then((r) => r.data.rows), view)

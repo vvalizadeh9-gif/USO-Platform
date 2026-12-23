@@ -9,10 +9,9 @@ from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.orm import Session
 
 from app.api.kpi import EXPORTER, _xlsx
+from app.core.access import Feature, require_access
 from app.core.database import get_db
-from app.core.deps import get_current_user
 from app.models.reference import User
-from app.services import kpi
 from app.services.performance import ranking_board as B
 from app.services.performance import ranking_export as export
 
@@ -25,9 +24,8 @@ def _board(
     year: int | None = Query(None, description="Shamsi year (default: the open month)"),
     month: int | None = Query(None, description="Shamsi month (default: the open month)"),
     db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
+    _: User = Depends(require_access(Feature.INSIGHTS_RANKING)),
 ) -> B.Board:
-    kpi.require_kpi_access(user)
     return B.build(db, work, B.parse_period(span, year, month))
 
 

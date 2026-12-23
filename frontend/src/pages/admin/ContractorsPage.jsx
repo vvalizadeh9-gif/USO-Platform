@@ -10,6 +10,8 @@ import { formatNumber } from '../../lib/numbers'
 import '../../styles/home.css'
 import '../../styles/admin-contractors.css'
 
+/** Offered for at least one job. */
+const isShown = (c) => Object.values(c.jobs).some(Boolean)
 const API = '/admin/contractors'
 const TOAST_MS = 6000
 
@@ -61,8 +63,8 @@ export default function ContractorsPage() {
     return () => clearTimeout(t)
   }, [toast])
 
-  const shown = useMemo(() => (rows || []).filter((c) => c.show_in_drive_test), [rows])
-  const hidden = useMemo(() => (rows || []).filter((c) => !c.show_in_drive_test), [rows])
+  const shown = useMemo(() => (rows || []).filter((c) => isShown(c)), [rows])
+  const hidden = useMemo(() => (rows || []).filter((c) => !isShown(c)), [rows])
   const newHidden = hidden.filter((c) => isNew(c, seen))
   const list = (tab === 'shown' ? shown : hidden).filter(
     (c) => !query.trim() || c.name.toLowerCase().includes(query.trim().toLowerCase()),
@@ -72,7 +74,7 @@ export default function ContractorsPage() {
 
   async function setShown(c, on, fromUndo = false) {
     try {
-      const { data } = await api.patch(`${API}/${c.id}`, { show_in_drive_test: on })
+      const { data } = await api.patch(`${API}/${c.id}`, { jobs: { hc: on, dt: on, acceptance: on, plan: on } })
       replace(data)
       if (!fromUndo) {
         setToast({
@@ -174,16 +176,16 @@ export default function ContractorsPage() {
                           <span className="cad-none">—</span>
                         )}
                       </td>
-                      <td className={`cad-num ${!c.show_in_drive_test && open > 0 ? 'is-late' : ''}`.trim()}>{formatNumber(open)}</td>
+                      <td className={`cad-num ${!isShown(c) && open > 0 ? 'is-late' : ''}`.trim()}>{formatNumber(open)}</td>
                       <td>
                         <button
                           type="button"
                           role="switch"
                           className="cad-switch"
-                          aria-checked={c.show_in_drive_test}
+                          aria-checked={isShown(c)}
                           aria-label={`Show ${c.name} in Drive test`}
                           disabled={!canEdit}
-                          onClick={() => setShown(c, !c.show_in_drive_test)}
+                          onClick={() => setShown(c, !isShown(c))}
                         />
                       </td>
                     </tr>

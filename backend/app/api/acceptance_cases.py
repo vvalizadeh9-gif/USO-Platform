@@ -8,11 +8,22 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.access import Area, Feature, require_access
+from app.core.access import (
+    RESULTS_TAB,
+    VALIDATION_TAB,
+    Area,
+    Feature,
+    allows_any,
+    check_any,
+    require_access,
+    require_any,
+    results_tabs,
+)
 from app.core.database import get_db
-from app.models.acceptance_case import STATE_APPROVED, STATE_REJECTED
+from app.models.acceptance_case import AcceptanceCase, STATE_APPROVED, STATE_REJECTED
 from app.models.reference import User
 from app.services import evidence_store
 from app.services.acceptance_cases import (
@@ -34,8 +45,12 @@ from app.services.evidence_files import file_headers
 
 router = APIRouter(tags=["acceptance-cases"])
 
-require_filing = require_access(Area.ACCEPTANCE_CASES)
-require_recovery_check = require_access(Feature.ACCEPTANCE_APPROVE, "edit")
+_RESULTS = (*RESULTS_TAB.values(), Feature.MY_BASKET)
+require_filing = require_any(_RESULTS)
+#: A village's own story is read while validating it too.
+require_story = require_any((*_RESULTS, *VALIDATION_TAB.values()))
+require_filing_edit = require_any(_RESULTS, "edit")
+require_recovery_check = require_any(tuple(VALIDATION_TAB.values()), "edit")
 require_baskets = require_access(Area.ACCEPTANCE_BASKETS)
 
 
@@ -43,11 +58,26 @@ def _error(status: int, code: str, message: str, errors: list | None = None) -> 
     return HTTPException(status, {"code": code, "message": message, "errors": errors or []})
 
 
-def _authority(raw: str) -> str:
+def _authority(user: User, raw: str, level: str = "view") -> str:
+    """The authority asked for, whose own tab the caller must have."""
     value = (raw or "").upper().strip()
     if value not in ("ICT", "CRA"):
         raise _error(400, "invalid_authority", "authority must be ICT or CRA")
+    check_any(user, results_tabs(user, value), level)
     return value
+
+
+def _story_authority(user: User, raw: str) -> str:
+    """``_authority`` for what the validation page reads as well."""
+    value = (raw or "").upper().strip()
+    return value if allows_any(user, [VALIDATION_TAB.get(value, Feature.MY_BASKET)]) else _authority(user, raw)
+
+
+def _check_cases(db: Session, user: User, case_ids: list[int], tabs_of, level: str = "edit") -> None:
+    """403 unless the caller has the tab of every authority behind the cases."""
+    found = db.scalars(select(AcceptanceCase.authority).where(AcceptanceCase.id.in_(case_ids)).distinct())
+    for authority in found:
+        check_any(user, tabs_of(authority), level)
 
 
 def _refused(db: Session, exc: update.UpdateError) -> HTTPException:
@@ -83,24 +113,25 @@ def get_inbox(
     _kind(user)
     counts.ensure_synced(db)
     try:
-        out = inbox.build(db, user, _authority(authority), tab,
+        out = inbox.build(db, user, _authority(user, authority), tab,
                           inbox.Filters(q, basket, bucket, contractor_id), view)
     except inbox.InboxError as exc:
         raise _error(400, "invalid_tab", str(exc)) from None
-    out["can"] = _abilities(user)
+    out["can"] = _abilities(user, may_change=allows_any(user, results_tabs(user, authority.upper().strip()), "edit"))
     return out
 
 
-def _abilities(user: User) -> dict:
-    kind = scope.viewer_kind(user)
-    deciding = user.role.name in scope.DECIDING_ROLES
+def _abilities(user: User, *, may_change: bool) -> dict:
+    """What the page offers. At See, nothing but reading."""
+    kind = scope.viewer_kind(user) if may_change else None
+    deciding = may_change and user.role.name in scope.DECIDING_ROLES
     return {
         "record_letters": deciding or kind == scope.KIND_CONTRACTOR,
         "comment": deciding or kind == scope.KIND_CONTRACTOR,
         "fix": deciding or kind in (scope.KIND_CONTRACTOR, scope.KIND_TEAM),
         "change_basket": deciding,
         # UEP-82: who may give a village another owner than its reason's.
-        "choose_owner": reasons.may_choose_owner(user),
+        "choose_owner": may_change and reasons.may_choose_owner(user),
         "check_recoveries": deciding,
         # UEP-24 F10: a basket owner marks its own cases fixed (one button).
         "owner_fix": kind == scope.KIND_TEAM,
@@ -156,7 +187,7 @@ def get_filings(
 ) -> dict:
     """UEP-41: Filing's History tab, one month of filing rounds, newest first."""
     try:
-        qy = filings.Query(_authority(authority), filings.parse_month(month, counts.clock(db).today),
+        qy = filings.Query(_authority(user, authority), filings.parse_month(month, counts.clock(db).today),
                            status, q, cursor)
         return filings.list_filings(db, user, qy)
     except scope.ScopeError as exc:
@@ -166,7 +197,7 @@ def get_filings(
 
 
 @router.get("/acceptance/filings/{submission_id}")
-def get_filing(submission_id: int, db: Session = Depends(get_db), user: User = Depends(require_filing)) -> dict:
+def get_filing(submission_id: int, db: Session = Depends(get_db), user: User = Depends(require_story)) -> dict:
     """One filing round, read-only: files, comment and its chain of rounds."""
     try:
         out = filings.filing_detail(db, user, submission_id)
@@ -174,6 +205,7 @@ def get_filing(submission_id: int, db: Session = Depends(get_db), user: User = D
         raise _error(403, "forbidden", str(exc)) from None
     if out is None:
         raise _error(404, "not_found", "Filing not found")
+    _story_authority(user, out["authority"])
     return out
 
 
@@ -182,11 +214,11 @@ def get_case(
     village_id: int,
     authority: str = Query(..., description="ICT|CRA"),
     db: Session = Depends(get_db),
-    user: User = Depends(require_filing),
+    user: User = Depends(require_story),
 ) -> dict:
     """A village's two status boxes, the current authority's first."""
     _kind(user)
-    current = _authority(authority)
+    current = _story_authority(user, authority)
     c = counts.clock(db)
     rows = scope.all_cases_of_village(db, user, c, village_id)
     if not rows:
@@ -213,10 +245,10 @@ def get_history(
     village_id: int,
     authority: str = Query(..., description="ICT|CRA"),
     db: Session = Depends(get_db),
-    user: User = Depends(require_filing),
+    user: User = Depends(require_story),
 ) -> dict:
     _kind(user)
-    wanted = _authority(authority)
+    wanted = _story_authority(user, authority)
     c = counts.clock(db)
     row = next((r for r in scope.all_cases_of_village(db, user, c, village_id) if r.authority == wanted), None)
     if row is None:
@@ -251,9 +283,10 @@ class UpdateIn(BaseModel):
 
 
 @router.post("/acceptance/cases/update")
-def post_update(payload: UpdateIn, db: Session = Depends(get_db), user: User = Depends(require_filing)) -> dict:
+def post_update(payload: UpdateIn, db: Session = Depends(get_db), user: User = Depends(require_filing_edit)) -> dict:
     """Save one choice for one or many villages, all or nothing."""
     _kind(user)
+    _authority(user, payload.authority, "edit")
     req = update.UpdateRequest(
         village_ids=tuple(payload.village_ids), authority=payload.authority,
         choice=payload.choice, comment=payload.comment, category=payload.category, owner=payload.owner,
@@ -285,7 +318,8 @@ class BasketIn(BaseModel):
 
 @router.post("/acceptance/cases/{case_id}/basket")
 def post_basket(case_id: int, payload: BasketIn, db: Session = Depends(get_db),
-                user: User = Depends(require_filing)) -> dict:
+                user: User = Depends(require_filing_edit)) -> dict:
+    _check_cases(db, user, [case_id], lambda a: results_tabs(user, a))
     try:
         update.change_basket(db, user, case_id, payload.category, payload.owner,
                              payload.comment, payload.request_id)
@@ -304,7 +338,7 @@ class OwnerActionIn(BaseModel):
 
 @router.post("/acceptance/cases/{case_id}/owner")
 def post_owner_action(case_id: int, payload: OwnerActionIn, db: Session = Depends(get_db),
-                      user: User = Depends(require_filing)) -> dict:
+                      user: User = Depends(require_filing_edit)) -> dict:
     """The team that owns a basket comments on, or recovers ("fixed"), a case
     in it. A recovery waits for a PM or coordinator (UEP-82)."""
     try:
@@ -327,6 +361,7 @@ class RecoveryReviewIn(BaseModel):
 def post_recovery_review(payload: RecoveryReviewIn, db: Session = Depends(get_db),
                          user: User = Depends(require_recovery_check)) -> dict:
     """UEP-82: approve recovered villages, or send them back with a reason."""
+    _check_cases(db, user, payload.case_ids, lambda a: (VALIDATION_TAB[a],))
     try:
         outcome = recovery.review(db, user, payload.case_ids, payload.decision,
                                   payload.reason, payload.request_id)
@@ -339,7 +374,7 @@ def post_recovery_review(payload: RecoveryReviewIn, db: Session = Depends(get_db
 
 @router.get("/acceptance/recoveries/{event_id}/files/{index}")
 def get_recovery_file(event_id: int, index: int, db: Session = Depends(get_db),
-                      user: User = Depends(require_filing)) -> Response:
+                      user: User = Depends(require_story)) -> Response:
     """One file the owner attached to a recovery, as a download."""
     found = recovery.file_of(db, user, event_id, index)
     if found is None:
@@ -365,15 +400,15 @@ def resolve_villages(payload: PairsIn, db: Session = Depends(get_db),
     """The pasted villages this user can fill now, and why the others cannot."""
     _kind(user)
     counts.ensure_synced(db)
-    return pairs.resolve(db, user, _authority(payload.authority), payload.lines)
+    return pairs.resolve(db, user, _authority(user, payload.authority), payload.lines)
 
 
 @router.get("/acceptance/categories")
 def get_categories(authority: str | None = Query(None, description="ICT|CRA"), db: Session = Depends(get_db),
-                   user: User = Depends(require_filing)) -> dict:
+                   user: User = Depends(require_story)) -> dict:
     """The reasons a letter can give, each with the owner it sets, and the
     owners a PM or coordinator can choose from."""
-    found = reasons.list_active(db, _authority(authority) if authority else None)
+    found = reasons.list_active(db, _story_authority(user, authority) if authority else None)
     return {
         "reasons": [{"id": c.id, "code": c.code, "authority": c.authority, "label": c.label,
                      "owner_role": c.basket_role, "owner": owners.owner_name(c.basket_role)} for c in found],

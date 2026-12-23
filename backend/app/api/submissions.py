@@ -211,7 +211,7 @@ def package_download(token: str, part: int = 1, db: Session = Depends(get_db),
 @router.get("/mine")
 def my_submissions(
     db: Session = Depends(get_db),
-    user: User = Depends(require_access(F.CONTRACTOR_WORK, "view")),
+    user: User = Depends(require_access(F.MY_SUBMISSIONS, "view")),
 ) -> dict:
     """UEP-83: a contractor's own drive-tested sites and which went to ICT."""
     return mine.my_submissions(db, user)

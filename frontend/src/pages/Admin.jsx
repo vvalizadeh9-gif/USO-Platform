@@ -27,7 +27,7 @@ import { FEATURE as F, meets } from '../lib/access'
 const TABS = [
   { key: 'overview', label: 'Overview', need: F.ADMIN_OVERVIEW },
   { key: 'import', label: 'CPM import', need: [F.CPM_IMPORT, 'edit'] },
-  { key: 'history', label: 'Import history', need: F.CPM_IMPORT },
+  { key: 'history', label: 'Import history', need: F.IMPORT_HISTORY },
   { key: 'validate', label: 'CPM changes', need: [F.CPM_CHANGE_REQUESTS, 'edit'] },
   { key: 'users', label: 'Users & roles', need: F.USERS },
   { key: 'access', label: 'Access', need: F.ACCESS, fill: true },
@@ -37,7 +37,7 @@ const TABS = [
   // A download, and only a download: it reads villages we have already
   // approved and writes nothing. The import that brings the filled file back
   // is the Mojri upload feature at Edit.
-  { key: 'mojri', label: 'Mojri template', need: F.MOJRI_UPLOAD },
+  { key: 'mojri', label: 'Mojri template', need: F.MOJRI_TEMPLATE },
   // UEP-29: drive test and acceptance data from Excel, reviewed before saving.
   { key: 'data-import', label: 'Data import', need: F.DATA_IMPORT, fill: true },
   { key: 'health', label: 'System health', need: F.SYSTEM_HEALTH, fill: true },

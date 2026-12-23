@@ -14,7 +14,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
-from app.core.access import Area, Feature as F, require_access
+from app.core.access import RESULTS_TAB, VALIDATION_TAB, Area, Feature as F, check, require_access, require_any
 from app.core.database import get_db
 from app.core.jalali import format_shamsi
 from app.models.reference import User
@@ -58,8 +58,8 @@ from app.services.my_work_scope import SCOPE_REMAINING, SCOPES
 
 router = APIRouter(prefix="/acceptance", tags=["my-work"])
 
-require_filer = require_access(F.ACCEPTANCE_FILING, "edit")
-require_decider = require_access(F.ACCEPTANCE_APPROVE, "edit")
+require_filer = require_any(tuple(RESULTS_TAB.values()), "edit")
+require_decider = require_any(tuple(VALIDATION_TAB.values()), "edit")
 #: The scan upload is also how a basket owner attaches a file to "Mark fixed"
 #: (UEP-24 F10); the token is only redeemable by whoever uploaded it.
 require_scan_uploader = require_access(F.SCAN_UPLOAD, "edit")
@@ -304,6 +304,7 @@ def file_letter(
     A contractor's rounds are pending; a coordinator's or PM's are recorded
     decided, reviewed by them.
     """
+    check(user, RESULTS_TAB[payload.authority], "edit")
     filing = letters.LetterFiling(
         authority=payload.authority,
         letter_number=payload.letter_number,
@@ -339,6 +340,7 @@ def review_letter(
 ) -> LetterReviewed:
     """Confirm or return pending rounds -- the items given, or every one on a
     letter. A stale item answers 409 listing who decided it and when."""
+    check(user, VALIDATION_TAB[payload.authority], "edit")
     try:
         outcome = letters.review_letter(
             db, user, authority=payload.authority, decision=payload.decision,
@@ -375,6 +377,7 @@ def send_to_authority(
     Villages already with the authority, or not in a state that needs asking,
     are reported per village rather than failing the whole request.
     """
+    check(user, RESULTS_TAB[payload.authority], "edit")
     try:
         outcomes = authority_requests.record_requests(
             db, user, village_ids=payload.village_ids, authority=payload.authority,

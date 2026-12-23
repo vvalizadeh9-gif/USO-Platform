@@ -509,7 +509,7 @@ def test_f12_no_contractor_without_company_and_no_coordinator_without_area(clien
     r = _create(client, admin, "lab_sc_none", "Contractor")
     assert r.status_code == 422 and "contractor company" in r.json()["detail"]
     r = _create(client, admin, "lab_coord_none", "Coordinator")
-    assert r.status_code == 422 and "CRA region or province" in r.json()["detail"]
+    assert r.status_code == 422 and "at least one province" in r.json()["detail"]
     ok = _create(client, admin, "lab_coord_ok", "Coordinator", province_ids=IDS["provinces"][:1])
     assert ok.status_code == 201, ok.text
 

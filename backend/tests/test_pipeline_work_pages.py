@@ -292,17 +292,17 @@ def test_rows_carry_each_village_with_its_new_flag(client, pm):
 
 
 def test_a_hidden_contractor_leaves_both_assign_columns(client, pm):
-    """UEP-31: only contractors switched on for Drive test are offered."""
+    """UEP-31: only contractors switched on for the job are offered."""
     shown = client.get(f"{API}/hc/contractors/load", headers=pm).json()
     victim = shown[0]["contractor_id"]
-    r = client.patch(f"{API}/admin/contractors/{victim}", headers=pm, json={"show_in_drive_test": False})
+    r = client.patch(f"{API}/admin/contractors/{victim}", headers=pm, json={"jobs": {"hc": False, "dt": False}})
     assert r.status_code == 200, r.text
     try:
         for url in ("/hc/contractors/load", "/drive-test/contractors/load"):
             ids = [c["contractor_id"] for c in client.get(f"{API}{url}", headers=pm).json()]
             assert victim not in ids
     finally:
-        client.patch(f"{API}/admin/contractors/{victim}", headers=pm, json={"show_in_drive_test": True})
+        client.patch(f"{API}/admin/contractors/{victim}", headers=pm, json={"jobs": {"hc": True, "dt": True}})
 
 
 def test_batch_detail_says_what_was_not_normal(client, pm):

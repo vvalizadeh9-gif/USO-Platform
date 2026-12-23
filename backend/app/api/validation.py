@@ -15,7 +15,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy.orm import Session
 
 from app.core import audit_actions
-from app.core.access import Feature as F, require_access
+from app.core.access import VALIDATION_TAB, check, require_any
 from app.core.database import get_db
 from app.core.deps import PM
 from app.models.reference import User
@@ -29,17 +29,19 @@ from .my_work import require_worker
 
 router = APIRouter(prefix="/acceptance", tags=["validation"])
 
-require_validator = require_access(F.VALIDATION, "view")
+require_validator = require_any(tuple(VALIDATION_TAB.values()))
 
 
 def _error(status: int, code: str, message: str) -> HTTPException:
     return HTTPException(status, {"code": code, "message": message, "errors": []})
 
 
-def _authority(raw: str) -> str:
+def _authority(user: User, raw: str) -> str:
+    """The authority asked for, whose own tab the caller must have."""
     authority = (raw or "").upper().strip()
     if authority not in ("ICT", "CRA"):
         raise _error(400, "invalid_authority", "authority must be ICT or CRA")
+    check(user, VALIDATION_TAB[authority])
     return authority
 
 
@@ -73,7 +75,7 @@ def validation_list(
     if (province_id is not None or region_id is not None) and user.role.name != PM:
         raise _error(403, "forbidden_filter", "Province and region filters are the PM's")
     result = _run(
-        V.list_groups, db, user, _authority(authority), group,
+        V.list_groups, db, user, _authority(user, authority), group,
         V.Filters(late=late, has_rejection=has_rejection, contractor_id=contractor_id,
                   province_id=province_id, region_id=region_id, q=q),
         cursor=cursor, limit=limit,
@@ -106,7 +108,7 @@ def validation_villages(
     letter, late first -- same scope and filters as ``validation_list``."""
     if region_id is not None and user.role.name != PM:
         raise _error(403, "forbidden_filter", "Province and region filters are the PM's")
-    out = _run(V.village_inbox, db, user, _authority(authority),
+    out = _run(V.village_inbox, db, user, _authority(user, authority),
                V.Filters(late=late, contractor_id=contractor_id, region_id=region_id, q=q),
                normalize_letter_number(letter_id) if letter_id else None)
     if user.role.name != PM:
@@ -125,7 +127,7 @@ def validation_group(
     user: User = Depends(require_validator),
 ) -> dict:
     """One letter's filings, or one site's for both authorities (kept apart)."""
-    return _run(V.group_detail, db, user, _authority(authority), group, key)
+    return _run(V.group_detail, db, user, _authority(user, authority), group, key)
 
 
 # --------------------------------------------------------------------------
@@ -187,7 +189,7 @@ def letter_evidence_zip(
     db: Session = Depends(get_db), user: User = Depends(require_worker),
 ) -> Response:
     """Every file of one letter, once each, as one zip named after it."""
-    authority = _authority(authority)
+    authority = _authority(user, authority)
     number = normalize_letter_number(letter_number)
     records = V.letter_files(db, user, authority, number)
     if not records:

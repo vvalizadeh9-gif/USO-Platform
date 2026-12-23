@@ -246,7 +246,7 @@ class CpmImportService:
         # UEP-31: a new drive-test name arrives hidden, unless no drive-test
         # contractor is shown yet (the first import on an empty system).
         self._new_dt_shown = not any(
-            c.type == "drive_test" and c.show_in_drive_test for c in self._contractor_cache.values()
+            c.type == "drive_test" and (c.show_in_hc or c.show_in_dt) for c in self._contractor_cache.values()
         )
 
     def _load_domain_caches(self) -> None:
@@ -847,9 +847,10 @@ class CpmImportService:
         normalized_key = " ".join(name.split()).lower()
         con = self._contractor_cache.get(normalized_key)
         if con is None:
+            shown = kind != "drive_test" or self._new_dt_shown
             con = Contractor(
                 name=" ".join(name.split()), type=kind, active=True, source="cpm",
-                show_in_drive_test=kind != "drive_test" or self._new_dt_shown,
+                show_in_hc=shown, show_in_dt=shown, show_in_acceptance=shown, show_in_plan=shown,
             )
             self._db.add(con)
             self._contractor_cache[normalized_key] = con

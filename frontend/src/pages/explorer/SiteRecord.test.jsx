@@ -22,7 +22,7 @@ function serve(body, history = () => Promise.resolve({ data: EVENTS })) {
     if (/\/history$/.test(url)) return history()
     if (/\/sheet$/.test(url)) return Promise.resolve({ data: { sheet: 'S', columns: ['A'], rows: [['V10002']], truncated: false } })
     if (/\/email$/.test(url)) return Promise.resolve({ data: { from: 'ict', to: 'mtn', cc: null, subject: 'Result', date: null, text_body: 'Approved', attachments: [] } })
-    if (url === '/reference/contractors') return Promise.resolve({ data: [{ id: 5, name: 'آریا موج' }] })
+    if (url === '/reference/contractors?job=dt') return Promise.resolve({ data: [{ id: 5, name: 'آریا موج' }] })
     return Promise.resolve({ data: [] })
   })
 }

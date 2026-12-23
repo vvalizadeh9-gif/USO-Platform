@@ -34,7 +34,7 @@ from sqlalchemy.orm import Session
 
 from app.core import audit_actions, user_status
 from app.core import access
-from app.core.access import Feature
+from app.core.access import RESULTS_TAB, VALIDATION_TAB, Feature
 from app.core.deps import ADMIN
 from app.models.access import (
     LEVEL_EDIT,
@@ -56,7 +56,7 @@ LANDINGS = ("standard", "region", "work")
 #: Never removable from the Admin role, nor from the last active Admin.
 LOCKOUT_FEATURES = (Feature.USERS, Feature.ACCESS)
 #: Edit only for these data scopes (UEP-24 F10: team baskets mark fixed only).
-OUTCOME_FEATURES = (Feature.ACCEPTANCE_FILING, Feature.ACCEPTANCE_APPROVE)
+OUTCOME_FEATURES = (*RESULTS_TAB.values(), *VALIDATION_TAB.values())
 OUTCOME_SCOPES = ("all", "provinces", "cra_regions", "contractor")
 #: The one feature that widens rows. Never for a scoped role.
 ALL_SITES_FORBIDDEN_SCOPES = ("contractor", "provinces", "cra_regions")
