@@ -10,9 +10,8 @@ import { PAGE_SIZE, apiParams, recallList } from './listModel'
  * `search` is the URL's query string: when the person comes back to the view
  * they left, its loaded pages are restored instead of fetched again.
  *
- * status: 'loading' (first page) | 'ready' | 'error'. `fresh` counts new first
- * pages, so the rows can rise in again after a new result and not on a
- * continued scroll.
+ * status: 'loading' (first page) | 'ready' | 'error'. `restored`: the rows come
+ * from the view the person left, so they do not make an entrance.
  */
 export default function useSiteList(state, search) {
   const key = JSON.stringify(apiParams(state))
@@ -27,15 +26,16 @@ export default function useSiteList(state, search) {
       restored.current = false
       return
     }
-    setList((l) => ({ ...l, status: 'loading', items: [], nextCursor: null, more: false }))
+    // The rows of the last view stay until the new ones are here.
+    setList((l) => ({ ...l, status: 'loading', nextCursor: null, more: false }))
     api
       .get('/explorer/sites', { params: { ...JSON.parse(key), limit: PAGE_SIZE } })
       .then(({ data }) => {
         if (live.current !== key) return
-        setList((l) => ({
+        setList({
           status: 'ready', items: data.items, total: data.total, nextCursor: data.next_cursor,
-          more: false, moreError: false, fresh: l.fresh + 1,
-        }))
+          more: false, moreError: false, restored: false,
+        })
       })
       .catch(() => live.current === key && setList((l) => ({ ...l, status: 'error' })))
   }, [key, attempt])
@@ -69,8 +69,8 @@ function initial(search) {
   if (kept) {
     return {
       status: 'ready', items: kept.items, total: kept.total, nextCursor: kept.nextCursor,
-      more: false, moreError: false, fresh: 0,
+      more: false, moreError: false, restored: true,
     }
   }
-  return { status: 'loading', items: [], total: null, nextCursor: null, more: false, moreError: false, fresh: 0 }
+  return { status: 'loading', items: [], total: null, nextCursor: null, more: false, moreError: false, restored: false }
 }

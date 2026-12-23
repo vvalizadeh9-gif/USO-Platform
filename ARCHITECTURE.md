@@ -2143,7 +2143,7 @@ paths are declared before `/sites/{work_item_id}`.
 
 | Endpoint | Answers |
 |---|---|
-| `GET /explorer/sites` | `{items, total, next_cursor}`. Params: `q`; `province`, `type`, `tech`, `dt_contractor` (each repeatable); `sort` = `site` (default) · `province` · `type` · `tech` · `villages` · `dt_contractor` · `stage` (UEP-28); `dir` = `asc` · `desc`; `cursor`, `limit` (default 50, max 100) |
+| `GET /explorer/sites` | `{items, total, next_cursor}`. Params: `q`; `province`, `type`, `tech`, `dt_contractor`, `stage` (each repeatable), `late=true` (UEP-81); `sort` = `site` (default) · `province` · `type` · `tech` · `villages` · `dt_contractor` · `stage` (UEP-28); `dir` = `asc` · `desc`; `cursor`, `limit` (default 50, max 100) |
 | `GET /explorer/sites/{id}/villages` | `[{code, name}]`, the site's hadaf villages; 404 outside scope |
 | `GET /explorer/sites/filters` | `{provinces, types, technologies, dt_contractors}` the caller's own sites carry |
 | `GET /explorer/sites/export` | the list's rows as .xlsx (with Stage and Days since UEP-28), same params, plus `ids` to narrow to a selection (≤ 20,000 rows) |
@@ -2273,17 +2273,34 @@ means both sides approved, which is the existing `village_verdict`.
 
 ### The page
 
-`pages/explorer/`: `ExplorerList` (the list: `useSiteList`, `SiteRows` with
-its `StageCell` and village-match line, `FilterPills`, `BulkBar`, with its URL,
-words and back-navigation memory in `listModel.js`), `SiteRecord` (one request,
-`useSiteRecord`): `RecordHeader`, `SitePassport` (`ProvinceMap` over
-`iranMini.json`, `VillageChip`), `JourneyCard` (`JourneyRibbon` drawing
-`ribbonModel.js`, `VillageAcceptance`), `VillageHistoryPanel` and
-`TakeActionDrawer`. Labels, the stage cell, the row order and which workflow
-forms apply are in `explorerModel.js`. The old detail page's forms (assign,
-submit DT, return to coordinator, DT review) live in the drawer unchanged;
-assignment is offered only on sites awaiting one. Every link to a site goes
-through `lib/explorerLinks.js`.
+`ExplorerFrame` is the layout route of both pages (UEP-81): the band, the top
+bar (`ExplorerSearch`, whose text is `?q=`) and the outlet. `ExplorerList`
+(`useSiteList`, `ListFilters`, `SiteTable`, `BulkBar`; its URL, words and
+back-navigation memory in `listModel.js`) and `SiteRecord` (`useSiteRecord`, one
+request): `SiteHeader` (`useListWalk` steps through the list the person came
+from), `SitePassport`, `SiteJourney` with `VillageTable`, and `SitePanel`, the one
+side panel for a letter, the history, all villages and the forms of the open step
+(`ActionForms`: assign, submit DT, return, DT review). Words and rules stand apart
+from the components in `explorerModel`, `journeyModel`, `letterModel` and
+`historyModel`. Every link to a site goes through `lib/explorerLinks.js`.
+
+### Letters and history of a site (UEP-81)
+
+- **Letters** (`services/explorer_letters.py`): the letters behind the confirmed
+  ICT and CRA answers of the site, `letters[]` on the record, and `letter_id` on
+  each answer. A filing that still waits for validation is not one of them.
+- **Who may read a file:** whoever may open the site. The My Work evidence
+  routes need a My Work role, so Explorer has its own read-only ones,
+  `GET /explorer/sites/{id}/letters/files/{file_id}` with `/sheet`, `/email`,
+  `/email/attachments/{i}` and `/download`. Each checks the site's scope first,
+  then that the file belongs to a letter of that site (404 if not).
+  `services/evidence_files.py` reads the file for both. Villages of other sites
+  on the letter are counted, never named.
+- **History** (`services/site_events.py`, `GET /explorer/sites/{id}/history`):
+  one list, oldest first, of `{at, block, round, event, detail, authority, user,
+  company, villages, letter}` from the tables that hold each step, with the user
+  of an imported or older step from `audit_logs`, or null. The server sends
+  facts; the words are in `historyModel.js`. A contractor gets no batch numbers.
 
 ### Lifecycle stage (UEP-28)
 

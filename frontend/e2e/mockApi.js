@@ -9,7 +9,7 @@ import { pipMy, pipRevisions } from './planFixtures.js'
 import { rpArea, rpMonth } from './rolesFixtures.js'
 import * as ST from './statusFixtures.js'
 import * as INS from './insightsFixtures.js'
-import { explorerSite, explorerSites } from './explorerFixtures.js'
+import { explorerHistory, explorerSite, explorerSites, letterEmail, letterSheet } from './explorerFixtures.js'
 import * as SB from './submissionsFixtures.js'
 import { accxDashboard, accxDrill, accxProgress, accxVillages } from './accxFixtures.js'
 import { dtxDashboard, dtxDrill } from './dtxFixtures.js'
@@ -112,6 +112,9 @@ const LATE = { '/drive-test/overview': 400, '/drive-test/plan-delivery': 250, '/
 const PATTERNS = [
   [/^\/explorer\/sites\/\d+\/villages$/, () => siteVillages(3)],
   [/^\/explorer\/sites\/\d+$/, explorerSite],
+  [/^\/explorer\/sites\/\d+\/history$/, explorerHistory],
+  [/^\/explorer\/sites\/\d+\/letters\/files\/\d+\/sheet$/, () => letterSheet],
+  [/^\/explorer\/sites\/\d+\/letters\/files\/\d+\/email$/, () => letterEmail],
   [/^\/submissions\/batches\/\d+$/, (url) => SB.batch(Number(url.split('/').pop()))],
   [/^\/hc\/batches\/\d+$/, (url) => W.hcBatchDetail(Number(url.split('/').pop()))],
   [/^\/kpi\/status$/, ST.status],

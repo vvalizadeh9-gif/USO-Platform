@@ -89,7 +89,7 @@ test.describe('Home', () => {
     await signIn(page)
     await openHome(page)
     await expect(page.locator('body')).toHaveClass(/light/)
-    await page.locator('.uh-app[data-app="explorer"]').click()
+    await page.locator('.uh-app[data-app="drive-test"]').click()
     await expect(page.getByRole('complementary', { name: 'Side bar' })).toBeVisible()
     await expect(page.locator('body')).toHaveClass(/dark/)
   })

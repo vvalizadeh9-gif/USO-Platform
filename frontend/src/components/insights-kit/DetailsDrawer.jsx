@@ -31,14 +31,15 @@ function useLeave(bySide, onClose) {
  *
  * @param {{ path: { key: string, name: string }[], onStep: (i: number) => void, summary: React.ReactNode,
  *   onClose: () => void, footer: React.ReactNode, children: React.ReactNode, onBack?: () => void,
- *   top?: React.ReactNode, bottom?: React.ReactNode, bySide?: boolean }} props
+ *   top?: React.ReactNode, bottom?: React.ReactNode, bySide?: boolean, tools?: React.ReactNode, className?: string }} props
  *   path: the steps to here; the last one is the title.
  *   footer: its buttons; left out when there are none.
  *   onBack: an arrow before the title, instead of a path of steps.
  *   top, bottom: what stays in view above and below the part that scrolls.
  *   bySide: the sheet slides in from the side, and out again.
+ *   tools: buttons beside Close. className: on the root, for a page's own width.
  */
-export default function DetailsDrawer({ path, onStep, summary, onClose, footer, children, onBack, top, bottom, bySide = false }) {
+export default function DetailsDrawer({ path, onStep, summary, onClose, footer, children, onBack, top, bottom, bySide = false, tools, className = '' }) {
   const id = useId()
   const panelRef = useRef(null)
   const titleRef = useRef(null)
@@ -49,7 +50,7 @@ export default function DetailsDrawer({ path, onStep, summary, onClose, footer, 
   useEffect(() => titleRef.current?.focus(), [here])
   const back = path.slice(0, -1)
   return createPortal(
-    <div className={`ik-drawer-root${bySide ? ' is-by-side' : ''}${leaving ? ' is-leaving' : ''}`}>
+    <div className={`ik-drawer-root${bySide ? ' is-by-side' : ''}${leaving ? ' is-leaving' : ''} ${className}`.trim()}>
       <div className="ik-scrim" onClick={close} data-testid="scrim" />
       <aside ref={panelRef} className="ik-drawer" role="dialog" aria-modal="true" aria-labelledby={id}>
         <header>
@@ -66,8 +67,9 @@ export default function DetailsDrawer({ path, onStep, summary, onClose, footer, 
               </nav>
             )}
             <h2 id={id} ref={titleRef} tabIndex={-1}>{path[path.length - 1].name}</h2>
-            <p>{summary}</p>
+            {summary && <p>{summary}</p>}
           </div>
+          {tools}
           <button type="button" className="ik-icon-button" aria-label="Close" onClick={close}><Glyph name="close" /></button>
         </header>
         {top}

@@ -23,6 +23,8 @@ SidePhase = Literal[
 class SiteStatusOut(BaseModel):
     step: StepKey
     state: Literal["done", "in_progress"]
+    #: UEP-81: whole days over the open step's SLA; 0 when it is not late.
+    late_days: int = 0
 
 
 class GeneralOut(BaseModel):
@@ -116,6 +118,8 @@ class SideOut(BaseModel):
     filed: bool
     refiled: bool
     case: CaseOut | None = None
+    #: UEP-81: the letter of this answer, in ``letters``.
+    letter_id: str | None = None
 
 
 class VillageOut(BaseModel):
@@ -124,6 +128,35 @@ class VillageOut(BaseModel):
     name: str | None
     ict: SideOut
     cra: SideOut
+
+
+class LetterVillageOut(BaseModel):
+    id: int
+    result: Literal["approved", "rejected"]
+
+
+class LetterFileOut(BaseModel):
+    id: int
+    name: str
+    kind: Literal["pdf", "image", "email", "file"]
+    extension: str
+    #: Data sent with the letter (an Excel file), not the letter itself.
+    attachment: bool
+    size_bytes: int
+
+
+class AnswerLetterOut(BaseModel):
+    """UEP-81: one confirmed ICT or CRA letter of the site. Villages of other
+    sites on it are a number only."""
+
+    id: str
+    authority: Authority
+    number: str
+    date: date | None
+    result: Literal["approved", "rejected", "mixed"]
+    villages: list[LetterVillageOut]
+    other_villages: int
+    files: list[LetterFileOut]
 
 
 class CountOut(BaseModel):
@@ -159,6 +192,30 @@ class WorkflowOut(BaseModel):
     dt_submission_date: date | None
     #: UEP-40: the latest drive test was sent back; resending needs a comment.
     dt_sent_back: bool = False
+    #: UEP-52: villages whose SSV report from an earlier round stands.
+    ssv_kept: list[int] = []
+
+
+class EventLetterOut(BaseModel):
+    number: str
+    #: The letter in the record's ``letters``, when it is one of them.
+    id: str | None = None
+
+
+class SiteEventOut(BaseModel):
+    """UEP-81: one line of the site's history (``services/site_events.py``)."""
+
+    at: date | None
+    block: Literal["start", "health_check", "drive_test", "acceptance"]
+    round: int
+    event: str
+    detail: str | None = None
+    authority: Authority | None = None
+    #: None when nobody is recorded; ``company`` then says who it came from.
+    user: str | None = None
+    company: str | None = None
+    villages: list[HistoryVillageOut] = []
+    letter: EventLetterOut | None = None
 
 
 class SiteRecordOut(BaseModel):
@@ -170,6 +227,7 @@ class SiteRecordOut(BaseModel):
     acceptance_started: bool
     villages: list[VillageOut]
     counts: CountsOut
+    letters: list[AnswerLetterOut] = []
     village_history: list[VillageEventOut] = []
     workflow: WorkflowOut
 
@@ -210,6 +268,8 @@ class SiteRowOut(BaseModel):
     stage: StageKey | None = None
     stage_days: int | None = None
     stage_late: bool = False
+    #: UEP-81: whole days over the stage's SLA; 0 when it is not late.
+    stage_late_days: int = 0
 
 
 class SiteListOut(BaseModel):

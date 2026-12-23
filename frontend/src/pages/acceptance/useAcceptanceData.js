@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { fetchChecks, fetchReasons, fetchVillages } from './api'
 import { reasonBook } from './reasonModel'
-import { useLoad } from './useLoad'
+import { useLoad } from '../../components/useLoad'
 
 /** One authority's open villages, as this person may see them. */
 export function useVillages(authority, { q = '', contractor = '' } = {}, enabled = true) {

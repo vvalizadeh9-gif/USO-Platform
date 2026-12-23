@@ -67,8 +67,8 @@ test('a CPO made from Viewer signs in to its landing with exactly its features',
   await signIn(page, cpo)
   await page.goto('/')
   await expect(page).toHaveURL(/\/explorer$/)
-  expect(await launcherNames(page)).toEqual(['Home', 'Explorer', 'Insights'])
   await page.goto('/reports/drive-test')
+  expect(await launcherNames(page)).toEqual(['Home', 'Explorer', 'Insights'])
   await expect(page.getByText("It isn't part of your role in UEP.")).toBeVisible()
 })
 

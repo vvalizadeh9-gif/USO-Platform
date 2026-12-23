@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest'
 // Vitest runs from frontend/.
 const read = (name) => readFileSync(resolve(process.cwd(), 'src/styles', name), 'utf-8')
 
-describe.each(['acceptance.css', 'work-kit.css'])('%s', (sheet) => {
+describe.each(['acceptance.css', 'work-kit.css', 'letter-files.css'])('%s', (sheet) => {
   const css = read(sheet)
 
   it('writes nothing below 14px', () => {

@@ -1,13 +1,11 @@
-// UEP-47 smoke: the one 52px page header (Design C) on Drive Test
-// and the Explorer list, at 1440×900 and 1366×768, in
-// both themes; Home has its own top bar instead (home.spec.js), and so does the Acceptance dashboard
-// (accDashboard.spec.js). The header is exactly 52px, the dashboard does not scroll, and nothing logs a console error.
+// UEP-47 smoke: the one 52px page header (Design C) on Drive Test, at 1440×900 and 1366×768, in
+// both themes; Home has its own top bar instead (home.spec.js), and so do the Acceptance dashboard
+// (accDashboard.spec.js) and Explorer (explorer.spec.js). The header is exactly 52px, the dashboard does not scroll, and nothing logs a console error.
 import { expect, test } from '@playwright/test'
 import { signIn } from './mockApi.js'
 
 const PAGES = [
   { name: 'Drive Test', path: '/reports/drive-test', ready: 'Month by month', fits: true },
-  { name: 'Explorer', path: '/explorer', ready: 'Explorer', header: 'shell-header' },
 ]
 
 for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]) {
@@ -24,7 +22,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768
           await page.goto(p.path)
           if (p.ready) await expect(page.getByRole('heading', { name: p.ready }).first()).toBeVisible()
           await page.waitForLoadState('networkidle')
-          const header = page.getByTestId(p.header ?? 'page-header')
+          const header = page.getByTestId('page-header')
           await expect(header).toHaveCount(1)
           expect((await header.boundingBox()).height).toBe(52)
           await expect(page.locator('.uep-header')).toHaveCount(0)

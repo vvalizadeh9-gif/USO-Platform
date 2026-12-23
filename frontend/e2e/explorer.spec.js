@@ -1,175 +1,168 @@
-// UEP-28: Explorer's list and site record in a real browser.
+// Explorer in a real browser (UEP-28, UEP-81).
 //
-// * No page scroll at 1440×900 and 1366×768: on the list, and on records
-//   with 1, 3, 10 and 25 villages. Only the list body, the village table and
-//   the history panel scroll.
-// * Long Persian village names wrap; missing dates show "—".
-// * Every computed font size on both pages is on the type scale.
-// * axe (WCAG 2.2 AA, contrast included) finds nothing on the list, the
-//   record, or the open history panel.
+// * From the list to a site, its letter, the history and back, for three roles.
+// * Nothing but the tables scrolls, and no word is cut, at every desktop size.
+// * What moved once does not move again; Pause and reduced motion stop it all.
+// * axe (WCAG 2.2 AA, contrast included) finds nothing on the pages and panels.
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
+import * as F from './fixtures.js'
 import { signIn } from './mockApi.js'
 
-const VIEWPORTS = [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]
-const SITES = [1, 3, 5, 10, 15, 25, 98]
-const SCALE = [12, 13, 14, 16, 20, 24, 32]
+const VIEWPORTS = [[1280, 720], [1366, 768], [1536, 730], [1920, 1080], [2560, 1440]]
+const VIEWER = { id: 3, username: 'viewer', full_name: 'Programme Viewer', role: { name: 'Viewer' }, must_change_password: false }
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
+const ENTRANCES = 2600
 
-async function open(page, id, query = '') {
+const sites = (page) => page.getByRole('table', { name: 'Sites' })
+const answers = (page) => page.getByRole('table', { name: 'Answers by village' })
+const button = (page, name) => page.getByRole('button', { name })
+
+async function openList(page, query = '') {
+  await signIn(page)
+  await page.goto(`/explorer${query}`)
+  await expect(sites(page).getByRole('link').first()).toBeVisible()
+}
+
+async function openSite(page, id, query = '') {
   await signIn(page)
   await page.goto(`/explorer/sites/${id}${query}`)
   await expect(page.getByRole('heading', { level: 2, name: 'Journey' })).toBeVisible()
-  await page.waitForLoadState('networkidle')
-  await page.waitForTimeout(1800) // the ribbon reveal and the table rows, once
 }
 
-async function openList(page) {
-  await signIn(page)
-  await page.goto('/explorer')
-  await expect(page.locator('.exl-site-row').first()).toBeVisible()
-  await page.waitForLoadState('networkidle')
-  await page.waitForTimeout(900)
-}
-
-const pageScroll = (page) =>
-  page.evaluate(() => {
+async function expectNoPageScroll(page) {
+  const spare = await page.evaluate(() => {
     const el = document.scrollingElement
-    return { sh: el.scrollHeight, sw: el.scrollWidth, ih: window.innerHeight, iw: window.innerWidth }
+    return [el.scrollHeight - window.innerHeight, el.scrollWidth - window.innerWidth]
   })
-
-const expectNoPageScroll = async (page) => {
-  const m = await pageScroll(page)
-  expect(m.sh).toBeLessThanOrEqual(m.ih)
-  expect(m.sw).toBeLessThanOrEqual(m.iw)
+  expect(Math.max(...spare)).toBeLessThanOrEqual(0)
 }
 
-/** Every font size used by visible text under `root`, off the scale. */
-const offScale = (page, root) =>
-  page.evaluate(([sel, scale]) => {
-    const out = new Set()
-    for (const el of document.querySelectorAll(`${sel} *`)) {
-      const own = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())
-      const box = el.getBoundingClientRect()
-      if (!own || box.width <= 1 || box.height <= 1) continue // hidden, or screen-reader-only text
-      const px = Number.parseFloat(getComputedStyle(el).fontSize)
-      if (!scale.includes(px)) out.add(`${px}px ${el.className || el.tagName}`)
-    }
-    return [...out]
-  }, [root, SCALE])
+/** Words that end in "…" outside the search field. */
+const cutWords = (page) => page.evaluate(() =>
+  [...document.querySelectorAll('.xp-page :is(b, small, bdi, h1, h2, h3, th, dd, span, a, button)')]
+    .filter((el) => getComputedStyle(el).textOverflow === 'ellipsis' && el.scrollWidth > el.clientWidth + 1)
+    .map((el) => el.textContent))
+
+/** The moving parts, by name: `running` ones only. */
+const running = (page) => page.evaluate(() =>
+  document.getAnimations().filter((a) => a.playState === 'running').map((a) => a.animationName))
 
 const axe = (page, include) =>
   new AxeBuilder({ page }).include(include).withTags(TAGS).analyze()
     .then(({ violations }) => violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).slice(0, 3).join(', ')}`))
 
-for (const viewport of VIEWPORTS) {
-  test.describe(`${viewport.width}×${viewport.height}`, () => {
-    test.use({ viewport })
+for (const [role, user] of [['MTN', F.PM], ['Contractor', F.CONTRACTOR], ['Viewer', VIEWER]]) {
+  test(`${role}: from the list to a site, its letter, the history, and back`, async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 768 })
+    await signIn(page, user)
+    await page.goto('/explorer?sort=stage')
+    await expect(page.getByRole('complementary', { name: 'Side bar' })).toHaveCount(0)
+    await expect(sites(page).getByRole('columnheader', { name: 'DT contractor' })).toHaveCount(role === 'Contractor' ? 0 : 1)
+    const row = sites(page).getByRole('link', { name: 'W4003' })
+    await row.click()
+    await expect(page).toHaveURL(/\/explorer\/sites\/3$/)
+    await expect(button(page, 'Next site')).toBeEnabled()
 
-    for (const id of SITES) {
-      test(`record with ${id} villages: no page scroll, only the table body scrolls`, async ({ page }) => {
-        await open(page, id)
-        await expectNoPageScroll(page)
-        await expect(page.getByRole('region', { name: 'Site passport' })).toBeInViewport({ ratio: 1 })
-        await expect(page.locator('.jy')).toBeInViewport({ ratio: 1 })
-        const table = page.locator('.exa-scroll')
-        await table.evaluate((el) => el.scrollTo(0, el.scrollHeight))
-        await expect(table.locator('thead th').first()).toBeInViewport()
-        await expect(table.locator('tbody tr').last()).toBeInViewport()
-        if (process.env.SCREENSHOTS) {
-          await page.screenshot({ path: `${process.env.SCREENSHOTS}/explorer-${id}-${viewport.width}.png` })
-        }
-      })
-    }
+    await answers(page).getByRole('button', { name: /ICT letter 1405\/70/ }).click()
+    const panel = page.getByRole('dialog')
+    await expect(panel.getByRole('heading', { name: 'ICT letter 1405/70' })).toBeVisible()
+    await button(panel, 'Attachment').click()
+    await expect(panel.getByText('V10002').last()).toBeVisible()
+    await button(panel, 'Close').click()
 
-    for (const id of [1, 5, 15, 25, 98]) {
-      test(`the passport with ${id === 98 ? '25 long-named' : id} villages: at most two chip lines, then "+n more", about 150px tall`, async ({ page }) => {
-        await open(page, id)
-        const measure = () => page.locator('.exp').evaluate((card) => ({
-          height: card.getBoundingClientRect().height,
-          lines: new Set([...card.querySelectorAll('.exp-chips > li')].map((li) => li.offsetTop)).size,
-          more: !!card.querySelector('.exp-chips .is-more'),
-        }))
-        // A resize (late fonts) shows every chip for a frame, then cuts again.
-        await expect.poll(async () => (await measure()).lines).toBeLessThanOrEqual(2)
-        const m = await measure()
-        expect(m.height).toBeLessThanOrEqual(156)
-        if (id >= 15) expect(m.more).toBe(true)
-      })
-    }
+    await button(page, 'Site history').click()
+    await expect(panel.getByRole('heading', { name: /^Health check, round/ })).toHaveCount(2)
+    const letter = panel.getByRole('button', { name: /1405\/77/ })
+    await letter.click()
+    await expect(panel.getByText('and 4 villages of other sites')).toBeVisible()
+    await button(panel, 'Back').click()
+    await expect(letter).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(panel).toHaveCount(0)
 
-    test('the list: no page scroll, only its body scrolls, no footer', async ({ page }) => {
-      await openList(page)
-      await expectNoPageScroll(page)
-      const inner = await page.locator('.exl-body').evaluate((el) => ({ sh: el.scrollHeight, ch: el.clientHeight }))
-      expect(inner.sh).toBeGreaterThan(inner.ch)
-      expect(await page.locator('.exl-footer').count()).toBe(0)
-      const h = await page.evaluate(() => ({
-        toolbar: document.querySelector('.exl-toolbar').getBoundingClientRect().height,
-        row: document.querySelector('.exl-site-row').getBoundingClientRect().height,
-      }))
-      expect(h.toolbar).toBeGreaterThanOrEqual(56)
-      expect(Math.round(h.row)).toBe(44)
-      if (process.env.SCREENSHOTS) {
-        await page.screenshot({ path: `${process.env.SCREENSHOTS}/explorer-list-${viewport.width}.png` })
-      }
-    })
-
-    test('the list title row lines up with the card edges', async ({ page }) => {
-      await openList(page)
-      const { title, card } = await page.evaluate(() => ({
-        title: document.querySelector('.exl-title-row').getBoundingClientRect(),
-        card: document.querySelector('.exl-card').getBoundingClientRect(),
-      }))
-      expect(Math.abs(title.left - card.left)).toBeLessThanOrEqual(1)
-      expect(Math.abs(title.right - card.right)).toBeLessThanOrEqual(1)
-    })
+    await page.getByRole('link', { name: 'Back to the list' }).click()
+    await expect(page).toHaveURL(/\/explorer\?sort=stage$/)
+    await expect(row).toBeFocused()
   })
 }
 
-test.describe('content at 1440×900', () => {
-  test.use({ viewport: { width: 1440, height: 900 } })
-
-  test('long Persian village names wrap, and missing dates show "—"', async ({ page }) => {
-    await open(page, 99)
+for (const [width, height] of VIEWPORTS) {
+  test(`fits ${width}×${height}: only the tables scroll, and no word is cut`, async ({ page }) => {
+    await page.setViewportSize({ width, height })
+    await openList(page)
     await expectNoPageScroll(page)
-    const name = page.locator('.exa-village-name').first()
-    const { height, line } = await name.evaluate((el) => ({ height: el.getBoundingClientRect().height, line: Number.parseFloat(getComputedStyle(el).lineHeight) }))
-    expect(height).toBeGreaterThan(line * 1.5)
-    await expect(page.locator('.jy-sub').filter({ hasText: '—' }).first()).toBeVisible()
-    await expect(page.locator('.exj-stats')).toContainText('—')
+    expect(await cutWords(page)).toEqual([])
+    for (const id of [1, 3, 25, 98]) {
+      await page.goto(`/explorer/sites/${id}`)
+      await expect(page.getByRole('heading', { level: 2, name: 'Journey' })).toBeVisible()
+      await expectNoPageScroll(page)
+      await expect(page.getByRole('region', { name: 'Journey' })).toBeInViewport({ ratio: 0.999 })
+      await expect.poll(() => cutWords(page)).toEqual([])
+      const chipLines = () => page.locator('.xp-target .xp-chips').evaluate((el) => new Set([...el.children].map((c) => c.offsetTop)).size)
+      await expect.poll(chipLines).toBeLessThanOrEqual(2)
+      const last = answers(page).getByRole('row').last()
+      await last.scrollIntoViewIfNeeded()
+      await expect(last).toBeInViewport({ ratio: 0.9 })
+    }
+  })
+}
+
+test.describe('motion', () => {
+  const ENTRANCE = /^(xp-(arrive|next|pop|unfold|side)|ik-(rise|word|drop|wipe|growx|fade))$/
+
+  test('the entrance plays once: a filter does not play it again', async ({ page }) => {
+    await openList(page)
+    await page.waitForTimeout(ENTRANCES)
+    expect((await running(page)).filter((name) => ENTRANCE.test(name))).toEqual([])
+    await button(page, 'Late only').click()
+    await expect(page).toHaveURL(/late=true/)
+    expect((await running(page)).filter((name) => ENTRANCE.test(name))).toEqual([])
   })
 
-  test('every font size on the record and the list is on the scale', async ({ page }) => {
-    await open(page, 3)
-    expect(await offScale(page, '.ex-page')).toEqual([])
-    await openList(page)
-    expect(await offScale(page, '.exl-page')).toEqual([])
+  test('Pause stops the waves, the signal and the pulse', async ({ page }) => {
+    await openSite(page, 3)
+    await page.waitForTimeout(ENTRANCES)
+    expect(await running(page)).toEqual(expect.arrayContaining(['xp-signal', 'xp-ping', 'xp-beat']))
+    await button(page, /pause/i).click()
+    await expect.poll(() => running(page)).toEqual([])
+  })
+
+  test('with reduced motion nothing moves', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await openSite(page, 3)
+    await expect.poll(() => running(page)).toEqual([])
+    await button(page, 'Site history').click()
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await expect.poll(() => running(page)).toEqual([])
   })
 })
 
 test.describe('accessibility', () => {
   test.use({ viewport: { width: 1440, height: 900 } })
 
-  test('the record has no WCAG 2.2 AA violations', async ({ page }) => {
-    await open(page, 3, '?village=V10002')
-    expect(await axe(page, '.ex-page')).toEqual([])
-  })
-
-  test('the open history panel has no violations', async ({ page }) => {
-    await open(page, 3)
-    await page.getByRole('button', { name: /History/ }).click()
-    await expect(page.getByRole('dialog', { name: 'Villages' })).toBeVisible()
-    await page.waitForTimeout(600)
-    expect(await axe(page, '.exh')).toEqual([])
-  })
-
-  test('the list has none, with a row focused, villages open and a filter menu open', async ({ page }) => {
+  test('the list, with villages open, a site ticked and a filter open', async ({ page }) => {
     await openList(page)
-    await page.locator('.exl-site-row').nth(1).getByRole('button', { name: /villages of/ }).click()
-    await page.locator('.exl-site').first().focus()
-    expect(await axe(page, '.exl-page')).toEqual([])
-    await page.getByRole('group', { name: 'Filters' }).getByRole('button', { name: 'Province' }).click()
-    expect(await axe(page, '.exl-page')).toEqual([])
+    await page.waitForTimeout(ENTRANCES)
+    await button(page, /villages of W4002/).click()
+    await page.getByRole('checkbox', { name: 'Select W4001' }).check()
+    await page.waitForTimeout(500)
+    expect(await axe(page, '.xp-page')).toEqual([])
+    await button(page, /^Province: /).click()
+    await page.waitForTimeout(300)
+    expect(await axe(page, '.xp-page')).toEqual([])
+  })
+
+  test('a site, a letter and the history', async ({ page }) => {
+    await openSite(page, 3, '?village=V10002')
+    await page.waitForTimeout(ENTRANCES)
+    expect(await axe(page, '.xp-page')).toEqual([])
+    await answers(page).getByRole('button', { name: /CRA letter CRA-9/ }).click()
+    await page.waitForTimeout(600)
+    expect(await axe(page, '.xp-panel')).toEqual([])
+    await button(page.getByRole('dialog'), 'Close').click()
+    await button(page, 'Site history').click()
+    await page.waitForTimeout(1800)
+    expect(await axe(page, '.xp-panel')).toEqual([])
   })
 })

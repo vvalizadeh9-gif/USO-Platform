@@ -94,7 +94,7 @@ test('the scan, the Excel file and the email read at the right; the full screen 
   await expect(full).toBeFocused()
   await page.goto('/validation/cra')
   await page.getByRole('button', { name: /^Letter ۷۷/ }).click()
-  await expect(page.locator('.av-email')).toContainText('accepted for 3G and 4G')
+  await expect(page.locator('.lf-email')).toContainText('accepted for 3G and 4G')
 })
 
 for (const authority of ['ICT', 'CRA']) test(`no WCAG 2.2 AA violations in ${authority} validation and its forms`, async ({ page }) => {

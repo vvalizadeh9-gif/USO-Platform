@@ -628,7 +628,9 @@ button.ik-chip { display: flex; align-items: center; gap: 6px; min-width: 0; hei
 .ik-page.is-entering :is(.ik-tower, .ik-slim, .ik-pile, .ik-lines i, .ik-draw) { animation-delay: 400ms; }
 
 /* Reduced motion (lib/motionPreference). */
-html[data-uep-motion='reduce'] :is(.ik-side, .ik-page, .ik-drawer-root, .ik-tip) :is(*, *::before, *::after) { animation: none !important; transition: none !important; }
+html[data-uep-motion='reduce'] :is(.ik-side, .ik-page, .ik-drawer-root, .ik-tip) *,
+html[data-uep-motion='reduce'] :is(.ik-side, .ik-page, .ik-drawer-root, .ik-tip) *::before,
+html[data-uep-motion='reduce'] :is(.ik-side, .ik-page, .ik-drawer-root, .ik-tip) *::after { animation: none !important; transition: none !important; }
 
 /* ---- 9. Screen sizes. A large screen is 1500px wide and 850px high. ---- */
 @media (min-height: 850px) { .ik-board { grid-template-rows: minmax(0, 1.25fr) minmax(260px, 1fr); } }
