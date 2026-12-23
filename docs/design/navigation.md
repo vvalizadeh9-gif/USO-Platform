@@ -177,21 +177,16 @@ and `dt-review` on Health check; `assignment`, `in-progress`, `sent-back`,
 `review` and `done` on Drive test. A team sees only its Fix queue
 (`/my-fix-queue`), which keeps the older look.
 
-### Monthly plan rail (UEP-08)
-
-The rail's pages are the staff page's three pages, in order (UEP-18; Approvals became Plans):
+### Monthly plan rail
 
 | Rail item | Route | Roles | Count |
 |---|---|---|---|
-| Plans | `/monthly-plan` (also `?tab=plans`, `?tab=approvals`) | everyone with the app | `plans_approve`, `plan_submit` |
+| Next month | `/monthly-plan` (also `?tab=plans`, `?tab=approvals`, `?tab=internal`) | everyone with the app | `plans_approve`, `pip_answer`, `plan_submit` |
+| This month | `/monthly-plan?tab=run` | PM, Coordinator, RegionalManager, Viewer | — |
 | History | `/monthly-plan?tab=history` | PM, Coordinator, RegionalManager, Viewer | — |
-| Internal PIP | `/monthly-plan?tab=internal` | PM, Coordinator, RegionalManager, Viewer | — |
 
-A contractor's Plans item opens their own filing page, as the old
-*Contractor PIP* item did. Home's *Approve plans* links to
-`/monthly-plan` (the old `?tab=approvals` still opens it). History reads `GET /pip/overview?period=year`,
-whose streams carry `months[]` (`plan`, `delivered`, `internal`, `is_running`,
-`is_future`, `contractors[]`); see ARCHITECTURE §5h.
+Next month is the PM's board, a coordinator's own PIP or a contractor's own
+target. See ARCHITECTURE §5h.
 
 ### Roles performance tabs (UEP-09)
 
@@ -233,7 +228,7 @@ board). Those pages appear once the screens exist.
 For every queue, the Home work-card row, the app-rail badge and the page
 header show the same number: the items waiting on the signed-in user, read
 from the queue's `count` in `GET /me/home`. Pages with a header count
-(`PageHeading`, Monthly plan Plans) read that field through
+(`PageHeading`) read that field through
 `useHomeData().counts`. A page that
 lists more than the waiting items shows the wider list as a filter with its
 own count, never under the same name (`pool_total` in an API).
@@ -251,14 +246,10 @@ own count, never under the same name (`pool_total` in an API).
 | `ict_*` / `cra_*` | Home, digest | My Work buckets, per authority |
 | `acceptance_filing` | Filing (rail and header only) | Villages in any of Filing's buckets, each once (`my_work_query.filing_predicate`); a rail-only queue (`types.RAIL_QUEUES`), sent as `rail_tickets` in `/me/home` and shown on no Home card |
 | `ict_to_validate` / `cra_to_validate` | ICT / CRA validation (PM, Coordinator) | Contractor filings waiting for that authority, SLA step `validate`; the page header and Home row read the same number |
-| `plans_approve` | Monthly plan › Plans | Plans Submitted for the planning month (next month) + revision requests on the running month |
+| `plans_approve` | Monthly plan › Next month (PM) | PIPs a coordinator commented on, waiting for the PM |
+| `pip_answer` | Monthly plan (coordinator) | Own PIPs to confirm or comment on |
 | `cpm_changes` | Data › CPM changes | CPM change requests pending validation, in scope |
-| `plan_submit` | Monthly plan (contractor) | Streams the contractor has not filed, plus returned plans still answerable |
-
-Why Monthly plan used to disagree (2 in the menu, 15 on the tab): Home
-counted every current Submitted/RevisionRequested plan of any month, the tab
-counted per stream for the planning month only. Both now use the tab's
-definition (`plans_awaiting_pm`).
+| `plan_submit` | Monthly plan (contractor) | Streams of next month without a shared target or a PIP |
 
 ## Where things live (UEP-13)
 

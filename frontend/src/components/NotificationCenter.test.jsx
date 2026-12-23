@@ -51,6 +51,7 @@ describe('notifications model', () => {
 
   it('opens the village filing page, or the right drive test page for the role', () => {
     expect(lib.targetPath(village('a', 3), true)).toBe('/filing/cra?village=12')
+    expect(lib.targetPath({ target: { page: 'monthly_plan', year: 1405, month: 10 } })).toBe('/monthly-plan?year=1405&month=10')
     expect(lib.targetPath(site('b', 3), true)).toBe('/my-drive-tests?tab=todo&item=31')
     expect(lib.targetPath(site('b', 3, { kind: 'dt_confirmed' }), true)).toBe('/filing/ict')
     expect(lib.targetPath(site('b', 3, { kind: 'dt_submitted' }), false)).toBe('/drive-test?tab=tests&q=CE0131')

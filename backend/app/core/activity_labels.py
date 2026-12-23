@@ -81,6 +81,7 @@ NOUNS: dict[str, str] = {
     "HcRemediation": "a fix",
     "Assignment": "a drive test assignment",
     "ContractorMonthlyPlan": "a monthly plan",
+    "CoordinatorPip": "a coordinator PIP",
     "Role": "a role",
     "contractor": "a contractor",
     "SubmissionItem": "a submission to ICT",

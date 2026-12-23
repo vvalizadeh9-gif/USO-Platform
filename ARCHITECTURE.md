@@ -517,8 +517,8 @@ fails and retries on its own:
   same payload as a workbook, one sheet per stream.
 
 **Two plans, and what they are called.** The **Internal PIP** is the PM's own
-monthly number for the team (`AcceptanceMonthlyTarget`, set on Monthly Plan,
-formerly "MTN internal target"). The **Contractor PIP** is the contractors'
+monthly number for the team (`AcceptanceMonthlyTarget`, the sum of the
+coordinators' PIPs set on Monthly Plan, formerly "MTN internal target"). The **Contractor PIP** is the contractors'
 approved PIPs in force (`ContractorMonthlyPlan`): every contractor's summed,
 or one contractor's when the page is narrowed to it. A contractor reads its
 own as "Your PIP" and never sees the Internal PIP.
@@ -576,11 +576,9 @@ Existing rows are untouched and there is no backfill: months before the new
 streams simply have no ICT or CRA plan. Versioning (`version`, `is_current`,
 append on every change) is identical for every stream.
 
-On Monthly Plan the PM sets an Internal PIP per stream (the Internal PIP
-page, see §5h), and a contractor files all four PIPs on one form, each
-decided, returned and revised on its own. The deadline and "not submitted"
-chips, the Action Center items and the export (one sheet per stream) cover
-all four. Only the PM sets an Internal PIP; a contractor never reads one.
+Monthly Plan gives PIPs for DT, ICT and CRA (§5h). ACCEPTANCE is no longer
+planned there; its old rows stay and are still read. A contractor never reads
+an Internal PIP.
 
 #### Where a village stands, and the cache underneath it
 
@@ -1764,9 +1762,10 @@ queue held together by a parity test.
 | ICT/CRA | Validate contractor filings | Coord | submission `submitted_at` | My Work → To check |
 | ICT/CRA | Re-file rejected villages | Contractor | rejection `reviewed_at` | My Work → New letter needed |
 | ICT/CRA | Correct returned villages | Contractor | return `reviewed_at` | My Work → Returned |
-| Plans | Approve plans | PM | `submitted_at` (revisions too) | Monthly Plan → Plans |
+| Plans | Decide PIP comments | PM | the comment's `set_at` | Monthly Plan → Next month |
+| Plans | Answer your PIP | Coordinator | `coordinator_pips.set_at` | Monthly Plan → Next month |
 | Plans | Validate CPM changes | PM | `cpm_change_requests.created_at` | Admin → Validate CPM |
-| Plans | Submit monthly plan | Contractor | **due** on the day-3 deadline | Monthly Plan |
+| Plans | Share your target | Contractor | **due** on day 3 of the planned month | Monthly Plan |
 
 "Correct returned villages" is separate from "Re-file rejected villages" because they
 are separate My Work tabs, and a ticket must open exactly what it counted.
@@ -1798,7 +1797,7 @@ stays on "File villages" until the answer is filed.
 - An item is overdue when `now − started_at > sla_days`, strictly: 14 days
   exactly is on time.
 - **Fixes** are late after their own `due_at`, set from the problem category's
-  SLA when the fix opened. **Submit monthly plan** is late after the end
+  SLA when the fix opened. **Share your target** is late after the end
   (Tehran) of its deadline day. The configured days do not apply to either,
   and the SLA screen shows them read-only.
 - **The tracking epoch.** CPM-imported data carries no dates from before
@@ -2088,65 +2087,44 @@ whether the SLA clock restarts. That last point is a product decision.
 There are no database changes. Every role guard, list scope, validation
 message and confirmation dialog is as it was. "Ready" is cobalt, never green.
 
-## 5h. Monthly Plan, staff side (UEP-08, redesigned in UEP-18)
+## 5h. Monthly Plan: two PIPs, set by the PM
 
-`/monthly-plan` is the contractor's own filing page (`ContractorPlan`) for a
-contractor and, for staff, `PmPlan`: three pages under one `PageBar`, the page
-in `?tab=`. Approvals is gone as a page: its work moved into Plans, and
-`?tab=approvals` opens Plans.
+`/monthly-plan`, on the UEP design system. The API is `api/monthly_plan.py`,
+its rules `services/pip_board.py`.
 
-| Page | `?tab=` | Header | Reads |
+| Page | Address | Who | Reads |
 |---|---|---|---|
-| Plans (default) | `plans`, `approvals` or none | the planning (next) month | `GET /pip/queue` per stream, planning and running months (`usePlanBoard`); the planning month's `GET /pip/overview` for the Internal PIP |
-| History | `history` | a Shamsi year dropdown | `GET /pip/overview?period=year&year=` (each stream's `months[]`) and `GET /pip/scorecard?year=` for the DT assignment |
-| Internal PIP | `internal` (staff who read it) | Discard, Save | `GET /pip/internal-target` per stream and month (the target and last month's); `GET /pip/overview` for what approved contractor plans cover |
+| Next month | `/monthly-plan` (`?year=&month=` for another month) | PM sets; other staff read | `GET /pip/board` |
+| Your PIP / Your target | the same address | Coordinator / Contractor | `GET /pip/board`, for that month and the running one |
+| This month | `?tab=run` | staff | `GET /pip/board` of the running month |
+| History | `?tab=history` | who reads the Internal PIP | `GET /pip/overview?period=year`, `GET /pip/scorecard` |
 
-The three pages share one layout: a 288px list card on the left and a detail
-card on the right with DT delivery and Acceptance as two stacked bands. What
-the Plans page derives from the queue is in `planBoard.js` (`buildPlans`,
-`streamKpi`, `countWaiting`), so the KPI bar, the list and the rail count
-cannot disagree; the History arithmetic is in `history.js`.
+**The month.** Every write is a POST under `/pip` with the year and month, and
+only the running and the next Shamsi month are open.
 
-**The decision flow (Plans).** A contractor "submitted" a stream when its plan
-is `Submitted`, `Approved` or under revision; a `Returned` plan does not
-count. The list groups contractors by what they need: revision requests on the
-running month, then *Needs your decision* (oldest waiting first), *Not filed*
-and *Decided*, and last the ICT/CRA plans, which open the existing decision
-drawer. The selected contractor shows one band per stream:
+1. `target`: a contractor shares its target, once a month. It is a `Submitted`
+   row of `contractor_monthly_plans` and only fills in the PM's Contractor PIP.
+2. `assign`: the PM gives a number to every coordinator (Internal PIP) and
+   every contractor (Contractor PIP), for every stream. A Contractor PIP is
+   `Approved` at once.
+3. `answer`: a coordinator confirms each own PIP, or asks for another number
+   with a comment.
+4. `decide`: the PM keeps or changes a number, and that approves it. `remind`
+   sends the open PIPs back to the top of the coordinators' notifications.
 
-- **As asked** — `Confirm N` sends `POST /pip/{id}/approve`; `Confirm all as
-  asked` sends it for every waiting stream of that contractor (only shown
-  while no number has been changed).
-- **Adjusted** — the PM moves the number with the stepper (− / + only; holding
-  repeats) and must write a comment. `Decrease to N` / `Increase to N` sends
-  `POST /pip/{id}/approve-adjusted {committed_count, comment}`. The adjustment
-  happens at the moment of approval, on a `Submitted` row, so an `Approved`
-  row is still never edited: the service keeps what was asked in
-  `asked_count`, writes the approved figure to `committed_count` and the
-  reason to `decision_comment`. `in_force_plan` is unchanged and returns the
-  adjusted number, so every other screen reads it as the plan in force. The
-  audit entry (`APPROVED`) carries `asked_count` and `decision_comment`. A
-  revision request is not adjustable: it keeps using `/approve` and `/return`.
-  The contractor's own form shows one muted line,
-  `Adjusted by the PM from 25 to 18 — {comment}`.
-- There is no Undo, and the PM no longer returns a first submission from the
-  UI (a decrease with a comment replaces it); `/return` stays for revision
-  requests and the drawer.
+**What is stored.** `coordinator_pips` is append-only: a change is a new
+version with who, when, the number asked and the comment, and one row per
+coordinator, stream and month is current. Its sum is written to
+`AcceptanceMonthlyTarget` on every assign and decide, so every dashboard still
+reads one Internal PIP; months from before keep the number they had. Each
+change is also in the audit log.
 
-The KPI bar above recomputes as a number moves: asked, the total after the
-decisions (approved plus waiting at their stepper values) and the Internal PIP
-still to cover.
-
-- **History.** One contractor at a time, both streams, a Trend or a Table over
-  the twelve Shamsi months. Gap (actual less PIP) and the share of PIP are only
-  for completed months; the running month is a capsule and is never judged or
-  totalled; a month after the planned one is empty. A share under 85% is red.
-  *Assigned* exists for DT only. The list is worst first by the lower of the
-  two shares.
-- **Internal PIP.** `PUT /pip/internal-target` (PM only on the server, so
-  `canSetTarget` decides only whether the stepper is offered). One Save and one
-  Discard for the page write every changed target. The target is one number
-  per stream and month, so each band has one card (not one per coordinator).
+**What the board shows.** For each person and stream: the PIP, the work held,
+the usual month (average of the last three closed months) and what is done. A
+coordinator's work is that of their provinces, so a province without a
+coordinator is in nobody's PIP. A contractor gets its own row and no
+coordinators. A month is late when, at today's pace, it ends under 95% of its
+PIP (`frontend/src/pages/monthlyplan/board.js`).
 
 `GET /pip/overview?period=year` adds `months[]` to each stream
 (`OverviewYearMonth`): `plan` (in-force contractor plans summed, `null` when
@@ -3143,7 +3121,7 @@ does is the page's choice (`components/pageMode.js`):
 
 The mode is registered by the page through context, not listed by route,
 because one URL can be both: `/monthly-plan` is a one-screen board for a PM
-and a long form for a contractor. `PageFrame` sets fill mode in a layout
+and three cards for a contractor. `PageFrame` sets fill mode in a layout
 effect, so the first paint is already in the right frame.
 
 A fill page's parts:

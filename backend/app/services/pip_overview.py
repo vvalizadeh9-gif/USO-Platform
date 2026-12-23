@@ -24,7 +24,7 @@ Three rules hold everywhere below:
   the period plus everything newly assigned during it.
 
 The clock is ``jalali.tehran_today``, so "the running month", the pace line
-and the deadlines all agree with the revision window on the Tehran day.
+all agree on the Tehran day.
 """
 from __future__ import annotations
 
@@ -43,12 +43,10 @@ from app.models.monthly_plan import (
     STATUS_REVISION_REQUESTED,
     STATUS_REVISION_RETURNED,
     STATUS_SUBMITTED,
-    PLAN_STREAMS,
     STREAM_ACCEPTANCE,
     STREAM_CRA,
     STREAM_DT,
     STREAM_ICT,
-    STREAM_LABELS,
     ContractorMonthlyPlan,
 )
 from app.models.reference import User
@@ -455,53 +453,6 @@ def _stream(
     return out
 
 
-def _needs_attention(db: Session, user: User, running: tuple[int, int], today: date, dt_rows_running: dict) -> list[dict]:
-    """What the PM should act on now, across every stream.
-
-    * ``not_submitted`` -- the running month, past its deadline (day 3 of the
-      month a plan covers), and no plan filed.
-    * ``awaiting_approval`` -- a plan ``Submitted`` for the planning month
-      (next month) or, filed late, for the running month.
-    * ``revision_requested`` -- a revision pending on the running month.
-    * ``pip_above_assignment`` -- DT, running month: the approved PIP is above
-      what the contractor holds.
-    """
-    planning = jalali.next_period(*running)
-    out = []
-    deadline_passed = plans.deadline_has_passed(*running, today=today)
-
-    for stream in PLAN_STREAMS:
-        name = STREAM_LABELS[stream]
-        for month in (running, planning):
-            for contractor, state in _plan_states(db, *month, stream):
-                month_name = jalali.month_name(month[1])
-                base = {
-                    "contractor_id": contractor.id,
-                    "name": contractor.name,
-                    "stream": stream,
-                    "shamsi_year": month[0],
-                    "shamsi_month": month[1],
-                    "plan_id": state["plan_id"],
-                }
-                if state["status"] == "awaiting_approval":
-                    out.append({**base, "kind": "awaiting_approval",
-                                "label": f"{name} {month_name} · {state['committed_count']} awaiting approval"})
-                if month != running:
-                    continue
-                if state["status"] == "not_submitted" and deadline_passed:
-                    out.append({**base, "kind": "not_submitted",
-                                "label": f"{name} {month_name} · not submitted"})
-                elif state["status"] == "revision_requested":
-                    out.append({**base, "kind": "revision_requested",
-                                "label": f"{name} · revision {state['revision_from']}→{state['revision_to']}"})
-                if stream == STREAM_DT and state["in_force_count"] is not None:
-                    held = dt_rows_running.get(contractor.id, {}).get("available", 0)
-                    if state["in_force_count"] > held:
-                        out.append({**base, "kind": "pip_above_assignment",
-                                    "label": f"DT · PIP {state['in_force_count']} > assignment {held}"})
-    return out
-
-
 def overview(
     db: Session,
     user: User,
@@ -515,8 +466,7 @@ def overview(
     """Everything the PM's Monthly Plan page reads, in one response.
 
     ``only`` names the stream keys to compute (``dt``, ``acceptance``,
-    ``ict``, ``cra``); the others come back as None and ``needs_attention``
-    as an empty list. A page that reads one or two streams then pays for
+    ``ict``, ``cra``); the others come back as None. A page that reads one or two streams then pays for
     those alone. None computes everything, as before.
     """
     today = today or jalali.tehran_today()
@@ -548,12 +498,6 @@ def overview(
         for stream, key in STREAM_KEYS.items()
     }
 
-    from app.services.drive_test_analytics import DriveTestAnalytics
-
-    running_dt = DriveTestAnalytics(db, user).scorecard([running])["months"][0]
-    dt_rows_running = {r["contractor_id"]: r for r in running_dt["rows"]}
-
-    sy, sm = status_month
     return {
         "period": period,
         "shamsi_year": year,
@@ -567,12 +511,5 @@ def overview(
         "running_month": rm,
         "day_of_month": day if (year, month) == running else None,
         "days_in_month": jalali.days_in_month(year, month),
-        "revision_window_open": plans.revision_window_open(sy, sm, today=today),
-        "revisions_close_on": jalali.format_shamsi(
-            jalali.from_shamsi_date(sy, sm, plans.REVISION_CUTOFF_DAY)
-        ),
         **streams,
-        "needs_attention": (
-            _needs_attention(db, user, running, today, dt_rows_running) if only is None else []
-        ),
     }

@@ -24,8 +24,9 @@ from app.models.acceptance import CpmChangeRequest
 from app.models.acceptance_case import AcceptanceCase
 from app.models.acceptance_workflow import AcceptanceSubmission
 from app.models.health_check import HcRemediation, HcTask, HcTaskVillage
+from app.models.coordinator_pip import CoordinatorPip
 from app.models.monthly_plan import ContractorMonthlyPlan
-from app.models.reference import Contractor, Province, Region
+from app.models.reference import Contractor, Province, Region, User
 from app.models.submission import SubmissionItem
 from app.models.workitem import Assignment, DriveTest, Site, Village, WorkItem
 
@@ -149,6 +150,14 @@ def _plans(db: Session, ids: list) -> dict[ItemId, Anchor]:
     return out
 
 
+def _pips(db: Session, ids: list) -> dict[ItemId, Anchor]:
+    rows = db.execute(
+        select(CoordinatorPip, User.full_name).join(User, User.id == CoordinatorPip.coordinator_id)
+        .where(CoordinatorPip.id.in_(_int_ids(ids)))
+    ).all()
+    return {p.id: Anchor(None, label=_plan_label(name, p.stream, p.shamsi_year, p.shamsi_month)) for p, name in rows}
+
+
 def _nothing(db: Session, ids: list) -> dict[ItemId, Anchor]:
     return {}
 
@@ -164,6 +173,7 @@ ANCHORS: dict[str, AnchorFn] = {
     "submission_item": _submission_items,
     "case": _cases,
     "plan": _plans,
+    "pip": _pips,
     "cpm_change": _cpm_changes,
     "none": _nothing,
     # Done rows only (``done.DoneRule.entity``).

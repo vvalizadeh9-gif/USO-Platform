@@ -58,8 +58,9 @@ STEPS: tuple[Step, ...] = (
     Step("dt_assign", "drive_test", "Assign drive test", "PM · health check confirmed → assigned", 14),
     Step("dt_test", "drive_test", "Drive test", "Contractor · assigned → DT submitted (per site, per round)", 14),
     Step("dt_review", "drive_test", "Review drive test", "PM, coordinator · submitted → accepted / sent back", 1),
-    Step("pip_share", "monthly_plan", "Share contractor PIP", "Contractor · month start → plan shared", 5),
-    Step("pip_approve", "monthly_plan", "Approve contractor PIP", "PM · shared → approved / returned", 2),
+    Step("pip_share", "monthly_plan", "Share target", "Contractor · month start → target shared", 5),
+    Step("pip_approve", "monthly_plan", "Decide PIP comment", "PM · coordinator comments → number kept or changed", 2),
+    Step("pip_answer", "monthly_plan", "Answer PIP", "Coordinator · PIP assigned → confirmed / commented", 2),
     Step("ict_file", "acceptance", "File ICT", "Contractor, coordinator · DT done → ICT filed", 14),
     Step("cra_file", "acceptance", "File CRA", "Contractor, coordinator · DT done → CRA filed", 14),
     Step("validate", "acceptance", "Validate filing", "Coordinator · contractor filed → validated", 2),
@@ -91,6 +92,7 @@ QUEUE_STEP: dict[str, str] = {
     "dt_sent_back": "dt_test",
     "dt_review": "dt_review",
     "plans_approve": "pip_approve",
+    "pip_answer": "pip_answer",
     # Filing's own badge: the filing step's SLA. ICT and CRA results share a
     # default (14 days); the rail reads the ICT one.
     "acceptance_filing": "acceptance_basket",

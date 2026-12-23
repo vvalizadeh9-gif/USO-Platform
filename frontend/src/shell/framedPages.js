@@ -29,6 +29,8 @@ const FRAMED_PAGES = [
   { path: '/my-health-check', sideBar: true },
   { path: '/my-drive-tests', sideBar: true },
   { path: '/my-submissions', sideBar: true },
+  // Monthly plan (UEP-84)
+  { path: '/monthly-plan', sideBar: true },
 ]
 
 /** The page's frame, or undefined for a page that is not framed. */

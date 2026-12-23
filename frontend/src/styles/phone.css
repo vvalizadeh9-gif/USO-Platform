@@ -68,8 +68,6 @@
   table.uep-cardable td[data-line='3'] { grid-column: 1 / -1; justify-self: end; }
   table.uep-cardable td[data-line='3'] .btn { min-height: 44px; }
 
-  .mp-page .mp-blocks, .mp-cards { grid-template-columns: minmax(0, 1fr) !important; }
-
   /* PM / Viewer dashboards: no redesign, one line to say so. */
   .uep-small-screen-note {
     display: block;

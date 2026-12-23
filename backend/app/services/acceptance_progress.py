@@ -330,13 +330,12 @@ class _OwnPlans:
 
 
 def _own_plans(db: Session, contractor_id: int, today: date) -> _OwnPlans:
-    """``plans_waiting`` is the Monthly plan module's own count of plans the
-    contractor owes (Home's "Monthly plan to submit": streams not filed for
-    the running month, and returned plans still open)."""
-    from app.services.action_queues.sources.plans import contractor_plan_gaps
+    """``plans_waiting`` is Home's own count of targets the contractor has not
+    shared for next month."""
+    from app.services.action_queues.sources.plans import missing_targets
 
-    gaps = contractor_plan_gaps(db, contractor_id, today)
-    own = _OwnPlans(waiting=len(gaps.missing) + len(gaps.returned))
+    planning = jalali.next_period(*jalali.to_shamsi_date(today)[:2])
+    own = _OwnPlans(waiting=len(missing_targets(db, contractor_id, planning)))
     for plan in db.execute(
         select(ContractorMonthlyPlan)
         .where(ContractorMonthlyPlan.contractor_id == contractor_id)

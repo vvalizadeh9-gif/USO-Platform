@@ -316,8 +316,8 @@ ALLOW_LIST = {
     "/api/v1/my-work/evidence/{evidence_id}/email",
     "/api/v1/my-work/evidence/{evidence_id}/email/attachments/{index}",
     "/api/v1/my-work/letters/evidence.zip",
-    # Monthly plan: scorecard and revisions scope to the contractor inside.
-    "/api/v1/pip/scorecard", "/api/v1/pip/revisions",
+    # Monthly plan: the scorecard and the board scope to the contractor inside.
+    "/api/v1/pip/scorecard", "/api/v1/pip/board",
     # Submissions: services/submissions/scope.py checks the area and who may act.
     "/api/v1/submissions", "/api/v1/submissions/villages", "/api/v1/submissions/batches",
     "/api/v1/submissions/batches/{number}", "/api/v1/submissions/owner",

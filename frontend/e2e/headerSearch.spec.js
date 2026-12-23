@@ -12,7 +12,7 @@ const fieldWidth = (page) => page.locator('.uep-search').evaluate((el) => el.get
 
 test('the field widens on focus, shows results, and Escape twice puts it back', async ({ page }) => {
   await signIn(page)
-  await page.goto('/monthly-plan')
+  await page.goto('/mojri-tracker')
   const input = page.getByRole('combobox', { name: 'Search sites, villages, provinces and pages' })
   await expect(input).toBeVisible()
   expect(await fieldWidth(page)).toBeCloseTo(280, 0)

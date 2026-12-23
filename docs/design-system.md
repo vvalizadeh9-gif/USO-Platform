@@ -637,3 +637,20 @@ pipeline strip, the assign panels and the review panel of UEP-06 and UEP-31.
 | Decided rows | slide out, 320ms |
 | Another site or batch | the card slides 12px |
 | Assign | the number of the chosen contractor runs to its new value |
+
+### Monthly plan
+
+- **One board for both PIPs.** A column for each stream, a sum over its people:
+  the Internal PIP in ink, the Contractor PIP in yellow. The sum bar is made of
+  its people, and pointing at one lights that person's row.
+- **A number and its bar are one control.** The bar is the work a person holds,
+  the mark their usual month; type the number or drag the bar.
+- **One button for the step the month is at.** Assign, then answers, then
+  nothing: the PM's number is the approval. A comment opens under its row with
+  Keep and Set.
+- **A person's own page is three cards**, one for each stream, with one button
+  under them, and the running month at the foot of each card.
+- Red only for a month that will miss its PIP and a Contractor PIP under the
+  Internal PIP.
+- Parts: `pages/monthlyplan/Board.jsx`, `parts.jsx`; styles
+  `styles/monthly-plan.css` (`pb-`, and `pl-` for History).

@@ -30,6 +30,7 @@ from app.models.acceptance import CpmChangeRequest
 from app.models.acceptance_case import EVENT_FIXED, EVENT_RECOVERY_RETURNED, AcceptanceCaseEvent
 from app.models.acceptance_workflow import AUTHORITIES, AcceptanceSubmission
 from app.models.health_check import HcAssignment, HcRemediation, HcTask
+from app.models.coordinator_pip import PIP_APPROVED, CoordinatorPip
 from app.models.monthly_plan import ContractorMonthlyPlan
 from app.models.reference import User
 from app.models.workitem import Assignment, DriveTest
@@ -112,10 +113,15 @@ RULES: tuple[DoneRule, ...] = (
                   & AcceptanceCaseEvent.meta["approved"].as_boolean().is_(True))),
     ], action="Recovery checked", entity="case"),
     DoneRule("plans_decided", frozenset({"plans_approve"}), lambda u, since: [
-        select(ContractorMonthlyPlan.id, ContractorMonthlyPlan.decided_at)
-        .where(ContractorMonthlyPlan.decided_by == u.id,
-               ContractorMonthlyPlan.decided_at >= since),
-    ], action="Plan decided", entity="plan"),
+        select(CoordinatorPip.id, CoordinatorPip.set_at)
+        .where(CoordinatorPip.set_by == u.id, CoordinatorPip.status == PIP_APPROVED,
+               CoordinatorPip.set_at >= since),
+    ], action="PIP decided", entity="pip"),
+    DoneRule("pip_answered", frozenset({"pip_answer"}), lambda u, since: [
+        select(CoordinatorPip.id, CoordinatorPip.set_at)
+        .where(CoordinatorPip.set_by == u.id, CoordinatorPip.coordinator_id == u.id,
+               CoordinatorPip.set_at >= since),
+    ], action="PIP answered", entity="pip"),
     DoneRule("cpm_decided", frozenset({"cpm_changes"}), lambda u, since: [
         select(CpmChangeRequest.id, CpmChangeRequest.decided_at)
         .where(CpmChangeRequest.decided_by == u.id, CpmChangeRequest.decided_at >= since),
@@ -124,7 +130,7 @@ RULES: tuple[DoneRule, ...] = (
         select(ContractorMonthlyPlan.id, ContractorMonthlyPlan.submitted_at)
         .where(ContractorMonthlyPlan.submitted_by == u.id,
                ContractorMonthlyPlan.submitted_at >= since),
-    ], action="Monthly plan submitted", entity="plan"),
+    ], action="Monthly target shared", entity="plan"),
 )
 
 
