@@ -23,7 +23,8 @@ from app.core.config import get_settings
 from app.core.database import SessionLocal
 from app.models.reference import User
 from app.models.workitem import Assignment, DriveTest, DriveTestEvidence, DriveTestReport, Village, WorkItem
-from app.services import dt_report_check, evidence_store
+from app.services import cpm_columns, dt_report_check, evidence_store
+from app.services.action_queues.sources.acceptance import one_per_village
 from app.services.submissions import package
 from app.services.tech_parser import parse_technologies
 
@@ -37,11 +38,24 @@ _SLOT = threading.Lock()
 
 
 def site_villages(db: Session, wi: WorkItem) -> dict[int, Village]:
-    rows = db.execute(
-        select(Village).where(Village.work_item_id == wi.id, Village.deleted_at.is_(None))
-        .order_by(Village.village_name, Village.id)
-    ).scalars()
+    """Every village of the site, to name the reports it has."""
+    rows = db.execute(select(Village).where(Village.work_item_id == wi.id, Village.deleted_at.is_(None))).scalars()
     return {v.id: v for v in rows}
+
+
+def report_villages(db: Session, work_item_ids: Iterable[int]) -> dict[int, dict[int, Village]]:
+    """work item -> the villages that need a report: its target (هدف) villages,
+    one per village code. A site without a target village needs one for each of
+    its villages. The forms list these and the server asks for the same ones."""
+    found: dict[int, list[Village]] = {}
+    for v in db.execute(select(Village).where(Village.work_item_id.in_(list(work_item_ids)), Village.deleted_at.is_(None))).scalars():
+        found.setdefault(v.work_item_id, []).append(v)
+    out = {}
+    for work_item_id, villages in found.items():
+        targets = [v for v in villages if cpm_columns.is_pure_target(v.target_classification)] or villages
+        one_each = one_per_village([(v.id, v.work_item_id, v.village_code, v) for v in targets])
+        out[work_item_id] = {row[0]: row[3] for row in sorted(one_each, key=lambda r: (r[2] or "", r[0]))}
+    return out
 
 
 def receive(db: Session, wi: WorkItem, village: Village, file: UploadFile, user: User) -> dict:

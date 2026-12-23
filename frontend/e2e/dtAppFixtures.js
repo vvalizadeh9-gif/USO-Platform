@@ -59,7 +59,29 @@ export const siteEvents = [
   event('on_air', 'start', 1, 60),
 ]
 
-const reportsOf = (villages) => villages.map((v) => ({ id: v.id, village_id: v.id, name: `SSV_${v.code}.pdf`, size: 1240000 }))
+const LIMITS = [
+  ['2G', 'signal level', 97, '%', 99], ['2G', 'signal quality', 97, '%', 99.2],
+  ...['3G', '4G'].flatMap((tech) => [[tech, 'signal level', 97, '%', 98.8], [tech, 'signal quality', 90, '%', 95.5]]),
+  ['3G', 'download, average', 1500, 'kbps', 6970], ['3G', 'download, minimum', 98, '%', 99.3], ['3G', 'upload, average', 256, 'kbps', 2210],
+  ['4G', 'download, average', 5000, 'kbps', 23880], ['4G', 'download, minimum', 98, '%', 99.1], ['4G', 'upload, average', 1000, 'kbps', 9850],
+]
+
+/** The server's Resolution 283 result of one report (services/dt_report_check).
+ * @param {Record<string, number>} [low] label -> a value that fails, as { '4G download, average': 3410 } */
+export function checkOf(technologies = ['2G', '3G', '4G'], low = {}) {
+  const criteria = LIMITS.filter(([tech]) => technologies.includes(tech)).map(([tech, name, limit, unit, good]) => {
+    const label = `${tech} ${name}`
+    const value = low[label] ?? good
+    return { tech, label, rule: 'As in the report', value, limit, unit, ok: value >= limit, note: null }
+  })
+  const passed = criteria.filter((c) => c.ok).length
+  return {
+    status: passed === criteria.length ? 'green' : 'red', passed, total: criteria.length, criteria, missing: ['Call setup success rate'], warnings: [],
+    audit: { sent_by: 'Reza Karimi', checked_at: '2026-12-01T08:00:00Z', rules: 'Resolution 283', sha256: 'a'.repeat(64) },
+  }
+}
+
+const reportsOf = (villages, technologies) => villages.map((v) => ({ id: v.id, village_id: v.id, name: `SSV_${v.code}.zip`, size: 26500000, check: checkOf(technologies) }))
 
 const testRow = (i, more) => {
   const villages = villagesOf(700 + i, 1 + (i % 6))
@@ -68,7 +90,7 @@ const testRow = (i, more) => {
     province: PROVINCES[i % PROVINCES.length], contractor_id: 1 + (i % 2), contractor: i % 2 ? 'ارتباط گستر' : 'پیشرو فن', batch: `DT-${500 + i}`,
     round: i % 5 ? 1 : 2, contractor_comment: i % 5 ? null : 'مسیر شمالی دوباره رانندگی شد', aging_days: 3 + i, sla_days: 14, late: 3 + i > 14,
     assigned_at: iso(3 + i), assigned_by: 'Sara PM', submitted_at: iso(i / 4), evidence_count: villages.length, outcome: null,
-    technologies: ['2G', '4G'], villages, execution_date: day(2 + i), reports: reportsOf(villages), ...more,
+    technologies: ['2G', '4G'], villages, execution_date: day(2 + i), reports: reportsOf(villages, ['2G', '4G']), ...more,
   }
 }
 const TESTS = {

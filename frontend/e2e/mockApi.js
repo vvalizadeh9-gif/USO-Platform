@@ -223,6 +223,9 @@ export async function signIn(page, user = F.PM, { acceptance = new AcceptanceSer
     if (path === '/acceptance/scans') {
       return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ scan_id: 'scan-token', filename: 'letter.pdf', content_type: 'application/pdf', size_bytes: 10, expires_at: '2030-01-01T00:00:00Z' }) })
     }
+    if (/^\/work-items\/\d+\/villages\/\d+\/report$/.test(path)) {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(DTA.checkOf()) })
+    }
     const entry = path in ROUTES ? ROUTES[path] : []
     const body = typeof entry === 'function' ? entry(route.request().url(), user) : entry
     if (LATE[path]) await new Promise((r) => setTimeout(r, LATE[path]))

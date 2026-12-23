@@ -7,9 +7,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { EVENTS, VILLAGES, manyVillages, record, siteRow } from './fixtures'
 import { forgetList, rememberList } from './listModel'
 import { pickOption } from '../../test/pickOption'
+import { checkOf } from '../../../e2e/dtAppFixtures.js'
 
 const auth = vi.hoisted(() => ({ role: 'Coordinator' }))
-vi.mock('../../api/client', () => ({ default: { get: vi.fn(), post: vi.fn(), defaults: { baseURL: '/api/v1' } } }))
+vi.mock('../../api/client', () => ({ default: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn(), defaults: { baseURL: '/api/v1' } } }))
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => globalThis.withSeededAccess({ user: { role: { name: auth.role } } }) }))
 
 const api = (await import('../../api/client')).default
@@ -279,20 +280,21 @@ describe('Take action', () => {
     const date = within(drawer).getByRole('textbox', { name: 'Drive test date' })
     expect(date).toHaveValue('')
     await user.type(date, '2026-09-30')
-    // UEP-52: Send stays locked until every village has its SSV report.
+    // UEP-85: Send stays locked until the report of every village passed.
     const sendBtn = within(drawer).getByRole('button', { name: 'Send for approval' })
     expect(sendBtn).toBeDisabled()
     const codes = [...drawer.querySelectorAll('.ssv-village small')].map((n) => n.textContent.replace('Village ', ''))
     expect(codes.length).toBeGreaterThan(0)
+    api.put.mockResolvedValue({ data: checkOf() })
     fireEvent.change(drawer.querySelector('input[type="file"][multiple]'), {
-      target: { files: codes.map((c) => new File(['x'], `${c}.pdf`, { type: 'application/pdf' })) },
+      target: { files: codes.map((c) => new File(['x'], `${c}.zip`, { type: 'application/zip' })) },
     })
-    expect(sendBtn).toBeEnabled()
+    await waitFor(() => expect(sendBtn).toBeEnabled())
+    expect(api.put).toHaveBeenCalledTimes(codes.length)
     await user.click(sendBtn)
     const [url, body] = api.post.mock.calls[0]
-    expect(url).toBe('/work-items/7/drive-test/upload')
-    expect(body.get('execution_date')).toBe('2026-09-30')
-    expect(body.getAll('village_ids')).toHaveLength(codes.length)
+    expect(url).toBe('/work-items/7/drive-test')
+    expect(body).toEqual({ execution_date: '2026-09-30' })
 
     await user.click(screen.getByRole('button', { name: /Take action/ }))
     drawer = screen.getByRole('dialog', { name: 'Take action' })

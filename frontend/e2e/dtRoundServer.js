@@ -2,7 +2,7 @@
 // one sees. It keeps only what the pages ask for: the step the site is at, its
 // round, and what happened. The rules themselves are the backend's, tested in
 // backend/tests/test_uep83_*.py.
-import { problemCategories } from './dtAppFixtures.js'
+import { checkOf, problemCategories } from './dtAppFixtures.js'
 
 const DAY = 86400000
 const now = () => new Date().toISOString()
@@ -68,7 +68,7 @@ export class DtRoundServer {
     [/^\/hc\/queues\/reroutes$/, () => []],
     [/^\/hc\/queues\/dt-assignment$/, () => this.at('dt_assign', { ...ROW, days_waiting: 1, hc_contractor: CONTRACTOR.name })],
     [/^\/drive-tests\/my\/queue$/, () => this.at('dt_test', { ...ROW, sla_days: 14, days_since_assigned: 1, on_air_date: '2026-01-01', status: this.sentBack ? 'sent_back' : 'with_contractor', sent_back_comment: this.sentBack, ssv_kept: this.sentBack ? VILLAGES.map((v) => v.id) : [] })],
-    [/^\/drive-test\/tests$/, () => ({ rows: this.at('dt_review', { ...ROW, ...this.test, drive_test_id: 31, round: this.dtRound, contractor: CONTRACTOR.name, submitted_at: now(), reports: VILLAGES.map((v) => ({ id: v.id, village_id: v.id, name: `SSV_${v.code}.pdf`, size: 1000 })) }) })],
+    [/^\/drive-test\/tests$/, () => ({ rows: this.at('dt_review', { ...ROW, ...this.test, drive_test_id: 31, round: this.dtRound, contractor: CONTRACTOR.name, submitted_at: now(), reports: VILLAGES.map((v) => ({ id: v.id, village_id: v.id, name: `SSV_${v.code}.zip`, size: 1000, check: checkOf(SITE.requested_technologies) })) }) })],
     [/^\/hc\/sites\/1\/card$/, () => ({ ...ROW, step: this.step, teams: this.step === 'fixing' ? [this.fix.category] : [] })],
     [/^\/hc\/sites\/1\/history$/, () => this.events],
     [/^\/hc\/sites\/history$/, () => ({ rows: [{ ...ROW, step: this.step, teams: [], rejected: this.events.filter((e) => /failed|rejected/.test(e.kind)).length, changed_at: now() }], total: 1, rejected_total: 1 })],
@@ -106,7 +106,8 @@ export class DtRoundServer {
     [/^\/hc\/fixes\/71\/close$/, (body) => { this.log('fixed', 'health_check', { subject: this.fix.category, detail: body.note }); this.step = 'hc_assign'; this.round += 1; return {} }],
     [/^\/hc\/results\/confirm$/, () => { this.step = 'dt_assign'; this.log('confirmed', 'health_check'); return { batch_id: 1 } }],
     [/^\/work-items\/assign$/, () => { this.step = 'dt_test'; this.log('dt_assigned', 'drive_test', { subject: CONTRACTOR.name }); return { batch_id: 2 } }],
-    [/^\/work-items\/1\/drive-test(\/upload)?$/, (body) => {
+    [/^\/work-items\/1\/villages\/\d+\/report$/, () => checkOf(SITE.requested_technologies)],
+    [/^\/work-items\/1\/drive-test$/, (body) => {
       this.test = { execution_date: day(), contractor_comment: body?.comment ?? null }
       this.step = 'dt_review'
       this.log('dt_submitted', 'drive_test', { subject: '2' })

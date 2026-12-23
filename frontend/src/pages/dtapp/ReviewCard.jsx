@@ -19,7 +19,7 @@ function OneTest({ test, compact }) {
   return (
     <>
       {test.round > 1 && test.contractor_comment && <Note icon="back" title="What changed"><Fa>{test.contractor_comment}</Fa></Note>}
-      <ReportRoute rows={rows} technologies={test.technologies} stage="review" compact={compact}
+      <ReportRoute rows={rows} technologies={test.technologies} compact={compact}
         onDownload={() => save(`/drive-tests/${test.drive_test_id}/result.xlsx`, `${test.site_code}_resolution-283.xlsx`)}
         onOpen={(id) => save(`/drive-tests/evidence/${reportOf(id).id}/download`, reportOf(id).name)} />
     </>

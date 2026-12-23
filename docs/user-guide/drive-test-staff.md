@@ -9,7 +9,7 @@ the site.
 | **Health check › Assign** | Tick sites, choose a contractor, *Assign*. The card shows what each contractor holds now and what this adds. A site that was fixed says so and shows who checked it before. |
 | **Health check › Results** | Choose a batch. Tick sites and press *Ready for drive test*, or *Problematic* and one or more categories: each category's team gets the site. |
 | **Drive test › Assign** | As for health checks, for the sites that are ready. |
-| **Drive test › Review** | Read the date and the SSV reports. *Confirm DT done*, or *Send back* with a reason: the test starts again as the next round. |
+| **Drive test › Review** | Read the date and the Resolution 283 result of every village: what the contractor saw, with the value of each item. *Open report* on a village, *Download result* for all of them as Excel, *About this check* for who uploaded it and when. A test sent before UEP checked reports says *Not checked*. *Confirm DT done*, or *Send back* with a reason: the test starts again as the next round. |
 | **Submissions** | See `submissions.md`. |
 | **Problematic** | Every open fix, with its category and its days. When a team has fixed a site, or told you so, *Mark fixed* and write what was done: the site goes back to a health check. *Asked to move* holds the teams' requests to give a site to another team. |
 | **History** | Every site with its step and how many times it was rejected. *My actions* lists what you did; each can be undone for two minutes. |

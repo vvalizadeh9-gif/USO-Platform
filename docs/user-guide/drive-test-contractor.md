@@ -6,13 +6,33 @@ You see only the sites of your company.
   (then say what is wrong), and *Send result*. For many sites, download the
   *Template* of the batch and *Upload results*. A site that was rejected before
   shows what was wrong and what was fixed.
-- **Drive tests.** Choose a site, *Pick a day*, add the SSV report of every
-  village and *Send for approval*. Drop all files at once: UEP puts each one at
-  its village by the village ID in the file name. If a test was sent back, the
-  reason is on the card; say what you changed. Reports you sent before are kept.
+- **Drive tests.** Choose a site, *Pick a day*, add the report of every village
+  and *Send for approval*. See below.
 - **Submissions.** Which of your drive-tested sites went to ICT: *Submitted*,
   partly submitted (*1 of 4*) or *Not submitted*, with the batch and the date of
   the letter. A site is submitted when all its target villages went.
 
 The clock on a card opens the history of the site: every round, from the first
 health check to the submission.
+
+## The report of a village
+
+1. Press *Add report* and choose the regulator's Excel form, or the SSV ZIP that
+   has it, up to 50 MB. No PDF. For several villages, drop all files at once:
+   UEP puts each one at its village by the village ID in the file name. Send the
+   ZIP when you can: a village with only an Excel file cannot go to ICT.
+2. The outer ring shows the upload, with its percentage and the time left. You
+   can open another site meanwhile. Leaving the page stops the upload.
+3. UEP checks the report against Resolution 283, up to 12 items. The rings are
+   the technologies and each part is an item. The value of each item is beside
+   them, and before the check its limit, such as ≥ 97%.
+4. Green is passed. Red with a cross is failed: the line at the top says the
+   value and what it needs. Correct the drive test and press *Replace*.
+
+*Send for approval* opens when the report of every village has passed. If the
+upload ring is red, the file was not accepted, for example because it is the
+report of another village; the reason is at the top. With several villages, press
+one to see its values; *All* shows the lowest value of each item.
+
+If a test was sent back, the reason is on the card: say what you changed. Reports
+that passed are kept. A report sent before UEP checked them is asked for again.

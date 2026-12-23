@@ -335,9 +335,32 @@ submits a result or returns it to the coordinator with a reason. A submitted
 result is reviewed by a Coordinator or the PM.
 
 The lifecycle is **HC → DT → Acceptance** (UEP-34). A submission is the
-drive-test date and nothing else (typed or picked, Gregorian; not in the
-future in Asia/Tehran, not before on air). No report file is needed, to send
-or to approve; files already stored stay readable in site history.
+drive-test date (typed or picked, Gregorian; not in the future in
+Asia/Tehran, not before on air), what changed when the site was sent back, and
+one passed report for each village.
+
+**Every report passes Resolution 283 first** (UEP-85). Reports are about 27 MB
+each, so they come one by one, before the drive test is sent:
+
+* `PUT /work-items/{id}/villages/{village_id}/report` reads one file (Excel, or
+  the SSV ZIP that has it, up to `MAX_REPORT_MB`), and
+  `services/dt_report_check` compares it with the limits. Each worker checks one
+  at a time, because a file is held in memory. The village ID in the report has
+  to be the village's own.
+* A green report waits in `drive_test_reports`, one per village; a red one is
+  answered with its values and not kept. One uploaded before the site's present
+  assignment does not count.
+* `dt_ssv.report_villages` says which villages need one: the targets, one per
+  village code, or all when the site has no target. The queue, the Explorer
+  record and the server's own rule read it, so they cannot disagree.
+* Sending moves the reports to `drive_test_evidence` with their result in
+  `report_check` (null on reports sent before this). A site sent back keeps the
+  ones that passed. `GET /drive-tests/{id}/result.xlsx` is the result as Excel.
+
+The result is drawn by the web component `<uep-report-route>`
+(`frontend/src/components/report-check/`): `reportRoute.js`, its rings on a
+canvas in `rings.js`, its styles in `reportRoute.css.js` and all its texts in
+`reportRouteWords.js`. `useReportUploads` holds the uploads of a page.
 
 **Acceptance starts at approval, not at submission.** In the approval's own
 transaction, `services/drive_test_completion.complete_drive_test`:

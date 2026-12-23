@@ -196,6 +196,8 @@ class WorkflowOut(BaseModel):
     ssv_kept: list[int] = []
     #: UEP-85: checked reports that wait for the drive test to be sent.
     ssv_ready: list[dict] = []
+    #: The villages that need a report to send a drive test.
+    ssv_villages: list[dict] = []
 
 
 class EventLetterOut(BaseModel):

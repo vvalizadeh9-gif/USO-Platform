@@ -98,7 +98,7 @@ export default function DriveTestForm({ row, form, reports, busy, onChange, onAd
         {again && row.sent_back_comment && <Note icon="back" title={`Sent back: ${row.sent_back_comment}`} />}
         {villages.length > 0 && (
           <>
-            <ReportRoute rows={rows} technologies={technologiesOf(row)} editable={!busy} stage={busy ? 'leaving' : 'open'} onPick={pick} onRetry={onRetryReport}
+            <ReportRoute rows={rows} technologies={technologiesOf(row)} editable={!busy} onPick={pick} onRetry={onRetryReport}
               onRemove={(id) => onRemoveReport(id, reports[id])} onFiles={(id, files) => addFiles(files.slice(0, 1), villages.find((v) => v.id === id))} />
             <input ref={input} type="file" hidden multiple accept={REPORT_ACCEPT} aria-label="SSV report files"
               onChange={(e) => { const files = [...e.target.files]; if (files.length) addFiles(files, target.current); target.current = undefined; e.target.value = '' }} />
@@ -115,7 +115,7 @@ export function SentTest({ row }) {
   return (
     <WorkCard label="Sent drive test" className="dta-drive-card" foot={<p>Waiting for approval. The reviewer can send it back.</p>}
       head={<SiteHead site={row} history><span className="dta-quiet">Tested {formatDtDate(row.execution_date)}, sent {formatDtDate(tehranDayOf(row.submitted_at))}</span></SiteHead>}>
-      <ReportRoute rows={rows} technologies={technologiesOf(row)} stage="sent" />
+      <ReportRoute rows={rows} technologies={technologiesOf(row)} />
     </WorkCard>
   )
 }

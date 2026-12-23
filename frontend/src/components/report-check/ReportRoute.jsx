@@ -3,12 +3,12 @@ import './reportRoute'
 
 /**
  * The web component <uep-report-route> in a React page.
- * @param {{ rows: object[], technologies: string[], editable?: boolean, stage?: 'open' | 'leaving' | 'sent' | 'review', compact?: boolean,
+ * @param {{ rows: object[], technologies: string[], editable?: boolean, compact?: boolean,
  *   onPick?: (id: number | null) => void, onRemove?: (id: number) => void, onRetry?: (id: number) => void, onOpen?: (id: number) => void,
  *   onFiles?: (id: number, files: File[]) => void, onDownload?: () => void }} props
  *   compact: the result in one line, without the items.
  */
-export default function ReportRoute({ rows, technologies, editable = false, stage = 'open', compact = false, onPick, onRemove, onRetry, onOpen, onFiles, onDownload }) {
+export default function ReportRoute({ rows, technologies, editable = false, compact = false, onPick, onRemove, onRetry, onOpen, onFiles, onDownload }) {
   const ref = useRef(null)
   const latest = useRef({})
   latest.current = { onPick, onRemove, onRetry, onOpen, onFiles, onDownload }
@@ -26,6 +26,6 @@ export default function ReportRoute({ rows, technologies, editable = false, stag
     Object.entries(listeners).forEach(([name, call]) => el.addEventListener(name, call))
     return () => Object.entries(listeners).forEach(([name, call]) => el.removeEventListener(name, call))
   }, [])
-  useEffect(() => { ref.current.data = { rows, technologies, editable, stage, canDownload } }, [rows, technologies, editable, stage, canDownload])
+  useEffect(() => { ref.current.data = { rows, technologies, editable, canDownload } }, [rows, technologies, editable, canDownload])
   return <uep-report-route ref={ref} compact={compact ? '' : undefined} />
 }

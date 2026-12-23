@@ -386,9 +386,9 @@ def _report_village(db: Session, user: User, work_item_id: int, village_id: int)
         check(user, F.MY_DRIVE_TESTS, "edit")
     wi = _load_work_item(work_item_id, db, user)
     _require_active_assignment(wi, user)
-    village = dt_ssv.site_villages(db, wi).get(village_id)
+    village = dt_ssv.report_villages(db, [wi.id]).get(wi.id, {}).get(village_id)
     if village is None:
-        raise HTTPException(404, "This village is not on this site.")
+        raise HTTPException(404, "This village needs no report on this site.")
     if any(d.status == "Submitted" for d in wi.drive_tests):
         raise HTTPException(409, DT_ALREADY_WAITING)
     return wi, village
@@ -486,7 +486,7 @@ def _submit_drive_test(db: Session, user: User, work_item_id: int, execution_dat
         check(user, F.MY_DRIVE_TESTS, "edit")  # Their own tab decides too.
     wi = _load_work_item(work_item_id, db, user)
     _require_active_assignment(wi, user)
-    villages = dt_ssv.site_villages(db, wi)
+    villages = dt_ssv.report_villages(db, [wi.id]).get(wi.id, {})
     if len(files) > evidence_store.MAX_FILES_PER_SUBMISSION:
         raise HTTPException(
             422, f"Attach at most {evidence_store.MAX_FILES_PER_SUBMISSION} files to one drive test.",

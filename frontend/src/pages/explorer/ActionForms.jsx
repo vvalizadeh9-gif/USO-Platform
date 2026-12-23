@@ -60,7 +60,7 @@ export default function ActionForms({ record, actions, onDone }) {
             onAirDate={general.on_air_date}
             needsComment={Boolean(workflow?.dt_sent_back)}
             workItemId={workItemId}
-            villages={villages}
+            villages={workflow?.ssv_villages ?? villages}
             readyReports={workflow?.ssv_ready}
             keptVillageIds={workflow?.ssv_kept}
             onSubmit={(payload) =>

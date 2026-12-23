@@ -324,3 +324,38 @@ def test_other_contractor_cannot_read_the_reports(client, world):
     dt = _send(client, wi).json()["drive_test_id"]
     assert client.get(f"/api/v1/drive-tests/{dt}/ssv", headers=_login(client, "my_beta")).status_code == 404
     assert client.get(f"/api/v1/drive-tests/{dt}/result.xlsx", headers=_login(client, "my_beta")).status_code == 404
+
+
+def test_only_the_villages_the_form_lists_need_a_report(client, world):
+    """A site can have more villages than the drive test's targets: one that is
+    not a target, and one listed again for another technology."""
+    from app.models.workitem import Village
+
+    wi, (target,) = _ready_for_dt(client, world, villages=1)
+    with SessionLocal() as db:
+        db.add_all([
+            Village(work_item_id=wi, village_code="999001", village_name="Not a target", target_classification="هدف (Verbally)"),
+            Village(work_item_id=wi, village_code="252416", village_name="V0", target_classification=C.TARGET_PURE),
+        ])
+        db.commit()
+        extra = [v.id for v in db.query(Village).filter(Village.work_item_id == wi, Village.id != target)]
+    listed = [v["id"] for v in _todo(client, wi)["villages"]]
+    record = client.get(f"/api/v1/explorer/sites/{wi}", headers=_login(client, "my_pm")).json()
+    assert listed == [target] == [v["id"] for v in record["workflow"]["ssv_villages"]]
+    assert all(_put(client, wi, village).status_code == 404 for village in extra)
+    assert _put(client, wi, target).status_code == 200
+    r = _send(client, wi)
+    assert r.status_code == 200, r.text
+
+
+def test_a_site_without_a_target_village_still_needs_its_reports(client, world):
+    from app.models.workitem import Village
+
+    wi, (village,) = _ready_for_dt(client, world, villages=1)
+    with SessionLocal() as db:
+        db.get(Village, village).target_classification = None
+        db.commit()
+    assert [v["id"] for v in _todo(client, wi)["villages"]] == [village]
+    assert _send(client, wi).status_code == 422
+    assert _put(client, wi, village).status_code == 200
+    assert _send(client, wi).status_code == 200

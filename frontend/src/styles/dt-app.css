@@ -28,15 +28,19 @@
 .dta-page .wk-work > * { max-height: 100%; min-width: 0; }
 .dta-page .wk-card { padding-top: 12px; }
 /* The list beside a site's reports and their result (UEP-85). */
-.dta-page .wk-work.dta-drive { grid-template-columns: 372px minmax(0, 1fr); align-items: stretch; }
+.dta-page .wk-work.dta-drive { grid-template-columns: 384px minmax(0, 1fr); align-items: stretch; }
 .dta-drive > .wk-card:first-child { align-self: start; }
 .dta-page .dta-drive .wk-rows table { min-width: 0; }
-.dta-page .dta-drive .wk-rows .dta-c-villages { width: 74px; }
-.dta-drive .wk-rows:has(.dta-wait) .dta-c-villages { width: 104px; }
+.dta-page .dta-drive .wk-rows .dta-c-villages { width: 84px; }
+.dta-page .dta-drive .wk-rows:has(.dta-c-tested) .dta-c-villages { width: 90px; }
+.dta-drive .wk-rows:has(.dta-wait) .dta-c-villages { width: 92px; }
+.dta-page .dta-drive .wk-rows:has(.dta-wait) :is(th, td):last-child { width: 132px; }
+.dta-page .dta-drive .wk-rows .dta-long { display: none; }
+.dta-page .dta-drive .wk-rows .dta-short { display: inline; }
 .dta-all { color: var(--uep-hm-good); font-weight: var(--uep-weight-semibold); }
 .dta-sum { display: flex; align-items: center; gap: 8px; }
 .dta-sum.is-good, .dta-doc.is-good { color: var(--uep-hm-good); }
-.dta-sum.is-open, .dta-doc.is-open { color: #8a5300; }
+.dta-sum.is-open, .dta-doc.is-open { color: var(--uep-status-pending-ink); }
 .dta-sum span { color: var(--uep-hm-ink); }
 .dta-page .dta-drive .wk-rows :is(th, td):last-child { width: 96px; }
 .dta-page .dta-drive .wk-rows:has(.dta-c-tested) :is(th, td):last-child { width: 104px; }
@@ -374,7 +378,7 @@ html[data-uep-motion='reduce'] :is(.dta-split i, .dta-grow, .dta-act, .dta-wide,
   .dta-page table:has(.dta-wait) .dta-c-province { width: 112px; }
   .dta-page table:has(.dta-wait) .dta-c-con { width: 120px; }
   .dta-page .wk-work.dta-inbox { grid-template-columns: 304px minmax(0, 1fr); }
-  .dta-page .wk-work.dta-drive { grid-template-columns: 352px minmax(0, 1fr); }
+  .dta-page .wk-work.dta-drive { grid-template-columns: 364px minmax(0, 1fr); }
   .dta-drive-card > .wk-foot { flex-wrap: wrap; gap: 8px 16px; }
   .dta-drive-card .dta-send { display: contents; }
   .dta-drive-card .dta-send p { order: -1; flex-basis: 100%; text-align: start; }

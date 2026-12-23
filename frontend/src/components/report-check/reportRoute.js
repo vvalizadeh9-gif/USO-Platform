@@ -1,17 +1,18 @@
 import { formatBytes } from '../../lib/numbers'
 import css from './reportRoute.css.js'
 import { WORDS } from './reportRouteWords'
+import rings from './rings'
 
 /**
  * <uep-report-route>: the drive test reports of a site and their Resolution 283
- * result (UEP-85). Its villages are the stops of a route. The items of the
- * chosen village, or the lowest of all villages, are bars around their limit.
+ * result (UEP-85): rings for the upload and each technology, and beside them the
+ * same rings laid flat, with the value of each item. With several villages it
+ * shows the one that is chosen, or the lowest value of all of them.
  *
  * A web component without a framework, so any page can use it:
- *   route.data = { rows, technologies, editable, stage, canDownload, words }
+ *   route.data = { rows, technologies, editable, canDownload, words }
  *     row: { id, name, note, run, state, file, size, sent, secondsLeft, check, error, canRetry, canOpen }
  *     state: none, kept, waiting, sending, checking, green, red, refused, or done for one sent earlier
- *     stage: open, leaving (it is being sent), sent or review
  * Events: route-pick, route-remove, route-open, route-retry (detail.id), route-files (detail.id, detail.files), route-download.
  *
  * The server checks all items at once. A new upload shows its answer item by
@@ -20,8 +21,6 @@ import { WORDS } from './reportRouteWords'
 const STEP_MS = 80
 const SPOKEN_EVERY_MS = 10000
 const ALL = 'all'
-/** Where every bar has its limit. */
-const LIMIT_AT = 0.6
 
 const item = (tech, word, label, limit, unit) => ({ tech, word, label: `${tech} ${label}`, limit, unit })
 const signal = (tech, quality) => [item(tech, 'level', 'signal level', 97, '%'), item(tech, 'quality', 'signal quality', quality, '%')]
@@ -32,14 +31,9 @@ const ITEMS = [...signal('2G', 97), ...signal('3G', 90), ...speed('3G', 1500, 98
 const clamp = (v) => Math.min(1, Math.max(0, v))
 /** Never rounded up: 96.996% must not read as the 97% it missed. */
 const cut = (value) => (Math.floor(value * 100 + 1e-6) / 100).toLocaleString('en-US', { maximumFractionDigits: 2 })
-const shown = (value, unit) => (unit === '%' ? `${cut(value)}%` : `${value < 1000 ? (value / 1000).toFixed(3) : cut(value / 1000)} Mbps`)
-/** How far a bar goes. A share has little room above its limit and a speed has
- * a lot, so each has its own scale; the limit is at the same place on both. */
-const reach = (value, { limit, unit }) => {
-  if (value == null) return 0.04
-  const above = unit === '%' ? (value - limit) / (100 - limit) : (value / limit - 1) / 4
-  return Math.max(0.04, clamp(unit !== '%' && value < limit ? LIMIT_AT * (value / limit) : LIMIT_AT + (1 - LIMIT_AT) * above))
-}
+const shown = (value, unit) => (unit === '%' ? `${cut(value)}%` : `${value < 1000 ? (Math.floor(value + 1e-6) / 1000).toFixed(3) : cut(value / 1000)} Mbps`)
+/** Beside a label that says the unit already. */
+const withoutUnit = (text) => text.replace(' Mbps', '')
 /** A name in Persian stays in one piece in an English line. */
 const apart = (name) => `\u2068${name}\u2069`
 const isStill = () => document.documentElement.dataset.uepMotion === 'reduce' || Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
@@ -59,18 +53,16 @@ const button = (text, onClick, label) => {
 const setText = (el, text) => { if (el.textContent !== text) el.textContent = text }
 const when = (iso) => (iso ? new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Tehran' }).format(new Date(iso)) : '')
 
-const STOP = '<svg class="stop" viewBox="0 0 22 22" aria-hidden="true"><circle class="o" cx="11" cy="11" r="10"/><path class="yes" d="M6.5 11.5l3 3 6-6.5"/><path class="no" d="M7.5 7.5l7 7M14.5 7.5l-7 7"/></svg>'
-const VAN = '<svg class="van" viewBox="0 0 30 16" aria-hidden="true"><rect x="1" y="1" width="28" height="14" rx="5" fill="#ffcb05" stroke="#1d1d1f" stroke-width="2"/><path fill="#1d1d1f" d="M19 4h3.500v8H19zM7 4h3v8H7z"/></svg>'
 const DOT = '<svg class="dot" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7.25"/><path class="yes" d="M4.5 8.300l2.4 2.4 4.6-5"/><path class="no" d="M5.3 5.300l5.4 5.400M10.7 5.300l-5.4 5.4"/></svg>'
-const HTML = `<style>${css}</style>
-<div class="band"><span class="seal" aria-hidden="true"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="21"/><circle class="ring" cx="24" cy="24" r="21" pathLength="1"/><path class="yes" pathLength="1" d="M15 25l6.5 6.500L34 17.5"/><path class="no" pathLength="1" d="M17 17l14 14M31 17L17 31"/></svg><span></span></span><div><h3></h3><p></p></div><button type="button" class="download"></button><button type="button" class="add"></button></div>
+const HTML = `<style>${css}</style><div class="scene" aria-hidden="true"></div>
+<div class="band"><div><h3></h3><p></p></div><button type="button" class="download"></button><button type="button" class="add"></button></div>
 <div class="route" role="group"></div>
 <div class="board" role="group"><div class="cards"></div></div>
 <section class="about" hidden></section>
 <span class="sr" role="status"></span>`
 
 class ReportRoute extends HTMLElement {
-  #data = { rows: [], technologies: [], editable: false, stage: 'open', canDownload: false }
+  #data = { rows: [], technologies: [], editable: false, canDownload: false }
   #words = WORDS
   #plays = new Map()
   #items = []
@@ -84,13 +76,16 @@ class ReportRoute extends HTMLElement {
   #last = 0
   #spoken = { at: 0, text: '' }
   #el
+  #rings = null
+  /** The number of the item that is pointed at; its part of the rings stands out. */
+  #hot = null
 
   constructor() {
     super()
     const root = this.attachShadow({ mode: 'open' })
     root.innerHTML = HTML
     const $ = (selector) => root.querySelector(selector)
-    this.#el = { band: $('.band'), seal: $('.seal'), percent: $('.seal span'), title: $('h3'), line: $('.band p'), add: $('.add'), download: $('.download'), route: $('.route'), board: $('.board'), cards: $('.cards'), about: $('.about'), status: $('[role=status]') }
+    this.#el = { band: $('.band'), title: $('h3'), line: $('.band p'), add: $('.add'), download: $('.download'), route: $('.route'), board: $('.board'), cards: $('.cards'), about: $('.about'), scene: $('.scene'), status: $('[role=status]') }
     this.#el.add.addEventListener('click', () => this.#tell('route-pick', { id: null }))
     this.#el.download.addEventListener('click', () => this.#tell('route-download'))
     this.#el.about.addEventListener('keydown', (e) => { if (e.key === 'Escape') this.#closeAbout() })
@@ -99,9 +94,15 @@ class ReportRoute extends HTMLElement {
   disconnectedCallback() {
     cancelAnimationFrame(this.#frame)
     this.#frame = 0
+    this.#rings?.destroy()
+    this.#rings = null
   }
 
-  connectedCallback() { this.#wake() }
+  connectedCallback() {
+    this.#rings = rings(this.#el.scene)
+    this.#draw()
+    this.#wake()
+  }
 
   set data(data) {
     const isOther = data.rows.length !== this.#data.rows.length || data.rows.some((row, n) => row.id !== this.#data.rows[n].id)
@@ -128,6 +129,11 @@ class ReportRoute extends HTMLElement {
   #key(row) { return `${row.id}:${row.run ?? 0}` }
   #play(row) { return this.#plays.get(this.#key(row)) }
   #answers(row) { return this.#items.map((i) => (row.state === 'kept' ? { ok: true } : row.check?.criteria.find((c) => c.label === i.label) ?? null)) }
+  /** The answers so far: they come one by one while an upload of now is played. */
+  #known(row) {
+    const { over, step } = this.#play(row)
+    return this.#answers(row).map((a, n) => (over || n + 1 <= step ? a : null))
+  }
   #labelOf(i) { return `${i.tech} ${this.#words.long[i.word]}` }
   #isBad(row) { return this.#play(row).over && (Boolean(row.error) || row.check?.status === 'red') }
   #isGood(row) { return this.#play(row).over && !row.error && (row.check?.status === 'green' || row.state === 'kept') }
@@ -178,26 +184,51 @@ class ReportRoute extends HTMLElement {
   #draw() {
     if (!this.#items.length) return
     const row = this.#chosen()
+    const answers = row ? this.#known(row) : this.#lowest()
     this.#drawBand()
     this.#drawRoute(row)
-    this.#drawBoard(row)
+    this.#drawBoard(row, answers)
     this.#drawFacts(row)
+    this.#drawRings(row, answers)
   }
+
+  #drawRings(chosen, answers) {
+    if (!this.#rings) return
+    const { scene, band, route } = this.#el
+    const { rows } = this.#data
+    const w = this.#words
+    this.toggleAttribute('single', rows.length === 1)
+    this.toggleAttribute('many', rows.length > 4)
+    scene.style.setProperty('--top', `${rows.length === 1 ? band.offsetTop + band.offsetHeight : route.offsetTop + route.offsetHeight + 12}px`)
+    const isLive = Boolean(chosen && chosen === this.#busy())
+    const up = isLive ? this.#play(chosen).up : 1
+    const isUploading = isLive && up < 1
+    const isRefused = Boolean(chosen?.error && this.#play(chosen).over)
+    const all = answers.length
+    const known = answers.filter(Boolean).length
+    const good = answers.filter((a) => a?.ok).length
+    const [count, unit] = isUploading ? [`${Math.floor(up * 100)}%`, w.unit.uploaded]
+      : isLive || isRefused ? [`${known}/${all}`, w.unit.checked]
+        : known ? [`${good}/${all}`, w.unit.passed] : [String(all), w.unit.toCheck]
+    this.#rings.update({
+      up, isLive, isUploading, isRefused, answers, count, unit, hot: this.#hot, isStill: isStill(), uploadWord: w.upload,
+      tone: isRefused || known > good ? 'bad' : good === all ? 'good' : '',
+      groups: this.#techs().map((tech) => ({ tech, of: this.#items.flatMap((i, n) => (i.tech === tech ? [n] : [])) })),
+    })
+  }
+
+  #techs() { return [...new Set(this.#items.map((i) => i.tech))] }
 
   // The band: the answer first, in one line.
 
   #drawBand() {
-    const { band, seal, percent, title, line, add, download } = this.#el
-    const { big, small, tone, up } = this.#summary()
+    const { band, title, line, add, download } = this.#el
+    const { big, small, tone } = this.#summary()
     setText(title, big)
     setText(line, small)
     line.title = small
-    band.className = `band${tone ? ` is-${tone}` : ''}${isStill() ? ' is-still' : ''}`
-    seal.hidden = !tone && up == null
-    seal.style.setProperty('--up', up ?? 0)
-    seal.style.setProperty('--on', up ? 1 : 0)
-    setText(percent, up == null ? '' : `${Math.floor(up * 100)}%`)
-    setText(add, this.#words.addReports)
+    band.className = `band${tone ? ` is-${tone}` : ''}`
+    setText(add, this.#data.rows.length === 1 ? this.#words.add : this.#words.addReports)
     setText(download, this.#words.download)
     add.hidden = !this.#data.editable
     download.hidden = !this.#data.canDownload
@@ -210,9 +241,9 @@ class ReportRoute extends HTMLElement {
     const busy = this.#busy()
     if (busy) {
       const play = this.#play(busy)
-      if (play.up === 1) return { big: w.checkingNow(apart(busy.name)), small: w.itemsChecked(Math.floor(play.step), each), up: 1 }
+      if (play.up === 1) return { big: w.checkingNow(apart(busy.name)), small: w.itemsChecked(Math.floor(play.step), each) }
       const left = this.#left(busy)
-      return { big: w.uploadingNow(apart(busy.name)), small: [w.of(formatBytes(play.up * busy.size).replace(/ MB$/, ''), formatBytes(busy.size)), left].filter(Boolean).join(', '), up: play.up }
+      return { big: w.uploadingNow(apart(busy.name)), small: [w.of(formatBytes(play.up * busy.size).replace(/ MB$/, ''), formatBytes(busy.size)), left].filter(Boolean).join(', '), percent: `${Math.floor(play.up * 100)}%` }
     }
     const good = rows.filter((row) => this.#isGood(row)).length
     const failures = this.#failures()
@@ -222,7 +253,7 @@ class ReportRoute extends HTMLElement {
       return { big: failed ? w.failed(failed) : w.refused, small: `${apart(name)}: ${text}${failures.length > 1 ? w.andMore(failures.length - 1) : ''}`, tone: 'bad' }
     }
     if (!good && this.#data.editable) return { big: w.nothingYet(rows.length), small: w.howTo }
-    const small = w.villagesPassed(good, rows.length)
+    const small = rows.length === 1 && good ? w.villagePassed(apart(rows[0].name)) : w.villagesPassed(good, rows.length)
     return good === rows.length ? { big: w.allPassed(good * each), small, tone: 'good' } : { big: w.passed(good * each, rows.length * each), small }
   }
 
@@ -243,71 +274,54 @@ class ReportRoute extends HTMLElement {
     })
   }
 
-  // The route: a stop for each village.
+  // The villages, when there are several.
 
   #drawRoute(chosen) {
-    const { rows, stage, editable } = this.#data
-    const drawn = JSON.stringify([rows.map((row) => [row.id, row.name]), stage, editable])
+    const { rows, editable } = this.#data
+    const drawn = JSON.stringify([rows.map((row) => [row.id, row.name]), editable])
     if (drawn !== this.#drawn.route) {
       this.#drawn.route = drawn
       this.#renderRoute()
     }
-    const moving = this.#busy()
-    const every = this.#stops.get(ALL)
-    every?.setAttribute('aria-pressed', String(!chosen))
-    every?.style.setProperty('--at', rows[0] === moving ? this.#play(rows[0]).up > 0 ? 1 : 0 : this.#isGood(rows[0]) || this.#isBad(rows[0]) ? 1 : 0)
+    this.#stops.get(ALL).setAttribute('aria-pressed', String(!chosen))
     rows.forEach((row) => {
       const play = this.#play(row)
       const stop = this.#stops.get(row.id)
-      const isBusy = row === moving && row.state !== 'waiting'
-      const state = this.#isGood(row) ? ' is-good' : this.#isBad(row) ? ' is-bad' : isBusy ? ' is-busy' : ''
-      stop.className = `town${state}`
+      const isOver = this.#isGood(row) || this.#isBad(row)
+      stop.className = `town${this.#isGood(row) ? ' is-good' : this.#isBad(row) ? ' is-bad' : ''}`
       stop.setAttribute('aria-pressed', String(row === chosen))
-      stop.style.setProperty('--at', isBusy ? play.up / 2 + play.step / this.#items.length / 2 : this.#isGood(row) ? 1 : this.#isBad(row) ? 0.5 : 0)
-      stop.querySelector('.van').style.display = isBusy ? '' : 'none'
-      setText(stop.querySelector('.under'), this.#under(row, play))
+      stop.style.setProperty('--at', isOver ? 1 : play.over ? 0 : play.up / 2 + play.step / this.#items.length / 2)
+      setText(stop.querySelector('.sr'), this.#stateWord(row, play))
     })
   }
 
-  /** Under a stop only what its mark does not say already. */
-  #under(row, play) {
+  /** What the small ring of a village shows, in words. */
+  #stateWord(row, play) {
     const w = this.#words
     if (!play.over) return row.state === 'waiting' ? w.waiting : play.up < 1 ? `${Math.floor(play.up * 100)}%` : w.checking
-    if (row.check?.status === 'red') return w.of(row.check.passed, row.check.total)
-    return row.state === 'done' && !row.check ? w.notChecked : ''
+    if (this.#isBad(row)) return w.failedWord
+    return this.#isGood(row) ? w.passedWord : row.state === 'done' ? w.notChecked : w.noReport
   }
 
   #renderRoute() {
-    const { rows, stage, editable } = this.#data
+    const { rows, editable } = this.#data
     const w = this.#words
-    const isOpen = stage === 'open' || stage === 'leaving'
-    const stop = (tag, className, name, under, marks) => {
-      const el = make(tag, className)
-      const rail = make('span', 'rail')
-      rail.innerHTML = `<i></i>${marks}`
-      const title = make('bdi', 'name', name)
-      el.title = name
-      el.append(title, rail, make('span', 'under', under))
-      return el
-    }
-    const pick = (el, id) => {
-      el.type = 'button'
-      el.addEventListener('click', () => { this.#picked = id; this.#el.about.hidden = true; this.#draw() })
+    const pick = (id, ...content) => {
+      const el = button('', () => { this.#picked = id; this.#el.about.hidden = true; this.#draw() })
+      el.append(...content)
       this.#stops.set(id, el)
       return el
     }
     this.#stops.clear()
     this.#el.route.setAttribute('aria-label', w.villages)
-    const towns = rows.map((row) => {
-      const el = pick(stop('button', 'town', row.name, '', `${STOP}${VAN}`), row.id)
-      if (row.note) el.title = `${row.name}, ${row.note}`
+    const every = pick(ALL, w.all)
+    every.className = 'town every'
+    this.#el.route.replaceChildren(every, ...rows.map((row) => {
+      const el = pick(row.id, make('span', 'ring'), make('bdi', 'name', row.name), make('span', 'sr'))
+      el.title = row.note ? `${row.name}, ${row.note}` : row.name
       if (editable) this.#takesFiles(el, row.id)
       return el
-    })
-    const all = rows.length > 1 ? [pick(stop('button', 'town every', w.all, '', '<svg class="stop" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" fill="#1d1d1f"/><path style="opacity:1" d="M6.5 8h9M6.5 11h9M6.5 14h9"/></svg>'), ALL)] : []
-    const tail = stop('div', `tail${isOpen ? '' : ' is-end'}`, w.approval, stage === 'sent' ? w.waitingForIt : stage === 'review' ? w.yourDecision : '', STOP)
-    tail.style.setProperty('--at', isOpen ? 0 : 1)
-    this.#el.route.replaceChildren(...all, ...towns, tail)
+    }))
   }
 
   #takesFiles(el, id) {
@@ -321,19 +335,19 @@ class ReportRoute extends HTMLElement {
 
   // The board: the items of the chosen village, or the lowest of all.
 
-  #drawBoard(chosen) {
-    const techs = [...new Set(this.#items.map((i) => i.tech))]
+  #drawBoard(chosen, answers) {
+    const techs = this.#techs()
     if (techs.join() !== this.#drawn.board) {
       this.#drawn.board = techs.join()
       this.#renderBoard(techs)
     }
-    const play = chosen && this.#play(chosen)
-    const answers = chosen ? this.#answers(chosen).map((a, n) => (play.over || n + 1 <= play.step ? a : null)) : this.#lowest()
-    this.#cells.forEach((cell, n) => this.#drawCell(cell, this.#items[n], answers[n], Boolean(play && !play.over)))
+    const isPlaying = Boolean(chosen && !this.#play(chosen).over)
+    this.#cells.forEach((cell, n) => this.#drawCell(cell, this.#items[n], answers[n], isPlaying))
     this.#el.cards.querySelectorAll('[data-tech]').forEach((card) => {
-      const of = answers.filter((a, n) => this.#items[n].tech === card.dataset.tech)
+      const of = answers.filter((_, n) => this.#items[n].tech === card.dataset.tech)
       const mark = of.some((a) => a && !a.ok) ? 'is-fail' : of.every(Boolean) ? 'is-pass' : ''
       if (card.firstChild.className !== mark) card.firstChild.className = mark
+      setText(card.querySelector('.n'), of.some(Boolean) ? this.#words.of(of.filter((a) => a?.ok).length, of.length) : '')
     })
   }
 
@@ -351,29 +365,31 @@ class ReportRoute extends HTMLElement {
     const w = this.#words
     this.#el.board.setAttribute('aria-label', w.result)
     this.#cells = []
+    const point = (n) => { this.#hot = n; this.#draw() }
     const cards = techs.map((tech) => {
       const card = make('section', 'card')
       card.dataset.tech = tech
       const head = make('h4')
-      head.innerHTML = `<span>${tech}</span>${DOT}`
+      head.innerHTML = `<span>${tech}</span><span class="n"></span>${DOT}`
       const list = make('ul')
-      list.append(...this.#items.filter((i) => i.tech === tech).map((i) => {
+      list.append(...this.#items.filter((i) => i.tech === tech).map((i, at) => {
         const li = make('li', 'item')
-        li.innerHTML = `${DOT}<span class="label"></span><b class="value"></b><span class="gauge" aria-hidden="true"><i></i></span><small class="limit"></small><span class="sr"></span>`
+        li.innerHTML = '<span class="part" aria-hidden="true"><i></i></span><b class="value"></b><span class="limit"></span><span class="label"></span><span class="sr"></span>' + DOT
+        li.style.setProperty('--n', at)
+        li.querySelector('.limit').textContent = `\u2265 ${withoutUnit(shown(i.limit, i.unit))}`
         li.querySelector('.label').textContent = w.items[i.word]
-        li.querySelector('.limit').textContent = w.atLeast(shown(i.limit, i.unit))
+        const n = this.#cells.length
+        li.addEventListener('pointerenter', () => point(n))
+        li.addEventListener('pointerleave', () => point(null))
         this.#cells.push(li)
         return li
       }))
       card.append(head, list)
       return card
     })
-    this.#facts = make('section', 'card facts')
+    this.#facts = make('section', 'facts')
     this.#drawn.facts = ''
-    const first = make('div', 'first')
-    // 2G has two items only, so what is known of the report goes below it.
-    first.append(...(techs[0] === '2G' ? [cards.shift()] : []), this.#facts)
-    this.#el.cards.replaceChildren(first, ...cards)
+    this.#el.cards.replaceChildren(...cards, this.#facts)
   }
 
   #drawCell(li, i, answer, isPlaying) {
@@ -382,9 +398,9 @@ class ReportRoute extends HTMLElement {
     if (li.dataset.key === key) return
     li.dataset.key = key
     li.className = `item${answer ? (answer.ok ? ' is-pass' : ' is-fail') : ''}${answer && isPlaying ? ' is-fresh' : ''}`
-    li.querySelector('.value').textContent = !answer || !('value' in answer) ? '' : answer.value == null ? w.none : shown(answer.value, i.unit)
-    li.querySelector('.gauge').style.setProperty('--to', !answer ? 0 : 'value' in answer ? reach(answer.value, i) : 1)
-    li.lastElementChild.textContent = !answer ? w.notYet : answer.ok ? w.passedWord : w.failedWord
+    // One kept from the last round has passed; its value is not here any more.
+    li.querySelector('.value').textContent = !answer ? '' : !('value' in answer) ? w.keptShort : answer.value == null ? w.none : withoutUnit(shown(answer.value, i.unit))
+    li.querySelector('.sr').textContent = !answer ? w.notYet : answer.ok ? w.passedWord : w.failedWord
     li.title = [`${this.#labelOf(i)}, ${w.atLeast(shown(i.limit, i.unit))}`, answer?.note].filter(Boolean).join('. ')
   }
 
@@ -399,8 +415,6 @@ class ReportRoute extends HTMLElement {
     const w = this.#words
     const checked = shownRows.filter((row) => row.check && this.#play(row).over)
     const audits = checked.map((row) => row.check.audit).filter(Boolean)
-    const title = make('h4')
-    title.append(make('bdi', '', chosen ? chosen.name : w.all))
     const lines = chosen ? [this.#stateOf(chosen)] : checked.length ? [w.lowest(checked.length)] : [w.noReport]
     if (audits.length) lines.push(w.uploadedBy([...new Set(audits.map((a) => apart(a.sent_by)))], when(audits.map((a) => a.checked_at).sort().at(-1))))
     const actions = make('div')
@@ -409,8 +423,8 @@ class ReportRoute extends HTMLElement {
       const notes = checked.reduce((sum, row) => sum + row.check.warnings.length, 0)
       actions.append(button(notes ? w.withNotes(notes) : w.about, () => this.#openAbout(chosen, checked)))
     }
-    this.#facts.replaceChildren(title, ...lines.filter(Boolean).map((text, n) => {
-      const p = make('p', n ? 'extra' : '', text)
+    this.#facts.replaceChildren(...lines.filter(Boolean).map((text) => {
+      const p = make('p', '', text)
       p.title = text
       return p
     }), actions)
@@ -466,8 +480,8 @@ class ReportRoute extends HTMLElement {
   }
 
   #say(now) {
-    const { big, small, tone, up } = this.#summary()
-    const text = `${big}. ${up == null || up === 1 ? small : `${Math.floor(up * 100)}%`}`
+    const { big, small, tone, percent } = this.#summary()
+    const text = `${big}. ${percent ?? small}`
     if (text === this.#spoken.text || (!tone && now - this.#spoken.at < SPOKEN_EVERY_MS)) return
     this.#spoken = { at: now, text }
     this.#el.status.textContent = text

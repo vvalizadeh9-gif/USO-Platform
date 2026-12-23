@@ -32,7 +32,7 @@ from app.core import count_cache
 from app.models.health_check import HcAssignment, HcRemediation, HcTask
 from app.models.reference import Contractor, User
 from app.models.workitem import Assignment, DriveTest, Site, Village, WorkItem
-from app.services import cpm_columns, dt_ssv
+from app.services import dt_ssv
 from app.services.health_check import build_assignment_stats, scoped_work_items
 from app.services.tech_parser import parse_technologies
 from app.services.visibility import visible_work_item_ids
@@ -473,27 +473,16 @@ def _own_active_assignment(wi: WorkItem, contractor_id: int) -> Assignment | Non
 
 def _site_facts(db: Session, work_items: list[WorkItem]) -> dict[int, dict]:
     """What the contractor's panel says about each site (UEP-34): type, on-air
-    date, requested technologies and its target villages, as the Explorer
-    passport lists them, one per village code."""
-    from app.services.action_queues.sources.acceptance import one_per_village
+    date, requested technologies and the villages that need a report."""
     from app.services.explorer import on_air_date
 
-    villages: dict[int, list[dict]] = {wi.id: [] for wi in work_items}
-    if villages:
-        rows = db.execute(
-            select(Village.id, Village.work_item_id, Village.village_code,
-                   Village.village_name, Village.target_classification)
-            .where(Village.work_item_id.in_(villages), Village.deleted_at.is_(None))
-        ).all()
-        targets = one_per_village([r for r in rows if cpm_columns.is_pure_target(r[4])])
-        for village_id, wi_id, code, name, _flag in sorted(targets, key=lambda r: (r[2] or "", r[0])):
-            villages[wi_id].append({"id": village_id, "code": code, "name": name})
+    villages = dt_ssv.report_villages(db, [wi.id for wi in work_items])
     return {
         wi.id: {
             "site_type": wi.site_type,
             "on_air_date": on_air_date(wi),
             "requested_technologies": parse_technologies(wi.requested_technology),
-            "villages": villages[wi.id],
+            "villages": [{"id": v.id, "code": v.village_code, "name": v.village_name} for v in villages.get(wi.id, {}).values()],
         }
         for wi in work_items
     }
