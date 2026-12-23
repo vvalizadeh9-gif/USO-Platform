@@ -1,24 +1,27 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import InsightsPage from '../../components/insights-kit/InsightsPage'
 import { InsightsBones, InsightsFailed } from '../../components/insights-kit/PageStates'
+import ScopeFilters from '../../components/insights-kit/ScopeFilters'
 import WordSwitch from '../../components/insights-kit/WordSwitch'
+import { monthIndex, periodKey, resolveFocus } from '../../components/insights-kit/periods'
+import { useBoardKeys } from '../../components/insights-kit/useBoardKeys'
 import { useAuth } from '../../context/AuthContext'
 import { FEATURE, can } from '../../lib/access'
 import { useFetch } from '../drivetest/dashboard/hooks'
 import DetailsPanel from './accDashboard/DetailsPanel'
-import Filters from './accDashboard/Filters'
 import { CausesCard, WaitingCard } from './accDashboard/LeftCards'
 import MonthCard from './accDashboard/MonthCard'
 import Totals from './accDashboard/Totals'
 import TrendCard from './accDashboard/TrendCard'
 import {
-  STREAMS, allYearsMonth, causesOf, drillParams, hasDatedApprovals, monthIndex, monthModel, periodKey, planKind,
-  resolveFocus, scopeParams, streamOf, waitingOf,
+  STREAMS, allYearsMonth, causesOf, drillParams, hasDatedApprovals, monthModel, planKind,
+  scopeParams, streamOf, waitingOf,
 } from './accDashboard/model'
 import { useAcceptanceScope } from './accDashboard/useAcceptanceScope'
 import { useVillageExport } from './accDashboard/useVillageExport'
 
 const VIEWS = STREAMS.map(({ key, label }) => ({ value: key, label }))
+const UNITS = ['villages', 'sites']
 const EVERY_VILLAGE = { root: 'dtdone', base: [], path: [] }
 
 /**
@@ -48,7 +51,7 @@ export default function AcceptanceDashboard() {
       title="Acceptance"
       view={[stream, unit, scope.year, scope.provinceId, scope.contractorId].join('|')}
       switcher={<WordSwitch label="Accepted by" options={VIEWS} value={stream} onChange={page.setStream} />}
-      filters={<Filters data={data} isContractor={isContractor} {...page} />}
+      filters={<ScopeFilters units={UNITS} data={data} isContractor={isContractor} {...page} />}
       onExport={mayExport ? exportAll : undefined}
       exporting={busy}
     >
@@ -86,7 +89,7 @@ function Board({ data, page, isContractor, onOpen, paused }) {
 
   useEffect(() => setPicked(null), [stream])
   const clearPick = useCallback(() => setPicked(null), [])
-  useKeys({ paused, allYears, step, hasPick: picked != null, clearPick })
+  useBoardKeys({ paused, allYears, step, hasPick: picked != null, clearPick })
 
   const causes = causesOf(data, stream, unit)
   const line = causes.lines.find((l) => l.key === picked) ?? null
@@ -109,24 +112,4 @@ function Board({ data, page, isContractor, onOpen, paused }) {
       </div>
     </>
   )
-}
-
-/** Left and right step the month (and follow the focus along the chart); Esc
- * clears the chosen line. Not while typing, in a list or in the panel. */
-function useKeys({ paused, allYears, step, hasPick, clearPick }) {
-  useEffect(() => {
-    if (paused) return undefined
-    const onKey = (e) => {
-      if (e.defaultPrevented || e.target.closest?.('input, select, textarea, [role="listbox"], [role="dialog"], [role="combobox"]')) return
-      if (e.key === 'Escape' && hasPick) clearPick()
-      const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key]
-      if (!by || allYears) return
-      e.preventDefault()
-      step(by)
-      const at = e.target.dataset?.month
-      if (at != null) document.querySelector(`.ik-col[data-month="${Number(at) + by}"]`)?.focus()
-    }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [paused, allYears, step, hasPick, clearPick])
 }

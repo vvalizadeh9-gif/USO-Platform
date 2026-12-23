@@ -494,6 +494,40 @@ def dt_done_month(wi: WorkItem) -> tuple[int, int] | None:
     return jalali.to_shamsi(wi.dt_date_gregorian)
 
 
+def holdings(wi: WorkItem) -> list[tuple[int, date, date | None]]:
+    """When each contractor held this work item, as ``(id, from, until)``.
+
+    A contractor holds a site from the moment it is assigned to them until
+    one of two things happens: the drive test is done, or the site is
+    assigned to somebody else. Reassignment is what ends the first
+    company's holding, which is why this is derived from the assignment
+    list in order rather than from ``is_active`` -- the flag says which
+    assignment is live *now*, and the scorecard and the dashboard's basket
+    (``dt_basket``) are asked about فروردین.
+
+    ``until`` is None for a holding that has not ended. Dates, not
+    datetimes: every boundary asked about is a Shamsi month, and the
+    drive-test date the platform dates work by is itself a date.
+    """
+    ordered = sorted(
+        (a for a in wi.assignments if a.assigned_at is not None),
+        key=lambda a: a.assigned_at,
+    )
+    done_on = wi.dt_date_gregorian if is_dt_done(wi) else None
+
+    spans: list[tuple[int, date, date | None]] = []
+    for i, a in enumerate(ordered):
+        start = a.assigned_at.date()
+        # Whichever comes first: the next company taking it, or the drive
+        # test being finished. A site finished before it was handed on is
+        # not still in the first company's hands.
+        end = ordered[i + 1].assigned_at.date() if i + 1 < len(ordered) else None
+        if done_on is not None and (end is None or done_on < end):
+            end = done_on if done_on >= start else start
+        spans.append((a.contractor_id, start, end))
+    return spans
+
+
 def _held_at(wi: WorkItem, contractor_id: int, day: date) -> bool:
     """Whether the contractor held the site when ``day`` began. A site with no
     assignment since has not changed hands: CPM's contractor has no date."""
@@ -1450,37 +1484,7 @@ class DriveTestAnalytics:
     # anyway, because a ledger nobody checks is a ledger that has already
     # stopped balancing.
 
-    def _holdings(self, wi: WorkItem) -> list[tuple[int, date, date | None]]:
-        """When each contractor held this work item, as ``(id, from, until)``.
-
-        A contractor holds a site from the moment it is assigned to them until
-        one of two things happens: the drive test is done, or the site is
-        assigned to somebody else. Reassignment is what ends the first
-        company's holding, which is why this is derived from the assignment
-        list in order rather than from ``is_active`` -- the flag says which
-        assignment is live *now*, and this section is asked about فروردین.
-
-        ``until`` is None for a holding that has not ended. Dates, not
-        datetimes: every boundary in this section is a Shamsi month, and the
-        drive-test date the platform dates work by is itself a date.
-        """
-        ordered = sorted(
-            (a for a in wi.assignments if a.assigned_at is not None),
-            key=lambda a: a.assigned_at,
-        )
-        done_on = wi.dt_date_gregorian if is_dt_done(wi) else None
-
-        spans: list[tuple[int, date, date | None]] = []
-        for i, a in enumerate(ordered):
-            start = a.assigned_at.date()
-            # Whichever comes first: the next company taking it, or the drive
-            # test being finished. A site finished before it was handed on is
-            # not still in the first company's hands.
-            end = ordered[i + 1].assigned_at.date() if i + 1 < len(ordered) else None
-            if done_on is not None and (end is None or done_on < end):
-                end = done_on if done_on >= start else start
-            spans.append((a.contractor_id, start, end))
-        return spans
+    _holdings = staticmethod(holdings)
 
     def scorecard(self, periods: list[tuple[int, int]]) -> dict:
         """PIP against delivery for several Shamsi months, per contractor.

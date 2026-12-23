@@ -57,11 +57,12 @@ function ExportButton({ busy, disabled, onExport }) {
  * - `back`: `{ to, label }`, a round arrow before the title.
  * - `className`: on the page, for the look of one app's pages.
  * - `aside`: a line of text at the right of the title row, in place of filters.
+ * - `note`: a line under the title.
  * - `here`: what the search finds on this page itself (see GlobalSearch).
  * - `view`: a string of everything that is filtered; the charts grow again
  *   when it changes.
  */
-export default function InsightsPage({ title, switcher, filters, onExport, exports, exporting = false, exportOff = false, aside, back, className = '', here, view = '', children }) {
+export default function InsightsPage({ title, switcher, filters, onExport, exports, exporting = false, exportOff = false, aside, note, back, className = '', here, view = '', children }) {
   useFillPage()
   useRegisterHeader()
   const { apps, phone } = useShell()
@@ -87,7 +88,7 @@ export default function InsightsPage({ title, switcher, filters, onExport, expor
         <div className="ik-stage">
           <header className="ik-head" data-testid="page-header">
             {back && <Link to={back.to} className="ik-round" aria-label={back.label} title={back.label}><Glyph name="back" /></Link>}
-            <h1><i>{title}</i></h1>
+            {note ? <div className="ik-titled"><h1><i>{title}</i></h1><p>{note}</p></div> : <h1><i>{title}</i></h1>}
             {phone && exportButton}
             {switcher}
             {filters && <div className="ik-filters" role="group" aria-label="Filters">{filters}</div>}

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { Link } from 'react-router-dom'
 import { useDialogFocus } from '../useDialogFocus'
 import Icon from '../Icon'
 import Glyph from './Glyph'
@@ -82,28 +83,34 @@ export default function DetailsDrawer({ path, onStep, summary, onClose, footer, 
   )
 }
 
-/** One way to break the figure down. A row opens that part.
- * @param {{ title: string, rows: { key: string, name: string, n: number }[], onOpen: (key: string) => void }} props */
+/** One way to break the figure down. A row opens that part; without `onOpen` it only shows it.
+ * @param {{ title: string, rows: { key: string, name: string, n: number }[], onOpen?: (key: string) => void }} props */
 export function BreakdownSection({ title, rows, onOpen, format }) {
   const total = rows.reduce((sum, row) => sum + row.n, 0)
   const most = Math.max(1, ...rows.map((row) => row.n))
   return (
     <section className="ik-breakdown">
       <h3>{title}</h3>
-      {rows.map((row) => (
-        <button key={row.key} type="button" onClick={() => onOpen(row.key)}>
-          <span title={row.name}>{row.name}</span>
-          <u aria-hidden="true"><i style={{ width: `${(row.n / most) * 100}%` }} /></u>
-          <b>{format(row.n)}</b>
-          <small>{total ? Math.round((row.n / total) * 100) : 0}%</small>
-        </button>
-      ))}
+      {rows.map((row) => {
+        const body = (
+          <>
+            <span title={row.name}>{row.name}</span>
+            <u aria-hidden="true"><i style={{ width: `${(row.n / most) * 100}%` }} /></u>
+            <b>{format(row.n)}</b>
+            <small>{total ? Math.round((row.n / total) * 100) : 0}%</small>
+          </>
+        )
+        return onOpen
+          ? <button key={row.key} type="button" onClick={() => onOpen(row.key)}>{body}</button>
+          : <div key={row.key}>{body}</div>
+      })}
     </section>
   )
 }
 
-/** The drawer's two buttons: Export (when allowed) and the main one. */
-export function DrawerButtons({ onExport, exporting, main, onMain, back = false }) {
+/** The drawer's two buttons: Export (when allowed) and the main one, which is
+ * a link when it leads to another page (`to`) and left out without a name. */
+export function DrawerButtons({ onExport, exporting, main, onMain, to, back = false }) {
   return (
     <>
       {onExport && (
@@ -111,9 +118,12 @@ export function DrawerButtons({ onExport, exporting, main, onMain, back = false 
           <Icon name="download" size={20} />{exporting ? 'Preparing' : 'Export'}
         </button>
       )}
-      <button type="button" className="ik-main-button" onClick={onMain}>
-        {back && <Glyph name="left" size={18} />}{main}{!back && <Glyph name="arrow" size={18} />}
-      </button>
+      {to && <Link className="ik-main-button" to={to}>{main}<Glyph name="arrow" size={18} /></Link>}
+      {main && !to && (
+        <button type="button" className="ik-main-button" onClick={onMain}>
+          {back && <Glyph name="left" size={18} />}{main}{!back && <Glyph name="arrow" size={18} />}
+        </button>
+      )}
     </>
   )
 }

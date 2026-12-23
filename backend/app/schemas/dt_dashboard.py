@@ -36,6 +36,16 @@ class Totals(BaseModel):
     problematic: Count
 
 
+class Basket(BaseModel):
+    """What one contractor held: ``start + new - tested - moved == end``."""
+
+    start: Count  # held when the first day began
+    new: Count  # assigned to them in the period
+    tested: Count  # left because the drive test was done
+    moved: Count  # given to another contractor
+    end: Count  # held at the end, or today for the open period
+
+
 class Period(BaseModel):
     """One column of the chart: a Shamsi month, or a whole year."""
 
@@ -51,6 +61,7 @@ class Period(BaseModel):
     cum_dt_done: Count
     pending_start: Count
     pending_end: Count
+    basket: Basket | None  # only when one contractor is in force
 
 
 class Category(BaseModel):

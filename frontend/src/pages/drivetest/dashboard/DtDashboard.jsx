@@ -1,192 +1,103 @@
-import './dtx.css'
-import '../../../styles/untitled-ui.css'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import api from '../../../api/client'
-import { describeBlobError, filenameFrom, saveBlob } from '../../../lib/download'
-import { useToast } from '../../../context/ToastContext'
-import { useFillPage } from '../../../components/pageMode'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import InsightsPage from '../../../components/insights-kit/InsightsPage'
+import MonthCard from '../../../components/insights-kit/MonthCard'
+import { InsightsBones, InsightsFailed } from '../../../components/insights-kit/PageStates'
+import ScopeFilters from '../../../components/insights-kit/ScopeFilters'
+import TotalsRow from '../../../components/insights-kit/TotalsRow'
+import { monthIndex, periodKey, resolveFocus } from '../../../components/insights-kit/periods'
+import { useBoardKeys } from '../../../components/insights-kit/useBoardKeys'
+import { useFileExport } from '../../../components/insights-kit/useFileExport'
+import { usePageScope } from '../../../components/insights-kit/usePageScope'
+import { useAuth } from '../../../context/AuthContext'
+import { FEATURE, can } from '../../../lib/access'
 import DetailsPanel from './DetailsPanel'
-import KpiTiles from './KpiTiles'
-import MonthChart from './MonthChart'
-import MonthFocus from './MonthFocus'
-import PendingList from './PendingList'
-import Toolbar from './Toolbar'
-import WaitingChart from './WaitingChart'
-import { useDashboardData } from './hooks'
-import { doneInMonth } from './model'
+import { ReasonsCard, WaitingCard } from './PendingCards'
+import TrendCard from './TrendCard'
+import { useFetch } from './hooks'
+import {
+  OTHERS, allYearsMonth, doneInMonth, monthModel, problematic, reasonsOf, scopeParams, stepsOf, totalSelection, totalsOf, waitingOf,
+} from './model'
 
-const FIRST_YEAR = 1397
+const UNITS = ['sites', 'villages']
 
-/** The Drive Test dashboard (UEP-45): one screen, every figure from
- * `GET /drive-test/dashboard`, details from `/drive-test/dashboard/drill`. */
+/** The Drive test dashboard (UEP-45, redesigned in UEP-74): one screen, every
+ * figure from `GET /drive-test/dashboard`, details from `/drive-test/dashboard/drill`. */
 export default function DtDashboard() {
-  useFillPage()
-  const toast = useToast()
-  const [scope, setScopeState] = useState({ year: null, provinceId: null, contractorId: null })
-  const [unit, setUnit] = useState('sites')
-  const [view, setView] = useState('m')
-  const [focus, setFocus] = useState(null)
-  const [selected, setSelected] = useState(null)
+  const { user } = useAuth()
+  const isContractor = user?.role?.name === 'Contractor'
+  const page = usePageScope(UNITS[0])
+  const { unit, scope } = page
+  const { data, error, reload } = useFetch('/drive-test/dashboard', scopeParams(scope))
   const [drill, setDrill] = useState(null)
-  const [exporting, setExporting] = useState(false)
-  const opener = useRef(null)
+  const { busy, save } = useFileExport()
+  const mayExport = can(user, FEATURE.EXPORTS)
+  const close = useCallback(() => setDrill(null), [])
+  const exportAll = () => save('/drive-test/export', scopeParams({ provinceId: scope.provinceId }), 'dt-delivery.xlsx')
+  const exportSites = (params) => save('/drive-test/dashboard/drill/export', params, 'dt-sites.xlsx')
 
-  const query = { ...scope, year: scope.year ?? undefined }
-  const { data, error } = useDashboardData(query)
-  const currentYear = data?.today.year
-  const years = useMemo(() => {
-    const top = currentYear ?? FIRST_YEAR
-    return Array.from({ length: top - FIRST_YEAR + 1 }, (_, i) => String(top - i))
-  }, [currentYear])
-  const shownScope = { ...scope, year: scope.year ?? (currentYear ? String(currentYear) : ''), currentYear }
-  const allYears = shownScope.year === 'all'
-  const periods = useMemo(() => data?.periods ?? [], [data])
-  const focusIndex = resolveFocus(focus, periods)
-
-  const setScope = useCallback((patch) => {
-    setScopeState((s) => ({ ...s, ...patch }))
-    if ('year' in patch) setFocus(null)
-  }, [])
-  const step = useCallback((d) => {
-    setFocus(() => Math.max(0, Math.min(periods.length - 1, focusIndex + d)))
-  }, [periods.length, focusIndex])
-  const pick = useCallback((i) => {
-    if (allYears) setScope({ year: String(periods[i].year) })
-    else setFocus(i)
-  }, [allYears, periods, setScope])
-
-  const openDrill = useCallback((root, filters, el) => {
-    opener.current = el ?? document.activeElement
-    setDrill({ root, filters })
-  }, [])
-  const closeDrill = useCallback(() => {
-    setDrill(null)
-    opener.current?.focus?.()
-  }, [])
-
-  useKeys({ drill, closeDrill, selected, setSelected, allYears, step })
-
-  const download = useCallback(async (path, params, fallback) => {
-    setExporting(true)
-    try {
-      const res = await api.get(path, { params, responseType: 'blob', paramsSerializer: { indexes: null } })
-      saveBlob(res.data, filenameFrom(res.headers, fallback))
-    } catch (err) {
-      toast.error('Export failed', await describeBlobError(err))
-    } finally {
-      setExporting(false)
-    }
-  }, [toast])
-  const exportPage = () => download('/drive-test/export', scope.provinceId == null ? {} : { province_id: scope.provinceId }, 'dt-delivery.xlsx')
-  const exportList = (params) => download('/drive-test/dashboard/drill/export', params, 'dt-sites.xlsx')
-
-  const openTile = (key, el) => {
-    if (key === 'ongoing' || key === 'problematic') {
-      const value = key === 'ongoing' ? 'og' : 'pr'
-      openDrill('pending', [{ key: 'state', value, label: key === 'ongoing' ? 'Ongoing' : 'Problematic' }], el)
-    } else openDrill(key, [], el)
-  }
-  const openRow = (row, el) => {
-    const filters = row.kind === 'state'
-      ? [{ key: 'state', value: row.value, label: row.label }]
-      : [{ key: 'state', value: 'pr', label: 'Problematic' }, { key: 'category', value: row.value, label: row.label }]
-    openDrill('pending', filters, el)
-  }
-
-  const showPlan = Boolean(data?.plan_available) && unit === 'sites'
   return (
-    <div className="dtx-page">
-      <Toolbar data={data} scope={shownScope} setScope={setScope} unit={unit} setUnit={setUnit} years={years}
-        onExport={exportPage} exporting={exporting} />
-      <div className="dtx" data-testid="dt-dashboard">
-      {error && !data && <p className="err" role="alert">Could not load the dashboard. Refresh to try again.</p>}
-      {data && (
-        <>
-          <KpiTiles totals={data.totals} todayOnly={data.status_today_only} onOpen={openTile} />
-          <div className="r3">
-            <section className="card">
-              <div className="ch">
-                <h2>{allYears ? 'Year by year' : 'Month by month'}</h2>
-                <ChartLegend view={view} showPlan={showPlan} />
-                <span className="sp" />
-                <div className="seg" role="group" aria-label="Chart view">
-                  <button className={view === 'm' ? 'on' : ''} aria-pressed={view === 'm'} onClick={() => setView('m')}>{allYears ? 'Each year' : 'Each month'}</button>
-                  <button className={view === 'c' ? 'on' : ''} aria-pressed={view === 'c'} onClick={() => setView('c')}>Running total</button>
-                </div>
-              </div>
-              <MonthChart periods={periods} unit={unit} view={view} focus={allYears ? -1 : focusIndex} onPick={pick} allYears={allYears} showPlan={showPlan} />
-            </section>
-            {periods[focusIndex] && !allYears ? (
-              <MonthFocus period={periods[focusIndex]} today={data.today} unit={unit} showPlan={data.plan_available}
-                canPrev={focusIndex > 0} canNext={focusIndex < periods.length - 1} onPrev={() => step(-1)} onNext={() => step(1)}
-                onOpenDone={(p, el) => openDrill('dtdone', [doneInMonth(p)], el)} />
-            ) : (
-              <YearNote periods={periods} unit={unit} />
-            )}
-          </div>
-          <div className="r4">
-            <PendingList pending={data.pending} unit={unit} selected={selected} onSelect={setSelected} onOpen={openRow} todayOnly={data.status_today_only} />
-            <WaitingChart ages={data.pending.ages} unit={unit} selected={selected} onClear={() => setSelected(null)} />
-          </div>
-        </>
+    <InsightsPage
+      title="Drive test"
+      note={data?.status_today_only ? `Totals at end of ${data.year}, pending as of today` : undefined}
+      view={[unit, scope.year, scope.provinceId, scope.contractorId].join('|')}
+      filters={<ScopeFilters units={UNITS} data={data} isContractor={isContractor} {...page} />}
+      onExport={mayExport ? exportAll : undefined}
+      exporting={busy}
+    >
+      {error && <InsightsFailed onRetry={reload} />}
+      {!error && !data && <InsightsBones />}
+      {!error && data && <Board data={data} page={page} isContractor={isContractor} onOpen={setDrill} paused={drill != null} />}
+      {drill && (
+        <DetailsPanel drill={drill} setDrill={setDrill} scope={scope} currentYear={data?.today.year} unit={unit} onClose={close}
+          onExport={mayExport ? exportSites : undefined} exporting={busy} />
       )}
-      <DetailsPanel drill={drill} setDrill={setDrill} scope={shownScope} unit={unit} onClose={closeDrill} onExport={exportList} />
+    </InsightsPage>
+  )
+}
+
+/** The totals, then the year, then this month and what is pending. What is on
+ * the page follows `data`, so it stays whole while a new filter loads. */
+function Board({ data, page, isContractor, onOpen, paused }) {
+  const { unit, month, setMonth, setYear } = page
+  const [view, setView] = useState('month')
+  const [picked, setPicked] = useState(null)
+  const { periods } = data
+  const allYears = data.year == null
+  const focus = resolveFocus(monthIndex(month, periods), periods)
+  const model = useMemo(() => monthModel(data, unit), [data, unit])
+  const totals = useMemo(() => totalsOf(data), [data])
+
+  const step = useCallback((by) => {
+    setMonth(periodKey(periods[Math.max(0, Math.min(periods.length - 1, focus + by))]))
+  }, [periods, focus, setMonth])
+  const clearPick = useCallback(() => setPicked(null), [])
+  useBoardKeys({ paused, allYears, step, hasPick: picked != null, clearPick })
+
+  const lines = reasonsOf(data, unit)
+  // A filter can take the chosen reason off the page.
+  const reason = lines.some((line) => line.key === picked) ? picked : null
+  useEffect(() => { if (picked && !reason) setPicked(null) }, [picked, reason])
+
+  const shown = allYears ? allYearsMonth(data, unit) : model.months[focus]
+  const past = data.status_today_only
+  const openTested = () => onOpen({ root: 'dtdone', filters: [doneInMonth(shown)] })
+  const steps = shown.future ? [] : stepsOf(shown, model).map((one) => (
+    one.key === 'tested' && !allYears && shown.done > 0 ? { ...one, title: `Show these ${unit}`, onOpen: openTested } : one
+  ))
+  const pickReason = (key) => (key === OTHERS ? onOpen(problematic()) : setPicked(key === reason ? null : key))
+  const openWaiting = () => onOpen(reason ? problematic(reason) : { root: 'pending', filters: [], today: true })
+
+  return (
+    <>
+      <TotalsRow {...totals} onOpen={(key) => onOpen(totalSelection(key))} />
+      <div className="ik-board" data-testid="dt-dashboard">
+        <TrendCard model={model} allYears={allYears} canSeeGap={!isContractor} view={view} onView={setView} focus={allYears ? -1 : focus}
+          onPick={(i) => (allYears ? setYear(String(periods[i].year)) : setMonth(periodKey(periods[i])))} />
+        <MonthCard month={shown} steps={steps} planned="drive tests" canPrev={focus > 0} canNext={focus < periods.length - 1} onStep={step}
+          sub={`${unit === 'villages' ? 'Villages' : 'Sites'} ${model.basket && !allYears ? 'in the basket' : 'pending'}`} />
+        <WaitingCard waiting={waitingOf(data, unit, reason)} reason={reason} unit={unit} past={past} onClear={clearPick} onOpen={openWaiting} />
+        <ReasonsCard lines={lines} picked={reason} unit={unit} past={past} onPick={pickReason} onOpen={() => onOpen(problematic())} />
       </div>
-    </div>
-  )
-}
-
-/** The open month for this year, else December; an explicit pick wins. */
-function resolveFocus(focus, periods) {
-  if (focus != null && focus < periods.length) return focus
-  const open = periods.findIndex((p) => p.is_open)
-  if (open >= 0) return open
-  const last = periods.map((p) => !p.future).lastIndexOf(true)
-  return Math.max(0, last)
-}
-
-function useKeys({ drill, closeDrill, selected, setSelected, allYears, step }) {
-  useEffect(() => {
-    const onKey = (e) => {
-      if (e.key === 'Escape' && drill) return closeDrill()
-      if (e.key === 'Escape' && selected) return setSelected(null)
-      if (drill || allYears || /SELECT|INPUT|TEXTAREA/.test(e.target.tagName)) return undefined
-      if (e.key === 'ArrowLeft') step(-1)
-      if (e.key === 'ArrowRight') step(1)
-      return undefined
-    }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [drill, closeDrill, selected, setSelected, allYears, step])
-}
-
-function ChartLegend({ view, showPlan }) {
-  if (view === 'c') {
-    return (
-      <span className="lg">
-        <span><i style={{ background: 'var(--air)' }} />Total on air</span>
-        <span><i style={{ background: 'var(--done)' }} />Total drive-tested</span>
-        <span><i style={{ background: 'var(--pending)', opacity: 0.35 }} />Pending (the gap)</span>
-      </span>
-    )
-  }
-  return (
-    <span className="lg">
-      <span><i style={{ background: 'var(--air)' }} />On air</span>
-      <span><i style={{ background: 'var(--done)' }} />Drive-tested</span>
-      {showPlan && <span><i className="ln" />PIP</span>}
-      <span className="lg-pc"><span className="dpill p-up">▲</span><span className="dpill p-dn">▼</span>pending change</span>
-    </span>
-  )
-}
-
-function YearNote({ periods, unit }) {
-  const last = [...periods].reverse().find((p) => !p.future)
-  return (
-    <section className="card" aria-label="All years">
-      <div className="fmh"><b>All years</b></div>
-      <div className="empty">Click a year to open it month by month.</div>
-      {last && <div className="mpn">Pending now: <b>{(last.pending_end[unit] ?? 0).toLocaleString('en-US')}</b> {unit}</div>}
-    </section>
+    </>
   )
 }

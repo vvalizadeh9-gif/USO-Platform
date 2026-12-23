@@ -1,0 +1,202 @@
+// The Drive test dashboard (UEP-74): the interactions that fail quietly. The
+// numbers are tested in model.test.js.
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { dtxDashboard, dtxDrill, dtxFor } from '../../../../e2e/dtxFixtures.js'
+
+vi.mock('../../../api/client', () => ({ default: { get: vi.fn() } }))
+vi.mock('../../../context/ToastContext', () => ({ useToast: () => ({ error: vi.fn() }) }))
+vi.mock('../../../components/pageMode', () => ({ useFillPage: () => {} }))
+vi.mock('../../../components/NotificationCenter', () => ({ default: () => null }))
+vi.mock('../../../lib/download', () => ({ saveBlob: vi.fn(), filenameFrom: () => 'sites.xlsx', describeBlobError: vi.fn() }))
+const authUser = vi.hoisted(() => ({ current: null }))
+vi.mock('../../../context/AuthContext', () => ({ useAuth: () => ({ user: authUser.current, logout: vi.fn() }) }))
+
+const api = (await import('../../../api/client')).default
+const { saveBlob } = await import('../../../lib/download')
+const DtDashboard = (await import('./DtDashboard.jsx')).default
+
+const PM = { role: { name: 'PM' }, full_name: 'Pat Morgan', access: { features: { exports: 'view' } } }
+const PAGE = '/drive-test/dashboard'
+const DRILL = `${PAGE}/drill`
+
+let change
+let broken
+function answer(path, { params } = {}) {
+  if (broken) return Promise.reject(new Error('down'))
+  if (path === PAGE) return Promise.resolve({ data: change(dtxFor(`/?${new URLSearchParams(params)}`, authUser.current)) })
+  if (path === DRILL) return Promise.resolve({ data: dtxDrill })
+  return Promise.resolve({ data: path.endsWith('export') ? new Blob() : [], headers: {} })
+}
+const lastParams = (path) => api.get.mock.calls.filter(([p]) => p === path).at(-1)[1].params
+
+async function renderPage(url = '/reports/drive-test') {
+  render(<MemoryRouter initialEntries={[url]}><DtDashboard /></MemoryRouter>)
+  await screen.findByTestId('dt-dashboard')
+}
+function choose(field, option) {
+  fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${field}:`) }))
+  fireEvent.click(screen.getByRole('option', { name: option }))
+}
+const button = (name) => screen.getByRole('button', { name })
+const heading = (name) => screen.findByRole('heading', { name })
+const monthCard = () => document.querySelector('.is-month')
+
+beforeEach(() => {
+  change = (data) => data
+  broken = false
+  authUser.current = PM
+  api.get.mockReset()
+  api.get.mockImplementation(answer)
+  saveBlob.mockReset()
+})
+
+describe('DtDashboard', () => {
+  it('counts sites on the totals whatever the page counts in, and has no plan for villages', async () => {
+    await renderPage()
+    expect(screen.getByTestId('plan-line')).toBeInTheDocument()
+    fireEvent.click(button('Villages'))
+    expect(screen.getByTestId('total-pending')).toHaveAccessibleName('Pending: 793 sites, 1,824 villages. Show details')
+    expect(screen.queryByTestId('plan-line')).toBeNull()
+    expect(screen.queryByText('Missed')).toBeNull()
+    expect(monthCard()).toHaveTextContent('Villages pending')
+  })
+
+  it('opens Not started from its total', async () => {
+    await renderPage()
+    fireEvent.click(screen.getByTestId('total-ns'))
+    const panel = await screen.findByRole('dialog', { name: 'Not started' })
+    expect(lastParams(DRILL)).toEqual({ root: 'pending', f: ['state:ns'] })
+    expect(within(panel).getByRole('link', { name: 'Open site list' })).toHaveAttribute('href', '/drive-test/sites?bucket=not_started')
+  })
+
+  it('drills, steps back, and exports exactly that selection', async () => {
+    await renderPage()
+    const total = screen.getByTestId('total-pending')
+    total.focus()
+    fireEvent.click(total)
+    const panel = screen.getByRole('dialog')
+    // The waiting time is only read: its rows open nothing.
+    expect(await within(panel).findByText('Up to 1 week')).toBeInTheDocument()
+    expect(within(panel).queryByRole('button', { name: /^Up to 1 week/ })).toBeNull()
+    fireEvent.click(within(panel).getByRole('button', { name: /^Problematic/ }))
+    expect(await screen.findByRole('dialog', { name: 'Problematic' })).toBeInTheDocument()
+    fireEvent.click(within(panel).getByRole('button', { name: 'Export' }))
+    await waitFor(() => expect(saveBlob).toHaveBeenCalled())
+    expect(lastParams(`${DRILL}/export`)).toEqual({ root: 'pending', f: ['state:pr'] })
+    fireEvent.click(within(within(panel).getByRole('navigation', { name: 'Path' })).getByRole('button', { name: 'Pending' }))
+    await waitFor(() => expect(lastParams(DRILL).f).toEqual([]))
+    fireEvent.keyDown(panel.querySelector('button'), { key: 'Escape' })
+    expect(total).toHaveFocus()
+  })
+
+  it('steps the months with the arrow keys and opens the sites tested in one', async () => {
+    await renderPage()
+    expect(await heading('Azar 1405')).toBeInTheDocument()
+    fireEvent.keyDown(document.body, { key: 'ArrowLeft' })
+    expect(await heading('Aban 1405')).toBeInTheDocument()
+    fireEvent.click(screen.getByTitle('Show these sites'))
+    await screen.findByRole('dialog', { name: 'Tested in Aban 1405' })
+    expect(lastParams(DRILL)).toEqual({ root: 'dtdone', f: ['dt_month:1405-08'] })
+  })
+
+  it('shows the plan of a month that has not started', async () => {
+    await renderPage()
+    fireEvent.click(button(/^Dey 1405\./))
+    expect(monthCard()).toHaveTextContent('220drive tests plannedThis month has not started yet.')
+  })
+
+  it('filters the waiting time by a reason, and Esc clears it', async () => {
+    await renderPage()
+    const line = button(/^Temp Power/)
+    fireEvent.click(line)
+    expect(line).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(button('See the sites of Temp Power'))
+    await screen.findByRole('dialog', { name: 'Temp Power' })
+    expect(lastParams(DRILL).f).toEqual(['state:pr', 'category:Temp Power'])
+    fireEvent.keyDown(screen.getByRole('dialog').querySelector('button'), { key: 'Escape' })
+    expect(line).toHaveAttribute('aria-pressed', 'true')
+    act(() => { fireEvent.keyDown(document.body, { key: 'Escape' }) })
+    expect(line).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('opens Problematic from Others, and says when there is nothing', async () => {
+    const categories = Array.from({ length: 9 }, (_, i) => ({ name: `Reason ${i}`, sites: 20 - i, villages: 40 }))
+    change = (data) => ({ ...data, pending: { ...data.pending, categories } })
+    await renderPage()
+    fireEvent.click(button(/^Others/))
+    await screen.findByRole('dialog', { name: 'Problematic' })
+    expect(lastParams(DRILL).f).toEqual(['state:pr'])
+    fireEvent.keyDown(screen.getByRole('dialog').querySelector('button'), { key: 'Escape' })
+    change = (data) => ({ ...data, pending: { ...data.pending, categories: [] } })
+    choose('Province', 'Kerman')
+    expect(await screen.findByText('No problematic sites')).toBeInTheDocument()
+  })
+
+  it('says what is of now beside a past year, and writes no sum', async () => {
+    await renderPage()
+    expect(screen.queryByText(/^Totals at end of/)).toBeNull()
+    expect(document.querySelectorAll('.ik-sign')).toHaveLength(3)
+    choose('Year', '1404')
+    expect(await screen.findByText('Totals at end of 1404, pending as of today')).toBeInTheDocument()
+    expect(document.querySelectorAll('.ik-sign')).toHaveLength(0)
+    expect(screen.getAllByText('Now', { selector: '.ik-tag' })).toHaveLength(2)
+  })
+
+  it('opens a year from all years', async () => {
+    await renderPage('/reports/drive-test?year=all')
+    expect(await heading('Year by year')).toBeInTheDocument()
+    expect(monthCard()).toHaveTextContent('All years')
+    fireEvent.click(button(/^1404\./))
+    expect(await heading('Month by month')).toBeInTheDocument()
+    expect(lastParams(PAGE)).toEqual({ year: '1404' })
+  })
+
+  it('shows the basket for one contractor, and the reset brings everything back', async () => {
+    await renderPage()
+    expect(screen.queryByRole('button', { name: 'Reset the filters' })).toBeNull()
+    choose('Contractor', 'Kavir Towers')
+    expect(await screen.findByText('Basket on day 1')).toBeInTheDocument()
+    expect(monthCard()).toHaveTextContent('Moved')
+    expect(button('Gap, cumulative')).toBeInTheDocument()
+    fireEvent.click(button('Reset the filters'))
+    await waitFor(() => expect(screen.queryByText('Basket on day 1')).toBeNull())
+    expect(lastParams(PAGE)).toEqual({})
+  })
+
+  it('shows a contractor account its own name and no gap view', async () => {
+    authUser.current = { ...PM, role: { name: 'Contractor' } }
+    await renderPage()
+    expect(screen.getByRole('status', { name: 'Contractor' })).toHaveTextContent('Kavir Towers')
+    expect(screen.queryByRole('button', { name: /^Contractor:/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Gap, cumulative' })).toBeNull()
+  })
+
+  it('exports the page only for who may export', async () => {
+    await renderPage()
+    choose('Province', 'Kerman')
+    fireEvent.click(button('Export'))
+    await waitFor(() => expect(saveBlob).toHaveBeenCalled())
+    expect(lastParams('/drive-test/export')).toEqual({ province_id: 1 })
+  })
+
+  it('hides both exports without the permission', async () => {
+    authUser.current = { ...PM, access: { features: { exports: 'none' } } }
+    await renderPage()
+    fireEvent.click(screen.getByTestId('total-onair'))
+    await screen.findByRole('dialog', { name: 'On air' })
+    expect(screen.queryByRole('button', { name: 'Export' })).toBeNull()
+  })
+
+  it('shows a total of 0, and offers to try again when nothing loads', async () => {
+    const none = { sites: 0, villages: 0 }
+    change = (data) => ({ ...data, totals: Object.fromEntries(Object.keys(dtxDashboard.totals).map((k) => [k, none])) })
+    broken = true
+    render(<MemoryRouter><DtDashboard /></MemoryRouter>)
+    expect(await screen.findByText('The dashboard did not load')).toBeInTheDocument()
+    broken = false
+    fireEvent.click(button('Try again'))
+    expect(await screen.findByTestId('total-pr')).toHaveAccessibleName('Problematic: 0 sites, 0 villages. Show details')
+  })
+})

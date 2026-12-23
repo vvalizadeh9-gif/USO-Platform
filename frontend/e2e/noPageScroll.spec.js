@@ -17,7 +17,7 @@ const CASE_PAGES = [
 ]
 
 const PAGES = [
-  { name: 'DT dashboard', path: '/reports/drive-test', ready: 'Month by month', fits: true, body: '.dtx' },
+  { name: 'DT dashboard', path: '/reports/drive-test', ready: 'Month by month', fits: true, body: '.ik-stage' },
   // The Monthly Plan tabs: monthlyPlan.spec.js.
   // Explorer's site record page: explorer.spec.js.
   { name: 'Acceptance Fully accepted', path: '/reports/acceptance', ready: 'Month by month', fits: true, body: '.ik-stage' },

@@ -1,7 +1,6 @@
 // Hooks for the Drive Test dashboard (UEP-45).
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import api from '../../../api/client'
-import { scopeParams } from './model'
 
 const reducedMotion = () =>
   typeof window !== 'undefined' &&
@@ -78,4 +77,3 @@ export function useFetch(path, params, enabled = true) {
   return { ...state, fresh: state.data != null && state.key === key, reload }
 }
 
-export const useDashboardData = (scope) => useFetch('/drive-test/dashboard', scopeParams(scope))

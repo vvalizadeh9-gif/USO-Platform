@@ -53,7 +53,7 @@ async function settle(page) {
   await page.waitForTimeout(900)
 }
 
-async function check(page, name, viewport, include = '.uep-shell', skip = []) {
+async function check(page, name, viewport, include = '.uep-shell') {
   await settle(page)
   if (process.env.SCREENSHOTS) {
     await page.screenshot({ path: `${process.env.SCREENSHOTS}/uep38-${name}-${viewport.width}.png` })
@@ -72,8 +72,7 @@ async function check(page, name, viewport, include = '.uep-shell', skip = []) {
   expect.soft(m.rail, `${name} rail`).toBeGreaterThanOrEqual(0)
   // Map labels keep their contrast through an SVG halo axe cannot see; see
   // coverageMapBands.test.js for their ink-on-band check.
-  const { violations } = await new AxeBuilder({ page }).include(include).withTags(TAGS)
-    .disableRules(skip).analyze()
+  const { violations } = await new AxeBuilder({ page }).include(include).withTags(TAGS).analyze()
   expect.soft(
     violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).slice(0, 3).join(', ')}`),
     `${name} axe`,
@@ -126,12 +125,11 @@ for (const viewport of VIEWPORTS) {
       expect(await page.locator('.ik-side').boundingBox()).toEqual(before)
     })
 
-    test('Drive test dashboard never cuts the rail', async ({ page }) => {
+    test('Drive test dashboard never cuts the side bar', async ({ page }) => {
       await signIn(page)
       await page.goto('/reports/drive-test')
       await expect(page.getByRole('heading', { name: 'Month by month' })).toBeVisible()
-      // Layout only: the staff status rows' target size predates UEP-38.
-      await check(page, 'pm-dt-overview', viewport, '.uep-shell', ['target-size'])
+      await check(page, 'pm-dt-overview', viewport)
     })
   })
 }

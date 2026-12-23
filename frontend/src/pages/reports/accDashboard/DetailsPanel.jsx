@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 import DetailsDrawer, { BreakdownSection, DrawerButtons } from '../../../components/insights-kit/DetailsDrawer'
-import { fmtCount } from '../../../components/insights-kit/format'
+import { amount, fmtCount } from '../../../components/insights-kit/format'
 import { useFetch } from '../../drivetest/dashboard/hooks'
 import VillageList from './VillageList'
-import { amount, drillParams, rowName } from './model'
+import { drillParams, rowName } from './model'
 
 /**
  * The villages behind one figure, broken down by the next questions. A row

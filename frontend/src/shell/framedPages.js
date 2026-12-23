@@ -6,6 +6,7 @@ import { matchPath } from 'react-router-dom'
  * Explorer has no side bar (UEP-81). A page joins by adding its route pattern.
  */
 const FRAMED_PAGES = [
+  { path: '/reports/drive-test', sideBar: true },
   { path: '/reports/acceptance', sideBar: true },
   { path: '/reports/status', sideBar: true },
   { path: '/reports/map', sideBar: true },

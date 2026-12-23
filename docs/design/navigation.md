@@ -7,7 +7,7 @@ header is the page.**
 
 - **Rail (`shell/AppRail.jsx`), shown on every desktop page except Home, 200px (UEP-49).**
   Home has its own top bar on its band instead (UEP-73, `uep-home.md`).
-  A page listed in `FRAMED_PAGES` (`shell/framedPages.js`: Insights, Acceptance, Explorer and Drive test)
+  A page listed in `FRAMED_PAGES` (`shell/framedPages.js`: Insights with the Drive test dashboard, Acceptance, Explorer and Drive test)
   has the Insights side bar (`shell/InsightsSideBar.jsx`) and its own top bar, and is
   light only. On a phone it keeps the slim header and the bottom bar.
   Top: the yellow UEP mark (links to Home), the app launcher and the collapse
@@ -27,8 +27,7 @@ header is the page.**
 - **Theme (`shell/theme.js`), app-wide.** One stored pick (`uep-theme`); it
   follows the system until the user picks, and is applied as `body.light` /
   `body.dark` (never CSS `light-dark()` alone). The rail and header use the
-  `--uep-chrome-*` tokens; pages read the body class (the Drive Test and
-  Acceptance dashboards do; other pages' content is light until their own
+  `--uep-chrome-*` tokens; pages read the body class (other pages' content is light until their own
   design-system ticket). Home is light only and leaves the pick stored (UEP-73).
 - **Colour (UEP-49).** MTN neutrals (ink `#202020`, greys), soft charcoal in
   dark. MTN yellow only on the logo and the current rail item; red only for late. App colours only on app icon tiles. Pressed

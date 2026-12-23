@@ -9,7 +9,7 @@ question. UEP-48 makes it one flat list of eight pages (Vahid, 10–11 Dec 2026)
 
 | # | Rail item | Route | The question it answers | Feature |
 |---|---|---|---|---|
-| 1 | Drive test | `/reports/drive-test` | Where is the drive test, month by month? (UEP-45) | `insights_dashboards` |
+| 1 | Drive test | `/reports/drive-test` | Where is the drive test, month by month? (UEP-45, UEP-74) | `insights_dashboards` |
 | 2 | Acceptance | `/reports/acceptance` | Where are ICT and CRA, month by month? (UEP-46, UEP-75) | `insights_dashboards` |
 | 3 | Status | `/reports/status` | Why is the rest not done, who holds it, and who is behind the country? (UEP-76) | `roles_performance` |
 | 4 | Map | `/reports/map` | Which province or CRA region is behind, at which step? (UEP-77) | `roles_performance` |
@@ -95,8 +95,16 @@ of acceptance; what the numbers mean is in `pages/reports/accDashboard/model.js`
 Status (UEP-76) is the second and the Map (UEP-77) the third. The Map reuses
 Status' details panel, so a number on the map and the villages behind it are one
 count. Its PDF is drawn from the same selection as the screen by `mapPdf.js`,
-which is loaded only on the first PDF. Rules: `docs/design-system.md`, "Insights pages". The
-other pages follow one by one.
+which is loaded only on the first PDF. Rules: `docs/design-system.md`, "Insights pages".
+
+The Drive test dashboard (UEP-74) shares the month chart, the month card, the
+filters and the arrow keys with Acceptance: `TrendCharts`, `MonthCard`,
+`ScopeFilters`, `usePageScope` and `useBoardKeys` in the kit, its own rules in
+`pages/drivetest/dashboard/model.js`. With one contractor in force every period
+carries a `basket` (`backend/app/services/dt_basket.py`): start + new − tested −
+moved = end, the end is the next month's start, and the open month ends at
+Pending. A site without an assignment date is in the basket from its on-air
+month; a site tested before its first assignment too.
 
 Every other page uses the Design C page header (UEP-47). Tabs, grouping, month,
 range and filters live in the query string, so a link or a reload opens the
