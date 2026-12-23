@@ -1,46 +1,90 @@
 # Admin
 
-## Contractors (UEP-31)
+Nine pages, in one frame (UEP-84). The code is `frontend/src/pages/admin/`: a page per file, its parts in the folder of the same name, what they share in `kit/`. The styles are `styles/admin.css`; the only font sizes are 32, 20, 16 and 14.
 
-**Admin › Contractors** (`/admin/contractors`) decides for which jobs each contractor is offered. PM and Admin edit; Viewer reads. PMs open it from the Data app.
+| Page | Address | For |
+|---|---|---|
+| Today | `/admin` | what waits for an administrator, one thing at a time |
+| People | `/admin/people` | accounts, the provinces map (`?view=provinces`), access by role (`?view=access`) |
+| Contractors | `/admin/contractors` | which contractors are offered for each job |
+| SLA | `/admin/sla` | the days of every step |
+| Problem categories | `/admin/problem-categories` | what a health check can find, who repairs it, how fast |
+| Reasons | `/admin/reasons` | the lists people pick from |
+| Data | `/admin/data` | every file that comes in, the templates, erasing |
+| Sign-in page | `/admin/sign-in-page` | the support contact and the message to everyone |
+| System | `/admin/system` | health, backup, what happened |
+
+Who opens a page follows their access. PM and Viewer keep the pages they had and find them in the Data app; without the right to change, a page is read only. Every change is in the audit log (System), with who, when, before and after. Most changes offer **Undo** at once. Province changes and the SLA can also be undone later, from History.
+
+## Today
+
+Asks one thing at a time: a person who cannot sign in, a name nobody has, sites that changed in the CPM file, a backup nobody confirmed, accounts unused for a month. The number in the side bar is how many of them wait. A coordinator who holds provinces is not switched off here: give the provinces to someone else first. PM sees only the CPM changes.
+
+## People
+
+**A person** is one page with tabs: Details, Provinces, Access, Password. Adding a person is the same four, as steps.
+
+- The username is made from the name and can be typed. The phone number is optional.
+- The admin types the password or generates one. UEP shows it once and asks for a new one at the first sign-in.
+- **Fix team** is one choice with a speciality. Behind it the six roles stay as they are.
+- What is typed and not saved waits until it is saved or discarded, also after opening another page. A reload of the browser forgets it.
+- A person is never deleted: **Pause** or **Switch off** closes the account, and past work keeps the name.
+
+**Provinces.** Pick a coordinator, then press provinces on the map. A province has one coordinator, so giving it takes it from the other. The provinces chosen on a person's page go the same way: `services/province_assignment.py` is the only writer.
+
+**Access.** Seven apps, each with its tabs: **Off**, **See** or **Change**. Set it for a role, or for one person, who then differs from the role; a reason and an end date are optional. The API checks the same levels. Administrators always keep People and Access. "Sites outside their provinces" cannot be given to a role that is held to its own provinces or company. Small links: new role, settings of a role, see as this role, history. The names of the tabs are in `access/apps.js`; a permission it does not know is listed last in its app.
+
+## Contractors (UEP-31)
 
 ### How visibility works
 
-- Every contractor has one switch per job (UEP-84): **health check** (`contractors.show_in_hc`), **drive test** (`show_in_dt`), **acceptance** (`show_in_acceptance`) and **monthly plan** (`show_in_plan`). `GET /reference/contractors?job=` answers the ones offered for a job. Acceptance work is given to a contractor through the ICT and CRA streams of the Monthly plan, so that switch decides those two streams. Until the new page ships, its one switch turns all four on or off.
-- The **Contractors** column on Health check · Assign and Drive test · Assign lists only the contractors switched on for that job, A to Z, each with their basket (sites with them now).
-- Hiding a contractor takes them out of those columns and nothing else: their open sites, their history and their login stay. Switch them back on at any time. Every switch is audit-logged (who, when, before and after) and can be undone from the toast.
-- This switch is separate from `active`, which search, the data import, Monthly Plan and analytics read.
+- Every contractor has one switch per job: **health check** (`contractors.show_in_hc`), **drive test** (`show_in_dt`), **acceptance** (`show_in_acceptance`) and **monthly plan** (`show_in_plan`), and one for all four. `GET /reference/contractors?job=` answers the ones offered for a job. Acceptance work is given to a contractor through the ICT and CRA streams of the Monthly plan, so that switch decides those two streams.
+- Off means not offered for new work and nothing else: open sites, history and logins stay.
+- This switch is separate from `active`, which search, the data import, Monthly plan and analytics read.
 
 ### Where contractors come from
 
-- **The CPM import** (DT SC column) creates a contractor the first time it sees a name. A **new name arrives hidden**, so an old or misspelt name never reaches the Assign columns on its own. The one exception is the first import on an empty system, where nobody is shown yet: those names are shown.
+- **The CPM import** (DT SC column) creates a contractor the first time it sees a name. A **new name arrives hidden**, so an old or misspelt name is not offered on its own. The one exception is the first import on an empty system, where nobody is shown yet: those names are shown.
 - The import never changes a contractor it already knows.
-- When hidden CPM names have arrived since you last opened the page, the page says so ("2 new names from the 27 Nov CPM import are hidden.") and **Review** opens the Hidden tab.
-- **Add contractor** creates one by hand: shown at once, source "Added by hand". A name that already exists, whatever its case or spacing, is refused.
-
-### The columns
-
-| Column | Shows |
-|---|---|
-| Contractor | the name |
-| Source | CPM, CPM · new {date}, or Added by hand |
-| Works in | the provinces learned from their last 90 days of work (read only) |
-| Open now | health checks plus drive tests with them now; red for a hidden contractor who still has open work |
-| Show in Drive test | the switch |
+- **Add a contractor** is for one that is not in the file yet. A name that already exists, whatever its case or spacing, is refused.
+- The map shows where their sites are, from CPM. There is nothing to choose.
 
 ### The first deploy
 
 The UEP-31 migration hides drive-test contractors with no health check and no drive test assigned in the last 180 days and no open work, and writes their names to the migration log. Agree the list of contractors that stay shown with the PM before it runs on production; anyone hidden by mistake is one switch away.
 
+## SLA
+
+The bar at the top is the whole journey of one site, from the health check to acceptance, with every step on its first day. ICT and CRA run side by side, so the longer one counts. A repair, a validation or a second filing is not in the total until you switch it on: then the bar grows by its days. Reminders add no days. The steps, their keys and their rules are those of `services/sla_policy.py`.
+
+## Problem categories
+
+A category has an owner (the team that repairs it), a time to repair (the same number as in SLA) and its open fixes. One with open fixes cannot be switched off.
+
 ## Reasons (UEP-40)
 
-Admin › Reasons keeps the three lists people pick from: **Rejection
-categories** (each one is a basket with an owner), **DT send-back** reasons
-and **Validation return** reasons. Add a row, rename it, move it up or down,
-or switch it off; there is no delete. A switched-off row leaves the pickers
-and history keeps its name. A return reason marked "Note required" (Other)
-can't be used without a note.
+Four lists: **ICT rejection** and **CRA rejection** (each reason brings an owner), **Drive test sent back** and **Validation return**. Add one, rename it, move it or switch it off; there is no delete. A switched-off reason leaves the pickers and history keeps its name. A return reason that asks for a note cannot be used without one.
 
-Giving a category a new owner while villages are open under it asks first,
-then moves those villages to the new owner's basket. The PM sees the tab
-read-only.
+Giving a reason a new owner while villages are open under it asks first, then moves those villages to the new owner's basket.
+
+## Data
+
+Drop any file. UEP recognises which one it is (`POST /admin/files/recognise`), reads it and shows what it changes **before** anything is saved.
+
+| File | Who | After it |
+|---|---|---|
+| CPM | Admin | what differs waits for an answer, here or on Today |
+| Drive tests, ICT and CRA letters | PM | where UEP has another value each one is asked; the file can be taken out again |
+| Mojri | PM | |
+
+**Brought in** lists every file, with the file itself and what it changed. The templates are on the same page.
+
+**Erase** (Admin only) needs the exact words, typed. *Erase CPM data* removes the sites, the villages, the work on them, the letters and the imports; *Erase all data* also removes files, notifications, snapshots and the audit log. Users, roles, provinces, contractors and settings stay. Neither can be undone.
+
+## System
+
+The status, processor and memory (when UEP may read them from Kubernetes), database growth, backup, who was here, and the story of what happened. **User activity** opens from here.
+
+## Old addresses
+
+`/admin?tab=…`, `/admin/provinces` and `/mojri-tracker` open the page that took their place (`AdminRoute` in `App.jsx`).

@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react'
 import api from '../../api/client'
 import { detailMessage } from '../../lib/apiError'
-import { useReads } from './useReads'
+import { useReads } from '../../lib/useReads'
 
 const boardOf = (period) => ({ url: '/pip/board', params: period })
 

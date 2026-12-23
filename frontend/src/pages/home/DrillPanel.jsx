@@ -7,6 +7,7 @@ import { useDialogFocus } from '../../components/useDialogFocus'
 import { useAuth } from '../../context/AuthContext'
 import { describeBlobError, filenameFrom, saveBlob } from '../../lib/download'
 import { formatNumber } from '../../lib/numbers'
+import useDebounced from '../../lib/useDebounced'
 import { NO_GROUP, STATUSES, ageBar, openUrl, unitFor } from './homeLogic'
 
 /**
@@ -139,15 +140,6 @@ const totalOf = (counts) => Object.values(counts || {}).reduce((a, b) => a + b, 
 const GROUPS = [['none', 'No groups'], ['province', 'Province'], ['contractor', 'Contractor']]
 const SEARCH_DEBOUNCE_MS = 250
 const PAGE = 1000
-
-function useDebounced(value, ms) {
-  const [v, setV] = useState(value)
-  useEffect(() => {
-    const id = setTimeout(() => setV(value), ms)
-    return () => clearTimeout(id)
-  }, [value, ms])
-  return v
-}
 
 function AgeBar({ item, own }) {
   const bar = ageBar(item)

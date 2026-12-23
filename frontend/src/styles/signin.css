@@ -5,10 +5,8 @@
    app's theme. Every value is a token from uep-tokens.css.
    =================================================================== */
 
-/* The palette. The Admin preview card shows real sign-in pieces, so it
-   carries the same one. */
-.uep-signin,
-.uep-signin-preview {
+/* The palette. */
+.uep-signin {
   /* The shared tokens the sign-in rules use, pointed at its own values. */
   --uep-font-sans: var(--uep-font-text);
   --uep-text: var(--uep-signin-ink);

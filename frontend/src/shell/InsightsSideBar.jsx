@@ -23,6 +23,8 @@ const PAGE_GLYPH = {
   'hc-assign': 'assign', 'hc-checks': 'checks', 'dt-assign': 'assign', 'dt-tests': 'tests', submissions: 'submit',
   remediation: 'basket', history: 'history', 'hc-check': 'checks', 'in-progress': 'tests', 'my-submissions': 'submit',
   plans: 'calendar', run: 'clock',
+  today: 'check-list', people: 'users', contractors: 'buildings', sla: 'timer', problems: 'tools', reasons: 'comment', files: 'upload',
+  'sign-in-page': 'sign-in', system: 'pulse',
 }
 
 /** The caption of a group of pages, over its first page. */

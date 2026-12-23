@@ -4,7 +4,6 @@
 // one site is in dtRound.spec.js.
 import { expect, test } from '@playwright/test'
 import { axe, checkPages, expectOneScreen, open } from './dtAppChecks.js'
-import { signIn } from './mockApi.js'
 
 const ASSIGN = { name: 'Assign health checks', path: '/health-check', title: 'Assign health checks' }
 const RESULTS = { name: 'Health check results', path: '/health-check?tab=checks', title: 'Health check results' }
@@ -112,23 +111,4 @@ test('an entrance plays once: typing in the find field moves nothing in again', 
   await page.getByRole('textbox', { name: 'Find a site or village in this list' }).fill('SITE-1')
   await page.waitForTimeout(400)
   expect(await page.evaluate(() => window.started)).toEqual([])
-})
-
-async function openContractors(page) {
-  await signIn(page)
-  await page.goto('/admin/contractors')
-  await expect(page.getByRole('heading', { level: 1, name: 'Contractors' })).toBeVisible()
-  await page.waitForLoadState('networkidle')
-}
-
-test.describe('Admin, Contractors', () => {
-  for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]) {
-    test(`does not scroll the page at ${viewport.width}x${viewport.height}`, async ({ page }) => {
-      await page.setViewportSize(viewport)
-      await openContractors(page)
-      const m = await page.evaluate(() => [document.scrollingElement.scrollHeight - innerHeight, document.scrollingElement.scrollWidth - innerWidth])
-      expect(Math.max(...m)).toBeLessThanOrEqual(0)
-      expect(await axe(page)).toEqual([])
-    })
-  }
 })

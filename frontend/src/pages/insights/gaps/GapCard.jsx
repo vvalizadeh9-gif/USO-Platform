@@ -26,7 +26,7 @@ function NoImport({ canImport }) {
     <div className="gaps-empty">
       <b>No Mojri import yet</b>
       <span>The check appears after the first import.</span>
-      {canImport && <Link className="ik-second-button" to="/mojri-tracker">Import tracker</Link>}
+      {canImport && <Link className="ik-second-button" to="/admin/data">Import tracker</Link>}
     </div>
   )
 }

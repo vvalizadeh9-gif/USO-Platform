@@ -5,7 +5,7 @@
 // saving since 2022) and sent to the server as ISO strings with that offset.
 // The server stores UTC.
 
-export const TEHRAN_OFFSET_MINUTES = 210
+const TEHRAN_OFFSET_MINUTES = 210
 const TEHRAN_OFFSET = '+03:30'
 
 export const LIMITS = Object.freeze({
@@ -20,8 +20,6 @@ export const MESSAGES = Object.freeze({
   email: 'Enter an email like name@company.com.',
   noticeRequired: 'Enter the message to show on the sign-in page.',
   windowOrder: 'Hide after must be later than Show from.',
-  saved: 'Saved. The sign-in page shows the new details now.',
-  leave: 'You have unsaved changes to the sign-in page. Leave without saving?',
 })
 
 // The server's rule, deliberately plain: catches "name@company", not
@@ -110,17 +108,6 @@ export function validateForm(form) {
 /** Whether the form differs from what was saved (compared as sent). */
 export function isDirty(form, saved) {
   return JSON.stringify(toPayload(form)) !== JSON.stringify(toPayload(saved))
-}
-
-/** What the preview's help panel shows, from the form as typed. */
-export function previewSupport(form) {
-  const text = (v) => v.trim() || null
-  return {
-    name: text(form.support_name),
-    hours: text(form.support_hours),
-    email: text(form.support_email),
-    phone: text(form.support_phone),
-  }
 }
 
 /** "Last saved by Mina Rahimi on 26 Nov 2026", or '' before any save. */

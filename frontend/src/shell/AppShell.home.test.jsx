@@ -12,14 +12,15 @@ vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ user, logout: vi.fn
 vi.mock('../context/ToastContext', () => ({ useToast: () => ({ error: vi.fn() }) }))
 vi.mock('../components/NotificationCenter', () => ({ default: () => null }))
 vi.mock('./HomeData', () => ({ useHomeData: () => ({ data: null, counts: {}, late: {} }) }))
+vi.mock('./useAdminToday', () => ({ useAdminToday: () => ({ data: null, error: null, reload: () => {} }) }))
 vi.mock('./useSessionKeepAlive', () => ({ useSessionKeepAlive: () => {} }))
 
 const draw = (path) => render(
   <MemoryRouter initialEntries={[path]}>
     <Routes>
       <Route element={<AppShell />}>
-        <Route path="/home" element={<Link to="/admin">Go to Admin</Link>} />
-        <Route path="/admin" element={<Link to="/home">Go to Home</Link>} />
+        <Route path="/home" element={<Link to="/admin/province-owners">Go to Province owners</Link>} />
+        <Route path="/admin/province-owners" element={<Link to="/home">Go to Home</Link>} />
       </Route>
     </Routes>
   </MemoryRouter>,
@@ -40,7 +41,7 @@ describe('the shell around Home', () => {
 
   it('leaving Home brings back the side bar and the dark theme', async () => {
     draw('/home')
-    fireEvent.click(screen.getByRole('link', { name: 'Go to Admin' }))
+    fireEvent.click(screen.getByRole('link', { name: 'Go to Province owners' }))
     expect(await screen.findByRole('link', { name: 'Go to Home' })).toBeInTheDocument()
     expect(rail()).toBeInTheDocument()
     expect(document.body).toHaveClass('dark')

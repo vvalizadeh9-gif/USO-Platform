@@ -12,6 +12,7 @@ vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ user, logout: vi.fn
 vi.mock('../context/ToastContext', () => ({ useToast: () => ({ error: vi.fn() }) }))
 vi.mock('../components/NotificationCenter', () => ({ default: () => null }))
 vi.mock('./HomeData', () => ({ useHomeData: () => ({ data: null, counts: {}, late: {} }) }))
+vi.mock('./useAdminToday', () => ({ useAdminToday: () => ({ data: null, error: null, reload: () => {} }) }))
 vi.mock('./useSessionKeepAlive', () => ({ useSessionKeepAlive: () => {} }))
 
 const draw = (path) => render(

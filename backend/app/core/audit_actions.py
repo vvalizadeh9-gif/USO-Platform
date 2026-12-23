@@ -74,6 +74,10 @@ ACCESS_ROLE_DELETED = "access.role_deleted"
 ACCESS_OVERRIDE_EXPIRED = "access.user_override_expired"
 BACKUP_CONFIRMED = "BACKUP_CONFIRMED"
 
+# UEP-84: Admin > Today. Each closes one line of it.
+UNKNOWN_NAME_CLOSED = "today.unknown_name_closed"
+ACCOUNT_KEPT = "today.account_kept"
+
 # UEP-28: a spreadsheet downloaded (Explorer's village history).
 EXPORTED = "EXPORTED"
 

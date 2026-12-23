@@ -9,7 +9,7 @@ const read = (name) => readFileSync(resolve(process.cwd(), 'src/styles', name), 
 const tokens = read('uep-tokens.css')
 const token = (name) => tokens.match(new RegExp(`${name}:\\s*([^;]+);`))?.[1].trim()
 
-const SHEETS = ['work.css', 'admin-contractors.css']
+const SHEETS = ['work.css']
 
 describe.each(SHEETS)('%s', (sheet) => {
   const css = read(sheet)

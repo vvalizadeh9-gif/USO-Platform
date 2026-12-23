@@ -1,13 +1,14 @@
 """Admin module endpoints: CPM import, user management, CPM validation."""
 import io
 import logging
-from datetime import date as date_type, datetime, time, timedelta, timezone
+from datetime import date as date_type, datetime, time, timezone
 from pathlib import Path
+from typing import Literal
 
 from alembic.script import ScriptDirectory
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile
 from pydantic import BaseModel, Field
-from sqlalchemy import case, func, or_, select, text
+from sqlalchemy import and_, case, func, not_, or_, select, text
 from sqlalchemy.orm import Session
 
 from app.core import audit_actions, user_status
@@ -22,21 +23,19 @@ from app.models.acceptance import AuditLog, CpmChangeRequest, CpmImportBatch
 from app.models.auth import PasswordResetRequest
 from app.models.health_check import HcRemediation
 from app.models.reference import (
-    Contractor,
     ProblemCategory,
     Province,
     Role,
     User,
-    user_province_access,
 )
 from app.schemas import (
     AdminPasswordReset,
     AdminPasswordResetResult,
-    AdminStatsOut,
     AuditLogListOut,
     AuditLogOut,
     CpmChangeRequestOut,
     CpmDecisionRequest,
+    CpmDecisionsRequest,
     CpmImportSummary,
     CpmWipeRequest,
     CpmWipeResult,
@@ -78,13 +77,8 @@ _ALEMBIC_DIR = str(Path(__file__).resolve().parents[2] / "alembic")
 
 
 # ---------------- Tab 1: CPM Import ----------------
-@router.post("/cpm/import", response_model=CpmImportSummary)
-def import_cpm(
-    file: UploadFile = File(...),
-    db: Session = Depends(get_db),
-    user: User = Depends(require_access(F.CPM_IMPORT, "edit")),
-):
-    """Upload and process a monthly CPM Excel file."""
+def read_cpm_upload(file: UploadFile) -> bytes:
+    """The bytes of an uploaded CPM workbook, or the 400 that says what is wrong."""
     if not (file.filename or "").lower().endswith((".xlsx", ".xls")):
         raise HTTPException(400, "Only Excel files are accepted")
 
@@ -96,32 +90,45 @@ def import_cpm(
         raise HTTPException(400, str(exc)) from None
     if not content:
         raise HTTPException(400, "The file is empty")
+    return content
 
+
+def refuse_cpm_file(db: Session, file: UploadFile, exc: Exception) -> HTTPException:
+    """A file that is not the workbook it claims to be reached pandas and came
+    back as an unhandled 500 with a stack trace -- BadZipFile for anything that
+    is not really an .xlsx, or a KeyError for a real workbook without the
+    expected sheet. Neither is a server fault; both are "that file is not the
+    one we need", and the person who picked it is the one who can fix it."""
+    db.rollback()
+    # "filename" is a reserved LogRecord attribute; using it raises inside
+    # the logger itself, turning a handled 400 back into an unhandled 500.
+    logger.warning(
+        "CPM import rejected",
+        extra={"upload_filename": file.filename, "error": str(exc)},
+    )
+    return HTTPException(
+        400,
+        "That file could not be read as a CPM workbook. Check it is the "
+        "monthly CPM Excel file and that it opens correctly.",
+    )
+
+
+@router.post("/cpm/import", response_model=CpmImportSummary)
+def import_cpm(
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    user: User = Depends(require_access(F.CPM_IMPORT, "edit")),
+):
+    """Upload and process a monthly CPM Excel file."""
+    content = read_cpm_upload(file)
     # Parsed from memory: nothing touches the disk, so the application keeps no
     # state of its own (UEP-20). The original bytes are kept in stored_files,
     # forever, in the import's own transaction.
     service = CpmImportService(db, user_id=user.id)
     try:
         batch = service.import_file(io.BytesIO(content), file.filename, keep=content)
-    except Exception as exc:
-        # A file that is not the workbook it claims to be reached pandas and
-        # came back as an unhandled 500 with a stack trace -- BadZipFile for
-        # anything that is not really an .xlsx, or a KeyError for a real
-        # workbook without the expected sheet. Neither is a server fault; both
-        # are "that file is not the one we need", and the person who picked it
-        # is the one who can fix it.
-        db.rollback()
-        # "filename" is a reserved LogRecord attribute; using it raises inside
-        # the logger itself, turning a handled 400 back into an unhandled 500.
-        logger.warning(
-            "CPM import rejected",
-            extra={"upload_filename": file.filename, "error": str(exc)},
-        )
-        raise HTTPException(
-            400,
-            "That file could not be read as a CPM workbook. Check it is the "
-            "monthly CPM Excel file and that it opens correctly.",
-        ) from None
+    except Exception as exc:  # noqa: BLE001 -- said in refuse_cpm_file
+        raise refuse_cpm_file(db, file, exc) from None
     return batch
 
 
@@ -132,12 +139,16 @@ def cpm_import_history(
     _: User = Depends(require_access(F.IMPORT_HISTORY, "view")),
 ):
     """List past CPM import batches, most recent first, for the history panel."""
-    return (
-        db.query(CpmImportBatch)
+    rows = db.execute(
+        select(CpmImportBatch, User)
+        .outerjoin(User, User.id == CpmImportBatch.imported_by)
         .order_by(CpmImportBatch.created_at.desc())
         .limit(limit)
-        .all()
-    )
+    ).all()
+    return [
+        CpmImportSummary.model_validate(batch).model_copy(update={"imported_by_name": who.full_name if who else None})
+        for batch, who in rows
+    ]
 
 
 @router.get("/cpm/imports/{batch_id}/workbook")
@@ -245,6 +256,24 @@ def decide_change_request(
 
     Accept applies the new value to the work item; the others just close it.
     """
+    _decide_change(db, cr_id, payload.decision, user)
+    db.commit()
+    return {"status": "ok"}
+
+
+@router.post("/cpm/change-requests/decide", status_code=204)
+def decide_change_requests(
+    payload: CpmDecisionsRequest,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_access(F.CPM_CHANGE_REQUESTS, "edit")),
+) -> None:
+    """Several answers at once (UEP-84): all of them are kept, or none."""
+    for item in payload.decisions:
+        _decide_change(db, item.id, item.decision, user)
+    db.commit()
+
+
+def _decide_change(db: Session, cr_id: int, decision: str, user: User) -> None:
     # Locked, not just read: the status check and the write that follows it were
     # a read-then-write with nothing between them, so two admins deciding the
     # same request at the same time both passed the check and both applied the
@@ -261,25 +290,23 @@ def decide_change_request(
     if cr.status != "Pending":
         raise HTTPException(400, "Change request already decided")
 
-    if payload.decision == "Accepted":
+    if decision == "Accepted":
         from app.services.cpm_apply import apply_change_request
 
         apply_change_request(db, cr, user_id=user.id)
 
-    cr.status = payload.decision
+    cr.status = decision
     cr.decided_by = user.id
     cr.decided_at = datetime.now(timezone.utc)
     record_audit(
         db, user_id=user.id,
         action=(
-            audit_actions.APPROVED if payload.decision == "Accepted"
+            audit_actions.APPROVED if decision == "Accepted"
             else audit_actions.REJECTED
         ),
         module="CPM", entity_type="CpmChangeRequest",
-        entity_id=cr.id, new_value={"decision": payload.decision},
+        entity_id=cr.id, new_value={"decision": decision},
     )
-    db.commit()
-    return {"status": "ok"}
 
 
 @router.post("/wipe-all-data", response_model=CpmWipeResult)
@@ -544,7 +571,7 @@ def _release_ict_submission_owner(db: Session, user: User, admin: User) -> None:
     )
 
 
-def _apply_status(
+def apply_status(
     db: Session, user: User, admin: User, new_status: str, reason: str | None
 ) -> bool:
     """Move a user between statuses, recording who did it. Returns False if unchanged.
@@ -661,7 +688,7 @@ def update_user(
     # the last administrator run whichever route the change came in by.
     status_moved = False
     if payload.status is not None:
-        status_moved = _apply_status(
+        status_moved = apply_status(
             db, user, admin, payload.status, payload.status_reason
         )
 
@@ -712,7 +739,7 @@ def change_user_status(
     if user is None:
         raise HTTPException(404, "User not found")
 
-    _apply_status(db, user, admin, payload.status, payload.reason)
+    apply_status(db, user, admin, payload.status, payload.reason)
     db.commit()
     db.refresh(user)
     return user
@@ -857,10 +884,10 @@ def delete_user(
         raise HTTPException(404, "User not found")
 
     username = user.username
-    # ``_apply_status`` is a no-op when the status already matches, which keeps
+    # ``apply_status`` is a no-op when the status already matches, which keeps
     # the audit trail pointing at whoever actually did the deactivation rather
     # than moving the timestamp on every repeat call.
-    _apply_status(db, user, admin, user_status.INACTIVE, "Deactivated by administrator")
+    apply_status(db, user, admin, user_status.INACTIVE, "Deactivated by administrator")
     db.commit()
     return {"status": "ok", "deactivated": username}
 
@@ -1259,55 +1286,6 @@ def set_province_assignment(
     return _province_assignment_row(province)
 
 
-@router.get("/stats", response_model=AdminStatsOut)
-def admin_stats(
-    db: Session = Depends(get_db),
-    _: User = Depends(require_access(F.ADMIN_OVERVIEW, "view")),
-):
-    """Headline user/contractor counts for the Admin console overview."""
-    active_users_count = db.query(User).filter(User.active).count()
-    active_contractors_count = (
-        db.query(Contractor).filter(Contractor.active.is_(True)).count()
-    )
-
-    role_counts = (
-        db.query(Role.name, func.count(User.id))
-        .join(User, User.role_id == Role.id)
-        .group_by(Role.name)
-        .all()
-    )
-    users_by_role = {name: count for name, count in role_counts}
-
-    users_with_access = select(user_province_access.c.user_id).distinct()
-    users_without_province_access = (
-        db.query(User)
-        .filter(
-            User.active,
-            User.sees_all_provinces.is_(False),
-            User.id.not_in(users_with_access),
-        )
-        .count()
-    )
-
-    dormant_cutoff = datetime.now(timezone.utc) - timedelta(days=30)
-    dormant_users = (
-        db.query(User)
-        .filter(
-            User.active,
-            or_(User.last_login_at.is_(None), User.last_login_at < dormant_cutoff),
-        )
-        .count()
-    )
-
-    return AdminStatsOut(
-        active_users_count=active_users_count,
-        active_contractors_count=active_contractors_count,
-        users_by_role=users_by_role,
-        users_without_province_access=users_without_province_access,
-        dormant_users=dormant_users,
-    )
-
-
 @router.get("/system-health", response_model=SystemHealthOut)
 def system_health_view(
     db: Session = Depends(get_db),
@@ -1463,6 +1441,29 @@ def _audit_page(
     return AuditLogListOut(total_count=total_count, items=items)
 
 
+def _log_kinds() -> dict:
+    """The History's five kinds (UEP-84). Every entry has exactly one, so the
+    first that fits is it and Work is all the rest."""
+    signin = AuditLog.module == "Auth"
+    people = or_(
+        AuditLog.module == "Access",
+        AuditLog.entity_type.in_(("User", "PasswordResetRequest", "ProvinceCoordinator", "UnknownSignIn")),
+    )
+    data = or_(
+        AuditLog.module.in_(("CPM", "mojri")),
+        AuditLog.entity_type.in_(("CpmDataWipe", "AllDataWipe")),
+        AuditLog.action.like("data_import.%"),
+    )
+    settings = func.lower(AuditLog.module).in_(("admin", "reference"))
+    earlier: list = []
+    kinds = {}
+    for name, rule in (("signin", signin), ("people", people), ("data", data), ("settings", settings)):
+        kinds[name] = and_(rule, *(not_(e) for e in earlier))
+        earlier.append(rule)
+    kinds["work"] = and_(*(not_(e) for e in earlier))
+    return kinds
+
+
 @router.get("/audit-logs", response_model=AuditLogListOut)
 def list_audit_logs(
     # Bounded, unlike before. audit_logs is the table that grows fastest over a
@@ -1470,6 +1471,7 @@ def list_audit_logs(
     # much of it as a single request asked for.
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
+    kind: Literal["signin", "people", "data", "settings", "work"] | None = None,
     action: str | None = None,
     module: str | None = None,
     entity_type: str | None = None,
@@ -1489,6 +1491,8 @@ def list_audit_logs(
     can revise on request is not evidence of anything.
     """
     query = db.query(AuditLog)
+    if kind is not None:
+        query = query.filter(_log_kinds()[kind])
     if action is not None:
         query = query.filter(AuditLog.action == action)
     if module is not None:
@@ -1502,10 +1506,15 @@ def list_audit_logs(
     if result is not None:
         query = query.filter(AuditLog.result == result)
     if search:
-        # Over the free-text reason only. The before/after values are JSON and
-        # searching them portably would mean a different query per dialect --
-        # the structured filters above are the way to find those.
-        query = query.filter(func.lower(AuditLog.reason).like(f"%{search.strip().lower()}%"))
+        # Over the free-text reason and the person who did it. The before/after
+        # values are JSON and searching them portably would mean a different
+        # query per dialect -- the structured filters above find those.
+        needle = f"%{search.strip().lower()}%"
+        by_name = select(User.id).where(or_(
+            func.lower(User.first_name + " " + User.family_name).like(needle),
+            func.lower(User.username).like(needle),
+        ))
+        query = query.filter(or_(func.lower(AuditLog.reason).like(needle), AuditLog.user_id.in_(by_name)))
     if date_from is not None:
         query = query.filter(
             AuditLog.created_at >= datetime.combine(date_from, time.min, tzinfo=timezone.utc)

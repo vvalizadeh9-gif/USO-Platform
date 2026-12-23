@@ -50,6 +50,13 @@ export function applyMotionPreference(win = window) {
   return apply()
 }
 
+/** The motion switch on a page: applied now, and remembered in this browser.
+ * @param {'reduce' | 'full'} mode */
+export function setMotion(mode) {
+  try { localStorage.setItem(STORAGE_KEY, mode) } catch { /* Storage blocked: for this page load. */ }
+  document.documentElement.dataset.uepMotion = mode
+}
+
 /** Whether motion is reduced now, as the stylesheets read it. */
 export function reducedMotion(doc = typeof document === 'undefined' ? null : document) {
   return doc?.documentElement?.dataset?.uepMotion === 'reduce'

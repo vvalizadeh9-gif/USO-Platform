@@ -115,7 +115,7 @@ describe('before the first Mojri import', () => {
     show()
     const mojri = await card('Missing in Mojri')
     expect(mojri).toHaveTextContent('No Mojri import yet')
-    expect(within(mojri).getByRole('link', { name: 'Import tracker' })).toHaveAttribute('href', '/mojri-tracker')
+    expect(within(mojri).getByRole('link', { name: 'Import tracker' })).toHaveAttribute('href', '/admin/data')
     expect(within(mojri).queryByRole('button')).toBeNull()
   })
 

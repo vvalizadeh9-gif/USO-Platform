@@ -1,0 +1,232 @@
+// The Admin area (UEP-84) in a real browser against a small stateful API:
+// adding a person, changing access for a role and for one person, moving a
+// province, hiding a contractor, the SLA, a file with a difference in it, and
+// every page's fit and accessibility.
+import AxeBuilder from '@axe-core/playwright'
+import { expect, test } from '@playwright/test'
+import { PM } from './fixtures.js'
+import { ADMIN, VIEWER, openAdmin } from './adminServer.js'
+
+const COORDINATOR = { ...PM, id: 2, username: 'coordinator', role: { name: 'Coordinator' } }
+const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+const PAGES = [
+  ['Today', '/admin'], ['People', '/admin/people'], ['Provinces', '/admin/people?view=provinces'], ['Access by role', '/admin/people?view=access'],
+  ['A person', '/admin/people/2'], ['Add a person', '/admin/people/new'], ['Contractors', '/admin/contractors'], ['SLA', '/admin/sla'],
+  ['Problem categories', '/admin/problem-categories'], ['Reasons', '/admin/reasons'], ['Data', '/admin/data'], ['Sign-in page', '/admin/sign-in-page'], ['System', '/admin/system'],
+]
+
+const button = (page, name) => page.getByRole('button', { name, exact: true })
+const said = (page) => page.locator('.adm-toast')
+const sentTo = (server, at) => server.sent.filter(([where]) => where === at).map(([, body]) => body)
+
+test('adding a person: four steps, then the password once', async ({ page }) => {
+  const server = await openAdmin(page, '/admin/people')
+  await button(page, 'Add a person').click()
+  await expect(button(page, 'Next')).toBeDisabled()
+  await page.getByLabel('First name').fill('Sina')
+  await page.getByLabel('Last name').fill('Ahmadi')
+  await page.getByLabel(/Phone number/).fill('09121234567')
+  await expect(page.getByLabel('Username')).toHaveValue('s.ahmadi')
+  await button(page, 'Role: not chosen').click()
+  await page.getByRole('option', { name: 'Coordinator' }).click()
+  await button(page, 'Next').click()
+
+  await expect(button(page, 'Next')).toBeDisabled()
+  await page.getByRole('checkbox', { name: 'Yazd' }).last().click()
+  await page.getByRole('checkbox', { name: 'Fars' }).last().click()
+  await expect(page.getByText('2 provinces will move here from another coordinator')).toBeVisible()
+  await button(page, 'Next').click()
+
+  await page.getByRole('button', { name: /^Insights/ }).click()
+  await page.getByRole('group', { name: /Ranking/ }).getByRole('button', { name: 'Off' }).click()
+  await button(page, 'Next').click()
+
+  await expect(button(page, 'Add')).toBeDisabled()
+  await page.getByRole('button', { name: /Generate/ }).click()
+  await button(page, 'Add').click()
+
+  const card = page.getByRole('dialog', { name: 'To sign in' })
+  await expect(card.getByRole('heading', { name: 'Sina Ahmadi' })).toBeVisible()
+  const [account] = sentTo(server, 'POST /admin/users')
+  expect(account).toMatchObject({ first_name: 'Sina', family_name: 'Ahmadi', username: 's.ahmadi', phone: '09121234567', email: null, sees_all_provinces: false })
+  expect(account.province_ids).toHaveLength(2)
+  expect(account.password.length).toBeGreaterThanOrEqual(12)
+  await expect(card).toContainText(account.password)
+  expect(sentTo(server, 'PUT /admin/access/users/:id/overrides')).toEqual([{ levels: { insights_ranking: 'none' } }])
+
+  await card.getByRole('button', { name: 'Done' }).click()
+  await expect(page).toHaveURL(/\/admin\/people$/)
+  await expect(page.getByText('Sina Ahmadi')).toBeVisible()
+  await expect(page.locator('body')).not.toContainText(account.password)
+})
+
+test('what was typed for a new person is still there after looking elsewhere', async ({ page }) => {
+  await openAdmin(page, '/admin/people/new')
+  await page.getByLabel('First name').fill('Sina')
+  await page.getByRole('complementary', { name: 'Side bar' }).getByRole('link', { name: /Contractors/ }).click()
+  await page.goBack()
+  await expect(page.getByLabel('First name')).toHaveValue('Sina')
+})
+
+test('changing the access of a role, one tab of an app, and undoing it', async ({ page }) => {
+  const server = await openAdmin(page, '/admin/people?view=access')
+  const viewer = server.roles.find((r) => r.name === 'Viewer')
+  await page.getByRole('button', { name: /^Viewer/ }).click()
+  await page.getByRole('button', { name: /^Insights/ }).click()
+  const ranking = page.getByRole('group', { name: /Ranking/ })
+  await expect(ranking.getByRole('button', { name: 'See' })).toHaveAttribute('aria-pressed', 'true')
+  await ranking.getByRole('button', { name: 'Off' }).click()
+  await button(page, 'Save').click()
+  await expect(said(page)).toContainText('Access is saved')
+  expect(viewer.grants.insights_ranking ?? 'none').toBe('none')
+  expect(viewer.grants.insights_map).toBe('view')
+
+  await said(page).getByRole('button', { name: 'Undo' }).click()
+  await expect(ranking.getByRole('button', { name: 'See' })).toHaveAttribute('aria-pressed', 'true')
+  expect(viewer.grants.insights_ranking).toBe('view')
+})
+
+test('an Administrator cannot lose People or Access', async ({ page }) => {
+  await openAdmin(page, '/admin/people?view=access')
+  await page.getByRole('button', { name: /^Admin/ }).first().click()
+  await page.getByRole('list', { name: 'Apps' }).getByRole('button', { name: /^Admin/ }).click()
+  for (const tab of ['People', 'Access']) {
+    const level = page.getByRole('group', { name: `Admin: ${tab}`, exact: true })
+    await level.getByRole('button', { name: 'Off' }).click()
+    await expect(said(page)).toContainText('Administrators always keep People and Access')
+    await expect(level.getByRole('button', { name: 'Change' })).toHaveAttribute('aria-pressed', 'true')
+  }
+})
+
+test('changing the access of one person sends only what differs', async ({ page }) => {
+  const server = await openAdmin(page, '/admin/people/6')
+  await button(page, 'Access').click()
+  await page.getByRole('button', { name: /^Insights/ }).click()
+  await page.getByRole('group', { name: /Ranking/ }).getByRole('button', { name: 'Off' }).click()
+  await button(page, 'Save').click()
+  await expect(said(page)).toContainText('Saved for Sara')
+  expect(sentTo(server, 'PUT /admin/access/users/:id/overrides')).toEqual([{ levels: { insights_ranking: 'none' } }])
+  expect(sentTo(server, 'PATCH /admin/users/:id')).toEqual([])
+})
+
+test('a province moves with one press, and back with Undo', async ({ page }) => {
+  const server = await openAdmin(page, '/admin/people?view=provinces')
+  const keepers = page.locator('.adm-keepers')
+  await expect(keepers.getByRole('button', { name: /^Zohreh Ahmadi/ })).toContainText('12 provinces')
+  const hers = server.people[1].provinces[0].id
+  await keepers.getByRole('button', { name: /^Hossein Karimi/ }).click()
+  await page.locator('.adm-land').getByRole('button', { name: /Zohreh Ahmadi\. Press to give to Hossein/ }).first().press('Enter')
+  await expect(keepers.getByRole('button', { name: /^Hossein Karimi/ })).toContainText('20 provinces')
+  expect(server.keeperOf(hers).first_name).toBe('Hossein')
+  await said(page).getByRole('button', { name: 'Undo' }).click()
+  await expect(keepers.getByRole('button', { name: /^Hossein Karimi/ })).toContainText('19 provinces')
+  expect(server.keeperOf(hers).first_name).toBe('Zohreh')
+})
+
+test('a contractor is hidden from one job only', async ({ page }) => {
+  const server = await openAdmin(page, '/admin/contractors')
+  const [firm] = server.firms
+  await page.getByRole('checkbox', { name: `${firm.name} in Health check` }).click()
+  await expect(said(page)).toContainText('is hidden in health check')
+  expect(sentTo(server, 'PATCH /admin/contractors/:id')).toEqual([{ jobs: { hc: false } }])
+  await expect(page.getByRole('checkbox', { name: `${firm.name} in Drive test` })).toBeChecked()
+})
+
+test('the SLA page keeps a change until it is saved', async ({ page }) => {
+  const server = await openAdmin(page, '/admin/sla')
+  await page.getByRole('button', { name: /One day more for Do the health check/ }).click()
+  expect(server.sent).toEqual([])
+  await button(page, 'Save').click()
+  await expect(said(page)).toBeVisible()
+  expect(sentTo(server, 'PUT /admin/sla-policies')).toEqual([{ changes: [{ step_key: 'hc_check', days: 4, expected_days: 3 }] }])
+})
+
+test('a file: UEP recognises it, asks about the difference, brings it in and takes it out', async ({ page }) => {
+  const server = await openAdmin(page, '/admin/data', { user: PM })
+  await page.locator('input[type=file]').setInputFiles({ name: 'filled.xlsx', mimeType: XLSX, buffer: Buffer.from('PK') })
+  await expect(page.getByRole('heading', { name: 'These are drive tests and ICT letters' })).toBeVisible()
+  await expect(button(page, '1 value needs an answer')).toBeDisabled()
+  await expect(page.getByText('Drive test not done for this site')).toBeVisible()
+  await button(page, 'Take all').click()
+  await button(page, 'Bring it in').click()
+  await expect(said(page)).toContainText('4 changes brought in')
+  const list = page.getByRole('region', { name: 'Brought in' })
+  await expect(list).toContainText('9 records brought in')
+  await list.getByRole('button', { name: 'Take out' }).click()
+  await page.getByRole('dialog', { name: 'Take it out?' }).getByRole('button', { name: 'Take it out' }).click()
+  await expect(list).toContainText('Taken back out')
+  expect(server.batch.status).toBe('undone')
+})
+
+test('erasing needs the typed words', async ({ page }) => {
+  const server = await openAdmin(page, '/admin/data')
+  await page.getByRole('button', { name: /Erase all data/ }).click()
+  const sheet = page.getByRole('dialog')
+  const erase = sheet.getByRole('button', { name: /^Erase/ })
+  await expect(erase).toBeDisabled()
+  await sheet.getByRole('textbox').fill('erase')
+  await expect(erase).toBeDisabled()
+  expect(server.sent).toEqual([])
+})
+
+test('System with Kubernetes not connected still says what it knows', async ({ page }) => {
+  await openAdmin(page, '/admin/system')
+  await expect(page.getByRole('heading', { name: 'UEP is up' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Memory' })).toContainText('?')
+  await button(page, 'Details').click()
+  await expect(page.getByRole('dialog', { name: 'System details' })).toContainText('Not connected')
+})
+
+test('a Viewer reads Access and Contractors and can change nothing', async ({ page }) => {
+  await openAdmin(page, '/admin/people?view=access', { user: VIEWER })
+  await expect(page.getByRole('button', { name: /^Insights/ })).toBeVisible()
+  await expect(button(page, 'Add a person')).toHaveCount(0)
+  await page.getByRole('button', { name: /^Insights/ }).click()
+  await expect(page.getByRole('group', { name: /Ranking/ }).getByRole('button', { name: 'Off' })).toBeDisabled()
+  await page.goto('/admin/contractors')
+  await expect(page.getByRole('checkbox').first()).toBeDisabled()
+  await expect(button(page, 'Add a contractor')).toHaveCount(0)
+})
+
+test('a coordinator is turned away from every Admin page', async ({ page }) => {
+  for (const [, path] of [PAGES[0], PAGES[1], PAGES[6], PAGES[10]]) {
+    await openAdmin(page, path, { user: COORDINATOR })
+    await expect(page.getByText("You don't have access to this page")).toBeVisible()
+  }
+})
+
+for (const [width, height] of [[1440, 900], [1366, 768], [390, 844]]) {
+  test(`every page fits ${width}x${height}, in the four sizes of text`, async ({ page }) => {
+    await page.setViewportSize({ width, height })
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    const server = await openAdmin(page, '/admin')
+    for (const [name, path] of PAGES) {
+      await page.goto(path)
+      await expect(page.locator('.adm-page h1').first(), name).toBeVisible()
+      await page.waitForLoadState('networkidle')
+      const found = await page.evaluate(() => {
+        const texts = [...document.querySelectorAll('.adm-page *')].filter((el) => !el.closest('svg') && [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()))
+        return {
+          across: document.scrollingElement.scrollWidth - window.innerWidth,
+          down: document.scrollingElement.scrollHeight - window.innerHeight,
+          odd: [...new Set(texts.map((el) => getComputedStyle(el).fontSize))].filter((s) => !['14px', '16px', '20px', '32px'].includes(s)),
+        }
+      })
+      expect(found.across, `${name} across`).toBeLessThanOrEqual(0)
+      expect(found.down, `${name} down`).toBeLessThanOrEqual(0)
+      expect(found.odd, `${name} text sizes`).toEqual([])
+    }
+    expect(server.sent).toEqual([])
+  })
+}
+
+for (const [name, path] of PAGES) {
+  test(`${name} has no serious accessibility problem`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await openAdmin(page, path, { user: ADMIN })
+    await expect(page.locator('.adm-page h1').first()).toBeVisible()
+    await page.waitForLoadState('networkidle')
+    const { violations } = await new AxeBuilder({ page }).include('.adm-page').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
+    expect(violations.filter((v) => ['serious', 'critical'].includes(v.impact)).map((v) => `${v.id}: ${v.nodes.map((n) => `${n.target.join(' ')} ${n.any[0]?.message ?? ''}`).slice(0, 4).join(' | ')}`)).toEqual([])
+  })
+}

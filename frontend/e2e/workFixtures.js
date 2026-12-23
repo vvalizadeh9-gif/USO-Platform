@@ -211,11 +211,11 @@ const NO_JOB = jobs(false)
 export const adminContractors = [
   ...CONTRACTORS.map((name, i) => ({
     id: i + 1, name, source: 'cpm', jobs: EVERY_JOB, created_at: '2025-01-10T08:00:00Z',
-    open_hc: i, open_dt: 2 * i, provinces: [PROVINCES[i % PROVINCES.length]],
+    open_hc: i, open_dt: 2 * i, provinces: [PROVINCES[i % PROVINCES.length]], sites: [{ province: 'Tehran', sites: 4 + i }, { province: 'Fars', sites: 2 }],
   })),
-  { id: 101, name: 'زاگرس لینک', source: 'cpm', jobs: NO_JOB, created_at: '2026-11-27T08:00:00Z', open_hc: 0, open_dt: 0, provinces: [] },
-  { id: 102, name: 'رایان سازه', source: 'cpm', jobs: NO_JOB, created_at: '2024-03-01T08:00:00Z', open_hc: 2, open_dt: 0, provinces: [PROVINCES[0]] },
-  { id: 103, name: 'کویر نت', source: 'manual', jobs: EVERY_JOB, created_at: '2026-11-20T08:00:00Z', open_hc: 0, open_dt: 0, provinces: [] },
+  { id: 101, name: 'زاگرس لینک', source: 'cpm', jobs: NO_JOB, created_at: '2026-11-27T08:00:00Z', open_hc: 0, open_dt: 0, provinces: [], sites: [] },
+  { id: 102, name: 'رایان سازه', source: 'cpm', jobs: NO_JOB, created_at: '2024-03-01T08:00:00Z', open_hc: 2, open_dt: 0, provinces: [PROVINCES[0]], sites: [] },
+  { id: 103, name: 'کویر نت', source: 'manual', jobs: EVERY_JOB, created_at: '2026-11-20T08:00:00Z', open_hc: 0, open_dt: 0, provinces: [], sites: [] },
 ]
 
 /** A contractor's own health checks (GET /hc/my/assignments). */

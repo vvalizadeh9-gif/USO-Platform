@@ -8,6 +8,7 @@ from app.api import (
     admin,
     auth,
     client_errors,
+    admin_today,
     contractors_admin,
     data_import,
     daybook,
@@ -63,6 +64,7 @@ api_router.include_router(work_queues.router)
 api_router.include_router(sla_policies.router)
 api_router.include_router(submissions.router)
 api_router.include_router(province_assignments.router)
+api_router.include_router(admin_today.router)
 api_router.include_router(contractors_admin.router)
 api_router.include_router(reasons_admin.router)
 api_router.include_router(home.router)

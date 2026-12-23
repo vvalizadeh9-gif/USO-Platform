@@ -259,7 +259,7 @@ def test_admin_still_allowed_on_read_only_endpoints(client, tokens):
 
 # ---------- New Admin dashboard endpoints ----------
 @pytest.mark.parametrize(
-    "url", ["/api/v1/admin/stats", "/api/v1/admin/system-health", "/api/v1/admin/audit-logs"]
+    "url", ["/api/v1/admin/today", "/api/v1/admin/system-health", "/api/v1/admin/audit-logs"]
 )
 def test_new_admin_endpoints_ok_for_admin(client, tokens, url):
     r = client.get(url, headers=_auth(tokens["Admin"]))
@@ -267,24 +267,16 @@ def test_new_admin_endpoints_ok_for_admin(client, tokens, url):
 
 
 @pytest.mark.parametrize(
-    "url", ["/api/v1/admin/stats", "/api/v1/admin/system-health", "/api/v1/admin/audit-logs"]
+    "url", ["/api/v1/admin/today", "/api/v1/admin/system-health", "/api/v1/admin/audit-logs"]
 )
 @pytest.mark.parametrize("role", ["PM", "Coordinator", "Contractor"])
 def test_new_admin_endpoints_forbidden_for_non_admin(client, tokens, url, role):
     if role == "PM" and url.endswith("/system-health"):
         pytest.skip("UEP-25: PM reads System health (the system_health feature, View)")
+    if role != "Contractor" and url.endswith("/today"):
+        pytest.skip("UEP-84: PM and coordinators read CPM changes, and so Today, for those alone")
     r = client.get(url, headers=_auth(tokens[role]))
     assert r.status_code == 403, r.text
-
-
-def test_admin_stats_shape(client, tokens):
-    r = client.get("/api/v1/admin/stats", headers=_auth(tokens["Admin"]))
-    body = r.json()
-    assert body["active_users_count"] >= 4  # admin + pm + coordinator + contractor
-    assert isinstance(body["users_by_role"], dict)
-    assert body["users_by_role"].get("PM") == 1
-    assert body["dormant_users"] >= 0
-    assert body["users_without_province_access"] >= 0
 
 
 def test_system_health_shape(client, tokens):

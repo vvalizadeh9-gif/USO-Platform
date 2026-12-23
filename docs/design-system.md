@@ -435,8 +435,7 @@ section is what is particular to the page.
 
 Always light: `.uep-signin` sets `color-scheme: light` and points the shared
 tokens at `--uep-signin-*`, which have no `body.dark` values. The stylesheet is
-`styles/signin.css`, shared by Change password; `.uep-signin-preview` gives the
-Admin preview card the same palette. The waves and their pause button are shared
+`styles/signin.css`, shared by Change password. The waves and their pause button are shared
 with other pages that have a yellow band: `components/band/`, `styles/band.css`
 and `--uep-band-*`. The big title is decorative; the card's `<h1>` is the page
 heading.

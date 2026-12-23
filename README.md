@@ -319,24 +319,24 @@ the email off from their account menu ("Daily email digest").
 
 ### Changing an SLA
 
-Every SLA in UEP is set on **Admin → SLA policies** (`/admin/sla`), by a PM
-or an Admin: change the days, press Update. It applies on the next read
+Every SLA in UEP is set on **Admin → SLA** (`/admin/sla`), by a PM
+or an Admin: change the days, press Save. It applies on the next read
 everywhere (Home, rail counts, Health check / Drive test pages, remediation due
-dates, the digest); no deploy or restart. History lists every change and Revert
-undoes one. The API is `PUT /api/v1/admin/sla-policies` with
+dates, the digest); no deploy or restart. History lists every change and Undo
+puts one back. The API is `PUT /api/v1/admin/sla-policies` with
 `{"changes": [{"step_key": "dt_review", "days": 2, "expected_days": 1}]}`.
 A contractor's monthly target keeps its day-3 deadline.
 
-### Changing a region's coordinator
+### Changing a province's coordinator
 
-Coordinators are assigned per **CRA region** on **Admin → Province
-assignments** (`/admin/provinces`; PM reaches it from Data), by a PM or an
-Admin: click the coordinator's circle on the region's row, then Update. All
-the region's provinces follow, and the new coordinator sees the region's work
+Coordinators are assigned per **province** on **Admin → People → Provinces**
+(`/admin/people?view=provinces`; PM reaches it from Data), by a PM or an
+Admin: pick the coordinator, then press the province on the map. The new
+coordinator sees the province's work
 on Home, Acceptance Validation, Lifecycle Gaps and Roles Performance at once,
-past months included; no restart. History lists every change and Revert
-undoes one. Viewers see the page read-only. A coordinator account created in
-Users & roles appears as a column at once and can be given any region; it
+past months included; no restart. History lists every change and Undo
+puts one back. Viewers see the page read-only. A coordinator added in
+People is listed at once and can be given any province; it
 reports under its full name. The API is
 `PUT /api/v1/admin/province-assignments` with
 `{"changes": [{"province_id": 4, "coordinator_user_id": 13, "expected_coordinator_user_id": 11}]}`:
@@ -347,14 +347,14 @@ Regional managers and the province → region link are not edited there.
 
 ## Roles and permissions
 
-Since UEP-25 who may use what is **managed in Admin › Access**, with no
+Since UEP-25 who may use what is **managed in Admin › People › Access**, with no
 deploy. A **feature** is an app or a sensitive action (Explorer, Health check
 work, Export to Excel, CPM import, Users, …) with the levels it supports —
-None · View · Edit. Since UEP-84 every page of an app is its own feature (ICT
+None · View · Edit (Off, See and Change on the page). Since UEP-84 every page of an app is its own feature (ICT
 results, Validation, Insights › Map, …). A **role** is a ready-made set of features; an Admin can
 duplicate one to make a new role (CPO from Viewer, say), and can give one
-person an **exception** on top of their role, with a reason and an optional
-expiry. Every change is in Access › History (the audit log's `access.*`
+person an **exception** on top of their role, with an optional reason and
+end date. Every change is in Access › History (the audit log's `access.*`
 actions).
 
 The server checks each route with `core/access.require_access(feature, level)`;

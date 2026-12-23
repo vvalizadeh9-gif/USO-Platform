@@ -34,8 +34,8 @@ describe('app registry role filtering', () => {
     expect(locate(appsFor('PM'), '/monthly-plan', '?tab=history').page.id).toBe('history')
   })
 
-  it('gives Admin only the platform apps', () => {
-    expect(ids(appsFor('Admin'))).toEqual(['data', 'admin'])
+  it('gives Admin only the Admin app, which holds its Data page too', () => {
+    expect(ids(appsFor('Admin'))).toEqual(['admin'])
   })
 
   it.each([

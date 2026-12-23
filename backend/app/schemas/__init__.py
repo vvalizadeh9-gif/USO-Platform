@@ -807,6 +807,8 @@ class CpmImportSummary(ORMModel):
     unchanged_count: int
     skipped_satellite: int
     created_at: datetime
+    # Who brought it in; filled by the history only.
+    imported_by_name: str | None = None
     # Not persisted -- set on the batch object for this one response only, so
     # a CPM layout drift (a column inserted/removed upstream of one this
     # importer reads positionally) surfaces immediately in the UI instead of
@@ -829,6 +831,15 @@ class CpmChangeRequestOut(ORMModel):
 
 class CpmDecisionRequest(BaseModel):
     decision: str  # Accepted | Ignored | Archived
+
+
+class CpmDecisionItem(BaseModel):
+    id: int
+    decision: Literal["Accepted", "Ignored", "Archived"]
+
+
+class CpmDecisionsRequest(BaseModel):
+    decisions: list[CpmDecisionItem] = Field(max_length=5000)
 
 
 # ---------- Notifications ----------
@@ -2058,14 +2069,6 @@ class AcceptanceProgress(BaseModel):
 
 
 # ---------- Admin Dashboard ----------
-class AdminStatsOut(BaseModel):
-    active_users_count: int
-    active_contractors_count: int
-    users_by_role: dict[str, int]
-    users_without_province_access: int
-    dormant_users: int
-
-
 class LastCpmImportOut(BaseModel):
     filename: str
     imported_by: str | None = None

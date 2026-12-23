@@ -16,7 +16,6 @@
 import {
   Briefcase,
   ClipboardCheck,
-  FileSpreadsheet,
   House,
   LayoutDashboard,
   Link2Off,
@@ -99,15 +98,6 @@ export const NAV_SECTIONS = [
       // the same scope rule, and the server refuses Admin every endpoint
       // behind it.
       { to: '/reports/gaps', label: 'Lifecycle Gaps', icon: Link2Off, need: F.LIFECYCLE_GAPS },
-    ],
-  },
-  {
-    label: 'Month-end',
-    items: [
-      // The monthly Mojri reconciliation. Unlike the dashboards, this one
-      // writes. PM only, as the server has it -- Admin takes the template
-      // from the Admin Console.
-      { to: '/mojri-tracker', label: 'Mojri Tracker', icon: FileSpreadsheet, need: [F.MOJRI_UPLOAD, 'edit'] },
     ],
   },
 ]

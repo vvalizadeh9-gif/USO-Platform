@@ -196,7 +196,7 @@ QUEUES: tuple[QueueDefinition, ...] = (
        "/monthly-plan", {COORDINATOR}, plans.pips_to_answer,
        holder=SELF, entity="pip", unit="plans"),
     _q("cpm_changes", Stage.PLANS, "Validate CPM changes", "CPM changes",
-       "/admin?tab=validate", {PM}, plans.cpm_changes,
+       "/admin", {PM}, plans.cpm_changes,
        holder=SELF, entity="cpm_change", unit="changes"),
     _q("plan_submit", Stage.PLANS, "Share your target", "Monthly target",
        "/monthly-plan", {CONTRACTOR}, plans.target_to_share,

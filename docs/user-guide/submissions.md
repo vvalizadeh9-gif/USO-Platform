@@ -32,7 +32,7 @@ The list is on the left; what you do with it is on the card at the right.
 to ICT after all* moves one to Ready. The view is hidden while it is empty.
 
 The PM picks the owner with **Change owner** on Ready. The owner must be an
-active Coordinator account; an Admin creates one in Admin › Users & roles. Other
+active Coordinator account; an Admin creates one in Admin › People. Other
 coordinators see their own provinces and change nothing.
 
 If the page says the Mojri data is old, ask the PM to upload the current Mojri

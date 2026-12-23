@@ -6,7 +6,7 @@ import { createContext, useContext, useLayoutEffect } from 'react'
  * draws its own PageHeader" so the shell draws a plain one only for pages
  * that have none yet.
  */
-export const ShellContext = createContext({ apps: [], crumbs: [], phone: false, registerHeader: null })
+export const ShellContext = createContext({ apps: [], crumbs: [], phone: false, registerHeader: null, adminToday: { data: null, error: null, reload: () => {} } })
 
 export const useShell = () => useContext(ShellContext)
 

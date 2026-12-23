@@ -190,6 +190,11 @@ def user_access(user_id: int, db: Session = Depends(get_db), _: User = Depends(r
     }
 
 
+def _end_of(day: date | None) -> datetime | None:
+    """An expiry date means "through that day": it stops at the end of it, UTC."""
+    return datetime.combine(day, time.max, tzinfo=timezone.utc) if day else None
+
+
 class OverrideIn(BaseModel):
     level: str
     reason: str = Field(min_length=1, max_length=500)
@@ -200,12 +205,35 @@ class OverrideIn(BaseModel):
 def put_override(user_id: int, feature: str, body: OverrideIn,
                  db: Session = Depends(get_db), admin: User = Depends(editor)) -> dict:
     user = _user(db, user_id)
-    # An expiry date means "through that day": it stops at the end of it, UTC.
-    expires = (datetime.combine(body.expires_on, time.max, tzinfo=timezone.utc)
-               if body.expires_on else None)
     try:
         access_admin.set_override(db, user, feature, level=body.level, reason=body.reason,
-                                  actor=admin, expires_at=expires)
+                                  actor=admin, expires_at=_end_of(body.expires_on))
+    except AccessRuleError as exc:
+        db.rollback()
+        raise _refuse(exc) from None
+    db.commit()
+    access.invalidate()
+    return user_access(user_id, db)
+
+
+class OverridesIn(BaseModel):
+    """The levels a person should have. One that is the role's own level is no
+    exception, so it takes an existing one away."""
+
+    levels: dict[str, str] = Field(min_length=1)
+    reason: str | None = Field(default=None, max_length=500)
+    expires_on: date | None = None
+
+
+@router.put("/admin/access/users/{user_id}/overrides")
+def put_overrides(user_id: int, body: OverridesIn, db: Session = Depends(get_db),
+                  admin: User = Depends(editor)) -> dict:
+    """A person's Access tab, saved as one (UEP-84): all of it, or nothing."""
+    user = _user(db, user_id)
+    reason = (body.reason or "").strip()
+    try:
+        access_admin.set_levels(db, user, body.levels, actor=admin, reason=reason or None,
+                                expires_at=_end_of(body.expires_on))
     except AccessRuleError as exc:
         db.rollback()
         raise _refuse(exc) from None

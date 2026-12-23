@@ -188,6 +188,18 @@ and `dt-review` on Health check; `assignment`, `in-progress`, `sent-back`,
 Next month is the PM's board, a coordinator's own PIP or a contractor's own
 target. See ARCHITECTURE §5h.
 
+### Admin side bar (UEP-84)
+
+Drawn in the frame of the Insights pages. Today, People, Contractors, SLA,
+Problem categories, Reasons, Data, Sign-in page and System; the addresses are in
+[docs/admin.md](../admin.md). Its one count is on Today (`admin_today`): the kinds
+of thing that wait, from `GET /admin/today` (`shell/adminToday.js`), read apart from
+`/me/home`.
+
+An Admin has the Admin app and no Data app. PM and Viewer have no Admin app: the pages they
+may open are listed under **Data** (`adminDuplicate` in the registry), beside
+Province owners and User activity. Old `/admin?tab=` addresses open the new page.
+
 ### Roles performance tabs (UEP-09)
 
 Insights' *Roles performance* item opens `/reports/kpi`, which lands on the
@@ -219,8 +231,7 @@ The shell is not touched.
 
 ## Not mapped yet
 
-The Admin console has no separate "Organizations" or "HC import" screen, and
-the Action Center has no "Due soon" or "Done" view (both open the whole
+The Action Center has no "Due soon" or "Done" view (both open the whole
 board). Those pages appear once the screens exist.
 
 ## One count per queue (UEP-13)
@@ -248,7 +259,7 @@ own count, never under the same name (`pool_total` in an API).
 | `ict_to_validate` / `cra_to_validate` | ICT / CRA validation (PM, Coordinator) | Contractor filings waiting for that authority, SLA step `validate`; the page header and Home row read the same number |
 | `plans_approve` | Monthly plan › Next month (PM) | PIPs a coordinator commented on, waiting for the PM |
 | `pip_answer` | Monthly plan (coordinator) | Own PIPs to confirm or comment on |
-| `cpm_changes` | Data › CPM changes | CPM change requests pending validation, in scope |
+| `cpm_changes` | Data › CPM changes (Admin's Today) | CPM change requests pending validation, in scope |
 | `plan_submit` | Monthly plan (contractor) | Streams of next month without a shared target or a PIP |
 
 ## Where things live (UEP-13)

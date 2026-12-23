@@ -445,6 +445,11 @@ def _header_map(sheet) -> dict[str, int]:
     return header
 
 
+def is_mojri_sheet(sheet) -> bool:
+    """Whether the first row carries the columns every row is matched on."""
+    return set(KEY_COLUMNS) <= set(_header_map(sheet))
+
+
 def _require_key_columns(header: dict[str, int]) -> None:
     missing = [column for column in KEY_COLUMNS if column not in header]
     if missing:
