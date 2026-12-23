@@ -168,12 +168,19 @@ class VillageDrive extends HTMLElement {
     }))
   }
 
+  #hiddenHead(name) {
+    const th = make('th')
+    th.scope = 'col'
+    th.append(make('span', 'sr', name))
+    return th
+  }
+
   #build() {
     const { rows, technologies } = this.#data
     this.#items = ITEMS.filter((i) => technologies.includes(i.tech))
     this.#drawScene()
     const head = make('tr')
-    head.append(make('th'))
+    head.append(this.#hiddenHead('Village'))
     this.#items.forEach((i, n) => {
       const isFirst = this.#items[n - 1]?.tech !== i.tech
       const th = make('th', isFirst ? 'first' : '')
@@ -182,7 +189,7 @@ class VillageDrive extends HTMLElement {
       th.append(make('b', '', isFirst ? i.tech : ''), make('span', '', i.name), make('small', '', need(i)))
       head.append(th)
     })
-    head.append(make('th'))
+    head.append(this.#hiddenHead('Report'))
     this.#el.head.replaceChildren(head)
     this.#views.clear()
     this.#el.body.replaceChildren(...rows.flatMap((row) => {
