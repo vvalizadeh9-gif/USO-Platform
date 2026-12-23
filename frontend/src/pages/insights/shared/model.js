@@ -76,7 +76,7 @@ export const HEADLINE_MEASURES = new Set(['on_air', 'fully_approved', 'full_conf
 
 export const MONTH_DEFAULT_MEASURE = 'fully_approved'
 
-/** A Carbon icon per Month section. */
+/** A line icon per Month section. */
 export const SECTION_ICONS = {
   delivery: 'flag',
   acceptance: 'checkmark--outline',

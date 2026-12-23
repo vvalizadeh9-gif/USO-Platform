@@ -73,7 +73,7 @@ Example: https://claude.ai/artifact/QaiPjYrGaGxYVwgRHRn5wG, source `../home-unit
 - **Status:** late is `#C02A30`, as a dot or a label on `#FDECEC`. Due soon is a ring in `#8F4E00`. On time is `#5C5C57`. Red is only for the viewer's own late work, grey for work others hold.
 - **Clear box on the band:** white at 34%, 1px white line, corner 16. The chosen item turns white.
 - **Card:** white, no pastel header, a solid tile in the app colour with a white icon, a round arrow button, thin lines between rows. No boxes inside cards.
-- **App colours** appear only on icon tiles. App icons are the two-tone set in `icons.js`.
+- **App colours** appear only on icon tiles. App icons are the two-tone set in `AppGlyph.jsx`.
 
 ## Insights pages (decided on the Drive test page, 22 December 2026)
 
@@ -93,9 +93,10 @@ Example: https://claude.ai/artifact/QaiPjYrGaGxYVwgRHRn5wG, source `../home-unit
 ### Frame
 | Part | Value |
 |---|---|
-| Side bar | white, 256px (240 up to 1500px wide, 224 up to 1340). Rows 44px (40 on laptops), corner 12, name Inter 600 16/24 in `#5C5C57`, icon 24px |
+| Side bar | white, 208px at every screen size (`--uep-side-w`). Rows 36px (`--uep-side-row`), corner 10, name Inter 500 14/20 in `#5C5C57` (600 ink when current), icon 20px |
+| Group caption | a heading: Inter 700 14/20 in ink, 14px above it |
 | Current page | solid `#FFCC00` with ink text. Hover on the others: `#F7F7F4` |
-| App name | ink tile 32px, corner 12, white icon, Poppins 600 16/24 |
+| App name | ink tile 28px, corner 8, white icon, Poppins 600 16/24 |
 | Band | `#FFDA48` (halfway between the yellow and its pale layer), `#FFF6D1` layer 18px below, inset 14px, bottom corners 32. Height: top bar + 132px. Home and sign-in keep `#FFCC00` |
 | Waves | the locked lines. Here they move once, under 5 seconds, then rest, so there is no pause button |
 | Top bar | 64px (56 on screens up to 800px high): search 360px (320 on laptops) with Ctrl K, then Export, notifications, account. Icon buttons 40px, corner 12, hover `#FFE88F` |
@@ -260,7 +261,7 @@ bundled from `node_modules` and served by UEP itself.
 3. **Nothing lighter than `--uep-text-3`.** Text has to stay comfortable for
    years of daily use.
 4. **Flat by default.** Shadows only on popovers and menus, and on card hover.
-5. **Carbon icons only**, through the `Icon` component.
+5. **One icon set only** (Phosphor bold), through `Icon` or `Glyph`.
 6. **Motion is optional.** Every non-essential animation stops under reduced
    motion.
 
@@ -324,15 +325,19 @@ App identity (tiles: white icon on the colour; tint for card headers):
 - Focus: inputs get an `--uep-accent` border plus `--uep-focus-ring`; buttons
   and links get a 2px accent outline at 2px offset.
 
-## 5. Icons: IBM Carbon only
+## 5. Icons: one line set, Phosphor bold
 
-`<Icon name="user" size={18} />` (`frontend/src/components/Icon.jsx`) draws a
-Carbon glyph (`@carbon/icons`, Apache 2.0) in `currentColor`, so CSS recolours
-it with `color`. It is hidden from assistive technology unless given a
-`label`. Sizes: 16, 18 or 20 inline; 20–22 inside tiles. Carbon's 16px glyph is
-used up to 16px, its 20px glyph above.
+Every line icon in UEP is Phosphor bold (MIT), so a page, a tool or a status has
+the same drawing everywhere: side bars, launcher, search and page content.
+`components/insights-kit/glyphs.js` holds the paths. `<Glyph name>` draws them on
+the framed pages and `<Icon name="user" size={18} />` anywhere else, in
+`currentColor`. `Icon` also knows the older names below, kept as names only, and is
+hidden from assistive technology unless given a `label`. Sizes: 16, 18 or 20
+inline; 20 in side bars. An app's own icon is the two-tone drawing in
+`components/AppGlyph.jsx`, on Home, in the side bars and in the launcher.
+A page's icon is its `icon` in `shell/appRegistry.js`, and nowhere else.
 
-| Purpose | Carbon icon |
+| Purpose | Name |
 |---|---|
 | Home | `home` |
 | Drive test | `cell-tower` |
@@ -365,7 +370,7 @@ used up to 16px, its 20px glyph above.
 | Aging: total, current step, longest, oldest pending | `time`, `hourglass`, `meter`, `pending` |
 | Status mark: approved, pending, rejected | `checkmark`, `time`, `close` |
 
-Add an icon by importing its two glyphs in `components/icons.js`.
+Add an icon by adding its Phosphor bold path to `glyphs.js`. Never mix in another set.
 
 ## 6. Motion (IBM Carbon motion)
 
@@ -489,7 +494,7 @@ Home and `GET /me/home`: [design/uep-home.md](design/uep-home.md).
 
 When every card on a page belongs to the same app, the header is white: padding 12px 16px, a 1px `--uep-divider` rule under it, and a 28px app tile (radius 7) holding a white 16px icon. Use Home's tinted header band only when the cards stand for different apps.
 
-Implementation: `Section` in `pages/drivetest` draws the tile from a Carbon icon name (`tile`, default `cell-tower`); the colour comes from `styles/dt-dashboard.css`. Inside a page that belongs to one app, figures are `--uep-text`, cobalt is the data colour for "done", `--uep-danger` is only for something bad, and nothing is green or teal in a chart.
+Implementation: `Section` in `pages/drivetest` draws the tile from an icon name (`tile`, default `cell-tower`); the colour comes from `styles/dt-dashboard.css`. Inside a page that belongs to one app, figures are `--uep-text`, cobalt is the data colour for "done", `--uep-danger` is only for something bad, and nothing is green or teal in a chart.
 
 ## KPI strip
 
@@ -551,7 +556,7 @@ Month and Area share one layout: a **measure list** on the left (288px, 224px be
 ### Rail tiles and the late pill
 
 Rail items lead with a 24px tile (radius 6) in the page's colour (`--uep-ict`,
-`--uep-cra`, `--uep-app-acceptance`) and a white Carbon icon, label 14, count on
+`--uep-cra`, `--uep-app-acceptance`) and a white icon, label 14, count on
 the right. Pages may name a `section` (Filing, Validation): a 12/600 caption.
 The count is neutral (12/500 `--uep-text-2`) and turns into a red pill
 (`--uep-danger-tint` / `--uep-danger`, 12/600, radius 4, `title="N late"`)

@@ -40,7 +40,7 @@ export const SYSTEM_NEED = { any: [F.SYSTEM_HEALTH, F.AUDIT_LOG] }
  *                               pipeline's steps and loops; see UEP-06 §1).
  * @property {string} [description] One line, where a page is listed as an app (the region landing's Apps panel).
  * @property {string} [section] Rail group caption (UEP-14: Health check, Drive test, …).
- * @property {IconName} [icon]   The rail item's white Carbon icon.
+ * @property {IconName} [icon]   Its line icon, the same in the side bar, the rail, the launcher and the search.
  * @property {string[]} [mutedQueues] Queues that are somebody else's work: their count is grey.
  * @property {string} [tile]     CSS custom property for the rail item's colour tile.
  * @property {string[] | '*'} [queues] Home queue keys ('*' for all of them) whose counts make its pending
@@ -51,7 +51,7 @@ export const SYSTEM_NEED = { any: [F.SYSTEM_HEALTH, F.AUDIT_LOG] }
  * @property {string} id
  * @property {string} name
  * @property {string} description  One line.
- * @property {IconName} icon       A Carbon icon.
+ * @property {IconName} icon       Its line icon, where the two-tone one (AppGlyph) is not drawn.
  * @property {string} color        CSS custom property for the tile.
  * @property {string} [tint]       CSS custom property for a card header.
  * @property {AppGroup} group
@@ -107,25 +107,25 @@ export const APPS = Object.freeze([
     // a contractor has one group, Your work. `also` keeps the right item marked
     // while an older address is on its way to its new one (lib/dtAppAddress.js).
     pages: [
-      { id: 'hc-check', section: 'Your work', label: 'Health check', route: '/my-health-check', need: F.MY_HEALTH_CHECK, queues: ['hc_submit'], icon: 'task--approved', tile: '--uep-accent' },
+      { id: 'hc-check', section: 'Your work', label: 'Health check', route: '/my-health-check', need: F.MY_HEALTH_CHECK, queues: ['hc_submit'], icon: 'checks', tile: '--uep-accent' },
       {
         id: 'hc-assign', section: 'Health check', label: 'Assign', route: '/health-check?tab=assign', need: F.HC_ASSIGN, queues: ['hc_assign'],
-        icon: 'user--follow', tile: '--uep-accent',
+        icon: 'assign', tile: '--uep-accent',
         also: ['/health-check', '/health-check?tab=pool', '/health-check?tab=basket'],
       },
       {
         id: 'hc-checks', section: 'Health check', label: 'Results', route: '/health-check?tab=checks', need: F.HC_RESULTS, queues: ['hc_review'],
-        icon: 'task--approved', tile: '--uep-accent',
+        icon: 'checks', tile: '--uep-accent',
         also: ['/health-check?tab=running', '/health-check?tab=review', '/health-check?tab=results'],
       },
       {
         id: 'dt-assign', section: 'Drive test', label: 'Assign', route: '/drive-test?tab=assign', need: F.DT_ASSIGNMENT, queues: ['dt_assign'],
-        icon: 'user--follow', tile: '--uep-app-drive-test',
+        icon: 'assign', tile: '--uep-app-drive-test',
         also: ['/drive-test', '/drive-test?tab=assignment'],
       },
       {
         id: 'dt-tests', section: 'Drive test', label: 'Review', route: '/drive-test?tab=tests', need: F.DT_REVIEW, queues: ['dt_review'],
-        icon: 'data--check', tile: '--uep-app-drive-test',
+        icon: 'tests', tile: '--uep-app-drive-test',
         also: ['/drive-test?tab=in-progress', '/drive-test?tab=review', '/drive-test?tab=sent-back'],
       },
       // UEP-21: DT-done villages go to ICT HQ from here, the step after the
@@ -133,23 +133,23 @@ export const APPS = Object.freeze([
       // the owner coordinator have.
       {
         id: 'submissions', section: 'Drive test', label: 'Submissions', route: '/submissions', need: F.SUBMISSIONS, queues: ['submit_to_ict'],
-        icon: 'send', tile: '--uep-app-drive-test',
+        icon: 'submit', tile: '--uep-app-drive-test',
       },
       {
         id: 'remediation', section: 'Exceptions', label: 'Problematic', route: '/health-check?tab=remediation', need: F.HC_PROBLEMATIC, queues: ['hc_reroutes'],
-        icon: 'tool-kit', tile: '--uep-app-monthly-plan',
+        icon: 'basket', tile: '--uep-app-monthly-plan',
         also: ['/health-check?tab=reroutes'],
       },
       {
         id: 'history', section: 'Exceptions', label: 'History', route: '/drive-test?tab=history', need: F.DT_HISTORY,
-        icon: 'recently-viewed', tile: '--uep-app-data',
+        icon: 'history', tile: '--uep-app-data',
         also: ['/health-check?tab=history', '/drive-test?tab=done'],
       },
-      { id: 'in-progress', section: 'Your work', label: 'Drive tests', route: '/my-drive-tests', need: F.MY_DRIVE_TESTS, queues: ['dt_todo', 'dt_redo'], icon: 'data--check', tile: '--uep-app-drive-test' },
-      { id: 'my-submissions', section: 'Your work', label: 'Submissions', route: '/my-submissions', need: F.MY_SUBMISSIONS, icon: 'send', tile: '--uep-app-drive-test' },
+      { id: 'in-progress', section: 'Your work', label: 'Drive tests', route: '/my-drive-tests', need: F.MY_DRIVE_TESTS, queues: ['dt_todo', 'dt_redo'], icon: 'tests', tile: '--uep-app-drive-test' },
+      { id: 'my-submissions', section: 'Your work', label: 'Submissions', route: '/my-submissions', need: F.MY_SUBMISSIONS, icon: 'submit', tile: '--uep-app-drive-test' },
       // A fix is health-check remediation, so it lives here. A category owner
       // sees this page and no other in the rail.
-      { id: 'fixes', label: 'Fix queue', route: '/my-fix-queue', need: F.FIX_QUEUE, queues: ['hc_fixes'], icon: 'tool-kit', tile: '--uep-app-monthly-plan' },
+      { id: 'fixes', label: 'Fix queue', route: '/my-fix-queue', need: F.FIX_QUEUE, queues: ['hc_fixes'], icon: 'basket', tile: '--uep-app-monthly-plan' },
     ],
   },
   {
@@ -174,9 +174,9 @@ export const APPS = Object.freeze([
         queues: ['cra_pending', 'cra_case_filing'], mutedQueues: ['cra_pending'], icon: 'edit', tile: '--uep-cra',
         also: ['/filing/cra/letter'],
       },
-      { id: 'my-basket', label: 'My basket', route: '/acceptance/basket', need: F.MY_BASKET, queues: ['case_team_basket'], icon: 'inventory-management', tile: '--uep-app-acceptance' },
-      { id: 'ict-validation', section: 'Validation', label: 'ICT validation', route: '/validation/ict', need: F.ICT_VALIDATION, queues: ['ict_to_validate'], icon: 'task--approved', tile: '--uep-ict' },
-      { id: 'cra-validation', section: 'Validation', label: 'CRA validation', route: '/validation/cra', need: F.CRA_VALIDATION, queues: ['cra_to_validate'], icon: 'task--approved', tile: '--uep-cra' },
+      { id: 'my-basket', label: 'My basket', route: '/acceptance/basket', need: F.MY_BASKET, queues: ['case_team_basket'], icon: 'tray', tile: '--uep-app-acceptance' },
+      { id: 'ict-validation', section: 'Validation', label: 'ICT validation', route: '/validation/ict', need: F.ICT_VALIDATION, queues: ['ict_to_validate'], icon: 'seal', tile: '--uep-ict' },
+      { id: 'cra-validation', section: 'Validation', label: 'CRA validation', route: '/validation/cra', need: F.CRA_VALIDATION, queues: ['cra_to_validate'], icon: 'seal', tile: '--uep-cra' },
     ],
   },
   {
@@ -192,8 +192,8 @@ export const APPS = Object.freeze([
       // Next month is the page's default (no ?tab=): the PM's board, and a
       // coordinator's or contractor's own numbers. Old tabs still land on it.
       { id: 'plans', label: 'Next month', route: '/monthly-plan', queues: ['plans_approve', 'pip_answer', 'plan_submit'], also: ['/monthly-plan?tab=plans', '/monthly-plan?tab=approvals', '/monthly-plan?tab=internal'], icon: 'calendar' },
-      { id: 'run', label: 'This month', route: '/monthly-plan?tab=run', need: F.MONTHLY_PLAN_QUEUE, icon: 'meter' },
-      { id: 'history', label: 'History', route: '/monthly-plan?tab=history', need: F.INTERNAL_PIP, icon: 'recently-viewed' },
+      { id: 'run', label: 'This month', route: '/monthly-plan?tab=run', need: F.MONTHLY_PLAN_QUEUE, icon: 'clock' },
+      { id: 'history', label: 'History', route: '/monthly-plan?tab=history', need: F.INTERNAL_PIP, icon: 'history' },
     ],
   },
   {
@@ -209,17 +209,17 @@ export const APPS = Object.freeze([
     // Acceptance baskets is gone (Status › Who holds it answers it); Exports
     // moved to Data › Province owners.
     pages: [
-      { id: 'dashboards', label: 'Drive test', route: '/reports/drive-test', need: F.INSIGHTS_DRIVE_TEST, icon: 'connection-signal' },
-      { id: 'acceptance-dashboard', label: 'Acceptance', route: '/reports/acceptance', need: F.INSIGHTS_ACCEPTANCE, icon: 'task--approved' },
+      { id: 'dashboards', label: 'Drive test', route: '/reports/drive-test', need: F.INSIGHTS_DRIVE_TEST, icon: 'drive-test' },
+      { id: 'acceptance-dashboard', label: 'Acceptance', route: '/reports/acceptance', need: F.INSIGHTS_ACCEPTANCE, icon: 'acceptance' },
       {
-        id: 'status', label: 'Status', route: '/reports/status', need: F.INSIGHTS_STATUS, icon: 'chart--stacked',
+        id: 'status', label: 'Status', route: '/reports/status', need: F.INSIGHTS_STATUS, icon: 'status',
         description: 'Why the rest is not done, and who holds it',
       },
       { id: 'map', label: 'Map', route: '/reports/map', need: F.INSIGHTS_MAP, icon: 'map', description: 'ICT and CRA approval on the map' },
-      { id: 'activity', label: 'Activity', route: '/reports/activity', need: F.INSIGHTS_ACTIVITY, icon: 'calendar', description: 'The work done, day by day' },
-      { id: 'ranking', label: 'Ranking', route: '/reports/ranking', need: F.INSIGHTS_RANKING, icon: 'trophy', description: 'Quantity, percentage and grade, league by league' },
+      { id: 'activity', label: 'Activity', route: '/reports/activity', need: F.INSIGHTS_ACTIVITY, icon: 'activity', description: 'The work done, day by day' },
+      { id: 'ranking', label: 'Ranking', route: '/reports/ranking', need: F.INSIGHTS_RANKING, icon: 'ranking', description: 'Quantity, percentage and grade, league by league' },
       {
-        id: 'gaps', label: 'Lifecycle gaps', route: '/reports/gaps', need: F.LIFECYCLE_GAPS, icon: 'hourglass',
+        id: 'gaps', label: 'Lifecycle gaps', route: '/reports/gaps', need: F.LIFECYCLE_GAPS, icon: 'gaps',
         description: 'Where approvals are still waiting',
       },
     ],
@@ -235,16 +235,16 @@ export const APPS = Object.freeze([
       // UEP-84: the Data page takes every file. It, and the pages below, are
       // PM's and Viewer's way in to Admin's pages; whoever has the Admin app
       // finds them there instead.
-      { id: 'files', label: 'Files', route: '/admin/data', need: DATA_NEED, adminDuplicate: true, icon: 'cloud--upload' },
+      { id: 'files', label: 'Files', route: '/admin/data', need: DATA_NEED, adminDuplicate: true, icon: 'upload' },
       { id: 'cpm-validate', label: 'CPM changes', route: '/admin', exact: true, need: TODAY_NEED, queues: ['cpm_changes'], adminDuplicate: true, icon: 'compare' },
       { id: 'sla-policies', label: 'SLA', route: '/admin/sla', need: F.SLA_POLICIES, adminDuplicate: true, icon: 'timer' },
-      { id: 'province-assignments', label: 'Provinces', route: '/admin/people?view=provinces', need: F.PROVINCE_ASSIGNMENTS, adminDuplicate: true, icon: 'location' },
-      { id: 'contractors', label: 'Contractors', route: '/admin/contractors', need: F.CONTRACTORS, adminDuplicate: true, icon: 'enterprise' },
-      { id: 'access', label: 'Access', route: '/admin/people?view=access', need: F.ACCESS, adminDuplicate: true, icon: 'locked' },
-      { id: 'reasons', label: 'Reasons', route: '/admin/reasons', need: F.REASONS, adminDuplicate: true, icon: 'edit' },
-      { id: 'system-health', label: 'System', route: '/admin/system', need: SYSTEM_NEED, adminDuplicate: true, icon: 'activity' },
+      { id: 'province-assignments', label: 'Provinces', route: '/admin/people?view=provinces', need: F.PROVINCE_ASSIGNMENTS, adminDuplicate: true, icon: 'pin' },
+      { id: 'contractors', label: 'Contractors', route: '/admin/contractors', need: F.CONTRACTORS, adminDuplicate: true, icon: 'buildings' },
+      { id: 'access', label: 'Access', route: '/admin/people?view=access', need: F.ACCESS, adminDuplicate: true, icon: 'lock' },
+      { id: 'reasons', label: 'Reasons', route: '/admin/reasons', need: F.REASONS, adminDuplicate: true, icon: 'comment' },
+      { id: 'system-health', label: 'System', route: '/admin/system', need: SYSTEM_NEED, adminDuplicate: true, icon: 'pulse' },
       // UEP-48: was Insights › Exports.
-      { id: 'province-owners', label: 'Province owners', route: '/admin/province-owners', need: F.KPI_MAPPING, icon: 'user--multiple' },
+      { id: 'province-owners', label: 'Province owners', route: '/admin/province-owners', need: F.KPI_MAPPING, icon: 'users' },
       // UEP-48: PM and Viewer read Admin › User activity from here, as they
       // do Access and System health.
       { id: 'user-activity', label: 'User activity', route: '/admin/activity', need: F.USER_ACTIVITY, adminDuplicate: true, icon: 'activity' },
@@ -261,15 +261,15 @@ export const APPS = Object.freeze([
     // Viewer have are listed under Data.
     need: { any: [F.ADMIN_OVERVIEW, F.USERS, [F.CPM_IMPORT, 'edit'], F.PROBLEM_CATEGORIES, F.AUDIT_LOG] },
     pages: [
-      { id: 'today', label: 'Today', route: '/admin', exact: true, need: TODAY_NEED, queues: ['admin_today'], icon: 'dashboard' },
-      { id: 'people', label: 'People', route: '/admin/people', need: PEOPLE_NEED, icon: 'user--multiple' },
-      { id: 'contractors', label: 'Contractors', route: '/admin/contractors', need: F.CONTRACTORS, icon: 'enterprise' },
+      { id: 'today', label: 'Today', route: '/admin', exact: true, need: TODAY_NEED, queues: ['admin_today'], icon: 'check-list' },
+      { id: 'people', label: 'People', route: '/admin/people', need: PEOPLE_NEED, icon: 'users' },
+      { id: 'contractors', label: 'Contractors', route: '/admin/contractors', need: F.CONTRACTORS, icon: 'buildings' },
       { id: 'sla', label: 'SLA', route: '/admin/sla', need: F.SLA_POLICIES, icon: 'timer' },
-      { id: 'problems', label: 'Problem categories', route: '/admin/problem-categories', need: F.PROBLEM_CATEGORIES, icon: 'list--checked' },
-      { id: 'reasons', label: 'Reasons', route: '/admin/reasons', need: F.REASONS, icon: 'edit' },
-      { id: 'files', label: 'Data', route: '/admin/data', need: DATA_NEED, icon: 'cloud--upload' },
-      { id: 'sign-in-page', label: 'Sign-in page', route: '/admin/sign-in-page', need: F.SIGNIN_SETTINGS, icon: 'login' },
-      { id: 'system', label: 'System', route: '/admin/system', need: SYSTEM_NEED, icon: 'activity' },
+      { id: 'problems', label: 'Problem categories', route: '/admin/problem-categories', need: F.PROBLEM_CATEGORIES, icon: 'tools' },
+      { id: 'reasons', label: 'Reasons', route: '/admin/reasons', need: F.REASONS, icon: 'comment' },
+      { id: 'files', label: 'Data', route: '/admin/data', need: DATA_NEED, icon: 'upload' },
+      { id: 'sign-in-page', label: 'Sign-in page', route: '/admin/sign-in-page', need: F.SIGNIN_SETTINGS, icon: 'sign-in' },
+      { id: 'system', label: 'System', route: '/admin/system', need: SYSTEM_NEED, icon: 'pulse' },
     ],
   },
 ])

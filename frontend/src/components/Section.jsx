@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion'
-import { AlertCircle, RefreshCw } from './carbon'
+import { AlertCircle, RefreshCw } from './lineIcons'
 import Icon from './Icon'
 import { CardBoundary } from './ErrorBoundary'
 
@@ -33,7 +33,7 @@ export default function Section({
   className = '',
 }) {
   const { data, error, loading } = state
-  // The 28px app tile (UEP-04): the app's colour with a white Carbon icon.
+  // The 28px app tile (UEP-04): the app's colour with a white line icon.
   // White headers and one tile colour, because every card here is Drive test
   // (PIP is the exception, in Monthly plan amber -- see dt-dashboard.css).
   const chip = (

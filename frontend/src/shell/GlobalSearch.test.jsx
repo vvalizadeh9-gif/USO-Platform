@@ -244,7 +244,7 @@ describe('GlobalSearch', () => {
 })
 
 describe('GROUP_LOOK', () => {
-  it('maps every group to its Carbon icon', () => {
+  it('maps every group to its line icon', () => {
     expect(Object.fromEntries(Object.entries(GROUP_LOOK).map(([k, v]) => [k, v.icon]))).toEqual({
       here: 'location',
       pages: 'document',

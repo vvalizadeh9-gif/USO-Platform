@@ -62,8 +62,8 @@ describe('app registry role filtering', () => {
 })
 
 describe('rail icons (UEP-51)', () => {
-  it('gives every page of an app that lists its pages a Carbon icon the rail can draw', () => {
-    const missing = APPS.filter((app) => app.pages.length > 1).flatMap((app) => app.pages.filter((p) => !p.icon || !glyphFor(p.icon, 16)).map((p) => `${app.id}/${p.id}`))
+  it('gives every page of an app that lists its pages an icon the rail can draw', () => {
+    const missing = APPS.filter((app) => app.pages.length > 1).flatMap((app) => app.pages.filter((p) => !p.icon || !glyphFor(p.icon)).map((p) => `${app.id}/${p.id}`))
     expect(missing).toEqual([])
   })
 })
@@ -179,7 +179,7 @@ describe('Acceptance rail', () => {
     const dt = appsFor('PM').find((a) => a.id === 'drive-test')
     const ids = dt.pages.map((p) => p.id)
     expect(ids.indexOf('submissions')).toBe(ids.indexOf('dt-tests') + 1)
-    expect(dt.pages.find((p) => p.id === 'submissions')).toMatchObject({ section: 'Drive test', route: '/submissions', queues: ['submit_to_ict'], icon: 'send' })
+    expect(dt.pages.find((p) => p.id === 'submissions')).toMatchObject({ section: 'Drive test', route: '/submissions', queues: ['submit_to_ict'], icon: 'submit' })
     expect(locate(appsFor('PM'), '/submissions/batches/40', '').app.id).toBe('drive-test')
     expect(appsFor('Contractor').find((a) => a.id === 'drive-test').pages.map((p) => p.id)).not.toContain('submissions')
   })

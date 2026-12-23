@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
-import { Download, X } from '../../components/carbon'
+import { Download, X } from '../../components/lineIcons'
 import {
   createContext,
   useCallback,

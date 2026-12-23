@@ -52,7 +52,7 @@
   background: var(--uep-chrome-rail);
   border-right: var(--uep-border-width) solid var(--uep-chrome-line);
   color: var(--uep-chrome-ink-2);
-  font-size: var(--uep-t-14);
+  font: var(--uep-weight-medium) var(--uep-t-14)/20px var(--uep-font-text);
   transition: flex-basis var(--uep-m-200) var(--uep-m-ease), width var(--uep-m-200) var(--uep-m-ease),
     background-color var(--uep-m-150), border-color var(--uep-m-150);
 }
@@ -68,7 +68,7 @@
   padding: 3px 4px;
   border-radius: var(--uep-radius-control);
   color: var(--uep-chrome-ink);
-  font: var(--uep-weight-semibold) var(--uep-t-16)/1 var(--uep-font-sans);
+  font: var(--uep-weight-semibold) 18px/24px var(--uep-font-title);
   text-decoration: none;
 }
 .uep-rail-logo svg { flex: none; }
@@ -95,20 +95,17 @@
   color: var(--uep-chrome-ink);
   font-weight: var(--uep-weight-semibold);
 }
-/* An app and its pages are one group: the pages hang under the name on a guide line. */
+/* An app and its pages are one group, laid out as in the framed pages' side bar. */
 .uep-rail-group { display: flex; flex-direction: column; gap: 2px; }
-.uep-rail-group .uep-rail-head { padding: 6px 8px; margin-top: 8px; }
+.uep-rail-group .uep-rail-head { padding: 0 6px; margin: 10px 0 4px; font: var(--uep-weight-semibold) var(--uep-t-16)/24px var(--uep-font-title); }
+.uep-rail-head .uep-app-tile { border-radius: var(--uep-hm-r-label); --glyph-tile: var(--uep-chrome-solid); color: var(--uep-chrome-solid-ink); }
 .uep-rail-items {
-  display: flex; flex-direction: column; gap: 2px;
-  margin-inline-start: 19px; padding-inline-start: 8px;
-  border-inline-start: var(--uep-border-width) solid var(--uep-chrome-line);
+  display: flex; flex-direction: column;
 }
-.uep-rail-items .uep-rail-item { min-height: 32px; gap: 8px; padding: 0 8px; }
 .uep-rail-section {
-  padding: 10px 10px 4px;
-  color: var(--uep-chrome-mute);
-  font-size: var(--uep-t-12);
-  font-weight: var(--uep-weight-semibold);
+  padding: 14px 10px 4px;
+  color: var(--uep-chrome-ink);
+  font-weight: var(--uep-weight-bold);
 }
 .uep-rail-item,
 .uep-rail-row {
@@ -117,10 +114,10 @@
   align-items: center;
   gap: 10px;
   width: 100%;
-  min-height: 36px;
+  min-height: var(--uep-side-row);
   padding: 0 10px;
   border: 0;
-  border-radius: var(--uep-r-row);
+  border-radius: var(--uep-hm-r-chip);
   background: none;
   color: var(--uep-chrome-ink-2);
   font: inherit;
@@ -134,8 +131,8 @@
 .uep-rail-item.is-active { background: var(--uep-chrome-brand-bg); color: var(--uep-chrome-brand-ink); font-weight: var(--uep-weight-semibold); }
 .uep-rail-row-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .uep-rail-glyph { flex: none; width: 20px; height: 20px; display: grid; place-items: center; }
-.uep-rail-count { flex: none; font-size: var(--uep-t-12); font-weight: var(--uep-weight-semibold); color: var(--uep-chrome-mute); }
-.uep-rail-count.is-muted { font-weight: var(--uep-weight-regular); }
+.uep-rail-count { flex: none; font-size: var(--uep-t-14); font-weight: var(--uep-weight-semibold); color: var(--uep-chrome-ink); }
+.uep-rail-count.is-muted { color: var(--uep-chrome-mute); font-weight: var(--uep-weight-regular); }
 .uep-rail-count.is-late,
 .uep-rail-pill {
   flex: none;

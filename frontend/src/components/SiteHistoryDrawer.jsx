@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { X } from './carbon'
+import { X } from './lineIcons'
 import { useEffect, useState } from 'react'
 import api from '../api/client'
 import { gregorianText } from './DateText'

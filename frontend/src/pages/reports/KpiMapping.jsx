@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link2, Pencil, Repeat } from '../../components/carbon'
+import { Link2, Pencil, Repeat } from '../../components/lineIcons'
 import api from '../../api/client'
 import { EmptyState, Loading, PageHead } from '../../components/ui'
 import { importStamp } from './kpiTheme'

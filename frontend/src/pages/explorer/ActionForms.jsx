@@ -1,4 +1,4 @@
-import { CheckCircle2, XCircle } from '../../components/carbon'
+import { CheckCircle2, XCircle } from '../../components/lineIcons'
 import { useEffect, useState } from 'react'
 import api from '../../api/client'
 import DriveTestSubmitForm from '../../components/DriveTestSubmitForm'

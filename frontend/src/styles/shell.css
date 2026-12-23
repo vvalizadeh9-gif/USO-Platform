@@ -424,8 +424,11 @@
   display: grid;
   place-items: center;
   border-radius: var(--uep-radius-tile);
+  --glyph-tile: var(--glyph-app);
+  background: var(--glyph-tile);
   color: var(--uep-on-accent);
 }
+.uep-app-tile svg { width: 62%; height: 62%; }
 
 .uep-account-who {
   display: flex;

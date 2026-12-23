@@ -5,6 +5,9 @@ Iran province and CRA region boundaries (frontend/src/pages/reports/iranMap.json
   https://www.openstreetmap.org/copyright
   Obtained via geoBoundaries (https://www.geoboundaries.org).
 
+Phosphor icons (frontend/src/components/icons.js, insights-kit/glyphs.js)
+  © Phosphor Icons, MIT License (https://github.com/phosphor-icons/core)
+
 Inter and Poppins fonts, embedded in the Map PDF (frontend/src/assets/fonts/pdf)
   © The Inter Project Authors, © The Poppins Project Authors,
   SIL Open Font License 1.1 (https://openfontlicense.org)

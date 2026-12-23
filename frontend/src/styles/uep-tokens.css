@@ -139,7 +139,7 @@
   --uep-focus-outline-width: 2px;
   --uep-focus-outline-offset: 2px;
 
-  /* ---- Icons (IBM Carbon) ---- */
+  /* ---- Icons (Phosphor bold) ---- */
   --uep-icon-sm: 16px;
   --uep-icon-md: 18px;
   --uep-icon-lg: 20px;
@@ -656,7 +656,9 @@ body.dark {
   --uep-chrome-tip-bg: #202020;
   --uep-chrome-tip-ink: #f4f4f4;
   --uep-chrome-on-tile: #fff;
-  --uep-chrome-rail-w: 200px;
+  --uep-side-w: 208px;           /* every side bar */
+  --uep-side-row: 36px;
+  --uep-chrome-rail-w: var(--uep-side-w);
   --uep-chrome-rail-w-collapsed: 56px;
   --uep-chrome-header: 52px;
 

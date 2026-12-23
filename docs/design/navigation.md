@@ -5,22 +5,22 @@
 The rule for every page, now and later: **the rail is the app chrome, the
 header is the page.**
 
-- **Rail (`shell/AppRail.jsx`), shown on every desktop page except Home, 200px (UEP-49).**
+- **Rail (`shell/AppRail.jsx`), shown on every desktop page except Home, 208px, the same sizes as the framed pages' side bar.**
   Home has its own top bar on its band instead (UEP-73, `uep-home.md`).
   A page listed in `FRAMED_PAGES` (`shell/framedPages.js`: Insights with the Drive test dashboard, Acceptance, Explorer and Drive test)
   has the Insights side bar (`shell/InsightsSideBar.jsx`) and its own top bar, and is
   light only. On a phone it keeps the slim header and the bottom bar.
   Top: the yellow UEP mark (links to Home), the app launcher and the collapse
   button (`RailBrand.jsx`). Middle: Home, then inside an app the app's tile
-  and name and its pages as plain text rows (no per-page tiles; section names
-  in 12px sentence case) with their pending counts, grey or a red pill when
+  and name and its pages as rows with a line icon (section names
+  in bold 14px ink) with their pending counts, grey or a red pill when
   late. Bottom,
   under a line (`RailGlobal.jsx`): notifications, a **Light | Dark**
   segmented switch (the single icon button when collapsed) and the account
   row. Below 1380px, or when collapsed with the toggle (remembered
   per browser; the user's pick wins), it is a 56px icon rail: labels are
   visually hidden but still read out, and each item shows a tooltip. The
-  width slides 56 ↔ 200px in 200ms.
+  width slides 56 ↔ 208px in 200ms.
 - **Page header (`components/PageHeader.jsx`), one row, 52px.** No other bar
   sits above it. `AppHeader` is drawn only on phones (below 768px, with the
   bottom bar), where it keeps search, notifications and the account menu.
@@ -89,7 +89,7 @@ stays mounted with `data-state="showing|hidden"` and is `inert` and
 - Groups: "Apps and pages", "Sites", "Villages", "Provinces", "Contractors",
   "People" (12px/600). "Search all sites for “…”" is last, for roles that can
   open Explorer.
-- Rows (42px): a 28px tile with the group's Carbon icon in an app hue
+- Rows (42px): a 28px tile with the group's line icon in an app hue
   (pages and people neutral, sites Drive test teal, villages Acceptance
   violet, provinces and contractors Insights blue, "Search all sites"
   cobalt), the label with the matched text in 600 cobalt, the meta right
@@ -121,7 +121,7 @@ do not stagger, and the loading line stands still at 40%.
 | Field | Meaning |
 |---|---|
 | `id`, `name`, `description` | Identity and the one-line description |
-| `icon` | A Carbon icon name from `components/icons.js` |
+| `icon` | An icon name from `components/icons.js` |
 | `color`, `tint` | CSS custom properties for the tile and card-header tint |
 | `group` | `rollout`, `planning`, `insights` or `platform` |
 | `roles` | Who sees the app (absent: everyone) |
@@ -224,7 +224,7 @@ carry `measures: {onair, dt, full, ict, cra}` with `totals` and `national`
 1. Add the app (or the page) to `APPS`. Give it roles and, if it has pending
    work, the queue keys behind it.
 2. Add its route in `App.jsx`, inside the shell route.
-3. Add a Carbon icon to `components/icons.js` if it needs a new one, and its
+3. Add its icon to `components/insights-kit/glyphs.js` if it needs a new one, and its
    tile colour to `styles/uep-tokens.css` (and `design/tokens.js`).
 
 The shell is not touched.

@@ -47,7 +47,7 @@ export const acceptAttr = (rule) => rule.exts.map((e) => `.${e}`).join(',')
 
 export const canPreview = (name) => PREVIEWABLE.has(extOf(name))
 
-/** The Carbon icon for a file's card. */
+/** The line icon for a file's card. */
 export function iconFor(name) {
   const ext = extOf(name)
   if (ext === 'pdf') return 'document--pdf'

@@ -1,6 +1,6 @@
-// Carbon icons as components, for the places that pass an icon around as a
-// component (a card's `icon`, a tab's `icon`). Each one is the Carbon glyph
-// drawn by Icon.jsx; Lucide is retired (UEP-13). Prefer <Icon name> directly.
+// UEP's line icons as components, for the places that pass an icon around as
+// a component (a card's `icon`, a tab's `icon`), drawn by Icon.jsx. Prefer
+// <Icon name> directly.
 import Icon from './Icon'
 
 // Card-header tiles draw 18-20px, everything else 16px (UEP-13 §3.16).
@@ -8,11 +8,11 @@ const SIZES = [16, 20]
 const snap = (size) => (size == null ? 16 : SIZES.reduce((a, b) => (Math.abs(b - size) < Math.abs(a - size) ? b : a)))
 
 function make(name) {
-  function CarbonIcon({ size, className, style, 'aria-label': label }) {
+  function LineIcon({ size, className, style, 'aria-label': label }) {
     return <Icon name={name} size={snap(size)} className={className} style={style} label={label} />
   }
-  CarbonIcon.displayName = `Icon(${name})`
-  return CarbonIcon
+  LineIcon.displayName = `Icon(${name})`
+  return LineIcon
 }
 
 export const Activity = make('activity')
