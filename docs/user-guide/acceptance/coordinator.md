@@ -1,57 +1,74 @@
-# Acceptance Filing: coordinators and the PM
+# Acceptance: coordinators and the PM
 
-Filing shows every open ICT and CRA case in your regions (the PM sees all).
-**Insights › Acceptance baskets** shows who holds what, and for how long.
+The Acceptance app has four pages for you: **ICT results**, **CRA results**,
+**ICT validation** and **CRA validation**. A coordinator sees the villages of
+their own area, the PM all of them.
 
-## Three states
+## ICT results and CRA results
 
-- **Waiting**: always in a contractor's basket. After you approve a drive test,
-  it is the basket of the contractor who did it. Otherwise it is the site
-  contractor's.
-- **Rejected**: in the basket the rejection category names. Parked goes to
-  the PM; NWG R&D, CPG PSO, CPG PMO, CPG Power and MS go to their team;
-  Contractor goes back to that contractor.
-- **Approved**: done, and gone from the inbox.
+The list is on the left, the form of the chosen village on the right. The
+numbers above the list filter it:
 
-## Recording a letter
+- **No result yet**: the contractor still has to bring the authority's answer.
+- **Rejected**: somebody has to recover the village.
+- **Waiting**: with ICT or CRA.
+- **In validation**: a letter or a recovery that waits for your check.
 
-Your Approved and Rejected saves land directly; no one else confirms them.
-Every save needs a comment. A rejection needs its category; a verdict needs
-the letter number, Shamsi date and file. Tick several villages to record one
-letter for all of them.
+**History** shows every letter filed in a month, and opens it on the right.
 
-## Confirming contractors' filings
+### Recording a letter
 
-A contractor's Approved or Rejected waits in **ICT validation** or **CRA
-validation**. When you confirm a rejection, check the category the contractor
-picked and change it if it is wrong; the case goes to the basket you confirm.
-Returning a filing keeps the case with the contractor, and your reason is
-written into its history.
+Mark each technology as approved or rejected, or press **All approved**. Give
+the letter number, its date and a comment; the files are optional. Your letters
+land at once, without a second check.
 
-### The validation list
+### Reason and owner of a rejection
 
-Each row shows the full village name, then its code, site and province, what
-the contractor filed for each technology (✓ approved, ✕ rejected), the category
-of a rejection, and **Confirm** and **Return**. Villages are grouped by letter;
-the yellow or red label says how many days are left or late. **Late** and
-**With a rejection** narrow the list.
+Every reason brings its owner:
 
-Tick villages, or a letter, to confirm or return them together from the bar
-under the list. You have six seconds to **Undo**.
+| | Reason | Owner |
+|---|---|---|
+| ICT | Down Site | CPG Project |
+| ICT | Drive Test, Route | Contractor |
+| ICT | Coverage, Distance, Blocked | NWG RND |
+| CRA | Resolution No. 283, Incomplete Route, Documentation | Contractor |
+| CRA | Down Site | CPG Project |
+| both | Other | you pick |
 
-**Hide letter** gives the list the whole width. **Show letter**, or a click on
-a letter number, brings the letter back. Your choice is remembered on this
-browser.
+You can choose another owner. **Other**, or an owner that is not the reason's,
+needs a comment. A new owner starts the days in the basket again; a new reason
+with the same owner does not. A village rejected before these reasons existed
+keeps its old one until you give it a new one under **Reason and owner**.
 
-## Changing a basket
+### Recovering a village yourself
 
-On a rejected case, **Change basket** moves it to another category's basket.
-A reason is required, and the change is written into the history with your
-name. Backfilled rejections from before UEP-22 show **Needs category**: set
-one for each.
+**Recover** sends the village straight back to its contractor for a new letter.
+Your own recovery needs no approval.
 
-## Acceptance baskets
+## Fill by letter
 
-Rows are baskets, columns time in basket (under 3 months, 3–6, 6–12, over a
-year), then **No comment** and **Total**. Click a cell to list its villages;
-**Open in Filing** opens the inbox filtered to that basket and age.
+One letter, many villages. Paste **site ID-village ID**, one per line, or two
+columns from Excel, or pick from the suggestions while you type. A line that
+cannot be added stays in view with the reason. All villages start as approved;
+mark the rejected ones, and give each its own reason, owner and comment.
+
+## ICT validation and CRA validation
+
+**Recovered villages** stand first, then the contractors' letters, late ones
+first. One group is open at a time. Decide one village, the ticked ones or a
+whole group:
+
+- A recovery: **Approve** sends it back to the contractor for a new letter.
+  **Send back** returns it to its owner, with a reason.
+- A letter: **Confirm** makes the result final and approves the reason and the
+  owner; you can correct both before that. **Return** sends it back to the
+  contractor, with a reason.
+
+You have six seconds to **Undo**. The scan, Excel file or email of the letter is
+on the right, with the village marked in the Excel file.
+
+## Comments
+
+You can comment on every village you see, also while it is in validation.
+
+**Ctrl Enter** saves the form. The arrow keys move through the list.

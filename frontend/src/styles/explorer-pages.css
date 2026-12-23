@@ -204,6 +204,7 @@
 .xp-covers { padding: 0 24px 14px; }
 .xp-covers .xp-chips { max-height: 62px; overflow: auto; }
 .xp-panel.is-letter .ik-drawer-body { display: flex; flex-direction: column; padding: 0; background: var(--uep-hm-ground); }
+.xp-panel.is-letter .ik-drawer-body > * { flex: 1; min-height: 0; }
 .xp-panel .xp-files { margin-right: auto; overflow-x: auto; }
 /* The history: a block per round, a line per step. */
 .xp-panel .xp-story h3 { margin-bottom: 8px; padding: 0; color: var(--uep-hm-sub); font: var(--uep-weight-semibold) 14px/20px var(--uep-font-text); letter-spacing: 0; }

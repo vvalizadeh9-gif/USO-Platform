@@ -52,6 +52,12 @@ def open_cases(db: Session, user: User, c: rules.Clock, authority: str | None = 
     return scope.load_cases(db, user, c, authority=authority, open_only=True)
 
 
+def in_inbox(row: CaseRow) -> bool:
+    """A recovery that waits for approval is out of its owner's basket and of
+    every results count; validation counts it (UEP-82)."""
+    return not row.recovering
+
+
 def in_tab(row: CaseRow, tab: str) -> bool:
     return _TAB_TEST[tab](row)
 
@@ -74,7 +80,8 @@ def summary(rows: Iterable[CaseRow]) -> dict[str, int]:
 # --------------------------------------------------------------------------
 # Home's queues (§5.7): each a predicate over the same open cases.
 # UEP-37: a filed village waits in ``{ict,cra}_to_validate``, so the filing
-# side leaves it out: Filing + Validation = the authority's open cases.
+# side leaves it out, and so a recovery (UEP-82): Results + Validation = the
+# authority's open cases.
 # --------------------------------------------------------------------------
 def _waiting(authority: str) -> Callable[[CaseRow], bool]:
     # UEP-40: a returned filing is the contractor's to correct, not a wait.
@@ -84,11 +91,15 @@ def _waiting(authority: str) -> Callable[[CaseRow], bool]:
 
 
 def _contractor_rejection(r: CaseRow) -> bool:
-    return r.state == STATE_REJECTED and r.basket_role == BASKET_CONTRACTOR
+    return in_inbox(r) and r.state == STATE_REJECTED and r.basket_role == BASKET_CONTRACTOR
 
 
 def _pending(authority: str) -> Callable[[CaseRow], bool]:
-    return lambda r: r.authority == authority and not r.in_validation
+    return lambda r: r.authority == authority and not r.being_checked
+
+
+def _in_validation_as_recovery(authority: str) -> Callable[[CaseRow], bool]:
+    return lambda r: r.authority == authority and r.recovering
 
 
 #: Home queue key -> which open cases it holds.
@@ -97,7 +108,7 @@ HOME_QUEUES: dict[str, Callable[[CaseRow], bool]] = {
     "cra_pending": _pending("CRA"),
     "ict_case_waiting": _waiting("ICT"),
     "cra_case_waiting": _waiting("CRA"),
-    # A contractor's ICT/CRA filing rail badge: both of their baskets (waiting
+    # A contractor's ICT/CRA results badge: both of their baskets (waiting
     # and Rejected · Contractor), not yet filed.
     "ict_case_filing": _pending("ICT"),
     "cra_case_filing": _pending("CRA"),
@@ -105,9 +116,12 @@ HOME_QUEUES: dict[str, Callable[[CaseRow], bool]] = {
     # UEP-40: filings the PM or a coordinator returned, to correct and file again.
     "case_returned": lambda r: r.returned and not r.in_validation,
     # A team role reads only its own basket, so every open case is in it.
-    "case_team_basket": lambda r: True,
+    "case_team_basket": in_inbox,
     # The Filing rail badge: everything in the viewer's inbox, both sides.
-    "acceptance_filing": lambda r: True,
+    "acceptance_filing": in_inbox,
+    # Recoveries to approve, added to ``{ict,cra}_to_validate``.
+    "ict_recoveries": _in_validation_as_recovery("ICT"),
+    "cra_recoveries": _in_validation_as_recovery("CRA"),
 }
 
 

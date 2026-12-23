@@ -349,6 +349,7 @@ def list_groups(
     if not 1 <= limit <= MAX_LIMIT:
         raise ValidationError(f"limit must be 1 to {MAX_LIMIT}", "invalid_limit")
     everything = filings(db, user, authority)
+    recoveries = recoveries_waiting(db, user, authority)
     shown = [f for f in everything if _matches(f, flt)]
     others = filings(db, user, other(authority)) if group == GROUP_SITE else []
     groups = build_groups(shown, group, others=others)
@@ -358,9 +359,11 @@ def list_groups(
     return ListResult(
         authority=authority,
         counts={
-            # The header and Home number: every filing waiting, unfiltered.
-            "waiting": len(everything),
-            "late": sum(1 for f in everything if f.late),
+            # The header and Home number: every letter's village and every
+            # recovery waiting, unfiltered.
+            "waiting": len(everything) + len(recoveries),
+            "late": sum(1 for f in [*everything, *recoveries] if f.late),
+            "recoveries": len(recoveries),
             # What the filters leave, per view; each equals its rows.
             "filtered": len(shown),
             "letter": len({group_key(f, GROUP_LETTER) for f in shown}),
@@ -423,10 +426,17 @@ def _duplicate_use(db: Session, authority: str, number: str, mine: list[Filing])
     return {"villages": len(villages), "contractors": len(contractors)}
 
 
-def filing_out(f: Filing, proposed: dict[int, str] | None = None) -> dict:
+def _proposed(db: Session, fs: list[Filing]) -> dict[int, dict]:
+    """Submission id -> the reason, owner and comment it was filed with."""
+    from app.services.acceptance_cases.validation_link import proposals
+
+    found = proposals(db, [(f.submission_id, f.village_id) for f in fs])
+    return {sid: {**p.out(), "comment": p.comment} for sid, p in found.items()}
+
+
+def filing_out(f: Filing, proposed: dict[int, dict] | None = None) -> dict:
     return {
-        # UEP-22: the rejection category the contractor proposed (a code).
-        "proposed_category": (proposed or {}).get(f.submission_id),
+        **_proposal_out((proposed or {}).get(f.submission_id)),
         "submission_id": f.submission_id,
         "authority": f.authority,
         "version": f.version,
@@ -445,6 +455,17 @@ def filing_out(f: Filing, proposed: dict[int, str] | None = None) -> dict:
         "has_evidence": f.has_evidence,
         "waiting_days": f.waiting_days,
         "late": f.late,
+    }
+
+
+def _proposal_out(proposal: dict | None) -> dict:
+    """UEP-82: the reason and owner the contractor filed; confirming the
+    village approves them."""
+    proposal = proposal or {}
+    return {
+        "proposed_category": proposal.get("category"), "proposed_reason": proposal.get("reason"),
+        "proposed_owner": proposal.get("owner_role"), "proposed_owner_name": proposal.get("owner"),
+        "proposed_comment": proposal.get("comment"),
     }
 
 
@@ -516,9 +537,7 @@ def group_detail(db: Session, user: User, authority: str, group: str, key: str) 
     if not mine and not theirs:
         raise ValidationError("Nothing is waiting here", "not_found", status=404)
     head = (mine or theirs)[0]
-    from app.services.acceptance_cases.validation_link import proposed_codes
-
-    proposed = proposed_codes(db, [filing_out(f) for f in mine + theirs])
+    proposed = _proposed(db, mine + theirs)
     summary = Group(key=key, kind=group, label=head.letter_number if group == GROUP_LETTER else (head.site_code or key),
                     filings=mine or theirs, other_waiting=len(theirs)).summary()
     return {
@@ -593,11 +612,23 @@ def _letter_card(number: str, fs: list[Filing], evidence: list[dict], days: int)
     }
 
 
+def recoveries_waiting(db: Session, user: User, authority: str) -> list:
+    """The recoveries that wait beside the letters (UEP-82)."""
+    from app.services.acceptance_cases import recovery_checks
+
+    return recovery_checks.waiting(db, user, authority, sla_days(db, authority), datetime.now(timezone.utc))
+
+
 def village_inbox(db: Session, user: User, authority: str, flt: Filters, letter_id: str | None = None) -> dict:
-    """Every filed village waiting for ``authority``, grouped by letter, late
-    letters first; ``counts`` are what the filters leave."""
+    """Every village waiting for ``authority``: the recovered ones, then the
+    filed ones grouped by letter, late letters first; ``counts`` are what the
+    filters leave."""
+    from app.services.acceptance_cases import recovery_checks
+
     days = sla_days(db, authority)
     everything = filings(db, user, authority)
+    waiting = recoveries_waiting(db, user, authority)
+    recovered = [] if letter_id else [c for c in waiting if _matches(c, flt)]
     base = [f for f in everything if _matches(f, flt)]
     shown = [f for f in base if not letter_id or f.letter_number == letter_id]
     by_letter: dict[str, list[Filing]] = defaultdict(list)
@@ -612,22 +643,24 @@ def village_inbox(db: Session, user: User, authority: str, flt: Filters, letter_
         key=lambda c: (not c["late"], c["due_days"], c["number"]),
     )
     order = {c["id"]: i for i, c in enumerate(letters)}
-    from app.services.acceptance_cases.validation_link import proposed_codes
-
-    proposed = proposed_codes(db, [filing_out(f) for f in shown])
+    proposed = _proposed(db, shown)
     rows = sorted(shown, key=lambda f: (order[f.letter_number], f.village_code or "", f.submission_id))
-    contractors, _provinces, regions = _options(db, everything)
+    contractors, _provinces, regions = _options(db, [*everything, *waiting])
     return {
         "authority": authority,
         "sla_days": days,
-        "counts": {"villages": len(shown), "letters": len(letters), "late": sum(1 for f in shown if f.late)},
+        "counts": {
+            "villages": len(shown) + len(recovered), "letters": len(letters), "recovered": len(recovered),
+            "late": sum(1 for f in [*shown, *recovered] if f.late),
+        },
+        "recoveries": recovery_checks.rows_out(db, recovered, days),
         "letters": letters,
         "rows": [{
             "submission_id": f.submission_id, "version": f.version, "letter_id": f.letter_number,
             "village_id": f.village_id, "village_name": f.village_name, "village_code": f.village_code,
             "site_code": f.site_code, "province": f.province_name, "contractor": f.contractor_name,
             "techs": _tech_cells(f), "has_rejection": f.has_rejection, "has_evidence": f.has_evidence,
-            "late": f.late, "proposed_category": proposed.get(f.submission_id),
+            "late": f.late, **_proposal_out(proposed.get(f.submission_id)),
         } for f in rows],
         "contractors": contractors,
         "regions": regions,

@@ -133,7 +133,7 @@ export default function AppShell() {
       {phone && <AppHeader user={user} apps={apps} crumbs={crumbs} onSignOut={logout} />}
       <ShellContext.Provider value={shell}>
         <div className="uep-shell-body">
-          {!phone && frame?.sideBar && <InsightsSideBar app={app} activePage={page} />}
+          {!phone && frame?.sideBar && <InsightsSideBar app={app} activePage={page} counts={counts} />}
           {!phone && !onHome && !framed && (
             <AppRail app={rollout ? null : app} activePage={page} counts={counts} late={late}
               apps={apps} user={user} home={rollout} pinned={rollout ? apps.find((a) => a.id === 'insights') : null}

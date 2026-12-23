@@ -27,6 +27,7 @@ from sqlalchemy import Select, select
 from sqlalchemy.orm import Session
 
 from app.models.acceptance import CpmChangeRequest
+from app.models.acceptance_case import EVENT_FIXED, EVENT_RECOVERY_RETURNED, AcceptanceCaseEvent
 from app.models.acceptance_workflow import AUTHORITIES, AcceptanceSubmission
 from app.models.health_check import HcAssignment, HcRemediation, HcTask
 from app.models.monthly_plan import ContractorMonthlyPlan
@@ -103,6 +104,13 @@ RULES: tuple[DoneRule, ...] = (
         .where(AcceptanceSubmission.reviewed_by == u.id,
                AcceptanceSubmission.reviewed_at >= since),
     ], action="Acceptance filing validated", entity="acceptance_submission"),
+    DoneRule("recovery_checked", _acceptance_keys("to_validate"), lambda u, since: [
+        select(AcceptanceCaseEvent.case_id, AcceptanceCaseEvent.created_at)
+        .where(AcceptanceCaseEvent.actor_user_id == u.id, AcceptanceCaseEvent.created_at >= since,
+               (AcceptanceCaseEvent.kind == EVENT_RECOVERY_RETURNED)
+               | ((AcceptanceCaseEvent.kind == EVENT_FIXED)
+                  & AcceptanceCaseEvent.meta["approved"].as_boolean().is_(True))),
+    ], action="Recovery checked", entity="case"),
     DoneRule("plans_decided", frozenset({"plans_approve"}), lambda u, since: [
         select(ContractorMonthlyPlan.id, ContractorMonthlyPlan.decided_at)
         .where(ContractorMonthlyPlan.decided_by == u.id,

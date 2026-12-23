@@ -107,8 +107,11 @@ class ReviewItem:
     version: int | None = None
     #: This village's own return reason, over the shared one.
     reason: str | None = None
-    #: UEP-22: the rejection category the reviewer confirmed or chose.
-    category_id: int | None = None
+    #: UEP-82: a corrected reason (its code), owner and comment. Absent: the
+    #: ones the contractor filed are approved.
+    category: str | None = None
+    owner_role: str | None = None
+    comment: str | None = None
 
 
 @dataclass(frozen=True)
@@ -363,6 +366,9 @@ def file_letter(db: Session, user: User, filing: LetterFiling, *, case_context=N
 
     ids = list(dict.fromkeys(i.village_id for i in filing.items))
     villages = _load_villages(db, user, ids)
+    closed = _closed_villages(db, user, authority, list(villages))
+    if closed:
+        raise LetterError("Some villages take no letter now", closed, status=409)
     filed: list[tuple[Village, AcceptanceSubmission]] = []
     for item in {i.village_id: i for i in filing.items}.values():
         village = villages.get(item.village_id)
@@ -404,6 +410,15 @@ def file_letter(db: Session, user: User, filing: LetterFiling, *, case_context=N
             for v, s in filed
         ],
     )
+
+
+def _closed_villages(db: Session, user: User, authority: str, village_ids: list[int]) -> list[ItemError]:
+    """UEP-82: no letter while a recovery waits, and none from a contractor for
+    a village in another team's basket."""
+    from app.services.acceptance_cases import validation_link
+
+    problems = validation_link.letter_problems(db, user, authority, village_ids)
+    return [ItemError(code, message, village_id=vid) for vid, (code, message) in problems.items()]
 
 
 def _link_cases_filed(db, user, authority, filed, decided, letter_number, letter_date, ctx) -> None:
@@ -589,6 +604,7 @@ def review_letter(
             raise LetterError("Some filings have no evidence file", unchecked, status=422)
 
     own = {i.submission_id: (i.reason or "").strip() or None for i in items}
+    approved = {} if returning else _approved_reasons(db, user, authority, submissions, items)
     decided: list[AcceptanceSubmission] = []
     for submission in submissions:
         comment = (own.get(submission.id) or shared) if returning else None
@@ -602,8 +618,7 @@ def review_letter(
     if errors:
         raise LetterError("Nothing was decided", errors)
 
-    _link_cases_reviewed(db, user, authority, decided, returning, own, shared,
-                         {i.submission_id: i.category_id for i in items})
+    _link_cases_reviewed(db, user, authority, decided, returning, own, shared, approved)
     _record_review(
         db, user, authority, decision, decided, shared,
         own_reasons={k: v for k, v in own.items() if v} if returning else None,
@@ -618,13 +633,26 @@ def review_letter(
     )
 
 
-def _link_cases_reviewed(db, user, authority, decided, returning, own, shared, categories) -> None:
+def _approved_reasons(db: Session, user: User, authority: str, submissions, items: list[ReviewItem]) -> dict:
+    """UEP-82: the reason and owner each confirmation approves, corrections checked."""
+    from app.services.acceptance_cases import reasons, validation_link
+
+    corrections = {i.submission_id: validation_link.Correction(i.category, i.owner_role, i.comment) for i in items}
+    try:
+        return validation_link.approved_reasons(db, user, authority, submissions, corrections)
+    except reasons.ReasonProblem as exc:
+        raise LetterError(exc.message, [ItemError(
+            exc.code, exc.message, field=exc.field, village_id=exc.submission.village_id,
+            submission_id=exc.submission.id)], status=400) from None
+
+
+def _link_cases_reviewed(db, user, authority, decided, returning, own, shared, approved) -> None:
     """UEP-22: a confirmed round moves its case; a returned one notes why."""
     from app.services.acceptance_cases import validation_link
 
     validation_link.on_reviewed(
         db, user, authority, decided, returned=returning,
-        reasons={s.id: own.get(s.id) or shared for s in decided}, categories=categories,
+        return_reasons={s.id: own.get(s.id) or shared for s in decided}, approved=approved,
     )
 
 

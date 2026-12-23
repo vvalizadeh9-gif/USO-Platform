@@ -13,7 +13,7 @@ the same villages without the on-air rule, so its figures are untouched.
   rows): every case in their row scope (``visibility.visible_work_item_ids``:
   province grants, which UEP-17 keeps in step with the CRA regions).
 * Contractor: the sites whose cases are theirs (:func:`case_contractor`) --
-  waiting cases, and rejections in the Contractor category.
+  waiting cases, and rejections the contractor owns.
 * A team role: rejections in its own basket, every region.
 
 UEP-32: Filing's village view also shows a contractor their villages in the
@@ -38,10 +38,13 @@ from app.core.deps import (
 )
 from app.models.acceptance_case import (
     BASKET_CONTRACTOR,
+    EVENT_COMMENT,
+    EVENT_FIXED,
     OPEN_STATES,
     STATE_REJECTED,
     STATE_WAITING,
     AcceptanceCase,
+    AcceptanceCaseEvent,
     AcceptanceRejectionCategory,
 )
 from app.models.acceptance_workflow import REVIEW_RETURNED, AcceptanceSubmission
@@ -171,14 +174,15 @@ def _role_clause(db: Session, user: User, kind: str) -> ColumnElement[bool] | No
 
 def contractor_case_villages(db: Session, user: User) -> list[int]:
     """A contractor's villages "in acceptance" (UEP-38): every village with a
-    case, open or closed, that their ICT or CRA filing can show."""
+    case, open or closed, that their ICT or CRA results can show."""
     stmt = case_select(db, user, AcceptanceCase.village_id, kind=KIND_CONTRACTOR_READ)
     return list(db.execute(stmt.distinct()).scalars())
 
 
 def contractor_acts_on(row: CaseRow) -> bool:
     """The narrow contractor scope over a loaded row: waiting, or rejected
-    into the Contractor basket (the same test as ``_role_clause``)."""
+    into the Contractor basket (the same test as ``_role_clause``). On any other
+    village of theirs a contractor may only comment (UEP-82)."""
     return row.state == STATE_WAITING or (
         row.state == STATE_REJECTED and row.basket_role == BASKET_CONTRACTOR
     )
@@ -235,6 +239,15 @@ class CaseRow:
     # UEP-40: the latest filing on this side was returned by the PM or a
     # coordinator and not filed again -- the contractor's work, not a wait.
     returned: bool = False
+    # UEP-82: the owner's recovery waits for approval since then.
+    recovery_since: datetime | None = None
+    province_id: int | None = None
+    region_id: int | None = None
+    # A recovery was approved, and nothing was filed or said since.
+    recovered: bool = False
+    # Recovered, or returned in validation, and nothing filed or said since:
+    # work for the contractor, however fresh the last comment is.
+    reopened: bool = False
     # Derived with a Clock (see derive()).
     days_in_basket: int = 0
     stale: bool = False
@@ -244,6 +257,16 @@ class CaseRow:
     basket_owner: str | None = None
     comment_age: int | None = None
 
+    @property
+    def recovering(self) -> bool:
+        """The owner recovered it and a PM or coordinator has to approve."""
+        return self.recovery_since is not None
+
+    @property
+    def being_checked(self) -> bool:
+        """In validation: a filed letter or a recovery waits there."""
+        return self.in_validation or self.recovering
+
     def derive(self, clock: rules.Clock) -> CaseRow:
         self.days_in_basket = rules.days_since(self.state_since, clock.today) or 0
         self.stale = rules.is_stale(self.state, self.last_comment_at, clock)
@@ -251,7 +274,7 @@ class CaseRow:
         self.bucket = rules.bucket_of(self.days_in_basket)
         self.basket_key = rules.basket_key(self.state, self.basket_role, self.contractor_id)
         self.basket_owner = rules.basket_owner(
-            self.state, self.basket_role, self.contractor_name, self.category_label
+            self.state, self.basket_role, self.contractor_name
         )
         self.comment_age = rules.comment_age(self.last_comment_at, clock.today)
         return self
@@ -267,6 +290,7 @@ def _columns() -> tuple:
         Village.village_code, Village.village_name, WorkItem.id, Site.site_code,
         Province.name, WorkItem.requested_technology, case_contractor(), Contractor.name,
         _side_status(AcceptanceCase.authority),
+        AcceptanceCase.recovery_since, Site.province_id, Site.region_id,
     )
 
 
@@ -298,8 +322,10 @@ def load_cases(
             village_code=r[12], village_name=r[13], work_item_id=r[14], site_code=r[15],
             province=r[16], tech=r[17], contractor_id=r[18], contractor_name=r[19],
             in_validation=r[20] == "Pending",
+            recovery_since=r[21], province_id=r[22], region_id=r[23],
         ).derive(clock))
     _mark_returned(db, out)
+    _mark_reopened(db, out)
     return out
 
 
@@ -326,6 +352,29 @@ def _mark_returned(db: Session, rows: list[CaseRow]) -> None:
     found = returned_submissions(db, sorted({r.village_id for r in waiting}))
     for r in waiting:
         r.returned = (r.village_id, r.authority) in found
+
+
+def _mark_reopened(db: Session, rows: list[CaseRow]) -> None:
+    """Set ``recovered`` and ``reopened`` from each waiting case's last event."""
+    waiting = {r.case_id: r for r in rows if r.state == STATE_WAITING and not r.in_validation}
+    if not waiting:
+        return
+    last = (
+        select(func.max(AcceptanceCaseEvent.id))
+        .where(AcceptanceCaseEvent.case_id.in_(list(waiting)))
+        .group_by(AcceptanceCaseEvent.case_id)
+    )
+    returned = [case_id for case_id, r in waiting.items() if r.returned]
+    for case_id, kind, meta in db.execute(
+        select(AcceptanceCaseEvent.case_id, AcceptanceCaseEvent.kind, AcceptanceCaseEvent.meta)
+        .where(AcceptanceCaseEvent.id.in_(last), or_(
+            AcceptanceCaseEvent.kind == EVENT_FIXED,
+            and_(AcceptanceCaseEvent.kind == EVENT_COMMENT, AcceptanceCaseEvent.case_id.in_(returned or [-1])),
+        ))
+    ).all():
+        row = waiting[case_id]
+        row.recovered = kind == EVENT_FIXED
+        row.reopened = row.recovered or bool((meta or {}).get("returned_submission"))
 
 
 def may_read_village(db: Session, user: User, village_id: int) -> bool:

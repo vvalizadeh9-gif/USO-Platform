@@ -26,7 +26,7 @@ import re
 from email.parser import BytesHeaderParser
 from pathlib import Path, PurePosixPath
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.orm import Session
 
@@ -306,6 +306,13 @@ def store_retained(db: Session, ext: str, content: bytes) -> str:
 
 
 _DIGEST = re.compile(r"^[0-9a-f]{64}$")
+
+
+def retain(db: Session, digests: list[str]) -> None:
+    """Keep these stored files for good, for a record no column in
+    ``FILE_REFERENCES`` names (a recovery's files live in its event)."""
+    if digests:
+        db.execute(update(StoredFile).where(StoredFile.sha256.in_(digests)).values(retain=True))
 
 
 def digest_of(stored_path: str) -> str:

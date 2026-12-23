@@ -9,10 +9,12 @@ const pad = (n) => String(n).padStart(2, '0')
 const TILES = {
   returned: { tone: 'danger', icon: 'undo' },
   dt_sent_back: { tone: 'danger', icon: 'undo' },
+  recovery_returned: { tone: 'danger', icon: 'undo' },
   rejected: { tone: 'danger', icon: 'close' },
   approved: { tone: 'success', icon: 'checkmark' },
   dt_confirmed: { tone: 'success', icon: 'checkmark' },
   filing_to_check: { tone: 'waiting', icon: 'time' },
+  recovery_to_check: { tone: 'waiting', icon: 'time' },
   dt_submitted: { tone: 'waiting', icon: 'time' },
   batch_created: { tone: 'waiting', icon: 'send' },
   batch_remind: { tone: 'danger', icon: 'time' },
@@ -63,15 +65,16 @@ export function timeLabel(iso, now) {
 }
 
 /**
- * Where a row leads. A village opens its filing page with the village
- * selected; a site opens the contractor's Drive tests on that site, or the
+ * Where a row leads. A village opens its results page with the village
+ * selected, or validation while it waits for MTN's check; a site opens the contractor's Drive tests on that site, or the
  * reviewer's Tests list narrowed to it. A confirmed drive test has left the
  * contractor's lists, and its news is that acceptance has started: it opens
- * ICT filing.
+ * ICT results.
  */
 export function targetPath(item, isContractor) {
   const t = item.target || {}
   if (t.page === 'submission_batch') return `/submissions/batches/${t.number}`
+  if (t.page === 'validation') return `/validation/${String(t.authority).toLowerCase()}`
   if (t.page === 'filing') return `/filing/${String(t.authority).toLowerCase()}?village=${t.village_id}`
   if (isContractor) {
     return item.kind === 'dt_confirmed' ? '/filing/ict' : `/my-drive-tests?tab=todo&item=${t.work_item_id}`

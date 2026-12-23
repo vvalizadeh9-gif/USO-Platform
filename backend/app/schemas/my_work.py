@@ -160,22 +160,6 @@ class Suggestions(BaseModel):
     villages: list[SuggestedVillage]
 
 
-class ResolveRequest(BaseModel):
-    codes: list[str] = Field(min_length=1, max_length=500)
-    scope: Scope = "remaining"
-
-
-class ResolvedCode(BaseModel):
-    code: str
-    village_id: int
-
-
-class ResolveResult(BaseModel):
-    total: int
-    matched: list[ResolvedCode]
-    unmatched: list[str]
-
-
 # ---------- Scans and letters ----------
 class ScanUploaded(BaseModel):
     scan_id: str
@@ -230,7 +214,11 @@ class ReviewItemIn(BaseModel):
     reason: str | None = Field(None, max_length=2000)
     #: UEP-22: on a rejection, the category the reviewer confirms or picks
     #: (a rejection category code); absent keeps the contractor's.
-    category: str | None = Field(None, max_length=30)
+    category: str | None = Field(None, max_length=40)
+    #: UEP-82: the owner over the reason's own (an owner role), and the comment
+    #: that "Other" or another owner needs.
+    owner: str | None = Field(None, max_length=40)
+    comment: str | None = Field(None, max_length=2000)
 
 
 class LetterReviewIn(BaseModel):

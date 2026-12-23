@@ -1,12 +1,10 @@
 import { useMemo } from 'react'
 import Glyph from '../../components/insights-kit/Glyph'
-import { EmailView, ImageView, PdfView } from '../validation/EvidenceViewer'
-import { SheetGrid } from '../validation/LetterViewer'
+import { EmailView, FileNote, ImageView, PdfView, SheetView } from '../../components/letter-files/FileViews'
 import { letterFiles } from './api'
 import { plural } from './explorerModel'
 import { fileTabs, letterTitle } from './letterModel'
 import VillageTag from './VillageTag'
-import '../../styles/validation.css'
 
 /** The villages the letter answers. Those of other sites are only counted. */
 export function LetterCovers({ letter, villages }) {
@@ -43,14 +41,14 @@ function NoScan() {
   )
 }
 
-/** The file itself, in the views of the acceptance pages. */
+/** The file itself, in the views the Acceptance pages use too. */
 export default function LetterView({ siteId, letter, file }) {
   const source = useMemo(() => letterFiles(siteId), [siteId])
   if (!file) return <NoScan />
   const title = `${letterTitle(letter)}, ${file.name}`
-  if (file.kind === 'pdf') return <PdfView src={source.fileUrl(file.id)} page={1} zoom="fit" title={title} />
+  if (file.kind === 'pdf') return <PdfView src={source.fileUrl(file.id)} page={1} zoom={100} title={title} />
   if (file.kind === 'image') return <ImageView src={source.fileUrl(file.id)} zoom={100} alt={title} />
   if (file.kind === 'email') return <EmailView file={file} source={source} />
-  if (/xlsx$/i.test(file.extension)) return <SheetGrid file={file} load={source.fetchSheet} />
-  return <div className="xp-empty"><b>This file cannot be shown here</b><span>Download it to read it.</span></div>
+  if (/xlsx$/i.test(file.extension)) return <SheetView file={file} source={source} />
+  return <FileNote onDownload={() => source.downloadEvidence(file)}>This file cannot be shown here.</FileNote>
 }

@@ -249,17 +249,6 @@ def test_onair_twin_matches_is_onair_stage_on_every_stored_value(client):
         db.close()
 
 
-def test_frontend_vocabulary_matches_the_server():
-    from app.services import my_work_status as S
-
-    path = REPO / "frontend/src/pages/mywork/statusVocabulary.json"
-    if not path.exists():
-        pytest.skip("frontend tree not present")
-    vocab = json.loads(path.read_text(encoding="utf-8"))
-    assert set(vocab["statuses"]) == set(S.STATUSES)
-    assert set(vocab["tabs"]) == set(S.TABS)
-
-
 def test_digit_vectors_shared_with_the_frontend():
     from app.core.digits import to_latin
 
@@ -548,19 +537,6 @@ def test_contractors_cannot_review(client):
 # ---------------------------------------------------------------------------
 # Pasted codes and suggestions
 # ---------------------------------------------------------------------------
-def test_pasted_codes_never_reach_another_contractors_villages(client):
-    mine, _p, _s, _ids_mine = _seed("PASTE", villages=2)
-    _other, _p, _s, _ids_theirs = _seed("PASTE-X")
-    headers = _contractor(client, "paste", mine)
-    r = client.post("/api/v1/acceptance/villages/resolve", headers=headers, json={
-        "codes": ["paste-v1", " PASTE-V2 ", "PASTE-X-V1", "NOPE-1"]})
-    assert r.status_code == 200
-    body = r.json()
-    assert body["total"] == 4
-    assert {m["code"] for m in body["matched"]} == {"PASTE-V1", "PASTE-V2"}
-    assert set(body["unmatched"]) == {"PASTE-X-V1", "NOPE-1"}
-
-
 def test_suggestions_are_same_site_villages_still_waiting_on_that_authority(client):
     co, _p, _s, ids = _seed("SUGGEST", villages=3)
     headers = _contractor(client, "suggest", co)

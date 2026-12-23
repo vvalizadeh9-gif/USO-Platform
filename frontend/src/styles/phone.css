@@ -68,8 +68,6 @@
   table.uep-cardable td[data-line='3'] { grid-column: 1 / -1; justify-self: end; }
   table.uep-cardable td[data-line='3'] .btn { min-height: 44px; }
 
-  /* Filing: the village list and the forms stack; forms open full width. */
-  .mw-body { display: flex; flex-direction: column; }
   .mp-page .mp-blocks, .mp-cards { grid-template-columns: minmax(0, 1fr) !important; }
 
   /* PM / Viewer dashboards: no redesign, one line to say so. */

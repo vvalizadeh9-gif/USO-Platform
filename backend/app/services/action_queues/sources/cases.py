@@ -8,10 +8,12 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
+from app.services import my_work_status as S
 from app.services.acceptance_cases import counts
 from app.services.acceptance_cases.scope import CaseRow, viewer_kind
 from app.services.acceptance_cases.sync import at_noon
 from app.services.action_queues.context import QueueContext
+from app.services.action_queues.sources import acceptance
 from app.services.action_queues.types import OwnerRef, PendingItem
 
 FILING_URL = "/filing"
@@ -33,6 +35,26 @@ def _rows(ctx: QueueContext) -> list[CaseRow]:
 
 def _has_scope(ctx: QueueContext) -> bool:
     return viewer_kind(ctx.user) is not None
+
+
+def recoveries(ctx: QueueContext, authority: str) -> list[PendingItem]:
+    """Recoveries a PM or coordinator has to check (UEP-82): the coordinator's
+    work, on the clock of their check, not of the basket."""
+    test = counts.HOME_QUEUES[f"{authority.lower()}_recoveries"]
+    rows = [r for r in _rows(ctx) if test(r)]
+    coordinators = ctx.coordinators_for([r.work_item_id for r in rows])
+    return [PendingItem(r.village_id, r.recovery_since, owner=coordinators.get(r.work_item_id)) for r in rows]
+
+
+def to_validate(authority: str) -> Callable[[QueueContext], list[PendingItem]]:
+    """What waits on the validation page: letters' villages and recoveries."""
+    letters = acceptance.queue(authority, S.TAB_FILLED, contractor_owns=False)
+
+    def fetch(ctx: QueueContext) -> list[PendingItem]:
+        return [*letters(ctx), *recoveries(ctx, authority)]
+
+    fetch.__name__ = f"{authority.lower()}_to_validate"
+    return fetch
 
 
 def _owner(ctx: QueueContext, row: CaseRow) -> OwnerRef | None:

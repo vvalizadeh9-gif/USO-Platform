@@ -2,6 +2,7 @@
 // (UEP-06), at a size that overflows their cards. Apart from fixtures.js
 // because that file reads the map from disk at import, which the unit tests'
 // jsdom cannot; src/pages/pipeline/workPagesAxe.test.jsx imports this one.
+import { OWNERS, REASONS } from './acceptanceFixtures.js'
 
 const PROVINCES = ['تهران', 'اصفهان', 'فارس', 'خراسان رضوی', 'کرمان', 'یزد', 'گیلان', 'مازندران']
 const CONTRACTORS = ['پیشرو فن', 'ارتباط گستر', 'نوآوران شبکه', 'پارس تل', 'آریا موج', 'راه ارتباط']
@@ -251,12 +252,10 @@ export const pickerReasons = (kind) => reasonsAdmin[kind]
   .filter((r) => r.active)
   .map(({ id, label, needs_note: needsNote }) => ({ id, label, needs_note: needsNote }))
 export const rejectionCategoriesAdmin = {
-  owners: ['Contractor', 'CpgPower', 'CpgPso', 'CpgRolloutPM', 'HuaweiCleanup', 'ManagedService', 'NwgPlanning', 'PM'],
-  categories: [
-    ['parked', 'Parked', 'PM'], ['nwg_rnd', 'NWG R&D', 'NwgPlanning'], ['contractor', 'Contractor', 'Contractor'],
-    ['cpg_pso', 'CPG PSO', 'CpgPso'], ['cpg_pmo', 'CPG PMO', 'CpgRolloutPM'], ['cpg_power', 'CPG Power', 'CpgPower'],
-    ['ms', 'MS', 'ManagedService'],
-  ].map(([code, label, owner], i) => ({ id: i + 1, code, label, basket_role: owner, sort: (i + 1) * 10, active: true, open_cases: i === 2 ? 4 : 0 })),
+  owners: OWNERS,
+  categories: Object.values(REASONS).flat().map(({ code, authority, label, owner_role, owner }, i) => ({
+    id: i + 1, code, authority, label, basket_role: owner_role, owner, sort: (i + 1) * 10, active: true, open_cases: code === 'ict_drive_test' ? 4 : 0,
+  })),
 }
 
 export const dtTests = {

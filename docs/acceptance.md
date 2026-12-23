@@ -1,4 +1,4 @@
-# Acceptance: filing, validation and baskets (UEP-32)
+# Acceptance: results, validation and baskets (UEP-32, UEP-82)
 
 ## The village rule
 
@@ -6,38 +6,72 @@ ICT and CRA acceptance is recorded **per village, per technology**
 (`acceptances.ict_status` / `cra_status`). A letter decides a village:
 
 - **any requested technology rejected → the village is rejected**, with **one
-  rejection category** for the whole village, whatever the other technologies
-  say. The category drops the village into that owner's basket;
+  reason and one owner** for the whole village, whatever the other technologies
+  say. The village goes to that owner's basket;
 - **every open requested technology approved → the village is approved**;
 - a letter may answer **only some** open technologies (PM decision, UEP-35):
-  those are decided and the rest stay waiting. Filing asks "Save a partial
-  result?" before sending one.
+  those are decided and the rest stay waiting. The page asks "Submit a part of
+  the result?" before sending one.
 
 The case states stay three: **Approved, Rejected, Waiting**. Waiting always sits
 in the contractor's basket. Every save needs a comment; a result needs the
-letter number and the letter date (Gregorian on Filing; the API also takes
+letter number and the letter date (Gregorian on the pages; the API also takes
 Shamsi). Files are optional (UEP-35): **Scan** = PDF or pictures (JPG, PNG,
 WEBP, HEIC, TIFF), **Attachments** = XLS, XLSX, CSV or ZIP; up to 10 files of
 20 MB each per letter. "Save comment" records a comment and moves nothing.
 
 A **PM or coordinator** filing is decided at once. A **contractor** filing is a
 claim: the village waits in ICT / CRA validation until a PM or coordinator
-confirms it (and may change the category) or returns it with a reason.
+confirms it (and may change the reason and the owner) or returns it with a
+reason.
 
-## Status buckets (Filing's status card)
+## Reasons and owners
+
+| | Reason | Owner |
+|---|---|---|
+| ICT | Down Site | CPG Project |
+| ICT | Drive Test, Route | Contractor |
+| ICT | Coverage, Distance, Blocked | NWG RND |
+| CRA | Resolution No. 283, Incomplete Route, Documentation | Contractor |
+| CRA | Down Site | CPG Project |
+| both | Other | picked with the reason |
+
+- The PM and coordinators may choose another owner. A contractor picks one only
+  with "Other"; for the other reasons the server sets it.
+- "Other", or an owner that is not the reason's, needs a comment.
+- A new owner restarts the days in the basket. A new reason alone does not.
+- Admin › Reasons keeps both lists. The categories from before UEP-82 are
+  switched off; open villages keep theirs until they get a new reason.
+
+## Recovery
+
+1. The **owner** writes what was fixed; files are optional. The village stays
+   rejected and its days go on, but it leaves the basket.
+2. It stands first in **ICT / CRA validation**, due on the same clock as a letter
+   (SLA step `validate`). No letter and no second recovery meanwhile (409).
+3. **Approve**: back to the contractor, "No result yet", for a new letter.
+   **Send back** (Not recovered yet, Proof is missing, Other with a note): the
+   same owner again, with the reason on top.
+
+A PM's or coordinator's own recovery needs no approval; a contractor's does. A
+contractor can only comment on a village in another team's basket.
+
+## Status buckets (the numbers over the list)
 
 Per village, for the page's authority (`services/acceptance_cases/filing_view.py`):
 
 | Bucket | Rule |
 |---|---|
-| Not filled | Waiting, no comment within the freshness days (`comment_freshness`), not in validation |
-| Rejected | Rejected (a contractor: rejected into the Contractor basket, "Rejected · yours") |
+| No result yet | Waiting, not in validation, and no comment within the freshness days (`comment_freshness`), or recovered or returned since the last filing or comment |
+| Rejected | Rejected (a contractor: only with the contractor as owner) |
 | Waiting for ICT/CRA | Waiting, commented recently, not in validation |
-| Rejected · teams | Contractor only: their village rejected into another basket (read-only) |
-| In validation | A contractor filing waiting for validation |
+| With teams | Contractor only: their village in another owner's basket (comment only) |
+| In validation | A letter or a recovery that waits for the check |
 
-The list shows Not filled first, then Rejected, then the rest, each longest
-waiting first. The rail count of ICT / CRA filing is that authority's open
+A contractor reads With ICT/CRA for Waiting and With MTN for In validation.
+
+The list shows No result yet first, then Rejected, then the rest, each longest
+waiting first. The side bar count of ICT / CRA results is that authority's open
 villages in the viewer's scope (Home's Pending ICT / CRA; a contractor's
 Waiting for ICT / CRA).
 
@@ -45,7 +79,7 @@ Waiting for ICT / CRA).
 
 | Page | Route | PM | Coordinator | Contractor | Basket teams |
 |---|---|---|---|---|---|
-| ICT filing / CRA filing | `/filing/ict`, `/filing/cra` | ✓ | ✓ (own area) | ✓ (own sites) | — |
+| ICT results / CRA results | `/filing/ict`, `/filing/cra` | ✓ | ✓ (own area) | ✓ (own sites) | — |
 | Fill by letter | `/filing/{ict,cra}/letter` | ✓ | ✓ | ✓ | — |
 | ICT validation / CRA validation | `/validation/ict`, `/validation/cra` | ✓ (all regions) | ✓ (own area) | — | — |
 | My basket | `/acceptance/basket` | — | — | — | ✓ (own basket) |
@@ -54,12 +88,12 @@ Insights › Acceptance baskets is unchanged.
 
 ## Validation
 
-Every filed village waits in one inbox, grouped by letter, late letters first.
-Confirm or return one village or a batch (a letter's checkbox selects all its
+Recovered villages stand first, then every filed village, grouped by letter,
+late letters first. Recoveries and letters are decided separately. Confirm or return one village or a batch (a letter's checkbox selects all its
 villages); a letter can be finished over several batches and leaves the list
 when nothing on it is left. Return needs a reason; the note goes with every
 returned village. Both are held six seconds for Undo, then sent to
-`POST /acceptance/letters/review`. The letter opens on the right fitted to the
+`POST /acceptance/letters/review` or `POST /acceptance/recoveries/review`. The letter opens on the right fitted to the
 width; an Excel attachment opens as a read-only grid with the focused village's
 row highlighted.
 

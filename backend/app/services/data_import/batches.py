@@ -83,6 +83,20 @@ def expire_stale(db: Session, now: datetime | None = None) -> int:
 # --------------------------------------------------------------------------
 # Preview
 # --------------------------------------------------------------------------
+def _first_villages(rows, universe) -> set[int]:
+    """The village each row's ICT and CRA cells are compared with."""
+    from app.services import mojri_tracker
+
+    found = set()
+    for raw in rows:
+        key = mojri_tracker.match_key(raw.cells.get("site_id"), raw.cells.get("site_type"),
+                                      raw.cells.get("village_code"))
+        villages = universe.by_key.get(key) if key else None
+        if villages:
+            found.add(villages[0].id)
+    return found
+
+
 def preview(db: Session, user: User, filename: str, content: bytes) -> ImportBatch:
     """Read, check and diff a file, and stage the result. Caller commits."""
     try:
@@ -107,9 +121,8 @@ def preview(db: Session, user: User, filename: str, content: bytes) -> ImportBat
         for v in universe.by_key.get(key, []) if key else []:
             wi_ids.add(v.work_item_id)
     dt_now = current.dt_values(db, wi_ids, universe)
-    checked = validate.check(read.rows, universe, dt_now, today)
-    village_ids = {r.village_ids[0] for r in checked.rows if r.acc}
-    acc_now = current.acceptance_values(db, village_ids)
+    acc_now = current.acceptance_values(db, _first_villages(read.rows, universe))
+    checked = validate.check(read.rows, universe, dt_now, today, acc_now)
     changes, counts = diff.build(checked, dt_now, acc_now)
 
     digest = evidence_store.store_retained(db, "xlsx", content)

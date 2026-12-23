@@ -75,7 +75,13 @@
   transition: background-color var(--uep-hm-fast), color var(--uep-hm-fast);
 }
 .ik-nav:hover { background: var(--uep-hm-fill); color: var(--uep-hm-ink); }
-.ik-nav[aria-current], .ik-nav[aria-current]:hover { background: var(--uep-hm-yellow); color: var(--uep-hm-ink); }
+.ik-nav[aria-current], .ik-nav[aria-current]:hover { background: none; color: var(--uep-hm-ink); }
+/* The current page's yellow, one element that glides from page to page. */
+.ik-side nav { position: relative; isolation: isolate; }
+.ik-nav-pill { position: absolute; z-index: -1; border-radius: var(--uep-hm-r-tile); background: var(--uep-hm-yellow); pointer-events: none; }
+.ik-side h3 { margin: 12px 0 4px; padding: 0 12px; color: var(--uep-hm-sub); font: var(--uep-weight-semibold) 14px/20px var(--uep-font-text); }
+.ik-nav small { margin-left: auto; color: var(--uep-hm-ink); font-size: 14px; font-weight: var(--uep-weight-semibold); font-variant-numeric: tabular-nums; }
+.ik-nav small.is-others { color: var(--uep-hm-sub); font-weight: var(--uep-weight-regular); }
 
 /* ---- 2. Page and band ---- */
 .uep-shell-main.is-framed { background: var(--uep-hm-ground); }
@@ -237,6 +243,7 @@ button.ik-field {
 }
 .uep-shell .ik-menu ul:focus-visible { outline: 0; }
 .ik-menu li { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 40px; padding: 0 12px 0 16px; border-radius: var(--uep-hm-r-tile); white-space: nowrap; cursor: pointer; }
+.ik-menu li small { margin-left: auto; color: var(--uep-hm-sub); font-size: 14px; }
 .ik-menu li.is-at { background: var(--uep-hm-fill); }
 .ik-menu li[aria-selected='true'] { background: var(--uep-hm-soft); }
 .ik-menu li[aria-selected='true'].is-at { background: var(--uep-ik-soft-over); }
@@ -262,7 +269,7 @@ button.ik-field {
 }
 .is-trend { grid-area: trend; }
 .is-month { grid-area: month; }
-.is-wait { grid-area: wait; }
+.ik-card.is-wait { grid-area: wait; }
 .is-why { grid-area: why; }
 .ik-card { position: relative; box-sizing: border-box; display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 12px 20px 16px; border-radius: var(--uep-hm-r-card); background: var(--uep-hm-card); box-shadow: var(--uep-ik-shadow); }
 .ik-card.is-trend { overflow: hidden; }
@@ -654,6 +661,7 @@ html[data-uep-motion='reduce'] :is(.ik-side, .ik-page, .ik-drawer-root, .ik-tip)
 }
 @media (max-width: 1340px) {
   .ik-side { --side: 224px; }
+  .ik-nav { gap: 8px; padding: 0 8px; }
   .ik-head { gap: 12px; }
   .ik-head h1 { font-size: 28px; line-height: 36px; }
   .ik-words:not(.is-small) button { padding: 0 10px; }

@@ -17,8 +17,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.spreadsheet import formula_safe
-from app.models.acceptance_case import AcceptanceRejectionCategory
 from app.models.reference import ProblemCategory, User
+from app.services.acceptance_cases import reasons
 
 from . import columns as C
 from . import current
@@ -46,7 +46,7 @@ RULES = (
     "2. One row per village. Drive test columns are per site: repeat them on every village of the site, or fill one village.",
     "3. Dates: Gregorian (2026-10-15) or Shamsi (1405/07/23). UEP understands both.",
     "4. Dates must be in order: assignment, DT date, SSV submission, DT approved.",
-    "5. Problematic needs a problem category. Approved or Rejected needs a letter date (no letter number: UEP writes NO-LETTER); Rejected also a rejection category.",
+    "5. Problematic needs a problem category. Approved or Rejected needs a letter date (no letter number: UEP writes NO-LETTER); Rejected also a rejection category. ICT and CRA have their own list. The category sets who owns the village; \"Other\" needs a comment and goes to the PM.",
     "6. Acceptance only for villages whose site has DT result = Done (in this file or in UEP).",
     "7. Where UEP already holds a different value you choose which one to keep before anything is saved.",
 )
@@ -64,10 +64,8 @@ def _lists(db: Session) -> dict[str, list[str]]:
             select(ProblemCategory.name).where(ProblemCategory.active).order_by(ProblemCategory.name)
         ).scalars()),
         "acc_result": list(C.ACC_RESULTS),
-        "rejection_category": list(db.execute(
-            select(AcceptanceRejectionCategory.label).where(AcceptanceRejectionCategory.active)
-            .order_by(AcceptanceRejectionCategory.sort)
-        ).scalars()),
+        **{f"{C.AUTHORITY_PREFIX[a]}_rejection_category": [r.label for r in reasons.list_active(db, a)]
+           for a in C.AUTHORITY_PREFIX},
     }
 
 
@@ -77,8 +75,8 @@ _LIST_OF_FIELD = {
     "problem_category": "problem_category",
     "ict_result": "acc_result",
     "cra_result": "acc_result",
-    "ict_rejection_category": "rejection_category",
-    "cra_rejection_category": "rejection_category",
+    "ict_rejection_category": "ict_rejection_category",
+    "cra_rejection_category": "cra_rejection_category",
 }
 
 

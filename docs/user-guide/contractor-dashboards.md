@@ -35,6 +35,6 @@ line under the chart.
 
 * **In acceptance:** your villages that have an acceptance case. Acceptance
   starts when the drive test is approved and the site is on air. It is the same
-  set your ICT and CRA filing pages show.
+  set your ICT and CRA results pages show.
 * **Fully accepted:** approved by both ICT and CRA.
 * **Remaining:** the rest, split into rejected and waiting.

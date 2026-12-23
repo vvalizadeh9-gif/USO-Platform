@@ -12,6 +12,12 @@ const FRAMED_PAGES = [
   { path: '/reports/activity', sideBar: true },
   { path: '/reports/ranking', sideBar: true },
   { path: '/reports/gaps', sideBar: true },
+  // Acceptance (UEP-82)
+  { path: '/filing/:authority', sideBar: true },
+  { path: '/filing/:authority/letter', sideBar: true },
+  { path: '/validation/:authority', sideBar: true },
+  { path: '/acceptance/basket', sideBar: true },
+  // Explorer (UEP-81)
   { path: '/explorer', sideBar: false },
   { path: '/explorer/sites/:workItemId', sideBar: false },
 ]

@@ -23,6 +23,15 @@ export const ATTACHMENT_RULE = Object.freeze({
   names: 'XLS, XLSX, CSV or ZIP',
 })
 
+/** What shows that a village is recovered (UEP-82): any of the two. */
+export const PROOF_RULE = Object.freeze({
+  key: 'scans',
+  label: 'File',
+  exts: [...SCAN_RULE.exts, ...ATTACHMENT_RULE.exts],
+  hint: 'PDF, picture, Excel, ZIP',
+  names: 'PDF, a picture, Excel, CSV or ZIP',
+})
+
 export const LETTER_RULES = [SCAN_RULE, ATTACHMENT_RULE]
 
 /** Browsers show these inline; HEIC and TIFF only download. */

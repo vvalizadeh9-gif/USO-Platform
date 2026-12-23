@@ -647,7 +647,7 @@ Month and Area share one layout: a **measure list** on the left (288px, 224px be
 - **One accent.** Colour marks the exception only. Month's share strip (14px, `--uep-share-strip`): leader `--uep-accent`, second `--uep-rank-second`, the rest `--uep-border-strong`, Unattributed hatched grey and last. Where fewer is better, the top two are `--uep-text` / `--uep-text-3`, never red. No green on this page.
 - **Deviation bar** (`RankBar.jsx`, 10px, `--uep-rank-bar`): `--uep-track` with a 1px `--uep-border` inset; `--uep-neutral-data` up to the lower of rate and national; the difference solid `--uep-accent` when better, or `--uep-danger-stripe`/`--uep-danger-tint` stripes with a `--uep-danger-edge` inset when worse; a 2px `--uep-text` tick at national. The fill grows over `--uep-dur-grow` with `--uep-ease-grow`, the difference `--uep-grow-follow` later; off under reduced motion. Every bar has a spoken label ("Qazvin 40%, national 51%, 11 points behind"), and every gap is also signed text.
 
-## Acceptance refined: filing panel, rail late pill, motion (UEP-32)
+## Rail late pill, buttons (UEP-32)
 
 ### Rail tiles and the late pill
 
@@ -658,30 +658,6 @@ The count is neutral (12/500 `--uep-text-2`) and turns into a red pill
 (`--uep-danger-tint` / `--uep-danger`, 12/600, radius 4, `title="N late"`)
 when the page has late items (Home's `late` per queue).
 
-### Filling panel
-
-Right column, `--uep-filing-panel` (440px), full height, **never scrolls**:
-header (village 18/600 Vazirmatn, meta 13), the Now line (status pill, days,
-last comment cut to one line), a bordered group with one row per requested
-technology and an `Approved | Rejected` segmented control (30px; pressed =
-green or red tint, never solid; a second click clears), the light-red rejection
-box with the seven category chips (26px, radius 999), the letter row (number,
-Shamsi date, two 64px upload squares: Scan *, Excel), the comment (52px; 44px
-under 820px height) and a sticky footer with the outcome text and the one
-primary button. Under 820px height the panel uses gap 10 and row padding 5.
-
-**UEP-35 letter block** (`LetterFields`, shared with Fill by letter): row 1 =
-Letter number (empty, hint in `--uep-placeholder`) and the shared Gregorian
-date field; row 2 = two equal drop boxes (`FileDrop`: Scan · optional,
-Attachments · optional), the label inside the box, dashed `--uep-field-border`,
-cobalt wash on hover and while a file is dragged over the block. Files are
-cards (thumb or icon, name, size, remove); a refused file keeps a red card with
-the reason. In the panel a box holding files shrinks to a 32px header with
-`+ Add`. Errors sit under their field with the Carbon `warning` icon; Save is
-never disabled for a missing field. Field borders use `--uep-field-border`
-(3:1, WCAG 1.4.11). The panel body scrolls only as a safety net (many files on
-a 768px screen); the usual rejected three-technology letter with one scan fits.
-
 ### Buttons and shadows
 
 Buttons 34px (small 28), radius 8, 13/500. Secondary: white, 1px
@@ -690,21 +666,6 @@ shadow and a faint inner top light. Press scale .98 (100ms); focus
 `--uep-focus-ring-32` (3px cobalt at 22%). `--uep-shadow-3` is for menus and
 full screen. Scroll bars are thin with a transparent track
 (`--uep-scrollbar-thumb`).
-
-### Motion
-
-| What | Motion |
-|---|---|
-| Hover, selection, toggles | 150ms `--uep-ease-standard` |
-| Press | scale .98 / .94 (mini toggles), 100ms |
-| Row selection edge | scaleY 0 → 1, 200ms |
-| Panel content on village change | fade + 6px rise, 220ms |
-| Rejection box and letter row appear | fade + 6px rise, 200ms |
-| Saved / confirmed rows leave | fade + 12px left, 200ms |
-| Status bar | grow from the left, 600ms, page open only |
-| Full screen | fade 200ms, content scale .97 → 1, 240ms |
-
-Everything stops under `prefers-reduced-motion`; no animation blocks input.
 
 ## Insights pages (UEP-50)
 
@@ -719,3 +680,37 @@ Every Insights page uses the UEP-49 chrome tokens through the scoped palette in
 - Data colours: on air grey, done/approved teal, pending red-to-grey
   (`--uep-ins-*`).
 - Motion: `--uep-m-*` tokens; one reduced-motion rule in `styles/insights.css`.
+
+## Work pages (UEP-82)
+
+Pages where people fill or decide something (Acceptance; the next apps follow).
+They stand in the frame of the Insights pages, always light. Parts:
+`components/work-kit/`, styles `styles/work-kit.css` (prefix `wk-`).
+
+- **Layout.** List card left, form card right: 440px, 408 up to 1500 wide, 384 up
+  to 1340, 480 from 1700. The page never scrolls; the list and the form scroll
+  inside their cards. Below 1000px the form stands under the list.
+- **Type.** Nothing below 14px. Farsi names in Vazirmatn inside `<bdi>`.
+- **Numbers** (`NumberStrip`, `ShareBar`) filter the list; a second press on
+  the chosen one shows all.
+- **List** (`SortList`): rows 52px, header in view, chosen row soft yellow, 80
+  rows drawn at a time.
+- **Field** (`Field`, `PickField`, `DateField`, `FileField`): 40px, corner 12,
+  label above. Error: 2px red and the reason in words under the field. The first
+  field with an error gets the focus.
+- **Footer** (`WorkCard`): always in view, says what the save will do, one ink
+  button. It is never disabled for a missing field.
+- **Several actions on one item:** `GlidingTabs` on top of the form.
+- **Leaving typed work** asks first (`useLeaveGuard`). A message after a save, or
+  with Undo: `WorkToast`.
+- **Files of a letter** (`components/letter-files/`): PDF, picture, email and
+  Excel, also in Explorer. Each app hands over its own `source` of the files.
+
+| What | Motion |
+|---|---|
+| Filter or sort | rows glide to their place (`useRowGlide`) |
+| Decided rows | slide out, 320ms: right for yes, left for back |
+| Another village | the form slides 12px |
+| Tabs, numbers, share bar | highlight glides, count runs, bar grows |
+
+Nothing replays while typing or on a refetch. Reduced motion turns all of it off.
