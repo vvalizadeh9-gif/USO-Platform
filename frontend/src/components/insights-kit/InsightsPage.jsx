@@ -59,7 +59,7 @@ function ExportButton({ busy, disabled, onExport }) {
  * - `aside`: a line of text at the right of the title row, in place of filters.
  * - `note`: a line under the title.
  * - `oneRow`: title and filters stand in the top bar, so the content starts
- *   right under it; the search is an icon that opens over them when used.
+ *   right under it; the search field widens over them while it is used.
  * - `here`: what the search finds on this page itself (see GlobalSearch).
  * - `search`, `band`, `tools`, `head`: Admin's own top-bar search, moving band,
  *   extra top-bar buttons and title row, in place of the usual ones (UEP-84).

@@ -338,6 +338,10 @@ export default function GlobalSearch({ apps, compact = false, here }) {
         className={`uep-search${open ? ' is-open' : ''}`}
         role="search"
         onSubmit={onSubmit}
+        onClick={(e) => {
+          // The icon and the edge of the field are the field too.
+          if (!e.target.closest('.uep-search-panel')) inputRef.current?.focus()
+        }}
         onBlur={(e) => {
           if (!e.currentTarget.contains(e.relatedTarget)) close()
         }}

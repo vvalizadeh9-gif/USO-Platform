@@ -655,6 +655,7 @@ html[data-uep-motion='reduce'] :is(.ik-side, .ik-page, .ik-drawer-root, .ik-tip)
   .ik-totals { --num: 28px; --tile: 44px; height: 132px; }
 }
 @media (max-width: 1500px) {
+  .is-one-row .ik-top .uep-search:not(.is-open) .uep-search-kbd { display: none; }
   .ik-totals { --pad: 16px; }
   .ik-total-top { gap: 10px; }
   .ik-totals[data-parts='3'] { --pad: 12px; --tile: 36px; --lead: 1.12fr; }
@@ -684,16 +685,16 @@ html[data-uep-motion='reduce'] :is(.ik-side, .ik-page, .ik-drawer-root, .ik-tip)
    the numbers start right under it. The cards below the chart speak lower. ---- */
 .is-one-row {
   .ik-band { height: calc(var(--top) + 52px); }
-  .ik-head { flex: 1; min-width: 0; }
+  .ik-head { flex: 1 1 auto; min-width: 0; }
   .ik-head h1 { font-size: 28px; line-height: 36px; }
   .ik-head .ik-titled h1 { font-size: 24px; line-height: 28px; }
   .ik-top .uep-search-icon { color: var(--uep-hm-ink); }
   .ik-filters > .ik-own { flex: 0 1 auto; min-width: 96px; overflow: hidden; text-overflow: ellipsis; }
-  .ik-top .uep-search-zone.is-compact { position: relative; z-index: 7; width: 40px; height: 40px; }
+  /* The search takes the room the filters leave and opens to its full width. */
+  .ik-top .uep-search-zone.is-compact { position: relative; z-index: 7; flex: 0 100 280px; min-width: 116px; height: 40px; }
   .ik-top .uep-search-zone.is-compact .uep-search { position: absolute; right: 0; top: 0; max-width: none; }
-  .ik-top .uep-search-zone.is-compact .uep-search:not(.is-open) { width: 40px; border-color: transparent; background: none; cursor: pointer; }
-  .ik-top .uep-search-zone.is-compact .uep-search:not(.is-open):hover { background: var(--uep-hm-pale); }
-  .ik-top .uep-search:not(.is-open) :is(input, .uep-search-kbd) { opacity: 0; }
+  .ik-top .uep-search-zone.is-compact .uep-search:not(.is-open) { width: 100%; }
+  .ik-top .uep-search input { text-overflow: ellipsis; }
   .ik-card h2 { font-size: 16px; line-height: 24px; }
   .ik-card.is-trend h2 { font-size: 18px; }
   .ik-card > header { min-height: 32px; }
@@ -711,6 +712,7 @@ html[data-uep-motion='reduce'] :is(.ik-side, .ik-page, .ik-drawer-root, .ik-tip)
   .ik-page.is-one-row { grid-template-rows: auto minmax(0, 1fr); }
   .is-one-row .ik-top.uep-chrome { flex-wrap: wrap; justify-content: flex-end; padding-block: 12px; }
   .is-one-row .ik-head { order: 1; flex: 1 0 100%; }
+  .is-one-row .ik-band { height: 240px; }
   .ik-table table { min-width: 720px; }
   .ik-head { flex-wrap: wrap; height: auto; }
   .ik-filters { flex-wrap: wrap; width: 100%; margin-left: 0; }
