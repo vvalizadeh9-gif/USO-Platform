@@ -87,8 +87,8 @@ button:hover { background: #f6f6f4; } button:focus-visible { outline: 2px solid 
 @media (max-width: 760px) {
   :host { flex: none; padding: 0 12px 12px !important; } .band { flex-wrap: wrap; } .band > div { flex-basis: 60%; } .band, .route { margin-inline-end: 0; }
   .route { margin-top: 4px; overflow-x: auto; } .town { min-width: 84px; min-height: 44px; }
-  .scene { position: relative; inset: auto; order: 1; height: 320px; margin-top: 12px; }
-  .board { position: static; order: 2; width: auto; margin-top: 12px; container-type: normal; } .cards { height: auto; padding: 0; } .card { flex: none; padding: 14px 0; } .label { letter-spacing: -0.02em; } .facts button { min-height: 44px; }
+  .scene { position: relative; inset: auto; height: 320px; margin-top: 12px; }
+  .board { position: static; width: auto; margin-top: 12px; container-type: normal; } .cards { height: auto; padding: 0; } .card { flex: none; padding: 14px 0; } .label { letter-spacing: -0.02em; } .facts button { min-height: 44px; }
   .about { inset-inline: 12px; } .about dl { grid-template-columns: minmax(0, 1fr); gap: 0; } .about dd { margin-bottom: 8px; }
 }
 .is-still, .is-still * { animation: none !important; transition: none !important; }
