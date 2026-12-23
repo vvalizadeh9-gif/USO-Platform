@@ -5,7 +5,7 @@ import InsightsCard, { Legend, RoundButton } from '../../../components/insights-
 import RankedLines from '../../../components/insights-kit/RankedLines'
 import { fmtCount } from '../../../components/insights-kit/format'
 import { useEscape } from '../../../components/insights-kit/useEscape'
-import { STOPS, amount, legendOf, reasonsOf, unitWord, waitingOf, wordsOf } from './model'
+import { STOPS, amount, groupedReasons, legendOf, reasonsOf, unitWord, waitingOf, wordsOf } from './model'
 
 /** Why not done: one card per stop, its reasons and how long they have waited. */
 export default function WhyView({ columns, own, onOpen }) {
@@ -45,14 +45,11 @@ function StopCard({ stop, column, own, onOpen }) {
 }
 
 function Reasons({ lines, line, words, onPick, onUnpick }) {
-  const { bands, noDate } = waitingOf(line ? [line] : lines, words)
+  const bands = waitingOf(line ? [line] : lines, words)
   return (
     <>
-      <RankedLines lines={lines} selected={line?.key ?? null} onSelect={onPick} />
-      <h3>
-        <span>Waiting time</span>
-        {noDate > 0 && <small>{fmtCount(noDate)} with no date</small>}
-      </h3>
+      <RankedLines lines={groupedReasons(lines, words)} selected={line?.key ?? null} onSelect={onPick} />
+      <h3>Waiting time</h3>
       <AgeColumns bands={bands} />
       {line ? (
         <p className="ik-legend">

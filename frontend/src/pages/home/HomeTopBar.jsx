@@ -1,5 +1,4 @@
 import { Link } from 'react-router-dom'
-import PauseMotion from '../../components/band/PauseMotion'
 import Icon from '../../components/Icon'
 import NotificationCenter from '../../components/NotificationCenter'
 import UepMark from '../../components/UepMark'
@@ -36,20 +35,13 @@ function ExportButton({ queues }) {
  * `exportQueues` is the list of queue keys to export, or null when the user
  * may not export or nothing has loaded.
  */
-export default function HomeTopBar({ user, apps, phone, exportQueues, paused, onTogglePause, onSignOut }) {
+export default function HomeTopBar({ user, apps, phone, exportQueues, onSignOut, children }) {
   return (
     <header className="uh-top uep-chrome" data-testid="home-top-bar">
-      {!phone && (
-        <>
-          <Link to="/home" className="uh-brand" aria-label="UEP Home">
-            <UepMark size={36} ink />
-            <span>UEP</span>
-          </Link>
-          <GlobalSearch apps={apps} compact />
-        </>
-      )}
+      {!phone && <Link to="/home" className="uh-brand" aria-label="UEP Home"><UepMark size={36} ink /></Link>}
+      {children}
       <span className="uh-spacer" />
-      <PauseMotion paused={paused} onToggle={onTogglePause} />
+      {!phone && <GlobalSearch apps={apps} compact />}
       {exportQueues && <ExportButton queues={exportQueues} />}
       {!phone && (
         <>

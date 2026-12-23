@@ -111,8 +111,8 @@
 .pb-card > footer { display: grid; gap: 6px; padding-top: 14px; border-top: 1px solid var(--uep-hm-line); color: var(--uep-hm-sub); }
 .pb-card > footer .pb-load u { height: 8px; }
 .pb-card > footer .pb-load em { height: 14px; }
-.pb-act { display: flex; justify-content: center; align-items: center; min-height: 48px; }
-.ik-page .pb-act .ik-main-button { height: 48px; padding: 0 28px; font-size: 16px; animation: pb-rise 460ms 320ms var(--uep-ease-calm) backwards; }
+.ik-page .pb-act { flex: none; flex-direction: row; align-items: center; justify-content: space-between; gap: 16px; min-height: 64px; padding-block: 12px; }
+.ik-page .pb-act .ik-main-button { height: 40px; padding: 0 24px; }
 .pb-act p { font-size: 16px; font-weight: var(--uep-weight-medium); }
 @keyframes pb-rise { from { opacity: 0; transform: translateY(16px); } }
 @keyframes pb-call { 50% { box-shadow: 0 0 0 5px var(--uep-hm-soft); } }

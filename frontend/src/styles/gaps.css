@@ -36,6 +36,9 @@
 .gaps-key > span { display: flex; align-items: center; gap: 8px; }
 .ik-key.is-rest { background: var(--uep-ik-rest); }
 
+.ik-head:has(.gaps-total-of) .ik-aside { display: flex; align-items: center; gap: 8px; }
+.gaps-total-of { margin-left: 16px; }
+
 .gaps-empty { flex: 1; display: grid; align-content: center; justify-items: center; gap: 4px; padding: 24px 12px; color: var(--uep-hm-sub); text-align: center; }
 .gaps-empty b { color: var(--uep-hm-ink); font-size: 16px; line-height: 24px; }
 .ik-page .gaps-empty .ik-second-button { margin-top: 12px; color: var(--uep-hm-ink); text-decoration: none; }
@@ -65,8 +68,6 @@
 @keyframes gaps-back { from { opacity: 0; transform: translateX(-12px); } }
 
 /* ---- Screen sizes ---- */
-/* Side by side the two notes are as wide as the card: the colour of the squares above says red. */
-@media (max-width: 1440px) { .gaps-key:has(.is-waiting) .is-rejected { display: none; } }
 @media (max-width: 1340px) {
   .is-gaps h2 { font-size: 18px; }
   .is-gaps > header { padding: 0 10px; }

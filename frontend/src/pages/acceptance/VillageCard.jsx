@@ -66,7 +66,7 @@ export default function VillageCard({ authority, row, at, total, viewer, book, e
       </VillageHead>
     )}>
       {story && (
-        <div className="wk-body" tabIndex={0} role="region" aria-label="History">
+        <div className="wk-body" tabIndex={0} role="region" aria-label="Village history">
           {acts.length > 0 && (
             <button type="button" ref={backRef} className="wk-link av-back" onClick={hideStory}><Glyph name="back" size={18} />Back to the form</button>
           )}

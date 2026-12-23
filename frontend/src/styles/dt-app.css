@@ -113,6 +113,8 @@
 .dta-c-team { width: 148px; }
 .dta-c-open { width: 124px; }
 .dta-c-day { width: 88px; }
+/* A batch: the result and its reason get the room. */
+.dta-page .dta-wide .wk-rows { & .dta-c-site { width: 148px; } & .dta-c-villages { width: 84px; } & .dta-c-province { width: 136px; } & .dta-c-day { width: 76px; } }
 .dta-c-date { width: 104px; }
 .dta-c-times { width: 100px; }
 .dta-c-batch { width: 128px; }
@@ -345,9 +347,9 @@ html[data-uep-motion='reduce'] :is(.dta-split i, .dta-grow, .dta-act, .dta-wide,
 
 @media (min-width: 1500px) {
   .dta-c-code { width: 13%; }
-  .dta-c-site { width: max(168px, 19%); }
-  .dta-c-villages, .dta-c-pick { width: max(100px, 11%); }
-  .dta-c-province { width: max(140px, 17%); }
+  .dta-c-site { width: 25%; }
+  .dta-c-villages, .dta-c-pick { width: 11%; }
+  .dta-c-province { width: 18%; }
   .dta-c-con { width: 15%; }
   .dta-c-team { width: 18%; }
   .dta-c-open { width: 19%; }

@@ -7,7 +7,7 @@ const words = (kind, more) => eventWords({ kind, title: 'As the server says', ..
 describe('one event', () => {
   it('says what was rejected, in the words of the contractor', () => {
     expect(words('failed', { subject: '4G', detail: '4G: no power', actor: 'Pishro', aging: '2 days' }))
-      .toEqual({ icon: 'close', tone: 'bad', title: 'Rejected: 4G not normal', note: '4G: no power', by: 'Pishro, 2 days' })
+      .toEqual({ icon: 'close', tone: 'bad', title: 'Rejected: 4G not normal', note: '4G: no power', by: 'Pishro', aging: '2 days' })
   })
 
   it('names the team that got it and the team that fixed it', () => {

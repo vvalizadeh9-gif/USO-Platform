@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { Link, Outlet, useMatch, useSearchParams } from 'react-router-dom'
 import BandWaves from '../../components/band/BandWaves'
-import PauseMotion from '../../components/band/PauseMotion'
 import DetailsDrawer from '../../components/insights-kit/DetailsDrawer'
 import Glyph from '../../components/insights-kit/Glyph'
 import { useFileExport } from '../../components/insights-kit/useFileExport'
@@ -32,8 +31,8 @@ function ExportButton() {
     ? save('/explorer/sites/export', { ids: [site.params.workItemId] }, 'explorer_site.xlsx')
     : save('/explorer/sites/export', apiParams(readListState(params)), 'explorer_sites.xlsx'))
   return (
-    <button type="button" className="xp-word" aria-busy={busy} onClick={busy ? undefined : start}>
-      <Glyph name="download" /><span>{busy ? 'Preparing' : 'Export'}</span>
+    <button type="button" className="ik-icon-button" aria-busy={busy} aria-label={busy ? 'Preparing the export' : 'Export'} title="Export" onClick={busy ? undefined : start}>
+      <Glyph name="download" />
     </button>
   )
 }
@@ -41,28 +40,27 @@ function ExportButton() {
 /** Your own last actions, each with Undo for 2 minutes (?view=history). */
 function RecentPanel({ onClose }) {
   return (
-    <DetailsDrawer bySide path={[{ key: 'recent', name: 'History' }]} onClose={onClose} className="xp-panel is-recent"
-      summary="Your recent actions. Each one can be undone for 2 minutes.">
+    <DetailsDrawer bySide path={[{ key: 'recent', name: 'Your recent actions' }]} onClose={onClose} className="xp-panel is-recent"
+      summary="Each one can be undone for 2 minutes.">
       <RecentActions extra={{ tools: <></>, description: <></> }} />
     </DetailsDrawer>
   )
 }
 
-function TopBar({ paused, onTogglePause, onHistory }) {
+function TopBar({ placeRef, onHistory }) {
   const { phone } = useShell()
   const { user, logout } = useAuth()
   return (
     <header className="ik-top uep-chrome xp-top" data-testid="explorer-top-bar">
       {!phone && (
         <Link to="/home" className="ik-brand" aria-label="UEP Home">
-          <UepMark size={36} ink /><span>UEP</span>
+          <UepMark size={36} ink />
         </Link>
       )}
+      {!phone && <div ref={placeRef} className="xp-title" />}
       <ExplorerSearch />
-      <span className="ik-spacer" />
-      <button type="button" className="xp-word" onClick={onHistory}><Glyph name="history" /><span>History</span></button>
+      <button type="button" className="ik-icon-button" aria-label="Your recent actions" title="Your recent actions" onClick={onHistory}><Glyph name="undo" /></button>
       {can(user, FEATURE.EXPORTS) && <ExportButton />}
-      <PauseMotion paused={paused} onToggle={onTogglePause} />
       {!phone && (
         <>
           <NotificationCenter user={user} />
@@ -74,15 +72,15 @@ function TopBar({ paused, onTogglePause, onHistory }) {
 }
 
 /**
- * The frame of Explorer's two pages (UEP-81): the yellow band whose waves keep
- * moving (so it has a pause button), and a top bar with Explorer's own search.
+ * The frame of Explorer's two pages (UEP-81, UEP-91): the yellow band under one
+ * row with the page's title and filters (TitleRow) and Explorer's own search.
  * No side bar. It stays while the person goes from the list to a site and
- * back, so the search keeps the keyboard and the waves do not start again.
+ * back, so the search keeps the keyboard.
  */
 export default function ExplorerFrame() {
   useFillPage()
   useRegisterHeader()
-  const [paused, setPaused] = useState(false)
+  const [place, setPlace] = useState(null)
   const [params, setParams] = useSearchParams()
   const show = (view) => {
     const next = new URLSearchParams(params)
@@ -92,10 +90,10 @@ export default function ExplorerFrame() {
   }
   return (
     <WorkProvider>
-      <div className={`ik-page xp-page${paused ? ' is-paused' : ''}`}>
-        <div className="ik-band" aria-hidden="true"><div><BandWaves paused={paused} /></div></div>
-        <TopBar paused={paused} onTogglePause={() => setPaused(!paused)} onHistory={() => show('history')} />
-        <div className="ik-stage"><Outlet /></div>
+      <div className="ik-page xp-page is-full">
+        <div className="ik-band" aria-hidden="true"><div><BandWaves once /></div></div>
+        <TopBar placeRef={setPlace} onHistory={() => show('history')} />
+        <div className="ik-stage"><Outlet context={place} /></div>
       </div>
       {params.get('view') === 'history' && <RecentPanel onClose={() => show(null)} />}
     </WorkProvider>

@@ -11,16 +11,11 @@ const NowTag = ({ past }) => (past ? <span className="ik-tag">Now</span> : null)
 /** How long the remaining has waited; `line` is the chosen line of the last
  * card, or null for everything. */
 export function WaitingCard({ waiting, line, stream, unit, past, onClear, onOpen }) {
-  const { bands, noDate, total } = waiting
+  const { bands, total } = waiting
   const count = fmtCount(total)
   return (
     <InsightsCard area="wait" title="Waiting time"
-      beside={(
-        <>
-          {noDate > 0 && <span className="ik-quiet">{fmtCount(noDate)} with no date</span>}
-          <NowTag past={past} />
-        </>
-      )}
+      beside={<NowTag past={past} />}
       tools={(
         <>
           <span className="ik-quiet is-count">{count} remaining</span>

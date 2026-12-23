@@ -42,7 +42,7 @@ export default function RankingLines({ data, rows, label, onOpen, onHelp }) {
             <svg viewBox="0 0 100 100" preserveAspectRatio="none">
               {people.map((p) => <Line key={p.name} d={curveOf(p.at, people.length)} className={state(p)} {...point(p)} />)}
             </svg>
-            {people.map((p) => <Values key={p.name} person={p} count={people.length} className={state(p)} />)}
+            {people.map((p) => <Values key={p.name} person={p} count={people.length} className={`${state(p)}${p.at[2] === 0 && !p.reason ? ' is-winner' : ''}`} />)}
           </div>
           <ol className="rank-names" aria-hidden="true">
             {byGrade.map((p) => (

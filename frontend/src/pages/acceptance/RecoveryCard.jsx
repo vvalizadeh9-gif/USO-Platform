@@ -28,7 +28,7 @@ export default function RecoveryCard({ row, authority, onFailed }) {
           {rejected?.comment && <Fact name={authority + ' said'}><span dir="auto">{rejected.comment}</span></Fact>}
           <Fact name="Technologies">{row.tech}</Fact>
         </dl>
-        <h3>History</h3>
+        <h3>Village history</h3>
         <VillageStory villageId={row.village_id} authority={authority} />
       </div>
     </WorkCard>

@@ -10,18 +10,18 @@ const FIRST_DRAWN = 14
 
 /** Text a person wrote, in its own direction and font. */
 const Said = ({ children, className }) => (
-  <p className={className} {...(FARSI.test(children) ? { lang: 'fa', dir: 'rtl' } : {})}>{children}</p>
+  <p className={className} {...(FARSI.test(children) ? { lang: 'fa', dir: 'auto' } : {})}>{children}</p>
 )
 
 function Event({ event }) {
-  const { icon, tone, title, note, by } = eventWords(event)
+  const { icon, tone, title, note, by, aging } = eventWords(event)
   return (
     <li className={tone && `is-${tone}`}>
       <i><Glyph name={icon} size={16} /></i>
       <b>{title}</b>
       <time dateTime={event.at ?? undefined}>{gregorianText(event.at) ?? ''}</time>
       {note && <Said>{note}</Said>}
-      {by && <p className="is-by"><bdi>{by}</bdi></p>}
+      {(by || aging) && <p className="is-by">{by && <bdi>{by}</bdi>}{by && aging && ', '}{aging}</p>}
     </li>
   )
 }

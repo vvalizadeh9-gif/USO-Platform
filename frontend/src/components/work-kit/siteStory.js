@@ -35,7 +35,7 @@ export function eventWords(event) {
   const note = kind.note ? kind.note(event) : event.detail
   const by = event.actor && event.actor !== note ? event.actor : null
   const aging = event.aging?.replace(/ · /g, ', ')
-  return { icon: kind.icon, tone: kind.tone, title: kind.title(event), note: note || null, by: [by, aging].filter(Boolean).join(', ') || null }
+  return { icon: kind.icon, tone: kind.tone, title: kind.title(event), note: note || null, by, aging: aging || null }
 }
 
 const PHASES = {

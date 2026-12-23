@@ -113,9 +113,12 @@ export const isCommentOnly = (form, row) => form.act === 'comment'
   || (form.act === 'owner' && isSameReason(form, row))
   || (form.act === 'letter' && resultOf(form, row) === 'none')
 
+/** A letter's button stays grey until a result is entered. */
+export const needsResult = (form, row) => form.act === 'letter' && resultOf(form, row) === 'none'
+
 export const saveLabel = (form, row) => {
   if (form.act === 'recover') return 'Recovered'
-  if (isCommentOnly(form, row)) return 'Save comment'
+  if (form.act !== 'letter' && isCommentOnly(form, row)) return 'Save comment'
   return form.act === 'owner' ? 'Save change' : 'Submit and next'
 }
 

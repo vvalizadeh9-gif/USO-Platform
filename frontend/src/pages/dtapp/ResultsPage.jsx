@@ -72,7 +72,7 @@ function BatchList({ batches, chosen, onOpen }) {
 
 function Result({ site }) {
   if (!site.result) return <span className="dta-quiet">With the contractor</span>
-  const decided = site.decision && (site.result === 'Ready' ? 'Sent to drive test' : 'In the problematic basket')
+  const decided = site.decision && (site.result === 'Ready' ? 'Sent to drive test' : 'Sent to problematic')
   if (site.result === 'Ready') return <Outcome good note={decided}>Ready</Outcome>
   const why = site.not_normal.map((x) => [x.technology, x.comment].filter(Boolean).join(' ')).join(', ')
   return <Outcome note={decided || (why && <Fa>{why}</Fa>)}>Not ready</Outcome>
@@ -100,7 +100,7 @@ function BatchCard({ batch, sites, load, sort, onSort, decisions, readOnly }) {
     keys: taskIds,
     call: async () => {
       const { data } = await api.post('/hc/results/confirm', { task_ids: taskIds })
-      return { text: `${plural(taskIds.length, 'site')} ready for a drive test`, undoUrl: `/hc/results/confirm/${data.batch_id}/undo` }
+      return { text: `${plural(taskIds.length, 'site')} sent to drive test`, undoUrl: `/hc/results/confirm/${data.batch_id}/undo` }
     },
   })
   const send = (names) => decide({
@@ -108,7 +108,7 @@ function BatchCard({ batch, sites, load, sort, onSort, decisions, readOnly }) {
     way: 'back',
     call: async () => {
       await api.post('/hc/results/review-bulk', { task_ids: taskIds, problem_categories: names })
-      return { text: `${plural(taskIds.length, 'site')} sent to the problematic basket: ${names.join(', ')}` }
+      return { text: `${plural(taskIds.length, 'site')} sent to problematic: ${names.join(', ')}` }
     },
   })
 

@@ -53,9 +53,9 @@ export default function ResultsFoot({ sites, categories, busy, onClear, onConfir
           : 'Tick results to decide'}
       </p>
       <span className="dta-do">
-        <button type="button" className="ik-second-button" disabled={!sites.length || busy} onClick={() => setAsking(true)}>Problematic</button>
+        <button type="button" className="ik-second-button" disabled={!sites.length || busy} onClick={() => setAsking(true)}>Send to problematic</button>
         <button type="button" className="ik-main-button" disabled={!sites.length || bad > 0 || busy} aria-busy={busy || undefined}
-          title={bad ? 'Untick the sites that are not ready' : undefined} onClick={onConfirm}>Ready for drive test</button>
+          title={bad ? 'Untick the sites that are not ready' : undefined} onClick={onConfirm}>Send to drive test</button>
       </span>
     </>
   )

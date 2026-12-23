@@ -7,7 +7,7 @@ import StepPath from '../../components/work-kit/StepPath'
 import { slideIn } from '../../components/work-kit/motion'
 import { detailMessage } from '../../lib/apiError'
 import { PROOF_RULE } from '../../lib/letterFiles'
-import { footLine, isCommentOnly, partOfResult, problemLine, saveLabel } from './formModel'
+import { footLine, isCommentOnly, needsResult, partOfResult, problemLine, saveLabel } from './formModel'
 import LastEvent from './LastEvent'
 import LetterFields from './LetterFields'
 import { OwnerChoice, ReasonChoice } from './ReasonFields'
@@ -176,8 +176,8 @@ export default function VillageForm({ authority, row, viewer, acts, book, onDirt
       </form>
       <footer className="wk-foot">
         <p role="status" className={wrong ? 'is-bad' : foot.tone && `is-${foot.tone}`}>{wrong || foot.text}</p>
-        {form.act === 'recover' && <button type="button" className="ik-second-button" disabled={busy} onClick={() => save(true)}>Save comment</button>}
-        <button type="button" className="ik-main-button" title="Ctrl Enter" disabled={busy} onClick={() => save()}>{busy ? 'Saving' : saveLabel(form, row)}</button>
+        {(form.act === 'recover' || (needsResult(form, row) && form.comment.trim())) && <button type="button" className="ik-second-button" disabled={busy} onClick={() => save(true)}>Save comment</button>}
+        <button type="button" className="ik-main-button" title="Ctrl Enter" disabled={busy || needsResult(form, row)} onClick={() => save()}>{busy ? 'Saving' : saveLabel(form, row)}</button>
       </footer>
       {asking && <PartDialog part={part} authority={authority} onNo={() => setAsking(false)} onYes={() => { setAsking(false); send(false) }} />}
     </>
