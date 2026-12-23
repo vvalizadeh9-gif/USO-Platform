@@ -36,7 +36,7 @@ describe('matchPages', () => {
   it('finds a page by its label and every page of an app by the app name', () => {
     const apps = appsFor('PM')
     expect(matchPages(apps, 'problematic').map((p) => p.label)).toEqual(['Problematic'])
-    expect(matchPages(apps, 'monthly').map((p) => p.label)).toEqual(['Plans', 'History', 'Internal PIP'])
+    expect(matchPages(apps, 'monthly').map((p) => p.label)).toEqual(['Next month', 'This month', 'History'])
     expect(matchPages(apps, '  ')).toEqual([])
   })
 

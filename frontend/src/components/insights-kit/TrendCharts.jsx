@@ -23,7 +23,7 @@ function columnsOf(months, factsOf, marksOf) {
   })
 }
 
-function PlanLine({ months, y }) {
+export function PlanLine({ months, y }) {
   const points = pointsOf(months, (m) => m.plan, y)
   // One planned month alone is a short line of its own.
   const curve = points.length === 1 ? `M${points[0][0] - 0.4},${points[0][1]}h0.8` : smooth(points)

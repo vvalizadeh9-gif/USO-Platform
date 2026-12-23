@@ -275,21 +275,6 @@ def test_f4_letter_dates_outside_the_window_are_refused():
 
 
 # --------------------------------------------------------------------------
-# F6 -- plans for this month or next only
-# --------------------------------------------------------------------------
-def test_f6_a_plan_for_another_month_is_422(client):
-    sc = _login(client, "lab_sc")
-    year, month = jalali.current_shamsi_period()
-    r = client.post("/api/v1/pip/my", headers=sc, json={"year": 1399, "month": 1, "submit": False})
-    assert r.status_code == 422
-    assert r.json()["detail"] == "Plans can be sent for this month or next month only."
-    ny, nm = jalali.next_period(year, month)
-    for y, m in ((year, month), (ny, nm)):
-        ok = client.post("/api/v1/pip/my", headers=sc, json={"year": y, "month": m, "submit": False})
-        assert ok.status_code == 200, ok.text
-
-
-# --------------------------------------------------------------------------
 # F7 / F8 -- Ongoing on assignment, DT Done on import
 # --------------------------------------------------------------------------
 def _dt_status(code):

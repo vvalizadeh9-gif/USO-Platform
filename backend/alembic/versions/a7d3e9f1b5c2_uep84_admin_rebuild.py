@@ -15,7 +15,7 @@ Idempotent and reversible. Going back joins the keys again at the highest
 level of their tabs.
 
 Revision ID: a7d3e9f1b5c2
-Revises: d8b1f4c6a2e9
+Revises: a7c3e9d5b182
 Create Date: 2026-12-23
 """
 import logging
@@ -25,7 +25,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "a7d3e9f1b5c2"
-down_revision = "d8b1f4c6a2e9"
+down_revision = "a7c3e9d5b182"
 branch_labels = None
 depends_on = None
 

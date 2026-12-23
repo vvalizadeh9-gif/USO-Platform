@@ -1,40 +1,35 @@
-// The small marks the Monthly Plan pages share: a chip and the loading, error
-// and denied states. Status is never colour alone: the word is always there.
-import Icon from '../../components/Icon'
+import { InsightsFailed } from '../../components/insights-kit/PageStates'
+import { fmtSigned } from '../../components/insights-kit/format'
+import GrowBar from '../../components/work-kit/GrowBar'
+import WorkBones from '../../components/work-kit/WorkBones'
+import { EmptyNote } from '../../components/work-kit/WorkCard'
 
-/**
- * A small word in a pill (UEP-18). `tone` is `neutral` (default), `accent`,
- * `danger` or `approved` -- green, for Approved and nothing else.
- */
-export function Chip({ tone = 'neutral', children, ...rest }) {
+const part = (n, all) => Math.min(100, (n / Math.max(1, all)) * 100)
+
+/** A PIP inside the work its owner holds; the mark is the usual month. Drag it to change the PIP. */
+export function Load({ n, holds, usual, onDrag, onDrop }) {
   return (
-    <span className="mp2-chip" data-tone={tone} {...rest}>
-      {children}
+    <span className={`pb-load${n > holds ? ' is-over' : ''}${onDrag ? ' is-open' : ''}`} title={`Holds ${holds}, usually ${usual} a month`}>
+      <u aria-hidden="true"><GrowBar value={part(n, holds)} /><em style={{ left: `${part(usual, holds)}%` }} />{onDrag && <s style={{ left: `${part(n, holds)}%` }} />}</u>
+      {onDrag && <input type="range" min="0" max={holds} value={Math.min(n, holds)} tabIndex={-1} aria-hidden="true" onChange={(e) => onDrag(e.target.value)} onPointerUp={onDrop} />}
     </span>
   )
 }
 
-/** The same loading, error and denied states on every tab. */
-export function TabState({ state, what, onRetry }) {
-  if (state === 'denied') {
-    return <div className="mp-state">{`${what} are not open to your role.`}</div>
-  }
-  if (state === 'failed') {
-    return (
-      <div className="mp-state" role="alert">
-        {`Could not load ${what.toLowerCase()}.`}
-        {onRetry && (
-          <button type="button" className="mp-btn" onClick={onRetry}>
-            <Icon name="renew" size={16} /> Retry
-          </button>
-        )}
-      </div>
-    )
-  }
+/** Done out of the PIP; the mark is where an even pace is today. @param {{ x: object, at: number }} props x: from paceOf. */
+export function Pace({ x, at }) {
+  if (x.pip == null) return <span className="pb-pace"><span className="pb-n"><b>{x.done}</b></span><span className="pb-n">No PIP</span></span>
   return (
-    <div className="mp-state" role="status">
-      <span className="spinner" aria-hidden="true" />
-      {`Loading ${what.toLowerCase()}…`}
-    </div>
+    <span className={`pb-pace${x.late ? ' is-late' : ''}`}>
+      <span className="pb-n"><b>{x.done}</b> of {x.pip}</span>
+      <span className="pb-load"><u aria-hidden="true"><GrowBar value={part(x.done, x.pip)} /><em style={{ left: `${at}%` }} /></u></span>
+      <span className="pb-end">{fmtSigned(x.end - x.pip)}</span>
+    </span>
   )
+}
+
+/** What stands in the page's place until its months are here. */
+export function BoardState({ error, onRetry }) {
+  if (error === 'denied') return <div className="ik-card"><EmptyNote title="The PIPs are not open to your account">Ask an administrator if you need them.</EmptyNote></div>
+  return error ? <InsightsFailed what="The PIPs" onRetry={onRetry} /> : <WorkBones />
 }

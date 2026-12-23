@@ -73,11 +73,6 @@ export function canSeeInternalPip(user) {
   return can(user, FEATURE.INTERNAL_PIP)
 }
 
-// The Acceptance Dashboard's monthly target.
-export function canSetAcceptancePlan(user) {
-  return can(user, FEATURE.ACCEPTANCE_TARGET, 'edit')
-}
-
 // The Mojri card on Lifecycle Gaps ("ICT vs CRA vs Mojri tracker"). For
 // everyone else the server sends no Mojri figures at all.
 export function canSeeMojri(user) {

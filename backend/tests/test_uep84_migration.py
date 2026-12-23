@@ -12,7 +12,7 @@ import sqlalchemy as sa
 
 from tests.test_uep82_migration import _add, _migrate, _table, engine  # noqa: F401
 
-BEFORE, THIS = "d8b1f4c6a2e9", "a7d3e9f1b5c2"
+BEFORE, THIS = "a7c3e9d5b182", "a7d3e9f1b5c2"
 RANK = {"none": 0, "view": 1, "edit": 2}
 NOW = datetime.now(timezone.utc)
 

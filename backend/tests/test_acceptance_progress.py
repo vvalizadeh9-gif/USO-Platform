@@ -383,17 +383,13 @@ def test_today_and_month_lengths(world, today, expected):
 @pytest.mark.parametrize("stream, key", [("ICT", "ict"), ("CRA", "cra")])
 def test_ict_and_cra_internal_pip_round_trips_into_the_chart(client, world, stream, key):
     year, month, _ = jalali.to_shamsi_date(jalali.tehran_today())
-    r = client.put(
-        f"{PIP}/internal-target",
-        headers=world["pm"],
-        json={"stream": stream, "year": year, "month": month, "target_count": 7},
-    )
-    assert r.status_code == 200, r.text
-    read = client.get(
-        f"{PIP}/internal-target", headers=world["pm"],
-        params={"stream": stream, "year": year, "month": month},
-    )
-    assert read.json()["current"]["target_count"] == 7
+    with SessionLocal() as db:
+        from app.models.reference import User
+        from app.services import acceptance_plan
+
+        acceptance_plan.set_target(db, year=year, month=month, target_count=7, stream=stream,
+                                   user=db.query(User).filter_by(username="test_pm").one())
+        db.commit()
 
     body = client.get(f"{ACC}/progress", headers=world["pm"]).json()
     assert body["months"][-1][key]["internal_plan"] == 7
@@ -414,14 +410,6 @@ def test_ict_and_cra_contractor_pip_reaches_the_chart(world, stream, key):
     by = _progress("test_pm")["by"]
     assert by[(1405, 7)][key]["contractor_plan"] == 6
     assert by[(1405, 7)]["village"]["contractor_plan"] == 4  # ACCEPTANCE unchanged
-
-
-def test_unknown_stream_is_still_refused(client, world):
-    r = client.put(
-        f"{PIP}/internal-target", headers=world["pm"],
-        json={"stream": "HC", "year": 1405, "month": 7, "target_count": 1},
-    )
-    assert r.status_code == 422
 
 
 # ---------------------------------------------------------------------------

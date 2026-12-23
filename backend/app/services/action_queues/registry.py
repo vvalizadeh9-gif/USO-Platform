@@ -189,14 +189,17 @@ QUEUES: tuple[QueueDefinition, ...] = (
        "/submissions?view=follow-up", _STAFF, submissions.mojri_follow_up,
        holder=OTHERS, entity="submission_item", unit="villages", on_board=False),
     # --- Plans & Data ----------------------------------------------------
-    _q("plans_approve", Stage.PLANS, "Approve plans", "Plan approvals",
-       "/monthly-plan?tab=approvals", {PM}, plans.plans_to_approve,
-       holder=SELF, entity="plan", unit="plans"),
+    _q("plans_approve", Stage.PLANS, "Decide PIP comments", "PIP comments",
+       "/monthly-plan", {PM}, plans.pip_comments,
+       holder=SELF, entity="pip", unit="plans"),
+    _q("pip_answer", Stage.PLANS, "Answer your PIP", "Your PIP",
+       "/monthly-plan", {COORDINATOR}, plans.pips_to_answer,
+       holder=SELF, entity="pip", unit="plans"),
     _q("cpm_changes", Stage.PLANS, "Validate CPM changes", "CPM changes",
        "/admin?tab=validate", {PM}, plans.cpm_changes,
        holder=SELF, entity="cpm_change", unit="changes"),
-    _q("plan_submit", Stage.PLANS, "Submit monthly plan", "Monthly plan",
-       "/monthly-plan", {CONTRACTOR}, plans.monthly_plan_to_submit,
+    _q("plan_submit", Stage.PLANS, "Share your target", "Monthly target",
+       "/monthly-plan", {CONTRACTOR}, plans.target_to_share,
        sla=SlaKind.DEADLINE, date_kind="due", holder=SELF, entity="plan", unit="plans"),
 )
 

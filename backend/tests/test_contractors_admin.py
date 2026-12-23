@@ -169,7 +169,7 @@ def _names(client, headers, path, **params) -> list[str]:
     r = client.get(f"{API}{path}", headers=headers, params=params)
     assert r.status_code == 200, r.text
     rows = r.json()
-    rows = rows["rows"] if isinstance(rows, dict) else rows
+    rows = rows["contractors"] if isinstance(rows, dict) else rows
     return [c.get("name") or c.get("contractor_name") for c in rows]
 
 
@@ -177,16 +177,13 @@ def _names(client, headers, path, **params) -> list[str]:
     ("hc", "/hc/contractors/load", {}),
     ("dt", "/drive-test/contractors/load", {}),
     ("dt", "/reference/contractors", {"job": "dt"}),
-    ("plan", "/pip/queue", {"year": 1405, "month": 9, "stream": "DT"}),
-    ("acceptance", "/pip/queue", {"year": 1405, "month": 9, "stream": "ICT"}),
+    ("plan", "/pip/board", {"year": 1405, "month": 9}),
 ])
 def test_a_contractor_is_hidden_from_one_job_and_offered_for_the_others(client, pm, job, path, params):
     name = f"Only {job} {path}"
     cid = _contractor(name)
     assert name in _names(client, pm, path, **params)
-    everything_else = {j: False for j in ALL_JOBS if j != job}
-    needed = {"plan"} if job == "acceptance" else set()
-    client.patch(f"{URL}/{cid}", headers=pm, json={"jobs": {j: v for j, v in everything_else.items() if j not in needed}})
+    client.patch(f"{URL}/{cid}", headers=pm, json={"jobs": {j: False for j in ALL_JOBS if j != job}})
     assert name in _names(client, pm, path, **params), "hidden for other jobs only"
     client.patch(f"{URL}/{cid}", headers=pm, json={"jobs": {job: False}})
     assert name not in _names(client, pm, path, **params)

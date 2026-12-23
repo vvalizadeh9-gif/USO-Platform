@@ -2548,33 +2548,6 @@ a.dt-contractor-name:hover { text-decoration: underline; text-decoration-color: 
 }
 
 
-/* ===================================================================
-   Monthly plan (PIP) — the contractor's revision panel. The rest of the
-   contractor's screen is in monthly-plan.css (prefix cp-).
-   =================================================================== */
-.pip-lbl {
-  font-size: var(--uep-fs-caption);
-  text-transform: uppercase;
-  letter-spacing: 0.07em;
-  color: var(--uep-text-3);
-  font-weight: 600;
-}
-
-/* The PM's comment. Amber, and directly above the field that answers it. */
-.pip-note {
-  background: var(--uep-status-pending-soft);
-  border-radius: var(--uep-radius-control);
-  padding: 12px 14px;
-  margin-top: 14px;
-}
-.pip-note-who {
-  display: flex; align-items: center; gap: 6px;
-  font-size: var(--uep-fs-small); font-weight: 600; color: var(--uep-status-pending-ink);
-}
-.pip-note-msg { font-size: var(--uep-fs-body); color: var(--uep-status-pending-ink); opacity: 0.94; margin-top: 2px; }
-
-.pip-entry-field { display: flex; flex-direction: column; gap: 8px; }
-
 /* ---------- Acceptance dashboard ----------
    The Overview tab used to be small bordered cards inside bordered cards
    inside a grid — three frames around every number, and the reader had to
@@ -3039,27 +3012,6 @@ a.lifecycle-step:focus-visible { outline: 2px solid var(--uep-accent); outline-o
 @media (prefers-reduced-motion: reduce) {
   .cov *, .cov *::before, .cov *::after { animation: none !important; transition: none !important; }
 }
-
-
-/* ---------- Monthly Plan: the decision and history drawers ----------
-   (DecisionDrawer, HistoryDrawer). The tabs are in monthly-plan.css. */
-.mp-kpi-label { font-size: var(--uep-fs-caption); line-height: var(--uep-lh-caption); color: var(--uep-text-3); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mp-kpi-value { font-family: var(--uep-font-sans); font-size: var(--uep-fs-queue-count); font-weight: 700; line-height: 1.2; }
-
-.mp-drawer-scrim { position: fixed; inset: 0; background: rgba(20, 26, 24, 0.18); z-index: 60; }
-.mp-drawer {
-  position: fixed; top: 0; right: 0; bottom: 0; width: min(440px, 100vw); z-index: 61;
-  background: var(--uep-surface); border-inline-start: 1px solid var(--uep-border);
-  box-shadow: -12px 0 32px rgba(20, 35, 60, 0.14); display: flex; flex-direction: column;
-}
-.mp-drawer-head { display: flex; justify-content: space-between; align-items: flex-start; padding: 16px 18px; border-bottom: 1px solid var(--uep-border); }
-.mp-drawer-title { font-family: var(--uep-font-sans); font-size: var(--uep-fs-section); font-weight: 600; }
-.mp-drawer-body { padding: 14px 18px; overflow-y: auto; flex: 1; }
-.mp-drawer-figs { display: flex; gap: 22px; }
-.mp-drawer-note { margin-top: 12px; font-size: var(--uep-fs-small); }
-.mp-drawer-quote { display: block; margin-top: 4px; padding: 6px 10px; background: var(--uep-surface-subtle); border-radius: var(--uep-radius-tile); font-family: var(--uep-font-persian); }
-.mp-drawer-decide { margin-top: 14px; display: flex; flex-direction: column; gap: 8px; }
-.mp-drawer-decide .field span { font-size: var(--uep-fs-caption); color: var(--uep-text-2); }
 
 
 .cp-forced-note { margin: 0 0 var(--uep-space-16); font-size: var(--uep-fs-body); color: var(--uep-text-2); }

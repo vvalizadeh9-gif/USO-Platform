@@ -21,14 +21,16 @@ describe('app registry role filtering', () => {
     expect(dt.pages.map((p) => p.id)).toEqual(['hc-check', 'in-progress', 'my-submissions'])
   })
 
-  it('lists the Monthly plan pages in tab order, Plans first, staff-only past it', () => {
+  it('lists the Monthly plan pages in tab order, next month first, staff-only past it', () => {
     const pm = appsFor('PM').find((a) => a.id === 'monthly-plan')
-    expect(pm.pages.map((p) => p.label)).toEqual(['Plans', 'History', 'Internal PIP'])
-    expect(pm.pages[0].queues).toContain('plans_approve')
+    expect(pm.pages.map((p) => p.label)).toEqual(['Next month', 'This month', 'History'])
+    expect(pm.pages[0].queues).toEqual(['plans_approve', 'pip_answer', 'plan_submit'])
     const contractor = appsFor('Contractor').find((a) => a.id === 'monthly-plan')
     expect(contractor.pages.map((p) => p.id)).toEqual(['plans'])
     expect(locate(appsFor('PM'), '/monthly-plan', '').page.id).toBe('plans')
     expect(locate(appsFor('PM'), '/monthly-plan', '?tab=approvals').page.id).toBe('plans')
+    expect(locate(appsFor('PM'), '/monthly-plan', '?tab=internal').page.id).toBe('plans')
+    expect(locate(appsFor('PM'), '/monthly-plan', '?tab=run').page.id).toBe('run')
     expect(locate(appsFor('PM'), '/monthly-plan', '?tab=history').page.id).toBe('history')
   })
 

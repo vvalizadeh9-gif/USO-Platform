@@ -22,6 +22,7 @@ const PAGE_GLYPH = {
   'ict-filing': 'edit', 'cra-filing': 'edit', 'my-basket': 'tray', 'ict-validation': 'seal', 'cra-validation': 'seal',
   'hc-assign': 'assign', 'hc-checks': 'checks', 'dt-assign': 'assign', 'dt-tests': 'tests', submissions: 'submit',
   remediation: 'basket', history: 'history', 'hc-check': 'checks', 'in-progress': 'tests', 'my-submissions': 'submit',
+  plans: 'calendar', run: 'clock',
 }
 
 /** The caption of a group of pages, over its first page. */

@@ -1,28 +1,14 @@
-"""Contractor monthly plan (PIP): HTTP layer.
+"""Monthly plan (PIP): HTTP layer.
 
 A thin layer, as everywhere else in this codebase: it decides who is allowed
-to ask, translates a rule violation into a 400, and records the audit entry.
-Every rule lives in ``services/monthly_plan.py``.
+to ask and translates a rule violation into a 400. The rules, and the audit
+entry of every change, live in ``services/pip_board.py``.
 
-Two permission facts are worth stating here rather than leaving to be inferred
-from the decorators:
-
-**A contractor account can only ever reach its own contractor's plans.** Not
-because the response is filtered afterwards, but because no endpoint on this
-router takes a contractor id from the caller at all: the contractor side reads
-it off the authenticated account, and the PM side addresses a plan by its own
-primary key behind a role guard a contractor cannot pass. There is no request
-a contractor can construct that names another company.
-
-**Revisions go through the PM.** A contractor asks for a new number on an
-approved plan (``POST /my/revision-request``); the PM approves or returns it
-through the same two endpoints that decide a first submission. The approved
-number stays in force until the request is approved.
-
-**PM approves; Admin does not.** Deciding a contractor's monthly target is an
-operational act, and Admin is a systems role -- the separation of duties in
-ARCHITECTURE.md, which is deliberate and is the rule most often broken by a
-test that "fixes" a 403. Admin can read the queue, and cannot decide.
+* **Only the PM sets a PIP.** Admin does not: it is a systems role (the
+  separation of duties in ARCHITECTURE.md).
+* **A coordinator answers only their own**, and **a contractor reaches only
+  its own row**: no endpoint takes either id from them, it is read off the
+  account. A contractor never gets the Internal PIP.
 """
 from datetime import date
 
@@ -30,7 +16,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core import audit_actions, jalali
+from app.core import jalali
 from app.core.access import Area, Feature as F, allows, require_access
 from app.core.database import get_db
 from app.core.deps import (
@@ -39,37 +25,21 @@ from app.core.deps import (
 )
 from app.models.monthly_plan import (
     PLAN_STREAMS,
-    STATUS_APPROVED,
     STREAM_DT,
     ContractorMonthlyPlan,
 )
-from app.models.reference import Contractor, User
+from app.models.reference import User
 from app.schemas import (
-    InternalTargetOut,
-    InternalTargetPeriod,
-    InternalTargetWrite,
-    MonthlyPlanApproveAdjusted,
-    MonthlyPlanContext,
-    MonthlyPlanHistoryRow,
-    MonthlyPlanOut,
-    MonthlyPlanQueueOut,
-    MonthlyPlanQueueRow,
-    MonthlyPlanReturn,
-    MonthlyPlanRevisionRequest,
-    MonthlyPlanWrite,
-    MonthStanding,
-    PlanMonthPoint,
-    PlanningMonth,
-    PlanRevision,
-    PlanRevisionsOut,
+    PipAnswers,
+    PipBoardOut,
+    PipNumbers,
     PipOverviewOut,
-    PlanStream,
+    PipPeriod,
+    PipTarget,
     ScorecardOut,
 )
-from app.services import acceptance_plan as internal_targets
 from app.services import monthly_plan as plans
-from app.services import pip_export, pip_overview
-from app.services.audit import record_audit
+from app.services import pip_board, pip_export, pip_overview
 from app.services.drive_test_analytics import DriveTestAnalytics
 
 router = APIRouter(prefix="/pip", tags=["pip"])
@@ -77,13 +47,8 @@ router = APIRouter(prefix="/pip", tags=["pip"])
 #: UEP-25: every export also needs the "Export to Excel" feature.
 EXPORTER = Depends(require_access(F.EXPORTS))
 
-#: Who may read the PM's queue: the ``monthly_plan_queue`` feature (Admin >
-#: Access). Deliberately not a contractor by default, for whom this screen is
-#: a list of every competitor's commitments.
-#: Who may decide one. PM alone: the Coordinator may read the queue but the
-#: target is the PM's to set, and Admin does not perform operational acts.
+#: Who may set a PIP. PM alone: Admin does not perform operational acts.
 require_pm = require_access(F.PLAN_APPROVALS, "edit")
-require_queue_reader = require_access(F.MONTHLY_PLAN_QUEUE, "view")
 
 #: What a .xlsx is, on the wire. Same string the health-check and work-item
 #: downloads use.
@@ -95,20 +60,12 @@ XLSX_MEDIA_TYPE = (
 def _own_contractor(user: User) -> int:
     """The contractor this account acts for, or a 403.
 
-    A staff account has no ``contractor_id``, so it lands here too — which is
-    correct: ``/my`` is the contractor's own form, and there is no contractor
-    whose plan a PM would be filling in through it.
+    A staff account has no ``contractor_id``, so it lands here too.
     """
     try:
         return plans.acts_for_contractor(user)
     except PermissionError as exc:
         raise HTTPException(403, str(exc)) from None
-
-
-def _as_out(plan: ContractorMonthlyPlan) -> MonthlyPlanOut:
-    out = MonthlyPlanOut.model_validate(plan)
-    out.is_late = plans.is_late(plan)
-    return out
 
 
 def _guard(call):
@@ -120,317 +77,86 @@ def _guard(call):
 
 
 # ---------------------------------------------------------------------------
-# Contractor side
+# The board: a PIP for each coordinator and each contractor
 # ---------------------------------------------------------------------------
-@router.get("/my", response_model=MonthlyPlanContext)
-def my_plan(
+def _numbers(payload: PipNumbers) -> list[pip_board.Number]:
+    return [pip_board.Number(n.side, n.id, n.stream, n.count) for n in payload.numbers]
+
+
+@router.get("/board", response_model=PipBoardOut)
+def read_board(
     year: int = Query(..., description="Shamsi year, e.g. 1405"),
     month: int = Query(..., ge=1, le=12, description="Shamsi month, 1-12"),
-    stream: PlanStream = Query("DT", description="DT or ACCEPTANCE"),
     db: Session = Depends(get_db),
-    user: User = Depends(require_access(F.CONTRACTOR_PLAN, "edit")),
-) -> MonthlyPlanContext:
-    """This contractor's current plan for the month, plus the context to fill it in.
+    user: User = Depends(get_current_user),
+) -> PipBoardOut:
+    """One month's PIPs and the work behind them.
 
-    Three blocks, one request, because they are one screen: ``planning`` is
-    the month being filed for, ``current_month`` is where the running month
-    stands, and ``history`` is the six months behind it, both for the stream
-    asked about. DT's figures come from ``DriveTestAnalytics.scorecard`` and
-    the village streams' from ``acceptance_progress``, which are what the two
-    dashboards read, so no screen can report a figure another does not.
-
-    Returns ``plan: null`` rather than a 404 when nothing has been started.
-    Not having filed yet is the normal state on day one of the month, and it is
-    the state the form most needs to render.
+    A contractor gets its own row and never the coordinators' side, whose sum
+    is the Internal PIP. Staff get every row their access opens.
     """
-    contractor_id = _own_contractor(user)
+    if user.role.name == CONTRACTOR:
+        _own_contractor(user)
+    elif not allows(user, Area.MONTHLY_PLAN_QUEUE):
+        raise HTTPException(403, "You do not have permission to read plans")
     _guard(lambda: plans.validate_period(year, month))
-
-    plan = plans.current_plan(db, contractor_id, year, month, stream)
-    in_force = plans.in_force_plan(db, contractor_id, year, month, stream)
-    deadline = plans.deadline_for(year, month)
-
-    # The six months behind the planning month, the running one last. One call
-    # answers both this and ``current_month`` below.
-    months = (
-        plans.recent_months(db, user, contractor_id)
-        if stream == STREAM_DT
-        else plans.recent_village_months(db, user, contractor_id, stream)
-    )
-    running = months[-1]
-
-    return MonthlyPlanContext(
-        shamsi_year=year,
-        shamsi_month=month,
-        shamsi_month_name=jalali.month_name(month),
-        contractor_name=db.scalar(select(Contractor.name).where(Contractor.id == contractor_id)),
-        plan=_as_out(plan) if plan is not None else None,
-        previous_month_committed=plans.previous_approved_count(
-            db, contractor_id, year, month, stream
-        ),
-        open_assignments=plans.open_assignment_count(db, user),
-        deadline_shamsi=jalali.format_shamsi(deadline),
-        deadline_gregorian=deadline,
-        deadline_passed=plans.deadline_has_passed(year, month),
-        planning=PlanningMonth(
-            shamsi_year=year,
-            shamsi_month=month,
-            shamsi_month_name=jalali.month_name(month),
-            label=plans.month_label(year, month),
-            stream=stream,
-            version=plan.version if plan is not None else None,
-            status=plan.status if plan is not None else None,
-            committed_count=plan.committed_count if plan is not None else None,
-            return_comment=plan.return_comment if plan is not None else None,
-            returned_by=(
-                plans.decider_names(db, [plan]).get(plan.decided_by)
-                if plan is not None and plan.return_comment
-                else None
-            ),
-            deadline_shamsi=jalali.format_shamsi(deadline),
-            deadline_gregorian=deadline,
-            deadline_passed=plans.deadline_has_passed(year, month),
-            is_late=plans.is_late(plan) if plan is not None else False,
-            days_remaining=plans.days_remaining(year, month),
-            in_force_count=in_force.committed_count if in_force is not None else None,
-            in_force_version=in_force.version if in_force is not None else None,
-            revision_reason=plan.revision_reason if plan is not None else None,
-            revision_comment=plan.revision_comment if plan is not None else None,
-            asked_count=in_force.asked_count if in_force is not None else None,
-            decision_comment=in_force.decision_comment if in_force is not None else None,
-            revision_open=plans.revision_window_open(year, month),
-        ),
-        current_month=MonthStanding(
-            **{k: v for k, v in running.items() if k != "in_progress"},
-            pace_pct=plans.pace_percent(
-                running["shamsi_year"], running["shamsi_month"]
-            ),
-        ),
-        history=[
-            PlanMonthPoint(
-                shamsi_year=point["shamsi_year"],
-                shamsi_month=point["shamsi_month"],
-                shamsi_month_name=point["shamsi_month_name"],
-                label=point["label"],
-                assignment=point["assignment"],
-                pip=point["pip"],
-                delivered=point["delivered"],
-                in_progress=point["in_progress"],
-            )
-            for point in months
-        ],
-    )
+    return PipBoardOut(**pip_board.board(
+        db, user, (year, month), internal=allows(user, Area.INTERNAL_PIP)
+    ))
 
 
-@router.get("/my/history", response_model=list[MonthlyPlanHistoryRow])
-def my_history(
-    months: int = Query(6, ge=1, le=plans.MAX_HISTORY_MONTHS),
-    stream: PlanStream = Query("DT", description="DT or ACCEPTANCE"),
+@router.post("/target", status_code=204)
+def share_target(
+    payload: PipTarget,
     db: Session = Depends(get_db),
     user: User = Depends(require_access(F.CONTRACTOR_PLAN, "edit")),
-) -> list[MonthlyPlanHistoryRow]:
-    """This contractor's own last N Shamsi months, newest first.
-
-    No actuals yet: comparing a commitment against what was delivered needs a
-    settled rule for which month a drive test counts into, and that rule is
-    deliberately untouched here.
-    """
-    contractor_id = _own_contractor(user)
-    rows = []
-    for year, month, plan in plans.history(db, contractor_id, months, stream):
-        # The number in force, not the latest version's: a pending revision
-        # is a proposal, and this is a history of commitments.
-        in_force = plans.in_force_plan(db, contractor_id, year, month, stream)
-        rows.append(
-            MonthlyPlanHistoryRow(
-                shamsi_year=year,
-                shamsi_month=month,
-                shamsi_month_name=jalali.month_name(month),
-                committed_count=in_force.committed_count if in_force else None,
-                status=plan.status if plan is not None else None,
-                version=plan.version if plan is not None else None,
-            )
-        )
-    return rows
-
-
-@router.post("/my", response_model=MonthlyPlanOut)
-def save_my_plan(
-    payload: MonthlyPlanWrite,
-    db: Session = Depends(get_db),
-    user: User = Depends(require_access(F.CONTRACTOR_PLAN, "edit")),
-) -> MonthlyPlanOut:
-    """Save this month's plan as a draft, or hand it in.
-
-    There is one plan per contractor per month and this endpoint edits it. A
-    second account at the same company saving here updates the plan its
-    colleague started; nothing on this router can produce a competing one.
-    """
-    contractor_id = _own_contractor(user)
-    # UEP-24 F6: a plan is for the running Shamsi month or the next one.
-    if not plans.is_filing_period(payload.shamsi_year, payload.shamsi_month):
-        raise HTTPException(422, plans.FILING_PERIOD_MESSAGE)
-    existing = plans.current_plan(
-        db, contractor_id, payload.shamsi_year, payload.shamsi_month, payload.stream
-    )
-    before = plans.audit_snapshot(existing) if existing is not None else None
-
-    plan = _guard(
-        lambda: plans.save_plan(
-            db,
-            contractor_id=contractor_id,
-            user=user,
-            year=payload.shamsi_year,
-            month=payload.shamsi_month,
-            committed_count=payload.committed_count,
-            submit=payload.submit,
-            stream=payload.stream,
-        )
-    )
-
-    record_audit(
-        db,
-        user_id=user.id,
-        action=(
-            audit_actions.SUBMITTED if payload.submit
-            else (audit_actions.UPDATED if existing is not None else audit_actions.CREATED)
-        ),
-        module="PIP",
-        entity_type="ContractorMonthlyPlan",
-        entity_id=plan.id,
-        old_value=before,
-        new_value=plans.audit_snapshot(plan),
-    )
+) -> None:
+    """A contractor shares its own target. It only fills in the PM's number."""
+    _own_contractor(user)
+    _guard(lambda: pip_board.share_target(db, user, payload.period, payload.counts))
     db.commit()
-    return _as_out(plan)
 
 
-@router.post("/my/revision-request", response_model=MonthlyPlanOut)
-def request_revision(
-    payload: MonthlyPlanRevisionRequest,
-    db: Session = Depends(get_db),
-    user: User = Depends(require_access(F.CONTRACTOR_PLAN, "edit")),
-) -> MonthlyPlanOut:
-    """Ask the PM to change this month's approved number.
-
-    Writes a new version with status ``RevisionRequested``; the approved
-    version is not touched and stays in force until the PM approves the
-    request. Open for the running month only, until the end of day 15 on the
-    Tehran clock. The contractor is the caller's own -- this endpoint takes no
-    contractor id -- so the request can only ever be about the caller's
-    company.
-    """
-    contractor_id = _own_contractor(user)
-    previous = plans.current_plan(
-        db, contractor_id, payload.shamsi_year, payload.shamsi_month, payload.stream
-    )
-    before = plans.audit_snapshot(previous) if previous is not None else None
-
-    plan = _guard(
-        lambda: plans.request_revision(
-            db,
-            contractor_id=contractor_id,
-            user=user,
-            year=payload.shamsi_year,
-            month=payload.shamsi_month,
-            stream=payload.stream,
-            committed_count=payload.committed_count,
-            reason=payload.reason,
-            comment=payload.comment,
-        )
-    )
-
-    record_audit(
-        db,
-        user_id=user.id,
-        action=audit_actions.SUBMITTED,
-        module="PIP",
-        entity_type="ContractorMonthlyPlan",
-        entity_id=plan.id,
-        old_value=before,
-        new_value=plans.audit_snapshot(plan),
-    )
+@router.post("/assign", status_code=204)
+def assign_pips(
+    payload: PipNumbers, db: Session = Depends(get_db), user: User = Depends(require_pm)
+) -> None:
+    """The PM gives every coordinator and contractor their PIPs, once a month."""
+    _guard(lambda: pip_board.assign(db, user, payload.period, _numbers(payload)))
     db.commit()
-    return _as_out(plan)
 
 
-# ---------------------------------------------------------------------------
-# PM side
-# ---------------------------------------------------------------------------
-@router.get("/queue", response_model=MonthlyPlanQueueOut)
-def queue(
-    year: int = Query(..., description="Shamsi year, e.g. 1405"),
-    month: int = Query(..., ge=1, le=12, description="Shamsi month, 1-12"),
-    stream: PlanStream = Query("DT", description="DT or ACCEPTANCE"),
-    standing: bool = Query(
-        True, description="false skips the running month's figures (current_month, and each row's assignment, pip and delivered)"
-    ),
+@router.post("/decide", status_code=204)
+def decide_pips(
+    payload: PipNumbers, db: Session = Depends(get_db), user: User = Depends(require_pm)
+) -> None:
+    """The PM keeps or changes PIPs after assigning them: approved at once."""
+    _guard(lambda: pip_board.decide(db, user, payload.period, _numbers(payload)))
+    db.commit()
+
+
+@router.post("/answer", status_code=204)
+def answer_pips(
+    payload: PipAnswers,
     db: Session = Depends(get_db),
-    user: User = Depends(require_queue_reader),
-) -> MonthlyPlanQueueOut:
-    """Every contractor's standing for the month, filed or not.
+    user: User = Depends(require_access(F.INTERNAL_PIP, "view")),
+) -> None:
+    """A coordinator confirms their own PIPs or asks for another number.
 
-    Closed to contractors: this is a list of what every other company in the
-    programme has committed to, and no contractor has any business reading it.
+    No request names a coordinator: only the caller's own PIPs can be answered.
     """
-    rows = _guard(lambda: plans.queue_rows(db, year, month, stream))
-    in_force = plans.approved_pip_in_force(db, year, month, stream)
+    answers = {a.stream: (a.count, a.comment) if a.comment else None for a in payload.answers}
+    _guard(lambda: pip_board.answer(db, user, payload.period, answers))
+    db.commit()
 
-    # The month now running, for every contractor this caller may see. Same
-    # service the contractor's own screen reads, so a figure here and a figure
-    # there cannot disagree about the same company and month.
-    # The running month is a full scorecard computation, and the Plans page
-    # does not read it: ``standing=false`` answers with zeros instead.
-    if standing:
-        running = plans.running_month(db, user)
-    else:
-        ry, rm = jalali.current_shamsi_period()
-        running = {
-            "shamsi_year": ry, "shamsi_month": rm, "shamsi_month_name": jalali.month_name(rm),
-            "label": plans.month_label(ry, rm), "assignment": 0, "carried_in": 0,
-            "newly_assigned": 0, "pip": None, "delivered": 0, "pace_pct": 0.0, "rows": {},
-        }
-    standing = running["rows"]
 
-    return MonthlyPlanQueueOut(
-        shamsi_year=year,
-        shamsi_month=month,
-        shamsi_month_name=jalali.month_name(month),
-        label=plans.month_label(year, month),
-        stream=stream,
-        deadline_shamsi=jalali.format_shamsi(plans.deadline_for(year, month)),
-        deadline_passed=plans.deadline_has_passed(year, month),
-        days_remaining=plans.days_remaining(year, month),
-        current_month=MonthStanding(
-            **{k: v for k, v in running.items() if k != "rows"}
-        ),
-        rows=[
-            MonthlyPlanQueueRow(
-                contractor_id=contractor.id,
-                contractor_name=contractor.name,
-                plan_id=plan.id if plan is not None else None,
-                status=plan.status if plan is not None else None,
-                committed_count=plan.committed_count if plan is not None else None,
-                previous_month_committed=previous,
-                version=plan.version if plan is not None else None,
-                submitted_at=plan.submitted_at if plan is not None else None,
-                is_late=plans.is_late(plan) if plan is not None else False,
-                return_comment=plan.return_comment if plan is not None else None,
-                in_force_count=in_force.get(contractor.id),
-                revision_reason=plan.revision_reason if plan is not None else None,
-                revision_comment=plan.revision_comment if plan is not None else None,
-                asked_count=plan.asked_count if plan is not None else None,
-                decision_comment=plan.decision_comment if plan is not None else None,
-                # A contractor the running month never touched has no row in
-                # the scorecard, which is an answer and not a gap: they held
-                # nothing and delivered nothing.
-                assignment=standing.get(contractor.id, {}).get("available", 0),
-                pip=standing.get(contractor.id, {}).get("pip"),
-                delivered=standing.get(contractor.id, {}).get("delivered", 0),
-            )
-            for contractor, plan, previous in rows
-        ],
-    )
+@router.post("/remind", status_code=204)
+def remind_coordinators(
+    payload: PipPeriod, db: Session = Depends(get_db), user: User = Depends(require_pm)
+) -> None:
+    """Notify the coordinators who have not answered yet."""
+    pip_board.remind(db, payload.period)
+    db.commit()
 
 
 #: Who may read the overview: the ``internal_pip`` feature. Not Admin by
@@ -462,118 +188,6 @@ def overview(
     except (pip_overview.OverviewError, plans.PlanError) as exc:
         raise HTTPException(400, str(exc)) from None
     return PipOverviewOut(**data)
-
-
-def _load_plan(plan_id: int, db: Session) -> ContractorMonthlyPlan:
-    plan = db.get(ContractorMonthlyPlan, plan_id)
-    if plan is None:
-        raise HTTPException(404, "Plan not found")
-    return plan
-
-
-@router.post("/{plan_id}/approve", response_model=MonthlyPlanOut)
-def approve_plan(
-    plan_id: int,
-    db: Session = Depends(get_db),
-    user: User = Depends(require_pm),
-) -> MonthlyPlanOut:
-    """Lock a submitted plan, or a revision request, as the month's target.
-
-    PM only. Admin gets a 403 here by design — see the module docstring. A
-    revision request can only be approved up to the end of day 15; after it,
-    the approved plan is final and the request can only be returned.
-    """
-    plan = _load_plan(plan_id, db)
-    before = plans.audit_snapshot(plan)
-    _guard(lambda: plans.approve(db, plan=plan, user=user))
-
-    record_audit(
-        db,
-        user_id=user.id,
-        action=audit_actions.APPROVED,
-        module="PIP",
-        entity_type="ContractorMonthlyPlan",
-        entity_id=plan.id,
-        old_value=before,
-        new_value=plans.audit_snapshot(plan),
-    )
-    db.commit()
-    return _as_out(plan)
-
-
-@router.post("/{plan_id}/approve-adjusted", response_model=MonthlyPlanOut)
-def approve_plan_adjusted(
-    plan_id: int,
-    payload: MonthlyPlanApproveAdjusted,
-    db: Session = Depends(get_db),
-    user: User = Depends(require_pm),
-) -> MonthlyPlanOut:
-    """Approve a submitted plan at a different number, with the reason.
-
-    PM only. The adjustment is made at the moment of approval on a Submitted
-    row; the asked number is kept beside the approved one. A rule violation is
-    a 422 here (the number is the same, the comment is empty, the row is not
-    Submitted) -- "as asked" is plain ``/approve``.
-    """
-    plan = _load_plan(plan_id, db)
-    before = plans.audit_snapshot(plan)
-    try:
-        plans.approve_adjusted(
-            db,
-            plan=plan,
-            user=user,
-            committed_count=payload.committed_count,
-            comment=payload.comment,
-        )
-    except plans.PlanError as exc:
-        raise HTTPException(422, str(exc)) from None
-
-    record_audit(
-        db,
-        user_id=user.id,
-        action=audit_actions.APPROVED,
-        module="PIP",
-        entity_type="ContractorMonthlyPlan",
-        entity_id=plan.id,
-        old_value=before,
-        new_value=plans.audit_snapshot(plan),
-    )
-    db.commit()
-    return _as_out(plan)
-
-
-@router.post("/{plan_id}/return", response_model=MonthlyPlanOut)
-def return_plan(
-    plan_id: int,
-    payload: MonthlyPlanReturn,
-    db: Session = Depends(get_db),
-    user: User = Depends(require_pm),
-) -> MonthlyPlanOut:
-    """Send a submitted plan or a revision request back, with the reason.
-
-    A returned revision leaves the approved version in force. PM only, and the
-    comment is required: a number returned without one tells
-    the contractor that the PM disagreed and nothing about what to write
-    instead.
-    """
-    plan = _load_plan(plan_id, db)
-    before = plans.audit_snapshot(plan)
-    _guard(
-        lambda: plans.return_plan(db, plan=plan, user=user, comment=payload.comment)
-    )
-
-    record_audit(
-        db,
-        user_id=user.id,
-        action=audit_actions.RETURNED,
-        module="PIP",
-        entity_type="ContractorMonthlyPlan",
-        entity_id=plan.id,
-        old_value=before,
-        new_value=plans.audit_snapshot(plan),
-    )
-    db.commit()
-    return _as_out(plan)
 
 
 # ---------------------------------------------------------------- scorecard
@@ -629,7 +243,7 @@ def _revision_counts(
     returned and handed in again is not one. Narrowed to the caller's own
     company in the query for a contractor account.
     """
-    from sqlalchemy import func, select, tuple_
+    from sqlalchemy import func, tuple_
 
     stmt = (
         select(
@@ -748,195 +362,3 @@ def scorecard_export(
             "Content-Disposition": f'attachment; filename="pip-scorecard-{stamp}.xlsx"'
         },
     )
-
-
-@router.get("/revisions", response_model=PlanRevisionsOut)
-def revisions(
-    year: int = Query(..., description="Shamsi year"),
-    month: int = Query(..., ge=1, le=12),
-    contractor_id: int | None = Query(
-        None, description="Staff only; a contractor always reads their own"
-    ),
-    stream: PlanStream = Query("DT", description="DT or ACCEPTANCE"),
-    db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
-) -> PlanRevisionsOut:
-    """Every version of one contractor's plan for one stream and month, oldest first.
-
-    Each version says who handed it in or asked for it and when, who decided
-    it and when, and which one is in force.
-
-    Nothing is reconstructed here: the table already keeps a row per version,
-    which is what the append-on-revision rule exists for. This reads them.
-
-    ``contractor_id`` is ignored for a contractor account, which always reads
-    its own -- so the parameter cannot become the request that names another
-    company, and a contractor passing one gets their own plan back rather than
-    an error that would confirm the other id exists.
-    """
-    if user.role.name == CONTRACTOR:
-        contractor_id = _own_contractor(user)
-    else:
-        if not allows(user, Area.MONTHLY_PLAN_QUEUE):
-            raise HTTPException(403, "You do not have permission to read plans")
-        if contractor_id is None:
-            raise HTTPException(400, "contractor_id is required")
-
-    _guard(lambda: plans.validate_period(year, month))
-    rows = plans.all_versions(db, contractor_id, year, month, stream)
-    contractor = db.get(Contractor, contractor_id)
-    if contractor is None:
-        raise HTTPException(404, "No such contractor")
-
-    who = plans.user_names(
-        db, {p.decided_by for p in rows} | {p.submitted_by for p in rows}
-    )
-    approved = [p.version for p in rows if p.status == STATUS_APPROVED]
-    in_force_version = max(approved) if approved else None
-    return PlanRevisionsOut(
-        contractor_id=contractor_id,
-        contractor_name=contractor.name,
-        stream=stream,
-        shamsi_year=year,
-        shamsi_month=month,
-        shamsi_month_name=jalali.month_name(month),
-        revisions=[
-            PlanRevision(
-                version=p.version,
-                status=p.status,
-                committed_count=p.committed_count,
-                is_current=p.is_current,
-                in_force=p.version == in_force_version,
-                is_late=plans.is_late(p),
-                return_comment=p.return_comment,
-                revision_reason=p.revision_reason,
-                revision_comment=p.revision_comment,
-                submitted_by=who.get(p.submitted_by),
-                submitted_at=p.submitted_at,
-                submitted_shamsi=jalali.format_shamsi(
-                    p.submitted_at.date() if p.submitted_at else None
-                ),
-                decided_at=p.decided_at,
-                decided_shamsi=jalali.format_shamsi(
-                    p.decided_at.date() if p.decided_at else None
-                ),
-                decided_by=who.get(p.decided_by),
-            )
-            for p in rows
-        ],
-    )
-
-
-# ---------------------------------------------------------------------------
-# MTN internal target: the PM's own number per stream, not a contractor's PIP
-# ---------------------------------------------------------------------------
-def _target_period(target, names: dict[int, str]) -> InternalTargetPeriod:
-    return InternalTargetPeriod(
-        stream=target.stream,
-        shamsi_year=target.shamsi_year,
-        shamsi_month=target.shamsi_month,
-        shamsi_month_name=jalali.month_name(target.shamsi_month),
-        version=target.version,
-        target_count=target.target_count,
-        set_by=names.get(target.set_by),
-        set_at=target.set_at,
-        note=target.note,
-    )
-
-
-@router.get("/internal-target", response_model=InternalTargetOut)
-def internal_target(
-    stream: PlanStream = Query(..., description="DT or ACCEPTANCE"),
-    year: int | None = Query(None, description="Shamsi year; the running month if omitted"),
-    month: int | None = Query(None, ge=1, le=12),
-    months: int = Query(12, ge=1, le=internal_targets.MAX_HISTORY_MONTHS),
-    db: Session = Depends(get_db),
-    user: User = Depends(require_queue_reader),
-) -> InternalTargetOut:
-    """One stream's MTN internal target for a month, the month before, and history.
-
-    Staff only, for every stream: this is what MTN commits to management, set
-    against the contractors' own PIPs, and no contractor reads it here.
-    (``GET /acceptance/plan`` keeps its own, older read rule for the
-    Acceptance target; it is unchanged.)
-
-    ``DT`` is a monthly amount; ``ACCEPTANCE`` is cumulative.
-    """
-    if (year is None) != (month is None):
-        raise HTTPException(400, "Give both year and month, or neither")
-    if year is None:
-        year, month = jalali.current_shamsi_period()
-    _guard(lambda: plans.validate_period(year, month))
-
-    current = internal_targets.get_current_target(db, year, month, stream)
-    prev_year, prev_month = jalali.previous_period(year, month)
-    previous = internal_targets.get_current_target(db, prev_year, prev_month, stream)
-    history = internal_targets.recent_targets(
-        db, upto_year=year, upto_month=month, months=months, stream=stream
-    )
-    names = plans.user_names(
-        db, {t.set_by for t in [current, previous, *history] if t is not None}
-    )
-    return InternalTargetOut(
-        stream=stream,
-        shamsi_year=year,
-        shamsi_month=month,
-        shamsi_month_name=jalali.month_name(month),
-        current=_target_period(current, names) if current is not None else None,
-        previous=_target_period(previous, names) if previous is not None else None,
-        history=[_target_period(t, names) for t in history],
-    )
-
-
-@router.put("/internal-target", response_model=InternalTargetPeriod)
-def set_internal_target(
-    payload: InternalTargetWrite,
-    db: Session = Depends(get_db),
-    user: User = Depends(require_pm),
-) -> InternalTargetPeriod:
-    """Set one stream's MTN internal target for one Shamsi month.
-
-    PM only; Admin gets 403, like every other operational decision on this
-    router. Always appends a new version -- the number a month was measured
-    against is never rewritten.
-    """
-    before = internal_targets.get_current_target(
-        db, payload.shamsi_year, payload.shamsi_month, payload.stream
-    )
-    try:
-        target = internal_targets.set_target(
-            db,
-            year=payload.shamsi_year,
-            month=payload.shamsi_month,
-            target_count=payload.target_count,
-            user=user,
-            note=payload.note,
-            stream=payload.stream,
-        )
-    except ValueError as exc:
-        raise HTTPException(400, str(exc)) from None
-
-    record_audit(
-        db,
-        user_id=user.id,
-        action=audit_actions.CREATED,
-        module="PIP",
-        entity_type="AcceptanceMonthlyTarget",
-        entity_id=target.id,
-        old_value=(
-            {"target_count": before.target_count, "version": before.version}
-            if before is not None
-            else None
-        ),
-        new_value={
-            "stream": target.stream,
-            "shamsi_year": target.shamsi_year,
-            "shamsi_month": target.shamsi_month,
-            "target_count": target.target_count,
-            "version": target.version,
-        },
-        reason=target.note,
-    )
-    db.commit()
-    db.refresh(target)
-    return _target_period(target, plans.user_names(db, {target.set_by}))

@@ -1,188 +1,104 @@
-// The Monthly Plan staff page (UEP-18): each of its three pages fits one screen
-// at 1440x900 and at 1366x768 without the page scrolling (the lists, bands and
-// tables scroll inside themselves), carries no serious axe violation, and a
-// decision changes the number, asks for a comment and keeps the focus ring.
+// The monthly plan in a browser: the whole workflow of a month, one person
+// after another on the same server.
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
-import { CONTRACTOR } from './fixtures.js'
+import { SHAMSI_MONTHS_EN, currentShamsiPeriod, planningPeriod } from '../src/lib/shamsi.js'
+import { CONTRACTOR, PM } from './fixtures.js'
 import { signIn } from './mockApi.js'
-import { ALL, pipMy } from './planFixtures.js'
+import { pipBoard } from './pipServer.js'
 
-const TABS = [
-  { name: 'Plans', path: '/monthly-plan', ready: (page) => page.getByRole('group', { name: 'Needs your decision' }) },
-  { name: 'History', path: '/monthly-plan?tab=history', ready: (page) => page.getByRole('group', { name: 'Worst first' }) },
-  { name: 'Internal PIP', path: '/monthly-plan?tab=internal', ready: (page) => page.getByText('MTN Internal PIP').first() },
-]
+const COORDINATOR = { ...PM, id: 21, username: 'sara', full_name: 'Sara Ahmadi', role: { id: 6, name: 'Coordinator' } }
+const NEXT = SHAMSI_MONTHS_EN[planningPeriod().month - 1]
+const NOW = SHAMSI_MONTHS_EN[currentShamsiPeriod().month - 1]
 
-async function open(page, tab) {
-  await signIn(page)
-  await page.goto(tab.path)
-  // The first visit compiles the page on the dev server.
-  await expect(tab.ready(page).first()).toBeVisible({ timeout: 20000 })
-  await page.waitForLoadState('networkidle')
-  await page.waitForTimeout(300)
-}
-
-for (const viewport of [
-  { width: 1440, height: 900 },
-  { width: 1366, height: 768 },
-]) {
-  test.describe(`Monthly Plan ${viewport.width}×${viewport.height}`, () => {
-    test.use({ viewport })
-
-    for (const tab of TABS) {
-      test(`${tab.name} does not scroll the page`, async ({ page }) => {
-        await open(page, tab)
-        const doc = await page.evaluate(() => ({
-          sh: document.scrollingElement.scrollHeight,
-          sw: document.scrollingElement.scrollWidth,
-          ih: window.innerHeight,
-          iw: window.innerWidth,
-        }))
-        expect(doc.sh).toBeLessThanOrEqual(doc.ih)
-        expect(doc.sw).toBeLessThanOrEqual(doc.iw)
-        const [sh, ch] = await page.locator('.page-body').evaluate((el) => [el.scrollHeight, el.clientHeight])
-        expect(sh).toBeLessThanOrEqual(ch)
-
-        if (process.env.SCREENSHOTS) {
-          await page.screenshot({
-            path: `${process.env.SCREENSHOTS}/mp-${tab.name.replace(/\W+/g, '-')}-${viewport.width}.png`,
-          })
-        }
-      })
-    }
-  })
-}
-
-test.describe('Monthly Plan behaviour', () => {
-  test.use({ viewport: { width: 1440, height: 900 } })
-
-  test('Plans lists every waiting contractor, and a changed number asks for a comment', async ({ page }) => {
-    await open(page, TABS[0])
-    await expect(page.getByRole('group', { name: 'Needs your decision' }).getByRole('button')).toHaveCount(7)
-    await expect(page.getByLabel('Comment')).toHaveCount(0)
-
-    const dt = page.getByRole('region', { name: 'DT delivery' }).last()
-    await dt.getByRole('button', { name: 'Increase' }).click()
-    await expect(dt.getByLabel(/Comment/)).toBeVisible()
-    await expect(dt.getByRole('button', { name: /^Increase to \d+$/ })).toBeDisabled()
-    await dt.getByLabel(/Comment/).fill('Capacity allows more')
-    await expect(dt.getByRole('button', { name: /^Increase to \d+$/ })).toBeEnabled()
-    await dt.getByRole('button', { name: 'Decrease' }).click()
-    await expect(dt.getByLabel(/Comment/)).toHaveCount(0)
-  })
-
-  test('the stepper buttons show the focus ring from the keyboard', async ({ page }) => {
-    await open(page, TABS[0])
-    const plus = page.getByRole('region', { name: 'DT delivery' }).last().getByRole('button', { name: 'Increase' })
-    await plus.focus()
-    await page.keyboard.press('Tab')
-    await page.keyboard.press('Shift+Tab')
-    await expect(plus).toBeFocused()
-    const outline = await plus.evaluate((el) => getComputedStyle(el).outlineStyle)
-    expect(outline).not.toBe('none')
-  })
-
-  for (const tab of TABS) {
-    test(`${tab.name} has no serious axe violations`, async ({ page }) => {
-      await open(page, tab)
-      const { violations } = await new AxeBuilder({ page })
-        .include('.mp-page')
-        .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
-        .analyze()
-      const serious = violations.filter((v) => ['serious', 'critical'].includes(v.impact))
-      expect(serious.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(', ')}`)).toEqual([])
-    })
+/** What is wrong with a page: it scrolls, a word is cut, or axe finds something. */
+async function problems(page) {
+  await page.waitForTimeout(1300) // the entrance
+  const { violations } = await new AxeBuilder({ page }).include('.ik-page').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
+  const wide = []
+  for (const [width, height] of [[1440, 900], [1366, 768], [1280, 585], [390, 844]]) {
+    await page.setViewportSize({ width, height })
+    if (process.env.SCREENSHOTS) await page.screenshot({ path: `${process.env.SCREENSHOTS}/mp-${await page.title()}-${Date.now() % 1e6}-${width}.png` })
+    const over = await page.evaluate(() => [document.scrollingElement.scrollWidth - innerWidth, innerWidth > 1000 ? document.scrollingElement.scrollHeight - innerHeight : 0])
+    if (Math.max(...over) > 1) wide.push(`${width}: ${over}`)
   }
-})
-
-// UEP-39: the contractor's own page, one screen with every status on it.
-const STATUSES = {
-  mixed: undefined,
-  empty: ALL({ status: null, committed_count: null }),
-  returned: ALL({
-    status: 'Returned', committed_count: 60, returned_by: 'Ali Karimi',
-    return_comment: 'در ماه گذشته تعداد کمی تحویل شد؛ لطفاً عددی نزدیک‌تر به ۳۰ ارسال کنید و دلیل آن را بنویسید.',
-  }),
-  approved: ALL({ status: 'Approved', committed_count: 40, asked_count: 55, decision_comment: 'Too high for the sites held' }),
-}
-
-async function openOwn(page, plans) {
-  await signIn(page, CONTRACTOR)
-  if (plans) {
-    await page.route('**/api/v1/pip/my?*', (route) => route.fulfill({ json: pipMy(route.request().url(), plans) }))
-  }
-  await page.goto('/monthly-plan?year=1405&month=10')
-  await expect(page.getByRole('heading', { name: /^Your plan for/ })).toBeVisible({ timeout: 20000 })
-  await page.waitForLoadState('networkidle')
-  await page.waitForTimeout(300)
-}
-
-const ownAxe = async (page) => {
-  await page.waitForTimeout(400)
-  const { violations } = await new AxeBuilder({ page }).include('.cp-page').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
-  return violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(', ')}`)
-}
-
-for (const [width, height] of [[1440, 900], [1366, 768]]) {
-  for (const [name, plans] of Object.entries(STATUSES)) {
-    test(`the contractor page (${name}) fits ${width}×${height} with no axe violations`, async ({ page }) => {
-      await page.setViewportSize({ width, height })
-      await openOwn(page, plans)
-      const fits = await page.evaluate(() => {
-        const over = (el) => [el.scrollHeight - el.clientHeight, el.scrollWidth - el.clientWidth]
-        return {
-          page: [document.scrollingElement.scrollHeight - innerHeight, document.scrollingElement.scrollWidth - innerWidth],
-          inner: ['.page-body', '.cp-cards', '.cp-standing'].map((q) => over(document.querySelector(q))),
-          plot: document.querySelector('.cp-plot').clientHeight,
-        }
-      })
-      if (process.env.SCREENSHOTS) await page.screenshot({ path: `${process.env.SCREENSHOTS}/cp-${name}-${width}.png` })
-      for (const px of [...fits.page, ...fits.inner.flat()]) expect(px).toBeLessThanOrEqual(1)
-      expect(fits.plot).toBeGreaterThan(80)
-      expect(await ownAxe(page)).toEqual([])
-    })
-  }
-}
-
-test('the contractor page: the switch, the month list, the revision panel and history', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 })
-  await openOwn(page)
-  await page.getByRole('button', { name: 'CRA', exact: true }).click()
-  await expect(page.getByText('12 of 97 villages CRA approved this month · 3 behind pace')).toBeVisible()
-  // The readout sits above the plot, so it never covers a bar.
-  const last = page.locator('.cp-col-hit').last()
-  await last.hover()
-  const tip = await page.locator('.cp-tip').boundingBox()
-  const plot = await page.locator('.cp-plot').first().boundingBox()
-  expect(tip.y + tip.height).toBeLessThanOrEqual(plot.y)
-  if (process.env.SCREENSHOTS) await page.screenshot({ path: `${process.env.SCREENSHOTS}/cp-tip.png` })
+  return [...violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(', ')}`), ...wide]
+}
 
-  await page.getByRole('button', { name: /choose a month/ }).click()
-  await expect(page.getByRole('dialog', { name: 'Choose a month' })).toBeVisible()
-  if (process.env.SCREENSHOTS) await page.screenshot({ path: `${process.env.SCREENSHOTS}/cp-months.png` })
-  expect(await ownAxe(page)).toEqual([])
-  await page.keyboard.press('Escape')
+test('a month from the contractor’s target to an approved PIP, and then followed', async ({ browser }) => {
+  test.setTimeout(120000)
+  const server = pipBoard()
+  const enter = async (user, path = '/monthly-plan') => {
+    const page = await (await browser.newContext({ viewport: { width: 1366, height: 768 } })).newPage()
+    await signIn(page, user)
+    await server.serve(page, user)
+    await page.goto(path)
+    return page
+  }
 
-  await page.getByRole('button', { name: 'Ask the PM to change the آذر plan' }).click()
-  const ask = page.getByRole('button', { name: 'Request revision' })
-  await expect(ask).toHaveCount(4)
-  await ask.first().click()
-  await expect(page.getByRole('button', { name: 'Send to PM' })).toBeVisible()
-  await page.waitForTimeout(400)
-  if (process.env.SCREENSHOTS) await page.screenshot({ path: `${process.env.SCREENSHOTS}/cp-revision.png` })
-  await page.getByRole('button', { name: 'Close', exact: true }).last().click()
-  await page.getByRole('button', { name: 'Drive tests history' }).click()
-  await expect(page.getByText('Revision history')).toBeVisible()
-  await page.waitForTimeout(400)
-  if (process.env.SCREENSHOTS) await page.screenshot({ path: `${process.env.SCREENSHOTS}/cp-history.png` })
-})
+  // 1. The contractor shares a target. It never sees the Internal PIP.
+  const contractor = await enter(CONTRACTOR)
+  await expect(contractor.getByRole('heading', { name: `Your target for ${NEXT}` })).toBeVisible({ timeout: 20000 })
+  await contractor.getByRole('textbox', { name: 'Your target, Drive tests' }).fill('25')
+  expect(await problems(contractor)).toEqual([])
+  await contractor.getByRole('button', { name: 'Share my target' }).click()
+  await expect(contractor.getByText('The PM now sets your PIP')).toBeVisible()
+  await expect(contractor.getByText('Internal PIP')).toHaveCount(0)
 
-test('the contractor page stacks and scrolls under 1100px', async ({ page }) => {
-  await page.setViewportSize({ width: 1024, height: 768 })
-  await openOwn(page)
-  const [plan, standing] = await page.locator('.cp-panel').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top))
-  expect(standing).toBeGreaterThan(plan + 200)
-  expect(await page.evaluate(() => document.scrollingElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
-  if (process.env.SCREENSHOTS) await page.screenshot({ path: `${process.env.SCREENSHOTS}/cp-1024.png` })
+  // 2. The PM finds it in the Contractor PIP, changes it, and assigns both.
+  const pm = await enter(PM)
+  const field = (name) => pm.getByRole('textbox', { name })
+  await expect(field(/^Drive tests, پیشرو فن/)).toHaveValue('25')
+  await field(/^Drive tests, پیشرو فن/).fill('22')
+  await expect(pm.getByText('asked 25')).toBeVisible()
+  await field(/^Drive tests, Sara Ahmadi/).fill('40')
+  expect(await problems(pm)).toEqual([])
+  await pm.getByRole('button', { name: 'Assign both PIPs' }).click()
+  await expect(pm.getByText(/^Waiting for Sara Ahmadi/)).toBeVisible()
+  expect(server.calls.at(-1)[1].numbers).toHaveLength(30) // four coordinators and six contractors, three streams
+  await expect(pm.getByRole('button', { name: 'Assign both PIPs' })).toHaveCount(0)
+
+  // 3. A coordinator confirms two and asks for another number, with a reason.
+  const coordinator = await enter(COORDINATOR)
+  await coordinator.getByRole('region', { name: 'Drive tests' }).getByRole('button', { name: 'Comment' }).click()
+  await coordinator.getByRole('textbox', { name: 'Your number, Drive tests' }).fill('32')
+  await coordinator.getByRole('button', { name: 'Confirm 2, send 1 comment' }).click()
+  await expect(coordinator.getByText('Write a few words.')).toBeVisible()
+  await coordinator.getByRole('textbox', { name: 'Why?' }).fill('Two roads are closed')
+  expect(await problems(coordinator)).toEqual([])
+  await coordinator.getByRole('button', { name: 'Confirm 2, send 1 comment' }).click()
+  await expect(coordinator.getByRole('region', { name: 'Drive tests' }).getByText('You asked 32')).toBeVisible()
+
+  // 4. The PM takes the number, and approves the rest without an answer.
+  await pm.reload()
+  await expect(pm.getByText('Two roads are closed')).toBeVisible()
+  expect(await problems(pm)).toEqual([])
+  await pm.getByRole('button', { name: 'Set 32' }).click()
+  await expect(field('Drive tests, Sara Ahmadi, approved')).toHaveValue('32')
+  await pm.getByRole('button', { name: 'Approve without an answer' }).click()
+  // The two that Sara confirmed are as good as approved.
+  await expect(pm.getByText(`Every PIP of ${NEXT} is approved`)).toBeVisible()
+  // A number changed later is saved, and approved, when the PM leaves it.
+  await field(/^ICT, Sara Ahmadi/).fill('18')
+  await field(/^ICT, Sara Ahmadi/).press('Tab')
+  await expect(pm.getByText('Sara Ahmadi: 18 is approved')).toBeVisible()
+  expect(server.calls.at(-1)).toEqual(['decide', { numbers: [{ side: 'coordinator', id: 21, stream: 'ICT', count: 18 }] }])
+
+  // Each of them sees the word of the PM.
+  await coordinator.reload()
+  await expect(coordinator.getByText('Your PIP is approved')).toBeVisible()
+  await contractor.reload()
+  await expect(contractor.getByRole('heading', { name: `Your PIP for ${NEXT}` })).toBeVisible()
+  await expect(contractor.getByText('You asked 25')).toBeVisible()
+
+  // 5. This month is followed against both PIPs.
+  await pm.getByRole('link', { name: 'This month' }).click()
+  await expect(pm.getByRole('heading', { name: `${NOW} PIP` })).toBeVisible()
+  await expect(pm.getByText('Most behind: Reza Moradi')).toBeVisible()
+  await expect(pm.locator('.pb-row', { hasText: 'Reza Moradi' }).locator('.is-late')).toHaveCount(1)
+  expect(await problems(pm)).toEqual([])
+  await pm.getByRole('link', { name: 'History' }).click()
+  await expect(pm.getByRole('rowheader', { name: 'Assigned' })).toBeVisible()
+  expect(await problems(pm)).toEqual([])
 })

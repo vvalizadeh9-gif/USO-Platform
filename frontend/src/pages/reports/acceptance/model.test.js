@@ -192,7 +192,7 @@ describe('monthView (the PIP card)', () => {
   it('tells a contractor with no approved plan why, and where to fix it', () => {
     const view = (over) => monthView(progress({ internalVisible: false, rows: { 7: stream({ approved: 1, ...over }) } }), 'village', '1405-07', { isContractor: true })
     expect(view({ plans_waiting: 4 }).missing).toEqual({ title: 'No approved PIP for مهر', line: '4 monthly plans are waiting for you', to: '/monthly-plan' })
-    expect(view({ plans_waiting: 0, plan_submitted: true }).missing.line).toBe('Your plan is waiting for the PM’s approval')
+    expect(view({ plans_waiting: 0, plan_submitted: true }).missing.line).toBe('The PM has not set your PIP yet')
     expect(view({ plans_waiting: 0 }).plans[0]).toMatchObject({ noPlan: true, act: 1 })
   })
 

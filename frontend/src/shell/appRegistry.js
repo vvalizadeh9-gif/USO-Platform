@@ -179,11 +179,11 @@ export const APPS = Object.freeze([
     group: 'planning',
     need: canOpenMonthlyPlan,
     pages: [
-      // Plans is the page's default (no ?tab=) and took over Approvals; a
-      // contractor lands on their own filing page at the same address.
-      { id: 'plans', label: 'Plans', route: '/monthly-plan', queues: ['plans_approve', 'plan_submit'], also: ['/monthly-plan?tab=plans', '/monthly-plan?tab=approvals'], icon: 'calendar' },
+      // Next month is the page's default (no ?tab=): the PM's board, and a
+      // coordinator's or contractor's own numbers. Old tabs still land on it.
+      { id: 'plans', label: 'Next month', route: '/monthly-plan', queues: ['plans_approve', 'pip_answer', 'plan_submit'], also: ['/monthly-plan?tab=plans', '/monthly-plan?tab=approvals', '/monthly-plan?tab=internal'], icon: 'calendar' },
+      { id: 'run', label: 'This month', route: '/monthly-plan?tab=run', need: F.MONTHLY_PLAN_QUEUE, icon: 'meter' },
       { id: 'history', label: 'History', route: '/monthly-plan?tab=history', need: F.INTERNAL_PIP, icon: 'recently-viewed' },
-      { id: 'internal', label: 'Internal PIP', route: '/monthly-plan?tab=internal', need: F.INTERNAL_PIP, icon: 'meter' },
     ],
   },
   {

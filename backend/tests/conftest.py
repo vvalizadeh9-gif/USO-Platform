@@ -200,3 +200,19 @@ def login_form(client, username: str = "admin", password: str = "Admin@12345") -
         "captcha_token": challenge["token"],
         "captcha_answer": challenge["num1"] + challenge["num2"],
     }
+
+
+def seed_plan(contractor_id: int, year: int, month: int, count: int, *,
+              stream: str = "DT", status: str = "Approved") -> None:
+    """Append one version of a contractor's plan, for any month."""
+    from app.core.database import SessionLocal
+    from app.models.monthly_plan import ContractorMonthlyPlan as Plan
+
+    with SessionLocal() as db:
+        old = db.query(Plan).filter_by(contractor_id=contractor_id, stream=stream,
+                                       shamsi_year=year, shamsi_month=month).all()
+        for p in old:
+            p.is_current = False
+        db.add(Plan(contractor_id=contractor_id, stream=stream, shamsi_year=year, shamsi_month=month,
+                    version=len(old) + 1, is_current=True, committed_count=count, status=status))
+        db.commit()

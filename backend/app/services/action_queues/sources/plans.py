@@ -5,122 +5,56 @@ that list these items cannot count differently.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from collections.abc import Iterable
 from datetime import date, datetime, time
 
-from sqlalchemy import Select, and_, or_, select
+from sqlalchemy import Select, select, tuple_
 from sqlalchemy.orm import Session
 
 from app.core import jalali
 from app.models.acceptance import CpmChangeRequest
-from app.models.monthly_plan import (
-    PLAN_STREAMS,
-    STATUS_DRAFT,
-    STATUS_RETURNED,
-    STATUS_REVISION_REQUESTED,
-    STATUS_REVISION_RETURNED,
-    STATUS_SUBMITTED,
-    ContractorMonthlyPlan,
-)
-from app.models.reference import Contractor, User
+from app.models.coordinator_pip import PIP_ASSIGNED, PIP_COMMENTED, CoordinatorPip
+from app.models.monthly_plan import STATUS_APPROVED, STATUS_SUBMITTED, ContractorMonthlyPlan
+from app.models.reference import User
 from app.models.workitem import Site, WorkItem
 from app.services import monthly_plan as plans
 from app.services.action_queues.context import QueueContext
 from app.services.action_queues.sla import TEHRAN
 from app.services.action_queues.types import OwnerRef, PendingItem
+from app.services.pip_board import STREAMS
 from app.services.visibility import visible_work_item_ids
 
 PM_OWNER = OwnerRef("role", None, "PM")
 
 
-# --------------------------------------------------------------------------
 # Shared queries
 # --------------------------------------------------------------------------
-def plans_awaiting_pm(
-    db: Session, today: date | None = None
-) -> list[tuple[ContractorMonthlyPlan, str]]:
-    """Decisions waiting on the PM: plans Submitted for the month being planned
-    (next month) and revision requests on the month now running.
-
-    The same definition as the Monthly plan Approvals page (UEP-13 §3.2), so
-    Home, the rail badge and the page header show one number. A Submitted
-    plan for any other month is not on that page and is not counted.
-    ``today`` is the Tehran wall-clock day (the platform's clock by default).
-    """
-    running = jalali.to_shamsi(today or jalali.tehran_today())
-    planning = jalali.next_period(*running)
-    plan = ContractorMonthlyPlan
-    return [
-        tuple(row)
-        for row in db.execute(
-            select(plan, Contractor.name)
-            .join(Contractor, Contractor.id == plan.contractor_id)
-            .where(
-                plan.is_current.is_(True),
-                or_(
-                    and_(
-                        plan.status == STATUS_SUBMITTED,
-                        plan.shamsi_year == planning[0],
-                        plan.shamsi_month == planning[1],
-                    ),
-                    and_(
-                        plan.status == STATUS_REVISION_REQUESTED,
-                        plan.shamsi_year == running[0],
-                        plan.shamsi_month == running[1],
-                    ),
-                ),
-            )
-        ).all()
-    ]
-
-
-def plan_clock(plan: ContractorMonthlyPlan) -> datetime | None:
-    return plan.submitted_at or plan.decided_at or plan.updated_at
-
-
-@dataclass(frozen=True)
-class PlanGaps:
-    """What one contractor owes on plans for the running month."""
-
-    period: tuple[int, int]
-    #: Returned plans (or revisions) still inside the window to answer them.
-    returned: list[ContractorMonthlyPlan]
-    #: Streams with no plan filed (a draft is not filed).
-    missing: list[str]
-
-
-def contractor_plan_gaps(db: Session, contractor_id: int, today: date) -> PlanGaps:
-    running = jalali.to_shamsi_date(today)[:2]
-
-    returned = []
-    for plan in db.execute(
-        select(ContractorMonthlyPlan).where(
-            ContractorMonthlyPlan.contractor_id == contractor_id,
-            ContractorMonthlyPlan.is_current.is_(True),
-            ContractorMonthlyPlan.status.in_([STATUS_RETURNED, STATUS_REVISION_RETURNED]),
+def _pips(db: Session, status: str, now: datetime) -> Iterable[CoordinatorPip]:
+    """Current coordinator PIPs in one status, for the running and next month."""
+    running = jalali.to_shamsi_date(now.astimezone(TEHRAN).date())[:2]
+    months = [running, jalali.next_period(*running)]
+    return db.execute(
+        select(CoordinatorPip).where(
+            CoordinatorPip.is_current.is_(True),
+            CoordinatorPip.status == status,
+            tuple_(CoordinatorPip.shamsi_year, CoordinatorPip.shamsi_month).in_(months),
         )
-    ).scalars():
-        period = (plan.shamsi_year, plan.shamsi_month)
-        if plan.status == STATUS_REVISION_RETURNED:
-            if plans.revision_window_open(*period, today=today):
-                returned.append(plan)
-        elif period >= running:
-            returned.append(plan)
+    ).scalars()
 
-    filed = {
-        stream
-        for stream, status in db.execute(
-            select(ContractorMonthlyPlan.stream, ContractorMonthlyPlan.status).where(
+
+def missing_targets(db: Session, contractor_id: int, period: tuple[int, int]) -> list[str]:
+    """Streams with neither a shared target nor a PIP for the month."""
+    known = set(
+        db.execute(
+            select(ContractorMonthlyPlan.stream).where(
                 ContractorMonthlyPlan.contractor_id == contractor_id,
-                ContractorMonthlyPlan.shamsi_year == running[0],
-                ContractorMonthlyPlan.shamsi_month == running[1],
-                ContractorMonthlyPlan.is_current.is_(True),
+                ContractorMonthlyPlan.shamsi_year == period[0],
+                ContractorMonthlyPlan.shamsi_month == period[1],
+                ContractorMonthlyPlan.status.in_([STATUS_SUBMITTED, STATUS_APPROVED]),
             )
-        ).all()
-        if status != STATUS_DRAFT
-    }
-    missing = [s for s in PLAN_STREAMS if s not in filed]
-    return PlanGaps(running, returned, missing)
+        ).scalars()
+    )
+    return [s for s in STREAMS if s not in known]
 
 
 def pending_change_requests(db: Session, user: User) -> list[CpmChangeRequest]:
@@ -160,10 +94,16 @@ def _end_of_day(day: date) -> datetime:
     return datetime.combine(day, time.max, tzinfo=TEHRAN)
 
 
-def plans_to_approve(ctx: QueueContext) -> list[PendingItem]:
+def pip_comments(ctx: QueueContext) -> list[PendingItem]:
+    """The coordinators who asked for another number, waiting on the PM."""
+    return [PendingItem(p.id, p.set_at, owner=PM_OWNER) for p in _pips(ctx.db, PIP_COMMENTED, ctx.now)]
+
+
+def pips_to_answer(ctx: QueueContext) -> list[PendingItem]:
+    """A coordinator's own PIPs that have no answer yet."""
     return [
-        PendingItem(plan.id, plan_clock(plan), owner=PM_OWNER)
-        for plan, _name in plans_awaiting_pm(ctx.db)
+        PendingItem(p.id, p.set_at, owner=OwnerRef("coordinator", ctx.user.id, ctx.user.full_name))
+        for p in _pips(ctx.db, PIP_ASSIGNED, ctx.now) if p.coordinator_id == ctx.user.id
     ]
 
 
@@ -174,35 +114,25 @@ def cpm_changes(ctx: QueueContext) -> list[PendingItem]:
     ]
 
 
-def _plan_items(ctx: QueueContext, contractor_id: int, today: date) -> list[PendingItem]:
-    gaps = contractor_plan_gaps(ctx.db, contractor_id, today)
-    owner = ctx.contractor(contractor_id)
-    deadline = _end_of_day(plans.deadline_for(*gaps.period))
-    items = [
-        PendingItem(f"{contractor_id}:{stream}:{gaps.period[0]}-{gaps.period[1]}", None,
-                    due_at=deadline, owner=owner)
-        for stream in gaps.missing
+def _target_items(ctx: QueueContext, contractor_id: int, period: tuple[int, int]) -> list[PendingItem]:
+    due = _end_of_day(plans.deadline_for(*period))
+    return [
+        PendingItem(f"{contractor_id}:{stream}:{period[0]}-{period[1]}", None, due_at=due,
+                    owner=ctx.contractor(contractor_id))
+        for stream in missing_targets(ctx.db, contractor_id, period)
     ]
-    for plan in gaps.returned:
-        if plan.status == STATUS_REVISION_RETURNED:
-            due = _end_of_day(jalali.from_shamsi_date(
-                plan.shamsi_year, plan.shamsi_month, plans.REVISION_CUTOFF_DAY))
-        else:
-            due = _end_of_day(plans.deadline_for(plan.shamsi_year, plan.shamsi_month))
-        items.append(PendingItem(plan.id, plan_clock(plan), due_at=due, owner=owner))
-    return items
 
 
-def monthly_plan_to_submit(ctx: QueueContext) -> list[PendingItem]:
-    """Streams not yet filed for the running month, and returned plans.
+def target_to_share(ctx: QueueContext) -> list[PendingItem]:
+    """Streams the contractor has shared no target for, for next month.
 
-    Due on the plan deadline (day 3); a returned revision is due on the last
-    day it may still be revised. For staff, every contractor who files plans.
+    Due on the plan deadline (day 3 of the month). For staff, every contractor
+    who has had a plan. A month the PM has assigned has nothing left to share.
     """
     # The board's own clock, not the wall clock: a digest run for a given day
-    # must see that day's running month.
-    today = ctx.now.astimezone(TEHRAN).date()
+    # must see that day's months.
+    period = jalali.next_period(*jalali.to_shamsi_date(ctx.now.astimezone(TEHRAN).date())[:2])
     if ctx.is_contractor:
-        return _plan_items(ctx, ctx.user.contractor_id, today)
+        return _target_items(ctx, ctx.user.contractor_id, period)
     filers = ctx.db.execute(select(ContractorMonthlyPlan.contractor_id).distinct()).scalars()
-    return [item for cid in filers for item in _plan_items(ctx, cid, today)]
+    return [item for cid in filers for item in _target_items(ctx, cid, period)]

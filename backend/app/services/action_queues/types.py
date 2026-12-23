@@ -148,7 +148,7 @@ HOLDERS: tuple[str, ...] = ("self", "others", "reminder")
 #: say which site, village and province each item is (``details.py``).
 EntityKind = Literal[
     "work_item", "hc_task", "remediation", "drive_test", "village",
-    "submission_item", "case", "plan", "cpm_change", "none",
+    "submission_item", "case", "plan", "pip", "cpm_change", "none",
 ]
 
 

@@ -24,32 +24,22 @@ export function contractorsOf(months) {
 
 // ---------------------------------------------------------------------------
 // The History page (UEP-18): PIP, actual delivery and assignment per
-// contractor across one Shamsi year, for both streams.
+// contractor across one Shamsi year, one stream at a time.
 // ---------------------------------------------------------------------------
 
-/**
- * The History page's year read: GET /pip/overview for the two streams it
- * shows, so the server computes neither ICT, CRA nor the attention list.
- */
-export function historyParams(year) {
-  return { period: 'year', year, month: 1, streams: 'dt,acceptance' }
+/** One stream's year: GET /pip/overview for that stream alone, so the server
+ * computes nothing the page does not show. `streamYear` is STREAMS[].year. */
+export function yearRequest(streamYear, year) {
+  return { url: '/pip/overview', params: { period: 'year', year, month: 1, streams: streamYear } }
 }
+
+/** The programme as a whole, in the shape of one contractor's months. */
+export const ALL = 'all'
+export const monthsOfAll = (months) =>
+  (months ?? []).map((m) => ({ ...m, contractors: [{ id: ALL, name: 'All contractors', plan: m.plan, delivered: m.delivered }] }))
 
 /** Below this share of PIP a contractor is "behind" and shown red. */
 export const BEHIND_PERCENT = 85
-
-/** "+5", "−3" or "±0": a signed difference with a real minus sign. */
-export function signedNumber(n) {
-  return n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : '±0'
-}
-
-/** The twelve Shamsi months in three letters, for the chart and table columns. */
-const SHORT_MONTHS = ['فرو', 'ارد', 'خرد', 'تیر', 'مرد', 'شهر', 'مهر', 'آبا', 'آذر', 'دی', 'بهم', 'اسف']
-
-/** "فرو" for 1: a Shamsi month short enough for twelve columns. */
-export function shortMonthName(month) {
-  return SHORT_MONTHS[Number(month) - 1] ?? String(month ?? '')
-}
 
 /**
  * One contractor's year for one stream: twelve months of
@@ -91,23 +81,11 @@ export function contractorYear(months, contractorId, assignedBy = null) {
   }
 }
 
-/**
- * The left list: every contractor the year names with the year's share of PIP
- * delivered for each stream (`{ dt, acceptance }` keyed like `streams`), worst
- * first by the lower of the two. A contractor with no share sorts last.
- */
-export function worstFirst(streams) {
-  const people = new Map()
-  for (const [key, months] of Object.entries(streams)) {
-    for (const { id, name } of contractorsOf(months)) {
-      const entry = people.get(id) ?? { id, name, pct: {} }
-      entry.pct[key] = contractorYear(months, id).total.pct
-      people.set(id, entry)
-    }
-  }
-  const low = (p) => {
-    const present = Object.values(p.pct).filter((v) => v != null)
-    return present.length ? Math.min(...present) : Infinity
-  }
-  return [...people.values()].sort((a, b) => (low(a) === low(b) ? a.name.localeCompare(b.name) : low(a) - low(b)))
+/** Every contractor the year names with their year's total, worst first; one
+ * with nothing to judge comes last. */
+export function worstFirst(months) {
+  const low = (p) => p.total.pct ?? Infinity
+  return contractorsOf(months)
+    .map((c) => ({ ...c, total: contractorYear(months, c.id).total }))
+    .sort((a, b) => (low(a) === low(b) ? a.name.localeCompare(b.name) : low(a) - low(b)))
 }

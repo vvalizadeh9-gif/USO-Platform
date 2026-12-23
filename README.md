@@ -325,7 +325,7 @@ everywhere (Home, rail counts, Health check / Drive test pages, remediation due
 dates, the digest); no deploy or restart. History lists every change and Revert
 undoes one. The API is `PUT /api/v1/admin/sla-policies` with
 `{"changes": [{"step_key": "dt_review", "days": 2, "expected_days": 1}]}`.
-The monthly plan keeps its day-3 deadline.
+A contractor's monthly target keeps its day-3 deadline.
 
 ### Changing a region's coordinator
 
@@ -380,7 +380,7 @@ or region role. The table below is the day-one default.
 | Lifecycle gaps | ✅ | own scope | ✅ (read-only) | own scope | own provinces | ❌ |
 | Drive test and Acceptance dashboards | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ |
 | Acceptance (Filing) | ✅ | ✅ | read | ✅ | ❌ | ❌ |
-| Monthly plan | ✅ | read | read | own plan | ❌ | ❌ |
+| Monthly plan | ✅ | own PIP, read | read | own target and PIP | ❌ | ❌ |
 | Drive test app | ✅ | ✅ | — | own work | ❌ | Fix queue only |
 | Explorer and header search | all sites | own provinces | all sites | own sites | own provinces | **all sites, read-only** |
 | Landing page | Home | Home | Drive test dashboard | Home | **Home — region variant** | **Home — work variant** |

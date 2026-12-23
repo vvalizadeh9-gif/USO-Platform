@@ -43,7 +43,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from app.core import jalali  # noqa: E402
 from app.core.database import SessionLocal  # noqa: E402
-from tests.conftest import create_schema, login_form  # noqa: E402
+from tests.conftest import create_schema, login_form, seed_plan  # noqa: E402
 
 PIP = "/api/v1/pip"
 PLAN_DELIVERY = "/api/v1/drive-test/plan-delivery"
@@ -169,28 +169,13 @@ def _day_in(year, month, day=10):
 # Seeding
 # ---------------------------------------------------------------------------
 def _approve(client, actors, contractor_key, year, month, count):
-    """File a plan as the contractor and approve it as the PM."""
-    r = client.post(
-        f"{PIP}/my",
-        headers=actors[contractor_key],
-        json={"year": year, "month": month, "committed_count": count, "submit": True},
-    )
-    assert r.status_code == 200, r.text
-    plan_id = r.json()["id"]
-    r = client.post(f"{PIP}/{plan_id}/approve", headers=actors["pm"])
-    assert r.status_code == 200, r.text
-    return plan_id
+    """An approved plan for any month."""
+    seed_plan(actors[f"{contractor_key}_id"], year, month, count)
 
 
 def _submit_only(client, actors, contractor_key, year, month, count):
-    """File a plan and leave it waiting on the PM."""
-    r = client.post(
-        f"{PIP}/my",
-        headers=actors[contractor_key],
-        json={"year": year, "month": month, "committed_count": count, "submit": True},
-    )
-    assert r.status_code == 200, r.text
-    return r.json()["id"]
+    """A target the contractor shared, with no PIP yet."""
+    seed_plan(actors[f"{contractor_key}_id"], year, month, count, status="Submitted")
 
 
 def _done_site(actors, contractor_id, year, month, tag, *, assigned_to=None):
@@ -268,11 +253,7 @@ def test_pip_sums_only_approved_current_version_plans(client, actors):
 
     _approve(client, actors, "alfa", year, month, 40)
     _submit_only(client, actors, "beta", year, month, 30)  # awaiting the PM
-    client.post(  # a draft nobody has handed in
-        f"{PIP}/my",
-        headers=actors["gamma"],
-        json={"year": year, "month": month, "committed_count": 25, "submit": False},
-    )
+    seed_plan(actors["gamma_id"], year, month, 25, status="Draft")  # never handed in
 
     body = _ask(client, actors["pm"], year, month)
 
@@ -315,25 +296,11 @@ def test_a_month_with_neither_plans_nor_work_still_answers(client, actors):
 # ---------------------------------------------------------------------------
 # 3. A revision counts once, at the version in force
 # ---------------------------------------------------------------------------
-def test_revision_counts_the_version_in_force_only_once(client, actors, monkeypatch):
+def test_revision_counts_the_version_in_force_only_once(client, actors):
     year, month = _shift(-8)
     _approve(client, actors, "alfa", year, month, 40)
 
-    # Revisions are open for the running month up to day 15, so the clock is
-    # put inside that window for this month.
-    monkeypatch.setattr(jalali, "tehran_today", lambda: _day_in(year, month, 10))
-    r = client.post(
-        f"{PIP}/my/revision-request",
-        headers=actors["alfa"],
-        json={
-            "year": year,
-            "month": month,
-            "stream": "DT",
-            "committed_count": 55,
-            "reason": "SCOPE_CHANGE",
-        },
-    )
-    assert r.status_code == 200, r.text
+    seed_plan(actors["alfa_id"], year, month, 55, status="RevisionRequested")
 
     # Mid-revision: the request is not approved, so the approved 40 is still
     # the target -- and it is counted once, not alongside the request.
@@ -341,8 +308,7 @@ def test_revision_counts_the_version_in_force_only_once(client, actors, monkeypa
     assert mid["pip"] == 40, "the approved number stays in force while a revision is pending"
     assert len([r for r in mid["rows"] if r["name"] == "Alfa Drive Tests"]) == 1
 
-    approved = client.post(f"{PIP}/{r.json()['id']}/approve", headers=actors["pm"])
-    assert approved.status_code == 200, approved.text
+    seed_plan(actors["alfa_id"], year, month, 55)
 
     after = _ask(client, actors["pm"], year, month)
     assert after["pip"] == 55, "40 + 55 would be counting both versions"
@@ -542,15 +508,3 @@ def test_an_approved_commitment_of_zero_is_a_commitment(client, actors):
     pm = _ask(client, actors["pm"], year, month)
     assert pm["committed_contractors"] == 1, "a zero that was approved counts as committed"
     assert body["achievement_percent"] is None, "still nothing to divide by"
-
-
-@pytest.fixture(autouse=True, scope="module")
-def _any_filing_period():
-    """These tests file plans for fixed past and future months as set-up.
-    UEP-24 F6 limits real filing to this month and the next; that rule has
-    its own tests (test_lab_fixes.py), so here every period is open."""
-    from app.services import monthly_plan as _plans
-
-    with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(_plans, "is_filing_period", lambda year, month: True)
-        yield
