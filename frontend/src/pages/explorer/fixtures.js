@@ -23,9 +23,50 @@ export const village = (code, ict, cra, over = {}) => ({
 
 /** Three villages: one approved, one rejected on ICT, one re-filed. */
 export const VILLAGES = [
-  village('V10001', side('approved', { decided_date: '2026-10-04', filed_date: '2026-09-30', days: 4 }), side('approved', { decided_date: '2026-10-06' })),
-  village('V10002', side('rejected', { decided_date: '2026-10-02' }), side('pending', { filed_date: '2026-10-07', days: 7 })),
+  village('V10001', side('approved', { decided_date: '2026-10-04', filed_date: '2026-09-30', days: 4, letter_id: 'ict:1405/77' }), side('approved', { decided_date: '2026-10-06', letter_id: 'cra:CRA-9' })),
+  village('V10002', side('rejected', { decided_date: '2026-10-02', letter_id: 'ict:1405/70', case: { state: 'rejected', category: 'Low coverage' } }), side('pending', { filed_date: '2026-10-07', days: 7 })),
   village('V10003', side('pending', { filed_date: '2026-10-10', days: 4, round: 2, refiled: true }), side('pending', { phase: 'not_filed', filed: false, days: 14, round: null })),
+]
+
+/** Three letters: a rejection in two files, an approval that covers villages
+ * of other sites, and one known from the CPM file only. */
+export const LETTERS = [
+  {
+    id: 'ict:1405/70', authority: 'ICT', number: '1405/70', date: '2026-10-02', result: 'rejected',
+    villages: [{ id: 10002, result: 'rejected' }], other_villages: 0,
+    files: [
+      { id: 31, name: 'letter-70.png', kind: 'image', extension: '.png', attachment: false, size_bytes: 1200 },
+      { id: 32, name: 'villages-70.xlsx', kind: 'file', extension: '.xlsx', attachment: true, size_bytes: 9000 },
+    ],
+  },
+  {
+    id: 'ict:1405/77', authority: 'ICT', number: '1405/77', date: '2026-10-04', result: 'approved',
+    villages: [{ id: 10001, result: 'approved' }], other_villages: 4,
+    files: [{ id: 33, name: 'mail.eml', kind: 'email', extension: '.eml', attachment: false, size_bytes: 800 }],
+  },
+  {
+    id: 'cra:CRA-9', authority: 'CRA', number: 'CRA-9', date: '2026-10-06', result: 'approved',
+    villages: [{ id: 10001, result: 'approved' }], other_villages: 0, files: [],
+  },
+]
+
+const event = (at, block, name, over = {}) => ({
+  at, block, round: 1, event: name, detail: null, authority: null, user: 'Sara Ahmadi', company: null, villages: [], letter: null, ...over,
+})
+const V = (code) => ({ code, name: `روستای ${code}` })
+
+/** GET /explorer/sites/{id}/history: two health check rounds, then letters. */
+export const EVENTS = [
+  event('2026-08-01', 'start', 'referral'),
+  event('2026-09-02', 'start', 'on_air', { user: null, company: 'CPM import' }),
+  event('2026-09-03', 'health_check', 'check_assigned', { detail: 'آریا موج' }),
+  event('2026-09-05', 'health_check', 'check_failed', { detail: '4G not normal', user: 'Hamid Rezaei', company: 'آریا موج' }),
+  event('2026-09-08', 'health_check', 'check_assigned', { round: 2, detail: 'آریا موج' }),
+  event('2026-09-09', 'health_check', 'check_passed', { round: 2, user: null }),
+  event('2026-09-16', 'drive_test', 'test_assigned', { detail: 'آریا موج' }),
+  event('2026-09-30', 'drive_test', 'test_approved'),
+  event('2026-10-02', 'acceptance', 'rejected', { authority: 'ICT', detail: 'Low coverage', villages: [V('V10002')], letter: { number: '1405/70', id: 'ict:1405/70' } }),
+  event('2026-10-04', 'acceptance', 'approved', { authority: 'ICT', villages: [V('V10001')], letter: { number: '1405/77', id: 'ict:1405/77' } }),
 ]
 
 const countOf = (villages, key) => {
@@ -40,18 +81,11 @@ const lanesOf = (villages) => Object.fromEntries(['ict', 'cra'].map((k) => [k, {
   done_on: null,
 }]))
 
-/** Two CPM village changes: an addition applied, a removal ignored. */
-export const HISTORY = [
-  { date: '2026-11-18', kind: 'removed', villages: [{ code: 'V10002', name: 'روستای V10002' }], status: 'ignored', decided_by: 'Sara Ahmadi', decided_at: '2026-11-19' },
-  { date: '2026-10-01', kind: 'added', villages: [{ code: 'V10003', name: 'روستای V10003' }], status: 'applied', decided_by: 'Sara Ahmadi', decided_at: '2026-10-02' },
-]
-
 export function record({ villages = VILLAGES, ...over } = {}) {
   return {
     id: 7,
     site_code: 'W4318',
-    // The badge is the open journey step: Sent to ICT here (UEP-28 §B1).
-    status: { step: 'sent_to_ict', state: 'in_progress' },
+    status: { step: 'sent_to_ict', state: 'in_progress', late_days: 0 },
     general: {
       on_air_date: '2026-09-02',
       dt_date: '2026-09-30',
@@ -61,9 +95,6 @@ export function record({ villages = VILLAGES, ...over } = {}) {
       province: 'کرمان',
       site_type: 'New Site',
       hadaf_villages: villages.length,
-      referral_date: '2026-08-01',
-      cpm_stage: 'راه_اندازی_دائم',
-      power_status: null,
     },
     journey: {
       steps: [
@@ -84,7 +115,7 @@ export function record({ villages = VILLAGES, ...over } = {}) {
     acceptance_started: true,
     villages,
     counts: { ict: countOf(villages, 'ict'), cra: countOf(villages, 'cra') },
-    village_history: HISTORY,
+    letters: villages === VILLAGES ? LETTERS : [],
     workflow: { current_stage: 'DT Done', active_drive_test_id: 3, dt_submission_date: '2026-09-30' },
     ...over,
   }
@@ -115,6 +146,7 @@ export const siteRow = (i, over = {}) => ({
   stage: ['health_check', 'assigned', 'dt_done', 'sent_to_ict', 'acceptance', 'done'][i % 6],
   stage_days: i % 6 === 5 ? null : i % 20,
   stage_late: i % 6 === 2 && i % 20 > 15,
+  stage_late_days: i % 6 === 2 && i % 20 > 15 ? (i % 20) - 15 : 0,
   ...over,
 })
 

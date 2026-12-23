@@ -37,6 +37,12 @@ describe('the shell around a framed page', () => {
     expect(localStorage.getItem(THEME_KEY)).toBe('dark')
   })
 
+  it.each(['/explorer', '/explorer/sites/7'])('has no side bar on %s, and is light', (path) => {
+    draw(path)
+    expect(screen.queryByRole('complementary', { name: 'Side bar' })).toBeNull()
+    expect(document.body).toHaveClass('light')
+  })
+
   it('leaves the other pages as they were', () => {
     draw('/reports/drive-test')
     expect(screen.getByRole('complementary', { name: 'Side bar' })).not.toHaveClass('ik-side')

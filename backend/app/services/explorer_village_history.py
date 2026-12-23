@@ -66,6 +66,15 @@ def _payload(raw: str | None) -> dict:
     return data if isinstance(data, dict) else {}
 
 
+def changed_villages(
+    raw: str | None, names: dict[str, str | None]
+) -> list[tuple[str, list[dict]]]:
+    """A change request's villages, per kind; a kind it does not have is left out."""
+    payload = _payload(raw)
+    kinds = ((KIND_ADDED, _added(payload)), (KIND_REMOVED, _removed(payload, names)))
+    return [(kind, villages) for kind, villages in kinds if villages]
+
+
 def _user_names(db: Session, ids: Iterable[int | None]) -> dict[int, str]:
     wanted = {i for i in ids if i}
     if not wanted:
@@ -110,10 +119,7 @@ def village_history(
     known = names or {}
     events: list[dict] = []
     for row in rows:
-        payload = _payload(row.payload_json)
         when = tehran_day(row.imported_at)
-        for kind, villages in ((KIND_ADDED, _added(payload)),
-                               (KIND_REMOVED, _removed(payload, known))):
-            if villages:
-                events.append(_event(kind, villages, when, row, users))
+        for kind, villages in changed_villages(row.payload_json, known):
+            events.append(_event(kind, villages, when, row, users))
     return events

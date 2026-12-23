@@ -1,96 +1,71 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
-import { useFillPage } from '../../components/pageMode'
-import { useAuth } from '../../context/AuthContext'
+import { InsightsFailed } from '../../components/insights-kit/PageStates'
 import NoAccess from '../../components/NoAccess'
-import { AREA, canAccess } from '../../lib/access'
-import { canFileAcceptance } from '../../lib/roles'
+import { useAuth } from '../../context/AuthContext'
 import { hasAnyAction, workflowActions } from './explorerModel'
-import JourneyCard from './JourneyCard'
-import RecordHeader from './RecordHeader'
+import SiteHeader from './SiteHeader'
+import SiteJourney from './SiteJourney'
+import SitePanel from './SitePanel'
 import SitePassport from './SitePassport'
-import TakeActionDrawer from './TakeActionDrawer'
 import useSiteRecord from './useSiteRecord'
-import VillageHistoryPanel from './VillageHistoryPanel'
-import '../../styles/home.css'
-import '../../styles/work.css'
-import '../../styles/explorer.css'
 
-/**
- * Explorer's site record page (UEP-28 Part B), top to bottom: the header, the
- * site passport, and the Journey card (its numbers, the timeline ribbon and
- * acceptance by village). One read, GET /explorer/sites/{id}.
- *
- * Fills the height under the shell: at 1440×900 and 1366×768 the page never
- * scrolls; only the village table's body (and the history panel) do.
- */
-export default function SiteRecord() {
-  useFillPage()
-  const { workItemId } = useParams()
+const Bones = () => (
+  <>
+    <div className="ik-card ik-bones xp-passport-card" aria-hidden="true"><i /><i /></div>
+    <div className="ik-card ik-bones xp-journey" aria-hidden="true"><i /><i /></div>
+    <p className="sr-only" role="status">Loading the site</p>
+  </>
+)
+
+const Missing = () => (
+  <div className="ik-card ik-failed" role="status">
+    <b>Site not found</b><span>It does not exist, or it is not one you can see.</span>
+  </div>
+)
+
+/** The site's two cards and its side panel. */
+function SitePage({ siteId, record, reload }) {
+  const { user } = useAuth()
   const [params] = useSearchParams()
   const linked = params.get('village')
-  const { user } = useAuth()
-  const { status, data, retry, reload } = useSiteRecord(workItemId)
-  const [drawerOpen, setDrawerOpen] = useState(false)
-  const [historyOpen, setHistoryOpen] = useState(false)
-  // ?village= highlights a row; a passport chip moves or clears it.
-  const [highlight, setHighlight] = useState(linked)
-  useEffect(() => setHighlight(linked), [linked])
-  const headingRef = useRef(null)
-
-  const role = user?.role?.name
-  const actions = workflowActions(user, data?.workflow)
-  const siteLabel = data?.site_code || `Site #${workItemId}`
-
-  if (status === 'forbidden') return <NoAccess />
-
-  if (status === 'missing') {
-    return (
-      <div className="uep-home uw-page ex-page">
-        <RecordHeader siteLabel={`Site #${workItemId}`} headingRef={headingRef} />
-        <div className="hw-card ex-card ex-missing-card" role="status">
-          This site was not found, or it is not one you can see.
-        </div>
-      </div>
-    )
-  }
-
+  // ?village= lights its row; a village of the card moves or clears it.
+  const [lit, setLit] = useState(linked)
+  useEffect(() => setLit(linked), [linked])
+  const [panel, setPanel] = useState(null)
+  const actions = workflowActions(user, record.workflow)
+  const showLetter = (letter) => setPanel({ kind: 'letter', letter })
   return (
-    <div className="uep-home uw-page ex-page">
-      <RecordHeader
-        record={data}
-        siteLabel={siteLabel}
-        headingRef={headingRef}
-        canFile={canFileAcceptance(user)}
-        canOpenMyWork={canAccess(user, AREA.ACCEPTANCE_WORKSPACE)}
-        isContractor={role === 'Contractor'}
-        onTakeAction={hasAnyAction(actions) ? () => setDrawerOpen(true) : undefined}
-      />
-      <SitePassport
-        record={data}
-        status={status}
-        onRetry={retry}
-        highlight={highlight}
-        onHighlight={setHighlight}
-        onHistory={() => setHistoryOpen(true)}
-      />
-      <JourneyCard record={data} status={status} onRetry={retry} highlight={highlight} />
-      <VillageHistoryPanel open={historyOpen} onClose={() => setHistoryOpen(false)} record={data} />
-      {data && hasAnyAction(actions) && (
-        <TakeActionDrawer
-          open={drawerOpen}
-          onClose={() => setDrawerOpen(false)}
-          workItemId={data.id}
-          workflow={data.workflow}
-          onAirDate={data.general?.on_air_date}
-          villages={data.villages}
-          actions={actions}
-          onDone={() => {
-            setDrawerOpen(false)
-            reload()
-          }}
-        />
-      )}
-    </div>
+    <>
+      <SiteHeader siteId={siteId} record={record} onHistory={() => setPanel({ kind: 'history' })}
+        onTakeAction={hasAnyAction(actions) ? () => setPanel({ kind: 'action' }) : undefined} />
+      <SitePassport record={record} lit={lit} onLight={setLit} onMore={() => setPanel({ kind: 'villages' })} />
+      <SiteJourney record={record} lit={lit} onLetter={showLetter} onHistory={(village) => setPanel({ kind: 'history', village })} />
+      <SitePanel record={record} panel={panel} actions={actions} onChange={setPanel}
+        onDone={() => { setPanel(null); reload() }} />
+    </>
   )
+}
+
+function Site({ siteId }) {
+  const { status, data, retry, reload } = useSiteRecord(siteId)
+  if (status === 'forbidden') return <NoAccess />
+  if (data) return <SitePage siteId={siteId} record={data} reload={reload} />
+  return (
+    <>
+      <SiteHeader siteId={siteId} />
+      {status === 'loading' ? <Bones /> : status === 'missing' ? <Missing /> : <InsightsFailed what="The site" onRetry={retry} />}
+    </>
+  )
+}
+
+/**
+ * Explorer's site page (UEP-11, UEP-81): the site card, and one Journey card
+ * with the path, its ICT and CRA lines and the answers by village. One read,
+ * GET /explorer/sites/{id}. The next site is a new page: it makes its own
+ * entrance.
+ */
+export default function SiteRecord() {
+  const { workItemId } = useParams()
+  return <Site key={workItemId} siteId={workItemId} />
 }

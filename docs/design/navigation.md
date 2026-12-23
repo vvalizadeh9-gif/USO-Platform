@@ -141,8 +141,8 @@ dashboard (`/reports/drive-test`) is Insights → Dashboards, and the app opens
 on its first page for the role through `appRoute` (staff and contractors: HC
 check; category owners: Fix queue). The Drive test rail reads: HC check ·
 HC review · Assignment · DT review · In progress · Explorer (pages filtered by
-role as usual). **Explorer** (`/explorer`) is the site list, and every site's
-record page (`/explorer/sites/:id`) lights it too; `/work-items` and
+role as usual). **Explorer** (`/explorer`) is the site list, with a page per
+site (`/explorer/sites/:id`), both without the rail; `/work-items` and
 `/work-items/:id` redirect there.
 
 Since UEP-16 the Acceptance app opens on **Filing** (`/my-work`). The
@@ -267,10 +267,10 @@ definition (`plans_awaiting_pm`).
 
 ## Where things live (UEP-13)
 
-- **Explorer** is its own app, first in Rollout (Drive test roles). One page,
-  so no rail. The record page's breadcrumb is in the header only:
-  `UEP / Explorer / W4303`, where "Explorer" goes back to the list with its
-  filters (`usePageCrumb` in `shell/crumbs.js`).
+- **Explorer** is its own app, first in Rollout (Drive test roles). Its two
+  pages have no side bar (UEP-81): their top bar has the UEP mark (to Home), its
+  own search, History, Export, Pause and the account. A site page goes back to
+  the list, with its filters and its place, by the arrow before its name.
 - **Insights** rail: Drive test dashboard · Acceptance dashboard · Roles
   performance · Lifecycle gaps · Exports.
 - **Acceptance** rail (UEP-16): Filing (`/my-work`, tile

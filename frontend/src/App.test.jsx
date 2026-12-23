@@ -47,6 +47,7 @@ const located = async (name) => {
   }
   return { default: Marker }
 }
+vi.mock('./pages/explorer/ExplorerFrame', async () => ({ default: (await vi.importActual('react-router-dom')).Outlet }))
 vi.mock('./pages/explorer/ExplorerList', () => located('explorer'))
 vi.mock('./pages/explorer/SiteRecord', () => located('site-record'))
 vi.mock('./pages/Home', () => page('home'))

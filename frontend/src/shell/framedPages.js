@@ -1,0 +1,22 @@
+import { matchPath } from 'react-router-dom'
+
+/**
+ * The pages drawn in the UEP design system's own frame (UEP-75), light only:
+ * their top bar is the page's, their side bar the shell's (InsightsSideBar).
+ * Explorer has no side bar (UEP-81). A page joins by adding its route pattern.
+ */
+const FRAMED_PAGES = [
+  { path: '/reports/acceptance', sideBar: true },
+  { path: '/reports/status', sideBar: true },
+  { path: '/reports/map', sideBar: true },
+  { path: '/reports/activity', sideBar: true },
+  { path: '/reports/ranking', sideBar: true },
+  { path: '/reports/gaps', sideBar: true },
+  { path: '/explorer', sideBar: false },
+  { path: '/explorer/sites/:workItemId', sideBar: false },
+]
+
+/** The page's frame, or undefined for a page that is not framed. */
+export const framedPage = (pathname) => FRAMED_PAGES.find((page) => matchPath(page.path, pathname))
+
+export const isFramedPage = (pathname) => Boolean(framedPage(pathname))

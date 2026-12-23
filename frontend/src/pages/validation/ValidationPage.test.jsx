@@ -19,6 +19,7 @@ const api = vi.hoisted(() => ({
 }))
 vi.mock('./api', () => ({
   ...api,
+  downloadAttachment: vi.fn(),
   REVIEW_PATH: '/acceptance/letters/review',
   evidenceUrl: (id) => `/api/v1/acceptance/my-work/evidence/${id}`,
   attachmentUrl: (id, i) => `/api/v1/acceptance/my-work/evidence/${id}/email/attachments/${i}`,

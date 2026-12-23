@@ -1,43 +1,48 @@
 import { describe, expect, it } from 'vitest'
-import { daysSince, lanes, mainSteps } from './journeyModel'
+import { record, side, village } from './fixtures'
+import { lanes, pathSteps, story } from './journeyModel'
 
+const step = (key, state, date = null, gap = null) => ({ key, state, date, gap_days: gap })
 const steps = [
-  { key: 'on_air', state: 'done', date: '2026-09-02', gap_days: null },
-  { key: 'health_check', state: 'done', date: '2026-09-09', gap_days: 7 },
-  { key: 'assigned', state: 'in_progress', date: null, gap_days: 3 },
-  { key: 'dt_done', state: 'upcoming', date: null, gap_days: null },
-  { key: 'sent_to_ict', state: 'upcoming', date: null, gap_days: null },
-  { key: 'acceptance', state: 'upcoming', date: null, gap_days: null },
+  step('on_air', 'done', '2026-09-02'), step('health_check', 'done', '2026-09-09', 7), step('assigned', 'in_progress', null, 3),
+  step('dt_done', 'upcoming'), step('sent_to_ict', 'upcoming'), step('acceptance', 'upcoming'),
 ]
+const sites = (ict, cra) => ({ acceptance_started: true, villages: ict.map((s, i) => village(`V${i}`, side(s), side(cra[i]))) })
 
-describe('journeyModel', () => {
-  it('lays out four steps with the days between them, whatever the days are', () => {
-    const out = mainSteps([{ ...steps[0] }, { ...steps[1], gap_days: 2224 }, steps[2], steps[3], steps[4], steps[5]])
-    expect(out.map((s) => s.name)).toEqual(['On air', 'Health check', 'Assigned', 'Drive test'])
-    expect(out.map((s) => s.gap)).toEqual([null, '2224 d', '3 d', null])
-    expect(out[2].sub).toBe('3 d so far')
-    expect(out[3].sub).toBe('Not yet')
+describe('the path', () => {
+  it('lays out four steps with the days on the way to the next one', () => {
+    expect(pathSteps(steps).map((s) => [s.name, s.line, s.gap])).toEqual([
+      ['On air', '2 Sept 2026', '7 days'], ['Health check', '9 Sept 2026', '3 days'], ['Assignment', 'Now', null], ['Drive test', 'Not yet', null],
+    ])
+  })
+})
+
+describe('the ICT and CRA lines', () => {
+  it.each([
+    ['both waiting', ['pending'], ['pending'], ['0 of 1 approved', '0 of 1 approved']],
+    ['only ICT finished', ['approved', 'approved'], ['approved', 'rejected'], ['All approved', '1 of 2 approved']],
+    ['only CRA finished', ['rejected', 'approved'], ['approved', 'approved'], ['1 of 2 approved', 'All approved']],
+    ['both finished', ['approved'], ['approved'], ['All approved', 'All approved']],
+  ])('are always two: %s', (_name, ict, cra, texts) => {
+    const out = lanes(sites(ict, cra))
+    expect(out.map((l) => l.key)).toEqual(['ict', 'cra'])
+    expect(out.map((l) => l.text)).toEqual(texts)
   })
 
-  it('shows both lanes as not started before acceptance', () => {
-    const out = lanes({ acceptance_started: false, journey: { steps, lanes: {}, aging: {} } })
-    expect(out.map((l) => [l.label, l.count, l.note, l.share])).toEqual([['ICT', '—', 'after drive test', 0], ['CRA', '—', 'after drive test', 0]])
+  it('has one block per village, answers first', () => {
+    expect(lanes(sites(['pending', 'rejected', 'approved'], ['pending', 'pending', 'pending']))[0].blocks).toEqual(['approved', 'rejected', 'pending'])
   })
 
-  it('counts each lane on its own and marks a finished one', () => {
-    const out = lanes({
-      acceptance_started: true,
-      general: { dt_date: '2026-11-30' },
-      journey: { steps, lanes: { ict: { approved: 3, total: 3, done_on: '2026-12-10' }, cra: { approved: 2, total: 3, done_on: null } }, aging: { oldest_pending: { authority: 'CRA', days: 6, villages: 1 } } },
-    })
-    expect(out[0]).toMatchObject({ count: '3 of 3', all: true, share: 1 })
-    expect(out[0].note).toMatch(/^All approved · .* · 10 d$/)
-    expect(out[1]).toMatchObject({ count: '2 of 3', all: false, line: 'Waiting 6 d' })
+  it('has not started before the drive test', () => {
+    expect(lanes({ ...sites(['pending'], ['pending']), acceptance_started: false }).map((l) => [l.text, l.state])).toEqual([['Not yet', 'upcoming'], ['Not yet', 'upcoming']])
   })
+})
 
-  it('counts whole days and refuses a date in the future', () => {
-    expect(daysSince('2026-12-01', '2026-12-14')).toBe(13)
-    expect(daysSince('2026-12-20', '2026-12-14')).toBeNull()
-    expect(daysSince(null, '2026-12-14')).toBeNull()
+describe('the sentence', () => {
+  it('says who the site waits for, and for how long', () => {
+    const at = (key, state = 'in_progress') => record({ status: { step: key, state, late_days: 0 } })
+    expect(story(at('sent_to_ict'))).toBe('Waiting to be sent to ICT, 14 days')
+    expect(story(at('acceptance'))).toBe('Waiting for CRA on 2 of 3 villages, 14 days')
+    expect(story(at('acceptance', 'done'))).toBe('Every village is approved by ICT and CRA')
   })
 })

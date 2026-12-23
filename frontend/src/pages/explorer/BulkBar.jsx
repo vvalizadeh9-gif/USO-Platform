@@ -1,25 +1,18 @@
-import Icon from '../../components/Icon'
+import Glyph from '../../components/insights-kit/Glyph'
 
-/**
- * The bar that slides up while sites are selected (UEP-11a §B6): how many,
- * Export them, copy their IDs, or clear the selection.
- */
-export default function BulkBar({ count, onExport, exporting, onCopy, onClear }) {
-  if (count === 0) return null
+/** What can be done with the ticked sites. Nothing until one is ticked. */
+export default function BulkBar({ count, exporting, onExport, onCopy, onClear }) {
+  if (!count) return null
   return (
-    <div className="exl-bulk" role="region" aria-label="Selected sites">
-      <span className="exl-bulk-count" role="status">
-        <b className="uw-num">{count.toLocaleString('en-US')}</b> selected
-      </span>
-      <button type="button" className="exl-bulk-btn" onClick={onExport} disabled={exporting} aria-busy={exporting || undefined}>
-        <Icon name="download" size={16} /> Export
-      </button>
-      <button type="button" className="exl-bulk-btn" onClick={onCopy}>
-        <Icon name="copy" size={16} /> Copy IDs
-      </button>
-      <button type="button" className="exl-bulk-clear" aria-label="Clear selection" onClick={onClear}>
-        <Icon name="close" size={16} />
-      </button>
+    <div className="xp-bulk" role="region" aria-label="Selected sites">
+      <b>{count.toLocaleString('en-US')} selected</b>
+      {onExport && (
+        <button type="button" aria-busy={exporting} onClick={exporting ? undefined : onExport}>
+          <Glyph name="download" />{exporting ? 'Preparing' : 'Export'}
+        </button>
+      )}
+      <button type="button" onClick={onCopy}><Glyph name="copy" />Copy IDs</button>
+      <button type="button" aria-label="Clear the selection" title="Clear the selection" onClick={onClear}><Glyph name="close" size={18} /></button>
     </div>
   )
 }
