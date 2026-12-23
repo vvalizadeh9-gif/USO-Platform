@@ -57,7 +57,7 @@
 .dta-foot-line .wk-link { margin-block: -4px; }
 .dta-foot-line .is-end { margin-inline-start: auto; }
 .dta-foot-line :is(b, button) { color: var(--uep-hm-ink); }
-.dta-do { display: flex; gap: 8px; }
+.dta-do { display: flex; flex-wrap: wrap; gap: 8px; }
 .dta-do.is-wide > * { flex: 1; }
 .dta-act .wk-foot > .ik-main-button { width: 100%; }
 .dta-wide > .wk-foot > .dta-do { margin-inline-start: auto; }
@@ -341,6 +341,7 @@ html[data-uep-motion='reduce'] :is(.dta-split i, .dta-grow, .dta-act, .dta-wide,
 }
 @media (max-width: 1340px) {
   .dta-page { --act: 308px; }
+  .ik-page .dta-act .dta-do > button { padding-inline: 8px; }
   .dta-page table:has(.dta-wait) .dta-c-province { width: 112px; }
   .dta-page table:has(.dta-wait) .dta-c-con { width: 120px; }
   .dta-page .wk-work.dta-inbox { grid-template-columns: 304px minmax(0, 1fr); }
