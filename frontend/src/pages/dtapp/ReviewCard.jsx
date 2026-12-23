@@ -1,38 +1,51 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { gregorianText } from '../../components/DateText'
 import Glyph from '../../components/insights-kit/Glyph'
+import ReportRoute from '../../components/report-check/ReportRoute'
 import { TextArea } from '../../components/work-kit/Field'
 import WorkCard from '../../components/work-kit/WorkCard'
 import { useReasons } from '../../lib/reasons'
 import { CardBody, CardButtons, Choices, Note, SiteHead } from './CardParts'
-import { Facts, Fa, RoundChip } from './cells'
-import SsvReports from './SsvReports'
+import { Fa, RoundChip } from './cells'
+import { resultOf, rowsSent } from './reportRows'
+import { useSaveFile } from './useSaveFile'
 import { plural } from './words'
 
-function OneTest({ test }) {
+/** One test as the contractor sent it: every village, every item. */
+function OneTest({ test, compact }) {
+  const save = useSaveFile()
+  const rows = useMemo(() => rowsSent(test.villages ?? [], test.reports), [test])
+  const reportOf = (id) => test.reports.find((r) => r.village_id === id)
   return (
     <>
-      <Facts facts={[
-        ['Contractor', <Fa key="c">{test.contractor}</Fa>], ['Province', <Fa key="p">{test.province}</Fa>],
-        ['Drive test', gregorianText(test.execution_date)], ['Technology', test.technologies.join(', ')],
-      ]} />
       {test.round > 1 && test.contractor_comment && <Note icon="back" title="What changed"><Fa>{test.contractor_comment}</Fa></Note>}
-      <SsvReports test={test} />
+      <ReportRoute rows={rows} technologies={test.technologies} compact={compact}
+        onDownload={() => save(`/drive-tests/${test.drive_test_id}/result.xlsx`, `${test.site_code}_resolution-283.xlsx`)}
+        onOpen={(id) => save(`/drive-tests/evidence/${reportOf(id).id}/download`, reportOf(id).name)} />
     </>
   )
 }
 
 function ManyTests({ tests, onDrop }) {
+  const results = tests.map(resultOf)
+  const sum = (key) => results.reduce((all, r) => all + r[key], 0)
+  const [passed, total, unchecked] = [sum('passed'), sum('total'), sum('unchecked')]
   return (
-    <ul className="dta-reports">
-      {tests.map((test) => (
+    <>
+      <p className={`dta-sum ${unchecked || passed < total ? 'is-open' : 'is-good'}`}>
+        <Glyph name={unchecked || passed < total ? 'warning' : 'tick'} size={20} />
+        <span><b>{passed === total ? `All ${total}` : `${passed} of ${total}`} items passed</b>{unchecked > 0 && `, ${plural(unchecked, 'report')} not checked`}</span>
+      </p>
+      <ul className="dta-reports">
+      {tests.map((test, i) => (
         <li key={test.work_item_id}>
-          <span className="dta-doc"><Glyph name="file" /></span>
-          <span className="dta-two"><b>{test.site_code}</b><small>{plural(test.reports.length, 'SSV report')}</small></span>
+          <span className={`dta-doc ${results[i].unchecked || results[i].passed < results[i].total ? 'is-open' : 'is-good'}`}><Glyph name={results[i].unchecked || results[i].passed < results[i].total ? 'warning' : 'tick'} /></span>
+          <span className="dta-two"><b>{test.site_code}</b><small>{results[i].passed} of {results[i].total} items passed, {plural(test.villages.length, 'village')}{results[i].unchecked > 0 && `, ${results[i].unchecked} not checked`}</small></span>
           <button type="button" className="ik-round" aria-label={`Remove ${test.site_code}`} title="Remove" onClick={() => onDrop(test)}><Glyph name="close" /></button>
         </li>
       ))}
-    </ul>
+      </ul>
+    </>
   )
 }
 
@@ -65,16 +78,18 @@ export default function ReviewCard({ tests, readOnly = false, busy, onDrop, onCl
   const one = tests.length === 1 ? tests[0] : null
   const buttons = asking
     ? { back: { label: 'Back', onClick: () => setAsking(false) }, main: { label: one ? `Send back as round ${one.round + 1}` : 'Send back', disabled: !back.ready, busy, onClick: () => onSendBack(back.text) } }
-    : { back: { label: 'Send back', disabled: busy, onClick: () => setAsking(true) }, main: { label: `Confirm ${one ? 'DT done' : `${tests.length} as DT done`}`, busy, onClick: onConfirm } }
+    : { back: { label: 'Send back', disabled: busy, onClick: () => setAsking(true) }, main: { label: `Confirm ${one ? 'DT done' : `${tests.length} as DT done`}`, busy, onClick: () => onConfirm() } }
   return (
-    <WorkCard label="Drive test" className="dta-act is-tall" foot={!readOnly && <CardButtons {...buttons} />}
-      head={one ? <SiteHead site={one} history><RoundChip site={one} round={one.round} /></SiteHead> : (
+    <WorkCard label="Drive test" className={one ? 'dta-drive-card' : 'dta-act is-tall'} foot={!readOnly && <CardButtons {...buttons} />}
+      head={one ? <SiteHead site={one} history><RoundChip site={one} round={one.round} /><span className="dta-quiet"><bdi>{one.contractor}</bdi>, <bdi>{one.province}</bdi>, tested {gregorianText(one.execution_date)}</span></SiteHead> : (
         <header className="dta-head"><h2>{tests.length} sites selected</h2><button type="button" className="wk-link is-end" onClick={onClear}>Clear</button></header>
       )}>
-      <CardBody label="Details">
-        {asking ? <><h3 className="dta-question">Why send {one ? 'it' : `these ${tests.length}`} back?</h3>{back.form}</>
-          : one ? <OneTest test={one} /> : <ManyTests tests={tests} onDrop={onDrop} />}
-      </CardBody>
+      {one && <OneTest test={one} compact={asking} />}
+      {(asking || !one) && (
+        <CardBody label="Details">
+          {asking ? <><h3 className="dta-question">Why send {one ? 'it' : `these ${tests.length}`} back?</h3>{back.form}</> : <ManyTests tests={tests} onDrop={onDrop} />}
+        </CardBody>
+      )}
     </WorkCard>
   )
 }

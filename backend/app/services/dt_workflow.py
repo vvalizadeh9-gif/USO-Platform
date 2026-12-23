@@ -322,7 +322,8 @@ def _reports(dt: DriveTest | None) -> dict:
     files from before SSV reports were kept per village)."""
     return {
         "execution_date": dt.execution_date if dt else None,
-        "reports": [{"id": e.id, "village_id": e.village_id, "name": e.original_filename, "size": e.size_bytes}
+        "reports": [{"id": e.id, "village_id": e.village_id, "name": e.original_filename, "size": e.size_bytes,
+                     "check": e.report_check}
                     for e in (dt.evidence if dt else [])],
     }
 

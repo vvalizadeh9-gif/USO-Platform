@@ -1,36 +1,26 @@
 import { useId, useRef, useState } from 'react'
-import { formatNumber } from '../lib/numbers'
+import { formatBytes, formatNumber } from '../lib/numbers'
+import { REPORT_ACCEPT, REPORT_MAX_MB, matchFiles, missingReports } from '../lib/villageReport'
+import ReportCheck from './report-check/ReportCheck'
+import UploadLine from './report-check/UploadLine'
 import Icon from './Icon'
 import '../styles/ssv-upload.css'
 
-export const SSV_TYPES = ['pdf', 'xlsx', 'zip']
-export const SSV_MAX_MB = 20
+const ON_ITS_WAY = ['waiting', 'sending', 'checking']
 
-const extOf = (name) => (name.includes('.') ? name.split('.').pop().toLowerCase() : '')
-const sizeText = (bytes) => `${(bytes / 1048576).toFixed(1)} MB`
-
-/** The reason a file cannot be the SSV report, or '' when it can. */
-export function ssvProblem(file) {
-  if (!SSV_TYPES.includes(extOf(file.name))) return `${file.name} is not a PDF, XLSX or ZIP file`
-  if (file.size > SSV_MAX_MB * 1048576) return `${file.name} is over ${SSV_MAX_MB} MB`
-  return ''
-}
-
-/** Villages still without a report (neither chosen now nor kept from an earlier round). */
-export const missingSsv = (villages, reports, kept = []) =>
-  villages.filter((v) => !(reports[v.id] && !reports[v.id].error) && !kept.includes(v.id))
-
-function Row({ village, entry, kept, onPick, onDrop, onRemove }) {
+function Row({ village, entry, kept, onPick, onRemove }) {
   const [over, setOver] = useState(false)
   const input = useRef(null)
   const id = useId()
-  const has = entry && !entry.error
+  const has = entry && entry.state !== 'refused'
+  const moving = ON_ITS_WAY.includes(entry?.state)
+  const failed = entry?.state === 'red' || entry?.state === 'refused'
   return (
     <li
-      className={`ssv-row ${over ? 'is-over' : ''} ${entry?.error ? 'is-error' : ''}`.trim()}
+      className={`ssv-row ${over ? 'is-over' : ''} ${failed ? 'is-error' : ''}`.trim()}
       onDragOver={(e) => { e.preventDefault(); setOver(true) }}
       onDragLeave={() => setOver(false)}
-      onDrop={(e) => { e.preventDefault(); setOver(false); const f = e.dataTransfer.files?.[0]; if (f) onDrop(village.id, f) }}
+      onDrop={(e) => { e.preventDefault(); setOver(false); const f = e.dataTransfer.files?.[0]; if (f) onPick(village.id, f) }}
     >
       <span className="ssv-village">
         <b className="ssv-fa">{village.name}</b>
@@ -38,19 +28,26 @@ function Row({ village, entry, kept, onPick, onDrop, onRemove }) {
           ? <small role="alert" className="ssv-error">{entry.error}</small>
           : <small>{village.code ? `Village ${village.code}` : 'Village'}</small>}
       </span>
-      {has || kept ? (
+      {moving ? (
+        <span className="ssv-file is-moving">
+          <UploadLine report={entry} />
+          <button type="button" className="ssv-x" aria-label={`Stop the upload for ${village.name}`} onClick={() => onRemove(village.id, entry)}>
+            <Icon name="close" size={16} />
+          </button>
+        </span>
+      ) : has || (kept && !entry) ? (
         <span className="ssv-file">
-          <span className="ssv-icon"><Icon name="document--pdf" size={20} /><span className="ssv-ok" aria-hidden="true"><svg viewBox="0 0 10 10"><path d="M2 5.2l2 2 4-4.4" /></svg></span></span>
+          <span className="ssv-icon"><Icon name="document" size={20} />{!failed && <span className="ssv-ok" aria-hidden="true"><svg viewBox="0 0 10 10"><path d="M2 5.2l2 2 4-4.4" /></svg></span>}</span>
           <span className="ssv-meta">
-            <span>{has ? entry.file.name : 'Report from the earlier round'}</span>
-            <small>{has ? sizeText(entry.file.size) : 'Kept · upload a new one to replace it'}</small>
+            <span>{has ? entry.name : 'Report from the earlier round'}</span>
+            <small>{has ? formatBytes(entry.size) : 'Kept · upload a new one to replace it'}</small>
           </span>
-          {has && (
-            <button type="button" className="ssv-x" aria-label={`Remove the report for ${village.name}`} onClick={() => onRemove(village.id)}>
+          {entry?.state === 'green' && (
+            <button type="button" className="ssv-x" aria-label={`Remove the report for ${village.name}`} onClick={() => onRemove(village.id, entry)}>
               <Icon name="close" size={16} />
             </button>
           )}
-          {!has && (
+          {entry?.state !== 'green' && (
             <button type="button" className="ssv-up" onClick={() => input.current?.click()}><Icon name="renew" size={16} />Replace</button>
           )}
         </span>
@@ -60,10 +57,11 @@ function Row({ village, entry, kept, onPick, onDrop, onRemove }) {
         </button>
       )}
       <input
-        ref={input} type="file" hidden accept=".pdf,.xlsx,.zip" tabIndex={-1} aria-hidden="true"
+        ref={input} type="file" hidden accept={REPORT_ACCEPT} tabIndex={-1} aria-hidden="true"
         onChange={(e) => { const f = e.target.files?.[0]; if (f) onPick(village.id, f); e.target.value = '' }}
       />
-      <span id={id} className="uw-sr-only">Accepted: PDF, XLSX or ZIP, up to {SSV_MAX_MB} MB</span>
+      <span id={id} className="uw-sr-only">Accepted: the Excel report or its ZIP, up to {REPORT_MAX_MB} MB</span>
+      {entry?.check && <ReportCheck check={entry.check} name={village.name} />}
     </li>
   )
 }
@@ -72,33 +70,18 @@ function Row({ village, entry, kept, onPick, onDrop, onRemove }) {
  * One SSV report per village (UEP-52). Mandatory: the form keeps Send locked
  * until every village has one. A single drop zone sends each dropped file to
  * the village whose code is in its name; each row also takes its own file.
- * `reports` is `{ [villageId]: { file } | { error } }`, owned by the form.
+ * Each file is uploaded and checked against Resolution 283 at once (UEP-85);
+ * `reports` is what useReportUploads holds for the site.
  */
-export default function SsvUpload({ villages, reports, kept = [], onChange }) {
+export default function SsvUpload({ villages, reports, kept = [], onAdd, onRemove }) {
   const [note, setNote] = useState('')
   const [over, setOver] = useState(false)
   const picker = useRef(null)
-  const done = villages.filter((v) => (reports[v.id] && !reports[v.id].error) || kept.includes(v.id)).length
+  const done = villages.length - missingReports(villages, reports, kept).length
 
-  const put = (villageId, file) => {
-    const problem = ssvProblem(file)
-    onChange({ ...reports, [villageId]: problem ? { error: problem } : { file } })
-  }
-  const remove = (villageId) => {
-    const next = { ...reports }
-    delete next[villageId]
-    onChange(next)
-  }
   const route = (files) => {
-    const next = { ...reports }
-    const lost = []
-    for (const file of files) {
-      const village = villages.find((v) => v.code && file.name.includes(String(v.code)))
-      if (!village) { lost.push(file.name); continue }
-      const problem = ssvProblem(file)
-      next[village.id] = problem ? { error: problem } : { file }
-    }
-    onChange(next)
+    const { matched, lost } = matchFiles(villages, files)
+    matched.forEach(([id, file]) => onAdd(id, file))
     setNote(lost.length ? `No village code in the name of ${lost.join(', ')}. Drop it on its village instead.` : '')
   }
 
@@ -121,11 +104,11 @@ export default function SsvUpload({ villages, reports, kept = [], onChange }) {
         <span className="ssv-drop-ic"><Icon name="upload" size={20} /></span>
         <span>
           <b>Drop all SSV files here</b>
-          Each file goes to the village whose code is in its name. PDF, XLSX or ZIP, up to {SSV_MAX_MB} MB.{' '}
+          Each file goes to the village whose code is in its name. The Excel report or its ZIP, up to {REPORT_MAX_MB} MB.{' '}
           <button type="button" className="ssv-link" onClick={() => picker.current?.click()}>Browse</button>
         </span>
         <input
-          ref={picker} type="file" hidden multiple accept=".pdf,.xlsx,.zip" tabIndex={-1} aria-hidden="true"
+          ref={picker} type="file" hidden multiple accept={REPORT_ACCEPT} tabIndex={-1} aria-hidden="true"
           onChange={(e) => { route([...e.target.files]); e.target.value = '' }}
         />
       </div>
@@ -134,7 +117,7 @@ export default function SsvUpload({ villages, reports, kept = [], onChange }) {
         {villages.map((v) => (
           <Row
             key={v.id} village={v} entry={reports[v.id]} kept={kept.includes(v.id)}
-            onPick={put} onDrop={put} onRemove={remove}
+            onPick={onAdd} onRemove={onRemove}
           />
         ))}
       </ul>

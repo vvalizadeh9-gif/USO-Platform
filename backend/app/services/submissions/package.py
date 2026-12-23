@@ -199,7 +199,7 @@ def letter_text(number: int, items: list[Entry]) -> str:
     return "\n".join(lines)
 
 
-class _Sink:
+class Sink:
     """A write-only target: zipfile then writes a streamable (data descriptor) ZIP."""
 
     def __init__(self) -> None:
@@ -239,7 +239,7 @@ def stream(label: Label, part: int, total: int, sheet: bytes, items: list[Entry]
     """The part's ZIP, chunk by chunk. Reads files with its own session, since
     it runs after the request's session is closed. The README comes last: only
     then is it known which villages had no ICT files."""
-    sink = _Sink()
+    sink = Sink()
     without: list[str] = []
     with SessionLocal() as db, zipfile.ZipFile(sink, "w", zipfile.ZIP_STORED, allowZip64=True) as out:
         out.writestr(label.excel, sheet)

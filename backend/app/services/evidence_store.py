@@ -36,7 +36,7 @@ from app.models.acceptance_workflow import AcceptanceEvidence
 from app.models.data_import import ImportBatch
 from app.models.stored_file import StoredFile
 from app.models.submission import SubmissionLetterFile
-from app.models.workitem import DriveTestEvidence
+from app.models.workitem import DriveTestEvidence, DriveTestReport
 
 # DOCX and XLSX are ZIP containers, so they share the ZIP signature. That means
 # a ZIP renamed to .docx passes this check; the point of the check is to stop a
@@ -92,6 +92,8 @@ _SUBDIR = "acceptance"
 FILE_REFERENCES = (
     AcceptanceEvidence.sha256,
     DriveTestEvidence.sha256,
+    # UEP-85: checked, and waiting for its drive test to be sent.
+    DriveTestReport.sha256,
     SubmissionLetterFile.sha256,
     CpmImportBatch.source_sha256,
     # UEP-29: the uploaded Data import file, kept (retained) for History.
@@ -168,7 +170,7 @@ def _extension(filename: str) -> str:
     return Path(filename or "").suffix.lower().lstrip(".")
 
 
-def validate(filename: str, content: bytes) -> str:
+def validate(filename: str, content: bytes, limit_mb: int | None = None) -> str:
     """Check one upload and return its normalised extension.
 
     Raises :class:`EvidenceError` with a message meant for the person who
@@ -177,7 +179,7 @@ def validate(filename: str, content: bytes) -> str:
     if not content:
         raise EvidenceError("The file is empty")
 
-    limit_mb = get_settings().max_upload_mb
+    limit_mb = limit_mb or get_settings().max_upload_mb
     if len(content) > limit_mb * 1024 * 1024:
         raise EvidenceError(f"File is larger than the {limit_mb} MB limit")
 
@@ -277,13 +279,13 @@ def stored_path_for(digest: str, ext: str) -> str:
     return "/".join((_SUBDIR, digest[:2], digest[2:4], f"{digest}.{ext}"))
 
 
-def store(db: Session, filename: str, content: bytes) -> dict:
+def store(db: Session, filename: str, content: bytes, limit_mb: int | None = None) -> dict:
     """Validate and save one upload. Returns the row data for the database.
 
     Writes in the caller's transaction (``db``) and does not commit: the file
     is kept only if the filing that references it is.
     """
-    ext = validate(filename, content)
+    ext = validate(filename, content, limit_mb)
     digest = hashlib.sha256(content).hexdigest()
     put(db, digest, ext, content, retain=False)
     return {

@@ -59,7 +59,9 @@ export default function ActionForms({ record, actions, onDone }) {
           <DriveTestSubmitForm
             onAirDate={general.on_air_date}
             needsComment={Boolean(workflow?.dt_sent_back)}
-            villages={villages}
+            workItemId={workItemId}
+            villages={workflow?.ssv_villages ?? villages}
+            readyReports={workflow?.ssv_ready}
             keptVillageIds={workflow?.ssv_kept}
             onSubmit={(payload) =>
               act(() => submitDriveTest(workItemId, payload), 'Drive test submitted for review')

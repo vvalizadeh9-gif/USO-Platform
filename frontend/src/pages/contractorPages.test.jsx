@@ -1,12 +1,12 @@
 // The contractor's own pages (UEP-83): Health check, Drive tests and
 // Submissions.
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as D from '../../e2e/dtAppFixtures.js'
 import * as W from '../../e2e/workFixtures.js'
 import { accessibilityProblems, card, codes, headers, list, open, place, posts, press, refusal, rows, said, serve, type } from '../test/dtAppApi'
 
-vi.mock('../api/client', () => ({ default: { get: vi.fn(), post: vi.fn() } }))
+vi.mock('../api/client', () => ({ default: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() } }))
 vi.mock('../context/AuthContext', () => ({ useAuth: () => globalThis.withSeededAccess({ user: { id: 9, role: { name: 'Contractor' } } }) }))
 
 const api = (await import('../api/client')).default
@@ -19,8 +19,16 @@ const draw = (address, own) => {
   return open(address, { '/my-health-check': <MyHealthCheck />, '/my-drive-tests': <MyDriveTests />, '/my-submissions': <MySubmissions /> })
 }
 const button = (name) => screen.getByRole('button', { name })
-const pdf = (name) => new File(['%PDF'], name, { type: 'application/pdf' })
-const giveReports = (...files) => fireEvent.change(screen.getByLabelText('SSV report files'), { target: { files } })
+const zip = (name) => new File(['PK'], name, { type: 'application/zip' })
+/** Chooses files and lets the server answer: each with `answers` in turn, or with one that passed. */
+async function giveReports(files, ...answers) {
+  api.put.mockResolvedValue({ data: D.checkOf() })
+  answers.forEach((a) => (a instanceof Error ? api.put.mockRejectedValueOnce(a) : api.put.mockResolvedValueOnce({ data: a })))
+  await act(async () => { fireEvent.change(screen.getByLabelText('SSV report files'), { target: { files } }) })
+  await act(() => new Promise((done) => { setTimeout(done, 60) }))
+}
+/** What the web component shows, inside its shadow. */
+const route = () => within(document.querySelector('uep-report-route').shadowRoot)
 
 beforeEach(() => {
   vi.resetAllMocks()
@@ -43,7 +51,7 @@ describe('My drive tests', () => {
 
   it('puts the late sites first and opens the first', async () => {
     await draw('/my-drive-tests', own)
-    expect(headers()).toEqual(['Site', 'Villages', 'Province', 'Technology', 'Due'])
+    expect(headers()).toEqual(['Site', 'Passed', 'Due'])
     expect(codes()).toEqual(['SITE-2', 'SITE-3', 'SITE-1'])
     expect(form().getByRole('heading', { name: 'SITE-2' })).toBeInTheDocument()
     expect(screen.getByRole('note')).toHaveTextContent('Sent back: Route coverage incomplete')
@@ -58,17 +66,37 @@ describe('My drive tests', () => {
 
   it('says what is still needed, then sends the date and one report per village', async () => {
     await draw('/my-drive-tests?item=3', own)
-    expect(screen.getByText('Still needed: date and 2 reports')).toBeInTheDocument()
+    expect(screen.getByText('Still needed: date and 2 passed reports')).toBeInTheDocument()
     expect(button('Send for approval')).toBeDisabled()
     type('Drive test date', '28/11/2026')
-    giveReports(pdf('SSV_3703.pdf'), pdf('SSV_3704.pdf'))
+    await giveReports([zip('SSV_3703.zip'), zip('SSV_3704.zip')])
+    expect(api.put.mock.calls.map(([path]) => path)).toEqual(['/work-items/3/villages/30/report', '/work-items/3/villages/31/report'])
+    expect(route().getByRole('heading', { name: 'All 20 items passed' })).toBeInTheDocument()
     expect(screen.getByText('You cannot change it after sending')).toBeInTheDocument()
     await press('Send for approval')
-    const [path, body] = api.post.mock.calls[0]
-    expect(path).toBe('/work-items/3/drive-test/upload')
-    expect(body.get('execution_date')).toBe('2026-11-28')
-    expect(body.getAll('files').map((f) => f.name)).toEqual(['SSV_3703.pdf', 'SSV_3704.pdf'])
+    expect(posts(api)).toEqual([['/work-items/3/drive-test', { execution_date: '2026-11-28' }]])
     expect(said()).toContain('SITE-3 sent for approval')
+  })
+
+  it('keeps Send locked while a report failed, and says the value and its limit', async () => {
+    await draw('/my-drive-tests?item=1', own)
+    type('Drive test date', '28 Nov 2026')
+    await giveReports([zip('3701.zip')], D.checkOf(['3G', '4G'], { '4G download, average': 3410 }))
+    expect(route().getByRole('heading', { name: '1 item failed' })).toBeInTheDocument()
+    expect(route().getAllByText(/4G average download is 3.41 Mbps, needs 5 Mbps/)[0]).toBeInTheDocument()
+    expect(screen.getByText('Still needed: 1 passed report')).toBeInTheDocument()
+    expect(button('Send for approval')).toBeDisabled()
+    await giveReports([zip('3701.zip')])
+    expect(button('Send for approval')).toBeEnabled()
+  })
+
+  it('refuses the report of another village', async () => {
+    await draw('/my-drive-tests?item=1', own)
+    type('Drive test date', '28 Nov 2026')
+    await giveReports([zip('3701.zip')], refusal(422, 'This report is for village 9999, not 3701.'))
+    expect(route().getByRole('heading', { name: 'Report not accepted' })).toBeInTheDocument()
+    expect(route().getAllByText(/This report is for village 9999, not 3701\./)[0]).toBeInTheDocument()
+    expect(button('Send for approval')).toBeDisabled()
   })
 
   it.each([['2 Dec 2026', /future/i], ['4 Oct 2026', /on air/i], ['next week', /date/i]])('refuses the date %s', async (text, why) => {
@@ -80,11 +108,12 @@ describe('My drive tests', () => {
 
   it('says which file has no village, and takes it on its village', async () => {
     await draw('/my-drive-tests?item=1', own)
-    giveReports(pdf('report.pdf'))
-    expect(screen.getByRole('alert')).toHaveTextContent('No village ID in the name of report.pdf')
-    fireEvent.click(button('Add file, village 3701'))
-    giveReports(pdf('report.pdf'))
-    expect(button('Remove the report of village 3701')).toBeInTheDocument()
+    await giveReports([zip('report.zip')])
+    expect(screen.getByRole('alert')).toHaveTextContent('No village ID in the name of report.zip')
+    expect(api.put).not.toHaveBeenCalled()
+    fireEvent.click(route().getByRole('button', { name: 'Add report: گلزار' }))
+    await giveReports([zip('report.zip')])
+    expect(route().getByRole('button', { name: 'Remove: گلزار' })).toBeInTheDocument()
   })
 
   it('asks what changed when a test was sent back, and keeps the earlier report', async () => {
@@ -120,10 +149,10 @@ describe('My drive tests', () => {
   it('shows the server’s reason and keeps the form', async () => {
     await draw('/my-drive-tests?item=1', own)
     type('Drive test date', '28 Nov 2026')
-    giveReports(pdf('3701.pdf'))
-    api.post.mockRejectedValue(refusal(422, 'The file is not a PDF'))
+    await giveReports([zip('3701.zip')])
+    api.post.mockRejectedValue(refusal(422, 'The date is before on air'))
     await press('Send for approval')
-    expect(screen.getByRole('alert')).toHaveTextContent('The file is not a PDF')
+    expect(screen.getByRole('alert')).toHaveTextContent('The date is before on air')
     expect(screen.getByRole('textbox', { name: 'Drive test date' })).toHaveValue('28 Nov 2026')
   })
 

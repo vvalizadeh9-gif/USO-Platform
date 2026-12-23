@@ -185,7 +185,12 @@ describe('Review drive tests', () => {
     const test = D.driveTests('http://x/?tab=review').rows.find((row) => row.site_code === code)
     const details = card('Drive test')
     expect(details.getByRole('heading', { name: code })).toBeInTheDocument()
-    expect(details.getAllByRole('button', { name: /^Open the report of village \d+$/ })).toHaveLength(test.reports.length)
+    const result = within(document.querySelector('uep-report-route').shadowRoot)
+    expect(result.getByRole('heading', { name: `All ${test.reports.length * 7} items passed` })).toBeInTheDocument()
+    expect(result.getByRole('button', { name: 'Download result' })).toBeInTheDocument()
+    if (test.villages.length > 1) fireEvent.click(result.getByRole('button', { name: new RegExp(`^${test.villages[0].name}`) }))
+    expect(result.getByRole('button', { name: `Open report: ${test.villages[0].name}` })).toBeInTheDocument()
+    expect(result.queryByRole('button', { name: /^Add report|^Replace|^Remove/ })).toBeNull()
   })
 
   it('confirms it as DT done', async () => {

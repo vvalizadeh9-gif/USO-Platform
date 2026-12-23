@@ -85,13 +85,15 @@ test('a site goes the whole way, and its history tells it', async ({ browser }) 
   await test.step('it is tested, with one report per village', async () => {
     await assign('/drive-test')
     await sendTest()
-    await contractor.getByLabel('SSV report files').setInputFiles(['252901', '252902'].map((code) => ({ name: `SSV_${code}.pdf`, mimeType: 'application/pdf', buffer: Buffer.from('x') })))
+    await contractor.getByLabel('SSV report files').setInputFiles(['252901', '252902'].map((code) => ({ name: `SSV_${code}.zip`, mimeType: 'application/zip', buffer: Buffer.from('x') })))
+    await expect(contractor.getByRole('heading', { name: 'All 14 items passed' })).toBeVisible()
     await press(contractor, 'Send for approval')
     await said(contractor, 'sent for approval')
   })
 
   await test.step('the PM sends it back; the contractor says what changed', async () => {
     await pm.goto('/drive-test?tab=tests')
+    await expect(pm.getByRole('heading', { name: 'All 14 items passed' })).toBeVisible()
     await press(pm, 'Send back')
     await pm.getByRole('radio', { name: 'Route incomplete' }).click()
     await press(pm, 'Send back as round 2')

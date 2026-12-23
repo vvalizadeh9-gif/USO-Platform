@@ -623,6 +623,40 @@ class AcceptanceReviewRequest(BaseModel):
     comment: str | None = None
 
 
+class ReportCriterionOut(BaseModel):
+    tech: str
+    label: str
+    rule: str
+    value: float | None
+    limit: float
+    unit: str
+    ok: bool
+    note: str | None = None
+
+
+class ReportAuditOut(BaseModel):
+    """Who sent the report, when it was checked, by which rules, and the file's fingerprint."""
+
+    sent_by: str
+    checked_at: datetime
+    rules: str
+    sha256: str
+
+
+class ReportCheckOut(BaseModel):
+    """The Resolution 283 result of a drive test report (UEP-85)."""
+
+    status: Literal["green", "red"]
+    passed: int
+    total: int
+    criteria: list[ReportCriterionOut]
+    #: Field KPIs of the resolution that the form has no table for.
+    missing: list[str]
+    warnings: list[str]
+    project: str = ""
+    audit: ReportAuditOut
+
+
 class EvidenceOut(ORMModel):
     id: int
     original_filename: str

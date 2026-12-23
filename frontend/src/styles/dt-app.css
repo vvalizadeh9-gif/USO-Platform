@@ -27,6 +27,39 @@
 .dta-page .wk-work.dta-inbox { grid-template-columns: 320px minmax(0, 1fr); }
 .dta-page .wk-work > * { max-height: 100%; min-width: 0; }
 .dta-page .wk-card { padding-top: 12px; }
+/* The list beside a site's reports and their result (UEP-85). */
+.dta-page .wk-work.dta-drive { grid-template-columns: 384px minmax(0, 1fr); align-items: stretch; }
+.dta-drive > .wk-card:first-child { align-self: start; }
+.dta-page .dta-drive .wk-rows table { min-width: 0; }
+.dta-page .dta-drive .wk-rows .dta-c-villages { width: 84px; }
+.dta-page .dta-drive .wk-rows:has(.dta-c-tested) .dta-c-villages { width: 90px; }
+.dta-drive .wk-rows:has(.dta-wait) .dta-c-villages { width: 92px; }
+.dta-page .dta-drive .wk-rows:has(.dta-wait) :is(th, td):last-child { width: 132px; }
+.dta-page .dta-drive .wk-rows .dta-long { display: none; }
+.dta-page .dta-drive .wk-rows .dta-short { display: inline; }
+.dta-all { color: var(--uep-hm-good); font-weight: var(--uep-weight-semibold); }
+.dta-sum { display: flex; align-items: center; gap: 8px; }
+.dta-sum.is-good, .dta-doc.is-good { color: var(--uep-hm-good); }
+.dta-sum.is-open, .dta-doc.is-open { color: var(--uep-status-pending-ink); }
+.dta-sum span { color: var(--uep-hm-ink); }
+.dta-page .dta-drive .wk-rows :is(th, td):last-child { width: 96px; }
+.dta-page .dta-drive .wk-rows:has(.dta-c-tested) :is(th, td):last-child { width: 104px; }
+.dta-page .dta-drive .wk-rows :is(.dta-c-note, .dta-c-site) { width: auto; }
+.dta-drive .wk-rows .dta-wait u { display: none; }
+.dta-drive .wk-rows:has(.dta-wait) .dta-chip:not(.is-soon, .is-bad) { display: none; }
+.dta-drive .dta-cannot { align-self: center; margin-inline-start: 0; }
+.dta-drive > .dta-drop { min-height: 0; }
+.dta-drive .dta-drive-card { flex: 1; }
+.dta-drive-card.is-over { box-shadow: inset 0 0 0 2px var(--uep-hm-ink); }
+.dta-drive-card > .dta-note { flex: none; margin: 0 12px 8px; }
+.dta-drive-card > .dta-body { flex: 1; }
+.dta-drive-card > .wk-foot { flex: none; display: flex; align-items: flex-end; gap: 16px; }
+.dta-drive-card > .wk-foot > .wk-field { flex: 1 1 168px; min-width: 168px; max-width: 280px; margin: 0; white-space: nowrap; }
+.dta-drive-card > .wk-foot > .dta-do { min-width: 340px; margin-inline-start: auto; }
+.ik-page .dta-drive-card > .wk-foot .wk-field textarea { height: 40px; min-height: 40px; }
+.dta-send { display: flex; align-items: center; justify-content: flex-end; gap: 16px; margin-inline-start: auto; }
+.dta-send p { color: var(--uep-hm-sub); text-align: end; }
+.dta-send button { flex: none; }
 .dta-act.is-tall { min-height: min(100%, 460px); }
 .dta-drop { display: flex; flex-direction: column; }
 .dta-drop > .wk-card { min-height: 0; }
@@ -345,6 +378,11 @@ html[data-uep-motion='reduce'] :is(.dta-split i, .dta-grow, .dta-act, .dta-wide,
   .dta-page table:has(.dta-wait) .dta-c-province { width: 112px; }
   .dta-page table:has(.dta-wait) .dta-c-con { width: 120px; }
   .dta-page .wk-work.dta-inbox { grid-template-columns: 304px minmax(0, 1fr); }
+  .dta-page .wk-work.dta-drive { grid-template-columns: 364px minmax(0, 1fr); }
+  .dta-drive-card > .wk-foot { flex-wrap: wrap; gap: 8px 16px; }
+  .dta-drive-card .dta-send { display: contents; }
+  .dta-drive-card .dta-send p { order: -1; flex-basis: 100%; text-align: start; }
+  .dta-drive-card .dta-send button { margin-inline-start: auto; }
   .dta-find { width: 142px; }
   .ik-page .dta-find input { padding: 0 4px 0 36px; }
   .dta-find svg { left: 8px; }
@@ -363,12 +401,18 @@ html[data-uep-motion='reduce'] :is(.dta-split i, .dta-grow, .dta-act, .dta-wide,
 }
 /* A phone or a narrow window: the card stands under the list. */
 @media (max-width: 1000px) {
-  .dta-page .wk-work, .dta-page .wk-work.dta-inbox, .dta-page .wk-work.dta-one { grid-template-columns: minmax(0, 1fr); }
+  .dta-page .wk-work, .dta-page .wk-work.dta-inbox, .dta-page .wk-work.dta-drive, .dta-page .wk-work.dta-one { grid-template-columns: minmax(0, 1fr); }
   .dta-page .wk-work > *, .dta-page .dta-batches { max-height: none; }
   .dta-page .dta-batches { max-height: 40vh; }
   .dta-page .wk-rows { overflow: auto; }
   .dta-page .wk-rows table { min-width: 620px; }
-  .dta-head, .dta-letter, .dta-tally { flex-wrap: wrap; }
+  .dta-head, .dta-letter, .dta-tally, .dta-drive-card > .wk-foot, .dta-send { flex-wrap: wrap; }
   .dta-letter .wk-field { flex: 1 1 160px; }
   .dta-wide > .wk-foot > p { flex-basis: 100%; }
+}
+/* A small laptop: the drive test form fits without scrolling. */
+@media (max-height: 740px) and (min-width: 761px) {
+  .dta-drive-card .dta-head { min-height: 40px; }
+  .dta-drive-card > .dta-note { min-height: 32px; margin-bottom: 4px; padding-block: 4px; }
+  .dta-page .dta-drive-card > .wk-foot { padding-block: 8px; }
 }

@@ -211,6 +211,9 @@ class Settings(DatabaseSettings):
     # File uploads (letters, attachments). The files themselves are kept in
     # the database (stored_files, UEP-20); there is no uploads folder.
     max_upload_mb: int = 20
+    # One village's drive test report (UEP-85): the regulator's form carries
+    # twenty maps and is about 27 MB. nginx and the Ingress allow 5 MB more.
+    max_report_mb: int = 50
 
     # First admin bootstrapped on startup.
     #
