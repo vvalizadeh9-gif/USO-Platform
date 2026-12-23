@@ -1,7 +1,7 @@
 import { useCallback } from 'react'
 import { fetchStory } from './api'
 import Story from './Story'
-import { useLoad } from './useLoad'
+import { useLoad } from '../../components/useLoad'
 
 /** Everything that happened to a village with one authority. */
 export default function VillageStory({ villageId, authority }) {

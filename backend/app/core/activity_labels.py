@@ -36,6 +36,7 @@ VERBS: dict[str, tuple[str, str]] = {
     A.EVIDENCE_VIEWED: ("Opened", KIND_VIEW),
     A.EVIDENCE_DOWNLOADED: ("Downloaded", KIND_EXPORT),
     A.EXPORTED: ("Exported", KIND_EXPORT),
+    A.DT_APP_EXPORT: ("Exported", KIND_EXPORT),
     A.HOME_EXPORT: ("Exported", KIND_EXPORT),
     A.PASSWORD_CHANGED: ("Changed the password of", KIND_CHANGE),
     A.PASSWORD_RESET: ("Reset the password of", KIND_CHANGE),

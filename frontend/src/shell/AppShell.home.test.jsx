@@ -18,8 +18,8 @@ const draw = (path) => render(
   <MemoryRouter initialEntries={[path]}>
     <Routes>
       <Route element={<AppShell />}>
-        <Route path="/home" element={<Link to="/explorer">Go to Explorer</Link>} />
-        <Route path="/explorer" element={<Link to="/home">Go to Home</Link>} />
+        <Route path="/home" element={<Link to="/admin">Go to Admin</Link>} />
+        <Route path="/admin" element={<Link to="/home">Go to Home</Link>} />
       </Route>
     </Routes>
   </MemoryRouter>,
@@ -40,7 +40,7 @@ describe('the shell around Home', () => {
 
   it('leaving Home brings back the side bar and the dark theme', async () => {
     draw('/home')
-    fireEvent.click(screen.getByRole('link', { name: 'Go to Explorer' }))
+    fireEvent.click(screen.getByRole('link', { name: 'Go to Admin' }))
     expect(await screen.findByRole('link', { name: 'Go to Home' })).toBeInTheDocument()
     expect(rail()).toBeInTheDocument()
     expect(document.body).toHaveClass('dark')

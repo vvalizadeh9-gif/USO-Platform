@@ -4,28 +4,29 @@ import api from '../../api/client'
 import DriveTestSubmitForm from '../../components/DriveTestSubmitForm'
 import { submitDriveTest } from '../../lib/driveTestSubmit'
 import ReturnToCoordinatorForm from '../../components/ReturnToCoordinatorForm'
-import { ConfirmDialog, Drawer } from '../../components/ui'
+import { ConfirmDialog } from '../../components/ui'
 import { useToast } from '../../context/ToastContext'
 import Select from '../../components/Select'
 
 /**
- * Take action (UEP-11 §B3): the workflow forms the old work-item page held --
- * assign, submit the drive test, return to coordinator, review the drive test
- * -- moved here unchanged, in a side drawer. The pipeline pages are where this
- * work is normally done; the drawer keeps every form reachable from the site,
- * and is the only place a PM submits a drive test on a contractor's behalf.
+ * Take action (UEP-11 §B3), in the site page's side panel: assign, send the
+ * drive test, return to the coordinator, review the drive test. The pipeline
+ * pages are where this work is normally done; this keeps every form reachable
+ * from the site, and is the only place a PM sends a drive test for a
+ * contractor.
  *
  * `actions` (explorerModel.workflowActions) decides which forms show; the
  * server re-checks every one of them.
  */
-export default function TakeActionDrawer({ open, onClose, workItemId, workflow, onAirDate, villages = [], actions, onDone }) {
+export default function ActionForms({ record, actions, onDone }) {
   const toast = useToast()
   const [contractors, setContractors] = useState([])
+  const { id: workItemId, workflow, villages, general } = record
 
   useEffect(() => {
-    if (!open || !actions.assign) return
+    if (!actions.assign) return
     api.get('/reference/contractors').then((r) => setContractors(r.data)).catch(() => {})
-  }, [open, actions.assign])
+  }, [actions.assign])
 
   // Returns the response body: the drive-test submission needs the new
   // drive_test_id back so it can attach the report to it.
@@ -42,50 +43,48 @@ export default function TakeActionDrawer({ open, onClose, workItemId, workflow, 
   }
 
   return (
-    <Drawer open={open} onClose={onClose} title="Take action">
-      <div className="ex-drawer-forms">
-        {actions.assign && (
-          <AssignAction
-            contractors={contractors}
+    <div className="xp-forms">
+      {actions.assign && (
+        <AssignAction
+          contractors={contractors}
+          onSubmit={(payload) =>
+            act(() => api.post(`/work-items/${workItemId}/assignment`, payload), 'Contractor assigned')
+          }
+        />
+      )}
+
+      {actions.submitDt && (
+        <div className="card card-pad">
+          <h3>Submit drive test</h3>
+          <DriveTestSubmitForm
+            onAirDate={general.on_air_date}
+            needsComment={Boolean(workflow?.dt_sent_back)}
+            villages={villages}
+            keptVillageIds={workflow?.ssv_kept}
             onSubmit={(payload) =>
-              act(() => api.post(`/work-items/${workItemId}/assignment`, payload), 'Contractor assigned')
+              act(() => submitDriveTest(workItemId, payload), 'Drive test submitted for review')
             }
+            footer={actions.returnToCoordinator && (
+              <ReturnToCoordinatorForm onSubmit={(payload) =>
+                act(() => api.post(`/work-items/${workItemId}/return-to-coordinator`, payload), 'Site returned to coordinator')
+              } />
+            )}
           />
-        )}
+        </div>
+      )}
 
-        {actions.submitDt && (
-          <div className="card card-pad">
-            <h3 style={{ fontSize: 15, marginBottom: 16 }}>Submit drive test</h3>
-            <DriveTestSubmitForm
-              onAirDate={onAirDate}
-              needsComment={Boolean(workflow?.dt_sent_back)}
-              villages={villages}
-              keptVillageIds={workflow?.ssv_kept}
-              onSubmit={(payload) =>
-                act(() => submitDriveTest(workItemId, payload), 'Drive test submitted for review')
-              }
-              footer={actions.returnToCoordinator && (
-                <ReturnToCoordinatorForm onSubmit={(payload) =>
-                  act(() => api.post(`/work-items/${workItemId}/return-to-coordinator`, payload), 'Site returned to coordinator')
-                } />
-              )}
-            />
-          </div>
-        )}
-
-        {actions.review && (
-          <CoordinatorReviewAction
-            submissionDate={workflow.dt_submission_date}
-            onDecide={(payload) =>
-              act(
-                () => api.post(`/drive-tests/${workflow.active_drive_test_id}/coordinator-review`, payload),
-                payload.decision === 'Approved' ? 'Drive test approved' : 'Drive test rejected',
-              )
-            }
-          />
-        )}
-      </div>
-    </Drawer>
+      {actions.review && (
+        <CoordinatorReviewAction
+          submissionDate={workflow.dt_submission_date}
+          onDecide={(payload) =>
+            act(
+              () => api.post(`/drive-tests/${workflow.active_drive_test_id}/coordinator-review`, payload),
+              payload.decision === 'Approved' ? 'Drive test approved' : 'Drive test rejected',
+            )
+          }
+        />
+      )}
+    </div>
   )
 }
 
@@ -98,7 +97,7 @@ function AssignAction({ contractors, onSubmit }) {
   const [contractorId, setContractorId] = useState('')
   return (
     <div className="card card-pad">
-      <h3 style={{ fontSize: 15, marginBottom: 4 }}>Assign for drive test</h3>
+      <h3>Assign for drive test</h3>
       <p className="muted" style={{ fontSize: 13, marginBottom: 16, maxWidth: '60ch' }}>
         Only a site that passed its health check and was confirmed can be assigned.
       </p>
@@ -111,7 +110,7 @@ function AssignAction({ contractors, onSubmit }) {
       </div>
       <button
         className="btn btn-primary"
-        style={{ padding: '11px 22px' }}
+       
         disabled={!contractorId}
         onClick={() =>
           onSubmit({ assignment_type: 'official', contractor_id: Number(contractorId) })
@@ -144,7 +143,7 @@ function CoordinatorReviewAction({ submissionDate, onDecide }) {
     <div className="card card-pad">
       <div className="row" style={{ gap: 8, marginBottom: 4, color: 'var(--uep-status-pending-ink)' }}>
         <CheckCircle2 size={17} />
-        <h3 style={{ fontSize: 15 }}>Drive test awaiting your validation</h3>
+        <h3>Drive test awaiting your validation</h3>
       </div>
       <p className="muted" style={{ fontSize: 13, marginBottom: 16, maxWidth: '60ch' }}>
         Carried out on <b className="tnum">{submissionDate || '—'}</b>. Approving is the
@@ -166,14 +165,14 @@ function CoordinatorReviewAction({ submissionDate, onDecide }) {
       <div className="row" style={{ gap: 8 }}>
         <button
           className="btn btn-primary"
-          style={{ padding: '11px 22px' }}
+         
           onClick={() => setPending('Approved')}
         >
           <CheckCircle2 size={15} /> Approve
         </button>
         <button
           className="btn"
-          style={{ padding: '11px 22px', color: 'var(--uep-status-danger-ink)', borderColor: 'var(--uep-status-danger-ink)' }}
+          style={{ color: 'var(--uep-status-danger-ink)', borderColor: 'var(--uep-status-danger-ink)' }}
           disabled={comment.trim().length < 3}
           onClick={() => setPending('Rejected')}
         >

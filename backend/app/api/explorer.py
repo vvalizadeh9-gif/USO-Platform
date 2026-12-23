@@ -22,16 +22,21 @@ from app.core.access import FORBIDDEN, Area, Feature as F, require_access
 from app.models.reference import User
 from app.schemas.explorer import (
     FilterOptionsOut,
+    SiteEventOut,
     SiteListOut,
     SiteRecordOut,
+    StageKey,
     VillageRefOut,
 )
+from app.services import evidence_files as files
 from app.services import explorer_list as L
 from app.services.explorer import SiteForbidden, SiteNotFound, site_record
 from app.core import audit_actions
 from app.services.audit import record_audit
+from app.services.explorer_letters import opened_file
 from app.services.explorer_village_history import village_history
-from app.services.work_item_export import build_sheet, build_workbook
+from app.services.site_events import site_events
+from app.services.work_item_export import build_workbook
 
 router = APIRouter(prefix="/explorer", tags=["explorer"])
 
@@ -53,16 +58,28 @@ _EXPORT_COLUMNS = [
     ("Type", "type"),
     ("Technology", "technology"),
     ("Hadaf villages", "hadaf_villages"),
+    ("Site contractor", "site_contractor"),
     ("DT contractor", "dt_contractor"),
     ("Stage", "stage"),
-    ("Days", "stage_days"),
+    ("Days in stage", "stage_days"),
+    ("Days late", "stage_late_days"),
 ]
-_EXPORT_WIDTHS = [14, 18, 14, 14, 14, 28, 16, 8]
+_EXPORT_WIDTHS = [14, 18, 14, 14, 14, 28, 28, 16, 14, 10]
+
+#: One row per village: its own columns, its site's, then ICT and CRA.
+_VILLAGE_COLUMNS = [
+    ("Village ID", "village_code"),
+    ("Village name", "village_name"),
+    *(c for c in _EXPORT_COLUMNS if c[1] != "hadaf_villages"),
+    ("ICT", "ict"),
+    ("CRA", "cra"),
+]
+_VILLAGE_WIDTHS = [14, 28, 14, 18, 14, 14, 28, 28, 16, 14, 10, 12, 12]
 
 #: The list's short stage names (UEP-28), as the Stage column shows them.
 STAGE_LABELS = {
-    "on_air": "On air", "health_check": "Health check", "assigned": "Assignment",
-    "dt_done": "Drive test", "sent_to_ict": "Sent to ICT", "acceptance": "Acceptance",
+    "on_air": "Not on air", "health_check": "Health check", "assigned": "Assignment",
+    "dt_done": "Drive test", "sent_to_ict": "Not sent to ICT", "acceptance": "Acceptance",
     "done": "Accepted",
 }
 
@@ -74,19 +91,26 @@ _HISTORY_SHEETS = (
 )
 
 
+#: The DT contractor filter's value for a site that has none yet.
+NOT_ASSIGNED = "none"
+
+
 def list_query(
     q: str | None = Query(default=None, max_length=100),
     province: list[int] = Query(default=[]),
     type: list[str] = Query(default=[]),  # noqa: A002 -- the wire name
     tech: list[str] = Query(default=[]),
-    dt_contractor: list[int] = Query(default=[]),
+    dt_contractor: list[int | Literal["none"]] = Query(default=[]),
+    stage: list[StageKey] = Query(default=[]),
+    late: bool = Query(default=False),
     sort: Literal[L.SORT_KEYS] = Query(default=L.SORT_SITE),  # type: ignore[valid-type]
     dir: Literal["asc", "desc"] = Query(default="asc"),  # noqa: A002
 ) -> L.ListQuery:
     """The list's search, filters and sort, shared by the list and its export."""
     return L.ListQuery(
         q=q or "", provinces=tuple(province), types=tuple(type), techs=tuple(tech),
-        dt_contractors=tuple(dt_contractor), sort=sort, direction=dir,
+        dt_contractors=tuple(c for c in dt_contractor if c != NOT_ASSIGNED),
+        dt_unassigned=NOT_ASSIGNED in dt_contractor, stages=tuple(stage), late=late, sort=sort, direction=dir,
     )
 
 
@@ -114,6 +138,20 @@ def get_filter_options(
     return L.filter_options(db, user)
 
 
+def _export_row(row: dict) -> dict:
+    return {
+        **row,
+        "technology": " ".join(row["requested_technology"]),
+        "dt_contractor": row["dt_contractor"]["name"] if row["dt_contractor"] else None,
+        "stage": STAGE_LABELS.get(row["stage"]),
+        "stage_late_days": row["stage_late_days"] or None,
+    }
+
+
+def _side_label(status: str | None) -> str | None:
+    return status.capitalize() if status else None
+
+
 @router.get("/sites/export", dependencies=[EXPORTER])
 def export_sites(
     query: L.ListQuery = Depends(list_query),
@@ -125,18 +163,16 @@ def export_sites(
 
     ``ids`` narrows it to a selection; it can only narrow, never widen.
     """
-    rows = L.export_rows(db, user, replace(query, ids=tuple(ids)),
-                         limit=MAX_EXPORT_ROWS)
-    flat = [
-        {
-            **r,
-            "technology": " ".join(r["requested_technology"]),
-            "dt_contractor": r["dt_contractor"]["name"] if r["dt_contractor"] else None,
-            "stage": STAGE_LABELS.get(r["stage"]),
-        }
-        for r in rows
+    query = replace(query, ids=tuple(ids))
+    rows = [_export_row(r) for r in L.export_rows(db, user, query, limit=MAX_EXPORT_ROWS)]
+    villages = [
+        {**v, "ict": _side_label(v["ict"]), "cra": _side_label(v["cra"])}
+        for v in L.export_villages(db, user, query, rows)
     ]
-    content = build_sheet("Sites", _EXPORT_COLUMNS, _EXPORT_WIDTHS, flat)
+    content = build_workbook([
+        ("Sites", _EXPORT_COLUMNS, _EXPORT_WIDTHS, rows),
+        ("Villages", _VILLAGE_COLUMNS, _VILLAGE_WIDTHS, villages),
+    ])
     return Response(
         content=content,
         media_type=_XLSX_MEDIA_TYPE,
@@ -207,3 +243,79 @@ def get_site_record(
         raise HTTPException(status_code=404, detail="Site not found") from None
     except SiteForbidden:
         raise HTTPException(status_code=403, detail=FORBIDDEN) from None
+
+
+@router.get("/sites/{work_item_id}/history", response_model=list[SiteEventOut])
+def get_site_history(
+    work_item_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(EXPLORER_READER),
+) -> list[dict]:
+    """Which user did what on this site, from beginning to end, oldest first."""
+    try:
+        return site_events(db, user, work_item_id)
+    except SiteNotFound:
+        raise HTTPException(status_code=404, detail="Site not found") from None
+    except SiteForbidden:
+        raise HTTPException(status_code=403, detail=FORBIDDEN) from None
+
+
+# --------------------------------------------------------------------------
+# UEP-81: the files of a site's ICT and CRA letters, read-only
+# --------------------------------------------------------------------------
+_LETTER_FILE = "/sites/{work_item_id}/letters/files/{evidence_id}"
+
+
+def _letter_file(serve, db: Session, user: User, work_item_id: int, evidence_id: int, *args, **kwargs):
+    """``serve`` the file when it is on a letter shown for a site the caller
+    may open; anything else is a 404."""
+    try:
+        return serve(db, user, opened_file(db, user, work_item_id, evidence_id), *args, **kwargs)
+    except files.EvidenceFileError as exc:
+        raise HTTPException(
+            exc.status, {"code": exc.code, "message": str(exc), "errors": []}
+        ) from None
+
+
+@router.get(_LETTER_FILE)
+def view_letter_file(
+    work_item_id: int, evidence_id: int,
+    db: Session = Depends(get_db), user: User = Depends(EXPLORER_READER),
+) -> Response:
+    """One file for the viewer: inline for a PDF or an image, else a download."""
+    return _letter_file(files.view, db, user, work_item_id, evidence_id)
+
+
+@router.get(_LETTER_FILE + "/sheet")
+def letter_file_sheet(
+    work_item_id: int, evidence_id: int,
+    db: Session = Depends(get_db), user: User = Depends(EXPLORER_READER),
+) -> dict:
+    """An Excel attachment's first sheet as rows."""
+    return _letter_file(files.sheet, db, user, work_item_id, evidence_id)
+
+
+@router.get(_LETTER_FILE + "/download")
+def download_letter_file(
+    work_item_id: int, evidence_id: int,
+    db: Session = Depends(get_db), user: User = Depends(EXPLORER_READER),
+) -> Response:
+    return _letter_file(files.download, db, user, work_item_id, evidence_id)
+
+
+@router.get(_LETTER_FILE + "/email")
+def letter_file_email(
+    work_item_id: int, evidence_id: int,
+    db: Session = Depends(get_db), user: User = Depends(EXPLORER_READER),
+) -> dict:
+    """The email's headers, plain-text body and attachments. Never its HTML."""
+    return _letter_file(files.email, db, user, work_item_id, evidence_id)
+
+
+@router.get(_LETTER_FILE + "/email/attachments/{index}")
+def letter_file_email_attachment(
+    work_item_id: int, evidence_id: int, index: int, download: bool = False,
+    db: Session = Depends(get_db), user: User = Depends(EXPLORER_READER),
+) -> Response:
+    """One attachment, inline only for a PDF or an image whose bytes prove it."""
+    return _letter_file(files.email_attachment, db, user, work_item_id, evidence_id, index, download=download)

@@ -1,22 +1,27 @@
-// Explorer's site record page (UEP-28 Part B).
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+// Explorer's site page (UEP-81): the head, the site card, the journey with its
+// two lines, the answers by village, and the one side panel.
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { manyVillages, record } from './fixtures'
+import { EVENTS, VILLAGES, manyVillages, record, siteRow } from './fixtures'
+import { forgetList, rememberList } from './listModel'
 import { pickOption } from '../../test/pickOption'
 
 const auth = vi.hoisted(() => ({ role: 'Coordinator' }))
-vi.mock('../../api/client', () => ({ default: { get: vi.fn(), post: vi.fn() } }))
+vi.mock('../../api/client', () => ({ default: { get: vi.fn(), post: vi.fn(), defaults: { baseURL: '/api/v1' } } }))
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => globalThis.withSeededAccess({ user: { role: { name: auth.role } } }) }))
 
 const api = (await import('../../api/client')).default
 const SiteRecord = (await import('./SiteRecord')).default
 const { ToastProvider } = await import('../../context/ToastContext')
 
-function serve(body) {
+function serve(body, history = () => Promise.resolve({ data: EVENTS })) {
   api.get.mockImplementation((url) => {
-    if (url === '/explorer/sites/7') return Promise.resolve({ data: body })
+    if (/^\/explorer\/sites\/\d+$/.test(url)) return Promise.resolve({ data: body })
+    if (/\/history$/.test(url)) return history()
+    if (/\/sheet$/.test(url)) return Promise.resolve({ data: { sheet: 'S', columns: ['A'], rows: [['V10002']], truncated: false } })
+    if (/\/email$/.test(url)) return Promise.resolve({ data: { from: 'ict', to: 'mtn', cc: null, subject: 'Result', date: null, text_body: 'Approved', attachments: [] } })
     if (url === '/reference/contractors') return Promise.resolve({ data: [{ id: 5, name: 'آریا موج' }] })
     return Promise.resolve({ data: [] })
   })
@@ -35,308 +40,200 @@ async function draw(path = '/explorer/sites/7') {
   await act(async () => {})
 }
 
+const button = (name) => screen.getByRole('button', { name })
+const panel = () => screen.getByRole('dialog')
+const answers = () => screen.getByRole('table', { name: 'Answers by village' })
+const lane = (name) => within(screen.getByRole('list', { name: 'ICT and CRA' })).getAllByRole('listitem').find((l) => l.dataset.lane === name)
 
 beforeEach(() => {
   vi.clearAllMocks()
+  forgetList()
   auth.role = 'Coordinator'
   serve(record())
 })
 
-describe('the header', () => {
-  it('shows the site ID and one status badge, with no in-page breadcrumb (it is in the header)', async () => {
+describe('the head', () => {
+  it('shows the site, its stage, and the actions of the role', async () => {
     await draw()
-    expect(screen.queryByRole('navigation', { name: 'Breadcrumb' })).toBeNull()
     expect(screen.getByRole('heading', { level: 1, name: 'W4318' })).toBeInTheDocument()
-    // The badge is the open step, the same one the ribbon shows in progress.
-    expect(screen.getByText('Awaiting submission to ICT')).toHaveClass('ex-badge', 'is-progress')
-  })
-
-  it('opens My Work on the site, and offers File letter to a filing role', async () => {
-    await draw()
+    expect(document.querySelector('.xp-badge')).toHaveTextContent('Not sent to ICT')
     expect(screen.getByRole('link', { name: /Open in My Work/ })).toHaveAttribute('href', '/my-work?q=W4318')
     expect(screen.getByRole('link', { name: /File letter/ })).toHaveAttribute('href', '/my-work?q=W4318')
   })
 
-  it('offers no File letter to a role that does not file', async () => {
+  it('offers a Viewer the history, and nothing to file', async () => {
     auth.role = 'Viewer'
     await draw()
+    expect(button('Site history')).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /File letter/ })).toBeNull()
   })
 
-  it('says acceptance is done in green when every village is approved', async () => {
-    serve(record({ status: { step: 'acceptance', state: 'done' } }))
+  it('says how late the open stage is, and says accepted in green', async () => {
+    serve(record({ status: { step: 'sent_to_ict', state: 'in_progress', late_days: 4 } }))
     await draw()
-    expect(screen.getByText('Acceptance done')).toHaveClass('is-done')
+    expect(document.querySelector('.xp-badge.is-late')).toHaveTextContent('Not sent to ICT, 4 days late')
+  })
+
+  it('goes back to the list as it was, and walks to the sites around this one', async () => {
+    rememberList('?q=W43', { items: [siteRow(6), siteRow(7), siteRow(8)], total: 3, nextCursor: null, scrollTop: 0 })
+    await draw()
+    expect(screen.getByRole('link', { name: 'Back to the list' })).toHaveAttribute('href', '/explorer?q=W43')
+    fireEvent.click(button('Next site'))
+    await act(async () => {})
+    expect(api.get.mock.calls.at(-1)[0]).toBe('/explorer/sites/8')
+    expect(button('Next site')).toBeDisabled()
   })
 })
 
-describe('the site passport', () => {
-  const passport = () => screen.getByRole('region', { name: 'Site passport' })
-
-  it('shows Province, Target villages, Site type and technology, Contractors, in that order', async () => {
+describe('the site card', () => {
+  it('shows the province, target villages, type, technology and both contractors', async () => {
     await draw()
-    const titles = within(passport()).getAllByRole('heading', { level: 3 }).map((h) => h.textContent.replace(/\d+$/, '').trim())
-    expect(titles).toEqual(['Province', 'Target villages', 'Site type', 'Technology', 'Contractors'])
-    expect(within(passport()).getByRole('heading', { name: 'Province' })).toHaveClass('uw-sr-only')
-    expect(passport().querySelectorAll('.exp-title')).toHaveLength(4)
-    expect(within(passport()).getByText('کرمان')).toHaveAttribute('lang', 'fa')
-    expect(within(passport()).getByRole('img', { name: 'Map of Iran, کرمان highlighted' })).toBeInTheDocument()
-    expect(within(passport()).getByText('New site')).toBeInTheDocument()
-    expect(within(passport()).getByText('New site').tagName).toBe('SPAN')
-    expect(within(passport()).getByText('New site')).toHaveClass('exp-value')
-    expect(within(passport()).getByRole('group', { name: 'Requested technology: 3G, 4G' })).toBeInTheDocument()
-    expect(within(passport()).getByText('3G')).toHaveClass('exp-tech')
-    expect(within(passport()).getByText('Site contractor')).toBeInTheDocument()
-    expect(within(passport()).getByText('آریا موج')).toBeInTheDocument()
+    const card = screen.getByRole('region', { name: 'Site passport' })
+    for (const text of ['کرمان', '3 target villages', 'New site', '3G, 4G', 'سازه گستر', 'آریا موج']) expect(card).toHaveTextContent(text)
+    expect(within(within(card).getByRole('group', { name: 'Target villages' })).getAllByRole('button')).toHaveLength(3)
   })
 
-  it('has no CRA region, no avatars, and no on-air or DT date', async () => {
+  it('cuts the villages to two lines and opens the rest with "+n more"', async () => {
+    // Three chips on a line, as a browser would place them.
+    const top = vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function offsetTop() {
+      return Math.floor([...this.parentElement.children].indexOf(this) / 3) * 34
+    })
+    serve(record({ villages: manyVillages(12) }))
     await draw()
-    const card = passport()
-    expect(card.textContent).not.toMatch(/region/i)
-    expect(card.querySelector('.ava, .ex-field-tile')).toBeNull()
-    expect(card.textContent).not.toMatch(/On air|DT date/)
+    top.mockRestore()
+    fireEvent.click(button('+7 more'))
+    expect(within(panel()).getByRole('heading', { name: '12 target villages' })).toBeInTheDocument()
+    expect(panel().querySelectorAll('.xp-village')).toHaveLength(12)
   })
 
-  it('shows only the requested technologies, as tiles, with no signal bars', async () => {
-    const r = record()
-    r.general = { ...r.general, requested_technology: ['4G'] }
-    serve(r)
-    await draw()
-    const tiles = [...passport().querySelectorAll('.exp-tech')].map((t) => t.textContent)
-    expect(tiles).toEqual(['4G'])
-    expect(within(passport()).queryByText('2G')).toBeNull()
-    expect(within(passport()).queryByText('3G')).toBeNull()
-    expect(passport().querySelector('.exp-bars')).toBeNull()
-  })
-
-  it('draws a tower tile for the site contractor and a car tile for the DT contractor', async () => {
-    await draw()
-    const rows = [...passport().querySelectorAll('.exp-contractor')]
-    expect(rows.map((row) => row.querySelector('.exp-contractor-tile svg').dataset.icon)).toEqual(['cell-tower', 'car'])
-    expect(rows.map((row) => row.querySelector('.exp-role').textContent)).toEqual(['Site contractor', 'DT contractor'])
-  })
-
-  it.each([
-    [2, 'History · 2 changes'],
-    [1, 'History · 1 change'],
-    [0, 'History'],
-  ])('names History with %i changes in words', async (n, name) => {
-    serve(record({ village_history: record().village_history.slice(0, n) }))
-    await draw()
-    const button = within(passport()).getByRole('button', { name })
-    expect(button).toHaveTextContent(name)
-    expect(button.querySelector('b')).toBeNull()
-  })
-
-  it('says "Not assigned" for a missing contractor and "—" for a missing province', async () => {
-    const r = record()
-    r.general = { ...r.general, dt_contractor: null, province: null, requested_technology: [] }
-    serve(r)
-    await draw()
-    expect(within(passport()).getByText('Not assigned')).toBeInTheDocument()
-    expect(within(passport()).getByText('Not assigned').closest('.exp-contractor').querySelector('[data-icon="car"]')).not.toBeNull()
-    expect(within(passport()).getByText('—', { selector: '.exp-none' })).toBeInTheDocument()
-    expect(within(passport()).queryByText('Province', { ignore: '.uw-sr-only' })).toBeNull()
-    expect(within(passport()).getByRole('img', { name: 'Map of Iran' })).toBeInTheDocument()
-  })
-
-  it('highlights a village row from its chip, and clears it on a second click', async () => {
-    const user = userEvent.setup()
-    await draw()
-    const chip = within(passport()).getByRole('button', { name: /V10002/ })
-    await user.click(chip)
-    expect(chip).toHaveAttribute('aria-pressed', 'true')
-    expect(document.querySelector('tr[data-village="V10002"]')).toHaveClass('is-highlight')
-    await user.click(chip)
-    expect(document.querySelector('tr.is-highlight')).toBeNull()
-  })
-
-  it('disables the chips until acceptance has started', async () => {
-    serve(record({ acceptance_started: false }))
-    await draw()
-    expect(within(passport()).getByRole('button', { name: /V10001/ })).toBeDisabled()
+  it('lights a village in the table, from its chip and from the address', async () => {
+    await draw('/explorer/sites/7?village=V10003')
+    const row = (code) => answers().querySelector(`[data-village="${code}"]`)
+    expect(row('V10003')).toHaveClass('is-on')
+    const chip = within(screen.getByRole('group', { name: 'Target villages' })).getByRole('button', { name: /V10001/ })
+    fireEvent.click(chip)
+    expect(row('V10001')).toHaveClass('is-on')
+    expect(row('V10003')).not.toHaveClass('is-on')
+    fireEvent.click(chip)
+    expect(row('V10001')).not.toHaveClass('is-on')
   })
 })
 
 describe('the journey', () => {
-  it('shows total aging since the health check and the oldest pending side, nothing else', async () => {
+  it('has four steps with the days between them, then ICT and CRA as two lines', async () => {
     await draw()
-    const stats = document.querySelector('.exj-stats')
-    expect(within(stats).getAllByRole('term').map((t) => t.textContent)).toEqual(['Total aging', 'Oldest pending'])
-    expect(stats).toHaveTextContent('Total aging35dayssince health check')
-    expect(stats).toHaveTextContent('Oldest pending14daysCRA · 2 villages')
-    expect(document.body.textContent).not.toMatch(/Longest step|In current step/)
+    const steps = [...document.querySelectorAll('.xp-steps li')].map((li) => li.textContent)
+    expect(steps).toEqual(['On air2 Sept 20267 days', 'Health check9 Sept 20267 days', 'Assigned16 Sept 202614 days', 'Drive test30 Sept 202614 days'])
+    expect(lane('ict')).toHaveTextContent('ICT1 of 3 approved')
+    expect(lane('cra')).toHaveTextContent('CRA1 of 3 approved')
+    expect(screen.getByRole('region', { name: 'Journey' })).toHaveTextContent('Waiting to be sent to ICT, 14 days')
   })
 
-  it('says "health check not done" without a total, and hides Oldest pending when nothing waits', async () => {
-    const r = record()
-    r.journey = {
-      ...r.journey,
-      aging: { total_days: null, oldest_pending: null },
-      steps: r.journey.steps.map((s) => (s.key === 'on_air' ? s : { ...s, state: s.key === 'health_check' ? 'in_progress' : 'upcoming', date: null })),
-    }
-    serve(r)
+  it('keeps two lines when both are finished, and before the drive test', async () => {
+    const done = VILLAGES.slice(0, 1)
+    serve(record({ villages: done, status: { step: 'acceptance', state: 'done', late_days: 0 } }))
     await draw()
-    const stats = document.querySelector('.exj-stats')
-    expect(stats).toHaveTextContent('Total aging—health check not done')
-    expect(stats).not.toHaveTextContent('Oldest pending')
+    expect(lane('ict')).toHaveTextContent('All approved')
+    expect(lane('cra')).toHaveTextContent('All approved')
   })
 
-  it('names every step, its date and both lanes on the ribbon', async () => {
-    await draw()
-    expect(screen.getByRole('img', { name: /^On air 2 Sept 2026; Health check 9 Sept 2026;/ })).toHaveAccessibleName(
-      'On air 2 Sept 2026; Health check 9 Sept 2026; Assigned 16 Sept 2026; Drive test 30 Sept 2026; '
-      + 'ICT 1 of 3 approved; CRA 1 of 3 approved',
-    )
-  })
-
-  it('draws equal steps with the days between them, then ICT and CRA as two lanes', async () => {
-    await draw()
-    const ribbon = document.querySelector('.jy')
-    expect([...ribbon.querySelectorAll('.jy-gap')].map((d) => d.textContent)).toEqual(['7 d', '7 d', '14 d'])
-    expect(ribbon.querySelectorAll('.jy-step')).toHaveLength(4)
-    const lanes = ribbon.querySelectorAll('.jy-lane')
-    expect(lanes).toHaveLength(2)
-    expect(lanes[0]).toHaveTextContent('ICT')
-    expect(lanes[0]).toHaveTextContent('1 of 3')
-    expect(lanes[1]).toHaveTextContent('CRA')
-    expect(lanes[1]).toHaveTextContent('Waiting 14 d')
-    expect(document.querySelector('.exj-story')).toHaveTextContent('Waiting for CRA on 2 of 3 villages · 14 days')
-  })
-
-  it('shows what CPM knows for a site that is not on air', async () => {
-    const r = record()
-    r.journey.steps = r.journey.steps.map((s) => ({ ...s, state: 'upcoming', date: null, gap_days: null }))
-    r.acceptance_started = false
-    r.status = { step: 'on_air', state: 'in_progress' }
-    serve(r)
-    await draw()
-    expect(document.querySelector('.exj-story')).toHaveTextContent(/^Not on air yet · last CPM stage .+ · \d+ days since referral$/)
-    const steps = [...document.querySelectorAll('.jy-step .jy-name')].map((n) => n.textContent)
-    expect(steps).toEqual(['Referral', 'CPM stage', 'On air'])
-    expect(document.querySelector('.jy-after')).toHaveTextContent('After on airHealth checkAssigned')
-  })
-
-  it('links the batch the site went to ICT HQ in', async () => {
-    const r = record()
-    r.journey.sent_to_ict = [{ batch_number: 12, outside_uep: false, sent_at: '2026-10-06', villages: 3, mtn: null, ict: null, cra: null, in_mojri_since: null, in_mojri: 0 }]
-    serve(r)
-    await draw()
-    expect(screen.getByRole('link', { name: 'Sent to ICT in batch #12' })).toHaveAttribute('href', '/submissions/batches/12')
-  })
-})
-
-describe('acceptance by village', () => {
-  const rows = () => [...document.querySelectorAll('.exa-table tbody tr')].map((tr) => tr.dataset.village)
-
-  it('is one table for 1, 3 and 15 villages, worst first, with no aging', async () => {
-    for (const villages of [manyVillages(1), undefined, manyVillages(15)]) {
-      serve(record(villages ? { villages } : {}))
-      const { unmount } = render(<div />)
-      await draw()
-      expect(document.querySelectorAll('.exa-table')).toHaveLength(1)
-      expect(document.querySelector('.ex-panels')).toBeNull()
-      expect(document.querySelector('.exa-table').textContent).not.toMatch(/waiting|took| d\b|days/)
-      unmount()
-      document.body.innerHTML = ''
-    }
-  })
-
-  it('orders rejected, then pending, then approved, then village code', async () => {
-    await draw()
-    expect(rows()).toEqual(['V10002', 'V10003', 'V10001'])
-  })
-
-  it('heads ICT and CRA with their counts', async () => {
-    await draw()
-    const ict = screen.getByRole('columnheader', { name: 'ICT status' })
-    expect(ict).toHaveTextContent('ICT1 approved1 pending1 rejected')
-    expect(within(ict).getByText('ICT')).toHaveClass('ex-auth')
-  })
-
-  it('reads each status as a word, a mark and a dated line', async () => {
-    await draw()
-    const row = document.querySelector('tr[data-village="V10002"]')
-    expect(row).toHaveTextContent('ICT: Rejected2 Oct 2026, not re-filed yet')
-    expect(row).toHaveTextContent('CRA: PendingFiled 7 Oct 2026')
-    expect(document.querySelector('tr[data-village="V10003"]')).toHaveTextContent('ICT: PendingRe-filedRe-filed 10 Oct 2026')
-    expect(document.querySelector('tr[data-village="V10003"]')).toHaveTextContent('Not filed yet')
-  })
-
-  it('filters to the open villages', async () => {
-    const user = userEvent.setup()
-    await draw()
-    await user.click(screen.getByRole('tab', { name: /Open/ }))
-    expect(rows()).toEqual(['V10002', 'V10003'])
-  })
-
-  it('highlights the ?village= row', async () => {
-    await draw('/explorer/sites/7?village=V10003')
-    expect(document.querySelector('tr[data-village="V10003"]')).toHaveClass('is-highlight')
-  })
-
-  it('says when acceptance has not started yet', async () => {
+  it('shows no answers before the drive test', async () => {
     serve(record({ acceptance_started: false }))
     await draw()
-    expect(screen.getByText('Acceptance starts when drive test is done.')).toBeInTheDocument()
+    expect(lane('ict')).toHaveTextContent('Not yet')
+    expect(lane('cra')).toHaveTextContent('Not yet')
+    expect(screen.queryByRole('table')).toBeNull()
+  })
+
+  it('lists the answers by village, rejected first, with the reason and the letters', async () => {
+    await draw()
+    const rows = within(answers()).getAllByRole('row').slice(1)
+    expect(rows.map((r) => r.dataset.village)).toEqual(['V10002', 'V10003', 'V10001'])
+    expect(rows[0]).toHaveTextContent('RejectedLow coverage')
+    expect(within(rows[2]).getByRole('button', { name: 'ICT letter 1405/77, Letter' })).toBeInTheDocument()
+    expect(within(rows[2]).getByRole('button', { name: 'CRA letter CRA-9, No scan' })).toHaveClass('is-empty')
   })
 })
 
-describe('village history', () => {
-  it('opens from History, traps focus, closes on Esc and gives focus back', async () => {
+describe('the letter panel', () => {
+  it('shows the letter and its attachment, and walks through the letters', async () => {
+    await draw()
+    fireEvent.click(button(/ICT letter 1405\/70/))
+    expect(within(panel()).getByRole('heading', { name: 'ICT letter 1405/70' })).toBeInTheDocument()
+    expect(panel()).toHaveTextContent('Rejected, 2 Oct 2026')
+    expect(within(panel()).getByRole('img', { name: /letter-70.png/ })).toHaveAttribute('src', expect.stringContaining('/explorer/sites/7/letters/files/31'))
+    fireEvent.click(button('Attachment'))
+    await act(async () => {})
+    expect(api.get.mock.calls.some(([url]) => url === '/explorer/sites/7/letters/files/32/sheet')).toBe(true)
+    fireEvent.click(button('Later letter'))
+    await act(async () => {})
+    expect(panel()).toHaveTextContent('and 4 villages of other sites')
+    fireEvent.click(button('Later letter'))
+    expect(panel()).toHaveTextContent('No scan of this letter in UEP')
+    expect(screen.queryByRole('button', { name: 'Download' })).toBeNull()
+  })
+})
+
+describe('the history panel', () => {
+  it('says which user did what, a block per round, and opens a letter and comes back', async () => {
     const user = userEvent.setup()
     await draw()
-    const trigger = screen.getByRole('button', { name: /History/ })
-    expect(trigger).toHaveTextContent('2')
-    await user.click(trigger)
-    const panel = screen.getByRole('dialog', { name: 'Villages' })
-    expect(panel).toHaveTextContent('W4318 · 3 target villages')
-    expect(within(panel).getByText('Village removed')).toBeInTheDocument()
-    expect(within(panel).getByText('Ignored by Sara Ahmadi on 19 Nov 2026 · still on this site')).toBeInTheDocument()
-    expect(within(panel).getByText('Applied by Sara Ahmadi on 2 Oct 2026')).toBeInTheDocument()
-    expect(panel.contains(document.activeElement)).toBe(true)
-    await user.keyboard('{Escape}')
-    expect(screen.queryByRole('dialog', { name: 'Villages' })).toBeNull()
-    expect(trigger).toHaveFocus()
+    await user.click(button('Site history'))
+    expect(within(panel()).getAllByRole('heading', { level: 3 }).map((h) => h.textContent))
+      .toEqual(['Start', 'Health check, round 1', 'Health check, round 2', 'Drive test', 'ICT and CRA'])
+    expect(within(panel()).getAllByRole('listitem')[3]).toHaveTextContent('Rejected: 4G not normal5 Sept 2026Hamid Rezaei, آریا موج')
+    expect(panel()).toHaveTextContent('NowWaiting to be sent to ICT, 14 days')
+    await user.click(within(panel()).getByRole('button', { name: /1405\/77/ }))
+    expect(within(panel()).getByRole('heading', { name: 'ICT letter 1405/77' })).toBeInTheDocument()
+    await user.click(within(panel()).getByRole('button', { name: /Back/ }))
+    expect(within(panel()).getByRole('heading', { name: 'History of W4318' })).toBeInTheDocument()
+    // The way back does not play the entrance, and does not read it again.
+    expect(document.querySelector('.xp-story')).not.toHaveClass('is-told')
+    expect(api.get.mock.calls.filter(([url]) => /history$/.test(url))).toHaveLength(1)
   })
 
-  it('exports the history to Excel', async () => {
+  it('keeps to one village from its name, and closes with Escape', async () => {
     const user = userEvent.setup()
-    globalThis.URL.createObjectURL = vi.fn(() => 'blob:x')
-    globalThis.URL.revokeObjectURL = vi.fn()
     await draw()
-    await user.click(screen.getByRole('button', { name: /History/ }))
-    api.get.mockResolvedValueOnce({ data: new Blob(['x']) })
-    await user.click(screen.getByRole('button', { name: /Export to Excel/ }))
-    expect(api.get).toHaveBeenCalledWith('/explorer/sites/7/villages/export', { responseType: 'blob' })
+    const name = within(answers()).getByRole('button', { name: /V10001/ })
+    await user.click(name)
+    expect(within(panel()).getByRole('heading', { name: 'History of V10001' })).toBeInTheDocument()
+    expect(panel()).toHaveTextContent('Approved by ICT')
+    expect(panel()).not.toHaveTextContent('Rejected by ICT')
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(name).toHaveFocus())
+  })
+
+  it('says when it did not load, and tries again', async () => {
+    serve(record(), vi.fn().mockRejectedValueOnce({ response: { status: 500 } }).mockResolvedValue({ data: EVENTS }))
+    await draw()
+    fireEvent.click(button('Site history'))
+    await act(async () => {})
+    fireEvent.click(within(panel()).getByRole('button', { name: /again|Retry/i }))
+    await act(async () => {})
+    expect(panel()).toHaveTextContent('Referral received')
   })
 })
 
 describe('states', () => {
-  it('draws skeletons at final size while loading', async () => {
+  it('says it is loading', async () => {
     api.get.mockImplementation(() => new Promise(() => {}))
     await draw()
-    expect(document.querySelector('.exp-skel-map')).not.toBeNull()
-    expect(document.querySelector('.exj-skel-ribbon')).not.toBeNull()
-    expect(screen.getByRole('region', { name: 'Journey' })).toHaveAttribute('aria-busy', 'true')
+    expect(screen.getByRole('status')).toHaveTextContent('Loading the site')
   })
 
-  it('says it could not load each card, and retries', async () => {
+  it('says it could not load the site, and retries', async () => {
     api.get.mockRejectedValueOnce({ response: { status: 500 } })
     await draw()
-    expect(screen.getByText("Couldn't load the site passport.")).toBeInTheDocument()
-    expect(screen.getByText("Couldn't load the journey.")).toBeInTheDocument()
-    fireEvent.click(screen.getAllByRole('button', { name: 'Retry' })[0])
+    fireEvent.click(screen.getByRole('button', { name: /again|Retry/i }))
     await act(async () => {})
     expect(screen.getByRole('heading', { level: 1, name: 'W4318' })).toBeInTheDocument()
-    expect(screen.queryByText("Couldn't load the journey.")).toBeNull()
   })
 
   it('says a site it may not see was not found', async () => {
     api.get.mockRejectedValue({ response: { status: 404 } })
     await draw()
-    expect(screen.getByRole('status')).toHaveTextContent('This site was not found, or it is not one you can see.')
+    expect(screen.getByRole('status')).toHaveTextContent('Site not found')
   })
 })
 

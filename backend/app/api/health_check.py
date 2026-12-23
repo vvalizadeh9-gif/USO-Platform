@@ -15,7 +15,7 @@ from fastapi import (
     UploadFile,
 )
 from sqlalchemy import select
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.core import audit_actions
 from app.core.access import Feature as F, require_access
@@ -277,7 +277,7 @@ def hc_results(
             HcTask.work_item_id.in_(visible_work_item_ids(user, db)),
         )
         .order_by(HcTask.completed_at.desc(), HcTask.id.desc())
-        .options(selectinload(HcTask.technologies))
+        .options(selectinload(HcTask.technologies), joinedload(Site.province))
         .offset(offset)
         .limit(limit)
     )
@@ -290,6 +290,7 @@ def hc_results(
         HcResultRow(
             work_item_id=task.work_item_id,
             site_code=site.site_code,
+            province=site.province.name if site.province else None,
             site_type=wi.site_type,
             overall_result=task.overall_result,
             problem_category=task.problem_category,

@@ -24,7 +24,7 @@ function staleWords(err) {
 /**
  * The decisions on a validation page: what is ticked, which reasons are
  * changed here, and every confirm or return, held six seconds for Undo.
- * @param {{ authority: string, load: ReturnType<typeof import('./useLoad').useLoad>, say: { good: Function, bad: Function } }} props
+ * @param {{ authority: string, load: ReturnType<typeof import('../../components/useLoad').useLoad>, say: { good: Function, bad: Function } }} props
  */
 export function useChecking({ authority, load, say }) {
   const { data, reload } = load

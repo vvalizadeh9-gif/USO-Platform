@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { detailMessage } from '../../lib/apiError'
+import { detailMessage } from '../lib/apiError'
 
 const FAILED = 'Check your connection, then try again.'
 

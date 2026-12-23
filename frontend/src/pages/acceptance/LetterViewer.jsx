@@ -4,7 +4,7 @@ import Glyph from '../../components/insights-kit/Glyph'
 import GlidingTabs from '../../components/work-kit/GlidingTabs'
 import { useDialogFocus } from '../../components/useDialogFocus'
 import { LetterNo } from './AcceptanceBits'
-import FileView from './FileViews'
+import LetterFile from './LetterFile'
 import { downloadEvidence } from './api'
 import { fileTabs, filesOf, isSheet } from './letterFileModel'
 import { longDay } from './words'
@@ -53,7 +53,7 @@ function Viewer({ letter, code, files, view, onView, head }) {
         <ViewTools file={file} view={view} onView={onView} />
       </div>
       <div className="av-viewer-file" key={`${letter.number}:${file?.id}`}>
-        <FileView file={file} letter={letter} page={view.page} zoom={ZOOMS[view.zoom]} code={code} />
+        <LetterFile file={file} letter={letter} page={view.page} zoom={ZOOMS[view.zoom]} code={code} />
       </div>
     </>
   )

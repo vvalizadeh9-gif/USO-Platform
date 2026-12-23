@@ -87,7 +87,7 @@ def _work_items(db: Session, ids: list[int]) -> list[WorkItem]:
 
 def _hadaf_sides(db: Session, ids: list[int]) -> dict[int, list[dict]]:
     """Each site's live هدف villages, as the step facts read them (the
-    record page's rule: ``explorer._hadaf_villages``)."""
+    record page's rule: ``explorer.hadaf_villages``)."""
     from app.services.explorer import approval_sides
 
     out: dict[int, list[dict]] = defaultdict(list)
@@ -254,3 +254,8 @@ def is_late(limits: dict[str, int | None], stage: str | None, days: int | None) 
     """Over the open step's SLA. A step with no SLA, or no days, is never late."""
     limit = limits.get(stage or "")
     return days is not None and limit is not None and days > limit
+
+
+def days_late(limits: dict[str, int | None], stage: str | None, days: int | None) -> int:
+    """Whole days over the open step's SLA; 0 when it is not late."""
+    return days - limits[stage] if is_late(limits, stage, days) else 0

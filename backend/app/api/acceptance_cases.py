@@ -29,8 +29,8 @@ from app.services.acceptance_cases import (
     update,
 )
 from app.services.acceptance_cases.scope import CaseRow
+from app.services.evidence_files import file_headers
 
-from .validation import file_headers
 
 router = APIRouter(tags=["acceptance-cases"])
 

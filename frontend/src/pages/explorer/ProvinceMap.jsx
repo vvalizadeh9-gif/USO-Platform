@@ -1,22 +1,20 @@
 import IRAN from './iranMini.json'
 
-/**
- * A small map of Iran with one province filled and a pin on its centre
- * (UEP-28 §B2). Paths and centroids are precomputed by
- * scripts/build-iran-mini.py; provinces are matched on their Persian name
- * exactly as the provinces table stores it, as on the coverage map.
- */
+/** A small map of Iran with the site's province in yellow. Paths and centres
+ * are precomputed by scripts/build-iran-mini.py; provinces are matched on
+ * their Persian name as the provinces table stores it. Decorative: the
+ * province's name stands beside it. */
 export default function ProvinceMap({ province }) {
-  const me = province ? IRAN.provinces[province] : null
+  const here = IRAN.provinces[province]
   return (
-    <svg className="exp-map" viewBox={IRAN.viewBox} role="img" aria-label={me ? `Map of Iran, ${province} highlighted` : 'Map of Iran'}>
+    <svg className="xp-map" viewBox={IRAN.viewBox} aria-hidden="true" focusable="false">
       {Object.entries(IRAN.provinces).map(([name, p]) => (
-        <path key={name} d={p.d} className={name === province ? 'is-me' : undefined} />
+        <path key={name} d={p.d} className={name === province ? 'is-here' : undefined} />
       ))}
-      {me && (
-        <g className="exp-pin" style={{ '--exp-x': `${me.c[0]}px`, '--exp-y': `${me.c[1]}px` }} transform={`translate(${me.c[0]} ${me.c[1]})`}>
-          <circle r="70" className="exp-pin-halo" />
-          <circle r="26" className="exp-pin-dot" />
+      {here && (
+        <g transform={`translate(${here.c.join(' ')})`}>
+          <circle r="60" className="xp-map-halo" />
+          <circle r="28" className="xp-map-dot" />
         </g>
       )}
     </svg>

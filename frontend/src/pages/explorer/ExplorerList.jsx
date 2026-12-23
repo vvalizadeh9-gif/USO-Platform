@@ -1,54 +1,30 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import api from '../../api/client'
-import Icon from '../../components/Icon'
-import { useFillPage } from '../../components/pageMode'
-import RecentActions from '../../components/work/RecentActions'
-import { WorkProvider, useWork } from '../../components/work/WorkContext'
-import { StepError } from '../../components/work/parts'
+import { InsightsFailed } from '../../components/insights-kit/PageStates'
+import { useFileExport } from '../../components/insights-kit/useFileExport'
+import { useAuth } from '../../context/AuthContext'
 import { useToast } from '../../context/ToastContext'
-import { describeBlobError, saveBlob } from '../../lib/download'
-import { EXPLORER_PATH, explorerListPath } from '../../lib/explorerLinks'
-import AppFooter from '../../shell/AppFooter'
-import { useHomeData } from '../../shell/HomeData'
+import { FEATURE, can } from '../../lib/access'
 import BulkBar from './BulkBar'
-import FilterPills from './FilterPills'
-import SiteRows from './SiteRows'
-import {
-  apiParams, countText, isFiltered, listParams, nextSort, readListState, recallList, rememberList,
-} from './listModel'
+import { plural } from './explorerModel'
+import ListFilters from './ListFilters'
+import { apiParams, countText, isFiltered, listParams, listSearch, nextSort, readListState, recallList, rememberList } from './listModel'
+import SiteTable from './SiteTable'
 import useSiteList from './useSiteList'
-import '../../styles/home.css'
-import '../../styles/work.css'
-import '../../styles/explorer.css'
 
-const SEARCH_DELAY = 250
+/** As long as the rows take to arrive one after the other. */
+const ARRIVE_MS = 1400
 
-/**
- * Explorer (UEP-11a §B, redesigned in UEP-28 Part A): the list of all sites,
- * for finding one fast and opening its record. The title row on the page
- * background, then one card: search and filter pills on top, the sortable
- * table (the only thing that scrolls) below. No footer: the count is the
- * title's pill and the keyboard hints are the search box's tooltip. Search,
- * filters and sort live in the URL.
- */
-export default function ExplorerList() {
-  useFillPage()
-  return (
-    <WorkProvider>
-      <SitesPage />
-    </WorkProvider>
-  )
-}
-
-/** The header search's old links (?province_id=, ?contractor_id=) as filters. */
+/** The old links' ?province_id= and ?contractor_id= as filters. */
 function useLegacyLinks(params, setParams) {
   useEffect(() => {
     const province = params.get('province_id')
     const contractor = params.get('contractor_id')
-    if (!province && !contractor && !params.has('stage')) return
+    if (!province && !contractor) return
     const next = new URLSearchParams(params)
-    for (const old of ['province_id', 'contractor_id', 'stage']) next.delete(old)
+    next.delete('province_id')
+    next.delete('contractor_id')
     if (province) next.set('province', province)
     if (contractor) next.set('dt_contractor', contractor)
     setParams(next, { replace: true })
@@ -68,301 +44,167 @@ function useAllTotal(list, filtered) {
   return all
 }
 
-function SitesPage() {
-  const toast = useToast()
-  const navigate = useNavigate()
-  const { search } = useLocation()
-  const { headingRef } = useWork()
-  const { data: home, error: homeError } = useHomeData()
-  const [params, setParams] = useSearchParams()
-  useLegacyLinks(params, setParams)
-
-  const historyOpen = params.get('view') === 'history'
-  const state = useMemo(() => readListState(params), [params])
-  const filtered = isFiltered(state)
-  const viewKey = JSON.stringify(apiParams(state))
-  const list = useSiteList(state, search)
-  const allTotal = useAllTotal(list, filtered)
-  const [options, setOptions] = useState(null)
-  const [selected, setSelected] = useState(() => new Set())
-  const [expanded, setExpanded] = useState(null)
-  const [villages, setVillages] = useState({})
-  const [exporting, setExporting] = useState(false)
-  const scrollRef = useRef(null)
-
-  const setState = useCallback(
-    (patch) => setParams(listParams({ ...state, ...patch }), { replace: true }),
-    [state, setParams],
-  )
-
+/** The first rows arrive one by one, once. A filter, a new page or coming
+ * back does not play it again. */
+function useArrival(list) {
+  const [arriving, setArriving] = useState(!list.restored)
+  const ready = list.status === 'ready'
   useEffect(() => {
-    api.get('/explorer/sites/filters').then(({ data }) => setOptions(data)).catch(() => {})
-  }, [])
-  // A new view: a new selection and nothing expanded.
-  useEffect(() => {
-    setSelected(new Set())
-    setExpanded(null)
-  }, [viewKey])
-
-  const onScroll = useScrollMemory(scrollRef, list, search)
-
-  const toggleFilter = (key, value) => setState({ filters: { ...state.filters, [key]: value || undefined } })
-  const clearAll = () => setParams({}, { replace: true })
-
-  const onSelect = useCallback((id, on) => {
-    setSelected((prev) => {
-      const next = new Set(prev)
-      if (on) next.add(id)
-      else next.delete(id)
-      return next
-    })
-  }, [])
-  const onSelectAll = (on) => setSelected(on ? new Set(list.items.map((r) => r.id)) : new Set())
-
-  const villagesRef = useRef(villages)
-  villagesRef.current = villages
-  const onToggle = useCallback((id) => {
-    setExpanded((open) => (open === id ? null : id))
-    const known = villagesRef.current[id]?.status
-    if (known === 'ready' || known === 'loading') return
-    setVillages((v) => ({ ...v, [id]: { status: 'loading' } }))
-    api
-      .get(`/explorer/sites/${id}/villages`)
-      .then(({ data }) => setVillages((v) => ({ ...v, [id]: { status: 'ready', list: data } })))
-      .catch(() => setVillages((v) => ({ ...v, [id]: { status: 'error' } })))
-  }, [])
-
-  async function exportSites(ids) {
-    setExporting(true)
-    try {
-      const res = await api.get('/explorer/sites/export', {
-        params: { ...apiParams(state), ...(ids ? { ids } : {}) },
-        paramsSerializer: { indexes: null },
-        responseType: 'blob',
-      })
-      saveBlob(res.data, ids ? 'selected_sites.xlsx' : 'explorer_sites.xlsx')
-    } catch (err) {
-      toast.error('Export failed', await describeBlobError(err))
-    } finally {
-      setExporting(false)
-    }
-  }
-
-  async function copyIds() {
-    const codes = list.items.filter((r) => selected.has(r.id)).map((r) => r.site_code)
-    try {
-      await navigator.clipboard.writeText(codes.join('\n'))
-      toast.success(`${codes.length} ${codes.length === 1 ? 'ID' : 'IDs'} copied`)
-    } catch {
-      toast.error('Copy failed', 'Your browser did not allow copying.')
-    }
-  }
-
-  return (
-    <div className="uep-home uw-page exl-page">
-      <TitleRow
-        headingRef={headingRef}
-        count={countText(list.total, allTotal, filtered)}
-        filtered={filtered}
-        historyOpen={historyOpen}
-        onHistory={() => navigate(historyOpen ? EXPLORER_PATH : explorerListPath({ view: 'history' }))}
-        onExport={historyOpen ? undefined : () => exportSites(null)}
-        exporting={exporting}
-      />
-      {historyOpen ? (
-        <div className="uw-content">
-          <RecentActions panelProps={{ id: 'sites-panel', 'aria-label': 'History' }} />
-        </div>
-      ) : (
-        <section className="uw-card exl-card" aria-label="All sites">
-          <header className="exl-toolbar">
-            <SearchField value={state.q} onChange={(q) => setState({ q })} />
-            <FilterPills
-              options={options}
-              filters={state.filters}
-              onChange={toggleFilter}
-              onClear={() => setState({ filters: {} })}
-            />
-          </header>
-          <div className="uw-card-body exl-body" ref={scrollRef} onScroll={onScroll}>
-            {list.status === 'error' ? (
-              <StepError stepName="sites" onRetry={list.retry} />
-            ) : list.status === 'ready' && list.items.length === 0 ? (
-              <NoMatch filtered={filtered} onClear={clearAll} />
-            ) : (
-              <SiteRows
-                list={list}
-                state={state}
-                onSort={(key) => setState(nextSort(state, key))}
-                selected={selected}
-                onSelect={onSelect}
-                onSelectAll={onSelectAll}
-                expanded={expanded}
-                villages={villages}
-                onToggle={onToggle}
-                scrollRef={scrollRef}
-              />
-            )}
-          </div>
-          <BulkBar
-            count={selected.size}
-            exporting={exporting}
-            onExport={() => exportSites([...selected])}
-            onCopy={copyIds}
-            onClear={() => setSelected(new Set())}
-          />
-        </section>
-      )}
-      <AppFooter data={home} failed={Boolean(homeError) && !home} />
-    </div>
-  )
+    if (!ready) return undefined
+    const timer = setTimeout(() => setArriving(false), ARRIVE_MS)
+    return () => clearTimeout(timer)
+  }, [ready])
+  return arriving
 }
 
-/**
- * Remember the loaded pages and scroll offset on the way out, and put the
- * offset back when this same view is restored (UEP-11a §B6). Returns the
- * body's onScroll handler.
- */
+/** Keeps the loaded pages and the scroll offset on the way out, and puts them
+ * back when this same view is restored. Returns the table's onScroll. */
 function useScrollMemory(scrollRef, list, search) {
   const latest = useRef({ list, search })
   latest.current = { list, search }
   const top = useRef(0)
   const kept = useRef(recallList(search))
-
   useLayoutEffect(() => {
     const restore = kept.current
     kept.current = null
-    if (restore && scrollRef.current) scrollRef.current.scrollTop = restore.scrollTop
+    if (!restore || !scrollRef.current) return
+    scrollRef.current.scrollTop = restore.scrollTop
+    top.current = restore.scrollTop
+    scrollRef.current.querySelector(`[data-site="${restore.opened}"]`)?.focus({ preventScroll: true })
   }, [scrollRef])
-
   useEffect(() => () => {
     const { list: l, search: s } = latest.current
-    if (l.status === 'ready') {
-      rememberList(s, { items: l.items, total: l.total, nextCursor: l.nextCursor, scrollTop: top.current })
-    }
+    if (l.status === 'ready') rememberList(s, { items: l.items, total: l.total, nextCursor: l.nextCursor, scrollTop: top.current })
   }, [])
+  return useCallback((e) => { top.current = e.currentTarget.scrollTop }, [])
+}
 
-  return useCallback((e) => {
-    top.current = e.currentTarget.scrollTop
+/** The villages of a row, read when it is first opened. One row at a time. */
+function useVillages(viewKey) {
+  const [expanded, setExpanded] = useState(null)
+  const [villages, setVillages] = useState({})
+  const known = useRef(villages)
+  known.current = villages
+  useEffect(() => setExpanded(null), [viewKey])
+  const toggle = useCallback((id) => {
+    setExpanded((open) => (open === id ? null : id))
+    if (['ready', 'loading'].includes(known.current[id]?.status)) return
+    const keep = (value) => setVillages((v) => ({ ...v, [id]: value }))
+    keep({ status: 'loading' })
+    api.get(`/explorer/sites/${id}/villages`)
+      .then(({ data }) => keep({ status: 'ready', list: data }))
+      .catch(() => keep({ status: 'error' }))
   }, [])
+  return { expanded, villages, toggle }
 }
 
-/**
- * The title row (UEP-28 §A1), on the page background and aligned with the
- * card: Explorer's app tile, the title, the count pill ("97 of 4,201 sites"
- * while searching or filtering, announced politely), History and Export.
- */
-function TitleRow({ headingRef, count, filtered, historyOpen, onHistory, onExport, exporting }) {
-  return (
-    <div className="exl-title-row">
-      <span className="exl-app-tile" aria-hidden="true"><Icon name="search--locate" size={20} /></span>
-      <h1 ref={headingRef} tabIndex={-1}>Explorer</h1>
-      <span className={`exl-count uw-num ${filtered ? 'is-filtered' : ''}`.trim()} role="status" aria-live="polite">
-        {count}
-      </span>
-      <span className="exl-title-spacer" />
-      <button
-        type="button"
-        className={`uw-btn ${historyOpen ? 'is-current' : ''}`.trim()}
-        aria-current={historyOpen ? 'page' : undefined}
-        onClick={onHistory}
-      >
-        <Icon name="recently-viewed" size={16} /> History
-      </button>
-      {onExport && (
-        <button type="button" className="uw-btn" onClick={onExport} disabled={exporting} aria-busy={exporting || undefined}>
-          <Icon name="download" size={16} /> Export
-        </button>
-      )}
-    </div>
-  )
+/** The ticked sites; a new view starts without any. */
+function useSelection(viewKey, items) {
+  const [selected, setSelected] = useState(() => new Set())
+  useEffect(() => setSelected(new Set()), [viewKey])
+  const select = useCallback((id, on) => setSelected((prev) => {
+    const next = new Set(prev)
+    if (on) next.add(id)
+    else next.delete(id)
+    return next
+  }), [])
+  const selectAll = (on) => setSelected(new Set(on ? items.map((r) => r.id) : []))
+  return { selected, select, selectAll }
 }
 
-/** "/" anywhere on the page (outside a text field) focuses the search. */
-function useSlashFocus(inputRef) {
-  useEffect(() => {
-    const onKey = (e) => {
-      if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return
-      const t = e.target
-      if (t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))) return
-      e.preventDefault()
-      inputRef.current?.focus()
+function useCopyIds() {
+  const toast = useToast()
+  return async (codes) => {
+    try {
+      await navigator.clipboard.writeText(codes.join('\n'))
+      toast.success(`${plural(codes.length, 'ID')} copied`)
+    } catch {
+      toast.error('Copy failed', 'Your browser did not allow copying.')
     }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [inputRef])
-}
-
-const SEARCH_HINT = 'Find a site by ID, village ID, village name or province'
-
-/** The search field: 440px, the "/" hint, clear button, Esc clears. The URL
- * updates a moment after typing stops. */
-function SearchField({ value, onChange }) {
-  const [text, setText] = useState(value)
-  const sent = useRef(value)
-  const inputRef = useRef(null)
-  useSlashFocus(inputRef)
-  useEffect(() => {
-    if (value !== sent.current) {
-      sent.current = value
-      setText(value)
-    }
-  }, [value])
-  useEffect(() => {
-    const term = text.trim()
-    if (term === sent.current) return undefined
-    const t = setTimeout(() => {
-      sent.current = term
-      onChange(term)
-    }, SEARCH_DELAY)
-    return () => clearTimeout(t)
-  }, [text, onChange])
-
-  const clear = () => {
-    setText('')
-    sent.current = ''
-    onChange('')
   }
-  return (
-    <label className="exl-search" title="/ to search · ↑ ↓ to move · Enter to open">
-      <Icon name="search" size={16} />
-      <input
-        ref={inputRef}
-        type="search"
-        value={text}
-        placeholder={SEARCH_HINT}
-        aria-label={SEARCH_HINT}
-        aria-keyshortcuts="/"
-        onChange={(e) => setText(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === 'Escape' && text) {
-            e.preventDefault()
-            clear()
-          }
-        }}
-      />
-      {text ? (
-        <button type="button" className="exl-search-clear" aria-label="Clear search" onClick={clear}>
-          <Icon name="close" size={16} />
-        </button>
-      ) : (
-        <kbd className="exl-slash" aria-hidden="true">/</kbd>
-      )}
-    </label>
-  )
 }
 
 function NoMatch({ filtered, onClear }) {
   return (
-    <div className="uw-state">
-      <span className="uw-state-icon"><Icon name="search" size={20} /></span>
+    <div className="xp-empty">
       <b>{filtered ? 'No sites match' : 'No sites yet'}</b>
       {filtered && (
         <>
           <span>Change the search or remove a filter.</span>
-          <button type="button" className="uw-btn" onClick={onClear}>Clear search and filters</button>
+          <button type="button" className="ik-second-button" onClick={onClear}>Clear search and filters</button>
         </>
       )}
     </div>
+  )
+}
+
+const Bones = () => (
+  <>
+    <div className="ik-card ik-bones xp-sites" aria-hidden="true"><i /><i /></div>
+    <p className="sr-only" role="status">Loading the sites</p>
+  </>
+)
+
+/**
+ * Explorer's list (UEP-11, UEP-81): find a site and open it. The title row
+ * with the filters, and one table. Search, filters and sort live in the URL.
+ */
+export default function ExplorerList() {
+  const { user } = useAuth()
+  const isContractor = user?.role?.name === 'Contractor'
+  const [params, setParams] = useSearchParams()
+  useLegacyLinks(params, setParams)
+  const state = useMemo(() => readListState(params), [params])
+  const search = listSearch(state)
+  const viewKey = JSON.stringify(apiParams(state))
+  const filtered = isFiltered(state)
+
+  const list = useSiteList(state, search)
+  const allTotal = useAllTotal(list, filtered)
+  const arriving = useArrival(list)
+  const { expanded, villages, toggle } = useVillages(viewKey)
+  const { selected, select, selectAll } = useSelection(viewKey, list.items)
+  const { busy, save } = useFileExport()
+  const copyIds = useCopyIds()
+  const scrollRef = useRef(null)
+  const onScroll = useScrollMemory(scrollRef, list, search)
+
+  const [options, setOptions] = useState(null)
+  useEffect(() => {
+    api.get('/explorer/sites/filters').then(({ data }) => setOptions(data)).catch(() => {})
+  }, [])
+
+  const change = (patch) => {
+    if (scrollRef.current) scrollRef.current.scrollTop = 0
+    setParams(listParams({ ...state, ...patch }), { replace: true })
+  }
+  const clearAll = () => change({ q: '', filters: {} })
+  const isEmpty = list.status === 'ready' && list.items.length === 0
+
+  return (
+    <>
+      <header className="ik-head" data-testid="page-header">
+        <h1><i>Explorer</i></h1>
+        <output className="xp-count" aria-live="polite">{countText(list.total, allTotal, filtered)}</output>
+        <ListFilters options={options} filters={state.filters} isContractor={isContractor} isFiltered={filtered}
+          onChange={(key, value) => change({ filters: { ...state.filters, [key]: value } })} onClear={clearAll} />
+      </header>
+      {list.status === 'error' ? <InsightsFailed what="The sites" onRetry={list.retry} />
+        : list.status === 'loading' && !list.items.length ? <Bones />
+          : (
+            <section className="ik-card xp-sites" aria-label="All sites">
+              {isEmpty ? <NoMatch filtered={filtered} onClear={clearAll} /> : (
+                <SiteTable list={list} state={state} isContractor={isContractor} arriving={arriving}
+                  onSort={(key) => change(nextSort(state, key))}
+                  selected={selected} onSelect={select} onSelectAll={selectAll}
+                  expanded={expanded} villages={villages} onToggle={toggle} scrollRef={scrollRef} onScroll={onScroll} />
+              )}
+              <BulkBar count={selected.size} exporting={busy}
+                onExport={can(user, FEATURE.EXPORTS) ? () => save('/explorer/sites/export', { ...apiParams(state), ids: [...selected] }, 'selected_sites.xlsx') : undefined}
+                onCopy={() => copyIds(list.items.filter((r) => selected.has(r.id)).map((r) => r.site_code))}
+                onClear={() => selectAll(false)} />
+            </section>
+          )}
+    </>
   )
 }

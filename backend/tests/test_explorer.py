@@ -225,7 +225,7 @@ def test_response_shape(world):
 
     assert set(body) == {
         "id", "site_code", "status", "general", "journey", "acceptance_started",
-        "villages", "counts", "village_history", "workflow",
+        "villages", "counts", "letters", "village_history", "workflow",
     }
     assert body["site_code"] == "W4318"
     assert set(body["general"]) == {
@@ -239,7 +239,7 @@ def test_response_shape(world):
     assert body["general"]["site_type"] == "Greenfield"
     assert set(body["villages"][0]["ict"]) == {
         "status", "phase", "filed_date", "decided_date", "days", "round", "filed", "refiled",
-        "case",
+        "case", "letter_id",
     }
     assert body["general"]["dt_date"] == "2026-09-30"
 
@@ -365,7 +365,7 @@ def test_steps_in_process_order_with_gaps(world):
         ("sent_to_ict", "in_progress", None, 14),
         ("acceptance", "upcoming", None, None),
     ]
-    assert record["status"] == {"step": "sent_to_ict", "state": "in_progress"}
+    assert record["status"] == {"step": "sent_to_ict", "state": "in_progress", "late_days": 0}
 
 
 def test_aging(world):
@@ -385,7 +385,7 @@ def test_no_dates_means_no_numbers(world):
 
 def test_acceptance_done_dates_the_last_approval(world):
     record = _record(world, "done")
-    assert record["status"] == {"step": "acceptance", "state": "done"}
+    assert record["status"] == {"step": "acceptance", "state": "done", "late_days": 0}
     last = record["journey"]["steps"][-1]
     assert (last["state"], last["date"], last["gap_days"]) == ("done", date(2026, 9, 12), 23)
     # UEP-28: no health check date, so no total (it no longer starts at on air).
@@ -589,6 +589,7 @@ def test_list_shape_and_default_order(world):
     assert _codes(body) == ["W0001", "W0002", "W4318", "W5000", "WQ001", "WQ020"]
     assert body["total"] == 6 and body["next_cursor"] is None
     row = next(r for r in body["items"] if r["site_code"] == "W4318")
+    assert row.pop("stage_late_days") == row["stage_days"] - 14
     assert row == {
         "id": world["main"], "site_code": "W4318", "province": world["home_name"],
         "type": "Greenfield", "requested_technology": ["3G", "4G"], "hadaf_villages": 3,

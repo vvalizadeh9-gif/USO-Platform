@@ -28,7 +28,7 @@ function useChosenRow(rows, wanted, dirty) {
  * The villages at the left and the chosen one at the right (UEP-82): ICT
  * results, CRA results and My basket.
  *
- * @param {{ authority: string, load: ReturnType<typeof import('./useLoad').useLoad>, url: ReturnType<typeof import('./useUrlState').useUrlState>,
+ * @param {{ authority: string, load: ReturnType<typeof import('../../components/useLoad').useLoad>, url: ReturnType<typeof import('./useUrlState').useUrlState>,
  *   query: string, onQuery: (q: string) => void, title: string, dirty: boolean, onDirty: (dirty: boolean) => void,
  *   leave: (run: () => void) => void, say: { good: Function, bad: Function } }} props
  */

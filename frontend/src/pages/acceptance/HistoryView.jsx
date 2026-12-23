@@ -15,7 +15,7 @@ import { FILING_SORTS, FILING_STATUS, chainSteps, filedTechs, filingParts, lette
 import { useArrowKeys } from './useArrowKeys'
 import { useDebounced } from './useDebounced'
 import { useFilings } from './useFilings'
-import { useLoad } from './useLoad'
+import { useLoad } from '../../components/useLoad'
 import { longDay, shortDay } from './words'
 
 const columnsFor = (onOpen) => [

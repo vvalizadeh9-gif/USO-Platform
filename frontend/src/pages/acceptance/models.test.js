@@ -2,6 +2,7 @@
 // stops a save, pasted lines, and the requests a decision becomes.
 import { describe, expect, it } from 'vitest'
 import { AcceptanceServer, OWNERS, REASONS } from '../../../e2e/acceptanceFixtures.js'
+import { rowOfVillage } from '../../components/letter-files/sheetRow'
 import {
   CONFIRM, RETURN, changeProblems, checkParts, checkRows, decidedWords, decisionRequest, dueWords, groupRows, returnProblems,
   tickGroup, tickOne, withoutReason,
@@ -10,7 +11,7 @@ import {
   blankForm, footLine, formProblems, isChanged, isCommentOnly, letterBody, partOfResult, problemLine, saveLabel, serverProblems,
 } from './formModel'
 import { appendPage, monthOptions } from './historyModel'
-import { fileTabs, filesOf, rowOfVillage } from './letterFileModel'
+import { fileTabs, filesOf } from './letterFileModel'
 import { blankMany, manyProblems, pastedLines, suggestionsFor, withFound, withoutRow } from './letterModel'
 import { ownerOn, reasonBook } from './reasonModel'
 import {

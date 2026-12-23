@@ -1,29 +1,36 @@
 import { matchPath } from 'react-router-dom'
 
-/** The pages drawn in the UEP design system's own frame (UEP-75): the side bar
- * is InsightsSideBar and the page draws its band and top bar with
- * components/insights-kit/InsightsPage. Light only. A page joins by adding its
- * route pattern when it is redesigned. */
+/**
+ * The pages drawn in the UEP design system's own frame (UEP-75), light only:
+ * their top bar is the page's, their side bar the shell's (InsightsSideBar).
+ * Explorer has no side bar (UEP-81). A page joins by adding its route pattern.
+ */
 const FRAMED_PAGES = [
-  '/reports/acceptance',
-  '/reports/status',
-  '/reports/map',
-  '/reports/activity',
-  '/reports/ranking',
-  '/reports/gaps',
+  { path: '/reports/acceptance', sideBar: true },
+  { path: '/reports/status', sideBar: true },
+  { path: '/reports/map', sideBar: true },
+  { path: '/reports/activity', sideBar: true },
+  { path: '/reports/ranking', sideBar: true },
+  { path: '/reports/gaps', sideBar: true },
   // Acceptance (UEP-82)
-  '/filing/:authority',
-  '/filing/:authority/letter',
-  '/validation/:authority',
-  '/acceptance/basket',
+  { path: '/filing/:authority', sideBar: true },
+  { path: '/filing/:authority/letter', sideBar: true },
+  { path: '/validation/:authority', sideBar: true },
+  { path: '/acceptance/basket', sideBar: true },
+  // Explorer (UEP-81)
+  { path: '/explorer', sideBar: false },
+  { path: '/explorer/sites/:workItemId', sideBar: false },
   // Drive test (UEP-83)
-  '/health-check',
-  '/drive-test',
-  '/submissions',
-  '/submissions/batches/:number',
-  '/my-health-check',
-  '/my-drive-tests',
-  '/my-submissions',
+  { path: '/health-check', sideBar: true },
+  { path: '/drive-test', sideBar: true },
+  { path: '/submissions', sideBar: true },
+  { path: '/submissions/batches/:number', sideBar: true },
+  { path: '/my-health-check', sideBar: true },
+  { path: '/my-drive-tests', sideBar: true },
+  { path: '/my-submissions', sideBar: true },
 ]
 
-export const isFramedPage = (pathname) => FRAMED_PAGES.some((pattern) => matchPath(pattern, pathname))
+/** The page's frame, or undefined for a page that is not framed. */
+export const framedPage = (pathname) => FRAMED_PAGES.find((page) => matchPath(page.path, pathname))
+
+export const isFramedPage = (pathname) => Boolean(framedPage(pathname))

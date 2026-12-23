@@ -241,7 +241,7 @@ test.describe('axe', () => {
     await page.goto('/filing/ict?view=history')
     await page.getByRole('button', { name: 'Open the letter' }).click()
     await page.getByRole('button', { name: 'Excel' }).click()
-    await expect(page.locator('.av-sheet tr.is-hit')).toBeVisible()
+    await expect(page.locator('.lf-sheet tr.is-hit')).toBeVisible()
     expect(await axe(page)).toEqual([])
   })
 

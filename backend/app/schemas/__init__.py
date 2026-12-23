@@ -1262,6 +1262,7 @@ class HcResultRow(BaseModel):
     task_id: int | None = None
     work_item_id: int
     site_code: str | None
+    province: str | None = None
     site_type: str
     overall_result: str | None
     problem_category: str | None
