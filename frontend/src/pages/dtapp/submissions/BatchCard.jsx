@@ -56,7 +56,7 @@ function CardHead({ batch, villageIds, isWhole, onCancel }) {
 /** One batch: its letters, its villages and what Mojri says; a draft has the
  * form that marks it as sent (UEP-83). Ticked villages are what Share takes,
  * all of them when none is ticked. */
-export default function BatchCard({ batch, villages, onReload }) {
+export default function BatchCard({ batch, villages }) {
   const { decisions, canAct, openPanel } = useSubmissions()
   const { decide, busy, leaving } = decisions
   const navigate = useNavigate()
@@ -99,7 +99,7 @@ export default function BatchCard({ batch, villages, onReload }) {
     })
     if (done) navigate('/submissions')
   }
-  const openLetter = (kind) => openPanel({ kind: 'letter', letter: kind, number: batch.number, saved: batch.letters[kind] ?? {}, onSaved: onReload })
+  const openLetter = (kind) => openPanel({ kind: 'letter', letter: kind, number: batch.number, saved: batch.letters[kind] ?? {} })
 
   return (
     <WorkCard label={`Batch #${batch.number}`} className="dta-wide"

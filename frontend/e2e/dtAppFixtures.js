@@ -74,7 +74,7 @@ const testRow = (i, more) => {
 const TESTS = {
   review: Array.from({ length: 30 }, (_, i) => testRow(i)),
   with: Array.from({ length: 40 }, (_, i) => testRow(40 + i, { drive_test_id: null, submitted_at: null, reports: [], execution_date: null, aging_days: i })),
-  reviewed: Array.from({ length: 24 }, (_, i) => testRow(80 + i, { outcome: i % 3 ? 'Approved' : 'Sent back', reviewed_at: iso(i) })),
+  reviewed: Array.from({ length: 24 }, (_, i) => testRow(80 + i, { outcome: i % 3 ? 'DT done' : 'Sent back', reviewed_at: iso(i) })),
 }
 
 /** GET /drive-test/tests?tab= */

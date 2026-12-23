@@ -13,9 +13,11 @@ import { useLoad } from './useLoad'
 import { shortDay } from './words'
 
 const OPTIONS = [{ value: 'sites', label: 'Sites' }, { value: 'tests', label: 'Drive tests' }, { value: 'checks', label: 'Health checks' }, { value: 'mine', label: 'My actions' }]
+/** A site can be ready and still have been sent to a team. */
+const isProblem = (row) => row.overall_result !== 'Ready' || row.problem_categories.length > 0
 const contractorOf = (row) => row.contractor ?? row.contractor_name ?? ''
 const SELECTS = [{ key: 'contractor', label: 'Contractor', all: 'All contractors', of: contractorOf }, BY_PROVINCE]
-const VALUES = { ...BASE_VALUES, contractor: contractorOf, on: (row) => row.submitted_at ?? row.completed_at ?? '', out: (row) => row.outcome ?? row.overall_result ?? '' }
+const VALUES = { ...BASE_VALUES, contractor: contractorOf, on: (row) => row.submitted_at ?? row.completed_at ?? '', out: (row) => row.outcome ?? (isProblem(row) ? 'Problematic' : 'Ready') }
 const FIRST_SORT = { key: 'on', dir: -1 }
 const DESC = ['on']
 const NO_ROWS = []
@@ -37,7 +39,7 @@ const ARCHIVE = {
     load: () => api.get('/hc/results', { params: { reviewed: true, limit: 500 } }).then((r) => r.data),
     key: (row) => row.task_id,
     columns: [siteColumn((row) => <RoundChip site={row} round={row.round_no} />), PROVINCE_COLUMN, contractorColumn, dayColumn,
-      { key: 'out', label: 'Result', cell: (row) => (row.overall_result === 'Ready' ? <Outcome good>Ready</Outcome> : <Outcome note={(row.problem_categories || []).join(', ')}>Problematic</Outcome>) }],
+      { key: 'out', label: 'Result', cell: (row) => (isProblem(row) ? <Outcome note={row.problem_categories.join(', ')}>Problematic</Outcome> : <Outcome good>Ready</Outcome>) }],
   },
 }
 

@@ -1,7 +1,7 @@
 // API payloads for the Health check, Drive test and All sites work pages
 // (UEP-06), at a size that overflows their cards. Apart from fixtures.js
 // because that file reads the map from disk at import, which the unit tests'
-// jsdom cannot; src/pages/pipeline/workPagesAxe.test.jsx imports this one.
+// jsdom cannot; src/test/dtAppApi.jsx imports this one.
 import { OWNERS, REASONS } from './acceptanceFixtures.js'
 
 const PROVINCES = ['تهران', 'اصفهان', 'فارس', 'خراسان رضوی', 'کرمان', 'یزد', 'گیلان', 'مازندران']
@@ -27,10 +27,11 @@ export const hcResults = Array.from({ length: 40 }, (_, i) => ({
   task_id: 900 + i,
   work_item_id: 7000 + i,
   site_code: `SITE-${50000 + i}`,
+  province: PROVINCES[i % PROVINCES.length],
   site_type: 'Macro',
   overall_result: i % 3 ? 'Ready' : 'NotReady',
   problem_category: null,
-  problem_categories: [],
+  problem_categories: i % 3 ? [] : ['Temp Power'],
   round_no: 1 + (i % 2),
   requested_technologies: ['2G', '4G'],
   reviewed: false,
@@ -258,28 +259,3 @@ export const rejectionCategoriesAdmin = {
   })),
 }
 
-export const dtTests = {
-  counts: { review: 8, with: 20, reviewed: 12 },
-  rows: Array.from({ length: 30 }, (_, i) => ({
-    work_item_id: 900 + i,
-    assignment_id: 500 + i,
-    drive_test_id: 700 + i,
-    site_code: `DT${String(i).padStart(3, '0')}`,
-    province: 'تهران',
-    contractor_id: 1,
-    contractor: CONTRACTORS[0],
-    batch: `DT-${500 + i}`,
-    round: i === 0 ? 2 : 1,
-    contractor_comment: i === 0 ? 'Drove the northern route again with 4G on' : null,
-    aging_days: 3 + i * 2,
-    sla_days: 14,
-    late: 3 + i * 2 > 14,
-    assigned_at: '2026-10-01T08:00:00Z',
-    assigned_by: 'Sara PM',
-    submitted_at: '2026-10-10T08:00:00Z',
-    evidence_count: i % 3,
-    outcome: null,
-    technologies: ['2G', '4G'],
-    villages: [{ id: 10 + i, code: `V${i}`, name: 'روستا', is_new: false }],
-  })),
-}

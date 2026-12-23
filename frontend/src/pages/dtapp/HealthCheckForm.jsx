@@ -61,7 +61,7 @@ export default function HealthCheckForm({ task, answers, busy, onAnswer, onSend 
           <button type="button" className="ik-main-button" disabled={missing.length > 0 || !technologies.length || busy} aria-busy={busy || undefined} onClick={send}>Send result</button>
         </>
       )}>
-      <CardBody label="Health check form">
+      <CardBody label="Technologies">
         <Facts facts={[['Site type', typeLabel(task.site_type)], ['Province', <Fa key="p">{task.province}</Fa>]]} />
         {task.round_no > 1 && <LastProblem task={task} />}
         <h3 className="dta-label">Result per technology</h3>
@@ -79,7 +79,7 @@ export function SentCheck({ task }) {
   return (
     <WorkCard label="Result" className="dta-act is-tall" head={<HeadOf task={task} />}
       foot={<p>{task.reviewed ? 'Locked. The coordinator has decided.' : 'Locked. The coordinator decides the next step.'}</p>}>
-      <CardBody label="Result">
+      <CardBody label="Technologies">
         <Facts facts={[['Site type', typeLabel(task.site_type)], ['Province', <Fa key="p">{task.province}</Fa>], ['Batch', task.batch.code], ['Result', <Outcome key="r" good={ready}>{ready ? 'Ready' : 'Not ready'}</Outcome>]]} />
         <h3 className="dta-label">Result per technology</h3>
         <ul className="dta-results">

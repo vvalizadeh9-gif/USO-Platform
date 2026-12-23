@@ -25,7 +25,7 @@ export function LetterFileField({ file, error, onChange }) {
           <Glyph name="upload" size={18} />Choose file
         </button>
       )}
-      <FieldError id={`${id}-error`}>{error}</FieldError>
+      <FieldError id={`${id}-error`} role="alert">{error}</FieldError>
       <input ref={inputRef} type="file" hidden accept={ACCEPT} aria-labelledby={id} onChange={(e) => { pick(e.target.files[0]); e.target.value = '' }} />
     </div>
   )

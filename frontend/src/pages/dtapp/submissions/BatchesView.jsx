@@ -44,7 +44,7 @@ export default function BatchesView({ number, onBatch, find }) {
         <div className="wk-work is-wide-list dta-inbox">
           <BatchList batches={batches} chosen={open} onOpen={onBatch} onImport={onImport} />
           {batch
-            ? <BatchCard key={batch.number} batch={batch} villages={table.shown} onReload={reload} />
+            ? <BatchCard key={batch.number} batch={batch} villages={table.shown} />
             : <WorkCard label={`Batch #${open}`} className="dta-wide"><div className="dta-pad"><HistoryState error={load.error} onRetry={load.reload} what="This batch" /></div></WorkCard>}
         </div>
       )}

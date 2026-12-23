@@ -57,8 +57,8 @@ export function useDecisions(reload) {
       return true
     } catch (err) {
       say(detailMessage(err, TRY_AGAIN), { tone: 'bad' })
-      // Somebody else was first: show what is there now.
-      if (err.response?.status === 409) await reloadRef.current()
+      // Somebody else was first, or a part of it was done: show what is there now.
+      if (err.response) await reloadRef.current()
       return false
     } finally {
       setLeaving(null)

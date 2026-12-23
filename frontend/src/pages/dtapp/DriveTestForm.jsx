@@ -34,7 +34,7 @@ function CannotTest({ row, value, busy, onChange, onBack, onGiveBack }) {
   return (
     <WorkCard label="Return this site" className="dta-act is-tall" head={<SiteHead site={row} history />}
       foot={<CardButtons back={{ label: 'Back', onClick: onBack }} main={{ label: 'Return the site', busy, disabled: value.trim().length < LEAST_REASON, onClick: () => onGiveBack(value.trim()) }} />}>
-      <CardBody label="Return this site">
+      <CardBody label="Reason">
         <TextArea label="Why can't you test this site?" rows={4} maxLength={1000} placeholder="Road blocked, site down, no access" value={value} onChange={onChange} />
         <p className="dta-quiet">The site leaves your list and goes back to the coordinator.</p>
       </CardBody>
@@ -76,7 +76,7 @@ export default function DriveTestForm({ row, form, busy, onChange, onSend, onGiv
             <button type="button" className="ik-main-button" disabled={needed.length > 0 || busy} aria-busy={busy || undefined} onClick={send}>Send for approval</button>
           </>
         )}>
-        <CardBody label="Drive test form">
+        <CardBody label="Date and reports">
           {again && row.sent_back_comment && <Note icon="back" title={`Sent back: ${row.sent_back_comment}`} />}
           <DateField label="Drive test date" text={form.date} today={today} error={form.date ? dateError : ''} onChange={(date) => onChange({ date })} />
           {villages.length > 0 && (
@@ -96,7 +96,7 @@ export function SentTest({ row }) {
   const names = row.evidence_filenames || []
   return (
     <WorkCard label="Sent drive test" className="dta-act is-tall" head={<SiteHead site={row} history />} foot={<p>Waiting for approval. The reviewer can send it back.</p>}>
-      <CardBody label="Sent drive test">
+      <CardBody label="Details">
         <Facts facts={[
           ['Province', <Fa key="p">{row.province}</Fa>], ['Technology', (row.requested_technologies || []).join(', ')],
           ['Drive test', formatDtDate(row.execution_date)], ['Sent', formatDtDate(tehranDayOf(row.submitted_at))],
