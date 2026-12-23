@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from datetime import date, timezone
 
-from sqlalchemy import and_, select
+from sqlalchemy import ColumnElement, and_, or_, select
 from sqlalchemy.orm import Session
 
 from app.core import jalali
@@ -23,6 +23,7 @@ from app.models.monthly_plan import (
     ContractorMonthlyPlan,
 )
 from app.models.reference import Contractor, User
+from app.models.workitem import WorkItem
 
 # ---------------------------------------------------------------------------
 # Bounds
@@ -380,6 +381,16 @@ def running_month(db: Session, user: User) -> dict:
     }
 
 
+def is_dt_contractor() -> ColumnElement[bool]:
+    """A PIP is for drive-test contractors only: those of Admin > Contractors,
+    and a company that CPM first named as a site's builder but that is a
+    site's DT contractor as well."""
+    return or_(
+        Contractor.type == "drive_test",
+        select(WorkItem.id).where(WorkItem.dt_sc_contractor_id == Contractor.id).exists(),
+    )
+
+
 def queue_rows(
     db: Session, year: int, month: int, stream: str = STREAM_DT
 ) -> list[tuple[Contractor, ContractorMonthlyPlan | None, int | None]]:
@@ -389,14 +400,14 @@ def queue_rows(
     of only the plans that arrived cannot show the PM who is missing. So the
     list is driven by the contractors, and the plan is what may be absent.
 
-    Active contractors offered for the plan (Admin > Contractors; ICT and CRA
+    Active DT contractors offered for the plan (Admin > Contractors; ICT and CRA
     also need "acceptance"), plus any other one that has a plan for this month:
     deactivating or hiding a company should not make a decision the PM still
     owes disappear from the queue it is owed in.
     """
     validate_period(year, month)
     validate_stream(stream)
-    offered = [Contractor.active, Contractor.show_in_plan]
+    offered = [Contractor.active, Contractor.show_in_plan, is_dt_contractor()]
     if stream != STREAM_DT:
         offered.append(Contractor.show_in_acceptance)
 

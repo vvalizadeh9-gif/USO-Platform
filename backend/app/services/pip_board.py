@@ -49,6 +49,7 @@ from app.services.audit import record_audit
 from app.services.monthly_plan import (
     FILING_PERIOD_MESSAGE,
     PlanError,
+    is_dt_contractor,
     is_filing_period,
     trailing_periods,
 )
@@ -128,12 +129,16 @@ def _coordinators(db: Session, extra: Iterable[int] = ()) -> list[dict]:
     )
 
 
-def _contractors(db: Session, extra: Iterable[int] = ()) -> list[dict]:
-    """The contractors offered for the plan (Admin > Contractors), and any with
-    a number for the month already."""
+def _contractors(db: Session, plans: dict[tuple[int, str], dict]) -> list[dict]:
+    """The DT contractors offered for the plan (Admin > Contractors) or with a
+    number for the month already. A site contractor stays only while it still
+    has a PIP above 0, so that no number counts unseen."""
+    numbered = {cid for cid, _ in plans}
+    counted = {cid for (cid, _), plan in plans.items() if plan["pip"]}
+    offered = Contractor.active.is_(True) & Contractor.show_in_plan.is_(True)
     rows = db.execute(
         select(Contractor.id, Contractor.name)
-        .where((Contractor.active.is_(True) & Contractor.show_in_plan.is_(True)) | Contractor.id.in_(list(extra)))
+        .where((is_dt_contractor() & (offered | Contractor.id.in_(numbered))) | Contractor.id.in_(counted))
         .order_by(Contractor.name)
     ).all()
     return [{"id": cid, "name": name} for cid, name in rows]
@@ -225,7 +230,7 @@ def board(db: Session, user: User, period: Period, *, internal: bool) -> dict:
             coordinators.append({**c, "streams": streams})
 
     contractors = []
-    for c in _contractors(db, {cid for cid, _ in plans}):
+    for c in _contractors(db, plans):
         if own is not None and c["id"] != own:
             continue
         streams = {}
@@ -342,6 +347,8 @@ def share_target(db: Session, user: User, period: Period, counts: dict[str, int]
     if user.contractor_id is None:
         raise PermissionError("Only a contractor account can share a target")
     _check_period(period)
+    if db.scalar(select(Contractor.id).where(Contractor.id == user.contractor_id, is_dt_contractor())) is None:
+        raise PermissionError("Only a DT contractor has a target")
     plans = _contractor_plans(db, period)
     mine = [plans.get((user.contractor_id, s)) or {} for s in STREAMS]
     if any(p.get("pip") is not None for p in mine):
@@ -361,7 +368,7 @@ def assign(db: Session, user: User, period: Period, numbers: list[Number]) -> No
     everybody = [(COORDINATOR_SIDE, c["id"]) for c in _coordinators(db)]
     if not everybody:
         raise PlanError("No coordinator has a region yet")
-    everybody += [(CONTRACTOR_SIDE, c["id"]) for c in _contractors(db, {cid for cid, _ in plans})]
+    everybody += [(CONTRACTOR_SIDE, c["id"]) for c in _contractors(db, plans)]
     given = Counter((n.side, n.id, n.stream) for n in numbers)
     if given != Counter((side, who, stream) for side, who in everybody for stream in STREAMS):
         raise PlanError("Give one PIP to every coordinator and contractor in every stream. Reload the page and try again.")
@@ -382,7 +389,7 @@ def decide(db: Session, user: User, period: Period, numbers: list[Number]) -> No
         raise PlanError("Assign the PIPs of this month first")
     plans = _contractor_plans(db, period)
     people = {(COORDINATOR_SIDE, c["id"]) for c in _coordinators(db, {cid for cid, _ in pips})}
-    people |= {(CONTRACTOR_SIDE, c["id"]) for c in _contractors(db, {cid for cid, _ in plans})}
+    people |= {(CONTRACTOR_SIDE, c["id"]) for c in _contractors(db, plans)}
     for n in numbers:
         if (n.side, n.id) not in people:
             raise PlanError(f"This {n.side} has no PIP this month")
