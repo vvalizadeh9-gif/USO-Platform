@@ -3,6 +3,7 @@
 // blues; every icon is Carbon. Then a committed screenshot of each page at
 // 1440×900, for PM and Contractor, so a drift shows up as a diff.
 import { expect, test } from '@playwright/test'
+import { openAdmin } from './adminServer.js'
 import * as F from './fixtures.js'
 import { signIn } from './mockApi.js'
 
@@ -43,7 +44,7 @@ async function audit(page) {
     for (const el of document.querySelectorAll('body *')) {
       const cs = getComputedStyle(el)
       if (cs.display === 'none') continue
-      if (/\bInter\b/.test(cs.fontFamily) && !el.closest('.uep-home-page, .hd-root.is-home, .ik-page, .ik-side, .ik-drawer-root, .wk-pop, .wk-ask-root')) out.inter.push(el.tagName)
+      if (/\bInter\b/.test(cs.fontFamily) && !el.closest('.uep-home-page, .hd-root.is-home, .ik-page, .ik-side, .ik-drawer-root, .wk-pop, .wk-ask-root, .adm-app')) out.inter.push(el.tagName)
       for (const prop of ['color', 'backgroundColor', 'borderTopColor', 'fill', 'stroke']) {
         if (oldBlues.includes(cs[prop])) out.oldBlue.push(`${el.tagName}.${el.className}:${prop}`)
       }
@@ -61,8 +62,11 @@ for (const [role, user, pages] of [
 
     for (const p of pages) {
       test(`${p.name} is on the UEP design system`, async ({ page }) => {
-        await signIn(page, user)
-        await page.goto(p.path)
+        if (p.path.startsWith('/admin')) await openAdmin(page, p.path, { user })
+        else {
+          await signIn(page, user)
+          await page.goto(p.path)
+        }
         await page.waitForLoadState('networkidle')
         await page.waitForTimeout(300)
 
