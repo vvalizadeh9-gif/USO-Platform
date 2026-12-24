@@ -40,6 +40,31 @@ export function saveBlob(blob, filename) {
   setTimeout(() => URL.revokeObjectURL(url), 60_000)
 }
 
+/** Hands a file to the phone's share menu (UEP-93).
+ * @returns {Promise<'shared' | 'closed' | 'late'>}
+ *   closed: the person shut the menu, which is no error. late: the file took so
+ *   long that the phone no longer counts the press, so it needs a new one. */
+export async function shareFile(file) {
+  try {
+    await navigator.share({ files: [file] })
+    return 'shared'
+  } catch (error) {
+    if (error?.name === 'AbortError') return 'closed'
+    if (error?.name === 'NotAllowedError') return 'late'
+    throw error
+  }
+}
+
+/** Whether this browser can hand a spreadsheet to other apps. */
+export function canShareFiles() {
+  try {
+    return Boolean(navigator.canShare?.({ files: [new File([''], 'uep.xlsx', { type: SHEET_TYPE })] }))
+  } catch {
+    return false
+  }
+}
+export const SHEET_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+
 /** The filename the server named the file, or `fallback`.
  *
  * `content-disposition` is not always readable — a proxy can strip it, and a

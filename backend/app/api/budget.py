@@ -11,6 +11,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile
 from sqlalchemy.orm import Session
 
+from app.api.exports import recorded
 from app.core import jalali
 from app.core.access import Feature as F
 from app.core.access import require_access
@@ -83,7 +84,7 @@ def budget(price_date: PriceDate = "onair", moved: Moved = "new",
     return figures.payload(result, jalali.tehran_today())
 
 
-@router.get("/export.xlsx")
+@router.get("/export.xlsx", dependencies=[recorded("Budget")])
 def export(price_date: PriceDate = "onair", moved: Moved = "new",
            db: Session = Depends(get_db), user: User = VIEWER, _: User = EXPORTER) -> Response:
     _all_iran(user)

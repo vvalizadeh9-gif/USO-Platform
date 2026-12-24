@@ -237,12 +237,4 @@ test.describe('Map behaviour', () => {
     expect(await violations(page)).toEqual([])
     await shot(page, 'limited')
   })
-
-  test('stacks on a phone without scrolling sideways', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 })
-    await open(page)
-    const wide = await page.evaluate(() => [document.scrollingElement, document.querySelector('.ik-stage')].map((el) => el.scrollWidth - el.clientWidth))
-    expect(wide).toEqual([0, 0])
-    await shot(page, 'phone')
-  })
 })

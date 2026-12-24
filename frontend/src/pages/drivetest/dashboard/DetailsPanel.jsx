@@ -1,7 +1,7 @@
 import DetailsDrawer, { BreakdownSection, DrawerButtons } from '../../../components/insights-kit/DetailsDrawer'
 import { fmtCount, unitWord } from '../../../components/insights-kit/format'
 import { useFetch } from './hooks'
-import { ROOTS, drillParams, rowName, siteListFor } from './model'
+import { ROOTS, deeper, drillParams, sectionsOf, siteListFor } from './model'
 
 /**
  * The sites behind one figure, broken down by the next questions. A row opens
@@ -16,9 +16,7 @@ export default function DetailsPanel({ drill, setDrill, scope, currentYear, unit
     { key: 'root', name: ROOTS[drill.root].name },
     ...drill.filters.map(({ key, value, label }) => ({ key: `${key}:${value}`, name: label })),
   ]
-  const into = (section, row) => setDrill({
-    ...drill, filters: [...drill.filters, { key: section.key, value: row.key, label: rowName(section.key, row) }],
-  })
+  const into = (section, row) => setDrill(deeper(drill, section, row))
   const list = siteListFor(drill, scope, currentYear)
   const footer = (onExport || list) && (
     <DrawerButtons onExport={onExport && (() => onExport(params))} exporting={exporting} main={list && 'Open site list'} to={list} />
@@ -38,13 +36,10 @@ function Size({ sites, villages }) {
 }
 
 function Breakdown({ sections, unit, onInto }) {
-  const filled = sections
-    .map((section) => ({ ...section, rows: section.rows.filter((row) => row.sites > 0 || row[unit] > 0) }))
-    .filter((section) => section.rows.length > 0)
+  const filled = sectionsOf({ sections }, unit)
   if (!filled.length) return <p className="ik-quiet">Nothing more to break down.</p>
   return filled.map((section) => (
-    <BreakdownSection key={section.key} title={section.title} format={fmtCount}
-      rows={section.rows.map((row) => ({ key: row.key, name: rowName(section.key, row), n: row[unit] }))}
+    <BreakdownSection key={section.key} title={section.title} format={fmtCount} rows={section.rows}
       onOpen={section.drillable ? (key) => onInto(section, section.rows.find((row) => row.key === key)) : undefined} />
   ))
 }

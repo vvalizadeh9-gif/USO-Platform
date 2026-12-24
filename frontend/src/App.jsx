@@ -7,44 +7,51 @@ import { HomeDataProvider } from './shell/HomeData'
 import { useAuth } from './context/AuthContext'
 import { Loading } from './components/ui'
 import { lazyPage } from './lib/lazyPage'
+import { bothPages, computerPage } from './phone/routes'
+import { usePhone } from './phone/phoneOs'
+import { phoneHomeFor, reportsFor } from './phone/start'
 import { loginPathFor } from './lib/returnTo'
 import { AREA, FEATURE as F, can, meets } from './lib/access'
 import { HOME_ROLES, canCompare, canOpenMonthlyPlan, homeFor } from './lib/roles'
 import { legacyKpiTarget } from './pages/insights/shared/model'
-import NoAccess from './components/NoAccess'
 import Login from './pages/Login'
 
 // Route pages are code-split so the initial load only ships the shell +
 // current page. Each page's JS (and its heavy deps like charts) is fetched on
-// demand, making first paint and navigation noticeably faster.
-const DriveTestProject = lazyPage(() => import('./pages/drivetest/DriveTestPage'))
-const DriveTestSiteList = lazyPage(() => import('./pages/drivetest/SiteList'))
-const DriveTest = lazyPage(() => import('./pages/DriveTest'))
-const HealthCheck = lazyPage(() => import('./pages/HealthCheck'))
-const MyHealthCheck = lazyPage(() => import('./pages/MyHealthCheck'))
-const MyDriveTests = lazyPage(() => import('./pages/MyDriveTests'))
-const MyFixQueue = lazyPage(() => import('./pages/MyFixQueue'))
-const ExplorerFrame = lazyPage(() => import('./pages/explorer/ExplorerFrame'))
-const ExplorerList = lazyPage(() => import('./pages/explorer/ExplorerList'))
-const SiteRecord = lazyPage(() => import('./pages/explorer/SiteRecord'))
-const Home = lazyPage(() => import('./pages/Home'))
-const ResultsPage = lazyPage(() => import('./pages/acceptance/ResultsPage'))
-const LetterPage = lazyPage(() => import('./pages/acceptance/LetterPage'))
-const BasketPage = lazyPage(() => import('./pages/acceptance/BasketPage'))
-const ValidationPage = lazyPage(() => import('./pages/acceptance/ValidationPage'))
-const MonthlyPlan = lazyPage(() => import('./pages/monthlyplan/MonthlyPlan'))
-const AcceptanceDashboard = lazyPage(() => import('./pages/reports/AcceptanceDashboard'))
-const RolloutToday = lazyPage(() => import('./pages/rollout/RolloutToday.jsx'))
-const StatusPage = lazyPage(() => import('./pages/insights/status/StatusPage.jsx'))
-const MapPage = lazyPage(() => import('./pages/insights/map/MapPage.jsx'))
-const BudgetPage = lazyPage(() => import('./pages/budget/BudgetPage.jsx'))
-const InsightsActivity = lazyPage(() => import('./pages/insights/activity/ActivityPage.jsx'))
-const RankingPage = lazyPage(() => import('./pages/insights/ranking/RankingPage.jsx'))
-const ActivityPage = lazyPage(() => import('./pages/admin/activity/ActivityPage.jsx'))
-const LifecycleGaps = lazyPage(() => import('./pages/insights/gaps/GapsPage.jsx'))
-const Submissions = lazyPage(() => import('./pages/SubmissionsRoute'))
-const MySubmissions = lazyPage(() => import('./pages/MySubmissions'))
-const AdminArea = lazyPage(() => import('./pages/admin/AdminArea'))
+// demand, making first paint and navigation noticeably faster. A phone gets
+// its own page for what it shows, and "Open this on the computer" for work
+// (UEP-93, phone/routes.js).
+const PhoneShell = lazyPage(() => import('./phone/PhoneShell'))
+const NoAccess = bothPages(() => import('./components/NoAccess'), () => import('./phone/NoAccess'))
+const PhoneInsights = lazyPage(() => import('./phone/insights/InsightsStart'))
+const DriveTestProject = bothPages(() => import('./pages/drivetest/DriveTestPage'), () => import('./phone/insights/drivetest/DriveTestReport'))
+const DriveTestSiteList = bothPages(() => import('./pages/drivetest/SiteList'), () => import('./phone/insights/drivetest/DriveTestSites'))
+const DriveTest = computerPage(() => import('./pages/DriveTest'))
+const HealthCheck = computerPage(() => import('./pages/HealthCheck'))
+const MyHealthCheck = computerPage(() => import('./pages/MyHealthCheck'))
+const MyDriveTests = computerPage(() => import('./pages/MyDriveTests'))
+const MyFixQueue = computerPage(() => import('./pages/MyFixQueue'))
+const ExplorerFrame = bothPages(() => import('./pages/explorer/ExplorerFrame'), () => import('./phone/explorer/ExplorerFrame'))
+const ExplorerList = bothPages(() => import('./pages/explorer/ExplorerList'), () => import('./phone/explorer/ExplorerPage'))
+const SiteRecord = bothPages(() => import('./pages/explorer/SiteRecord'), () => import('./phone/explorer/SitePage'))
+const Home = bothPages(() => import('./pages/Home'), () => import('./phone/home/HomePage'))
+const ResultsPage = computerPage(() => import('./pages/acceptance/ResultsPage'))
+const LetterPage = computerPage(() => import('./pages/acceptance/LetterPage'))
+const BasketPage = computerPage(() => import('./pages/acceptance/BasketPage'))
+const ValidationPage = computerPage(() => import('./pages/acceptance/ValidationPage'))
+const MonthlyPlan = computerPage(() => import('./pages/monthlyplan/MonthlyPlan'))
+const AcceptanceDashboard = bothPages(() => import('./pages/reports/AcceptanceDashboard'), () => import('./phone/insights/acceptance/AcceptanceReport'))
+const RolloutToday = bothPages(() => import('./pages/rollout/RolloutToday.jsx'), () => import('./phone/home/RolloutPage'))
+const StatusPage = bothPages(() => import('./pages/insights/status/StatusPage.jsx'), () => import('./phone/insights/status/StatusReport'))
+const MapPage = bothPages(() => import('./pages/insights/map/MapPage.jsx'), () => import('./phone/insights/map/MapReport'))
+const BudgetPage = bothPages(() => import('./pages/budget/BudgetPage.jsx'), () => import('./phone/insights/budget/BudgetReport'))
+const InsightsActivity = bothPages(() => import('./pages/insights/activity/ActivityPage.jsx'), () => import('./phone/insights/activity/ActivityReport'))
+const RankingPage = bothPages(() => import('./pages/insights/ranking/RankingPage.jsx'), () => import('./phone/insights/ranking/RankingReport'))
+const ActivityPage = computerPage(() => import('./pages/admin/activity/ActivityPage.jsx'))
+const LifecycleGaps = bothPages(() => import('./pages/insights/gaps/GapsPage.jsx'), () => import('./phone/insights/gaps/GapsReport'))
+const Submissions = computerPage(() => import('./pages/SubmissionsRoute'))
+const MySubmissions = computerPage(() => import('./pages/MySubmissions'))
+const AdminArea = computerPage(() => import('./pages/admin/AdminArea'))
 const AdminToday = lazyPage(() => import('./pages/admin/Today'))
 const People = lazyPage(() => import('./pages/admin/People'))
 const PersonPage = lazyPage(() => import('./pages/admin/people/PersonPage'))
@@ -191,8 +198,28 @@ function WorkItemRedirect() {
 function HomeRoute() {
   const { user } = useAuth()
   const roleName = user?.role?.name
-  if (!HOME_ROLES.includes(roleName)) return <Navigate to={homeFor(user)} replace />
+  if (!HOME_ROLES.includes(roleName)) return <StartPage />
   return <Home />
+}
+
+/** Where each role lands: homeFor in lib/roles.js, and phoneHomeFor on a phone. */
+function StartPage() {
+  const { user } = useAuth()
+  const isOnPhone = usePhone()
+  return <Navigate to={isOnPhone ? phoneHomeFor(user) : homeFor(user)} replace />
+}
+
+/** The frame around every signed-in page. */
+function Shell() {
+  return usePhone() ? <PhoneShell /> : <AppShell />
+}
+
+/** The phone's list of reports; the computer has them in its side bar. */
+function InsightsRoute() {
+  const { user } = useAuth()
+  const isOnPhone = usePhone()
+  if (!isOnPhone) return <StartPage />
+  return <Protected need={() => reportsFor(user).length > 0}><PhoneInsights /></Protected>
 }
 
 // After a successful sign-in the page shows its "Opening Home" curtain and
@@ -211,8 +238,6 @@ const HELP_REDIRECTS = ['/forgot-password', '/request-access']
 const SIGN_IN_REDIRECTS = ['/privacy', '/terms', '/help']
 
 export default function App() {
-  const { user } = useAuth()
-
   return (
     <Suspense fallback={<Loading />}>
       <Routes>
@@ -231,7 +256,7 @@ export default function App() {
           element={
             <Protected>
               <HomeDataProvider>
-                <AppShell />
+                <Shell />
               </HomeDataProvider>
             </Protected>
           }
@@ -240,8 +265,8 @@ export default function App() {
               board's roles and Regional Managers (each on their own variant,
               see pages/Home.jsx); the rest land elsewhere. */}
           <Route path="/home" element={<HomeRoute />} />
-          {/* Where each role lands: see homeFor in lib/roles.js. */}
-          <Route path="/" element={<Navigate to={homeFor(user)} replace />} />
+          <Route path="/" element={<StartPage />} />
+          <Route path="/insights" element={<InsightsRoute />} />
           <Route path="/reports/drive-test" element={<Protected need={F.INSIGHTS_DRIVE_TEST}><DriveTestProject /></Protected>} />
           <Route path="/reports/acceptance" element={<Protected need={F.INSIGHTS_ACCEPTANCE}><AcceptanceDashboard /></Protected>} />
           {/* Insights (UEP-48): a flat list of pages. Admin is refused every

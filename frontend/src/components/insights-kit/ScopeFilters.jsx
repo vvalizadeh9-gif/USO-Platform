@@ -2,20 +2,7 @@ import Glyph from './Glyph'
 import SelectField from './SelectField'
 import WordSwitch from './WordSwitch'
 import { inEnglish } from '../../lib/provinceNames'
-
-const FIRST_YEAR = 1397
-const UNIT_NAMES = { villages: 'Villages', sites: 'Sites' }
-const ALL = ''
-
-/** Newest first, then all of them. */
-function yearOptions(current) {
-  const count = current ? current - FIRST_YEAR + 1 : 0
-  const years = Array.from({ length: count }, (_, i) => String(current - i))
-  return [...years.map((year) => ({ value: year, label: year })), { value: 'all', label: 'All years' }]
-}
-const named = (all, list = []) => [{ value: ALL, label: all }, ...list.map(({ id, name }) => ({ value: String(id), label: name }))]
-const idOf = (value) => (value === ALL ? null : Number(value))
-const valueOf = (id) => (id == null ? ALL : String(id))
+import { UNIT_NAMES, idOf, named, valueOf, yearOptions } from './scopeOptions'
 
 /** Villages or sites (`units`, the default first), then year, contractor and
  * province. A contractor's own account reads its name instead of choosing one.

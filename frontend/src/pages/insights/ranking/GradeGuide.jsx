@@ -3,10 +3,19 @@ import { EXAMPLE, rangeOf } from './model'
 
 /** The rule of the grade, on five plain cases.
  * @param {{ limits: { grades: object[], min_base: object }, onClose: () => void }} props */
-export default function GradeGuide({ limits: { grades, min_base: least }, onClose }) {
+export default function GradeGuide({ limits, onClose }) {
   return (
     <DetailsDrawer path={[{ key: 'grade', name: 'How the grade works' }]} onStep={() => {}} onClose={onClose}
       summary="Percentage first, then quantity">
+      <GradeRules limits={limits} />
+    </DetailsDrawer>
+  )
+}
+
+/** The same words on the computer and on the phone. */
+export function GradeRules({ limits: { grades, min_base: least } }) {
+  return (
+    <>
       <ol className="rank-rules">
         <li><b>Percentage gives the grade</b>
           <p>One month and Year to date: done, out of the approved plan.</p>
@@ -29,6 +38,6 @@ export default function GradeGuide({ limits: { grades, min_base: least }, onClos
       </table>
       <h3>No grade</h3>
       <p className="ik-quiet">No approved plan, or fewer than {least.all} to compare with ({least.month} in one month). They stand last, without a place.</p>
-    </DetailsDrawer>
+    </>
   )
 }

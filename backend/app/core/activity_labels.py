@@ -103,6 +103,7 @@ NOUNS: dict[str, str] = {
     "mojri_import_run": "the Mojri tracker",
     "home_list": "a Home list",
     "list": "a list",
+    "report": "a report",
     "SlaPolicy": "an SLA policy",
     "SignInSettings": "the sign-in page",
     "RankingPointRule": "the ranking points",

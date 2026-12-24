@@ -1,6 +1,7 @@
 # Monthly plan
 
-*For contractor accounts. You only see your own company.*
+*For contractor accounts. You only see your own company. Share your target on the
+computer; a phone shows Home, Explorer and Insights only.*
 
 There are three numbers for each month: **Drive tests** (sites), **ICT** and
 **CRA** (villages).

@@ -5,27 +5,17 @@ import WordSwitch from '../../../components/insights-kit/WordSwitch'
 import { useFileExport } from '../../../components/insights-kit/useFileExport'
 import { useAuth } from '../../../context/AuthContext'
 import { FEATURE, can } from '../../../lib/access'
-import { currentShamsiPeriod } from '../../../lib/shamsi'
 import { useFetch } from '../../drivetest/dashboard/hooks'
 import GradeGuide from './GradeGuide'
 import PersonPanel from './PersonPanel'
 import RankingFilters from './RankingFilters'
 import RankingLines from './RankingLines'
-import { LEAGUES, gradeParams, isEmpty, leagueOf, periodText, workOf } from './model'
+import { LEAGUES, gradeParams, isEmpty, leagueOf, monthsOf, periodText, workOf } from './model'
 import { useRankingView } from './useRankingView'
 import '../../../styles/ranking.css'
 
 /** The panel that is open: nobody, the guide, or one person. */
 const GUIDE = { guide: true }
-
-/** The month list before the first answer: only the browser's own month. */
-function useMonths(data) {
-  return useMemo(() => {
-    if (data) return { first: data.first, open: data.open }
-    const now = currentShamsiPeriod() ?? { year: 1405, month: 1 }
-    return { first: now, open: now }
-  }, [data])
-}
 
 /**
  * Insights › Ranking (UEP-79): one league by quantity, by percentage and by
@@ -37,7 +27,7 @@ export default function RankingPage() {
   const { view, change, clear } = useRankingView()
   const params = gradeParams(view)
   const { data, error, fresh, reload } = useFetch('/kpi/ranking/grade', params)
-  const months = useMonths(data)
+  const months = useMemo(() => monthsOf(data), [data])
   const page = useFileExport()
   const villages = useFileExport()
   const [panel, setPanel] = useState(null)

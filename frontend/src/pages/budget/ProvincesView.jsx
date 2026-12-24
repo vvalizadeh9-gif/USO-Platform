@@ -1,19 +1,17 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import InsightsCard from '../../components/insights-kit/InsightsCard'
 import WordSwitch from '../../components/insights-kit/WordSwitch'
 import { usePointTip } from '../../components/insights-kit/tip'
 import { useSize } from '../drivetest/dashboard/hooks'
 import IRAN from '../insights/map/iranMap.json'
 import { LABEL_PX, SEAS, placeLabels, seaBoxes } from '../insights/map/mapLabels'
-import { GAPS, INK, SEEN, STEPS, count, inT, percent, provincesOf, stepOf, sumOf, together } from './model'
+import { GAPS, INK, SEEN, STEPS, inT, percent, provinceLines, provincesOf, stepOf, sumOf, together, wholeOf } from './model'
 import { Line, Tick } from './parts'
 import { pressable } from './pressable'
+import { useWalk } from './useWalk'
 
 const [, , MAP_W, MAP_H] = IRAN.viewBox.split(' ').map(Number)
 const KINDS = [{ value: 'amounts', label: 'Amounts' }, { value: 'gaps', label: 'Gaps' }]
-/** How long Play stays on a year. */
-const YEAR_MS = 1500
-const START_MS = 200
 const width = (part, all) => `${all > 0 ? Math.max(0, Math.min(100, (part / all) * 100)) : 0}%`
 
 /** How much of the colour the smallest and the biggest amount get, in percent; above LIGHT_TEXT the label is white. */
@@ -54,14 +52,6 @@ function IranMap({ list: all, by, chosen, onChoose, tipOf }) {
       <figcaption><span>0</span><i style={{ '--k': by.color }} /><span>{inT(most)} T</span></figcaption>
     </figure>
   )
-}
-
-const WHOLE = { air: 'used', dt: 'drive test', ok: 'accepted' }
-/** What the share of a row is a share of: used and assigned of all Iran, a later
- * step of what the province used, a gap of the step it is a part of. */
-const wholeOf = (by) => {
-  if (by.of) return { key: by.of, name: WHOLE[by.of] }
-  return by.key === 'air' || by.key === 'asg' ? { key: by.key, name: 'all Iran', all: true } : { key: 'air', name: 'used' }
 }
 
 /** The provinces from the biggest down, as many as fit; the rest together in the last row. */
@@ -105,44 +95,9 @@ function Span({ years, year, onYear, play, onPlay }) {
   )
 }
 
-/** One year or all of them (null), and Play: every year in turn, then all again. */
-function useWalk(years) {
-  const [year, setYear] = useState(null)
-  const [play, setPlay] = useState(false)
-  useEffect(() => {
-    if (!play) return undefined
-    const timer = setTimeout(() => {
-      const next = year == null ? years[0] : years[years.indexOf(year) + 1]
-      if (next == null) setPlay(false)
-      setYear(next ?? null)
-    }, year == null ? START_MS : YEAR_MS)
-    return () => clearTimeout(timer)
-  }, [play, year, years])
-  return {
-    year, play,
-    onYear: (y) => { setPlay(false); setYear(y) },
-    onPlay: () => { if (!play && year === years.at(-1)) setYear(years[0]); setPlay(!play) },
-  }
-}
-
 const tipOf = (p) => ({ title: p.name, rows: [...STEPS.map((s) => ({ label: s.name, value: inT(p[s.key]) })), { label: 'Extra cost in used', value: inT(p.extra.air) }] })
-const still = (part, words) => (part >= SEEN ? `${inT(part)} ${words}` : undefined)
-
 /** The account of one province, or of all Iran. */
-function ProvinceAccount({ one, all, allocated, span }) {
-  const p = one ?? all
-  return (
-    <div className="bu-account">
-      {one ? <Line name="Assigned" note={span} value={p.asg} className="is-top" /> : <><Line name="Allocated" note={span} value={allocated} className="is-top" /><Line name="Assigned" value={p.asg} /></>}
-      <Line name="Used" note={`${count(p.jobs)} jobs`} value={p.air} />
-      <Line name="Extra cost" note="part of used" value={p.extra.air} />
-      <Line name="Drive test" note={still(p.gdt, 'to test')} value={p.dt} />
-      <Line name="Accepted" note={still(p.gok, 'not yet')} value={p.ok} />
-      <Line name="Depreciated" value={p.dep} className="is-sum" />
-      <Line name="To depreciate" value={p.gdep} className="is-end is-late" />
-    </div>
-  )
-}
+const ProvinceAccount = (props) => <div className="bu-account">{provinceLines(props).map((line) => <Line key={line.name} {...line} />)}</div>
 
 function Marks({ by }) {
   if (by.of) return <><span><i className="bu-key is-fill" style={{ '--k': stepOf(by.less).color }} />{stepOf(by.less).name}</span><span><i className="bu-key is-red" />{by.name}</span></>

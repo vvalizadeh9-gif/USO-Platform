@@ -11,6 +11,7 @@ from datetime import date
 from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.orm import Session
 
+from app.api.exports import recorded
 from app.api.kpi import EXPORTER, _xlsx
 from app.core.access import Feature as F, require_access
 from app.core.database import get_db
@@ -57,14 +58,14 @@ def daybook_feed_new(since: str, query: Q.Query = Depends(_query), db: Session =
     return listing.newer(db, user, query, since)
 
 
-@router.get("/feed.xlsx", dependencies=[EXPORTER])
+@router.get("/feed.xlsx", dependencies=[EXPORTER, recorded("Activity list")])
 def daybook_feed_xlsx(query: Q.Query = Depends(_query), db: Session = Depends(get_db),
                       user: User = Depends(require_access(F.INSIGHTS_ACTIVITY))) -> Response:
     """The list as it is filtered, one row per village and activity."""
     return _xlsx(export.filtered(db, user, query), export.filename(query, with_filter=True))
 
 
-@router.get("/export.xlsx", dependencies=[EXPORTER])
+@router.get("/export.xlsx", dependencies=[EXPORTER, recorded("Activity")])
 def daybook_export(query: Q.Query = Depends(_query), db: Session = Depends(get_db),
                    user: User = Depends(require_access(F.INSIGHTS_ACTIVITY))) -> Response:
     """The whole page: a sheet per grouping, then every village."""

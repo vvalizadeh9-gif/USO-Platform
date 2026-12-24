@@ -2,6 +2,8 @@
 // itself is an HttpOnly cookie that this code never sees.
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import api from '../api/client'
+import { forgetAnswers } from '../api/heldAnswers'
+import { clearReadCache } from '../lib/readCache'
 
 // UEP-25: what this person may use, from GET /me/access. Re-read on page load
 // and every 5 minutes, so a change made in Admin › Access reaches an open tab
@@ -28,6 +30,13 @@ function storeAccess(value) {
   }
 }
 
+/** The answers one person was given are never shown to the next, or after
+ * their access changed. */
+function forgetReads() {
+  forgetAnswers()
+  clearReadCache()
+}
+
 const AuthContext = createContext(null)
 
 export function AuthProvider({ children }) {
@@ -39,6 +48,8 @@ export function AuthProvider({ children }) {
   const refreshAccess = useCallback(async () => {
     try {
       const { data } = await api.get('/me/access')
+      const known = readStoredAccess()
+      if (known && JSON.stringify(known) !== JSON.stringify(data)) forgetReads()
       setAccess(data)
       storeAccess(data)
       return data
@@ -108,6 +119,7 @@ export function AuthProvider({ children }) {
     }
     // The server answers with the session cookies and the profile.
     const { data } = await api.post('/auth/login', form)
+    forgetReads()
     store(data.user)
     return data.user
   }
@@ -127,6 +139,7 @@ export function AuthProvider({ children }) {
   }, [])
 
   function clearSession() {
+    forgetReads()
     try {
       localStorage.removeItem('uep_user')
     } catch {

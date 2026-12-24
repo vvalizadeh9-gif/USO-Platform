@@ -17,6 +17,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy.orm import Session
 
+from app.api.exports import record_export, recorded
 from app.core.database import get_db
 from app.core.access import FORBIDDEN, Area, Feature as F, require_access
 from app.models.reference import User
@@ -31,8 +32,6 @@ from app.schemas.explorer import (
 from app.services import evidence_files as files
 from app.services import explorer_list as L
 from app.services.explorer import SiteForbidden, SiteNotFound, site_record
-from app.core import audit_actions
-from app.services.audit import record_audit
 from app.services.explorer_letters import opened_file
 from app.services.explorer_village_history import village_history
 from app.services.site_events import site_events
@@ -152,7 +151,7 @@ def _side_label(status: str | None) -> str | None:
     return status.capitalize() if status else None
 
 
-@router.get("/sites/export", dependencies=[EXPORTER])
+@router.get("/sites/export", dependencies=[EXPORTER, recorded("Sites", module="Explorer")])
 def export_sites(
     query: L.ListQuery = Depends(list_query),
     ids: list[int] = Query(default=[]),
@@ -217,12 +216,10 @@ def export_site_villages(
     ]
     (t1, c1, w1), (t2, c2, w2) = _HISTORY_SHEETS
     content = build_workbook([(t1, c1, w1, current), (t2, c2, w2, flat)])
-    record_audit(
-        db, user_id=user.id, action=audit_actions.EXPORTED, module="Explorer",
-        entity_type="WorkItem", entity_id=work_item_id,
+    record_export(
+        db, user, module="Explorer", entity_type="WorkItem", entity_id=work_item_id,
         new_value={"export": "village_history", "villages": len(current), "events": len(history)},
     )
-    db.commit()
     return Response(
         content=content,
         media_type=_XLSX_MEDIA_TYPE,

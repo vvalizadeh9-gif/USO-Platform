@@ -1,6 +1,6 @@
 import Glyph from '../../../components/insights-kit/Glyph'
 import SelectField from '../../../components/insights-kit/SelectField'
-import { SPANS, WORKS, isChanged, isFiltered, monthKey, monthOptions } from './model'
+import { SPANS, WORKS, isChanged, isFiltered, monthChange, monthKey, monthOptions } from './model'
 
 /**
  * Work, Period and Month, and a cross that puts them back.
@@ -10,10 +10,7 @@ import { SPANS, WORKS, isChanged, isFiltered, monthKey, monthOptions } from './m
  */
 export default function RankingFilters({ view, months, onChange, onClear }) {
   const chosen = view.month ? view : months.open
-  const setMonth = (key) => {
-    const [year, month] = key.split('-').map(Number)
-    onChange(key === monthKey(months.open) ? { year: null, month: null } : { year, month })
-  }
+  const setMonth = (key) => onChange(monthChange(key, months))
   return (
     <div className="rank-filters">
       <SelectField label="Work" options={WORKS} value={view.work} changed={isChanged(view, 'work')} onChange={(work) => onChange({ work })} />

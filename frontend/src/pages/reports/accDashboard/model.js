@@ -1,7 +1,7 @@
 // Pure helpers for the Acceptance dashboard (UEP-46, redesigned in UEP-75):
 // what each view is called, and every number the cards show, worked out from
 // GET /acceptance/dashboard and GET /acceptance/progress. No React here.
-import { fmtCount, fmtSigned } from '../../../components/insights-kit/format'
+import { amount, fmtCount, fmtSigned, otherUnit, unitWord } from '../../../components/insights-kit/format'
 
 /** Who accepts, and the words that go with it. `key` is the API's stream; the
  * states are what is left, bottom of a waiting column first; they are always as
@@ -35,7 +35,7 @@ const STATE_NAMES = { wt: 'Waiting', rj: 'Rejected' }
 /** Age bands: the name in a tooltip or list, and the one under a column. */
 const AGE_NAMES = {
   le_2w: 'Up to 2 weeks', w2_4: '2 to 4 weeks', m1_2: '1 to 2 months',
-  m2_3: '2 to 3 months', m3_6: '3 to 6 months', gt_6m: 'More than 6 months',
+  m2_3: '2 to 3 months', m3_6: '3 to 6 months', gt_6m: 'More than 6 months', no_date: 'No start date',
 }
 const NO_DATE = 'no_date'
 
@@ -104,6 +104,31 @@ export function totalsOf(data, stream) {
       key: state.key, name: past ? `${state.name} now` : state.name, count: counts[i], percent: parts[i], open: state.open,
     })),
   }
+}
+
+const ICONS = { tested: 'tested', accepted: 'accepted', remaining: 'remaining', waiting: 'waiting', review: 'waiting', rejected: 'rejected', notFiled: 'notFiled' }
+
+function cardOf(total, unit) {
+  const second = amount(total.count, otherUnit(unit))
+  return {
+    key: total.key, tone: ICONS[total.key], icon: ICONS[total.key], name: total.name,
+    value: total.count[unit], unit: unitWord(total.count[unit], unit), second, percent: total.percent,
+    label: `${total.name}: ${amount(total.count, unit)}, ${second}, ${total.percent}% of the drive-tested villages. Show details`,
+  }
+}
+
+/** The totals as the cards of TotalsRow. */
+export function totalCards(data, stream, unit) {
+  const { past, tested, accepted, remaining, parts } = totalsOf(data, stream)
+  const card = (total) => cardOf(total, unit)
+  return { lead: [card(tested), card(accepted)], whole: card(remaining), parts: parts.map(card), linked: !past }
+}
+
+/** What a total opens. */
+export function totalSelection(data, stream, key) {
+  const { tested, accepted, remaining, parts } = totalsOf(data, stream)
+  const total = [tested, accepted, remaining, ...parts].find((t) => t.key === key)
+  return { ...total.open, name: total.name }
 }
 
 // ---- months --------------------------------------------------------------
@@ -307,6 +332,16 @@ export function drillParams(drill, scope) {
   }
 }
 
+/** Only ways to cut the figure that have more than one part. */
+export const sectionsOf = (data, unit, stream) => data.sections
+  .map((section) => ({
+    ...section, rows: section.rows.filter((row) => row[unit] > 0).map((row) => ({ key: row.key, name: rowName(section.key, row, stream), n: row[unit] })),
+  }))
+  .filter((section) => section.rows.length > 1)
+
+/** The selection one part deeper. */
+export const deeper = (drill, section, row) => ({ ...drill, path: [...drill.path, { key: section.key, value: row.key, name: row.name }] })
+
 /** The name of a row in the panel, in this page's words. */
 export function rowName(section, row, stream) {
   if (section === 'state') return row.key === 'ok' ? streamOf(stream).done : STATE_NAMES[row.key]
@@ -314,3 +349,12 @@ export function rowName(section, row, stream) {
   if (section === 'age') return AGE_NAMES[row.key] ?? row.label
   return row.label
 }
+
+function verdict(village, stream) {
+  if (stream !== 'village') return village[`${stream}_reason`] ?? village[`${stream}_status`]
+  return `ICT ${village.ict_status.toLowerCase()} · CRA ${village.cra_status.toLowerCase()}`
+}
+/** One village of a selection, as the kit's village list reads it. */
+export const villageLine = (village, stream) => ({
+  code: village.village_code, site: village.site_code, days: village.days_waiting, note: verdict(village, stream),
+})

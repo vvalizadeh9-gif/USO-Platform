@@ -7,7 +7,6 @@ import { useRegisterHeader, useShell } from '../../shell/shellContext'
 import BandWaves from '../band/BandWaves'
 import Icon from '../Icon'
 import NotificationCenter from '../NotificationCenter'
-import SearchField from '../work-kit/SearchField'
 import { useFillPage } from '../pageMode'
 import ExportMenu from './ExportMenu'
 import Glyph from './Glyph'
@@ -70,7 +69,7 @@ function ExportButton({ busy, disabled, onExport }) {
 export default function InsightsPage({ title, switcher, filters, onExport, exports, exporting = false, exportOff = false, aside, note, back, className = '', here, find, headClass = '', head, stageClass = '', view = '', children }) {
   useFillPage()
   useRegisterHeader()
-  const { apps, phone } = useShell()
+  const { apps } = useShell()
   const { user, logout } = useAuth()
   const motion = useStageMotion(view)
   const signOut = useCallback(() => logout(), [logout])
@@ -81,8 +80,6 @@ export default function InsightsPage({ title, switcher, filters, onExport, expor
     <div className={`ik-head ${headClass}`.trim()} data-testid="page-header">
       {back && <Link to={back.to} className="ik-round" aria-label={back.label} title={back.label}><Glyph name="back" /></Link>}
       {note ? <div className="ik-titled"><h1><i>{title}</i></h1><p>{note}</p></div> : <h1><i>{title}</i></h1>}
-      {phone && exportButton}
-      {phone && find && <SearchField {...find} />}
       {switcher}
       {filters && <div className="ik-filters" role="group" aria-label="Filters">{filters}</div>}
       {aside && <p className="ik-aside">{aside}</p>}
@@ -92,17 +89,14 @@ export default function InsightsPage({ title, switcher, filters, onExport, expor
     <TipProvider>
       <div className={`ik-page ${className} ${motion}`.replace(/\s+/g, ' ').trim()}>
         <div className="ik-band" aria-hidden="true"><div><BandWaves once /></div></div>
-        {!phone && (
-          <header className="ik-top uep-chrome" data-testid="insights-top-bar">
-            {titleRow}
-            <GlobalSearch apps={apps} compact brief here={here} find={find} />
-            {exportButton}
-            <NotificationCenter user={user} />
-            <AccountButton className="ik-avatar" user={user} onSignOut={signOut} />
-          </header>
-        )}
+        <header className="ik-top uep-chrome" data-testid="insights-top-bar">
+          {titleRow}
+          <GlobalSearch apps={apps} compact brief here={here} find={find} />
+          {exportButton}
+          <NotificationCenter user={user} />
+          <AccountButton className="ik-avatar" user={user} onSignOut={signOut} />
+        </header>
         <div className={`ik-stage ${stageClass}`.trim()}>
-          {phone && titleRow}
           {children}
         </div>
       </div>

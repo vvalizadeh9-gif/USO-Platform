@@ -10,13 +10,12 @@ import WorkBones from '../../components/work-kit/WorkBones'
 import WorkCard, { EmptyNote } from '../../components/work-kit/WorkCard'
 import { useAuth } from '../../context/AuthContext'
 import { siteRecordPath } from '../../lib/explorerLinks'
-import { provinceName } from '../../lib/provinceNames'
-import { SHAMSI_MONTHS_EN } from '../../lib/shamsi'
 import { SiteCell } from '../dtapp/cells'
 import { SitePanelProvider } from '../dtapp/SitePanel'
-import { PAGE_SIZE, UNATTRIBUTED } from './constants'
+import { PAGE_SIZE } from './constants'
 import { count } from './format'
-import { FIGURES, ageName, cellText, columnsFor, filtersFor, isOwnFigure } from './siteListModel'
+import { FIGURES, cellText, columnsFor, filtersFor, isOwnFigure } from './siteListModel'
+import { chipsOf, selectsOf, useNames } from './siteFilters'
 import { useSiteQuery } from './useSiteQuery'
 import '../../styles/work-kit.css'
 import '../../styles/dt-app.css'
@@ -40,39 +39,6 @@ function useSites(query, offset) {
     return () => { live = false }
   }, [query, offset])
   return state
-}
-
-/** The names behind the ids. A contractor is never given the other companies. */
-function useNames(isContractor) {
-  const [names, setNames] = useState({ provinces: NONE, categories: NONE, contractors: NONE })
-  useEffect(() => {
-    const read = (key, path) => api.get(path).then((r) => setNames((old) => ({ ...old, [key]: r.data }))).catch(() => {})
-    read('provinces', '/reference/provinces')
-    read('categories', '/reference/problem-categories')
-    if (!isContractor) read('contractors', '/reference/contractors')
-  }, [isContractor])
-  return names
-}
-
-/** The filters as [name, label, "all" word, options], in the order they are shown. */
-function selectsOf({ bucket, isContractor, names, data }) {
-  const keyed = (list) => (list ?? NONE).map(({ key, label }) => ({ value: key, label }))
-  const own = filtersFor(bucket)
-  return [
-    ['province_id', 'Province', 'All provinces', names.provinces.map((p) => ({ value: String(p.id), label: provinceName(p.name) })).sort((a, b) => a.label.localeCompare(b.label))],
-    !isContractor && ['contractor_id', 'Contractor', 'All contractors', [{ value: UNATTRIBUTED, label: 'No contractor' }, ...names.contractors.map((c) => ({ value: String(c.id), label: c.name }))]],
-    ['category', 'Category', 'All categories', [...names.categories.map((c) => c.name), 'Uncategorized'].map((name) => ({ value: name, label: name }))],
-    ['age_band', ageName(bucket), 'All times', keyed(data?.age_bands)],
-    ['stage', 'Stage', 'All stages', keyed(data?.ongoing_stages)],
-  ].filter((select) => select && own.includes(select[0]))
-}
-
-/** What a link brought that no field shows: a month, a fix owner. */
-function chipsOf({ year, month, owner_role_id: owner }) {
-  return [
-    month && year && { names: ['month', 'year'], label: `${SHAMSI_MONTHS_EN[month - 1]} ${year}` },
-    owner && { names: ['owner_role_id'], label: 'One fix owner' },
-  ].filter(Boolean)
 }
 
 /**

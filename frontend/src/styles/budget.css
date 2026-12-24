@@ -228,14 +228,3 @@
   .bu-span button { padding: 0 10px; }
   .bu-sources > .adm-drop { min-height: 320px; }
 }
-@media (max-width: 767px) {
-  .bu-page.ik-page .ik-stage > .ik-head { order: 0; flex: none; }
-  .bu-page .ik-words { flex-wrap: wrap; }
-  .bu-page .ik-field { max-width: none; }
-  .bu-sources > .adm-card { padding: 16px; }
-  .bu-list > ul > li { max-height: none; grid-template-columns: 44px minmax(0, 1fr); gap: 4px 12px; }
-  .bu-list .adm-tile { width: 44px; height: 44px; }
-  .bu-acts { grid-column: 2; margin: 0 0 0 -12px; }
-  .bu-history li { flex-wrap: wrap; gap: 8px 14px; }
-  .bu-history li > span { flex-basis: 100%; }
-}

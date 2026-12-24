@@ -3,6 +3,10 @@
 import { shortName } from '../insights/map/coverageMap'
 import IRAN from '../insights/map/iranMap.json'
 
+/** The two rules of the count that the page can change. */
+export const DATES = [{ value: 'onair', label: 'Price by on-air date' }, { value: 'assigned', label: 'Price by assignment date' }]
+export const MOVED = [{ value: 'new', label: 'Moved at new price' }, { value: 'same', label: 'Moved at same price' }]
+
 /** What the allocated budget is compared with, each a part of the one before.
  * Assigned counts in the year of assignment, the others in the year whose
  * budget covers the site. */
@@ -105,3 +109,68 @@ export const together = (list) => withGaps({
   ...Object.fromEntries(STEPS.map(({ key }) => [key, sumOf(list, key)])),
   extra: Object.fromEntries(STEPS.map(({ key }) => [key, add(list.map((p) => p.extra[key]))])),
 })
+
+const WHOLE = { air: 'used', dt: 'drive test', ok: 'accepted' }
+/** What the share of a row is a share of: used and assigned of all Iran, a later
+ * step of what the province used, a gap of the step it is a part of. */
+export const wholeOf = (by) => {
+  if (by.of) return { key: by.of, name: WHOLE[by.of] }
+  return by.key === 'air' || by.key === 'asg' ? { key: by.key, name: 'all Iran', all: true } : { key: 'air', name: 'used' }
+}
+
+// ----------------------------------------------------------------- The totals
+/** Site cost and extra cost of an amount, in one line. */
+const split = (whole, extra) => `Site ${inT(whole - extra)}, extra ${inT(extra)}`
+const share = (part, all) => (all > 0 ? (part / all) * 100 : 0)
+
+/** The cards of the top row: two on their own, then accepted with its two parts. */
+export function totalsOf({ allocated, steps: { total, extraTotal: extra } }) {
+  const card = (key, tone, icon, name, value, second, percent) => ({ key, tone, icon, name, value, second, share: percent })
+  return {
+    lead: [
+      card('allocated', 'remaining', 'remaining', 'Allocated budget', allocated, `Assigned to sites ${inT(total.asg)}`, 100),
+      card('air', 'tested', 'onAir', 'Used', total.air, split(total.air, extra.air), share(total.air, allocated)),
+    ],
+    whole: card('ok', 'accepted', 'both', 'Accepted', total.ok, split(total.ok, extra.ok), share(total.ok, allocated)),
+    parts: [
+      card('dep', 'accepted', 'accepted', 'Depreciated', total.dep, split(total.dep, extra.dep), share(total.dep, total.ok)),
+      card('left', 'waiting', 'waiting', 'To depreciate', total.ok - total.dep, split(total.ok - total.dep, extra.ok - extra.dep), share(total.ok - total.dep, total.ok)),
+    ],
+  }
+}
+
+// --------------------------------------------------------------- The accounts
+// The lines of an account: { name, note?, value, className? }.
+const jobs = (n) => `${count(n)} jobs`
+
+/** One year: what came in, what the budget covers, and what moves on. */
+export function yearLines(r, { extra, assigned }) {
+  const { year } = r
+  return [
+    { name: 'Allocated', note: `${inT(assigned)} assigned`, value: r.budget, className: 'is-top' },
+    { name: 'Site cost', note: jobs(r.jobs), value: r.site_cost },
+    { name: 'Extra cost', note: 'same jobs', value: r.extra_cost },
+    r.came_count > 0 && { name: `From ${year - 1}`, note: `${jobs(r.came_count)}${r.raised > SEEN ? `, +${inT(r.raised)} new price` : ''}`, value: r.came_in },
+    r.took_count > 0 && { name: `Back from ${year + 1}`, note: jobs(r.took_count), value: r.took_back },
+    { name: 'Used', note: extra >= SEEN && `${inT(extra)} is extra cost`, value: r.used, className: 'is-sum' },
+    r.sent_count > 0 && { name: `Back to ${year - 1}`, note: jobs(r.sent_count), value: r.sent_back, className: 'is-end is-back' },
+    r.next_count > 0 && { name: `To ${year + 1}`, note: jobs(r.next_count), value: r.next, className: 'is-end is-late' },
+    r.left >= SEEN && { name: 'Not used', value: r.left, className: 'is-end' },
+  ].filter(Boolean)
+}
+
+const still = (part, words) => (part >= SEEN ? `${inT(part)} ${words}` : undefined)
+/** One province, or all Iran when `one` is not given. */
+export function provinceLines({ one, all, allocated, span }) {
+  const p = one ?? all
+  return [
+    ...(one ? [{ name: 'Assigned', note: span, value: p.asg, className: 'is-top' }]
+      : [{ name: 'Allocated', note: span, value: allocated, className: 'is-top' }, { name: 'Assigned', value: p.asg }]),
+    { name: 'Used', note: jobs(p.jobs), value: p.air },
+    { name: 'Extra cost', note: 'part of used', value: p.extra.air },
+    { name: 'Drive test', note: still(p.gdt, 'to test'), value: p.dt },
+    { name: 'Accepted', note: still(p.gok, 'not yet'), value: p.ok },
+    { name: 'Depreciated', value: p.dep, className: 'is-sum' },
+    { name: 'To depreciate', value: p.gdep, className: 'is-end is-late' },
+  ]
+}

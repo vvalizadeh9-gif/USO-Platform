@@ -41,6 +41,18 @@ const monthAt = (index) => ({ year: Math.floor(index / 12), month: (index % 12) 
 export const monthKey = ({ year, month }) => `${year}-${month}`
 export const monthName = ({ year, month }) => `${SHAMSI_MONTHS_EN[month - 1]} ${year}`
 
+/** The months there are; before the first answer only the browser's own. */
+export function monthsOf(data) {
+  if (data) return { first: data.first, open: data.open }
+  const now = currentShamsiPeriod() ?? { year: 1405, month: 1 }
+  return { first: now, open: now }
+}
+/** What choosing a month writes: the open one is left out, so a link moves on. */
+export function monthChange(key, months) {
+  const [year, month] = key.split('-').map(Number)
+  return key === monthKey(months.open) ? { year: null, month: null } : { year, month }
+}
+
 /** Newest first, from the open month back to the first one with data; the
  * chosen month is always among them. */
 export function monthOptions({ first, open }, chosen) {
@@ -133,12 +145,10 @@ export const valueText = (row, key) => ({
 
 // ----- The lines --------------------------------------------------------------------
 
-/** Every person with their row in the three columns, largest quantity first.
- * Who has no place in a column stands last there, by quantity. */
+/** Every person with their row in the three columns, largest quantity first. */
 export function linesOf(rows) {
   const at = Object.fromEntries(MEASURES.map(({ key }) => {
-    const order = [...rows].sort((a, b) => (a.places[key] ?? Infinity) - (b.places[key] ?? Infinity) || a.places.qty - b.places.qty)
-    return [key, new Map(order.map((row, i) => [row.name, i]))]
+    return [key, new Map(byPlace(rows, key).map((row, i) => [row.name, i]))]
   }))
   return rows.map((row) => ({ ...row, at: MEASURES.map(({ key }) => at[key].get(row.name)) }))
 }
@@ -173,6 +183,13 @@ export function spokenOf(row, data) {
 }
 
 export const isEmpty = (rows) => rows.every((row) => !row.qty && !row.base)
+
+/** Whether there is anything to say about what the percentage counts. */
+export const hasBasis = (person) => Boolean(person.base || person.early)
+export const provincesTitle = (data) => (byPlan(data) ? `${workOf(data).done === 'tested' ? 'Tested' : 'Approved'} by province` : 'By province')
+
+/** Everyone in the order of one measure. Who has no place stands last, by quantity. */
+export const byPlace = (rows, key) => [...rows].sort((a, b) => (a.places[key] ?? Infinity) - (b.places[key] ?? Infinity) || a.places.qty - b.places.qty)
 
 // ----- The panels ------------------------------------------------------------------------
 

@@ -172,7 +172,7 @@ Rings and donuts as main charts, bright tiles, percentages on totals, filter pop
 - Blue is drive-tested and green is accepted.
 - The totals carry percentages, each a share of the drive-tested villages.
 - A switch beside the title (ICT and CRA, ICT, CRA) changes the whole page.
-- Narrow screens: from 1180px down the page scrolls and the cards stack; under 768px they are one column and the app's phone header and bottom bar stay.
+- Narrow screens: from 1180px down the page scrolls and the cards stack. Under 768px the phone has pages of its own, see Phones.
 
 ### Status (UEP-76): what differs
 - Yellow is ongoing or waiting, red a problem or a rejection, grey not started or not sent, in every chart.
@@ -192,6 +192,22 @@ Code: `frontend/src/pages/insights/status/` (`HoldersTable`, `NationalView`).
 
 ## Not decided yet
 Forms inside work pages. Decide them on the next page and add them here.
+
+## Phones (UEP-93, 24 December 2026)
+
+Code: `frontend/src/phone/`, styles `styles/phone.css` (prefix `pn-`, tokens `--uep-pn-*`). A phone is a screen under 768px, or a touch screen under 480px high (`phone/phoneOs.js`).
+
+- **See and export only.** A page for work says "Open this on the computer". Never a computer page made narrow: a phone page is drawn for the phone, from the same figures and the same models.
+- **Frame.** Yellow band with the title, the page, a white bar with Home, Explorer and Insights. Lists, sites and details have no bar, only a way back.
+- **One screen.** A page with figures fits from 360x640. Only lists scroll, and one part of a page at most (`kit/Run`). Large text and a phone on its side may scroll.
+- **Reports** are pages side by side: their names all fit under the title, a swipe or a press turns them. Months are rows, rankings are tables, choices are `Pick` (the phone's own picker) or `Words` (up to three or four short ones).
+- **Nothing left out.** Everything the computer's report shows is on one of its pages or one press away.
+- **Text** 14px and up. **Targets** 44px; rows of a chart 26px, when the same rows are in a list as well.
+- **Icons** are the computer's own drawings and tiles.
+- **iPhone and Android** differ in the back arrow, the bar and the shape of the sheets (`data-os`), nothing else.
+- **Back** closes the top layer first: sheet, details, page of a report, report. Every layer is an entry of the history (`shell/history.js`).
+- **Loading** is bones in the shape of the page. **Old figures** say so in one line: "No connection. Figures of 14:05".
+- **Motion:** a page slides 0.3s, a sheet rises 0.25s; none when motion is reduced.
 
 ## KPI cards and status colours (closed by Vahid, 22 Dec 2026)
 
@@ -459,7 +475,8 @@ Sign-in page, rendered as text. `/login?help=1` opens it; `/forgot-password` and
 `usePasswordChange`) are the ones `/change-password` uses.
 
 Fits 1366×768 and up with no page scroll (`max-height: 800px` tightens the title
-and card); on smaller windows and phones the page scrolls. Under reduced motion
+and card); on smaller windows and phones the page scrolls. It is the one page a
+phone and a computer share. Under reduced motion
 nothing animates, the arcs stay and the pause button is hidden. A successful
 sign-in shows green, opens the yellow circle and navigates within 900ms.
 
@@ -475,7 +492,7 @@ Home and `GET /me/home`: [design/uep-home.md](design/uep-home.md).
 
 | Component | File | Key tokens |
 |---|---|---|
-| Header | `shell/AppHeader.jsx` | `--uep-header-height` |
+| Phone frame | `phone/PhoneShell.jsx` | `--uep-pn-*` |
 | Header search | `shell/GlobalSearch.jsx` | `--uep-header-search-*`, `--uep-search-*`, `--uep-dur-search-*`, `--uep-ease-exit`, `--uep-shadow-search` |
 | App launcher | `shell/AppLauncher.jsx` | `--uep-launcher-width`, `--uep-backdrop`, `--uep-dur-pop` |
 | Account menu | `shell/AccountPopover.jsx` | `--uep-account-width`, `--uep-dur-pop` |
@@ -635,8 +652,8 @@ pipeline strip, the assign panels and the review panel of UEP-06 and UEP-31.
 - **Site history** (`SiteStory`): newest first, one block per round. Red only for
   a rejection, green only for DT done and In Mojri.
 - **Side sheet** for what is beside the task: history, share, owner, letter text.
-- **A phone** shows the list, then the card; a wide list scrolls sideways inside
-  its own card.
+- **A narrow window** shows the list, then the card; a wide list scrolls sideways
+  inside its own card. A phone does not have these pages (Phones).
 
 | What | Motion |
 |---|---|

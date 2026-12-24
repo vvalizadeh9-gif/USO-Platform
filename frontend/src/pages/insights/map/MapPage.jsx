@@ -12,9 +12,9 @@ import CoverageMap from './CoverageMap'
 import MapDetails from './MapDetails'
 import PlaceCard from './PlaceCard'
 import PlacesList from './PlacesList'
-import { FORMS, LAYERS, STATES, figuresOf, firstSort, nextSort, regionDrift, rowsFor, unplacedRows } from './coverageMap'
-import iranMap from './iranMap.json'
+import { FORMS, LAYERS, STATES, firstSort, nextSort } from './coverageMap'
 import { useMapExport } from './useMapExport'
+import { driftNote, useMapModel } from './useMapModel'
 import { useMapView } from './useMapView'
 import '../../../styles/map-page.css'
 
@@ -24,26 +24,6 @@ const FILES = [
   { key: 'excel', name: 'Excel', hint: 'Provinces, CRA regions, villages' },
   { key: 'pdf', name: 'PDF', hint: 'This map on one A4 page' },
 ]
-
-/** What the whole is called: an account with its own area never sees the country. */
-const namesOf = (scoped) => (scoped ? { whole: 'Your area', national: 'Your area' } : { whole: 'Whole country', national: 'National' })
-
-/** Everything the page and its files show, worked out once. */
-function useModel(data, view) {
-  const { layer, measure, place: placeId } = view
-  return useMemo(() => {
-    if (!data) return null
-    const { rows, max } = rowsFor(data, layer, measure)
-    const whole = figuresOf(data.total, layer.key)
-    const names = namesOf(data.scoped)
-    return {
-      layer, measure, data, rows, max, names,
-      unplaced: unplacedRows(data, layer, measure),
-      place: rows.find((r) => r.id === placeId) ?? null,
-      total: { name: names.national, count: whole[measure.state], rate: measure.state === 'pending' ? whole.pendingRate : whole.rate },
-    }
-  }, [data, layer, measure, placeId])
-}
 
 /** The search finds the places of the map before anything else. */
 function useSearchPlaces(data, showProvince) {
@@ -60,7 +40,7 @@ export default function MapPage() {
   const view = useMapView()
   const { layer, measure } = view
   const { data, error, reload } = useFetch('/gaps/map', NO_PARAMS)
-  const model = useModel(data, view)
+  const model = useMapModel(data, view)
   const [details, setDetails] = useState(false)
   const { busy, save } = useMapExport(model)
   const mayExport = can(user, FEATURE.EXPORTS)
@@ -132,13 +112,8 @@ function useEscape(off, run) {
 
 /** Said when a province changed its CRA region after the map was drawn. */
 function DriftNote({ provinces }) {
-  const drift = regionDrift(provinces ?? [], iranMap)
-  if (!drift.length) return null
-  return (
-    <p className="im-notes" data-testid="map-drift">
-      {drift.map((d) => `${d.name} is now in ${d.now}`).join(', ')}. The figures follow this; the borders on the map do not yet.
-    </p>
-  )
+  const note = driftNote(provinces)
+  return note && <p className="im-notes" data-testid="map-drift">{note}</p>
 }
 
 function MapBones() {

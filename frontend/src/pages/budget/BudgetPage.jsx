@@ -15,32 +15,24 @@ import ProvincesView from './ProvincesView'
 import Sources from './Sources'
 import YearAccount from './YearAccount'
 import YearsCard from './YearsCard'
-import { firstYear, inT, viewOf } from './model'
+import { DATES, MOVED, firstYear, totalsOf, viewOf } from './model'
 import { Total } from './parts'
 import '../../styles/budget.css'
 
 const VIEWS = [{ value: 'years', label: 'Budget' }, { value: 'moves', label: 'Moves year by year' }, { value: 'provinces', label: 'Provinces' }]
 const SOURCES = { value: 'sources', label: 'Sources' }
-const DATES = [{ value: 'onair', label: 'Price by on-air date' }, { value: 'assigned', label: 'Price by assignment date' }]
-const MOVED = [{ value: 'new', label: 'Moved at new price' }, { value: 'same', label: 'Moved at same price' }]
 const TICKED = { asg: false, air: true, dt: false, ok: true, dep: false }
 const FORBIDDEN = 403
 
-/** Site cost and extra cost of an amount, in one line. */
-const split = (whole, extra) => `Site ${inT(whole - extra)}, extra ${inT(extra)}`
-const share = (part, all) => (all > 0 ? (part / all) * 100 : 0)
-
-function Totals({ allocated, steps: { total, extraTotal: extra } }) {
+function Totals({ model }) {
+  const { lead, whole, parts } = totalsOf(model)
+  const card = ({ key, ...total }, more) => <Total key={key} {...total} {...more} />
   return (
     <section className="ik-totals" data-parts="2" aria-label="Totals">
-      <Total className="is-lead" tone="remaining" icon="remaining" name="Allocated budget" value={allocated} second={`Assigned to sites ${inT(total.asg)}`} share={100} />
-      <Total className="is-lead" tone="tested" icon="onAir" name="Used" value={total.air} second={split(total.air, extra.air)} share={share(total.air, allocated)} />
+      {lead.map((total) => card(total, { className: 'is-lead' }))}
       <div className="ik-total-group is-linked">
-        <Total tone="accepted" icon="both" name="Accepted" value={total.ok} second={split(total.ok, extra.ok)} share={share(total.ok, allocated)} />
-        <div className="ik-total-parts" style={{ '--parts': 2 }}>
-          <Total sign="=" tone="accepted" icon="accepted" name="Depreciated" value={total.dep} second={split(total.dep, extra.dep)} share={share(total.dep, total.ok)} />
-          <Total sign="+" tone="waiting" icon="waiting" name="To depreciate" value={total.ok - total.dep} second={split(total.ok - total.dep, extra.ok - extra.dep)} share={share(total.ok - total.dep, total.ok)} />
-        </div>
+        {card(whole)}
+        <div className="ik-total-parts" style={{ '--parts': 2 }}>{parts.map((total, i) => card(total, { sign: i ? '+' : '=' }))}</div>
       </div>
     </section>
   )
@@ -54,7 +46,7 @@ function Figures({ data, view }) {
   const at = Math.max(0, years.indexOf(year)), shared = { year: years[at], onYear: setYear }
   return (
     <>
-      <Totals {...model} />
+      <Totals model={model} />
       {view === 'provinces' ? <ProvincesView {...model} /> : (
         <div className="bu-board">
           {view === 'years'

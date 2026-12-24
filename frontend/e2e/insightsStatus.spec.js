@@ -194,14 +194,4 @@ test.describe('Status', () => {
     await page.getByRole('button', { name: 'Back to my area' }).click()
     await expect(page).not.toHaveURL(/scope=/)
   })
-
-  for (const view of VIEWS) {
-    test(`${view.name} stacks on a phone without scrolling sideways`, async ({ page }) => {
-      await page.setViewportSize({ width: 390, height: 844 })
-      await open(page, view.path)
-      const wide = await page.evaluate(() => [document.scrollingElement, document.querySelector('.ik-stage')].map((el) => el.scrollWidth - el.clientWidth))
-      expect(wide).toEqual([0, 0])
-      await shot(page, `phone-${view.name}`)
-    })
-  }
 })

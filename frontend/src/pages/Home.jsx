@@ -117,7 +117,7 @@ function WorkCards({ groups, quiet, filter, onOpenQueue }) {
 /** The page around either variant: the band with the top bar and greeting,
  * the numbers when there are any, the work, the Apps list and the footer. */
 function HomeFrame({ user, scope, exportQueues = null, numbers, late, expand, busy, footer, children }) {
-  const { apps, phone } = useShell()
+  const { apps } = useShell()
   const { logout } = useAuth()
   const now = new Date()
   const firstName = user?.first_name || (user?.full_name || '').split(' ')[0]
@@ -133,10 +133,9 @@ function HomeFrame({ user, scope, exportQueues = null, numbers, late, expand, bu
     <div className="uep-home-page">
       <div className="uh-band"><div className="uh-band-fill"><BandWaves once /></div></div>
       <div className="uh-page" aria-busy={busy}>
-        <HomeTopBar user={user} apps={apps} phone={phone} exportQueues={exportQueues} onSignOut={logout}>
-          {!phone && hello}
+        <HomeTopBar user={user} apps={apps} exportQueues={exportQueues} onSignOut={logout}>
+          {hello}
         </HomeTopBar>
-        {phone && hello}
         {numbers}
         {children}
         <AppsPanel user={user} late={late} expand={expand} />

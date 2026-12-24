@@ -10,7 +10,7 @@ import { PAGE_SIZE, apiParams, recallList } from './listModel'
  * `search` is the URL's query string: when the person comes back to the view
  * they left, its loaded pages are restored instead of fetched again.
  *
- * status: 'loading' (first page) | 'ready' | 'error'. `restored`: the rows come
+ * status: 'loading' (first page) | 'ready' | 'error' (`error` says why). `restored`: the rows come
  * from the view the person left, so they do not make an entrance.
  */
 export default function useSiteList(state, search) {
@@ -37,7 +37,7 @@ export default function useSiteList(state, search) {
           more: false, moreError: false, restored: false,
         })
       })
-      .catch(() => live.current === key && setList((l) => ({ ...l, status: 'error' })))
+      .catch((error) => live.current === key && setList((l) => ({ ...l, status: 'error', error })))
   }, [key, attempt])
 
   const current = useRef(list)

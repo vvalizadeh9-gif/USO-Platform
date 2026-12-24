@@ -14,8 +14,6 @@ import './styles/acceptance-dashboard.css'
 import './styles/uep-tokens.css'
 import './styles/band.css'
 import './styles/signin.css'
-// Last, so the phone layout wins over the desktop rules it replaces.
-import './styles/phone.css'
 
 // Before the first render, so no animation starts that should not.
 applyMotionPreference()

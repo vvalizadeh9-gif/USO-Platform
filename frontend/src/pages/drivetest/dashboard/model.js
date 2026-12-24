@@ -240,6 +240,16 @@ export function rowName(section, row) {
   return row.label
 }
 
+/** The ways to cut a figure, each with the parts that hold anything. */
+export const sectionsOf = (data, unit) => data.sections
+  .map((section) => ({
+    ...section, rows: section.rows.filter((row) => row.sites > 0 || row[unit] > 0).map((row) => ({ key: row.key, name: rowName(section.key, row), n: row[unit] })),
+  }))
+  .filter((section) => section.rows.length > 0)
+
+/** The selection one part deeper. */
+export const deeper = (drill, section, row) => ({ ...drill, filters: [...drill.filters, { key: section.key, value: row.key, label: row.name }] })
+
 /** Panel filters the site list has no parameter for. A link that dropped
  * one would open a longer list than the panel counts, so there is none. */
 const UNLISTABLE = new Set(['time_on_air', 'year_tested'])

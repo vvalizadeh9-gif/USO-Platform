@@ -1,17 +1,12 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 
-const PHONE = 768
-/** On a phone the chart keeps this width and scrolls sideways. */
-const LEAST = 620
-
 /** Gives a chart its real size, so its text stays the size of the page's text. */
 export function Plot({ label, children }) {
   const ref = useRef(null)
   const [size, setSize] = useState(null)
   useLayoutEffect(() => {
     const read = () => {
-      const { clientWidth, clientHeight: h } = ref.current
-      const w = window.innerWidth < PHONE ? Math.max(clientWidth, LEAST) : clientWidth
+      const { clientWidth: w, clientHeight: h } = ref.current
       setSize((s) => (s?.[0] === w && s[1] === h ? s : [w, h]))
     }
     read()

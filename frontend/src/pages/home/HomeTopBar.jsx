@@ -28,27 +28,21 @@ function ExportButton({ queues }) {
 
 /**
  * Home's top bar, on the yellow band (UEP-73): Home has no side bar and no
- * page header, so the app-wide controls live here. On a phone the slim header
- * already holds the logo, search, bell and account, so only the band's own
- * two buttons are left.
+ * page header, so the app-wide controls live here.
  *
  * `exportQueues` is the list of queue keys to export, or null when the user
  * may not export or nothing has loaded.
  */
-export default function HomeTopBar({ user, apps, phone, exportQueues, onSignOut, children }) {
+export default function HomeTopBar({ user, apps, exportQueues, onSignOut, children }) {
   return (
     <header className="uh-top uep-chrome" data-testid="home-top-bar">
-      {!phone && <Link to="/home" className="uh-brand" aria-label="UEP Home"><UepMark size={36} ink /></Link>}
+      <Link to="/home" className="uh-brand" aria-label="UEP Home"><UepMark size={36} ink /></Link>
       {children}
       <span className="uh-spacer" />
-      {!phone && <GlobalSearch apps={apps} compact brief />}
+      <GlobalSearch apps={apps} compact brief />
       {exportQueues && <ExportButton queues={exportQueues} />}
-      {!phone && (
-        <>
-          <NotificationCenter user={user} />
-          <AccountButton className="uh-avatar" user={user} onSignOut={onSignOut} />
-        </>
-      )}
+      <NotificationCenter user={user} />
+      <AccountButton className="uh-avatar" user={user} onSignOut={onSignOut} />
     </header>
   )
 }

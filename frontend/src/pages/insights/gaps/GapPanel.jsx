@@ -5,9 +5,7 @@ import VillageList from '../../../components/insights-kit/VillageList'
 import WordSwitch from '../../../components/insights-kit/WordSwitch'
 import Icon from '../../../components/Icon'
 import { fmtCount } from '../../../components/insights-kit/format'
-import { siteRecordPath } from '../../../lib/explorerLinks'
-import { provinceName } from '../../../lib/provinceNames'
-import { GAPS, GROUPINGS, holdersOf, stateOf, sumOf, sumWarning, villages, whyNobody } from './model'
+import { GAPS, GROUPINGS, holdersOf, sumOf, sumWarning, villageLine, villages, whyNobody } from './model'
 
 /** The opened holder, and the row to go back to when it closes. */
 function useHolder() {
@@ -119,13 +117,7 @@ function Total({ rows, count, moved }) {
 }
 
 function Villages({ gapKey, selection, why, mayOpenSites }) {
-  const describe = (village) => ({
-    code: village.village_code,
-    site: `Site ${village.site_code}`,
-    place: selection.lens === 'province' ? village.contractor : provinceName(village.province),
-    aside: stateOf(gapKey, village),
-    to: mayOpenSites ? siteRecordPath(village.work_item_id, village.village_code) : undefined,
-  })
+  const describe = (village) => villageLine(village, { gapKey, lens: selection.lens, mayOpenSites })
   return (
     <>
       {why && <p className="ik-quiet">{why}</p>}

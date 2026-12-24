@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
+from app.api.exports import record_export
 from app.core import audit_actions
 from app.core.access import Feature as F, require_access
 from app.core.database import get_db
@@ -22,7 +23,6 @@ from app.schemas.home import (
 )
 from app.services import home, home_export, home_items, system_status
 from app.services.action_queues.board import NotOnBoard
-from app.services.audit import record_audit
 
 router = APIRouter(tags=["home"])
 
@@ -137,12 +137,10 @@ def _send(db: Session, user: User, *, title: str, sheets, filter_text: str, audi
     rows = sum(len(s.rows) for s in sheets)
     # Built first: the audit records a file that was actually handed out.
     file = home_export.build(sheets, about)
-    record_audit(
-        db, user_id=user.id, action=audit_actions.HOME_EXPORT, module="home",
-        entity_type="home_list", entity_id=None,
+    record_export(
+        db, user, action=audit_actions.HOME_EXPORT, module="home", entity_type="home_list",
         new_value={**audit, "rows": rows, "filter": filter_text},
     )
-    db.commit()
     try:
         return Response(
             content=file.read(), media_type=home_export.XLSX_MEDIA_TYPE,

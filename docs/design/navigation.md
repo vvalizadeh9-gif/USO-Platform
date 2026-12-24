@@ -9,7 +9,7 @@ header is the page.**
   Home has its own top bar on its band instead (UEP-73, `uep-home.md`).
   A page listed in `FRAMED_PAGES` (`shell/framedPages.js`: Insights with the Drive test dashboard, Acceptance, Explorer and Drive test)
   has the Insights side bar (`shell/InsightsSideBar.jsx`) and its own top bar, and is
-  light only. On a phone it keeps the slim header and the bottom bar.
+  light only.
   Top: the yellow UEP mark (links to Home), the app launcher and the collapse
   button (`RailBrand.jsx`). Middle: Home, then inside an app the app's tile
   and name and its pages as rows with a line icon (section names
@@ -22,8 +22,12 @@ header is the page.**
   visually hidden but still read out, and each item shows a tooltip. The
   width slides 56 ↔ 208px in 200ms.
 - **Page header (`components/PageHeader.jsx`), one row, 52px.** No other bar
-  sits above it. `AppHeader` is drawn only on phones (below 768px, with the
-  bottom bar), where it keeps search, notifications and the account menu.
+  sits above it.
+- **Phone (`phone/PhoneShell.jsx`, UEP-93).** Pages of its own with a bar of three:
+  Home, Explorer and Insights, only those the person has (`phone/start.js`).
+  `App.jsx` chooses for each address: `bothPages(computer, phone)`, or
+  `computerPage(computer)` for work, which a phone answers with "Open this on
+  the computer". A new page has to choose one of the two.
 - **Theme (`shell/theme.js`), app-wide.** One stored pick (`uep-theme`); it
   follows the system until the user picks, and is applied as `body.light` /
   `body.dark` (never CSS `light-dark()` alone). The rail and header use the

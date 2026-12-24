@@ -759,27 +759,3 @@ html[data-uep-motion='reduce'] :is(.ik-side, .ik-page, .ik-drawer-root, .ik-tip)
   .ik-card.is-trend header .ik-legend { order: 1; width: 100%; margin-left: 0; }
   .ik-board { flex: none; grid-template: 340px 260px 280px / minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: 'trend trend' 'month wait' 'why why'; }
 }
-@media (max-width: 767px) {
-  .main.is-framed .page-outlet { display: flex; padding: 0; overflow: hidden; }
-  .ik-page { --top: 12px; --sides: 16px; }
-  .ik-top.uep-chrome { display: none; }
-  .ik-band { height: 340px; }
-  .ik-head { gap: 8px; white-space: normal; }
-  .ik-totals, .ik-totals[data-parts='3'], .ik-total-group { grid-template-columns: minmax(0, 1fr); }
-  .ik-total-group > .ik-total { border-radius: var(--uep-hm-r-card) var(--uep-hm-r-card) 0 0; }
-  .ik-total-parts { grid-template-columns: minmax(0, 1fr); border-left: 0; border-top: 1px solid var(--uep-hm-line); }
-  .ik-total-parts .ik-total:last-child { border-radius: 0 0 var(--uep-hm-r-card) var(--uep-hm-r-card); }
-  .ik-total-parts .ik-total + .ik-total::after, .is-linked .ik-total-parts .ik-total + .ik-total::after { inset: 0 18px auto; width: auto; height: 1px; }
-  .ik-totals .ik-sign, .ik-totals[data-parts='3'] .ik-sign { left: calc(50% - 10px); top: -10px; }
-  .ik-board { grid-template: 340px repeat(3, 280px) / minmax(0, 1fr); grid-template-areas: 'trend' 'month' 'wait' 'why'; }
-  .is-trend .ik-legend { flex-wrap: wrap; gap: 4px 12px; }
-  .ik-tower { width: 72%; }
-  .ik-col { font-size: 12px; }
-  .is-blocks .ik-marks > b, .ik-slim { display: none; }
-  .ik-ends { display: none; }
-}
-/* Three long words: closer together, and a second line on the narrowest phone. */
-@media (max-width: 480px) {
-  .ik-head > .ik-words { flex-wrap: wrap; max-width: 100%; }
-  .ik-head > .ik-words:not(.is-small) button { padding: 0 8px; }
-}

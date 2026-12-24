@@ -94,14 +94,6 @@
 
 /* ---- 4. List ---- */
 .wk-tools { flex: none; padding: 12px 20px 8px; }
-.wk-search { position: relative; display: flex; align-items: center; max-width: 400px; height: 40px; border-radius: var(--uep-hm-r-tile); background: var(--uep-hm-fill); color: var(--uep-hm-sub); }
-.wk-search > svg { position: absolute; left: 14px; pointer-events: none; }
-.ik-page .wk-search input { box-sizing: border-box; width: 100%; height: 100%; padding: 0 44px 0 42px; border: 0; border-radius: inherit; outline: 0; background: none; color: var(--uep-hm-ink); font: inherit; }
-.wk-search input::placeholder { color: var(--uep-hm-sub); opacity: 1; }
-.wk-search:hover { background: var(--uep-ik-off); }
-.ik-page .wk-search input:focus { background: var(--uep-hm-card); box-shadow: inset 0 0 0 2px var(--uep-hm-ink); }
-.ik-page .wk-search button { position: absolute; right: 6px; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--uep-hm-r-label); background: none; }
-.ik-page .wk-search button:hover { background: var(--uep-hm-soft); }
 
 .wk-rows { position: relative; flex: 1; min-height: 0; padding: 0 12px 12px; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--uep-ik-scrollbar) transparent; }
 .uep-shell .wk-rows :focus-visible { outline-offset: -3px; }

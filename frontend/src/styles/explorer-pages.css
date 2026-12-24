@@ -322,20 +322,3 @@ html[data-uep-motion='reduce'] .xp-map-halo { opacity: .2; }
   .xp-journey.is-tested { overflow: visible; }
 }
 
-/* ---- 9. Phone: the page scrolls, the path stands upright. ---- */
-@media (max-width: 767px) {
-  .xp-page { --top: auto; }
-  .ik-top.uep-chrome.xp-top { display: flex; padding-block: 12px; }
-  .xp-search { flex: 1; width: auto; }
-  .xp-search:focus-within > div { width: 100%; }
-  .xp-head h1 { flex: 1 1 auto; }
-  .xp-actions { width: 100%; }
-  .xp-actions > * { flex: 1 1 auto; justify-content: center; }
-  .xp-passport { grid-template-columns: minmax(0, 1fr); }
-  .xp-passport > * + * { margin-left: 0; padding-left: 0; border-left: 0; }
-  .xp-steps { flex-direction: column; gap: 4px; }
-  .xp-steps li { flex: none; }
-  .xp-steps u { display: none; }
-  .xp-panel .ik-drawer { inset: 8px; width: auto; }
-  .xp-panel.is-letter .ik-drawer, .xp-panel.is-recent .ik-drawer { width: auto; }
-}

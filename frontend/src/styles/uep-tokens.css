@@ -154,10 +154,8 @@
   /* ---- Component: app shell (UEP-02) ---- */
   --uep-header-height: 56px;
   --uep-header-control: 36px;
-  --uep-logo-tile: 26px;   /* the header's UEP mark (UEP-26) */
   --uep-search-height: 34px;      /* the launcher's filter field */
   --uep-badge-size: 16px;
-  --uep-avatar-size: 32px;
   --uep-launcher-width: 380px;
   --uep-account-width: 260px;
   --uep-rail-width: 232px;
@@ -765,7 +763,6 @@ body.dark {
 
   --uep-hm-max: 1720px;
   --uep-hm-band: 200px;
-  --uep-hm-band-phone: 380px;    /* the numbers take more lines there */
   --uep-hm-tile: 38px;
   --uep-hm-control: 36px;
   --uep-hm-row: clamp(72px, 8.6vh, 88px);
@@ -861,4 +858,34 @@ body.dark {
   --uep-map-hatch: #a9a9a1;
   --uep-map-inner: rgba(255, 255, 255, .4);  /* provinces inside a CRA region */
   --uep-map-key-edge: rgba(26, 26, 26, .1);
+}
+
+/* ---------- Phones (UEP-93). Colours are Home's and Insights'; these are the
+   shapes a finger needs. Used by styles/phone.css only. ---------- */
+:root {
+  --uep-pn-r-round: 50%;
+  --uep-pn-r-2: 2px;
+  --uep-pn-r-3: 3px;
+  --uep-pn-r-4: 4px;
+  --uep-pn-r-5: 5px;
+  --uep-pn-r-6: 6px;
+  --uep-pn-r-8: 8px;
+  --uep-pn-r-10: 10px;
+  --uep-pn-r-11: 11px;
+  --uep-pn-r-12: 12px;
+  --uep-pn-r-14: 14px;
+  --uep-pn-r-16: 16px;
+  --uep-pn-r-18: 18px;
+  --uep-pn-r-20: 20px;
+  --uep-pn-r-22: 22px;
+  --uep-pn-r-24: 24px;
+  --uep-pn-r-28: 28px;
+  --uep-pn-r-29: 29px;
+  --uep-pn-r-32: 32px;
+  --uep-pn-r-34: 34px;
+  --uep-pn-r-40: 40px;
+  --uep-pn-shadow: 0 10px 24px -12px #1a1a1a33, 0 1px 3px #1a1a1a14;
+  --uep-pn-shadow-key: 0 1px 4px #1a1a1a2e;
+  --uep-pn-band-sub: #5c5200;      /* the other tabs, on the yellow band */
+  --uep-pn-open: repeating-linear-gradient(90deg, #c4c4bc 0 4px, transparent 4px 7px);
 }
