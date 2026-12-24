@@ -25,15 +25,20 @@ const workRow = (b) => ({
   changes: () => getFile(`/data-import/batches/${b.id}/changes.xlsx`, `UEP_import_${b.number}_changes.xlsx`),
 })
 
+const budgetRow = (f) => ({
+  key: `budget${f.id}`, name: f.name, file: f.filename, at: f.at, by: f.by, result: f.taken_out ? 'Taken back out' : f.summary,
+  get: () => getFile(`/budget/files/${f.id}`, f.filename),
+})
+
 /** Every file that came in, and what it did. Drive tests and letters can be taken out again. */
-export default function BroughtIn({ cpm = [], work = [], ready, error, reload }) {
+export default function BroughtIn({ cpm = [], work = [], budget = [], ready, error, reload }) {
   const { user } = useAuth()
   const { say, fail } = useAdmin()
   const [all, setAll] = useState(false)
   const [out, setOut] = useState(null)
   const [busy, setBusy] = useState(false)
   if (!ready) return <section className="adm-card adm-files"><h2>Brought in</h2><PageWait error={error} onRetry={reload} /></section>
-  const rows = [...cpm.map(cpmRow), ...work.filter((b) => b.applied_at).map(workRow)].sort((a, b) => new Date(b.at) - new Date(a.at))
+  const rows = [...cpm.map(cpmRow), ...work.filter((b) => b.applied_at).map(workRow), ...budget.flatMap((s) => s.files.map((f) => budgetRow({ ...f, name: s.name })))].sort((a, b) => new Date(b.at) - new Date(a.at))
   const takeOut = async () => {
     setBusy(true)
     try {

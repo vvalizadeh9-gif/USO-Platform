@@ -835,3 +835,15 @@ fieldset.adm-one-tab { min-width: 0; margin: 0; padding-inline: 0; padding-botto
   .adm-mock li { min-height: 34px; }
   .adm-gone li { min-height: 28px; }
 }
+
+/* A budget file (UEP-92): the rows to correct, and what is in use before and after. */
+.adm-counts.is-errors :is(th, td) { text-align: start; }
+.adm-review dl.is-swap { display: grid; gap: 12px; margin: 0; }
+.adm-review dl.is-swap dd { font: var(--uep-weight-semibold) 16px/24px var(--uep-font-text); letter-spacing: 0; }
+/* With the budget files the list is long: one line for each template. */
+.adm-templates.is-many .adm-sheetpic { display: none; }
+.adm-templates.is-many li { grid-template-columns: minmax(0, 1fr) auto; min-height: 0; padding: 0; }
+.adm-templates.is-many li > span { display: flex; align-items: baseline; gap: 10px; white-space: nowrap; }
+.adm-templates.is-many li small { overflow: hidden; text-overflow: ellipsis; }
+.adm-col > .adm-templates.is-many { flex: 0 1 auto; min-height: 160px; overflow: auto; scrollbar-width: thin; }
+.adm-templates.is-many + .adm-files { min-height: 150px; }

@@ -843,6 +843,19 @@ body.dark {
   --uep-ik-r-bar: 6px;
   --uep-ik-r-slim: 4px;
   --uep-ik-r-line: 3px;
+  /* Budget (UEP-92): the five amounts next to --uep-ik-air and --uep-ik-done */
+  --uep-bu-assigned: #8f9bbd;
+  --uep-bu-assigned-ink: #4d5a86;  /* its line over the budget map */
+  --uep-bu-tested: #0f8f8a;
+  --uep-bu-depreciated: #7c4fd0;
+  --uep-bu-gap: #b3261e;
+  --uep-bu-gap-soft: #fbdcd9;      /* behind the biggest gap */
+  --uep-bu-gap-bar: #f3b9b4;       /* the gap in a bar */
+  --uep-bu-now: #fff6d6;           /* the chosen year */
+  --uep-bu-empty: #f6f6f2;         /* a province with nothing */
+  --uep-bu-sea: #64748f;
+  --uep-bu-none: #767670;          /* a dash where there is no gap */
+
   --uep-ik-max: 1720px;
 }
 

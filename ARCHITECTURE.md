@@ -2846,6 +2846,25 @@ With a province filter there is no plan (`plans_available: false`) and the
 card shows actual only. A contractor gets only its own plan and approvals,
 never the Internal PIP (`internal_*` are null).
 
+## 5o. Budget (UEP-92)
+
+Insights > Budget (`pages/budget/`, `api/budget.py`, `services/budget/`) compares
+the **allocated budget** (the money ICT gives per Shamsi year) with the
+**assigned budget** (the cost of the sites assigned) and with what was used,
+tested, accepted and depreciated. The rules in words: `docs/user-guide/budget.md`.
+
+* `sources.py`: the four Excel files, as data: columns, template, reading, errors by row.
+* `files.py`: preview, bring in, take out. A file is one row of `budget_files`
+  with its rows as JSON; the newest one not taken out is in use. The original is
+  kept in the evidence store.
+* `calc.py`: prices and the moves between years, on plain values, no database.
+* `figures.py`: UEP's jobs into `calc`, and the answer of the page and the Excel.
+
+Amounts are whole rial in the files and the calculation, billion rial in
+`GET /budget`, trillion rial on the page. Nothing is stored but the files: every
+answer is worked out from the sites as they are now. The page is refused (403) to
+someone who sees some provinces only, because the total would be wrong for them.
+
 ## 6. Roles and permissions
 
 Ten roles. Six are staff and workflow roles; four exist solely to own health-check

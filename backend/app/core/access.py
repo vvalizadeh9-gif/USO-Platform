@@ -71,6 +71,9 @@ class Feature(StrEnum):
     INSIGHTS_MAP = "insights_map"
     INSIGHTS_ACTIVITY = "insights_activity"
     INSIGHTS_RANKING = "insights_ranking"
+    #: The Budget page, for people who see all Iran (UEP-92), and its files.
+    INSIGHTS_BUDGET = "insights_budget"
+    BUDGET_SOURCES = "budget_sources"
     LIFECYCLE_GAPS = "lifecycle_gaps"
     #: The "ICT vs CRA vs Mojri tracker" card on Lifecycle Gaps and its exports.
     MOJRI_SECTION = "mojri_section"

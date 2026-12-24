@@ -382,6 +382,8 @@ TABS = {
     "insights_activity": ("Viewer", "/kpi/daybook/summary"),
     "insights_ranking": ("Viewer", "/kpi/ranking/grade"),
     "lifecycle_gaps": ("Viewer", "/gaps/overview"),
+    "insights_budget": ("PM", "/budget"),
+    "budget_sources": ("PM", "/budget/sources"),
     "import_history": ("Admin", "/admin/cpm/import-history"),
     "mojri_template": ("Admin", "/mojri/template.xlsx"),
     "data_import": ("PM", "/data-import/batches"),

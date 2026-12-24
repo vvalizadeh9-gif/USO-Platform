@@ -40,6 +40,7 @@ from app.models.health_check import (
     HcTaskTechnology,
     HcTaskVillage,
 )
+from app.models.budget import BudgetFile
 from app.models.data_import import ImportBatch, ImportChange, ImportRow
 from app.models.kpi import ProvinceMapping
 from app.models.mojri import MojriImportRun, MojriTrackerStatus
@@ -83,6 +84,7 @@ from app.models.workflow_reason import WorkflowReason
 from app.models.notification_read import NotificationRead
 
 __all__ = [
+    "BudgetFile",
     "WorkflowReason",
     "NotificationRead",
     "ImportBatch",

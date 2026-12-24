@@ -27,6 +27,7 @@ from app.models.acceptance_case import AcceptanceCase, AcceptanceCaseEvent
 from app.models.action_center import ActionDailySnapshot, DigestLog
 from app.models.notification_read import NotificationRead
 from app.models.stored_file import StoredFile
+from app.models.budget import BudgetFile
 from app.models.data_import import ImportBatch, ImportChange, ImportRow
 from app.models.acceptance import (
     Acceptance,
@@ -174,6 +175,7 @@ ALL_DATA_EXTRA_ORDER: tuple[tuple[str, Table], ...] = (
     ("digest_log", DigestLog.__table__),
     ("error_events", ErrorEvent.__table__),
     ("system_snapshots", SystemSnapshot.__table__),
+    ("budget_files", BudgetFile.__table__),
     ("stored_files", StoredFile.__table__),
     ("audit_logs", AuditLog.__table__),
 )

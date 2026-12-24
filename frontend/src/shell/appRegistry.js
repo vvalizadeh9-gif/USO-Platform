@@ -20,7 +20,7 @@ import { TODAY_NEED } from './adminToday'
  * the routes with the same. */
 export const PEOPLE_NEED = { any: [F.USERS, F.PROVINCE_ASSIGNMENTS, F.ACCESS] }
 export const DATA_NEED = {
-  any: [[F.CPM_IMPORT, 'edit'], [F.MOJRI_UPLOAD, 'edit'], F.DATA_IMPORT, F.IMPORT_HISTORY, F.MOJRI_TEMPLATE],
+  any: [[F.CPM_IMPORT, 'edit'], [F.MOJRI_UPLOAD, 'edit'], [F.BUDGET_SOURCES, 'edit'], F.DATA_IMPORT, F.IMPORT_HISTORY, F.MOJRI_TEMPLATE],
 }
 export const SYSTEM_NEED = { any: [F.SYSTEM_HEALTH, F.AUDIT_LOG] }
 
@@ -222,6 +222,7 @@ export const APPS = Object.freeze([
         id: 'gaps', label: 'Lifecycle gaps', route: '/reports/gaps', need: F.LIFECYCLE_GAPS, icon: 'gaps',
         description: 'Where approvals are still waiting',
       },
+      { id: 'budget', label: 'Budget', route: '/reports/budget', need: F.INSIGHTS_BUDGET, icon: 'budget', description: 'Allocated budget against assigned, used, accepted and depreciated' },
     ],
   },
   {

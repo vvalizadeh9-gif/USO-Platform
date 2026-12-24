@@ -89,6 +89,8 @@ SIGNIN_SETTINGS_CHANGED = "signin_settings.changed"
 DATA_IMPORT_PREVIEWED = "data_import.previewed"
 DATA_IMPORT_APPLIED = "data_import.applied"
 DATA_IMPORT_UNDONE = "data_import.undone"
+BUDGET_FILE_ADDED = "budget.file_added"
+BUDGET_FILE_TAKEN_OUT = "budget.file_taken_out"
 
 # UEP-27: a list behind a Home number downloaded as Excel.
 HOME_EXPORT = "home.export"

@@ -153,7 +153,7 @@ describe('Drive test rail without Dashboard', () => {
   it('labels and orders the Insights rail', () => {
     const insights = appsFor('PM').find((a) => a.id === 'insights')
     expect(insights.pages.map((p) => p.label)).toEqual([
-      'Drive test', 'Acceptance', 'Status', 'Map', 'Activity', 'Ranking', 'Lifecycle gaps',
+      'Drive test', 'Acceptance', 'Status', 'Map', 'Activity', 'Ranking', 'Lifecycle gaps', 'Budget',
     ])
   })
 })
@@ -238,7 +238,7 @@ describe('role access matrix in the registry', () => {
   // UEP-48: a flat Insights list.
   const STAFF = ['dashboards', 'acceptance-dashboard', 'status', 'map', 'activity', 'ranking']
   it.each([
-    ['PM', [...STAFF, 'gaps']],
+    ['PM', [...STAFF, 'gaps', 'budget']],
     ['Viewer', [...STAFF, 'gaps']],
     ['Coordinator', [...STAFF, 'gaps']],
     ['Contractor', [...STAFF, 'gaps']],
