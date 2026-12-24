@@ -4,7 +4,7 @@ import { useToast } from '../../../context/ToastContext'
 import { describeBlobError, filenameFrom, saveBlob } from '../../../lib/download'
 import { fileName, titleOf } from './coverageMap'
 
-const placeParams = ({ layer, place }) => (place ? { [layer.shape]: place.id } : {})
+export const placeParams = ({ layer, place }) => (place ? { [layer.shape]: place.id } : {})
 
 /** The workbook is the server's; its villages are those of the chosen place. */
 async function saveExcel(model) {
@@ -14,9 +14,13 @@ async function saveExcel(model) {
 
 /** The PDF is drawn here, from what the page shows. Its library and fonts
  * are loaded only now. */
-async function savePdf(model) {
+export async function makePdf(model) {
   const { buildMapPdf } = await import('./mapPdf')
-  saveBlob(await buildMapPdf(model), fileName([titleOf(model.layer, model.measure.state), model.place?.name], 'pdf'))
+  return { blob: await buildMapPdf(model), name: fileName([titleOf(model.layer, model.measure.state), model.place?.name], 'pdf') }
+}
+async function savePdf(model) {
+  const { blob, name } = await makePdf(model)
+  saveBlob(blob, name)
 }
 
 const SAVERS = { excel: saveExcel, pdf: savePdf }

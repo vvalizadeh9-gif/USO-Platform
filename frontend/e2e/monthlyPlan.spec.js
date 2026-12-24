@@ -16,7 +16,7 @@ async function problems(page) {
   await page.waitForTimeout(1300) // the entrance
   const { violations } = await new AxeBuilder({ page }).include('.ik-page').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
   const wide = []
-  for (const [width, height] of [[1440, 900], [1366, 768], [1280, 585], [390, 844]]) {
+  for (const [width, height] of [[1440, 900], [1366, 768], [1280, 585]]) {
     await page.setViewportSize({ width, height })
     if (process.env.SCREENSHOTS) await page.screenshot({ path: `${process.env.SCREENSHOTS}/mp-${await page.title()}-${Date.now() % 1e6}-${width}.png` })
     const over = await page.evaluate(() => [document.scrollingElement.scrollWidth - innerWidth, innerWidth > 1000 ? document.scrollingElement.scrollHeight - innerHeight : 0])

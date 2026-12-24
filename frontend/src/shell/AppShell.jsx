@@ -5,11 +5,9 @@ import { PAGE_MODE, PageModeContext } from '../components/pageMode'
 import ErrorBoundary from '../components/ErrorBoundary'
 import PageHeader from '../components/PageHeader'
 import { useAuth } from '../context/AuthContext'
-import AppHeader from './AppHeader'
 import AppRail from './AppRail'
 import InsightsSideBar from './InsightsSideBar'
-import MobileBar from './MobileBar'
-import { hasHome, homeFor } from '../lib/roles'
+import { homeFor } from '../lib/roles'
 import { framedPage } from './framedPages'
 import { appRoute, appState, appsFor, locate } from './appRegistry'
 import { useHomeData } from './HomeData'
@@ -19,7 +17,6 @@ import { useAdminToday } from './useAdminToday'
 import { PageCrumbContext } from './crumbs'
 import { ShellContext } from './shellContext'
 import { useApplyTheme } from './theme'
-import { useMediaQuery } from './useMediaQuery'
 import { lastListSearch } from '../pages/explorer/listModel'
 import '../styles/shell.css'
 
@@ -58,9 +55,6 @@ function readLastApp() {
   }
 }
 
-/** Phones keep the UEP-13 §3.15 layout: the slim header and the bottom bar. */
-const PHONE = '(max-width: 767px)'
-
 const SKINNED_APPS = new Set(['drive-test'])
 
 /**
@@ -69,7 +63,8 @@ const SKINNED_APPS = new Set(['drive-test'])
  * apps through ShellContext. A page with no PageHeader yet gets a plain one
  * from the shell, so search is reachable everywhere. Home has neither rail nor
  * page header (UEP-73); a page in framedPages.js has its own frame (UEP-75):
- * a top bar, and a side bar unless it needs none. On a phone the old slim header and the bottom bar stay. See docs/design/navigation.md.
+ * a top bar, and a side bar unless it needs none. A phone has its own frame,
+ * phone/PhoneShell.jsx (UEP-93). See docs/design/navigation.md.
  */
 export default function AppShell() {
   const { user, logout, mustChangePassword } = useAuth()
@@ -87,7 +82,6 @@ export default function AppShell() {
   const frame = framedPage(location.pathname)
   const framed = Boolean(frame)
   useApplyTheme(onHome || framed ? 'light' : null)
-  const phone = useMediaQuery(PHONE)
   const [headers, setHeaders] = useState(0)
   const registerHeader = useCallback(() => {
     setHeaders((n) => n + 1)
@@ -126,19 +120,18 @@ export default function AppShell() {
     () => crumbsFor(location.pathname, app, pageCrumb, pageCrumb ? lastListSearch() : ''),
     [location.pathname, app, pageCrumb],
   )
-  const shell = useMemo(() => ({ apps, crumbs, phone, registerHeader, adminToday }), [apps, crumbs, phone, registerHeader, adminToday])
+  const shell = useMemo(() => ({ apps, crumbs, registerHeader, adminToday }), [apps, crumbs, registerHeader, adminToday])
 
   return (
     <div className="uep-shell">
-      {phone && <AppHeader user={user} apps={apps} crumbs={crumbs} onSignOut={logout} />}
       <ShellContext.Provider value={shell}>
         <div className="uep-shell-body">
-          {!phone && frame?.sideBar && <InsightsSideBar app={rollout ? apps.find((a) => a.id === 'insights') : app} activePage={page} counts={counts} home={startsOnRollout ? 'Rollout today' : 'Home'} onHome={rollout && startsOnRollout} />}
-          {!phone && !onHome && !framed && (
+          {frame?.sideBar && <InsightsSideBar app={rollout ? apps.find((a) => a.id === 'insights') : app} activePage={page} counts={counts} home={startsOnRollout ? 'Rollout today' : 'Home'} onHome={rollout && startsOnRollout} />}
+          {!onHome && !framed && (
             <AppRail app={app} activePage={page} counts={counts} late={late} apps={apps} user={user} onSignOut={logout} />
           )}
           <main className={`main main-${pageMode} uep-shell-main ${onHome ? 'is-home' : ''} ${skinned ? 'is-skin' : ''} ${framed ? 'is-framed' : ''}`.trim()}>
-            {!phone && !onHome && headers === 0 && <PageHeader fallback title={page?.label ?? app?.name ?? 'UEP'} />}
+            {!onHome && headers === 0 && <PageHeader fallback title={page?.label ?? app?.name ?? 'UEP'} />}
             <PageCrumbContext.Provider value={setPageCrumb}>
             <PageModeContext.Provider value={pageModeValue}>
               <motion.div
@@ -157,7 +150,6 @@ export default function AppShell() {
           </main>
         </div>
       </ShellContext.Provider>
-      <MobileBar apps={apps} hasHome={hasHome(user?.role?.name)} />
     </div>
   )
 }

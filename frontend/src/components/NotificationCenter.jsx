@@ -119,7 +119,7 @@ function Panel({ feed, isContractor, onOpen, onReadAll, onClose, openerRef }) {
 }
 
 /** `variant="rail"` (UEP-47) draws a labelled rail row with the unread
- * count as a red pill; the default is the phone header's bell. */
+ * count as a red pill; the default is a plain bell. */
 export default function NotificationCenter({ user, variant = 'icon' }) {
   const [feed, setFeed] = useFeed()
   const [open, setOpen] = useState(false)

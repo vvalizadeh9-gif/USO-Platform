@@ -3,7 +3,7 @@ import DetailsDrawer, { BreakdownSection, DrawerButtons } from '../../../compone
 import { amount, fmtCount } from '../../../components/insights-kit/format'
 import { useFetch } from '../../drivetest/dashboard/hooks'
 import VillageList from './VillageList'
-import { drillParams, rowName } from './model'
+import { deeper, drillParams, sectionsOf } from './model'
 
 /**
  * The villages behind one figure, broken down by the next questions. A row
@@ -19,9 +19,7 @@ export default function DetailsPanel({ drill, setDrill, scope, unit, onClose, on
   useEffect(() => setListing(false), [drill])
   const shown = fresh ? data : null
   const path = [{ key: 'root', name: drill.name }, ...drill.path.map((step) => ({ key: `${step.key}:${step.value}`, name: step.name }))]
-  const into = (section, row) => setDrill({
-    ...drill, path: [...drill.path, { key: section.key, value: row.key, name: rowName(section.key, row, drill.stream) }],
-  })
+  const into = (section, row) => setDrill(deeper(drill, section, row))
 
   return (
     <DetailsDrawer path={path} onClose={onClose} onStep={(i) => setDrill({ ...drill, path: drill.path.slice(0, i) })}
@@ -41,15 +39,11 @@ function Amount({ count, unit }) {
   return <><b>{n}</b> {word}</>
 }
 
-/** Only ways to cut the figure that have more than one part. */
 function Breakdown({ data, unit, stream, onInto }) {
-  const sections = data.sections
-    .map((section) => ({ ...section, rows: section.rows.filter((row) => row[unit] > 0) }))
-    .filter((section) => section.rows.length > 1)
+  const sections = sectionsOf(data, unit, stream)
   if (!sections.length) return <p className="ik-quiet">Nothing more to break down.</p>
   return sections.map((section) => (
-    <BreakdownSection key={section.key} title={section.title} format={fmtCount}
-      rows={section.rows.map((row) => ({ key: row.key, name: rowName(section.key, row, stream), n: row[unit] }))}
+    <BreakdownSection key={section.key} title={section.title} format={fmtCount} rows={section.rows}
       onOpen={(key) => onInto(section, section.rows.find((row) => row.key === key))} />
   ))
 }

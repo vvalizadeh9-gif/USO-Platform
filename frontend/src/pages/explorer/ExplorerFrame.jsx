@@ -12,7 +12,7 @@ import { WorkProvider } from '../../components/work/WorkContext'
 import { useAuth } from '../../context/AuthContext'
 import { FEATURE, can } from '../../lib/access'
 import AccountButton from '../../shell/AccountButton'
-import { useRegisterHeader, useShell } from '../../shell/shellContext'
+import { useRegisterHeader } from '../../shell/shellContext'
 import ExplorerSearch from './ExplorerSearch'
 import { apiParams, readListState } from './listModel'
 import '../../styles/chrome.css'
@@ -48,25 +48,18 @@ function RecentPanel({ onClose }) {
 }
 
 function TopBar({ placeRef, onHistory }) {
-  const { phone } = useShell()
   const { user, logout } = useAuth()
   return (
     <header className="ik-top uep-chrome xp-top" data-testid="explorer-top-bar">
-      {!phone && (
-        <Link to="/home" className="ik-brand" aria-label="UEP Home">
-          <UepMark size={36} ink />
-        </Link>
-      )}
-      {!phone && <div ref={placeRef} className="xp-title" />}
+      <Link to="/home" className="ik-brand" aria-label="UEP Home">
+        <UepMark size={36} ink />
+      </Link>
+      <div ref={placeRef} className="xp-title" />
       <ExplorerSearch />
       <button type="button" className="ik-icon-button" aria-label="Your recent actions" title="Your recent actions" onClick={onHistory}><Glyph name="undo" /></button>
       {can(user, FEATURE.EXPORTS) && <ExportButton />}
-      {!phone && (
-        <>
-          <NotificationCenter user={user} />
-          <AccountButton className="ik-avatar" user={user} onSignOut={() => logout()} />
-        </>
-      )}
+      <NotificationCenter user={user} />
+      <AccountButton className="ik-avatar" user={user} onSignOut={() => logout()} />
     </header>
   )
 }

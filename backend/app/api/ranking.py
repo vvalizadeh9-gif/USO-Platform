@@ -8,6 +8,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.orm import Session
 
+from app.api.exports import recorded
 from app.api.kpi import EXPORTER, _xlsx
 from app.core.access import Feature, require_access
 from app.core.database import get_db
@@ -41,13 +42,13 @@ def ranking_grade_person(group: str, person: str, board: B.Board = Depends(_boar
     return B.person_payload(board, group, person)
 
 
-@router.get(".xlsx", dependencies=[EXPORTER])
+@router.get(".xlsx", dependencies=[EXPORTER, recorded("Ranking")])
 def ranking_grade_xlsx(board: B.Board = Depends(_board), db: Session = Depends(get_db)) -> Response:
     """A sheet per league, then every village."""
     return _xlsx(export.page(db, board), export.filename(board))
 
 
-@router.get("/person.xlsx", dependencies=[EXPORTER])
+@router.get("/person.xlsx", dependencies=[EXPORTER, recorded("Ranking of one person")])
 def ranking_grade_person_xlsx(group: str, person: str, board: B.Board = Depends(_board),
                               db: Session = Depends(get_db)) -> Response:
     """One person's villages."""

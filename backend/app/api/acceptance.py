@@ -14,6 +14,7 @@ authorises, and holds no rules of its own.
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy.orm import Session
 
+from app.api.exports import recorded
 from app.core import audit_actions, jalali
 from app.core.access import RESULTS_TAB, VALIDATION_TAB, Area, Feature as F, check, require_access, require_any
 from app.core.database import get_db
@@ -209,7 +210,7 @@ def acceptance_sites(
     )
 
 
-@router.get("/sites/export", dependencies=[DASHBOARD_READER, EXPORTER])
+@router.get("/sites/export", dependencies=[DASHBOARD_READER, EXPORTER, recorded("Acceptance sites")])
 def export_acceptance_sites(
     metric: str = Query(
         description=f"Which figure to open. One of: {', '.join(SITE_METRICS)}"
@@ -425,7 +426,7 @@ def acceptance_progress_view(
     )
 
 
-@router.get("/progress/export", dependencies=[DASHBOARD_READER, EXPORTER])
+@router.get("/progress/export", dependencies=[DASHBOARD_READER, EXPORTER, recorded("Acceptance progress")])
 def export_acceptance_progress(
     months: int = Query(
         acceptance_progress.DEFAULT_MONTHS, ge=1, le=acceptance_progress.MAX_MONTHS
@@ -1669,7 +1670,7 @@ def acceptance_dashboard_villages(
     return DashboardVillages(total=listing.total, rows=listing.rows(limit, offset))
 
 
-@router.get("/dashboard/export", dependencies=[DASHBOARD_READER, EXPORTER])
+@router.get("/dashboard/export", dependencies=[DASHBOARD_READER, EXPORTER, recorded("Acceptance")])
 def export_acceptance_dashboard(
     selection: acceptance_dashboard.Selection = Depends(_drill_selection),
     service: acceptance_dashboard.AcceptanceDashboard = Depends(_drill_service),

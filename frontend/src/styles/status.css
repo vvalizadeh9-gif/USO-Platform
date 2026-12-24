@@ -134,12 +134,3 @@
   .st-ranks { grid-template-columns: minmax(0, 1fr); }
   .st-ranks ol { grid-auto-rows: 36px; }
 }
-@media (max-width: 767px) {
-  .ik-totals.st-totals, .ik-total-group.st-approvals { grid-template-columns: minmax(0, 1fr); }
-  .ik-page .st-approvals > .ik-total:first-child { border-radius: var(--uep-hm-r-card) var(--uep-hm-r-card) 0 0; }
-  .ik-page .st-approvals > .ik-total:last-child { border-radius: 0 0 var(--uep-hm-r-card) var(--uep-hm-r-card); }
-  .st-approvals .ik-total + .ik-total::after { inset: 0 18px auto; width: auto; height: 1px; }
-  .ik-page .ik-card > header .ik-legend { flex-wrap: wrap; gap: 4px 12px; margin-left: 0; }
-  .ik-page .st-rank { --name: 120px; }
-  .st-goal { inset: 0 52px 0 126px; }
-}

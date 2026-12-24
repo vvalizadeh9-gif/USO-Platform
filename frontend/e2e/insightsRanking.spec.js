@@ -151,14 +151,4 @@ test.describe('Ranking', () => {
       .filter((a) => a.playState === 'running' && a.effect?.target?.closest('.ik-page, .ik-side')).length)
     expect(moving).toBe(0)
   })
-
-  for (const width of [390, 360]) {
-    test(`on a ${width}px phone only the card scrolls sideways`, async ({ page }) => {
-      await page.setViewportSize({ width, height: 844 })
-      await open(page)
-      const wide = await page.evaluate(() => [document.scrollingElement, document.querySelector('.ik-stage')].map((el) => el.scrollWidth - el.clientWidth))
-      expect(wide).toEqual([0, 0])
-      await shot(page, `phone-${width}`)
-    })
-  }
 })

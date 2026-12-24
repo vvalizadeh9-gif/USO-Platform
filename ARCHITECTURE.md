@@ -1312,6 +1312,13 @@ modified.
 
 ### Exports
 
+Every export of Explorer and Insights is in the audit log (UEP-93): the route
+names its report with `recorded("Status")` (`app/api/exports.py`), which writes
+the person, the report and the filters after the file is built, never the rows.
+Home's lists and the export of one site write entries of their own through
+`record_export`. `tests/test_exports_recorded.py` fails when a new export of
+these modules has no entry.
+
 `/kpi/{month,area}.xlsx` are built from the payload the
 screen receives, never from a second query. A number in the file cannot
 differ from the one on screen, and the row counts match: each response says
@@ -2866,6 +2873,36 @@ Amounts are whole rial in the files and the calculation, billion rial in
 `GET /budget`, trillion rial on the page. Nothing is stored but the files: every
 answer is worked out from the sites as they are now. The page is refused (403) to
 someone who sees some provinces only, because the total would be wrong for them.
+
+## 5p. The phone (UEP-93)
+
+On a phone UEP is there to see and to export. The code is `frontend/src/phone/`;
+the rules of its look are in docs/design-system.md, "Phones".
+
+**Two pages, one address.** `App.jsx` gives each route both pages
+(`bothPages`) or only the computer's (`computerPage`); `usePhone()` chooses.
+Each is a file of its own, so a computer never loads the phone's pages. The
+phone adds no endpoint: it reads what the computer's page reads, and shares its
+models (`pages/**/model.js`), so a number and its colour cannot differ.
+
+**Where it starts.** `homeFor()` still decides. If that is a page for work,
+`phoneHomeFor()` takes the first of Home, Explorer and Insights the person has.
+Home groups the queues of `GET /me/home` by step (`phone/home/steps.js`); a
+queue it does not know stays in its own group.
+
+**Going back.** Sheets, details, and the pages of a report are entries of the
+browser's history with their state in `location.state.layer`, so the phone's
+back button and the swipe from the edge work without code of their own.
+
+**No connection.** `api/heldAnswers.js` keeps the last answer of the newest 60
+reads, in memory only. It is given back only when there was no answer at all;
+an answer UEP explains is passed on. Files, writes, sign-in and `/me/access`
+are never kept. `AuthContext` empties it on sign-in, sign-out, the end of the
+session and a changed access. `api/connection.js` judges the network by the
+answers, not by `navigator.onLine`, which is true on a network that cannot
+reach UEP. The files of all phone pages are fetched after the first page
+(`phone/pageFiles.js`), so a report can be opened later without its file missing.
+There is no service worker: nothing of UEP stays on a phone.
 
 ## 6. Roles and permissions
 

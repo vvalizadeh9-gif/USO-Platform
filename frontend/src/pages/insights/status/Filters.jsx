@@ -2,10 +2,10 @@ import { useState } from 'react'
 import Glyph from '../../../components/insights-kit/Glyph'
 import SelectField from '../../../components/insights-kit/SelectField'
 import { useFetch } from '../../drivetest/dashboard/hooks'
-import { GROUP_LABELS, chooseLabel } from './model'
+import { GROUP_LABELS, KINDS, chooseLabel, membersOf } from './model'
 
 const COUNTRY = 'country'
-const KINDS = [{ value: COUNTRY, label: 'Whole country' }, ...Object.entries(GROUP_LABELS).map(([value, label]) => ({ value, label }))]
+const LOOK_AT = [{ value: COUNTRY, label: 'Whole country' }, ...KINDS]
 const NO_PARAMS = {}
 
 /** Whose work the page shows. The server decides what each role may choose:
@@ -20,15 +20,6 @@ export default function Filters({ own, ownName, scope, setScope }) {
     : <OwnArea contractors={lenses.contractors ?? []} scope={scope} setScope={setScope} />
 }
 
-/** Today's members, then people who own nothing any more. A member that came
- * with the link and is in neither list is still named. */
-function membersOf(lenses, lens, scope) {
-  const keys = [...(lenses.options?.[lens] ?? []), ...(lenses.past?.[lens] ?? [])]
-  if (scope && !keys.includes(scope.key)) keys.push(scope.key)
-  const labels = lenses.labels?.[lens] ?? {}
-  return keys.map((key) => ({ value: key, label: labels[key] ?? key }))
-}
-
 /** Two lists: the kind, then the member. Until a member is chosen the page
  * stays on the whole country. */
 function AnyMember({ lenses, scope, setScope }) {
@@ -41,7 +32,7 @@ function AnyMember({ lenses, scope, setScope }) {
   const chosen = lens !== COUNTRY
   return (
     <>
-      <SelectField label="Look at" options={KINDS} value={lens} onChange={chooseKind} changed={chosen} />
+      <SelectField label="Look at" options={LOOK_AT} value={lens} onChange={chooseKind} changed={chosen} />
       {chosen && (
         <>
           <SelectField key={lens} grow label={GROUP_LABELS[lens] ?? 'Which'} options={membersOf(lenses, lens, scope)}

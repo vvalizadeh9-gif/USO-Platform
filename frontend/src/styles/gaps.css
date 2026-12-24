@@ -88,7 +88,3 @@
 }
 @media (min-width: 1700px) and (min-height: 850px) { .gaps-number { font-size: 40px; line-height: 56px; } }
 @media (max-width: 1180px) { .gaps-cards { grid-template: none / minmax(0, 1fr); } }
-@media (max-width: 480px) {
-  .gaps-tabs .ik-words { flex-wrap: wrap; }
-  .gaps-holders button { grid-template-columns: minmax(0, 1fr) 72px 44px 16px; }
-}

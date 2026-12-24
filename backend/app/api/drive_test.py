@@ -31,6 +31,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.api.exports import recorded
 from app.api.work_items import MAX_EXPORT_ROWS
 from app.core.access import Area, Feature as F, require_access
 from app.core import jalali
@@ -537,7 +538,7 @@ def _ongoing_stage_options() -> list[FilterOption]:
     ]
 
 
-@router.get("/sites/export", dependencies=[DASHBOARD_READER, EXPORTER])
+@router.get("/sites/export", dependencies=[DASHBOARD_READER, EXPORTER, recorded("Drive test sites")])
 def export_drive_test_sites(
     params: dict = Depends(_site_params),
     db: Session = Depends(get_db),
@@ -570,7 +571,7 @@ def export_drive_test_sites(
     )
 
 
-@router.get("/export", dependencies=[DASHBOARD_READER, EXPORTER])
+@router.get("/export", dependencies=[DASHBOARD_READER, EXPORTER, recorded("Drive test")])
 def export_delivery_workbook(
     province_id: int | None = Query(
         None, description="Narrow the whole file to one province inside your scope"
@@ -861,7 +862,7 @@ def drive_test_dashboard_drill(
 _DRILL_EXPORT_BUCKET = {"onair": "onair", "dtdone": "done", "pending": "remaining"}
 
 
-@router.get("/dashboard/drill/export", dependencies=[DASHBOARD_READER, EXPORTER])
+@router.get("/dashboard/drill/export", dependencies=[DASHBOARD_READER, EXPORTER, recorded("Drive test details")])
 def export_drive_test_dashboard_drill(
     root: str = Query(..., pattern="^(onair|dtdone|pending)$"),
     f: list[str] = Query([], description="Filters as key:value, in breadcrumb order"),

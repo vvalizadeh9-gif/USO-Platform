@@ -195,7 +195,7 @@ test('a coordinator is turned away from every Admin page', async ({ page }) => {
   }
 })
 
-for (const [width, height] of [[1440, 900], [1366, 768], [390, 844]]) {
+for (const [width, height] of [[1440, 900], [1366, 768]]) {
   test(`every page fits ${width}x${height}, in the four sizes of text`, async ({ page }) => {
     await page.setViewportSize({ width, height })
     await page.emulateMedia({ reducedMotion: 'reduce' })

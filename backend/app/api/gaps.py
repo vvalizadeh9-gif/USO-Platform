@@ -13,6 +13,7 @@ from fastapi import APIRouter, Depends, Query
 from fastapi.responses import Response, StreamingResponse
 from sqlalchemy.orm import Session
 
+from app.api.exports import recorded
 from app.core.access import Feature as F, require_access
 from app.core.database import get_db
 from app.core.deps import get_current_user
@@ -68,7 +69,7 @@ def gap_map(
     return gaps.coverage_map(db, user)
 
 
-@router.get("/map/export.xlsx", dependencies=[EXPORTER])
+@router.get("/map/export.xlsx", dependencies=[EXPORTER, recorded("Map")])
 def gap_map_export(
     province: str | None = Query(None, description="Persian name: only this province's villages"),
     region: str | None = Query(None, description="CRA region: only this region's villages"),
@@ -86,7 +87,7 @@ def gap_map_export(
     )
 
 
-@router.get("/villages.xlsx", dependencies=[EXPORTER])
+@router.get("/villages.xlsx", dependencies=[EXPORTER, recorded("Lifecycle gaps villages")])
 def gap_villages_export(
     gap: str = Query(
         ...,
@@ -143,7 +144,7 @@ def gap_villages(
     return gaps.list_villages(db, user, gap=gap, lens=lens, key=key, limit=limit, offset=offset)
 
 
-@router.get("/export.xlsx", dependencies=[EXPORTER])
+@router.get("/export.xlsx", dependencies=[EXPORTER, recorded("Lifecycle gaps")])
 def gap_page_as_excel(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),

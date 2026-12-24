@@ -3,7 +3,7 @@ import DetailsDrawer, { BreakdownSection, DrawerButtons } from '../../../compone
 import VillageList from '../../../components/insights-kit/VillageList'
 import { fmtCount } from '../../../components/insights-kit/format'
 import { useFetch } from '../../drivetest/dashboard/hooks'
-import { panelFilters, unitWord } from './model'
+import { describer, panelFilters, unitWord } from './model'
 
 /**
  * The villages behind one figure of Status, broken down by who and why. A row
@@ -53,23 +53,4 @@ function Breakdown({ sections, onInto }) {
       rows={rows.map((row) => ({ key: row.key, name: row.label, n: row.count }))}
       onOpen={(value) => onInto(key, rows.find((row) => row.key === value))} />
   ))
-}
-
-/** Reads one village for the list: what is open at the chosen stop, or where
- * it stands at every step. */
-function describer(base) {
-  const column = base.find(({ key }) => key === 'col').value
-  const stop = ['dt', 'ict', 'cra'].includes(column) ? column : null
-  return (village) => ({
-    code: village.village_id,
-    site: village.site_id,
-    days: stop ? village[`${stop}_days`] : null,
-    note: stop ? village[`${stop}_reason`] ?? village[`${stop}_status`] : standing(village),
-  })
-}
-
-const OPEN_TESTS = ['Ongoing', 'Problematic', 'Not started']
-function standing({ dt_status: dt, ict_status: ict, cra_status: cra }) {
-  if (dt === 'Done') return `ICT ${ict.toLowerCase()} · CRA ${cra.toLowerCase()}`
-  return OPEN_TESTS.includes(dt) ? `Drive test ${dt.toLowerCase()}` : dt
 }

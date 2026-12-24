@@ -1,5 +1,5 @@
-// Insights > Budget (UEP-92): the four tabs fit one screen, work by keyboard and
-// on a phone, carry no accessibility violation, and a file goes in and out.
+// Insights > Budget (UEP-92): the four tabs fit one screen, work by keyboard,
+// carry no accessibility violation, and a file goes in and out.
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 import { budgetPreview, budgetSample, budgetSources } from '../src/test/budgetSample.js'
@@ -128,14 +128,4 @@ test('someone without access does not get in', async ({ page }) => {
   await signIn(page, F.CONTRACTOR)
   await page.goto('/reports/budget')
   await expect(page.locator('.bu-page')).toHaveCount(0)
-})
-
-test('on a phone the page is one column that never moves sideways', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 })
-  await open(page)
-  for (const name of TABS) {
-    await tab(page, name)
-    await settled(page)
-    expect(await page.evaluate(() => document.scrollingElement.scrollWidth - innerWidth), name).toBeLessThanOrEqual(0)
-  }
 })

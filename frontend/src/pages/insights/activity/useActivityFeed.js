@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import api from '../../../api/client'
 import { POLL_MS } from './model'
 
-const EMPTY = { data: null, loading: true, error: false, fresh: new Set() }
+const EMPTY = { data: null, loading: true, error: false, failure: null, fresh: new Set() }
 const ask = (path, params) => api.get(path, { params }).then((r) => r.data)
 
 /**
@@ -33,8 +33,8 @@ export function useActivityFeed(params, live) {
       if (mine !== question.current) return
       setPending(0)
       put(next, { fresh: new Set(known && next.items.map((i) => i.key).filter((k) => !known.has(k))) })
-    } catch {
-      if (mine === question.current) setState((s) => ({ ...s, loading: false, error: true }))
+    } catch (failure) {
+      if (mine === question.current) setState((s) => ({ ...s, loading: false, error: true, failure }))
     }
   }, [key, put])
 

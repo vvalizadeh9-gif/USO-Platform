@@ -1,6 +1,8 @@
 // Insights > Lifecycle gaps (UEP-80): the words of the six gaps, and the
 // arithmetic the page does on one `/gaps/overview` answer.
 import { fmtCount } from '../../../components/insights-kit/format'
+import { siteRecordPath } from '../../../lib/explorerLinks'
+import { provinceName } from '../../../lib/provinceNames'
 
 /**
  * One entry per gap of the API. `name` is on the card, `title` heads the side
@@ -132,3 +134,12 @@ export function stateOf(key, village) {
   const { other } = GAPS[key]
   return other ? `${other.toUpperCase()} ${STATES[village[`${other}_status`]] ?? 'pending'}` : ''
 }
+
+/** One village of a gap, as the kit's village list reads it. */
+export const villageLine = (village, { gapKey, lens, mayOpenSites }) => ({
+  code: village.village_code,
+  site: `Site ${village.site_code}`,
+  place: lens === 'province' ? village.contractor : provinceName(village.province),
+  aside: stateOf(gapKey, village),
+  to: mayOpenSites ? siteRecordPath(village.work_item_id, village.village_code) : undefined,
+})

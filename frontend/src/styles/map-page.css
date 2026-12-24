@@ -156,12 +156,3 @@ button.im-step[aria-pressed='true'], button.im-step[aria-pressed='true']:hover {
   .im-board .is-map { grid-row: auto; }
   .im-table { overflow: visible; }
 }
-@media (max-width: 767px) {
-  .im-board { --bar: 44px; grid-template-rows: 520px auto auto; }
-  /* No empty corner here: the colours stand under the map. */
-  .im-board figure { display: flex; flex-direction: column; }
-  .im-map { position: static; flex: 1; min-height: 0; }
-  .im-scale, .im-scale > div { position: static; display: grid; grid-template-columns: repeat(2, auto); justify-content: start; }
-  .im-scale { display: block; }
-  .im-step, .im-step-head { gap: 6px; grid-template-columns: minmax(0, 1fr) 48px 40px var(--bar) 40px; }
-}

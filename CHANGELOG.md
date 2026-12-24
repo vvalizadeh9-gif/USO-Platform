@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- **UEP-93: UEP on the phone, to see and to export.** User note: "all users should see their landing page which is customized for mobile and once they click see the list and could get export, customized explorer for mobile, also customized insight (all tabs)"
+  - **Screen.** On a phone every role except Admin has pages of its own, not the computer's page made narrow: Home by step of the work (Before drive test, Drive test, Acceptance, Plans), Explorer with the site page, and every Insights report they have on the computer. A number opens its list. Pages with figures fit one screen from 360x640; only lists scroll. Back, the bars and the sheets follow iPhone and Android.
+  - **Contractors: sending is on the computer now.** Health checks, drive test reports and the monthly target could be sent from a phone until today. On a phone these pages now say "Open this on the computer". Nothing changed on the computer.
+  - **Export.** The same files as on the computer, to the phone's share menu or saved.
+  - **No connection.** A page already opened stays readable, with the time of its figures. It is kept in memory only, and is gone on sign-out, when the access changes, or when UEP is closed. An export needs a connection.
+  - **Home screen.** UEP can be added to the home screen with its icon: docs/user-guide/phone.md. There is no store app.
+  - **Exports are recorded.** Every export of Explorer and Insights, from a phone or a computer, is in Admin > User activity with the person, the report and the filters, not the rows. Home and the export of one site already were.
+  - **Removed.** The phone header, the bottom bar and the narrow layouts of the computer's pages.
+  - **API.** No new endpoint and no changed answer.
+  - **Deploy:** backend and frontend images together, no migration, no environment change. The frontend image serves `/manifest.webmanifest`.
+
 - **Production readiness: the fixes of the audit of 24 December.** User note: "make UEP ready for production and make it 100 from 64"
   - **Import and Home.** A CPM file that changes the type of a site with a launch date is accepted again. The first Home after an import opened 14,000 acceptance cases one by one inside the page; the import does that now, in groups. Home loads less for everyone.
   - **Waiting days changed.** A village handed in before UEP waits from its drive test date on every page. Home and Status counted from the day of the import. Old villages therefore show as late on Home from the first day. No status changes, only the days.

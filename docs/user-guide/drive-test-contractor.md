@@ -2,6 +2,9 @@
 
 You see only the sites of your company.
 
+Sending is on the computer: health checks, drive test days and reports. On a phone
+you see your work, Explorer and Insights, and export lists ([phone.md](phone.md)).
+
 - **Health check.** Choose a site, mark each technology *Normal* or *Not normal*
   (then say what is wrong), and *Send result*. For many sites, download the
   *Template* of the batch and *Upload results*. A site that was rejected before

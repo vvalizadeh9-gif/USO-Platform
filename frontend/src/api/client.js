@@ -7,6 +7,7 @@ import { isPasswordChangeRequired } from '../lib/apiError'
 import { csrfHeaders } from '../lib/csrf'
 import { DATA_CHANGED_EVENT } from '../lib/dataChanged'
 import { SESSION_EXPIRED, loginPathFor } from '../lib/returnTo'
+import { holdAnswers } from './heldAnswers'
 
 const api = axios.create({ baseURL: '/api/v1' })
 
@@ -56,5 +57,7 @@ api.interceptors.response.use(
     return Promise.reject(err)
   }
 )
+
+holdAnswers(api)
 
 export default api

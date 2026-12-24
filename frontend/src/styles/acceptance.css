@@ -208,11 +208,6 @@
   .av-viewer { height: 80vh; }
   .av-full-root > .av-viewer { height: auto; }
 }
-@media (max-width: 600px) {
-  .wk-rows .av-c-tech, .av-check > .av-techs { display: none; }
-  .av-c-status { width: 132px; }
-  .av-page { --av-check: 20px minmax(60px, 1fr) minmax(90px, 1fr) 36px 36px; }
-}
 /* A laptop in Windows zoom: the buttons name the two files well enough. */
 @media (max-height: 800px) {
   .av-files .wk-label { display: none; }

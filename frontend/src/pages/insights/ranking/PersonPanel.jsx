@@ -3,7 +3,8 @@ import Icon from '../../../components/Icon'
 import { Legend } from '../../../components/insights-kit/InsightsCard'
 import { fmtCount } from '../../../components/insights-kit/format'
 import { useFetch } from '../../drivetest/dashboard/hooks'
-import { MEASURES, baseText, byPlan, counted, periodText, rangeOf, reasonOf, valueText, workOf } from './model'
+import { Basis, NextGrade } from './PersonText'
+import { MEASURES, byPlan, hasBasis, periodText, provincesTitle, rangeOf, reasonOf, valueText, workOf } from './model'
 
 /**
  * One person in the three rankings, the way to the next grade, and every
@@ -28,7 +29,7 @@ export default function PersonPanel({ data, rows, person, league, params, onClos
       <h3>Grade</h3>
       <GradePart data={data} person={person} />
       <BasePart data={data} person={person} />
-      <h3>{byPlan(data) ? `${workOf(data).done === 'tested' ? 'Tested' : 'Approved'} by province` : 'By province'}</h3>
+      <h3>{provincesTitle(data)}</h3>
       {error && <p role="alert">Could not load the provinces. <button type="button" className="ik-second-button" onClick={reload}>Try again</button></p>}
       {!error && !parts && <p className="ik-quiet" role="status">Loading…</p>}
       {!error && parts && <Provinces data={data} rows={parts.provinces} />}
@@ -52,16 +53,9 @@ function Standing({ rows, person }) {
   )
 }
 
-function noGradeText(data, person) {
-  if (person.reason === 'no_plan') return 'There is no approved plan for this period, so there is no grade.'
-  if (person.reason === 'too_early') return 'Nothing is planned by today yet, so there is no grade.'
-  return `Fewer than ${data.limits.min_base[data.span]} to compare with, so there is no grade.`
-}
-
 function GradePart({ data, person }) {
-  if (!person.grade) return <p className="ik-quiet">{noGradeText(data, person)}</p>
+  if (!person.grade) return <p className="ik-quiet"><NextGrade data={data} person={person} /></p>
   const { grades } = data.limits
-  const { unit, done } = workOf(data)
   return (
     <>
       <ol className="rank-grades">
@@ -69,27 +63,13 @@ function GradePart({ data, person }) {
           <li key={grade} aria-current={grade === person.grade || undefined}><b>{grade}</b><small>{rangeOf(grades, i)}</small></li>
         ))}
       </ol>
-      <p className="ik-quiet">
-        {person.to_next
-          ? <><b>{counted(person.to_next.count, `more ${unit}`)}</b> {done} would {data.is_open ? 'bring' : 'have brought'} grade {person.to_next.grade}.</>
-          : 'The best grade.'}
-      </p>
+      <p className="ik-quiet"><NextGrade data={data} person={person} /></p>
     </>
   )
 }
 
-/** The numbers behind the percentage, and what is left out of them. */
 function BasePart({ data, person }) {
-  const { unit, done } = workOf(data)
-  const { early, months_without_plan: missing } = person
-  if (!person.base && !early) return null
-  return (
-    <p className="ik-quiet">
-      {person.base > 0 && <><b>{fmtCount(person.qty)}</b> {done}, against <b>{fmtCount(person.base)}</b> {byPlan(data) && 'in the '}{baseText(data)}.</>}
-      {early > 0 && <> <b>{counted(early, `more ${unit}`)}</b> {early === 1 ? 'is not due yet and does' : 'are not due yet and do'} not count.</>}
-      {missing > 0 && <> <b>{counted(missing, 'month')}</b> {missing === 1 ? 'has' : 'have'} no approved plan: the work done there still counts, so the percentage is higher.</>}
-    </p>
-  )
+  return hasBasis(person) && <p className="ik-quiet"><Basis data={data} person={person} /></p>
 }
 
 /** A plan has no provinces, so one month and the year show only what was done. */

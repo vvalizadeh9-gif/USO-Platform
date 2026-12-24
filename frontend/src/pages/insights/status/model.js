@@ -242,3 +242,35 @@ export function parseScope(text) {
   return at > 0 ? { lens: text.slice(0, at), key: text.slice(at + 1) } : null
 }
 export const scopeText = (scope) => (scope ? `${scope.lens}:${scope.key}` : null)
+
+export const KINDS = Object.entries(GROUP_LABELS).map(([value, label]) => ({ value, label }))
+
+/** Today's members, then people who own nothing any more. A member that came
+ * with the link and is in neither list is still named. */
+export function membersOf(lenses, lens, scope) {
+  const keys = [...(lenses.options?.[lens] ?? []), ...(lenses.past?.[lens] ?? [])]
+  if (scope && !keys.includes(scope.key)) keys.push(scope.key)
+  const labels = lenses.labels?.[lens] ?? {}
+  return keys.map((key) => ({ value: key, label: labels[key] ?? key }))
+}
+
+// ----- The village list ---------------------------------------------------
+
+/** Reads one village for the list: what is open at the chosen stop, or where
+ * it stands at every step. */
+export function describer(base) {
+  const column = base.find(({ key }) => key === 'col').value
+  const stop = ['dt', 'ict', 'cra'].includes(column) ? column : null
+  return (village) => ({
+    code: village.village_id,
+    site: village.site_id,
+    days: stop ? village[`${stop}_days`] : null,
+    note: stop ? village[`${stop}_reason`] ?? village[`${stop}_status`] : standing(village),
+  })
+}
+
+const OPEN_TESTS = ['Ongoing', 'Problematic', 'Not started']
+function standing({ dt_status: dt, ict_status: ict, cra_status: cra }) {
+  if (dt === 'Done') return `ICT ${ict.toLowerCase()} · CRA ${cra.toLowerCase()}`
+  return OPEN_TESTS.includes(dt) ? `Drive test ${dt.toLowerCase()}` : dt
+}

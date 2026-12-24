@@ -22,6 +22,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.api.exports import recorded
 from app.core import audit_actions
 from app.core.access import KPI_TABS, Feature as F, require_access, require_any
 from app.core.database import get_db
@@ -116,7 +117,7 @@ def _xlsx(built, filename: str) -> Response:
         built.file.close()
 
 
-@router.get("/month.xlsx", dependencies=[EXPORTER])
+@router.get("/month.xlsx", dependencies=[EXPORTER, recorded("Month")])
 def roles_month_xlsx(
     month: str | None = Query(None),
     by: str = Query("all"),
@@ -128,7 +129,7 @@ def roles_month_xlsx(
     return _xlsx(perf_export.month(payload), perf_export.filename("month", label))
 
 
-@router.get("/area.xlsx", dependencies=[EXPORTER])
+@router.get("/area.xlsx", dependencies=[EXPORTER, recorded("Region")])
 def roles_area_xlsx(
     lens_key: tuple[str | None, str | None] = Depends(_lens_key),
     breakdown: str | None = Query(None),
@@ -199,7 +200,7 @@ def roles_status_drill(
                              group_by=group_by, group_key=group_key)
 
 
-@router.get("/status/drill.xlsx", dependencies=[EXPORTER])
+@router.get("/status/drill.xlsx", dependencies=[EXPORTER, recorded("Status details")])
 def roles_status_drill_xlsx(
     column: str = Query(...),
     reason: str | None = Query(None),
@@ -218,7 +219,7 @@ def roles_status_drill_xlsx(
     return _xlsx(perf_export.status_drill(payload), perf_export.filename("status", column))
 
 
-@router.get("/status.xlsx", dependencies=[EXPORTER])
+@router.get("/status.xlsx", dependencies=[EXPORTER, recorded("Status")])
 def roles_status_xlsx(
     scope: str | None = _SCOPE,
     db: Session = Depends(get_db),
@@ -288,7 +289,7 @@ def roles_status_panel_villages(
     return perf_panel.villages(db, user, scope, f, limit, offset)
 
 
-@router.get("/status/panel/villages.xlsx", dependencies=[EXPORTER])
+@router.get("/status/panel/villages.xlsx", dependencies=[EXPORTER, recorded("Status details")])
 def roles_status_panel_villages_xlsx(
     f: list[str] | None = _FILTERS,
     scope: str | None = _SCOPE,
@@ -376,7 +377,7 @@ def roles_ranking_drill(
     return perf_ranking.drill(db, **args, limit=500)
 
 
-@router.get("/ranking/drill.xlsx", dependencies=[EXPORTER])
+@router.get("/ranking/drill.xlsx", dependencies=[EXPORTER, recorded("Ranking details")])
 def roles_ranking_drill_xlsx(
     args: dict = Depends(_ranking_drill_args),
     db: Session = Depends(get_db),
@@ -465,7 +466,7 @@ def kpi_contractors(
     return kpi.contractors(db, user, key, mode)
 
 
-@router.get("/export.xlsx", deprecated=True, dependencies=[EXPORTER, NOT_CONTRACTOR])
+@router.get("/export.xlsx", deprecated=True, dependencies=[EXPORTER, NOT_CONTRACTOR, recorded("Performance")])
 def kpi_export_xlsx(
     lens_key: tuple[str | None, str | None] = Depends(_lens_key),
     mode: str = Query("ict", description="Which mode the contractors sheet uses"),
@@ -489,7 +490,7 @@ def kpi_export_xlsx(
     )
 
 
-@router.get("/export.pdf", deprecated=True, dependencies=[EXPORTER, NOT_CONTRACTOR])
+@router.get("/export.pdf", deprecated=True, dependencies=[EXPORTER, NOT_CONTRACTOR, recorded("Performance")])
 def kpi_export_pdf(
     lens_key: tuple[str | None, str | None] = Depends(_lens_key),
     mode: str = Query("ict", description="Which mode the contractors table uses"),
