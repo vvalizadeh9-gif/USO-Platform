@@ -1,4 +1,10 @@
-# Runs the whole test suite on every push and pull request.
+# Runs the tests of what a pull request changes, and the whole suite on main.
+#
+# Every minute here is paid for once the repository is private, so (UEP-95):
+#   * a change is tested on its pull request, not a second time for the push;
+#   * a new push stops the run of the one before it;
+#   * a pull request runs only the parts it can break (the "changes" job).
+# main always runs everything, and no image is built until all of it passed.
 #
 # Why this matters more than it looks: these tests are the only thing that will
 # tell a future maintainer they have broken something. The person who
@@ -12,14 +18,68 @@ name: Tests
 
 on:
   push:
-    branches: ["**"]
+    branches: [main]
   pull_request:
   # Lets you re-run the suite by hand from the Actions tab without pushing.
   workflow_dispatch:
 
+concurrency:
+  # Never cancels main: its run is what the images wait for.
+  group: tests-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
+  # Which parts a pull request can break. Not a pull request: all of them.
+  changes:
+    name: What changed
+    runs-on: ubuntu-slim
+    outputs:
+      backend: ${{ steps.parts.outputs.backend }}
+      frontend: ${{ steps.parts.outputs.frontend }}
+      containers: ${{ steps.parts.outputs.containers }}
+      cluster: ${{ steps.parts.outputs.cluster }}
+      backup: ${{ steps.parts.outputs.backup }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # A pull request is checked out as its merge into main: the first
+          # parent is main, so the difference is the pull request.
+          fetch-depth: 2
+      - id: parts
+        run: |
+          part() {
+            if [ "$GITHUB_EVENT_NAME" != pull_request ] || grep -qE "$2" changed.txt; then
+              echo "$1=true"
+            else
+              echo "$1=false"
+            fi | tee -a "$GITHUB_OUTPUT"
+          }
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            git diff --name-only --no-renames HEAD^1 HEAD | tee changed.txt
+          fi
+          always='^\.github/workflows/tests\.yml$'
+          # Backend tests also read four JSON files of the frontend, and deploy/.
+          part backend "$always|^backend/|^frontend/src/.*\.json$|^deploy/|^scripts/.*\.py$"
+          part frontend "$always|^frontend/"
+          part containers "$always|^backend/|^frontend/|^deploy/"
+          # What a pod is made of and how it starts; the code itself is tested above.
+          part cluster "$always|^deploy/|^scripts/.*\.py$|^(backend|frontend)/[^/]*$|^frontend/conf/|^backend/app/(core|scripts)/|^backend/alembic/"
+          part backup "$always|^scripts/.*\.sh$"
+
+  # scripts/backup.sh and restore.sh, for real, on a throwaway PostgreSQL.
+  backup:
+    name: Backup and restore
+    needs: changes
+    if: needs.changes.outputs.backup == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - run: ./scripts/test-backup.sh
+
   backend:
     name: Backend tests
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
 
     services:
@@ -85,6 +145,8 @@ jobs:
           fi
           mv requirements.lock.committed requirements.lock
 
+      # Two halves side by side: the runner has two processors and one pytest
+      # uses one. Each half has a database of its own.
       - name: Run tests
         working-directory: backend
         env:
@@ -92,9 +154,19 @@ jobs:
           # on the default JWT secret and admin password; the suite uses both on
           # purpose, so it has to say what it is.
           APP_ENV: development
-          # Enables the PostgreSQL migration tests. Without it they skip.
-          UEP_TEST_POSTGRES_URL: postgresql+psycopg://uep:uep_test_password@localhost:5432/uep_test
-        run: pytest -v
+          PG: postgresql+psycopg://uep:uep_test_password@localhost:5432
+        run: |
+          docker exec "${{ job.services.postgres.id }}" createdb -U uep uep_test_2
+          half() {
+            # The variable enables the PostgreSQL migration tests. Without it they skip.
+            UEP_TEST_POSTGRES_URL="$PG/$2" pytest -v $(ls tests/test_*.py | awk -v h="$1" 'NR % 2 == h')
+          }
+          half 0 uep_test_2 > half.log 2>&1 & second=$!
+          failed=0
+          half 1 uep_test || failed=1
+          wait "$second" || failed=1
+          cat half.log
+          exit "$failed"
 
       - name: Lint
         working-directory: backend
@@ -120,12 +192,14 @@ jobs:
   # what PostgreSQL refuses, and has no row locks: two people deciding the same
   # drive test at once both succeeded, and no test could see it.
   backend-postgres:
-    name: Backend tests on PostgreSQL (${{ matrix.part }} of 4)
+    name: Backend tests on PostgreSQL (${{ matrix.part }} of 2)
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4]
+        part: [1, 2]
 
     services:
       postgres:
@@ -159,30 +233,35 @@ jobs:
           pip install --require-hashes -r requirements.lock
           pip install pytest httpx
 
-      # One process for each file, so each starts like the application does.
+      # One process for each file, so each starts like the application does, and
+      # two at a time, each lane with a database of its own.
       - name: Run tests
         working-directory: backend
         env:
           APP_ENV: development
-          UEP_TEST_SUITE_URL: postgresql+psycopg://uep:uep_test_password@localhost:5432/uep_suite?options=-csynchronous_commit%3Doff
           PART: ${{ matrix.part }}
         run: |
-          failed=""
-          for file in $(ls tests/test_*.py | awk -v p="$PART" 'NR % 4 == p - 1'); do
-            echo "::group::$file"
+          docker exec "${{ job.services.postgres.id }}" createdb -U uep uep_suite_0
+          docker exec "${{ job.services.postgres.id }}" createdb -U uep uep_suite_1
+          one_file() {
+            export UEP_TEST_SUITE_URL="postgresql+psycopg://uep:uep_test_password@localhost:5432/uep_suite_$LANE?options=-csynchronous_commit%3Doff"
             code=0
-            python -m pytest -q "$file" || code=$?
-            echo "::endgroup::"
+            out="$(python -m pytest -q "$1" 2>&1)" || code=$?
+            printf '::group::%s\n%s\n::endgroup::\n' "$1" "$out"
             # 5: a file whose tests all need SQLite.
-            [ "$code" = 0 ] || [ "$code" = 5 ] || failed="$failed $file"
-          done
-          [ -z "$failed" ] || { echo "::error::Failed on PostgreSQL:$failed"; exit 1; }
+            [ "$code" = 0 ] || [ "$code" = 5 ] || { echo "::error::Failed on PostgreSQL: $1"; return 1; }
+          }
+          export -f one_file
+          ls tests/test_*.py | awk -v p="$PART" 'NR % 2 == p - 1' |
+            xargs -P 2 --process-slot-var=LANE -I{} bash -c 'one_file {}'
 
   # UEP-23. Renders deploy/k8s/, validates it for the cluster's Kubernetes
   # version, and checks it against prd-uep's quota, LimitRange and forbidden
   # kinds -- so a manifest the cluster would refuse is caught here.
   kubernetes:
     name: Kubernetes manifests
+    needs: changes
+    if: needs.changes.outputs.cluster == 'true'
     runs-on: ubuntu-24.04
     env:
       KUBECONFORM_VERSION: v0.6.7
@@ -218,6 +297,8 @@ jobs:
   # backends starting at the same moment against an empty database.
   containers:
     name: Container smoke test
+    needs: changes
+    if: needs.changes.outputs.containers == 'true'
     runs-on: ubuntu-24.04
     env:
       # Not a real secret: a throwaway database that lives for this job only.
@@ -358,6 +439,8 @@ jobs:
   # task pod and emptying the database. deploy/k8s/local-test/smoke.sh.
   kind:
     name: Kubernetes smoke test (kind)
+    needs: changes
+    if: needs.changes.outputs.cluster == 'true'
     runs-on: ubuntu-24.04
     env:
       KIND_VERSION: v0.24.0
@@ -393,6 +476,8 @@ jobs:
 
   frontend:
     name: Frontend build
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
     # Pinned: ubuntu-latest moved to 26.04, where Playwright 1.56 cannot
     # install Chromium ("does not support chromium on ubuntu26.04-x64").
     # Move this forward with the Playwright upgrade.

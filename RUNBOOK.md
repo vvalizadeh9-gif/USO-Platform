@@ -658,4 +658,4 @@ docker inspect --format='{{index .RepoDigests 0}}' python:3.12-slim
 ```
 
 Paste the new digest into `backend/Dockerfile`, then deploy as usual. The tests
-run in CI on every push, so a problem shows up before it reaches the server.
+run in CI on every backend change, so a problem shows up before it reaches the server.

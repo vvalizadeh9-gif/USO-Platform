@@ -35,11 +35,10 @@ if [ ! -f "$BACKUP_FILE" ]; then
     exit 1
 fi
 
-if [ -n "$BACKUP_DB_HOST" ]; then
-    echo "ERROR: UEP's database is on ${BACKUP_DB_HOST}, not in Docker Compose." >&2
-    echo "       BACKUP-RUNBOOK.md, \"Restoring IT's database\", has the steps." >&2
-    exit 1
-fi
+# Uploaded files come from backups/files/, or from the encrypted copies beside
+# an encrypted dump (scripts/backup-lib.sh).
+FILES_LIST="$(files_list_of "${BACKUP_FILE%.enc}")"
+SEALED_FROM=""
 
 # A copy from the other machine is encrypted (scripts/backup.sh). Open it first.
 if [[ "$BACKUP_FILE" == *.enc ]]; then
@@ -47,18 +46,41 @@ if [[ "$BACKUP_FILE" == *.enc ]]; then
         echo "ERROR: this copy is encrypted. Set BACKUP_KEY_FILE in backup.env to its key." >&2
         exit 1
     fi
-    OPENED="backups/$(basename "${BACKUP_FILE%.enc}")"
-    openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass "file:${BACKUP_KEY_FILE}" \
-        -in "$BACKUP_FILE" -out "$OPENED"
-    touch -r "$BACKUP_FILE" "$OPENED"
-    BACKUP_FILE="$OPENED"
-    trap 'rm -f "$OPENED"' EXIT
+    mkdir -p backups
+    trap 'rm -f backups/.opened.dump backups/.opened.files' EXIT
+    SEALED_FROM="$(dirname "$BACKUP_FILE")"
+    unseal "$BACKUP_FILE" > backups/.opened.dump
+    touch -r "$BACKUP_FILE" backups/.opened.dump
+    [ ! -f "$FILES_LIST.enc" ] || unseal "$FILES_LIST.enc" > backups/.opened.files
+    BACKUP_FILE="backups/.opened.dump"
+    FILES_LIST="backups/.opened.files"
 fi
 
-if ! docker compose ps --status running db 2>/dev/null | grep -q db; then
-    echo "ERROR: the 'db' container is not running. Start it with:" >&2
-    echo "         docker compose up -d db" >&2
+need_database
+
+# Everything that can be missing is looked for before anything is replaced. A
+# dump from before UEP-95 holds its files itself and has no list.
+if pg_restore_list < "$BACKUP_FILE" | grep 'TABLE DATA public stored_files' > /dev/null; then
+    FILES_LIST=""
+elif [ ! -f "$FILES_LIST" ]; then
+    echo "ERROR: the .files list that lies beside this backup is missing. Without it the" >&2
+    echo "       uploaded files cannot be put back. Nothing was changed." >&2
     exit 1
+elif MISSING="$(count_missing "$FILES_LIST" "$SEALED_FROM")"; [ "$MISSING" != 0 ]; then
+    echo "ERROR: $MISSING of $(wc -l < "$FILES_LIST") uploaded files are not in ${STORE}${SEALED_FROM:+ or ${SEALED_FROM}/files}." >&2
+    echo "       Nothing was changed." >&2
+    exit 1
+fi
+
+# This script cannot stop UEP in Kubernetes, so there it must be stopped already.
+if [ -n "$BACKUP_DB_HOST" ]; then
+    CONNECTED="$(pg psql -At -c "SELECT count(*) FROM pg_stat_activity
+        WHERE datname = current_database() AND usename = current_user AND pid <> pg_backend_pid()" < /dev/null)"
+    if [ "$CONNECTED" != 0 ]; then
+        echo "ERROR: UEP is still connected to this database. Scale the backend to 0 in Rancher" >&2
+        echo "       first (BACKUP-RUNBOOK.md, \"Restoring IT's database\"). Nothing was changed." >&2
+        exit 1
+    fi
 fi
 
 BACKUP_DATE="$(date -r "$BACKUP_FILE" '+%A %-d %B %Y at %H:%M' 2>/dev/null || echo 'unknown date')"
@@ -72,7 +94,8 @@ cat <<EOF
   Restoring from : $BACKUP_FILE
   Taken          : $BACKUP_DATE
   Size           : $(numfmt --to=iec "$SIZE" 2>/dev/null || echo "$SIZE bytes")
-  Into database  : $DB_NAME
+  Uploaded files : $([ -z "$FILES_LIST" ] && echo "inside this file" || wc -l < "$FILES_LIST")
+  Into database  : $DB_NAME${BACKUP_DB_HOST:+ on $BACKUP_DB_HOST:${BACKUP_DB_PORT:-5432}}
 
   Everything currently in the database will be replaced by the contents of
   that file. Any work done since it was taken -- CPM imports, health checks,
@@ -87,15 +110,20 @@ if [ "$CONFIRM" != "replace" ]; then
 fi
 
 echo
-echo "[$(date '+%H:%M:%S')] Taking a safety copy of the CURRENT database first..."
-mkdir -p backups/pre-restore
-SAFETY="backups/pre-restore/uep-before-restore-$(date +%Y-%m-%d_%H%M).dump"
-docker compose exec -T db pg_dump -U "$DB_USER" -Fc "$DB_NAME" > "$SAFETY"
-echo "[$(date '+%H:%M:%S')] Safety copy: $SAFETY"
-echo "           If this restore turns out to be a mistake, that file puts things back."
+SAFETY="(none: the database was empty)"
+if [ "$(pg psql -At -c "SELECT to_regclass('stored_files') IS NOT NULL" < /dev/null)" = t ]; then
+    echo "[$(date '+%H:%M:%S')] Taking a safety copy of the CURRENT database first..."
+    mkdir -p backups/pre-restore
+    SAFETY="backups/pre-restore/uep-before-restore-$(date +%Y-%m-%d_%H%M).dump"
+    make_backup "$SAFETY"
+    echo "[$(date '+%H:%M:%S')] Safety copy: $SAFETY"
+    echo "           If this restore turns out to be a mistake, that file puts things back."
+fi
 
-echo "[$(date '+%H:%M:%S')] Stopping the application so nothing writes during the restore..."
-docker compose stop backend frontend >/dev/null 2>&1 || true
+if [ -z "$BACKUP_DB_HOST" ]; then
+    echo "[$(date '+%H:%M:%S')] Stopping the application so nothing writes during the restore..."
+    docker compose stop backend frontend >/dev/null 2>&1 || true
+fi
 
 echo "[$(date '+%H:%M:%S')] Restoring..."
 # --clean --if-exists drops each object before recreating it, so the restore
@@ -103,7 +131,7 @@ echo "[$(date '+%H:%M:%S')] Restoring..."
 # from the source database, which matters when restoring onto a scratch machine.
 # pg_restore reports harmless notices on stderr, so its exit code is what counts.
 set +e
-docker compose exec -T db pg_restore -U "$DB_USER" -d "$DB_NAME" \
+pg pg_restore -d "$DB_NAME" \
     --clean --if-exists --no-owner < "$BACKUP_FILE" 2> /tmp/uep-restore-errors.log
 RESTORE_STATUS=$?
 set -e
@@ -119,10 +147,24 @@ if [ $RESTORE_STATUS -ne 0 ]; then
     echo "      $SAFETY" >&2
 fi
 
-# Uploaded files are in the database since UEP-20, so the restore above brought
-# them back with everything else. An uploads-*.tar.gz from before UEP-20 is not
-# restored: copy it into the database with app.scripts.migrate_uploads_to_db
-# (BACKUP-RUNBOOK.md).
+if [ -n "$FILES_LIST" ]; then
+    echo "[$(date '+%H:%M:%S')] Putting back $(wc -l < "$FILES_LIST") uploaded files..."
+    if ! load_files "$FILES_LIST" "$SEALED_FROM" pg psql; then
+        echo "  Not every uploaded file came back. Your safety copy is at:" >&2
+        echo "      $SAFETY" >&2
+        exit 1
+    fi
+fi
+
+# An uploads-*.tar.gz from before UEP-20 is not restored: copy it into the
+# database with app.scripts.migrate_uploads_to_db (BACKUP-RUNBOOK.md).
+
+if [ -n "$BACKUP_DB_HOST" ]; then
+    echo
+    echo "  RESTORE FINISHED. Start the backend again, sign in and check the numbers."
+    echo "  The database as it was before: $SAFETY"
+    exit 0
+fi
 
 echo "[$(date '+%H:%M:%S')] Starting the application again..."
 docker compose up -d >/dev/null

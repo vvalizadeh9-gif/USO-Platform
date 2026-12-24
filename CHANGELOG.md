@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **UEP-95: each uploaded file is backed up once.** User note: "actually more than 1,000 sites; i asked it to share 300 GB"
+  - **Backup.** The nightly copy no longer holds every drive test report again. Each file is copied once into `backups/files/` and once, encrypted, to the other machine; the rest of the database is copied every night as before. For 2,000 reports that is about 54 GB in each place instead of 54 GB for every night kept.
+  - **Checks.** Every Sunday all copies are checked, here and on the other machine, and a damaged one is copied again. The restore test puts 50 files back.
+  - **Restore.** `restore.sh` stops before it changes anything when a file is missing. It also works on IT's database now, with UEP stopped. Old backups restore as before.
+  - **GitHub tests.** A change is tested once, on its pull request, and only the parts it can break. `main` still runs everything before an image is built. `scripts/test-backup.sh` proves the backup and the restore.
+  - **Deploy:** no image, no migration. Update the folder on the machine that runs the backup, and give `backups/` and the other machine as much space as the database. The first night copies everything and takes long.
+
 - **UEP-94: ready for many people at once.** User note: "I don't want to see any error after production; fix all"
   - **Memory.** Each backend process takes 6 requests and 6 uploads at a time, and the others wait their turn. After a minute of waiting the answer is "UEP is very busy right now. Please try again in a minute." A backend pod gets 3 GB instead of 1, 2 CPUs instead of 1, and 640 MB of /tmp.
   - **Home.** Built in about half the time, and a browser tab nobody looks at no longer asks for it every minute.

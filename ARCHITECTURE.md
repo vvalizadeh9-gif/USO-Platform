@@ -690,7 +690,11 @@ per distinct file: `sha256` (primary key), `extension`, `size_bytes`, `content`
 (BYTEA, moved out of line by TOAST) and `retain` (true for CPM workbooks, kept
 forever). The application keeps no state of its own and mounts no volume; it
 runs with a read-only root filesystem, `/tmp` excepted for request-lifetime
-spooling. One database backup covers filings and their letters together.
+spooling. A backup is a dump without these rows plus each file copied once, by
+its SHA-256 (UEP-95, `scripts/backup-lib.sh`): content never changes for a given
+digest, and a nightly copy of every report would be hundreds of GB. The dump's
+`.files` list names the files it needs, and a restore refuses to start without
+all of them.
 
 * A separate table, not a column on the evidence tables, so lists and
   dashboards that read evidence rows never drag file bytes along.

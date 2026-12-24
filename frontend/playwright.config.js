@@ -6,6 +6,9 @@ export default defineConfig({
   testDir: './e2e',
   timeout: 30000,
   fullyParallel: true,
+  // Playwright takes half the processors: one, on GitHub's runner for a private
+  // repository. The pages wait more than they compute, so three fit.
+  workers: process.env.CI ? 3 : undefined,
   reporter: 'list',
   use: {
     baseURL: 'http://localhost:4173',

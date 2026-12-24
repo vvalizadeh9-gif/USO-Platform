@@ -27,14 +27,15 @@ system, in [Practising a restore](#practising-a-restore-do-this-every-six-months
 
 | | |
 |---|---|
-| `scripts/backup.sh` | Backs up the database, which includes every uploaded file. Tests the restore, puts an encrypted copy on another machine, tells UEP, rotates old ones. |
+| `scripts/backup.sh` | Backs up the database and every uploaded file. Tests the restore, puts an encrypted copy on another machine, tells UEP, rotates old ones. |
 | `scripts/restore.sh` | Puts it back, from a local file or an encrypted copy. Asks for confirmation first. |
 | `backup.env` | Your settings: where the second copy goes and its key. Made from `scripts/backup.env.example`. |
 | `backups/daily/` | One dump per night, the last **14** kept. |
 | `backups/between/` | A dump every four hours in the day, **2 days** kept. |
 | `backups/weekly/` | Every Sunday's dump, kept **3 months**. |
+| `backups/files/` | Every uploaded file, once, for all of the backups above. |
 | `backups/pre-restore/` | A safety copy taken automatically before any restore. |
-| the other machine | An encrypted copy of every dump, kept **3 months**. |
+| the other machine | An encrypted copy of every dump and every uploaded file, kept **3 months**. |
 
 **What you can lose:** at most the last four hours of a working day.
 
@@ -44,21 +45,30 @@ in March that acceptance figures went wrong in January needs the weekly set.
 
 ### What is backed up
 
-One thing, every night, automatically: **the database** — sites, villages, work
-items, health checks, drive tests, acceptances, users, audit log, and, since
-UEP-20, **every uploaded file** (ICT/CRA letters and evidence, drive-test
-evidence, MTN submission letters, CPM workbooks) in the `stored_files` table.
-Written as `uep-<date>.dump`.
+**The database**, every night: sites, villages, work items, health checks, drive
+tests, acceptances, users, audit log. Written as `uep-<date>.dump`.
 
-There is no uploads volume any more, so a filing and its letter are always
-backed up and restored together. Older backups may still have an
-`uep-uploads-<date>.tar.gz` beside them; they are rotated out like the dumps.
-To bring one of those into a restored database, unpack it into a folder and run
-the one-time copy described in *Uploads archives from before UEP-20* below.
+**Every uploaded file, once** (since UEP-95): drive test reports, ICT/CRA letters
+and evidence, MTN submission letters, CPM workbooks. UEP keeps them in its
+database too, but an uploaded file never changes, so copying all of them again
+every night would only fill the disk. Each is copied into `backups/files/` by the
+first backup that sees it. Beside each dump, `uep-<date>.files` lists the files
+that belong to it. **The three belong together: to move or keep a backup
+yourself, take the `.dump`, its `.files` and the folder `files/`.**
 
-Expect the database to grow by about **10 GB a year** from files alone, and CPM
-workbooks are kept forever: size the disk and the backup storage (here, or on
-IT's PostgreSQL server) for a growing database kept for 1 month and 1 year.
+A file stays until no backup of the last 3 months needs it. Every Sunday all
+copies are checked, here and on the other machine, and a damaged one is copied
+again.
+
+**Disk space.** A drive test report is about 27 MB for a village: 2,000 villages
+are about 54 GB, once in `backups/files/` and once on the other machine. Give
+both the space UEP's database has. The first backup after this change copies
+everything and takes long (about 20 minutes for 2,000 reports, and the same again
+for the encrypted copy); after that only the new files.
+
+Backups from before UEP-95 have the files inside the dump and still restore.
+Older ones may have an `uep-uploads-<date>.tar.gz` beside them: see *Uploads
+archives from before UEP-20* below.
 
 ---
 
@@ -126,7 +136,8 @@ PATH=/usr/local/bin:/usr/bin:/bin
 ```
 
 The first runs every night at 02:30, and every Sunday it also restores the new
-backup into a throwaway database and compares it with the live one. The second
+backup into a throwaway database, with 50 of the uploaded files, and compares
+it with the live one. The second
 makes a copy at 08:00, 12:00, 16:00 and 20:00.
 
 Check the next morning:
@@ -158,7 +169,7 @@ cluster can keep a backup. Two things replace it. **Do both.**
 >   minute (at most 15 minutes of work lost);
 > - a copy on another site or storage system, encrypted;
 > - a restore test at least every 6 months, and tell us the date;
-> - how long a full restore takes for about 30 GB, and whom we call at night.
+> - how long a full restore takes for about 300 GB, and whom we call at night.
 
 Their answer goes into UEP: Admin > System > Backup. UEP asks again when a week
 passes without one.
@@ -172,12 +183,12 @@ as above. From then on UEP confirms the backups by itself.
 For a mistake of the last days, ask the database team to put `uep_prd` back to
 the minute before it. To use our own copy instead:
 
-1. Stop the backend: Rancher > Deployments > backend, scale to **0**.
-2. Open the copy if it is encrypted:
-   `openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass file:/root/uep-backup.key -in <file>.enc -out uep.dump`
-3. Put it back (the password is asked for):
-   `docker run --rm -i postgres:16-alpine pg_restore -h <DB_HOST> -p 5444 -U uep_app_svc -W -d uep_prd --clean --if-exists --no-owner < uep.dump`
-4. Scale the backend to **2** and check as in [Restoring for real](#restoring-for-real).
+1. Stop the backend: Rancher > Deployments > backend, scale to **0**. The script
+   refuses to start while UEP is connected.
+2. On the Admin server, with the `BACKUP_DB_…` lines in `backup.env`:
+   `./scripts/restore.sh backups/daily/uep-YYYY-MM-DD_HHMM.dump`, or the
+   `.dump.enc` from the other machine.
+3. Scale the backend to **2** and check as in [Restoring for real](#restoring-for-real).
 
 ---
 
@@ -221,13 +232,17 @@ You want `accepting connections`.
 
 ### 3. Restore the backup into it
 
+The same script as in an emergency, told to use the scratch database. **Copy the
+whole block**: without its first line it would work on the live database.
+
 ```bash
-docker exec -i uep-drill pg_restore -U uep -d uep --clean --if-exists --no-owner \
-  < backups/daily/uep-YYYY-MM-DD_HHMM.dump
+BACKUP_DB_HOST=127.0.0.1 BACKUP_DB_PORT=55433 BACKUP_DB_NAME=uep BACKUP_DB_USER=uep BACKUP_DB_PASSWORD=drill \
+  ./scripts/restore.sh backups/daily/uep-YYYY-MM-DD_HHMM.dump
 ```
 
-Use a real filename from step 1. Some warnings are normal — `pg_restore`
-complains about dropping things that were not there yet.
+Use a real filename from step 1. Before you type `replace`, check that it says
+`Into database  : uep on 127.0.0.1:55433`. The scratch database needs as much
+free disk as the uploaded files.
 
 ### 4. Look at what you restored
 
@@ -241,6 +256,7 @@ UNION ALL SELECT 'villages', count(*) FROM villages
 UNION ALL SELECT 'work_items', count(*) FROM work_items
 UNION ALL SELECT 'acceptances', count(*) FROM acceptances
 UNION ALL SELECT 'hc_tasks', count(*) FROM hc_tasks
+UNION ALL SELECT 'files', count(*) FROM stored_files
 UNION ALL SELECT 'audit_logs', count(*) FROM audit_logs;"
 ```
 
@@ -299,13 +315,18 @@ cd /path/to/USO-Platform
 
 The script:
 
-1. Shows what it is about to do and waits for you to type `replace`.
-2. Takes a safety copy of the current database into `backups/pre-restore/`, so a
+1. Checks that every uploaded file of that backup is there. If not, it stops
+   and nothing is changed.
+2. Shows what it is about to do and waits for you to type `replace`.
+3. Takes a safety copy of the current database into `backups/pre-restore/`, so a
    restore you regret can itself be undone.
-3. Stops the application so nothing writes mid-restore.
-4. Restores the database. Uploaded files are part of it, so they come back to
-   the same moment as everything else.
-5. Starts everything again and waits for the backend to report healthy.
+4. Stops the application so nothing writes mid-restore.
+5. Restores the database, then puts the uploaded files back and checks each one.
+6. Starts everything again and waits for the backend to report healthy.
+
+If this server is lost, copy the `.dump.enc`, its `.files.enc` and the folder
+`files/` from the other machine into one folder, set `BACKUP_KEY_FILE`, and give
+the script the `.dump.enc`.
 
 Afterwards, check in the application: sign in, open Reports → Acceptance
 Dashboard and see whether the numbers match that date, open Admin → Audit Log
@@ -364,6 +385,14 @@ its folder.
 **"… is not there. Is the share mounted?"**
 The other machine's folder is not connected, so nothing was copied. Mount it
 and run the backup again. The backup on this server was still made.
+
+**"… uploaded files are not in backups/files"**
+The restore stopped and nothing was changed. Use the encrypted copy instead: give
+the script the `.dump.enc` on the other machine. A `pre-restore` safety copy
+older than 3 months may have lost files that nothing else needed.
+
+**"… damaged file(s) in …"**
+They were copied again. If it happens twice, that disk is failing: replace it.
 
 **The restore reported errors**
 Some `pg_restore` messages are harmless. Check the application before assuming
