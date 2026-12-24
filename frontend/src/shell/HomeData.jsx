@@ -43,11 +43,23 @@ export function HomeDataProvider({ children }) {
       pending = setTimeout(reload, 300)
     }
     reload()
-    const id = setInterval(() => reload(true), REFRESH_MS)
+    // A tab nobody is looking at asks for nothing; it catches up when shown.
+    let missed = false
+    const id = setInterval(() => {
+      missed = document.visibilityState !== 'visible'
+      if (!missed) reload(true)
+    }, REFRESH_MS)
+    const onShown = () => {
+      if (!missed || document.visibilityState !== 'visible') return
+      missed = false
+      reload()
+    }
+    document.addEventListener('visibilitychange', onShown)
     window.addEventListener(DATA_CHANGED_EVENT, onChange)
     return () => {
       clearInterval(id)
       clearTimeout(pending)
+      document.removeEventListener('visibilitychange', onShown)
       window.removeEventListener(DATA_CHANGED_EVENT, onChange)
     }
   }, [enabled, reload])

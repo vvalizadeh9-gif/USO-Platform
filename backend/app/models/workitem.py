@@ -235,6 +235,16 @@ class HealthCheck(Base):
 
 class Assignment(Base):
     __tablename__ = "assignments"
+    __table_args__ = (
+        # One contractor holds a site at a time (UEP-94).
+        Index(
+            "uq_assignments_one_active",
+            "work_item_id",
+            unique=True,
+            postgresql_where=text("is_active"),
+            sqlite_where=text("is_active"),
+        ),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     work_item_id: Mapped[int] = mapped_column(

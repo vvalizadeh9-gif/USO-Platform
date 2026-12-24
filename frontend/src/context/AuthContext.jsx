@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import api from '../api/client'
 import { forgetAnswers } from '../api/heldAnswers'
 import { clearReadCache } from '../lib/readCache'
+import { BACKGROUND_HEADERS } from '../lib/session'
 
 // UEP-25: what this person may use, from GET /me/access. Re-read on page load
 // and every 5 minutes, so a change made in Admin › Access reaches an open tab
@@ -45,9 +46,9 @@ export function AuthProvider({ children }) {
   const [access, setAccess] = useState(() => readStoredAccess())
   const [accessReady, setAccessReady] = useState(false)
 
-  const refreshAccess = useCallback(async () => {
+  const refreshAccess = useCallback(async (background = false) => {
     try {
-      const { data } = await api.get('/me/access')
+      const { data } = await api.get('/me/access', background === true ? { headers: BACKGROUND_HEADERS } : undefined)
       const known = readStoredAccess()
       if (known && JSON.stringify(known) !== JSON.stringify(data)) forgetReads()
       setAccess(data)
@@ -92,7 +93,7 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     if (!signedIn) return undefined
     refreshAccess()
-    const timer = setInterval(refreshAccess, ACCESS_REFRESH_MS)
+    const timer = setInterval(() => refreshAccess(true), ACCESS_REFRESH_MS)
     return () => clearInterval(timer)
   }, [signedIn, user?.id, refreshAccess])
 

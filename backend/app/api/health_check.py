@@ -125,6 +125,18 @@ def _load_task(db: Session, user: User, task_id: int) -> HcTask:
     return task
 
 
+def _lock_tasks(db: Session, tasks: list[HcTask]) -> None:
+    """Hold these checks until this decision is saved, and read them again: of
+    two people deciding one check at the same moment, the second is told."""
+    before = {t.id: t.reviewed_at for t in tasks}
+    db.execute(
+        select(HcTask).where(HcTask.id.in_(before)).order_by(HcTask.id)
+        .with_for_update(of=HcTask).execution_options(populate_existing=True)
+    ).scalars().all()
+    if any(t.reviewed_at != before[t.id] for t in tasks):
+        raise HTTPException(409, "Someone else has just decided this result. Refresh the page.")
+
+
 # ---------------- Coordinator ----------------
 @router.get("/basket", response_model=list[HcBasketItem])
 def hc_basket(
@@ -556,6 +568,7 @@ def review_hc_result(
     which category a Not-Ready site belongs to.
     """
     task = _load_task(db, user, task_id)
+    _lock_tasks(db, [task])
     try:
         hc.review_task(
             db, task=task, problem_categories=payload.selected(), user=user
@@ -590,6 +603,7 @@ def confirm_ready_results(
     not at all. ``batch_id`` names it for the undo below.
     """
     tasks = [_load_task(db, user, tid) for tid in dict.fromkeys(payload.task_ids)]
+    _lock_tasks(db, tasks)
     for task in tasks:
         if task.completed_at is None or task.overall_result != "Ready":
             raise HTTPException(400, "Only Ready results can be confirmed this way.")
@@ -618,6 +632,7 @@ def review_problematic_results(
     if not payload.problem_categories:
         raise HTTPException(400, "Pick at least one owning team.")
     tasks = [_load_task(db, user, tid) for tid in dict.fromkeys(payload.task_ids)]
+    _lock_tasks(db, tasks)
     for task in tasks:
         if task.completed_at is None:
             raise HTTPException(400, "One of those sites has no result yet. Refresh and try again.")

@@ -26,6 +26,7 @@ from app.models.acceptance import AuditLog
 from app.models.health_check import HcAssignment, HcTask, HcTaskVillage
 from app.models.reference import User
 from app.models.workitem import Assignment, AssignmentVillage, DriveTest
+from app.services import dt_workflow
 from app.services import health_check as hc
 from app.services.action_queues.sla import as_datetime
 from app.services.audit import record_audit
@@ -120,6 +121,7 @@ def undo_dt_assignment(db: Session, user: User, batch_id: int, load_work_item) -
     if not created or not _within_window(entry.created_at, now):
         raise UndoRefused(TOO_LATE)
 
+    dt_workflow.lock_sites(db, [int(i) for i in created])
     rows = {
         a.id: a
         for a in db.execute(
@@ -147,6 +149,7 @@ def undo_dt_assignment(db: Session, user: User, batch_id: int, load_work_item) -
         wi.assignments.remove(a)
         db.execute(AssignmentVillage.__table__.delete().where(AssignmentVillage.assignment_id == a.id))
         db.delete(a)
+        db.flush()
         previous = set(replaced.get(str(wi_id)) or [])
         for prev in wi.assignments:
             if prev.id in previous:

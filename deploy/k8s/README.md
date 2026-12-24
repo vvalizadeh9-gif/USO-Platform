@@ -57,17 +57,17 @@ Every container sets CPU and memory **requests and limits** explicitly. Without 
 
 | Container | requests | limits | LimitRange (min … max) |
 |---|---|---|---|
-| backend | `cpu 250m`, `memory 512Mi` | `cpu 1`, `memory 1Gi` | `100m/128Mi … 4/4Gi` ✔ |
+| backend | `cpu 500m`, `memory 1Gi` | `cpu 2`, `memory 3Gi` | `100m/128Mi … 4/4Gi` ✔ |
 | frontend | `cpu 100m`, `memory 128Mi` | `cpu 500m`, `memory 256Mi` | ✔ |
 
 Quota check, 2 replicas each **plus one extra pod per Deployment during a rolling update** (3 backend + 3 frontend pods at the peak):
 
 | | backend ×3 | frontend ×3 | total | quota |
 |---|---|---|---|---|
-| requests.cpu | 750m | 300m | **1.05** | 4 |
-| requests.memory | 1536Mi | 384Mi | **1.875Gi** | 8Gi |
-| limits.cpu | 3 | 1.5 | **4.5** | 16 |
-| limits.memory | 3Gi | 768Mi | **3.75Gi** | 32Gi |
+| requests.cpu | 1500m | 300m | **1.8** | 4 |
+| requests.memory | 3Gi | 384Mi | **3.375Gi** | 8Gi |
+| limits.cpu | 6 | 1.5 | **7.5** | 16 |
+| limits.memory | 9Gi | 768Mi | **9.75Gi** | 32Gi |
 | pods | 3 | 3 | **6** | 100 |
 
 Objects: 2 Deployments (quota 25), 2 Services (25), 2 ConfigMaps + the Secret(s) (25 / 60).

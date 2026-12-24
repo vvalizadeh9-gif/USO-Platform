@@ -1,5 +1,6 @@
 """FastAPI application entrypoint."""
 import asyncio
+import gc
 import logging
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
@@ -18,6 +19,7 @@ from app.core.bootstrap import init_db
 from app.core.config import get_settings
 from app.core.csrf import CsrfMiddleware
 from app.core.database import engine
+from app.core.load_gate import LoadGateMiddleware
 from app.core.logging_config import RequestLoggingMiddleware, configure_logging
 from app.core.session_renewal import SessionRenewalMiddleware
 
@@ -27,6 +29,14 @@ logger = logging.getLogger("uep.api")
 # Before anything else, so that startup problems are logged in the same format
 # as everything that follows.
 configure_logging()
+
+
+def _collect_less_often() -> None:
+    """Python looks for unused objects after every 700 new ones, through all
+    that exist. A page that reads thousands of rows spent half its time there."""
+    gc.collect()
+    gc.freeze()  # the application itself: never unused, never looked at again
+    gc.set_threshold(50_000, 20, 50)
 
 
 @asynccontextmanager
@@ -43,6 +53,7 @@ async def lifespan(app: FastAPI):
     task = None
     if daily_jobs.enabled():
         task = asyncio.create_task(daily_jobs.loop())
+    _collect_less_often()
     yield
     if task is not None:
         task.cancel()
@@ -57,7 +68,10 @@ app = FastAPI(
 # Added before CORS so that it wraps it: middleware runs in reverse order of
 # registration, so this one sees the request first and the response last, and
 # therefore times the whole thing.
-# Innermost of the three, so a refused write is still logged and still carries
+# Innermost: a request that waits its turn is still timed and logged, and a
+# refused write never takes a place in the line. See app/core/load_gate.py.
+app.add_middleware(LoadGateMiddleware)
+# Around it, so a refused write is still logged and still carries
 # CORS headers. See app/core/csrf.py.
 app.add_middleware(CsrfMiddleware)
 # Slides the session's idle deadline. See app/core/session_renewal.py.

@@ -119,13 +119,16 @@ def seed_programme(db, rng, sites=160):
                 round_no=len(completed_times) + 1,
             ))
 
-        # Drive-test assignments: none, one, or two active at once, some
-        # handed back, some inactive history.
+        # Drive-test assignments: none, one active, some handed back, some
+        # inactive history. A second active one is refused by the database.
+        has_active = False
         for _ in range(rng.choice([0, 0, 1, 1, 2])):
+            is_active = rng.random() < 0.8 and not has_active
+            has_active = has_active or is_active
             db.add(Assignment(
                 work_item_id=wi.id, assignment_type="official",
                 contractor_id=rng.choice(contractors).id, assigned_at=T0,
-                is_active=rng.random() < 0.8,
+                is_active=is_active,
                 returned_at=T0 if rng.random() < 0.25 else None,
             ))
         has_submitted = False

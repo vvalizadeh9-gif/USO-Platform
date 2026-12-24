@@ -771,6 +771,8 @@ def reassign_dt_assignment(
         raise HTTPException(404, "Assignment not found")
     if db.get(Contractor, payload.contractor_id) is None:
         raise HTTPException(404, "Contractor not found")
+    dt_workflow.lock_sites(db, [assignment.work_item_id])
+    db.refresh(assignment)
     old = assignment.contractor_id
     try:
         nxt = dt_workflow.reassign_dt_assignment(db, assignment, payload.contractor_id, user)

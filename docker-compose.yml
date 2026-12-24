@@ -95,7 +95,7 @@ services:
     environment:
       # How many backend processes serve requests. With one, a slow request
       # held up every other user's page behind it. Each process uses roughly
-      # 150-250 MB, and they share the mem_limit below: raise that limit
+      # 450 MB, and they share the mem_limit below: raise that limit
       # before raising this. Override in .env.
       WEB_CONCURRENCY: ${WEB_CONCURRENCY:-2}
     depends_on:
@@ -110,7 +110,7 @@ services:
     # exports); nothing there has to survive a restart.
     read_only: true
     tmpfs:
-      - /tmp:size=256m
+      - /tmp:size=640m
     healthcheck:
       test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health').read()\""]
       interval: 30s
@@ -127,7 +127,8 @@ services:
     # The container that reads uploads and builds spreadsheets in memory, so
     # the one most worth bounding. Without a limit, an oversized import took
     # the whole machine down instead of one process.
-    mem_limit: 1g
+    # Two processes, and the 640 MB of /tmp, which is memory too.
+    mem_limit: 3g
 
   frontend:
     build:

@@ -10,6 +10,7 @@ import { useToast } from '../context/ToastContext'
 import {
   badgeText, bellLabel, grouped, markAllRead, markRead, targetPath, tileOf, timeLabel,
 } from '../lib/notifications'
+import { BACKGROUND_HEADERS } from '../lib/session'
 import { usePopover } from '../shell/usePopover'
 import Icon from './Icon'
 import { Tabs } from './ui'
@@ -21,19 +22,21 @@ const EMPTY = { items: [], unread_count: 0, enabled: false }
 function useFeed() {
   const [feed, setFeed] = useState(EMPTY)
   const load = useCallback(
-    () => api.get('/me/notifications/feed').then((r) => setFeed(r.data)).catch(() => {}),
+    (config) => api.get('/me/notifications/feed', config).then((r) => setFeed(r.data)).catch(() => {}),
     [],
   )
   useEffect(() => {
     load()
-    const tick = () => { if (document.visibilityState === 'visible') load() }
-    const timer = setInterval(tick, POLL_MS)
-    window.addEventListener('focus', load)
-    document.addEventListener('visibilitychange', tick)
+    const shown = (config) => { if (document.visibilityState === 'visible') load(config) }
+    // The timer's own reads must not keep an unattended session alive.
+    const timer = setInterval(() => shown({ headers: BACKGROUND_HEADERS }), POLL_MS)
+    const back = () => shown()
+    window.addEventListener('focus', back)
+    document.addEventListener('visibilitychange', back)
     return () => {
       clearInterval(timer)
-      window.removeEventListener('focus', load)
-      document.removeEventListener('visibilitychange', tick)
+      window.removeEventListener('focus', back)
+      document.removeEventListener('visibilitychange', back)
     }
   }, [load])
   return [feed, setFeed]

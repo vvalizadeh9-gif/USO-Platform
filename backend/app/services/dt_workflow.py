@@ -8,6 +8,7 @@ Reads over the existing HC and DT tables plus ``hc_task_villages`` and
 from __future__ import annotations
 
 from collections import defaultdict
+from collections.abc import Iterable
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import select
@@ -447,6 +448,24 @@ def tests_list(
     return {"rows": rows, "counts": counts}
 
 
+def lock_sites(db: Session, work_item_ids: Iterable[int]) -> None:
+    """Hold these sites until the caller commits, so two people who change who
+    has a site take turns. Read the site after this call, not before it."""
+    db.execute(
+        select(WorkItem.id).where(WorkItem.id.in_(set(work_item_ids))).order_by(WorkItem.id).with_for_update()
+    ).all()
+
+
+def hand_over(db: Session, wi: WorkItem) -> list[int]:
+    """Close the site's active assignment before the next one is added: the
+    database takes one active assignment per site. Returns the ids closed."""
+    closed = [a for a in wi.assignments if a.is_active]
+    for assignment in closed:
+        assignment.is_active = False
+    db.flush()
+    return [a.id for a in closed]
+
+
 def open_next_round(db: Session, wi: WorkItem, user: User) -> Assignment | None:
     """After a send back: a new active assignment with the same contractor,
     the next round number and a new clock. History keeps the old one."""
@@ -454,7 +473,7 @@ def open_next_round(db: Session, wi: WorkItem, user: User) -> Assignment | None:
     current = max(active, key=lambda a: a.id) if active else None
     if current is None:
         return None
-    current.is_active = False
+    hand_over(db, wi)
     nxt = Assignment(
         assignment_type=current.assignment_type,
         contractor_id=current.contractor_id,
@@ -545,7 +564,7 @@ def reassign_dt_assignment(db: Session, assignment: Assignment, contractor_id: i
     dts = [d for d in wi.drive_tests if d.is_active]
     if dts and max(dts, key=lambda d: d.id).status in ("Submitted", "Approved"):
         raise ValueError("This site's drive test is already submitted.")
-    assignment.is_active = False
+    hand_over(db, wi)
     nxt = Assignment(
         assignment_type=assignment.assignment_type,
         contractor_id=contractor_id,

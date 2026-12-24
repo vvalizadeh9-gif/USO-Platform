@@ -161,6 +161,7 @@ def _apply_one(ctx: Ctx, wi: WorkItem, row_id, new: dict, target: dict, universe
         for a in previous:
             a.is_active = False
             ctx.changed(row_id, "assignments", a, "is_active", True, False)
+        db.flush()  # one active assignment per site: close, then add
         assignment = Assignment(
             work_item_id=wi.id, assignment_type="official", contractor_id=contractor_id,
             assigned_by=ctx.user.id, assigned_at=noon(target["assignment_date"]),

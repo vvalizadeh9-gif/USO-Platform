@@ -205,7 +205,11 @@ class Settings(DatabaseSettings):
     # counter, so ordinary users never meet it. Five failures for one username
     # inside fifteen minutes locks that username for fifteen minutes.
     login_max_attempts_per_username: int = 5
-    login_max_attempts_per_ip: int = 20
+    # A whole office can share one address, so this only has to stop a script
+    # that tries one password on many accounts: the limit is far above what
+    # colleagues mistype between two successful sign-ins, and the wait is short.
+    login_max_attempts_per_ip: int = 100
+    login_ip_lockout_seconds: int = 120
     login_attempt_window_seconds: int = 900  # 15 minutes
     login_lockout_seconds: int = 900  # 15 minutes
     # Failures (per username or per address, inside the window above) after
@@ -224,6 +228,13 @@ class Settings(DatabaseSettings):
     # One village's drive test report (UEP-85): the regulator's form carries
     # twenty maps and is about 27 MB. nginx and the Ingress allow 5 MB more.
     max_report_mb: int = 50
+
+    # What one worker process does at the same time (app/core/load_gate.py).
+    # Together they must stay under the database pool's 15 connections. Each
+    # upload can hold 50 MB in /tmp: raise deploy/k8s's /tmp with the second.
+    max_requests_at_once: int = 6
+    max_uploads_at_once: int = 6
+    request_wait_seconds: int = 60
 
     # First admin bootstrapped on startup.
     #

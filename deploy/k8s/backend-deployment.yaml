@@ -109,8 +109,9 @@ spec:
         # The one writable place: spooling for large uploads and exports.
         # Memory-backed, so nothing is written to the node's disk (the
         # namespace's ephemeral-storage quota is 0). It counts toward the
-        # container's 1Gi memory limit.
+        # container's 3Gi memory limit. Room for the uploads UEP takes at once:
+        # MAX_UPLOADS_AT_ONCE (6) x 2 workers x 50 MB.
         - name: tmp
           emptyDir:
             medium: Memory
-            sizeLimit: 256Mi
+            sizeLimit: 640Mi

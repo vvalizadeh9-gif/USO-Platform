@@ -3370,6 +3370,20 @@ HTTP, so nginx's `$scheme` is `http`. nginx now forwards the Ingress's
 session cookies would lose the `Secure` flag for users on HTTPS. On Compose
 nothing sits in front of nginx and the behaviour is unchanged.
 
+### How much one process takes on (UEP-94)
+
+`core/load_gate.py` lets `MAX_REQUESTS_AT_ONCE` requests and
+`MAX_UPLOADS_AT_ONCE` uploads into a worker process; the rest wait outside,
+before their body is read. The two together stay under the database pool (15
+connections), so a request that got in never waits for a connection. `/tmp`
+must hold the uploads of every worker at once (6 x 2 x 50 MB). Health checks
+do not wait.
+
+**Who holds a site.** Whoever changes a site's assignment calls
+`dt_workflow.lock_sites` first and reads the site after it, and closes the old
+assignment with `hand_over` before adding the next:
+`uq_assignments_one_active` takes one active assignment per site.
+
 ### Images
 
 Built by GitHub Actions (`.github/workflows/images.yml`) on every push to

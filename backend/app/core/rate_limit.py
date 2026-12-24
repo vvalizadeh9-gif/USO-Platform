@@ -13,7 +13,9 @@ Two counters, because they stop different things:
 
 * **Per username** -- someone guessing one account's password, from anywhere.
 * **Per IP address** -- someone spraying one common password across many
-  usernames, which no single username counter would ever see.
+  usernames, which no single username counter would ever see. An office can
+  share one address, so this limit is high and its wait short: 20 failures
+  used to keep everyone behind that address out for fifteen minutes.
 
 State lives in the database. It used to live in a dict on the process, which
 was the right trade for one container and had two acknowledged costs: the
@@ -51,7 +53,7 @@ def _as_aware(moment: datetime | None) -> datetime | None:
 class LoginRateLimiter:
     """Counts failed logins per key and locks the key out past a threshold."""
 
-    def _retry_after(self, db: Session, key: str, limit: int, now: datetime) -> int:
+    def _retry_after(self, db: Session, key: str, limit: int, lockout_seconds: int, now: datetime) -> int:
         """Seconds until *key* may try again, or 0 if it may try now.
 
         The lockout is derived from the attempts rather than stored separately:
@@ -69,7 +71,7 @@ class LoginRateLimiter:
         if count < limit or latest is None:
             return 0
 
-        unlock_at = latest + timedelta(seconds=settings.login_lockout_seconds)
+        unlock_at = latest + timedelta(seconds=lockout_seconds)
         remaining = (unlock_at - now).total_seconds()
         return int(remaining) + 1 if remaining > 0 else 0
 
@@ -98,9 +100,12 @@ class LoginRateLimiter:
         now = _now()
         return max(
             self._retry_after(
-                db, f"user:{username.lower()}", settings.login_max_attempts_per_username, now
+                db, f"user:{username.lower()}", settings.login_max_attempts_per_username,
+                settings.login_lockout_seconds, now,
             ),
-            self._retry_after(db, f"ip:{ip}", settings.login_max_attempts_per_ip, now),
+            self._retry_after(
+                db, f"ip:{ip}", settings.login_max_attempts_per_ip, settings.login_ip_lockout_seconds, now
+            ),
         )
 
     def record_failure(self, db: Session, username: str, ip: str) -> None:
