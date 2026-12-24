@@ -12,7 +12,7 @@ from app.services.submissions import counts
 
 
 def submit_to_ict(ctx: QueueContext) -> list[PendingItem]:
-    return counts.submit_items(ctx.db, ctx.user)
+    return counts.submit_items(ctx.db, ctx.ready_villages)
 
 
 def mojri_follow_up(ctx: QueueContext) -> list[PendingItem]:

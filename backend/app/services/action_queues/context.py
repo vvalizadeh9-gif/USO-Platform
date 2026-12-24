@@ -76,6 +76,20 @@ class QueueContext:
         return scoped_work_items(self.db, self.user)
 
     @cached_property
+    def ready_villages(self) -> list:
+        """Submissions' Ready villages: a queue counts them, its line names them."""
+        from app.services.submissions import counts
+
+        return counts.home_ready(self.db, self.user)
+
+    @cached_property
+    def own_drive_tests(self) -> list[dict]:
+        """A contractor's To do rows, which two of their queues share."""
+        from app.services import hc_queues
+
+        return hc_queues.contractor_dt_todo(self.db, self.user)
+
+    @cached_property
     def _contractor_names(self) -> dict[int, str]:
         return dict(self.db.execute(select(Contractor.id, Contractor.name)).all())
 

@@ -572,7 +572,15 @@ def review_drive_test(
         raise HTTPException(400, "decision must be Approved, Rejected or Returned")
     if payload.decision != "Approved" and workflow_reasons.note_missing(db, DT_SEND_BACK, payload.comment):
         raise HTTPException(422, workflow_reasons.NOTE_REQUIRED)
-    dt = _load_drive_test(drive_test_id, db, user)
+    _load_drive_test(drive_test_id, db, user)  # 404 when out of scope
+    # Locked until this decision is committed, so two people deciding one drive
+    # test at the same moment take turns and the second hears it is decided.
+    dt = db.execute(
+        select(DriveTest).where(DriveTest.id == drive_test_id)
+        .with_for_update().execution_options(populate_existing=True)
+    ).scalars().one()
+    if dt.status != "Submitted":
+        raise HTTPException(409, f"This drive test is already decided: {dt.status}. Refresh the page.")
     wi = _load_work_item(dt.work_item_id, db, user)
 
     dt.status = payload.decision

@@ -14,9 +14,11 @@ until a coordinator sets one); anything else -> waiting.
 
 **Dates** (§4.2): a waiting case starts at the village's Submissions
 ``sent_at`` (MTN letter) if it was sent, else the drive test's approval in the
-app. A case with neither is *legacy*: it ages from the first CPM import
-(``villages.first_seen_at``, else the earliest ``cpm_import_batches`` row),
-never from CPM's old drive-test date.
+app. A case with neither is *legacy*: it ages from the drive-test date CPM
+gives, the one Acceptance, Explorer and Status read, so a village waits the
+same number of days on every page. Without that date it ages from the first
+CPM import (``villages.first_seen_at``, else the earliest
+``cpm_import_batches`` row).
 """
 from __future__ import annotations
 
@@ -124,7 +126,10 @@ def load_facts(db: Session, work_item_ids, village_ids) -> Facts:
     return Facts(dt_approvals(db, work_item_ids), sent_dates(db, village_ids), first_import_date(db))
 
 
-def legacy_date(first_seen_at, work_item_created, facts: Facts, today: date) -> date:
+def legacy_date(drive_tested: date | None, first_seen_at, work_item_created, facts: Facts, today: date) -> date:
+    # A typing mistake can put a drive test in the future; nobody waits yet.
+    if drive_tested is not None and drive_tested <= today:
+        return drive_tested
     return (rules.local_date(first_seen_at) or facts.first_import
             or rules.local_date(work_item_created) or today)
 
@@ -145,6 +150,7 @@ class UniverseVillage:
     cra_status: str
     first_seen_at: datetime | None
     work_item_created: datetime | None
+    drive_tested: date | None = None
 
 
 def universe_villages(db: Session, work_item_ids=None) -> list[UniverseVillage]:
@@ -152,14 +158,14 @@ def universe_villages(db: Session, work_item_ids=None) -> list[UniverseVillage]:
     optionally only these sites'."""
     stmt = (
         select(Village.id, Village.work_item_id, Village.village_code, Village.ict_status,
-               Village.cra_status, Village.first_seen_at, WorkItem.created_at)
+               Village.cra_status, Village.first_seen_at, WorkItem.created_at, WorkItem.dt_date_gregorian)
         .join(WorkItem, Village.work_item_id == WorkItem.id)
         .where(scope.universe_clause(db))
     )
     if work_item_ids is not None:
         stmt = stmt.where(WorkItem.id.in_(list(work_item_ids)))
     rows = db.execute(stmt).all()
-    return [UniverseVillage(r[0], r[1], r[3], r[4], r[5], r[6]) for r in one_per_village(rows)]
+    return [UniverseVillage(r[0], r[1], r[3], r[4], r[5], r[6], r[7]) for r in one_per_village(rows)]
 
 
 # --------------------------------------------------------------------------
@@ -234,7 +240,7 @@ def new_case(v: UniverseVillage, authority: str, facts: Facts, verdict: Verdict 
              today: date) -> tuple[AcceptanceCase, list[AcceptanceCaseEvent]]:
     """One village's case and its first events, by the backfill mapping."""
     dt = facts.dt.get(v.work_item_id)
-    legacy_on = legacy_date(v.first_seen_at, v.work_item_created, facts, today)
+    legacy_on = legacy_date(v.drive_tested, v.first_seen_at, v.work_item_created, facts, today)
     start = waiting_start(v.village_id, dt, legacy_on, facts)
     state = state_for_status(v.ict_status if authority == "ICT" else v.cra_status)
     decided = verdict.decided_on if verdict else None
@@ -294,10 +300,16 @@ def _create(db: Session, missing: list[tuple[UniverseVillage, str]], today: date
     verdicts = latest_verdicts(db, villages)
     try:
         with db.begin_nested():
-            for v, authority in missing:
-                case_row, events = new_case(v, authority, facts, verdicts.get((v.village_id, authority)), today)
-                db.add(case_row)
-                db.flush()
+            made = [
+                new_case(v, authority, facts, verdicts.get((v.village_id, authority)), today)
+                for v, authority in missing
+            ]
+            # All the cases, then all their events: one flush each, which the
+            # driver sends in groups. A flush per case was one round trip per
+            # case, 28,000 of them after a full import.
+            db.add_all([case_row for case_row, _events in made])
+            db.flush()
+            for case_row, events in made:
                 for event in events:
                     event.case_id = case_row.id
                     db.add(event)
@@ -307,10 +319,12 @@ def _create(db: Session, missing: list[tuple[UniverseVillage, str]], today: date
         pass
 
 
-def refresh_waiting_starts(db: Session, today: date) -> int:  # noqa: ARG001 -- one signature
+def refresh_waiting_starts(db: Session, today: date) -> int:
     """A waiting case that has never moved starts at its village's send to
-    ICT HQ: a batch sent after the case was created moves the clock there.
-    Only the cases whose start differs are loaded."""
+    ICT HQ: a batch sent after the case was created moves the clock there. A
+    legacy one that was never sent starts at its drive test, which also puts
+    right the cases opened when they still aged from the import. Only the
+    cases whose start differs are loaded."""
     moved = select(AcceptanceCaseEvent.case_id).where(
         AcceptanceCaseEvent.kind.in_([k for k in STATUS_EVENTS if k != EVENT_CREATED])
     )
@@ -331,6 +345,20 @@ def refresh_waiting_starts(db: Session, today: date) -> int:  # noqa: ARG001 -- 
             AcceptanceCase.state_since != first_sent.c.sent,
         )
     ).all()
-    for case_row, sent in rows:
-        case_row.state_since = sent
+    rows += db.execute(
+        select(AcceptanceCase, WorkItem.dt_date_gregorian)
+        .join(Village, Village.id == AcceptanceCase.village_id)
+        .join(WorkItem, WorkItem.id == Village.work_item_id)
+        .outerjoin(first_sent, first_sent.c.village_id == AcceptanceCase.village_id)
+        .where(
+            AcceptanceCase.state == STATE_WAITING,
+            AcceptanceCase.legacy.is_(True),
+            first_sent.c.village_id.is_(None),
+            WorkItem.dt_date_gregorian <= today,
+            AcceptanceCase.state_since != WorkItem.dt_date_gregorian,
+            AcceptanceCase.id.not_in(moved),
+        )
+    ).all()
+    for case_row, start in rows:
+        case_row.state_since = start
     return len(rows)

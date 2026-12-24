@@ -158,6 +158,16 @@ class Settings(DatabaseSettings):
     # (the cluster's Ingress, then nginx). 0 ignores the header entirely.
     trusted_proxy_hops: int = 1
 
+    # Limits for the application's own connections (not migrations or backups).
+    # A query that runs this long is stopped and its page gets an error, so one
+    # heavy query cannot hold up everyone. 0 switches a limit off.
+    db_statement_timeout_seconds: int = 120
+    # How long to wait for a row somebody else is saving.
+    db_lock_timeout_seconds: int = 30
+    # A transaction left open doing nothing. Reading a full CPM workbook takes
+    # a minute or two between two statements, so this stays well above that.
+    db_idle_transaction_timeout_seconds: int = 900
+
     # How long a starting backend waits for another one to finish migrating
     # before giving up (app/scripts/migrate_with_lock.py).
     migration_lock_timeout_seconds: int = 600

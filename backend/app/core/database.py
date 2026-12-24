@@ -5,7 +5,7 @@ Uses SQLAlchemy 2.0 style (typed, ``DeclarativeBase``).
 from collections.abc import Generator
 from datetime import datetime
 
-from sqlalchemy import DateTime, create_engine, func
+from sqlalchemy import DateTime, create_engine, event, func
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 
 from app.core.config import get_settings
@@ -20,6 +20,28 @@ engine = create_engine(
     pool_pre_ping=True,  # transparently recover dropped connections
     future=True,
 )
+
+
+@event.listens_for(engine, "connect")
+def _limit_connection(connection, _record) -> None:
+    """Time limits for every PostgreSQL connection of the application.
+
+    ``jit`` off: PostgreSQL compiles a query it expects to be long, which took
+    0.3 s of the 0.4 s that Home's largest query needed.
+    """
+    if engine.dialect.name != "postgresql":
+        return
+    limits = {
+        "statement_timeout": settings.db_statement_timeout_seconds,
+        "lock_timeout": settings.db_lock_timeout_seconds,
+        "idle_in_transaction_session_timeout": settings.db_idle_transaction_timeout_seconds,
+    }
+    with connection.cursor() as cursor:
+        cursor.execute("SET jit = off")
+        for name, seconds in limits.items():
+            cursor.execute(f"SET {name} = {int(seconds) * 1000}")
+    connection.commit()
+
 
 SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
 

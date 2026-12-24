@@ -112,14 +112,19 @@ def _start(day: date | None) -> datetime | None:
     return jalali.start_of_day(day)
 
 
-def submit_items(db: Session, user: User) -> list[PendingItem]:
-    """Ready villages, each clocked from the last batch's letter date, so the
-    queue turns late exactly when the cycle does."""
-    if not scope.can_act(db, user):
+def home_ready(db: Session, user: User) -> list[ready.ReadyVillage]:
+    """The Ready villages both Home reads share; none for who cannot act."""
+    return ready.ready_villages(db, user) if scope.can_act(db, user) else []
+
+
+def submit_items(db: Session, villages: list[ready.ReadyVillage]) -> list[PendingItem]:
+    """:func:`home_ready`, each clocked from the last batch's letter date, so
+    the queue turns late exactly when the cycle does."""
+    if not villages:
         return []
     last = batches.last_sent(db)
     start = _start(last.mtn_letter_date if last else None)
-    return [PendingItem(v.village_id, start) for v in ready.ready_villages(db, user)]
+    return [PendingItem(v.village_id, start) for v in villages]
 
 
 def follow_up_items(db: Session, user: User) -> list[PendingItem]:
@@ -131,11 +136,10 @@ def follow_up_items(db: Session, user: User) -> list[PendingItem]:
     ]
 
 
-def home_meta(db: Session, user: User, today: date | None = None) -> dict:
+def home_meta(db: Session, user: User, villages: list[ready.ReadyVillage], today: date | None = None) -> dict:
     """What Home's two rows say beside their counts."""
     today = today or jalali.tehran_today()
     acts = scope.can_act(db, user)
-    villages = ready.ready_villages(db, user) if acts else []
     late = follow_up.late_summary(follow_up.late_rows(db, user) if acts else [])
     cyc = cycle(db, today)
     return {

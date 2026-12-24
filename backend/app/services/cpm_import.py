@@ -44,6 +44,7 @@ from app.services.acceptance_workflow import SOURCE_APP as _APP_SOURCE
 from app.models.reference import Contractor, Province, Region
 from app.models.data_import import SOURCE_IMPORT
 from app.models.workitem import Assignment, Site, Village, WorkItem
+from app.services.acceptance_cases import sync as acceptance_sync
 from app.services.acceptance_cases.sync import at_noon
 from app.services import acceptance_tokens as tokens
 from app.services import evidence_store
@@ -78,6 +79,14 @@ def cpm_letter_day(value: object) -> _date_cls | None:
     if isinstance(value, (int, float)) and not isinstance(value, bool) and value < 20000:
         return None  # 0 and other non-dates (an Excel day 20000 is 1954)
     return CpmImportService._date(value)
+
+
+def _json_day(value: object) -> str:
+    """A date inside a change request's payload, as ISO text;
+    ``cpm_apply`` reads it back as a date."""
+    if isinstance(value, _date_cls):
+        return value.isoformat()
+    raise TypeError(f"{type(value).__name__} cannot go into a change request")
 
 
 class CpmImportService:
@@ -147,6 +156,11 @@ class CpmImportService:
         the same transaction, so a rejected import keeps nothing.
         """
         batch, mismatches = self._apply_file(source, filename)
+        # The ICT and CRA case of every village the file brings, opened here
+        # and in groups. Left to the next page, whoever opened Home first
+        # after an import waited for all of them.
+        self._db.flush()
+        acceptance_sync.ensure_cases(self._db)
         if keep is not None:
             ext = evidence_store.extension_of(filename) or "xlsx"
             batch.source_sha256 = evidence_store.store_retained(self._db, ext, keep)
@@ -558,7 +572,8 @@ class CpmImportService:
                             "site_id": data["site"].id,
                             "site_type": new_type,
                             "fields": data["fields"],
-                        }
+                        },
+                        default=_json_day,
                     ),
                 )
             )

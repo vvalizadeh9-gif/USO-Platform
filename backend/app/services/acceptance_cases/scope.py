@@ -25,8 +25,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date, datetime
 
-from sqlalchemy import ColumnElement, Select, and_, case, exists, func, or_, select
-from sqlalchemy.orm import Session
+from sqlalchemy import ColumnElement, Select, and_, case, exists, func, or_, select, tuple_
+from sqlalchemy.orm import Session, aliased
 
 from app.core.deps import (
     CONTRACTOR,
@@ -337,13 +337,19 @@ def returned_submissions(
     again. The one rule behind the returned note and Home's "Returned" row."""
     if not village_ids:
         return {}
-    stmt = select(AcceptanceSubmission).where(AcceptanceSubmission.village_id.in_(village_ids))
+    later = aliased(AcceptanceSubmission)
+    stmt = select(AcceptanceSubmission).where(
+        AcceptanceSubmission.village_id.in_(village_ids),
+        AcceptanceSubmission.review_status == REVIEW_RETURNED,
+        ~exists().where(
+            later.village_id == AcceptanceSubmission.village_id,
+            later.authority == AcceptanceSubmission.authority,
+            tuple_(later.round_no, later.id) > tuple_(AcceptanceSubmission.round_no, AcceptanceSubmission.id),
+        ).correlate(AcceptanceSubmission),
+    )
     if authority:
         stmt = stmt.where(AcceptanceSubmission.authority == authority)
-    latest: dict[tuple[int, str], AcceptanceSubmission] = {}
-    for sub in db.execute(stmt.order_by(AcceptanceSubmission.round_no, AcceptanceSubmission.id)).scalars():
-        latest[(sub.village_id, sub.authority)] = sub
-    return {k: s for k, s in latest.items() if s.review_status == REVIEW_RETURNED}
+    return {(s.village_id, s.authority): s for s in db.execute(stmt).scalars()}
 
 
 def _mark_returned(db: Session, rows: list[CaseRow]) -> None:
