@@ -20,7 +20,7 @@ from __future__ import annotations
 import io
 import re
 import zipfile
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 
 from openpyxl import load_workbook
@@ -260,10 +260,12 @@ def _open_book(content: bytes):
     return book if len(SHEETS & set(book.sheetnames)) >= len(SHEETS) // 2 else None
 
 
-def _workbooks(content: bytes, extension: str, limit: int) -> list[bytes]:
-    """The Excel files in an upload: itself, or those of the ZIP (its ICT folder first)."""
+def _workbooks(content: bytes, extension: str, limit: int) -> Iterator[bytes]:
+    """The Excel files in an upload: itself, or those of the ZIP (its ICT folder
+    first). One at a time: a small ZIP can unpack to more than the server has."""
     if extension == "xlsx":
-        return [content]
+        yield content
+        return
     try:
         with zipfile.ZipFile(io.BytesIO(content)) as archive:
             found = [i for i in archive.infolist()
@@ -272,7 +274,8 @@ def _workbooks(content: bytes, extension: str, limit: int) -> list[bytes]:
             found.sort(key=lambda i: "ict" not in i.filename.replace("\\", "/").lower().split("/")[:-1])
             if any(i.file_size > limit for i in found[:MAX_WORKBOOKS]):
                 raise ReportProblem("An Excel file in this ZIP is too large to check.")
-            return [archive.read(i) for i in found[:MAX_WORKBOOKS]]
+            for i in found[:MAX_WORKBOOKS]:
+                yield archive.read(i)
     except (zipfile.BadZipFile, RuntimeError, NotImplementedError):
         raise ReportProblem("This ZIP cannot be opened. Make it again, without a password.") from None
 

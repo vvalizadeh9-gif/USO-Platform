@@ -70,7 +70,7 @@ describe('NotificationCenter', () => {
   it('shows no bell for a role the server leaves out (Viewer, regional manager)', async () => {
     serve({ items: [], unread_count: 0, enabled: false })
     draw('Viewer')
-    await waitFor(() => expect(client.get).toHaveBeenCalledWith('/me/notifications/feed'))
+    await waitFor(() => expect(client.get).toHaveBeenCalledWith('/me/notifications/feed', undefined))
     expect(screen.queryByRole('button', { name: /Notifications/ })).toBeNull()
   })
 

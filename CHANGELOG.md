@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- **UEP-94: ready for many people at once.** User note: "I don't want to see any error after production; fix all"
+  - **Memory.** Each backend process takes 6 requests and 6 uploads at a time, and the others wait their turn. After a minute of waiting the answer is "UEP is very busy right now. Please try again in a minute." A backend pod gets 3 GB instead of 1, 2 CPUs instead of 1, and 640 MB of /tmp.
+  - **Home.** Built in about half the time, and a browser tab nobody looks at no longer asks for it every minute.
+  - **One contractor per site.** Of two people who assign one site, the second is told who has it. The database refuses a second active assignment. Replacing a contractor is Reassign, as before. A site that already has two keeps the newest.
+  - **One decision per health check.** Of two people who decide one result at the same moment, the second is told.
+  - **Sign-in.** An address is held back after 100 failures in a row, for 2 minutes (was 20 and 15 minutes), so an office cannot lock itself out. One account still locks after 5, for 15 minutes.
+  - **Sign-out.** A tab left open signs out after 30 idle minutes. The notifications, activity and access checks kept it signed in.
+  - **ZIP files.** A ZIP of drive test reports is unpacked one workbook at a time.
+  - **API.** `POST /work-items/assign` and `/work-items/{id}/assignment` answer 409 for a site a contractor holds, and 404 for a contractor that does not exist. Any request can answer 503 with `Retry-After`.
+  - **Deploy:** backend and frontend images together and **one migration** (`f3c8e0a2b5d7`). On Kubernetes import the whole new file, not only the image tag: memory, CPU and /tmp change with it. On the single server set `LOGIN_MAX_ATTEMPTS_PER_IP=100` in `.env`, and the server needs 3 GB free for the backend. New optional settings: `MAX_REQUESTS_AT_ONCE`, `MAX_UPLOADS_AT_ONCE`, `REQUEST_WAIT_SECONDS`, `LOGIN_IP_LOCKOUT_SECONDS`.
+
 - **UEP-93: UEP on the phone, to see and to export.** User note: "all users should see their landing page which is customized for mobile and once they click see the list and could get export, customized explorer for mobile, also customized insight (all tabs)"
   - **Screen.** On a phone every role except Admin has pages of its own, not the computer's page made narrow: Home by step of the work (Before drive test, Drive test, Acceptance, Plans), Explorer with the site page, and every Insights report they have on the computer. A number opens its list. Pages with figures fit one screen from 360x640; only lists scroll. Back, the bars and the sheets follow iPhone and Android.
   - **Contractors: sending is on the computer now.** Health checks, drive test reports and the monthly target could be sent from a phone until today. On a phone these pages now say "Open this on the computer". Nothing changed on the computer.

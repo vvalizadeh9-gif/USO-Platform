@@ -28,8 +28,8 @@ data:
   MIGRATION_LOCK_TIMEOUT_SECONDS: "600"
 
   # --- Web server -------------------------------------------------------
-  # Worker processes per backend pod. Each uses roughly 150-250 MB of the
-  # pod's 1Gi memory limit (sizing.yaml).
+  # Worker processes per backend pod. Each uses roughly 450 MB of the pod's
+  # 3Gi memory limit and one of its CPUs (sizing.yaml).
   WEB_CONCURRENCY: "2"
   # Proxies in front of the backend: the cluster's Ingress, then nginx.
   # Used to find the real client address for the per-IP login limit.
@@ -40,6 +40,10 @@ data:
   MAX_UPLOAD_MB: "20"
   # One village's drive test report, the regulator's Excel form or its ZIP.
   MAX_REPORT_MB: "50"
+  # What each worker does at the same time; the rest wait their turn. Together
+  # at most 14 (the database pool has 15). Raising uploads needs a larger /tmp.
+  MAX_REQUESTS_AT_ONCE: "6"
+  MAX_UPLOADS_AT_ONCE: "6"
   LOG_LEVEL: "INFO"
   LOG_FORMAT: "json"
 
@@ -47,7 +51,9 @@ data:
   ACCESS_TOKEN_EXPIRE_MINUTES: "30"
   SESSION_ABSOLUTE_TIMEOUT_MINUTES: "480"
   LOGIN_MAX_ATTEMPTS_PER_USERNAME: "5"
-  LOGIN_MAX_ATTEMPTS_PER_IP: "20"
+  # One address can be a whole office, or the cluster itself.
+  LOGIN_MAX_ATTEMPTS_PER_IP: "100"
+  LOGIN_IP_LOCKOUT_SECONDS: "120"
   LOGIN_ATTEMPT_WINDOW_SECONDS: "900"
   LOGIN_LOCKOUT_SECONDS: "900"
   LOGIN_CAPTCHA_AFTER_FAILURES: "2"

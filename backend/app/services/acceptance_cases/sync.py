@@ -23,6 +23,7 @@ CPM import (``villages.first_seen_at``, else the earliest
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import lru_cache
 from datetime import date, datetime, time
 
 from sqlalchemy import func, select
@@ -65,6 +66,7 @@ def state_for_status(stored_status: str | None) -> str:
     return _STATE_OF_STATUS.get(stored_status or "", STATE_WAITING)
 
 
+@lru_cache(maxsize=8192)
 def at_noon(day: date) -> datetime:
     """A day as a moment that stays on that day in Tehran and in UTC."""
     return datetime.combine(day, time(12), tzinfo=jalali.TEHRAN)

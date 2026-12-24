@@ -2,11 +2,12 @@
 // newer activities (UEP-43b). The list is only ever replaced by the person:
 // a poll counts, it never moves a row under the pointer.
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { BACKGROUND_HEADERS } from '../../../lib/session'
 import api from '../../../api/client'
 import { POLL_MS } from './model'
 
 const EMPTY = { data: null, loading: true, error: false, failure: null, fresh: new Set() }
-const ask = (path, params) => api.get(path, { params }).then((r) => r.data)
+const ask = (path, params, config) => api.get(path, { params, ...config }).then((r) => r.data)
 
 /**
  * @param params  the period and the filter (everything the list is asked)
@@ -49,18 +50,20 @@ export function useActivityFeed(params, live) {
   // regains focus.
   useEffect(() => {
     if (!live) return undefined
-    const check = () => {
+    const check = (config) => {
       if (document.visibilityState !== 'visible' || !data.current) return
       const mine = question.current
-      ask('/kpi/daybook/feed/new', { ...JSON.parse(key), since: data.current.latest_key })
+      ask('/kpi/daybook/feed/new', { ...JSON.parse(key), since: data.current.latest_key }, config)
         .then(({ count }) => mine === question.current && setPending(count))
         .catch(() => {})
     }
-    const timer = setInterval(check, POLL_MS)
-    window.addEventListener('focus', check)
+    // The timer's own reads must not keep an unattended session alive.
+    const timer = setInterval(() => check({ headers: BACKGROUND_HEADERS }), POLL_MS)
+    const back = () => check()
+    window.addEventListener('focus', back)
     return () => {
       clearInterval(timer)
-      window.removeEventListener('focus', check)
+      window.removeEventListener('focus', back)
     }
   }, [live, key])
 

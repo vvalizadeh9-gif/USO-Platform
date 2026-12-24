@@ -177,6 +177,8 @@ def _assign(work_item_id, contractor_id, year, month, day=12):
     from app.models.workitem import Assignment
 
     db = SessionLocal()
+    # One active assignment per site: the next contractor closes the last one's.
+    db.query(Assignment).filter_by(work_item_id=work_item_id).update({"is_active": False})
     db.add(
         Assignment(
             work_item_id=work_item_id,

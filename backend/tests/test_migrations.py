@@ -306,7 +306,7 @@ def test_inconsistent_timestamps_abort_rather_than_guess(engine):
             "INSERT INTO assignments (id, work_item_id, assignment_type, contractor_id, "
             "assigned_at, is_active, created_at, updated_at, returned_at) VALUES "
             "(1, 1, 'dt', 1, now(), true, now(), now(), (now() AT TIME ZONE 'UTC')), "
-            "(2, 1, 'dt', 1, now(), true, now(), now(), (now() AT TIME ZONE 'Asia/Tehran'))"
+            "(2, 1, 'dt', 1, now(), false, now(), now(), (now() AT TIME ZONE 'Asia/Tehran'))"
         ))
 
     with pytest.raises(RuntimeError) as excinfo:
@@ -526,3 +526,24 @@ def test_village_package_links_round_trip_with_links_of_both_kinds(engine):
         assert conn.execute(sa.text("SELECT token FROM submission_package_links")).scalars().all() == ["batch"]
     _upgrade(engine)
     assert nullable()
+
+
+def test_one_active_assignment_keeps_the_newest(engine):
+    """f3c8e0a2b5d7 (UEP-94): a site two contractors held keeps the newest
+    assignment, the one its pages showed; a third is then refused."""
+    _wipe(engine)
+    _upgrade(engine, "e2b7d9f1a4c6")
+    add = sa.text("INSERT INTO assignments (work_item_id, assignment_type, contractor_id, assigned_at, is_active)"
+                  " VALUES (:item, 'official', :contractor, now(), true) RETURNING id")
+    with engine.begin() as conn:
+        site = conn.execute(sa.text("INSERT INTO sites (site_code) VALUES ('S-1') RETURNING id")).scalar()
+        item = conn.execute(sa.text(
+            f"INSERT INTO work_items (site_id, site_type, current_stage) VALUES ({site}, 'New', 'Assigned')"
+            " RETURNING id")).scalar()
+        contractor = conn.execute(sa.text("INSERT INTO contractors (name, type, active) VALUES ('A', 'drive_test', true) RETURNING id")).scalar()
+        newest = [conn.execute(add, {"item": item, "contractor": contractor}).scalar() for _ in range(2)][-1]
+    _upgrade(engine, "f3c8e0a2b5d7")
+    with engine.connect() as conn:
+        assert conn.execute(sa.text("SELECT id FROM assignments WHERE is_active")).scalars().all() == [newest]
+    with pytest.raises(sa.exc.IntegrityError), engine.begin() as conn:
+        conn.execute(add, {"item": item, "contractor": contractor})

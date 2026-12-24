@@ -24,7 +24,7 @@ from app.core.deps import (
     PM,
     get_current_user,
 )
-from app.models.reference import User
+from app.models.reference import Contractor, User
 from app.models.workitem import (
     Assignment,
     DriveTest,
@@ -147,6 +147,23 @@ def _assert_assignable(
         raise HTTPException(400, str(exc)) from None
 
 
+def _assert_free(wi: WorkItem) -> None:
+    """A site a contractor already holds is not in the Assign list. It gets
+    here from a page opened before somebody else assigned it; replacing that
+    contractor is Reassign, which asks for a reason."""
+    held = next((a for a in wi.assignments if a.is_active and a.returned_at is None), None)
+    if held is not None:
+        label = wi.site.site_code if wi.site else f"Work item {wi.id}"
+        raise HTTPException(
+            409, f"{label} is already assigned to {held.contractor.name}. Refresh the page and try again."
+        )
+
+
+def _assert_contractor(db: Session, contractor_id: int) -> None:
+    if db.get(Contractor, contractor_id) is None:
+        raise HTTPException(404, "Contractor not found")
+
+
 def _now() -> datetime:
     return datetime.now(timezone.utc)
 
@@ -174,12 +191,14 @@ def create_assignment(
     db: Session = Depends(get_db),
     user: User = Depends(require_access(F.DT_ASSIGNMENT, "edit")),
 ):
-    """PM or Coordinator assigns the work item. Deactivates prior assignment."""
+    """PM or Coordinator assigns the work item. A returned assignment is closed."""
+    _assert_contractor(db, payload.contractor_id)
+    dt_workflow.lock_sites(db, [work_item_id])
     wi = _load_work_item(work_item_id, db, user)
     _assert_assignable(db, wi, payload.assignment_type)
-    for prev in wi.assignments:
-        if prev.is_active:
-            prev.is_active = False
+    if wi.id not in dt_workflow.new_village_ids(db, [wi.id]):
+        _assert_free(wi)
+    dt_workflow.hand_over(db, wi)
 
     # Associate through the relationship so the loaded collection stays
     # consistent and refresh_stage below sees the new active assignment.
@@ -221,6 +240,7 @@ def return_to_coordinator(
     queue can see exactly which sites bounced back and why; creating a new
     assignment (single or bulk) naturally supersedes the flag.
     """
+    dt_workflow.lock_sites(db, [work_item_id])
     wi = _load_work_item(work_item_id, db, user)
     active = next((a for a in wi.assignments if a.is_active), None)
     if active is None:
@@ -273,6 +293,7 @@ def bulk_assign(
     """
     if payload.assignment_type not in ("first", "official"):
         raise HTTPException(400, "assignment_type must be 'first' or 'official'")
+    _assert_contractor(db, payload.contractor_id)
 
     assigned = 0
     # What this batch created and what it replaced, per site: the record an
@@ -284,16 +305,15 @@ def bulk_assign(
     ids = list(dict.fromkeys(payload.work_item_ids))  # de-dupe, preserve order
     # A site back in Assign only for villages CPM added later is assigned for
     # those villages alone, and keeps its DT done (UEP-14 §4).
+    dt_workflow.lock_sites(db, ids)
     new_villages = dt_workflow.new_village_ids(db, ids)
     villages_recorded = 0
     for wid in ids:
         wi = _load_work_item(wid, db, user)
         if wid not in new_villages:
             _assert_assignable(db, wi, payload.assignment_type)
-        replaced[str(wi.id)] = [prev.id for prev in wi.assignments if prev.is_active]
-        for prev in wi.assignments:
-            if prev.is_active:
-                prev.is_active = False
+            _assert_free(wi)
+        replaced[str(wi.id)] = dt_workflow.hand_over(db, wi)
         # Associate through the relationship (not a raw db.add) so the loaded
         # collection stays consistent and refresh_stage sees the new row.
         new = Assignment(
@@ -484,6 +504,7 @@ def _submit_drive_test(db: Session, user: User, work_item_id: int, execution_dat
                        comment: str | None = None) -> dict:
     if user.role.name == CONTRACTOR:
         check(user, F.MY_DRIVE_TESTS, "edit")  # Their own tab decides too.
+    dt_workflow.lock_sites(db, [work_item_id])
     wi = _load_work_item(work_item_id, db, user)
     _require_active_assignment(wi, user)
     villages = dt_ssv.report_villages(db, [wi.id]).get(wi.id, {})
@@ -572,7 +593,8 @@ def review_drive_test(
         raise HTTPException(400, "decision must be Approved, Rejected or Returned")
     if payload.decision != "Approved" and workflow_reasons.note_missing(db, DT_SEND_BACK, payload.comment):
         raise HTTPException(422, workflow_reasons.NOTE_REQUIRED)
-    _load_drive_test(drive_test_id, db, user)  # 404 when out of scope
+    # 404 when out of scope. The site first, like everyone who changes it.
+    dt_workflow.lock_sites(db, [_load_drive_test(drive_test_id, db, user).work_item_id])
     # Locked until this decision is committed, so two people deciding one drive
     # test at the same moment take turns and the second hears it is decided.
     dt = db.execute(
