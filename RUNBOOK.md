@@ -612,15 +612,41 @@ help rather than editing the table.
 
 ---
 
+## When something is wrong, who is told
+
+**UEP tells the admins itself.** Once an hour it checks the backup, the
+database version, HTTPS, the pods, errors (10 in an hour) and slow pages (10 of
+more than 10 seconds in an hour). A new problem is one email to every active
+Admin who has an email address, and one more when it is over. It needs
+`SMTP_HOST` (`.env`, or the ConfigMap on Kubernetes) and an email address on
+the admins' accounts.
+
+**When UEP is down, it cannot send anything.** Something outside has to ask.
+Give IT's monitoring this check, every minute, alarm after 3 failures:
+
+| | |
+|---|---|
+| Address | `https://<host name>/api/health/ready` |
+| Good | status 200 within 5 seconds |
+| Means | the website, the API and the database all work |
+
+Without a monitoring system, run it from any other machine that is always on:
+
+```
+*/5 * * * * curl -fsS -m 10 -o /dev/null https://<host name>/api/health/ready || echo "UEP does not answer" | mail -s "UEP is down" you@example.com
+```
+
+---
+
 ## Routine maintenance
 
 | How often | What |
 |---|---|
-| Daily (automatic) | Backups, via cron. Check `backups/backup.log` occasionally. |
-| Weekly | Glance at Admin → System Health. |
+| Daily (automatic) | Backups, via cron. A missed night is emailed to the admins and stays on Admin > Today. |
+| Weekly | Glance at Admin > System, and read the open Dependabot pull requests. |
 | **Every 6 months** | **Do a restore drill.** See `BACKUP-RUNBOOK.md`. This is the one that gets skipped, and the one that matters. |
 | Every 6–12 months | Update the pinned base image digests in the two `Dockerfile`s. Pinning means security updates do not arrive on their own. |
-| Before Node 20 / Python 3.12 end of life | Move to newer base images. Both fall inside this platform's expected lifetime. |
+| Before April 2028 (Node 24) and October 2028 (Python 3.12) | Move to newer base images. Both dates fall inside this platform's expected lifetime. |
 
 ### Updating a pinned base image
 

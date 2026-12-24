@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- **Production readiness: the fixes of the audit of 24 December.** User note: "make UEP ready for production and make it 100 from 64"
+  - **Import and Home.** A CPM file that changes the type of a site with a launch date is accepted again. The first Home after an import opened 14,000 acceptance cases one by one inside the page; the import does that now, in groups. Home loads less for everyone.
+  - **Waiting days changed.** A village handed in before UEP waits from its drive test date on every page. Home and Status counted from the day of the import. Old villages therefore show as late on Home from the first day. No status changes, only the days.
+  - **Two people at once.** A drive test can be decided once: the second person is told it was already decided. The same form sent twice at the same moment gets an answer, not an error. A fix can move to a team that already closed one on the same check. My health check shows every open check, however old.
+  - **Map.** On PostgreSQL the village counts of the province detail left the server as text. They are numbers now.
+  - **Backup.** `scripts/backup.sh` checks that the file can be read, copies it encrypted to another place, restores it as a test every Sunday, and tells UEP. It can also run between the nights. A failed copy stops with an error. BACKUP-RUNBOOK.md has the setup, and the part for Kubernetes.
+  - **Alerts.** Admins get an email when a problem starts and when it ends: backup late or not copied, daily jobs, disk, sign-in without HTTPS, slow pages. Checked every hour.
+  - **Server.** A query has a time limit, PostgreSQL is tuned, log files have a size limit, answers are sent compressed (the submissions list is 35 KB instead of 1 MB). In Kubernetes HTTPS is on.
+  - **Libraries.** Python, Node 24, nginx, PyJWT, Pillow, axios, react-router, vite and vitest are current.
+  - **Tests.** The backend suite also runs on PostgreSQL. Production images are built only after the tests pass.
+  - **Screens.** Rollout today: the Monday button has its style and the chart fits a small laptop. Explorer: the late days are whole. Monthly plan: many regions no longer push the page sideways. Drive test history: step names do not touch. Long province names are shortened by words. Admin shows the real sign-in page. A page that is refused says why. IBM Plex is removed.
+  - **Deploy:** backend and frontend images together and **two migrations** (`d1a6c8e0f3b5`, `e2b7d9f1a4c6`). New optional settings: the database limits in `backend/.env.example`; the alerts use the mail settings of the daily digest. On the single server: recreate the database container once for its new settings, fill in `scripts/backup.env` and renew the crontab lines from BACKUP-RUNBOOK.md. In Kubernetes: section 13 of KUBERNETES-RUNBOOK.md, before go-live.
+
 - **UEP-92: Budget, the big picture of the ICT budget.** User note: "the CEO wants the big picture: the total budget, then the yearly budget, against assigned, on air, drive test, accepted and depreciated, and how much moved to another year"
   - **Screen.** Insights > Budget has four tabs. **Budget** compares the allocated budget of each year with the assigned budget, used, drive test, accepted and depreciated, as bars or as a map of the money, with every gap named. **Moves year by year** shows the budget that did not fit its year and where it went. **Provinces** shows who did what on the map of Iran, for one year or all. **Sources** holds the Excel files.
   - **Files.** Allocated budget, price book, extra costs and the ICT depreciated list go in as Excel, on Sources or on Admin > Data. UEP recognises the file, shows what changes, and saves nothing until every row is right. A new file takes the place of the old one; taking it out brings the old one back. Sites, on-air dates, drive tests and approvals come from UEP.

@@ -105,7 +105,7 @@ def dt_results_to_review(ctx: QueueContext) -> list[PendingItem]:
 def _drive_tests_owed(ctx: QueueContext, status: str, since_key: str) -> list[PendingItem]:
     """A contractor's own To Do rows, or for staff every contractor's."""
     rows = (
-        hc_queues.contractor_dt_todo(ctx.db, ctx.user)
+        ctx.own_drive_tests
         if ctx.is_contractor
         else hc_queues.dt_in_progress(ctx.db, ctx.user, ctx.work_items)
     )

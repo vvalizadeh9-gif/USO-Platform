@@ -14,8 +14,6 @@
     "lint:css": "stylelint \"src/**/*.css\""
   },
   "dependencies": {
-    "@fontsource/ibm-plex-mono": "^5.3.2",
-    "@fontsource/ibm-plex-sans": "^5.3.0",
     "@fontsource/inter": "^5.3.2",
     "@fontsource/poppins": "^5.3.1",
     "axios": "^1.7.9",
@@ -38,9 +36,9 @@
     "eslint-plugin-react-hooks": "^5.1.0",
     "eslint-plugin-react-refresh": "^0.4.16",
     "globals": "^15.14.0",
-    "jsdom": "^25.0.1",
+    "jsdom": "^31.3.0",
     "stylelint": "^16.26.1",
     "vite": "^7.1.14",
-    "vitest": "^3.2.6"
+    "vitest": "^5.1.2"
   }
 }

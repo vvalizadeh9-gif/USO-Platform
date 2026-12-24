@@ -34,6 +34,20 @@ os.environ.setdefault("SESSION_COOKIE_SECURE", "true")
 # would fail the suite rather than quietly write somewhere (statelessness).
 os.environ["UPLOAD_DIR"] = str(Path(tempfile.gettempdir()) / "uep-no-uploads-dir-must-not-be-used")
 
+# The suite runs on SQLite, which is quick and needs nothing installed. CI runs
+# it once more on PostgreSQL, the database UEP really uses, with
+# UEP_TEST_SUITE_URL. Every module names its own SQLite file before it imports
+# the application; here that line is ignored, so the modules stay as they are.
+if os.environ.get("UEP_TEST_SUITE_URL"):
+    os.environ["DATABASE_URL"] = os.environ["UEP_TEST_SUITE_URL"]
+    _set = type(os.environ).__setitem__
+
+    def _keep_database_url(environ, key, value):
+        if key != "DATABASE_URL":
+            _set(environ, key, value)
+
+    type(os.environ).__setitem__ = _keep_database_url
+
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 
 # A small, synthetic CPM workbook lives in tests/fixtures/ and is committed to
@@ -121,9 +135,9 @@ def create_schema() -> None:
     """
     from alembic import command
     from alembic.config import Config
-    from sqlalchemy import text
+    from sqlalchemy import inspect, text
 
-    from app.core.database import Base, engine
+    from app.core.database import engine
 
     # Start from nothing: previous modules in the same session share this engine.
     # Foreign-key enforcement is off for the wipe itself: a module that turned
@@ -133,10 +147,14 @@ def create_schema() -> None:
     if engine.dialect.name == "sqlite":
         with engine.connect() as conn:
             conn.exec_driver_sql("PRAGMA foreign_keys=OFF")
-            Base.metadata.drop_all(bind=conn)
+            # What is in the file, not what the models imported so far name.
+            for name in inspect(conn).get_table_names():
+                conn.exec_driver_sql(f'DROP TABLE "{name}"')
             conn.commit()
     else:
-        Base.metadata.drop_all(bind=engine)
+        with engine.begin() as conn:
+            conn.execute(text("DROP SCHEMA public CASCADE"))
+            conn.execute(text("CREATE SCHEMA public"))
     with engine.begin() as conn:
         conn.execute(text("DROP TABLE IF EXISTS alembic_version"))
 

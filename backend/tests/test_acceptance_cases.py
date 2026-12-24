@@ -4,7 +4,7 @@ What is protected, by the brief's sections:
 
 * **Rules** (§4.2, §5.6): days in basket, the stale-comment rule, the age
   buckets, the backfill mapping, and the waiting start (Submissions sent_at,
-  else the app's DT approval, else the first import -- never CPM's DT date).
+  else the app's DT approval, else CPM's drive-test date, else the first import).
 * **States** (§4.2): three only; waiting is the contractor's basket; a
   rejection lands in its category's basket; Fixed returns it and resets the
   clock; approved leaves the inbox.
@@ -221,8 +221,11 @@ def test_backfill_mapping_and_waiting_start():
     assert sync.waiting_start(1, dt, date(2026, 9, 30), facts) == date(2026, 10, 1)
     assert sync.waiting_start(2, dt, date(2026, 9, 30), facts) == date(2026, 10, 10)
     assert sync.waiting_start(2, None, date(2026, 9, 30), facts) == date(2026, 9, 30)
-    # Legacy: first_seen_at, else the first import, never CPM's DT date.
-    assert sync.legacy_date(None, None, facts, date(2026, 11, 20)) == date(2026, 9, 30)
+    # Legacy: CPM's drive-test date, else first_seen_at, else the first import.
+    today = date(2026, 11, 20)
+    assert sync.legacy_date(date(2023, 3, 5), None, None, facts, today) == date(2023, 3, 5)
+    assert sync.legacy_date(None, None, None, facts, today) == date(2026, 9, 30)
+    assert sync.legacy_date(date(2027, 1, 1), None, None, facts, today) == date(2026, 9, 30)  # a typing mistake
 
 
 def test_required_fields_per_choice():
@@ -249,12 +252,40 @@ def test_pm_inbox_holds_the_open_universe_cases(client, who):
     assert rows[V["a1"]]["basket_owner"] == "Contractor A"
 
 
-def test_waiting_starts_at_sent_then_dt_approval_never_the_cpm_date(client, who):
+def rules_today():
+    from app.services.acceptance_cases import rules
+
+    return rules.tehran_today()
+
+
+def _dt_date(village_id):
+    from app.models.workitem import Village
+
+    with SessionLocal() as db:
+        return db.get(Village, village_id).work_item.dt_date_gregorian.isoformat()
+
+
+def test_waiting_starts_at_sent_then_dt_approval_then_the_cpm_date(client, who):
     rows = _rows(_inbox(client, who["pm"]))
     assert rows[V["sent"]]["days_in_basket"] == 30
     assert rows[V["app"]]["days_in_basket"] == 10
-    assert rows[V["a2"]]["days_in_basket"] == 20      # legacy: first seen
-    assert all(r["days_in_basket"] < 100 for r in rows.values())   # no "4,341 d"
+    # Legacy: the drive test CPM reports, as Acceptance and Explorer count it.
+    tested = date.fromisoformat(_dt_date(V["a2"]))
+    assert rows[V["a2"]]["days_in_basket"] == (rules_today() - tested).days
+
+
+def test_a_case_opened_before_the_rule_moves_to_its_drive_test(client, who):
+    from app.models.acceptance_case import AcceptanceCase
+    from app.services.acceptance_cases import sync
+
+    with SessionLocal() as db:
+        case = db.query(AcceptanceCase).filter_by(village_id=V["a2"], authority="ICT").one()
+        right, case.state_since = case.state_since, date(2026, 9, 30)
+        db.commit()
+        sync.refresh_waiting_starts(db, rules_today())
+        db.commit()
+        db.refresh(case)
+        assert case.state_since == right
 
 
 def test_every_open_case_without_a_comment_is_flagged(client, who):

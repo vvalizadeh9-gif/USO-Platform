@@ -72,11 +72,29 @@ def _path(digest: str) -> str:
     return f"acceptance/{digest[:2]}/{digest[2:4]}/{digest}.pdf"
 
 
+def _work_item(db, digest: str):
+    """A real work item, for the rows that must belong to one."""
+    from app.models.workitem import Site, WorkItem
+
+    site = Site(site_code=digest[:12])
+    db.add(site)
+    db.flush()
+    item = WorkItem(site_id=site.id, site_type="Greenfield", current_stage="New")
+    db.add(item)
+    db.flush()
+    return item
+
+
 def _acceptance_evidence(db, digest: str) -> None:
     from app.models.acceptance_workflow import AcceptanceEvidence, AcceptanceSubmission
 
+    from app.models.workitem import Village
+
+    village = Village(work_item_id=_work_item(db, digest).id, village_code=digest[:12])
+    db.add(village)
+    db.flush()
     submission = AcceptanceSubmission(
-        village_id=1, authority="ICT", round_no=1, letter_number="L-1",
+        village_id=village.id, authority="ICT", round_no=1, letter_number="L-1",
         source="Coordinator", review_status="Pending", submitted_at=NOW,
     )
     db.add(submission)
@@ -88,10 +106,13 @@ def _acceptance_evidence(db, digest: str) -> None:
 
 
 def _drive_test_evidence(db, digest: str) -> None:
-    from app.models.workitem import DriveTestEvidence
+    from app.models.workitem import DriveTest, DriveTestEvidence
 
+    test = DriveTest(work_item_id=_work_item(db, digest).id)
+    db.add(test)
+    db.flush()
     db.add(DriveTestEvidence(
-        drive_test_id=1, sha256=digest, stored_path=_path(digest),
+        drive_test_id=test.id, sha256=digest, stored_path=_path(digest),
         original_filename="route.pdf", size_bytes=8, uploaded_at=NOW,
     ))
 

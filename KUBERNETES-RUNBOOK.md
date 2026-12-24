@@ -2,7 +2,7 @@
 
 This guide takes you from nothing to UEP running on IT's shared cluster, and covers the routine jobs after that. It is written for someone who is not a programmer.
 
-**How to read it.** One action per numbered step. After each step, **"You should see"** tells you what success looks like. If you see something else, stop and look in [section 13](#13-common-problems).
+**How to read it.** One action per numbered step. After each step, **"You should see"** tells you what success looks like. If you see something else, stop and look in [section 14](#14-common-problems).
 
 **Rancher first.** Every routine step is done in **Rancher** (the web panel IT gave you). A `kubectl` command is given second, for when you have it. Steps marked **🖥 Admin server** need a live connection to the cluster, which does not work over your VPN — do those from the Admin server, or use the Rancher alternative given.
 
@@ -60,7 +60,7 @@ Four values differ per site. They live in **one file**, [`deploy/k8s/site.env`](
 
 | Line in `site.env` | What to put | Where to get it |
 |---|---|---|
-| `REGISTRY=` | `ghcr.io/vvalizadeh9-gif` (the default) — or IT's registry | IT. Hint: in Rancher, open any other team's Deployment and look at its image — the part before the image name is their registry |
+| `REGISTRY=` | Already `ghcr.io/vvalizadeh9-gif`. Change it only for IT's registry | IT. Hint: in Rancher, open any other team's Deployment and look at its image — the part before the image name is their registry |
 | `HOSTNAME=` | The web address users will type, without `https://` | IT (part of the Ingress ticket, [section 7](#7-ask-it-for-the-web-address-ingress)). Leave the placeholder until you have it — everything else works without it |
 | `INGRESS_CLASS=` | The Ingress class name | IT |
 | `DB_HOST=` | The database server's full name or IP as seen from the cluster | IT. `t3vl1177` alone may not be found from inside the cluster |
@@ -86,7 +86,7 @@ The images are built on GitHub — you never need Docker.
 
 4. **Make both packages public (once).** On GitHub: your profile picture → **Your profile** → **Packages** → `uep-backend` → **Package settings** → **Danger Zone** → **Change visibility** → **Public**. Repeat for `uep-frontend`. The images hold no secrets (passwords only ever live in the cluster's Secret), and the code is already public.
    *You should see:* the package page no longer says **Private**.
-5. **Check the cluster can reach GitHub.** This is what your small test app on 23 Nov checks. If the cluster cannot reach `ghcr.io`, pods will show `ImagePullBackOff` ([section 13](#13-common-problems)) — then use IT's registry below.
+5. **Check the cluster can reach GitHub.** This is what your small test app on 23 Nov checks. If the cluster cannot reach `ghcr.io`, pods will show `ImagePullBackOff` ([section 14](#14-common-problems)) — then use IT's registry below.
 
 **If `REGISTRY` is IT's registry** — two ways to get the images there:
 
@@ -161,9 +161,9 @@ Until IT has added the web address, deploy **everything except the Ingress** —
    *You should see:* a list of created objects, all green: ConfigMap `uep-config`, ConfigMap `uep-site`, Service `backend`, Service `frontend`, Deployment `backend`, Deployment `frontend`.
 5. **When IT has added the web address** ([section 7](#7-ask-it-for-the-web-address-ingress)): put the host name and Ingress class in `site.env` (section 2), take the newest green build, and import the full `uep-k8s-<tag>.yaml` the same way. Importing again is safe: unchanged objects stay as they are.
 
-*kubectl alternative:* `kubectl apply -f uep-k8s-<tag>-no-ingress.yaml`, later `kubectl apply -f uep-k8s-<tag>.yaml`. From a checkout of the repository, `kubectl apply -k deploy/k8s/` applies everything at once (put the image tag in `deploy/k8s/kustomization.yaml` under `images:` first).
+*kubectl alternative:* `kubectl apply -f uep-k8s-<tag>-no-ingress.yaml`, later `kubectl apply -f uep-k8s-<tag>.yaml`. From a checkout of the repository, with kubectl 1.31 or newer, `kubectl apply -k deploy/k8s/` applies everything at once (put the image tag in `deploy/k8s/kustomization.yaml` under `images:` first).
 
-If Rancher refuses the import with `exceeded quota` or `must specify …`, see [section 13](#13-common-problems).
+If Rancher refuses the import with `exceeded quota` or `must specify …`, see [section 14](#14-common-problems).
 
 ---
 
@@ -213,12 +213,12 @@ Send IT a **cluster modification request** with this text (fill in the two blank
 > - Request body limit: **55 MB** (contractors upload drive test reports of about 27 MB)
 > - Proxy read and send timeouts: **600 seconds** (a full monthly CPM import takes several minutes)
 > - Request buffering: off, if your controller supports it
-> - TLS: a certificate for the host name, please — as Secret **uep-tls** in prd-uep, or terminated at your controller
+> - HTTPS only: a certificate for the host name, please, as Secret **uep-tls** in prd-uep, with plain HTTP redirected
 > - Please tell us the **Ingress class** name to use.
 >
 > Our manifest is ready (`deploy/k8s/ingress.yaml`, with ingress-nginx annotations for the settings above). We can apply it ourselves if you give the class name and host, or you can create it.
 
-When IT answers: host name and class go in `site.env` (section 2). If IT gave a certificate as `uep-tls`, remove the `# ` from the `tls:` block in `deploy/k8s/ingress.yaml` and put the host name there too. Then step 5.5.
+When IT answers: host name and class go in `site.env` (section 2). HTTPS is already on in `deploy/k8s/ingress.yaml` and reads the certificate from the Secret `uep-tls`: if the browser warns about the certificate, that Secret is missing or wrong. Never open UEP to users over plain HTTP. Then step 5.5.
 
 ---
 
@@ -324,7 +324,21 @@ Practice deploys use the real database `uep_prd` (there is no test database), so
 
 ---
 
-## 13. Common problems
+## 13. Before go-live
+
+| | Who |
+|---|---|
+| `site.env` has no `CHANGE_ME` left (section 2) | you, with IT's answers |
+| `https://<host name>` opens without a certificate warning, and `http://` turns into it | IT |
+| The database backup is confirmed in writing, and our own copy runs (`BACKUP-RUNBOOK.md`, "When the database is on IT's server") | IT, you |
+| IT's monitoring asks `/api/health/ready` (`RUNBOOK.md`, "When something is wrong") | IT |
+| `SMTP_HOST` and `MAIL_FROM` are in the ConfigMap, and the admins have an email address in UEP | you |
+| The practice data is gone (section 12) and the first admin's password is changed (section 8) | you |
+| Admin > System says **UEP is up**, with no problem under it | you |
+
+---
+
+## 14. Common problems
 
 | What you see | What it means | What to do |
 |---|---|---|

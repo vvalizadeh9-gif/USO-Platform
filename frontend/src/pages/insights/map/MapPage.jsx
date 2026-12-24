@@ -82,7 +82,7 @@ export default function MapPage() {
       exporting={busy}
       here={here}
     >
-      {error && <InsightsFailed onRetry={reload} what="The map" />}
+      {error && <InsightsFailed error={error} onRetry={reload} what="The map" />}
       {!error && !model && <MapBones />}
       {!error && model && <Board model={model} view={view} paused={details} onOpen={() => setDetails(true)} />}
       {details && model && <MapDetails model={model} mayExport={mayExport} onClose={() => setDetails(false)} />}

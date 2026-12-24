@@ -2,6 +2,7 @@ import Glyph from '../../components/insights-kit/Glyph'
 import { useTip } from '../../components/insights-kit/tip'
 import { useOpenSite } from './sitePanelContext'
 import { plural } from './words'
+import ProvinceCell from '../../components/ProvinceCell'
 import { provinceName } from '../../lib/provinceNames'
 
 /** Persian text, in its own direction. */
@@ -96,7 +97,7 @@ export const siteColumn = (chip) => ({
   key: 'site', label: 'Site', className: chip ? 'dta-c-site' : 'dta-c-code', cell: (row) => <SiteCell site={row}>{chip?.(row)}</SiteCell>,
 })
 export const VILLAGES_COLUMN = { key: 'villages', label: 'Villages', className: 'dta-c-villages', cell: (row) => <VillagesCell villages={row.villages} /> }
-export const PROVINCE_COLUMN = { key: 'province', label: 'Province', className: 'dta-c-province', cell: (row) => provinceName(row.province) }
+export const PROVINCE_COLUMN = { key: 'province', label: 'Province', className: 'dta-c-province', cell: (row) => <ProvinceCell name={row.province} /> }
 
 /** The head of a waiting column: "Waiting of 2 days". */
 export const waitLabel = (name, allowed) => (

@@ -51,7 +51,7 @@ several rules that look arbitrary are deliberate.
 |---|---|
 | Backend | Python 3.12, FastAPI, SQLAlchemy 2.0, Alembic, psycopg 3 |
 | Database | PostgreSQL 16 |
-| Frontend | React 18, Vite 6 |
+| Frontend | React 18, Vite 7 |
 | Serving | nginx, reverse-proxying `/api/` to the backend |
 | Deployment | Docker Compose on a Linux server |
 
@@ -154,8 +154,8 @@ cd backend
 .venv/bin/pytest
 ```
 
-That gives **167 passed, 10 skipped**. The ten skips are migration tests that
-need a real PostgreSQL. To run those too:
+All of them pass, about 2,800, except a few that say they need a real
+PostgreSQL and are skipped. To run those too:
 
 ```bash
 # A scratch database — its contents are destroyed by the tests.
@@ -167,11 +167,14 @@ UEP_TEST_POSTGRES_URL="postgresql+psycopg://uep:test@localhost:5433/uep_test" \
   .venv/bin/pytest
 ```
 
-That gives **177 passed**, which is what GitHub Actions runs on every push and
-pull request.
+The suite runs on a throwaway SQLite file, so no database is needed for ordinary
+work. GitHub Actions runs it on every push and pull request, and once more on
+PostgreSQL, the database UEP really uses. To do that here, one file at a time:
 
-Everything except the migration tests runs against a throwaway SQLite file, so
-no database is needed for ordinary work.
+```bash
+UEP_TEST_SUITE_URL="postgresql+psycopg://uep:test@localhost:5433/uep_test" \
+  .venv/bin/pytest tests/test_home.py
+```
 
 ### The CPM test fixture
 

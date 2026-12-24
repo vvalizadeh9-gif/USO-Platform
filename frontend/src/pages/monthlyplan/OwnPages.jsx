@@ -83,7 +83,7 @@ export function CoordinatorPage() {
   const asked = KEYS.some((k) => me.streams[k].status === 'Commented')
   const word = !next.assigned ? 'The PM has not set your PIP yet' : asked ? 'Your answer is with the PM' : 'Your PIP is approved'
   return (
-    <InsightsPage title={title} className="pb-page pl-page" aside={<b>{me.regions.join(', ')}</b>}>
+    <InsightsPage title={title} className="pb-page pl-page" aside={<b title={me.regions.join(', ')}>{regionsText(me.regions)}</b>}>
       {message}
       <div className="pb-cards">
         {STREAMS.map((x, i) => {
@@ -104,6 +104,9 @@ export function CoordinatorPage() {
     </InsightsPage>
   )
 }
+
+/** Four or more names do not fit beside the title on a small laptop. */
+const regionsText = (regions) => (regions.length > 3 ? `${regions.length} regions` : regions.join(', '))
 
 /** A contractor: shares its target, then sees the PIP the PM has set. */
 export function ContractorPage() {

@@ -1,6 +1,6 @@
 /* A site's path and history (UEP-83, work-kit/SitePath and SiteStory). */
 .ss-path { position: relative; display: grid; grid-template-columns: repeat(4, 1fr); margin: 4px 0 16px; text-align: center; }
-.ss-path span { position: relative; display: grid; justify-items: center; align-content: start; gap: 4px; color: var(--uep-hm-sub); line-height: 18px; white-space: nowrap; }
+.ss-path span { position: relative; display: grid; justify-items: center; align-content: start; gap: 4px; color: var(--uep-hm-sub); padding-inline: 4px; line-height: 18px; text-wrap: balance; }
 .ss-path span b { display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--uep-radius-pill); background: var(--uep-ik-off); box-shadow: 0 0 0 4px var(--uep-hm-card); }
 .ss-path .is-past { color: var(--uep-hm-ink); }
 .ss-path .is-past b { background: var(--uep-ik-done); color: var(--uep-hm-card); }

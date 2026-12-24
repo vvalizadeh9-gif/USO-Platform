@@ -19,10 +19,12 @@ from sqlalchemy import (
     Boolean,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     String,
     Text,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -124,8 +126,13 @@ class HcRemediation(Base):
 
     __tablename__ = "hc_remediations"
     __table_args__ = (
-        UniqueConstraint(
-            "hc_task_id", "problem_category_id", name="uq_hc_remediation_task_category"
+        # One *open* fix per category on a task. A closed one stays as history
+        # and does not stop a later fix moving to the same team.
+        Index(
+            "uq_hc_remediation_open_category", "hc_task_id", "problem_category_id",
+            unique=True,
+            postgresql_where=text("closed_at IS NULL"),
+            sqlite_where=text("closed_at IS NULL"),
         ),
     )
 

@@ -93,7 +93,10 @@ export const serverDay = () => new Date().toISOString().slice(0, 10)
 
 function Backup({ data, reload }) {
   const [busy, run] = useDone(reload)
-  const { age_days: days } = data.backup
+  const { age_days: days, automatic } = data.backup
+  // It runs by itself: pressing a button would hide that it stopped.
+  if (automatic) return <Row icon="database" title={`No backup for ${plural(days, 'day')}`} note="The nightly backup stopped. The reason is in backups/backup.log on the server."
+    acts={<span className="adm-todo-nights"><Nights days={days} /></span>} />
   return <Row icon="database" title={days === null ? 'No backup was ever confirmed' : `No backup confirmed for ${plural(days, 'day')}`} note="Ask the database team if last night’s backup ran. Then tell UEP."
     acts={<><span className="adm-todo-nights"><Nights days={days ?? Infinity} /></span><Go disabled={busy} onClick={() => run(() => api.put('/admin/system-health/backup-confirmation', { date: serverDay(), note: null }), 'Backup confirmed')}>It ran last night</Go></>} />
 }

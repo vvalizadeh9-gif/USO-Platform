@@ -15,7 +15,8 @@ success, and the file is empty — or it is fine but nobody knows the command to
 get the data back, and they are learning it for the first time at 9pm during an
 outage.
 
-The only way to know your backups work is to restore one and look at it. There
+The script restores a backup by itself every Sunday and compares it. That shows
+the file is good. It does not show that **you** can do it under pressure. There
 are step-by-step instructions for doing that safely, without touching the live
 system, in [Practising a restore](#practising-a-restore-do-this-every-six-months).
 **Do it every six months.** Put it in a calendar now.
@@ -26,11 +27,16 @@ system, in [Practising a restore](#practising-a-restore-do-this-every-six-months
 
 | | |
 |---|---|
-| `scripts/backup.sh` | Backs up the database, which includes every uploaded file. Rotates old ones. |
-| `scripts/restore.sh` | Puts it back. Asks for confirmation first. |
+| `scripts/backup.sh` | Backs up the database, which includes every uploaded file. Tests the restore, puts an encrypted copy on another machine, tells UEP, rotates old ones. |
+| `scripts/restore.sh` | Puts it back, from a local file or an encrypted copy. Asks for confirmation first. |
+| `backup.env` | Your settings: where the second copy goes and its key. Made from `scripts/backup.env.example`. |
 | `backups/daily/` | One dump per night, the last **14** kept. |
+| `backups/between/` | A dump every four hours in the day, **2 days** kept. |
 | `backups/weekly/` | Every Sunday's dump, kept **3 months**. |
 | `backups/pre-restore/` | A safety copy taken automatically before any restore. |
+| the other machine | An encrypted copy of every dump, kept **3 months**. |
+
+**What you can lose:** at most the last four hours of a working day.
 
 Two levels of retention because problems are found at two speeds. Someone
 noticing a bad CPM import the next morning needs yesterday's; someone noticing
@@ -77,19 +83,51 @@ megabytes. **If it is a few kilobytes, something is wrong** — the script refus
 anything under 1 KB, but a suspiciously small file is worth investigating rather
 than accepting.
 
-### 2. Run it every night
+### 2. Put a second copy on another machine
+
+**This matters more than anything else in this document.** A backup on the same
+server protects you from a mistaken deletion or a bad import, and from nothing
+else. If that machine's disk fails, or someone gets into it and encrypts
+everything, the backups go with it.
+
+```bash
+cp scripts/backup.env.example backup.env && chmod 600 backup.env
+openssl rand -base64 48 > /root/uep-backup.key && chmod 600 /root/uep-backup.key
+```
+
+In `backup.env` set `BACKUP_COPY_TO` (a mounted share such as
+`/mnt/nas/uep-backups`, or `user@other-host:/folder` over SSH) and
+`BACKUP_KEY_FILE=/root/uep-backup.key`.
+
+> **Keep a second copy of that key file away from this server**, such as in the
+> company's password safe. Without it nobody can open the copies.
+
+Then run it once with the restore test:
+
+```bash
+./scripts/backup.sh --test
+```
+
+You should see `Restore test passed: …`, `Encrypted copy checked in …` and
+`Backup complete.`
+
+### 3. Run it by itself
 
 ```bash
 crontab -e
 ```
 
-Add this line, with the real path:
+Add these lines, with the real path:
 
 ```
-30 2 * * * cd /path/to/USO-Platform && ./scripts/backup.sh >> backups/backup.log 2>&1
+PATH=/usr/local/bin:/usr/bin:/bin
+30 2 * * *      cd /path/to/USO-Platform && ./scripts/backup.sh >> backups/backup.log 2>&1
+0 8-20/4 * * *  cd /path/to/USO-Platform && ./scripts/backup.sh --between >> backups/backup.log 2>&1
 ```
 
-That runs at 02:30 every night and appends the output to `backups/backup.log`.
+The first runs every night at 02:30, and every Sunday it also restores the new
+backup into a throwaway database and compares it with the live one. The second
+makes a copy at 08:00, 12:00, 16:00 and 20:00.
 
 Check the next morning:
 
@@ -98,24 +136,48 @@ tail -20 backups/backup.log
 ls -lh backups/daily/
 ```
 
-### 3. Copy the backups off the machine
+### 4. Who finds out when it stops
 
-**This matters more than anything else in this document.**
+A night that went well from start to end writes itself into UEP. Admin > System
+shows it, and after one missed night Admin > Today says so and every active
+Admin with an email address gets one email (it needs `SMTP_HOST` in `.env`).
+The reason is in `backups/backup.log`.
 
-A backup sitting on the same server as the database protects you from a mistaken
-deletion or a bad import. It protects you from nothing else. If that machine's
-disk fails, or it is lost, or someone gets into it and encrypts everything, the
-backups go with it.
+---
 
-Something must copy `backups/` somewhere else — another server, a NAS, object
-storage, an external drive that gets swapped. Which one depends on what your
-organisation provides, so it is not scripted here, but **it is not optional**.
+## When the database is on IT's server (Kubernetes)
 
-A simple version, if you have another machine you can reach over SSH:
+`prd-uep` allows no storage and no scheduled jobs, so nothing inside the
+cluster can keep a backup. Two things replace it. **Do both.**
 
-```
-0 4 * * * rsync -az --delete /path/to/USO-Platform/backups/ backup-user@other-host:/srv/uep-backups/
-```
+**1. IT's own backup of `uep_prd`.** Send the database team this:
+
+> Please confirm for database **uep_prd** (application UEP, port 5444):
+> - a full backup every night, kept 30 days, and one a month kept a year;
+> - continuous archiving of the write-ahead log, so it can be put back to any
+>   minute (at most 15 minutes of work lost);
+> - a copy on another site or storage system, encrypted;
+> - a restore test at least every 6 months, and tell us the date;
+> - how long a full restore takes for about 30 GB, and whom we call at night.
+
+Their answer goes into UEP: Admin > System > Backup. UEP asks again when a week
+passes without one.
+
+**2. Our own copy.** On the Admin server, which has Docker and can reach the
+database, set the `BACKUP_DB_…` lines in `backup.env` and use the same crontab
+as above. From then on UEP confirms the backups by itself.
+
+### Restoring IT's database
+
+For a mistake of the last days, ask the database team to put `uep_prd` back to
+the minute before it. To use our own copy instead:
+
+1. Stop the backend: Rancher > Deployments > backend, scale to **0**.
+2. Open the copy if it is encrypted:
+   `openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass file:/root/uep-backup.key -in <file>.enc -out uep.dump`
+3. Put it back (the password is asked for):
+   `docker run --rm -i postgres:16-alpine pg_restore -h <DB_HOST> -p 5444 -U uep_app_svc -W -d uep_prd --clean --if-exists --no-owner < uep.dump`
+4. Scale the backend to **2** and check as in [Restoring for real](#restoring-for-real).
 
 ---
 
@@ -275,7 +337,7 @@ missing, per table. It exits non-zero while any row points at a missing file.
 
 ## When something goes wrong
 
-**"the 'db' container is not running"**
+**"the database does not answer"**
 Start it: `docker compose up -d db`, wait ten seconds, run the backup again.
 
 **The backup file is tiny, or the script reports `.suspect`**
@@ -296,8 +358,12 @@ your shell.
 
 **`docker compose` not found in the cron log**
 cron's `PATH` is minimal. Use the full path in the crontab line — find it with
-`which docker`, then write `/usr/bin/docker compose` in the script call, or set
-`PATH=/usr/local/bin:/usr/bin:/bin` at the top of the crontab.
+`which docker`, and make sure the `PATH=` line at the top of the crontab names
+its folder.
+
+**"… is not there. Is the share mounted?"**
+The other machine's folder is not connected, so nothing was copied. Mount it
+and run the backup again. The backup on this server was still made.
 
 **The restore reported errors**
 Some `pg_restore` messages are harmless. Check the application before assuming

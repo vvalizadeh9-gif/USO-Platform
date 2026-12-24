@@ -13,13 +13,13 @@ import { inEnglish } from '../../lib/provinceNames'
 export const PAGE_SIZE = 50
 
 const COLUMNS = Object.freeze([
-  { key: 'site', label: 'Site', width: 15 },
+  { key: 'site', label: 'Site', width: 14 },
   { key: 'province', label: 'Province', width: 15 },
   { key: 'villages', label: 'Villages', width: 9 },
-  { key: 'tech', label: 'Technology', width: 12 },
+  { key: 'tech', label: 'Technology', width: 11 },
   { key: 'dt_contractor', label: 'DT contractor', width: 14 },
-  { key: 'stage', label: 'Stage', width: 21 },
-  { key: 'waiting', label: 'Waiting', width: 14, isFixed: true },
+  { key: 'stage', label: 'Stage', width: 20 },
+  { key: 'waiting', label: 'Waiting', width: 17, isFixed: true },
 ])
 const SORT_KEYS = new Set(COLUMNS.filter((c) => !c.isFixed).map((c) => c.key))
 

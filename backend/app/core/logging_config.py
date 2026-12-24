@@ -132,6 +132,11 @@ def _acting_user_id(request) -> int | None:
         return None
 
 
+#: A page a person waited this long for is counted as slow. Excel exports and
+#: anything that saves (an import) may take longer.
+SLOW_PAGE_MS = 10_000
+
+
 class RequestLoggingMiddleware(BaseHTTPMiddleware):
     """Log the outcome of every request, and every unhandled exception.
 
@@ -190,6 +195,8 @@ class RequestLoggingMiddleware(BaseHTTPMiddleware):
         level = logging.ERROR if response.status_code >= 500 else logging.INFO
         if response.status_code >= 500:
             _count_server_error(request.url.path)
+        elif request.method == "GET" and duration_ms >= SLOW_PAGE_MS and not request.url.path.endswith(".xlsx"):
+            _count("slow", request.url.path)
         self._logger.log(
             level,
             "%s %s -> %s",
@@ -207,10 +214,15 @@ class RequestLoggingMiddleware(BaseHTTPMiddleware):
 
 
 def _count_server_error(path: str) -> None:
-    """System health counts server errors in 24 h (UEP-25): the moment and the
-    route only. Off the event loop, and never raises."""
+    _count("server", path)
+
+
+def _count(source: str, path: str) -> None:
+    """System health counts server errors in 24 h (UEP-25) and pages that took
+    too long: the moment and the route only. Off the event loop, and never
+    raises."""
     import threading
 
     from app.services.system_health import record_error
 
-    threading.Thread(target=record_error, args=("server", path), daemon=True).start()
+    threading.Thread(target=record_error, args=(source, path), daemon=True).start()

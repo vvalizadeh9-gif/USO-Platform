@@ -33,6 +33,7 @@ playwright-report/
 
 # Backups produced by scripts/backup.sh
 backups/
+backup.env
 
 # OS / editor cruft
 .DS_Store

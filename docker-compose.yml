@@ -19,16 +19,48 @@
 # `docker compose down -v` would also delete the named volumes below, which
 # means the database and every uploaded file. Do not use it on the server.
 
+# Docker keeps every container's log on the server's disk, for ever unless it
+# is told otherwise. Five files of 20 MB each is about two weeks.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 20m
+    max-file: "5"
+
 services:
   db:
     # Pinned by digest so a rebuild cannot silently move to a new PostgreSQL
-    # build. This was postgres:16-alpine when pinned (2026-08-14).
-    image: postgres@sha256:44c4ee9810eff91f7eab4d822642e01115b1a9eccce4bcbdde7604752d68eac6
+    # build. This was postgres:16-alpine when pinned (2026-12-24).
+    image: postgres@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
     restart: unless-stopped
+    logging: *logging
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-uep}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
       POSTGRES_DB: ${POSTGRES_DB:-uep}
+    # PostgreSQL's own defaults are for a very small machine. These fit the
+    # mem_limit below; raise them together. Statements over 2 seconds go to
+    # the log, which is where to look when UEP feels slow.
+    command:
+      - postgres
+      - -c
+      - shared_buffers=384MB
+      - -c
+      - effective_cache_size=1GB
+      - -c
+      - work_mem=16MB
+      - -c
+      - maintenance_work_mem=128MB
+      - -c
+      - random_page_cost=1.1
+      - -c
+      - max_connections=60
+      - -c
+      - log_min_duration_statement=2000
+      - -c
+      - log_lock_waits=on
+    # Shared memory for the settings above; Docker's own default is 64 MB.
+    shm_size: 256m
     volumes:
       # Named volume, not a path on the host: Docker manages it and it survives
       # `docker compose down`, image rebuilds and container replacement.
@@ -51,12 +83,13 @@ services:
     # rather than a dead machine. Raise these if the server is larger; the
     # point is that a limit exists, not that these particular numbers are
     # right for every host.
-    mem_limit: 1g
+    mem_limit: 1536m
 
   backend:
     build:
       context: ./backend
     restart: unless-stopped
+    logging: *logging
     env_file:
       - .env
     environment:
@@ -100,6 +133,7 @@ services:
     build:
       context: ./frontend
     restart: unless-stopped
+    logging: *logging
     depends_on:
       - backend
     environment:

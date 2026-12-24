@@ -6,7 +6,7 @@ import CountUp from '../../../components/work-kit/CountUp'
 import { useAdmin } from '../kit/adminContext'
 import { Go, Line, Link, Quiet, Sheet } from '../kit/parts'
 import { Nights, Ring } from '../kit/pictures'
-import { daysAgo, momentText, plural } from '../kit/words'
+import { dayText, daysAgo, momentText, plural } from '../kit/words'
 import { areaPoints, formatBytes, formatGrowth, gaugeState } from './healthModel'
 
 const WORD = { ok: 'Calm', amber: 'Watch it', red: 'Too high' }
@@ -84,6 +84,12 @@ function BackupSheet({ onConfirm, onClose }) {
   )
 }
 
+/** What the nightly backup says about itself (scripts/backup.sh). */
+export function automaticText({ offsite, restore_tested_on: tested }) {
+  const where = offsite ? 'A copy is on another machine' : 'Only on this server: set the second copy'
+  return `${where}. ${tested ? `Restore tested ${dayText(tested)}` : 'Restore not tested yet'}`
+}
+
 function Backup({ backups, canEdit, reload }) {
   const { say, fail } = useAdmin()
   const [asking, setAsking] = useState(false)
@@ -93,13 +99,14 @@ function Backup({ backups, canEdit, reload }) {
     try { await api.put('/admin/system-health/backup-confirmation', { date, note }); say('Backup confirmed'); await reload(); return true } catch (err) { fail(err); return false }
   }
   const said = days === null ? 'Never' : plural(days, 'day')
+  const good = backups.automatic ? 'Made' : 'Confirmed'
   return (
     <section className="adm-card" aria-label="Backup">
-      <header><h2>Backup</h2><strong className={late ? 'is-bad' : ''}>{late ? said : 'Confirmed'}</strong></header>
+      <header><h2>Backup</h2><strong className={late ? 'is-bad' : ''}>{late ? said : good}</strong></header>
       <Nights days={days ?? 14} />
-      {late && canEdit && <Quiet onClick={() => confirm(serverToday())}>Confirm today&rsquo;s backup</Quiet>}
-      <small>{backups.confirmed_on ? `Confirmed by ${backups.entered_by ?? 'someone'}${backups.note ? `: ${backups.note}` : ''}` : 'Nobody confirmed a backup yet'}</small>
-      {canEdit && <Link onClick={() => setAsking(true)}>Another day, or a note</Link>}
+      {late && canEdit && !backups.automatic && <Quiet onClick={() => confirm(serverToday())}>Confirm today&rsquo;s backup</Quiet>}
+      <small>{backups.automatic ? automaticText(backups) : backups.confirmed_on ? `Confirmed by ${backups.entered_by ?? 'someone'}${backups.note ? `: ${backups.note}` : ''}` : 'Nobody confirmed a backup yet'}</small>
+      {canEdit && !backups.automatic && <Link onClick={() => setAsking(true)}>Another day, or a note</Link>}
       {asking && <BackupSheet onConfirm={confirm} onClose={() => setAsking(false)} />}
     </section>
   )

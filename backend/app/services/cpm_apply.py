@@ -10,6 +10,7 @@ mutation happens here, only when a PM accepts. Three change types are handled:
 from __future__ import annotations
 
 import json
+from datetime import date
 
 from sqlalchemy.orm import Session
 
@@ -56,6 +57,9 @@ def _apply_site_type(db: Session, cr: CpmChangeRequest) -> None:
     site_id = data["site_id"]
     site_type = data["site_type"]
     fields = data.get("fields", {})
+    launched = fields.get("launch_date_gregorian")
+    if isinstance(launched, str):
+        fields["launch_date_gregorian"] = date.fromisoformat(launched)
     # Guard against double-apply.
     existing = (
         db.query(WorkItem)

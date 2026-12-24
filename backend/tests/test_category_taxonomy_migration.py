@@ -139,8 +139,8 @@ def _seed_site_with_open_fix(category_name):
         contractor_id = db.execute(text("SELECT id FROM contractors LIMIT 1")).scalar()
         if contractor_id is None:
             contractor_id = db.execute(text(
-                "INSERT INTO contractors (name, type, active) VALUES ('Taxonomy Telecom', 'drive_test', :t)"
-            ), {"t": True}).lastrowid
+                "INSERT INTO contractors (name, type, active) VALUES ('Taxonomy Telecom', 'drive_test', :t) RETURNING id"
+            ), {"t": True}).scalar_one()
 
         category = (
             db.query(ProblemCategory)
@@ -154,10 +154,10 @@ def _seed_site_with_open_fix(category_name):
         wi_id = db.execute(
             text(
                 "INSERT INTO work_items (site_id, site_type, current_stage) "
-                "VALUES (:site, 'Greenfield', 'New')"
+                "VALUES (:site, 'Greenfield', 'New') RETURNING id"
             ),
             {"site": site.id},
-        ).lastrowid
+        ).scalar_one()
 
         now = datetime.now(timezone.utc)
         # Core inserts of the columns that exist at PREVIOUS: the models carry

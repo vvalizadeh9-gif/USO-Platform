@@ -19,6 +19,11 @@ data:
   # "prefer" uses TLS when the database server offers it.
   DB_SSLMODE: "prefer"
   DB_CONNECT_TIMEOUT_SECONDS: "10"
+  # Limits for UEP's own connections, in seconds (migrations are not limited):
+  # one statement, waiting for a lock, and a transaction left open.
+  DB_STATEMENT_TIMEOUT_SECONDS: "120"
+  DB_LOCK_TIMEOUT_SECONDS: "30"
+  DB_IDLE_TRANSACTION_TIMEOUT_SECONDS: "900"
   # How long a starting pod waits for another to finish migrating.
   MIGRATION_LOCK_TIMEOUT_SECONDS: "600"
 

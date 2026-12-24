@@ -181,16 +181,20 @@ def test_assignment_codes_survive_a_deletion(client):
     from datetime import datetime, timezone
 
     from app.models.health_check import HcAssignment
+    from app.models.reference import Contractor
     from app.services.health_check import generate_assignment_code
 
     db = SessionLocal()
     try:
         year = datetime.now(timezone.utc).year
+        contractor = Contractor(name="Code Telecom", type="drive_test")
+        db.add(contractor)
+        db.flush()
         for _ in range(3):
             db.add(
                 HcAssignment(
                     code=generate_assignment_code(db),
-                    contractor_id=1,
+                    contractor_id=contractor.id,
                     assigned_at=datetime.now(timezone.utc),
                     status="Open",
                 )

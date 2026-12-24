@@ -1,5 +1,5 @@
-// One design system (UEP-13 §3.16): every page renders in IBM Plex (Vazirmatn
-// for Persian data), never Inter (except on Home, UEP-73, and in the framed pages, UEP-75); no element is painted in the retired Cobalt
+// One design system (UEP-13 §3.16): every page renders in Inter,
+// Poppins for titles and Vazirmatn for Persian data, all served by UEP; no element is painted in the retired Cobalt
 // blues; every icon is Carbon. Then a committed screenshot of each page at
 // 1440×900, for PM and Contractor, so a drift shows up as a diff.
 import { expect, test } from '@playwright/test'
@@ -40,11 +40,12 @@ const CONTRACTOR_PAGES = [
 /** Every rendered element's computed font and colours, in one pass. */
 async function audit(page) {
   return page.evaluate((oldBlues) => {
-    const out = { inter: [], oldBlue: [], lucide: document.querySelectorAll('svg.lucide').length }
+    const ours = /^"?(Inter|Poppins|Vazirmatn|ui-monospace)\b/
+    const out = { otherFont: [], oldBlue: [], lucide: document.querySelectorAll('svg.lucide').length }
     for (const el of document.querySelectorAll('body *')) {
       const cs = getComputedStyle(el)
       if (cs.display === 'none') continue
-      if (/\bInter\b/.test(cs.fontFamily) && !el.closest('.uep-home-page, .hd-root.is-home, .ik-page, .ik-side, .uep-rail, .ik-drawer-root, .wk-pop, .wk-ask-root, .adm-app')) out.inter.push(el.tagName)
+      if (!ours.test(cs.fontFamily)) out.otherFont.push(`${el.tagName}: ${cs.fontFamily}`)
       for (const prop of ['color', 'backgroundColor', 'borderTopColor', 'fill', 'stroke']) {
         if (oldBlues.includes(cs[prop])) out.oldBlue.push(`${el.tagName}.${el.className}:${prop}`)
       }
@@ -71,7 +72,7 @@ for (const [role, user, pages] of [
         await page.waitForTimeout(300)
 
         const found = await audit(page)
-        expect(found.inter, 'elements in Inter').toEqual([])
+        expect([...new Set(found.otherFont)], 'elements in a font UEP does not use').toEqual([])
         expect(found.oldBlue.slice(0, 5), 'elements in the old blue').toEqual([])
         expect(found.lucide, 'Lucide icons').toBe(0)
 

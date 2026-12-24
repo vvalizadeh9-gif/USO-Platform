@@ -116,6 +116,68 @@ jobs:
           pip install pip-audit
           pip-audit --requirement requirements.lock --desc
 
+  # The same suite on PostgreSQL, the database UEP really uses. SQLite forgives
+  # what PostgreSQL refuses, and has no row locks: two people deciding the same
+  # drive test at once both succeeded, and no test could see it.
+  backend-postgres:
+    name: Backend tests on PostgreSQL (${{ matrix.part }} of 4)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: uep
+          POSTGRES_PASSWORD: uep_test_password
+          POSTGRES_DB: uep_suite
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U uep -d uep_suite"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install dependencies
+        working-directory: backend
+        run: |
+          python -m pip install --upgrade pip
+          pip install --require-hashes -r requirements.lock
+          pip install pytest httpx
+
+      # One process for each file, so each starts like the application does.
+      - name: Run tests
+        working-directory: backend
+        env:
+          APP_ENV: development
+          UEP_TEST_SUITE_URL: postgresql+psycopg://uep:uep_test_password@localhost:5432/uep_suite?options=-csynchronous_commit%3Doff
+          PART: ${{ matrix.part }}
+        run: |
+          failed=""
+          for file in $(ls tests/test_*.py | awk -v p="$PART" 'NR % 4 == p - 1'); do
+            echo "::group::$file"
+            code=0
+            python -m pytest -q "$file" || code=$?
+            echo "::endgroup::"
+            # 5: a file whose tests all need SQLite.
+            [ "$code" = 0 ] || [ "$code" = 5 ] || failed="$failed $file"
+          done
+          [ -z "$failed" ] || { echo "::error::Failed on PostgreSQL:$failed"; exit 1; }
+
   # UEP-23. Renders deploy/k8s/, validates it for the cluster's Kubernetes
   # version, and checks it against prd-uep's quota, LimitRange and forbidden
   # kinds -- so a manifest the cluster would refuse is caught here.
@@ -343,7 +405,7 @@ jobs:
         uses: actions/setup-node@v7
         with:
           # Matches the version in frontend/Dockerfile.
-          node-version: "20"
+          node-version: "24"
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 

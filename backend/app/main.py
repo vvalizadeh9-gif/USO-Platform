@@ -1,12 +1,14 @@
 """FastAPI application entrypoint."""
 import asyncio
+import logging
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
 
 from app.services import daily_jobs
 from app.services import lifecycle_stage  # noqa: F401 -- installs the UEP-28 stage listener
@@ -20,6 +22,7 @@ from app.core.logging_config import RequestLoggingMiddleware, configure_logging
 from app.core.session_renewal import SessionRenewalMiddleware
 
 settings = get_settings()
+logger = logging.getLogger("uep.api")
 
 # Before anything else, so that startup problems are logged in the same format
 # as everything that follows.
@@ -75,6 +78,22 @@ app.add_middleware(
 )
 
 app.include_router(api_router)
+
+SAVED_MEANWHILE = "This was saved a moment ago, by you or a colleague. Refresh the page to see it."
+#: PostgreSQL: unique_violation. Any other broken rule is a fault of ours.
+_UNIQUE_VIOLATION = "23505"
+
+
+@app.exception_handler(IntegrityError)
+def saved_meanwhile(request: Request, exc: IntegrityError) -> JSONResponse:
+    """Two people (or a double press) saved the same thing at once. The database
+    kept the first; the second hears that, not "server error"."""
+    unique = getattr(exc.orig, "sqlstate", None) == _UNIQUE_VIOLATION or "UNIQUE" in str(exc.orig)
+    if not unique:
+        logger.error("Integrity error", extra={"path": request.url.path}, exc_info=exc)
+        return JSONResponse({"detail": "Internal Server Error"}, status_code=500)
+    logger.info("Saved twice at once", extra={"path": request.url.path})
+    return JSONResponse({"detail": SAVED_MEANWHILE}, status_code=409)
 
 
 @app.get("/api/health", tags=["health"])

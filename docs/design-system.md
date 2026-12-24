@@ -304,8 +304,8 @@ App identity (tiles: white icon on the colour; tint for card headers):
 
 ## 3. Typography
 
-- **IBM Plex Sans** 400/500/600 for the whole UI (`--uep-font-sans`, falling
-  back to Segoe UI). SIL OFL, from `@fontsource/ibm-plex-sans`.
+- **Inter** 400/500/600 for the whole UI (`--uep-font-sans`, falling
+  back to Segoe UI). SIL OFL, from `@fontsource/inter`.
 - **Vazirmatn** 400/500/600 for Persian data only: Shamsi dates (Persian
   digits) and village names (`--uep-font-persian`). Already self-hosted in
   `styles/fonts.css`.
@@ -579,7 +579,7 @@ Every Insights page uses the UEP-49 chrome tokens through the scoped palette in
 `uep-tokens.css` (`.dtx`, `.ins`, `.rp`), so light and dark follow
 `body.dark`. Rules:
 
-- Type: IBM Plex Sans, weights 400 and 600, sizes 12/14/16/20/32 only.
+- Type: Inter, weights 400 and 600, sizes 12/14/16/20/32 only.
 - Headline numbers use `components/StatTile.jsx` (label, dot, value, sub, side,
   bar, delta, onClick). No page draws its own tile.
 - Cards 16px radius, padding 16/18; rows 36px with an 8px-radius hover fill.

@@ -12,8 +12,8 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import Select, false, func, select
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy import ColumnElement, Select, and_, exists, false, func, or_, select
+from sqlalchemy.orm import Session, aliased, lazyload, selectinload
 
 from app.core.deps import CONTRACTOR
 from app.core.jalali import parse_shamsi, start_of_day
@@ -24,7 +24,7 @@ from app.models.health_check import (
     HcTaskTechnology,
 )
 from app.models.reference import ProblemCategory, User
-from app.models.workitem import Assignment, DriveTest, Site, WorkItem
+from app.models.workitem import Assignment, DriveTest, Site, Village, WorkItem
 from app.services import cpm_columns as C
 from app.services.tech_parser import parse_technologies
 from app.services.action_queues.sla import category_sla_days
@@ -319,15 +319,31 @@ def assert_ready_for_dt(db: Session, work_item_id: int, *, site_label: str) -> N
         )
 
 
-def latest_completed_tasks(db: Session) -> dict[int, HcTask]:
-    """The most recent completed HC task per work item."""
+#: A task without the rest of its batch: ``HcAssignment.tasks`` loads itself,
+#: and through it every site of every batch these tasks ever belonged to.
+_TASK_ALONE = (
+    lazyload(HcTask.technologies),
+    selectinload(HcTask.assignment).lazyload(HcAssignment.tasks),
+)
+
+
+def latest_completed_tasks(db: Session, work_item_ids=None) -> dict[int, HcTask]:
+    """The most recent completed HC task per work item, or of these only."""
+    later = aliased(HcTask)
     tasks = (
         db.query(HcTask)
-        .filter(HcTask.completed_at.isnot(None))
-        .order_by(HcTask.completed_at.asc())
-        .all()
+        .options(*_TASK_ALONE)
+        .filter(
+            HcTask.completed_at.isnot(None),
+            ~exists().where(
+                later.work_item_id == HcTask.work_item_id, later.completed_at > HcTask.completed_at
+            ).correlate(HcTask),
+        )
+        .order_by(HcTask.completed_at.asc(), HcTask.id.asc())
     )
-    # Ascending order means the last write per work item wins — the latest.
+    if work_item_ids is not None:
+        tasks = tasks.filter(HcTask.work_item_id.in_(work_item_ids))
+    # Two finished in the same instant: the later one written wins.
     return {t.work_item_id: t for t in tasks}
 
 
@@ -378,8 +394,46 @@ def _pool_waiting_since(wi: WorkItem, task: HcTask | None) -> datetime | None:
     return datetime(launch.year, launch.month, launch.day, tzinfo=timezone.utc)
 
 
+def _in_play() -> ColumnElement[bool]:
+    """Leaves out only the sites no health-check or drive-test queue can hold.
+
+    Most of the country is finished work: a site whose drive test is Done, with
+    nothing open on it. Loading those, on every Home and every badge, was the
+    larger part of the wait, and grew every month. This is deliberately wider
+    than the queues' own rules, which still decide: a Done site stays in as
+    long as an assignment is unanswered, a check says Ready with nobody
+    holding it, or CPM added a village after the assignment.
+    """
+    def there_is(model, *where):
+        return exists().where(model.work_item_id == WorkItem.id, *where).correlate(WorkItem)
+
+    active_dt = DriveTest.is_active.is_(True)
+    return or_(
+        WorkItem.dt_status.is_(None),
+        WorkItem.dt_status != C.DT_STATUS_DONE,
+        and_(
+            there_is(Assignment, Assignment.is_active.is_(True)),
+            or_(
+                ~there_is(DriveTest, active_dt, DriveTest.status == "Approved"),
+                there_is(DriveTest, active_dt, DriveTest.status != "Approved"),
+            ),
+        ),
+        and_(
+            there_is(HcTask, HcTask.overall_result == "Ready", HcTask.reviewed_at.isnot(None)),
+            ~there_is(Assignment, Assignment.is_active.is_(True), Assignment.returned_at.is_(None)),
+        ),
+        exists().where(
+            Assignment.work_item_id == WorkItem.id,
+            Village.work_item_id == WorkItem.id,
+            Village.deleted_at.is_(None),
+            Village.first_seen_at > Assignment.assigned_at,
+        ).correlate(WorkItem),
+    )
+
+
 def scoped_work_items(db: Session, user) -> list[WorkItem]:
-    """Every live work item this user may see, with the graph the queues need.
+    """Every work item this user may see that a queue could hold
+    (:func:`_in_play`), with the graph the queues need.
 
     Loaded once and passed around rather than re-queried per queue. The pool
     and the drive-test assignment queue both walk the same set, and the
@@ -387,11 +441,11 @@ def scoped_work_items(db: Session, user) -> list[WorkItem]:
     user -- so re-reading it per queue turns one scan into several, on a table
     that grows with the whole country.
     """
-    stmt = select(WorkItem).where(WorkItem.deleted_at.is_(None))
+    stmt = select(WorkItem).where(WorkItem.deleted_at.is_(None), _in_play())
     stmt = apply_work_item_scope(stmt, user, db)
     stmt = stmt.options(
         selectinload(WorkItem.site).selectinload(Site.province),
-        selectinload(WorkItem.hc_tasks).selectinload(HcTask.assignment),
+        selectinload(WorkItem.hc_tasks).options(*_TASK_ALONE),
         selectinload(WorkItem.assignments),
     )
     return list(db.execute(stmt).scalars().all())
@@ -554,19 +608,19 @@ def get_basket(db: Session, user, work_items: list[WorkItem] | None = None) -> l
     if work_items is None:
         work_items = scoped_work_items(db, user)
 
+    # A finished drive test is the one outcome that ends a site's need for a
+    # health check. Ongoing, Problematic and blank all stay.
+    work_items = [
+        wi for wi in work_items
+        if C.normalize_stage(wi.last_stage) in C.ONAIR_STAGES
+        and C.normalize_dt_status(wi.dt_status) not in C.DT_STATUS_EXCLUDED_FROM_HC
+    ]
     busy = work_item_ids_in_open_hc(db)
-    latest = latest_completed_tasks(db)
+    latest = latest_completed_tasks(db, [wi.id for wi in work_items])
     in_dt = work_item_ids_in_drive_test(db)
 
     basket = []
     for wi in work_items:
-        if C.normalize_stage(wi.last_stage) not in C.ONAIR_STAGES:
-            continue
-        # A finished drive test is the one outcome that ends a site's need
-        # for a health check. Ongoing, Problematic and blank all stay.
-        if C.normalize_dt_status(wi.dt_status) in C.DT_STATUS_EXCLUDED_FROM_HC:
-            continue
-
         task = latest.get(wi.id)
         state, round_no, returning = _hc_state(wi, task, busy)
 
@@ -973,8 +1027,8 @@ def decide_reroute(
         target = db.get(ProblemCategory, remediation.reroute_to_category_id)
         if target is None:
             raise ValueError("The requested category no longer exists.")
-        # A fix already open against the target category would collide with
-        # the (task, category) uniqueness rule — merge into it instead.
+        # Only one *open* fix per category on a task. A closed one is history
+        # and does not stand in the way.
         clash = next(
             (
                 r
@@ -1427,6 +1481,38 @@ def requested_techs_for_task(task: HcTask) -> list[str]:
     return parse_technologies(wi.requested_technology) if wi else []
 
 
+#: Finished batches shown beside the open ones.
+RECENT_BATCHES = 100
+
+
+def open_and_recent_batches(db: Session, stmt: Select) -> list[HcAssignment]:
+    """Every batch of *stmt* with a site still unanswered, however old, and the
+    newest finished ones; newest first, with all their page reads.
+
+    "The newest 200" hid the oldest unanswered sites, the very ones that are
+    late, once a contractor had more batches than that.
+    """
+    unanswered = exists().where(
+        HcTask.hc_assignment_id == HcAssignment.id, HcTask.overall_result.is_(None)
+    ).correlate(HcAssignment)
+    ids = stmt.with_only_columns(HcAssignment.id)
+    wanted = set(db.execute(ids.where(unanswered)).scalars())
+    wanted.update(db.execute(
+        ids.where(~unanswered).order_by(HcAssignment.id.desc()).limit(RECENT_BATCHES)
+    ).scalars())
+    return list(db.execute(
+        select(HcAssignment)
+        .where(HcAssignment.id.in_(wanted))
+        .options(
+            selectinload(HcAssignment.tasks).selectinload(HcTask.work_item)
+            .selectinload(WorkItem.site).selectinload(Site.province),
+            selectinload(HcAssignment.tasks).selectinload(HcTask.remediations)
+            .selectinload(HcRemediation.category),
+        )
+        .order_by(HcAssignment.id.desc())
+    ).scalars())
+
+
 def build_assignment_out(assignment: HcAssignment) -> dict:
     """Build an enriched assignment payload with site info per task.
 
@@ -1454,9 +1540,10 @@ def build_assignment_out(assignment: HcAssignment) -> dict:
                 "requested_technologies": requested_techs_for_task(task),
                 "overall_result": task.overall_result,
                 "problem_category": task.problem_category,
-                "problem_categories": [
+                # A team can hold a closed and a later fix: named once.
+                "problem_categories": list(dict.fromkeys(
                     r.category.name for r in task.remediations if r.category is not None
-                ],
+                )),
                 "round_no": task.round_no,
                 "reviewed": task.reviewed_at is not None,
                 "technologies": [

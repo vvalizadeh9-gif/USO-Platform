@@ -256,7 +256,7 @@ def build(db: Session, user: User, now: datetime | None = None) -> dict:
         if group in by_group
     ]
     tickets = [t for g in groups for t in g["tickets"]]
-    _add_submission_meta(db, user, tickets, today)
+    _add_submission_meta(ctx, tickets, today)
     _add_case_meta(ctx, tickets)
     _add_mojri_meta(ctx, tickets)
     live = home_trends.DayFigures(
@@ -404,7 +404,7 @@ def _case_meta_on(ctx: QueueContext, tickets: list[dict]) -> list[dict]:
 SUBMISSION_QUEUES = frozenset({"submit_to_ict", "ict_mojri_follow_up"})
 
 
-def _add_submission_meta(db: Session, user: User, tickets: list[dict], today: date) -> None:
+def _add_submission_meta(ctx: QueueContext, tickets: list[dict], today: date) -> None:
     """"Batch #41 due in 3 days · 12 sites" and "Oldest 41 days": read from the
     same counts module as the Submissions page, only when a row is shown."""
     shown = [t for t in tickets if t["queue_key"] in SUBMISSION_QUEUES]
@@ -412,7 +412,7 @@ def _add_submission_meta(db: Session, user: User, tickets: list[dict], today: da
         return
     from app.services.submissions import counts
 
-    meta = counts.home_meta(db, user, today)
+    meta = counts.home_meta(ctx.db, ctx.user, ctx.ready_villages, today)
     for ticket in shown:
         ticket["submission"] = meta
 

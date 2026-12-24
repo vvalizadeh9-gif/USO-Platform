@@ -478,9 +478,7 @@ def my_hc_assignments(
     stmt = hc.visible_assignments(db, user)
     if user.contractor_id is not None:
         stmt = stmt.where(HcAssignment.contractor_id == user.contractor_id)
-    assignments = (
-        db.execute(stmt.order_by(HcAssignment.id.desc()).limit(200)).scalars().all()
-    )
+    assignments = hc.open_and_recent_batches(db, stmt)
     # The batch's due time, for "Due in 23 h" on the contractor's cards (UEP-31).
     days = pipeline.sla_days_for(db, [dt_workflow.HC_CHECK_QUEUE])[dt_workflow.HC_CHECK_QUEUE]
     out = []

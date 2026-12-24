@@ -2572,8 +2572,10 @@ visible to PM and coordinators) until one is set by a basket change.
 * **Days in basket** = today − `state_since` (Tehran calendar). A waiting
   case starts at the village's Submissions `sent_at`, else the drive test's
   approval in the app (`drive_tests.coordinator_reviewed_at`), else -- a
-  **legacy** case -- `villages.first_seen_at`, else the first
-  `cpm_import_batches` row. CPM's `dt_date_gregorian` is never a start.
+  **legacy** case -- CPM's drive-test date (`dt_date_gregorian`, unless it is
+  in the future), else `villages.first_seen_at`, else the first
+  `cpm_import_batches` row. So Home, Status, Explorer and Acceptance count one
+  village from one day.
   A waiting case that has never moved follows a later send (`sync.refresh_waiting_starts`).
 * **Over SLA**: days in basket > `acceptance_basket` (SLA policies, 14).
 * **Stale**: an open case with no comment, or none within
