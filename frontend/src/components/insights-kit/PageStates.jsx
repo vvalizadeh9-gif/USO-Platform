@@ -1,3 +1,4 @@
+import { detailMessage } from '../../lib/apiError'
 import Glyph from './Glyph'
 
 /** Grey shapes in the page's own layout, while the first figures load. */
@@ -12,13 +13,16 @@ export function InsightsBones({ label = 'Loading the dashboard' }) {
   )
 }
 
-export function InsightsFailed({ onRetry, what = 'The dashboard' }) {
+/** `error`: what the request threw. Refused is not a bad connection: the
+ * server's own sentence says why, and trying again would not help. */
+export function InsightsFailed({ onRetry, what = 'The dashboard', error = null }) {
+  const refused = error?.response?.status === 403
   return (
     <div className="ik-card ik-failed" role="alert">
       <Glyph name="warning" size={28} />
-      <b>{what} did not load</b>
-      <span>Check your connection, then try again.</span>
-      <button type="button" className="ik-main-button" onClick={onRetry}>Try again</button>
+      <b>{refused ? `${what} is not open for you yet` : `${what} did not load`}</b>
+      <span>{refused ? detailMessage(error, 'Ask an admin for access.') : 'Check your connection, then try again.'}</span>
+      {!refused && <button type="button" className="ik-main-button" onClick={onRetry}>Try again</button>}
     </div>
   )
 }

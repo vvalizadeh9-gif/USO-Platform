@@ -334,3 +334,92 @@ def test_errors_are_counted(world):
         assert sh.errors_since(db, datetime.now(timezone.utc) - timedelta(minutes=5)) >= 1
     finally:
         db.close()
+
+
+# --------------------------------------------------------------------------
+# The backup that records itself, and the emails
+# --------------------------------------------------------------------------
+class Outbox:
+    def __init__(self):
+        self.sent = []
+
+    def send(self, message):
+        self.sent.append(message)
+
+
+def _automatic(db, days_ago, **values):
+    from app.models.access import BackupConfirmation
+
+    db.add(BackupConfirmation(confirmed_on=datetime.now(timezone.utc).date() - timedelta(days=days_ago),
+                              automatic=True, **{"offsite": True, "restore_tested": False, **values}))
+    db.commit()
+
+
+def test_an_automatic_backup_is_late_after_one_missed_night(world):
+    from app.core.database import SessionLocal
+
+    with SessionLocal() as db:
+        _automatic(db, 1, restore_tested=True)
+        block = sh.backups_block(db)
+        assert block["state"] == "ok" and block["automatic"] and block["restore_tested_on"]
+        _automatic(db, 2)
+        assert sh.backups_block(db)["state"] == "red"
+        _automatic(db, 0, offsite=False)
+        fresh = sh.freshness_block(db)
+        found = sh.verdict(db_ok=True, migrations={}, backups=sh.backups_block(db), freshness=fresh, k8s=None)
+        assert "Backups are kept on this server only" in found.problems
+
+
+def test_a_problem_is_one_email_and_one_when_it_ends(world):
+    from app.core.database import SessionLocal
+    from app.models.access import ErrorEvent
+    from app.models.reference import Role, User
+    from app.services import system_alerts
+
+    now = datetime.now(timezone.utc)
+    with SessionLocal() as db:
+        admin = db.query(User).join(Role).filter(Role.name == "Admin").first()
+        admin.email = "admin@example.test"
+        db.commit()
+        _automatic(db, 0)
+        system_alerts.check(db, now, Outbox())  # whatever else this world has
+        db.commit()
+
+        _automatic(db, 3)
+        first = Outbox()
+        assert system_alerts.check(db, now, first)["started"] == ["backup"]
+        assert [m.to for m in first.sent] == ["admin@example.test"]
+        assert first.sent[0].subject == "UEP: Last backup made 3 days ago"
+        db.commit()
+        again = Outbox()
+        system_alerts.check(db, now, again)
+        assert again.sent == []
+
+        _automatic(db, 0)
+        over = Outbox()
+        assert system_alerts.check(db, now, over)["ended"] == ["backup"]
+        assert over.sent[0].subject == "UEP: solved"
+        db.commit()
+
+        db.add_all([ErrorEvent(source="slow", route="/x") for _ in range(10)])
+        db.flush()
+        errors = sh.errors_since(db, now - timedelta(hours=1))
+        slow = Outbox()
+        assert "slow" in system_alerts.check(db, now, slow)["started"]
+        assert sh.errors_since(db, now - timedelta(hours=1)) == errors  # slow is not an error
+
+
+def test_nobody_told_is_tried_again(world):
+    from app.core.database import SessionLocal
+    from app.services import system_alerts
+    from app.services.mailer import MailNotConfigured
+
+    class Off:
+        def send(self, _message):
+            raise MailNotConfigured("no relay")
+
+    with SessionLocal() as db:
+        _automatic(db, 9)
+        now = datetime.now(timezone.utc)
+        assert system_alerts.check(db, now, Off()) is None
+        assert "backup" in system_alerts.check(db, now, Outbox())["started"]

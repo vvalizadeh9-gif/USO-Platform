@@ -3,6 +3,7 @@
 # Restore the UEP database from a backup file.
 #
 #     ./scripts/restore.sh backups/daily/uep-2026-08-14_0230.dump
+#     ./scripts/restore.sh /mnt/nas/uep-backups/uep-2026-08-14_0230.dump.enc
 #
 # THIS REPLACES THE CURRENT DATABASE. Everything entered since that backup was
 # taken is discarded. The script says exactly what it is about to do and makes
@@ -14,6 +15,8 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
+umask 077
+. scripts/backup-lib.sh
 
 BACKUP_FILE="${1:-}"
 
@@ -32,13 +35,24 @@ if [ ! -f "$BACKUP_FILE" ]; then
     exit 1
 fi
 
-DB_USER="${POSTGRES_USER:-uep}"
-DB_NAME="${POSTGRES_DB:-uep}"
-if [ -f .env ]; then
-    DB_USER="$(grep -E '^POSTGRES_USER=' .env | tail -1 | cut -d= -f2- || echo "$DB_USER")"
-    DB_NAME="$(grep -E '^POSTGRES_DB=' .env | tail -1 | cut -d= -f2- || echo "$DB_NAME")"
-    DB_USER="${DB_USER:-uep}"
-    DB_NAME="${DB_NAME:-uep}"
+if [ -n "$BACKUP_DB_HOST" ]; then
+    echo "ERROR: UEP's database is on ${BACKUP_DB_HOST}, not in Docker Compose." >&2
+    echo "       BACKUP-RUNBOOK.md, \"Restoring IT's database\", has the steps." >&2
+    exit 1
+fi
+
+# A copy from the other machine is encrypted (scripts/backup.sh). Open it first.
+if [[ "$BACKUP_FILE" == *.enc ]]; then
+    if [ ! -s "${BACKUP_KEY_FILE:-}" ]; then
+        echo "ERROR: this copy is encrypted. Set BACKUP_KEY_FILE in backup.env to its key." >&2
+        exit 1
+    fi
+    OPENED="backups/$(basename "${BACKUP_FILE%.enc}")"
+    openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass "file:${BACKUP_KEY_FILE}" \
+        -in "$BACKUP_FILE" -out "$OPENED"
+    touch -r "$BACKUP_FILE" "$OPENED"
+    BACKUP_FILE="$OPENED"
+    trap 'rm -f "$OPENED"' EXIT
 fi
 
 if ! docker compose ps --status running db 2>/dev/null | grep -q db; then

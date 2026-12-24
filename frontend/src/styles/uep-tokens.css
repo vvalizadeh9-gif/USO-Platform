@@ -6,16 +6,9 @@
    script, and a test keeps the two in step. Rules: docs/design-system.md.
    =================================================================== */
 
-/* IBM Plex Sans (SIL OFL), bundled from node_modules and served by this
+/* Inter (SIL OFL), bundled from node_modules and served by this
    application: no request leaves the internal network. Vazirmatn, for
    Persian data, is already self-hosted in fonts.css. */
-@import '@fontsource/ibm-plex-sans/400.css';
-@import '@fontsource/ibm-plex-sans/500.css';
-@import '@fontsource/ibm-plex-sans/600.css';
-@import '@fontsource/ibm-plex-sans/700.css';
-/* IBM Plex Mono, for the figures on Roles Performance > Status. */
-@import '@fontsource/ibm-plex-mono/500.css';
-@import '@fontsource/ibm-plex-mono/600.css';
 @import '@fontsource/inter/400.css';
 @import '@fontsource/inter/500.css';
 @import '@fontsource/inter/600.css';
@@ -88,9 +81,9 @@
   --uep-app-home: #14171F;
 
   /* ---- Typography ---- */
-  --uep-font-sans: 'IBM Plex Sans', 'Segoe UI', sans-serif;
+  --uep-font-sans: 'Inter', 'Segoe UI', sans-serif;
   --uep-font-mono: ui-monospace, 'Cascadia Mono', Consolas, monospace;
-  --uep-font-persian: 'Vazirmatn', 'IBM Plex Sans', 'Segoe UI', sans-serif;
+  --uep-font-persian: 'Vazirmatn', 'Inter', 'Segoe UI', sans-serif;
   --uep-weight-regular: 400;
   --uep-weight-medium: 500;
   --uep-weight-semibold: 600;
@@ -270,7 +263,6 @@
   --uep-st-bad-tint: #FEF2F2;
   --uep-st-dt-soft: #E8EEFC;
   --uep-st-card-shadow: 0 1px 2px rgba(20, 27, 43, 0.05), 0 4px 14px rgba(20, 27, 43, 0.05);
-  --uep-font-code: 'IBM Plex Mono', var(--uep-font-mono);
 
   /* ---- Component: Roles Performance (UEP-09) ----
      Colour marks the exception only: the second owner on Month, and the
@@ -414,7 +406,7 @@
   --uep-stage-dt-ink: #1E40AF;
   --uep-stage-plans-ink: #5F6B7E;
   --uep-lh-display: 36px;
-  --uep-lh-figure: 40px;  /* IBM Plex at 32px needs 40px; 38 clipped it */
+  --uep-lh-figure: 40px;  /* a 32px figure needs 40px; 38 clipped it */
   --uep-lh-heading: 24px;
   --uep-lh-title: 22px;
   --uep-lh-body: 22px;
@@ -669,7 +661,7 @@ body.dark {
   --uep-home-s-no-date: #cfcfcf;
   --uep-home-scrim-16: rgba(0, 0, 0, .16);
 
-  /* Type (UEP-49): IBM Plex Sans, 400 and 600, five sizes. */
+  /* Type (UEP-49): Inter, 400 and 600, five sizes. */
   --uep-t-12: 12px;
   --uep-t-14: 14px;
   --uep-t-16: 16px;

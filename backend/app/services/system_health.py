@@ -36,6 +36,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core import audit_actions
+from app.core.config import get_settings
 from app.models.access import BackupConfirmation, ErrorEvent, SystemSnapshot
 from app.models.acceptance import AuditLog, CpmImportBatch
 from app.models.mojri import MojriImportRun
@@ -49,6 +50,8 @@ _ALEMBIC_DIR = str(Path(__file__).resolve().parents[2] / "alembic")
 AMBER_AT = 75.0
 RED_AT = 90.0
 BACKUP_RED_DAYS = 7
+#: One the backup script records itself, every night: two nights without is wrong.
+AUTOMATIC_BACKUP_RED_DAYS = 1
 MOJRI_RED_DAYS = 30
 SNAPSHOT_KEEP_DAYS = 730
 ERROR_EVENTS_KEEP_DAYS = 30
@@ -342,7 +345,13 @@ def failed_logins_since(db: Session, since: datetime) -> int:
 
 
 def errors_since(db: Session, since: datetime) -> int:
-    return db.scalar(select(func.count(ErrorEvent.id)).where(ErrorEvent.occurred_at >= since)) or 0
+    return db.scalar(select(func.count(ErrorEvent.id)).where(
+        ErrorEvent.occurred_at >= since, ErrorEvent.source != "slow")) or 0
+
+
+def slow_pages_since(db: Session, since: datetime) -> int:
+    return db.scalar(select(func.count(ErrorEvent.id)).where(
+        ErrorEvent.occurred_at >= since, ErrorEvent.source == "slow")) or 0
 
 
 def record_error(source: str, route: str | None) -> None:
@@ -402,12 +411,17 @@ def backups_block(db: Session, today: date | None = None) -> dict:
     row = db.scalars(select(BackupConfirmation).order_by(BackupConfirmation.id.desc()).limit(1)).first()
     if row is None:
         return {"confirmed_on": None, "note": None, "entered_by": None, "entered_at": None,
-                "state": UNKNOWN, "age_days": None}
+                "state": UNKNOWN, "age_days": None, "automatic": False, "offsite": None,
+                "restore_tested_on": None}
     today = today or datetime.now(timezone.utc).date()
     return {"confirmed_on": row.confirmed_on, "note": row.note,
             "entered_by": _name(db, row.entered_by), "entered_at": row.entered_at,
             "age_days": (today - row.confirmed_on).days,
-            "state": age_state(row.confirmed_on, BACKUP_RED_DAYS, today)}
+            "state": age_state(row.confirmed_on,
+                               AUTOMATIC_BACKUP_RED_DAYS if row.automatic else BACKUP_RED_DAYS, today),
+            "automatic": row.automatic, "offsite": row.offsite,
+            "restore_tested_on": db.scalar(
+                select(func.max(BackupConfirmation.confirmed_on)).where(BackupConfirmation.restore_tested.is_(True)))}
 
 
 def history(db: Session, days: int = 90) -> list[dict]:
@@ -449,6 +463,15 @@ class Verdict:
     status: str  # normal | attention | degraded
     headline: str
     problems: tuple[str, ...]
+    #: The same problems with a name that stays when the number in the
+    #: sentence changes, for the emails (system_alerts.py).
+    keyed: tuple[tuple[str, str], ...] = ()
+
+
+def plain_http() -> bool:
+    """The address people open UEP at is not HTTPS, on a real server."""
+    settings = get_settings()
+    return not settings.is_development and any(o.lower().startswith("http://") for o in settings.cors_origin_list)
 
 
 def verdict(*, db_ok: bool, migrations: dict, backups: dict, freshness: dict,
@@ -456,25 +479,31 @@ def verdict(*, db_ok: bool, migrations: dict, backups: dict, freshness: dict,
     """'All systems normal', or the first problem. Grey "unknown" states (no
     backup confirmed yet, no Mojri upload yet, Kubernetes not connected) are
     not problems: they are things UEP cannot see, shown in grey."""
-    problems: list[str] = []
+    problems: list[tuple[str, str]] = []
     if not db_ok:
-        problems.append("Database not reachable")
+        problems.append(("database", "Database not reachable"))
     if migrations.get("mismatch"):
-        problems.append("Database migrations are not at the latest version")
+        problems.append(("migrations", "Database migrations are not at the latest version"))
+    if plain_http():
+        problems.append(("https", "HTTPS is off: passwords can be read on the network"))
     if k8s and k8s.get("connected") and k8s.get("app"):
         app = k8s["app"]
         if app["total"] and app["ready"] < app["total"]:
-            problems.append(f"{app['total'] - app['ready']} of {app['total']} pods not ready")
+            problems.append(("pods", f"{app['total'] - app['ready']} of {app['total']} pods not ready"))
         for key, label in (("cpu", "CPU"), ("memory", "Memory")):
             g = (k8s.get("resources") or {}).get(key) or {}
             if g.get("state") == RED:
-                problems.append(f"{label} at {g['percent']:.0f}% of the namespace limit")
+                problems.append((key, f"{label} at {g['percent']:.0f}% of the namespace limit"))
     if backups.get("state") == RED:
-        problems.append(f"Last backup confirmed {backups['age_days']} days ago")
+        made = "made" if backups.get("automatic") else "confirmed"
+        problems.append(("backup", f"Last backup {made} {backups['age_days']} days ago"))
+    if backups.get("automatic") and not backups.get("offsite"):
+        problems.append(("backup_offsite", "Backups are kept on this server only"))
     if freshness.get("mojri_state") == RED:
-        problems.append("Mojri tracker not uploaded for over 30 days")
+        problems.append(("mojri", "Mojri tracker not uploaded for over 30 days"))
     status = "degraded" if not db_ok else ("attention" if problems else "normal")
-    return Verdict(status, problems[0] if problems else "All systems normal", tuple(problems))
+    return Verdict(status, problems[0][1] if problems else "All systems normal",
+                   tuple(text for _, text in problems), tuple(problems))
 
 
 _summary_lock = threading.Lock()
@@ -559,7 +588,7 @@ def take_snapshot(db: Session, day: date | None = None) -> SystemSnapshot:
         AuditLog.action == audit_actions.LOGIN_FAILED,
         AuditLog.created_at >= start, AuditLog.created_at < end)) or 0
     row.errors = db.scalar(select(func.count(ErrorEvent.id)).where(
-        ErrorEvent.occurred_at >= start, ErrorEvent.occurred_at < end)) or 0
+        ErrorEvent.occurred_at >= start, ErrorEvent.occurred_at < end, ErrorEvent.source != "slow")) or 0
     db.query(SystemSnapshot).filter(
         SystemSnapshot.taken_on < day - timedelta(days=SNAPSHOT_KEEP_DAYS)).delete()
     db.query(ErrorEvent).filter(

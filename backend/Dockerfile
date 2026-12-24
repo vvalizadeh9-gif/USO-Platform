@@ -4,7 +4,7 @@
 # The digest never moves.
 #
 # This is the tag that digest corresponded to when it was pinned:
-#   python:3.12-slim  (fetched 2026-08-14)
+#   python:3.12-slim  (fetched 2026-12-24)
 #
 # To update it deliberately (for a security fix, say):
 #   docker pull python:3.12-slim
@@ -12,7 +12,7 @@
 # then paste the new digest here and rebuild. Python 3.12 reaches end of life
 # inside this platform's expected lifetime, so this line will need changing --
 # see RUNBOOK.md.
-FROM python@sha256:dd29372629eeba2dd003fd9e9d35a5b8236c44727875a0364254b5127af88e65
+FROM python@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1

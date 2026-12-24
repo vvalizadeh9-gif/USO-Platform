@@ -16,6 +16,7 @@ import { shortName } from '../insights/map/coverageMap'
 import Count from './Count'
 import Funnel from './Funnel'
 import { barWidth, clock, pill, provinceLink, sparkHeights } from './rolloutModel'
+import '../../styles/work-kit.css'
 import '../../styles/rollout.css'
 
 const MEASURES = [{ value: 'number', label: 'Number' }, { value: 'rate', label: 'Share' }]

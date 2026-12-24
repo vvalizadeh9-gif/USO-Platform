@@ -1,7 +1,8 @@
 # Builds UEP's two container images and the ready-to-import Kubernetes file
 # (UEP-23), so nobody needs Docker on a laptop.
 #
-# Every push to main (and a manual run from the Actions tab) produces:
+# When the Tests run of a push to main has passed (and on a manual run from the
+# Actions tab) this produces:
 #   * images uep-backend and uep-frontend, tagged with the short commit SHA
 #     (never "latest");
 #   * uep-k8s-<sha>.yaml -- deploy/k8s/ rendered with that tag, checked against
@@ -24,7 +25,10 @@
 name: Build images
 
 on:
-  push:
+  # Not on the push itself: a commit whose tests fail must not become an image.
+  workflow_run:
+    workflows: [Tests]
+    types: [completed]
     branches: [main]
   workflow_dispatch:
 
@@ -38,15 +42,22 @@ concurrency:
 env:
   KUBECONFORM_VERSION: v0.6.7
   KUBERNETES_VERSION: 1.30.4
+  # The commit that was tested, not whatever main is by now.
+  COMMIT: ${{ github.event.workflow_run.head_sha || github.sha }}
 
 jobs:
   build:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     name: Build images and Kubernetes file
     runs-on: ubuntu-24.04
     outputs:
       tag: ${{ steps.tag.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.COMMIT }}
 
       - name: Work out the image tag (short commit SHA)
         id: tag
@@ -56,14 +67,14 @@ jobs:
         run: |
           docker build \
             --label org.opencontainers.image.source=https://github.com/${{ github.repository }} \
-            --label org.opencontainers.image.revision=${{ github.sha }} \
+            --label org.opencontainers.image.revision=${{ env.COMMIT }} \
             -t uep-backend:${{ steps.tag.outputs.tag }} backend
 
       - name: Build the frontend image
         run: |
           docker build \
             --label org.opencontainers.image.source=https://github.com/${{ github.repository }} \
-            --label org.opencontainers.image.revision=${{ github.sha }} \
+            --label org.opencontainers.image.revision=${{ env.COMMIT }} \
             -t uep-frontend:${{ steps.tag.outputs.tag }} frontend
 
       - name: Render the Kubernetes file with this tag

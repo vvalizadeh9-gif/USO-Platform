@@ -196,8 +196,8 @@ def _own_key(db: Session, user: User) -> str:
         # only answer that leads anywhere.
         raise HTTPException(
             status.HTTP_403_FORBIDDEN,
-            "This account is not linked to a name in the province mapping. "
-            "Ask the PM to link it on the KPI mapping screen.",
+            "Your account is not linked to a region yet. "
+            "Ask an admin to link it in People, Provinces.",
         )
     return user.kpi_person_name
 

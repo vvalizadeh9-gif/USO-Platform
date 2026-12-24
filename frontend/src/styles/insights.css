@@ -3,7 +3,7 @@
    Scoped under .ins; the palette (--bg, --card, --ink…, --air, --done, the
    red-to-grey --ns / --og / --pr) is in uep-tokens.css. MTN yellow is not
    used here: it belongs to the logo and the current rail item.
-   Type: IBM Plex Sans 400 and 600, sizes 12 / 14 / 16 / 20 / 32 only.
+   Type: Inter 400 and 600, sizes 12 / 14 / 16 / 20 / 32 only.
    Motion: tiles and cards rise 8px in a 50ms stagger, figures count up,
    bars grow from the left, panels cross-fade. One reduced-motion rule at the
    bottom of the file turns all of it off. */

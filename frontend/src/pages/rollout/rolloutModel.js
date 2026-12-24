@@ -27,6 +27,9 @@ const RIBBONS = [
   ['ict_approved', 'both_approved'], ['cra_approved', 'both_approved'],
 ]
 
+/** The words over an ICT or CRA bar. */
+const PAIR_LABEL = 76
+
 /**
  * Where each bar and ribbon goes in a w×h box: five columns, ICT and CRA
  * stacked in the fourth as two parallel branches that rejoin in the fifth.
@@ -39,11 +42,16 @@ export function layout(steps, w, h) {
   const top = 100
   const span = h - top - 40
   const mid = top + span / 2
-  const height = (key) => Math.max(MIN_BAR, (span * by[key].villages) / (by.assigned.villages || 1))
+  // ICT and CRA stand on each other with their own words: on a low screen all
+  // bars get shorter together, so the pair stays inside the card.
+  const pair = by.ict_approved.villages + by.cra_approved.villages
+  const unit = Math.min(span / (by.assigned.villages || 1), Math.max(0, h - PAIR_LABEL - GAP - 4) / (pair || 1))
+  const height = (key) => Math.max(MIN_BAR, unit * by[key].villages)
   const stack = height('ict_approved') + height('cra_approved') + GAP
+  const pairTop = Math.max(PAIR_LABEL, Math.min(mid - stack / 2, h - stack - 4))
   const y = {
-    ict_approved: mid - stack / 2 + height('ict_approved') / 2,
-    cra_approved: mid + stack / 2 - height('cra_approved') / 2,
+    ict_approved: pairTop + height('ict_approved') / 2,
+    cra_approved: pairTop + stack - height('cra_approved') / 2,
   }
   const column = { assigned: 0, on_air: 1, dt_done: 2, ict_approved: 3, cra_approved: 3, both_approved: 4 }
   const bars = steps.map((s) => {
@@ -52,7 +60,7 @@ export function layout(steps, w, h) {
     const hh = height(s.key)
     return {
       step: s, x, cy, h: hh, top: cy - hh / 2, width: bw, parallel: PARALLEL.has(s.key),
-      labelTop: PARALLEL.has(s.key) ? cy - hh / 2 - 76 : 0,
+      labelTop: PARALLEL.has(s.key) ? cy - hh / 2 - PAIR_LABEL : 0,
     }
   })
   const at = Object.fromEntries(bars.map((b) => [b.step.key, b]))

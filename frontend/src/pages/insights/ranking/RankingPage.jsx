@@ -61,7 +61,7 @@ export default function RankingPage() {
       exporting={page.busy}
       here={here}
     >
-      {error && <InsightsFailed what="Ranking" onRetry={reload} />}
+      {error && <InsightsFailed error={error} what="Ranking" onRetry={reload} />}
       {!error && !data && <Bones />}
       {!error && data && (isEmpty(rows)
         ? <Nothing data={data} />

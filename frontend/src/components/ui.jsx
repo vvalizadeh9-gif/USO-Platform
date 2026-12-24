@@ -205,11 +205,12 @@ function TabButton({ tab, selected, onSelect, panelId }) {
       onClick={() => onSelect(tab.key)}
     >
       {Icon && <Icon size={16} strokeWidth={1.9} aria-hidden="true" />}
-      {tab.label}
+      {/* The spaces are for screen readers, which otherwise read "Approvals3waiting". */}
+      {tab.label}{' '}
       {tab.count > 0 && (
         <span className="ui-tab-count tnum">
           {tab.count}
-          {tab.countLabel && <span className="sr-only"> {tab.countLabel}</span>}
+          {tab.countLabel && <>{' '}<span className="sr-only">{tab.countLabel}</span></>}
         </span>
       )}
       {tab.alert && <span className="ui-tab-alert tnum">{tab.alert}</span>}

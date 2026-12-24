@@ -34,7 +34,7 @@ export function StageCell({ row }) {
 /** How long the site has been in its stage, and by how much that is too long. */
 function Waiting({ row }) {
   if (row.stage_days == null) return <None />
-  return <span className="xp-waiting">{plural(row.stage_days, 'day')}{row.stage_late && <em>{lateText(row.stage_late_days)}</em>}</span>
+  return <span className="xp-waiting">{plural(row.stage_days, 'day')}{row.stage_late && <em title={lateText(row.stage_late_days)}>{formatNumber(row.stage_late_days)} late</em>}</span>
 }
 
 function VillageCount({ row, open, onToggle }) {

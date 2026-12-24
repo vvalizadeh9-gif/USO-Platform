@@ -1,5 +1,6 @@
 import Glyph from '../../components/insights-kit/Glyph'
 import { toPersianDigits } from '../../lib/persianDigits'
+import ProvinceCell from '../../components/ProvinceCell'
 import { provinceName } from '../../lib/provinceNames'
 import { nameOf } from './words'
 
@@ -20,7 +21,7 @@ export function NameCell({ row, chosen, onOpen }) {
 
 /** Two short lines: the main word and a quiet one under it. */
 export const TwoLines = ({ children, small }) => <span className="wk-two"><span>{children}</span><small>{small}</small></span>
-export const SiteCell = ({ row }) => <TwoLines small={provinceName(row.province)}>{row.site_code}</TwoLines>
+export const SiteCell = ({ row }) => <TwoLines small={<ProvinceCell name={row.province} />}>{row.site_code}</TwoLines>
 
 const RESULTS = { approved: 'tick', rejected: 'close' }
 /** Every technology with its result. @param {{ techs: { tech: string, state: string }[] }} props */

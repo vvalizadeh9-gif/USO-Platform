@@ -9,6 +9,8 @@ no quota for one).
   bypassed the listener that normally keeps it current.
 * Email Rollout today to its subscribers on Monday from 08:00 Tehran (UEP-55),
   once a week each.
+* Email the admins about a new problem on System health, and when it is over
+  (services/system_alerts.py).
 
 Every backend pod runs the loop, hourly. A PostgreSQL advisory lock, taken
 for the transaction, lets only one pod do the work at a time; the others skip
@@ -48,7 +50,7 @@ def _take_lock(db: Session) -> bool:
 def run_once(db: Session, now: datetime | None = None) -> dict | None:
     """Run both jobs if this pod gets the lock. Returns what was done, or None
     when another pod holds the lock."""
-    from app.services import access_admin, lifecycle_stage, rollout, system_health
+    from app.services import access_admin, lifecycle_stage, rollout, system_alerts, system_health
     from app.services.data_import import batches as import_batches
 
     now = now or datetime.now(timezone.utc)
@@ -70,11 +72,17 @@ def run_once(db: Session, now: datetime | None = None) -> dict | None:
     except Exception:  # noqa: BLE001
         rollout_emails = None
         log.exception("rollout email failed; will retry next round")
+    try:
+        with db.begin_nested():
+            alerts = system_alerts.check(db, now)
+    except Exception:  # noqa: BLE001
+        alerts = None
+        log.exception("system alerts failed; will retry next round")
     db.commit()  # Also releases the transaction-scoped lock.
     if expired:
         log.info("expired access exceptions removed", extra={"count": expired})
     return {"expired_exceptions": expired, "snapshot": today.isoformat(), "restaged": restaged,
-            "expired_previews": expired_previews, "rollout_emails": rollout_emails}
+            "expired_previews": expired_previews, "rollout_emails": rollout_emails, "alerts": alerts}
 
 
 def _run_in_thread() -> None:

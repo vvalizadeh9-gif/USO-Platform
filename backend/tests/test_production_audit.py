@@ -228,3 +228,25 @@ def test_saved_twice_at_once_is_a_sentence(client):
     assert twice.status_code == 409 and SAVED_MEANWHILE in twice.body.decode()
     other = saved_meanwhile(Request, IntegrityError("", {}, Exception("NOT NULL constraint failed: t.a")))
     assert other.status_code == 500
+
+
+@pytest.mark.skipif(not os.environ.get("UEP_TEST_SUITE_URL"), reason="SQLite has no row locks")
+def test_two_decisions_at_the_same_moment_leave_one(client, pm, field):
+    from concurrent.futures import ThreadPoolExecutor
+
+    from app.models.workitem import DriveTest
+
+    for round_no in range(5):
+        with SessionLocal() as db:
+            test = DriveTest(work_item_id=field["site"], execution_date=date(2026, 12, 1), status="Submitted",
+                             submitted_at=NOW, is_active=True)
+            db.add(test)
+            db.commit()
+            test_id = test.id
+
+        def decide(body, test_id=test_id):
+            return client.post(f"/api/v1/drive-tests/{test_id}/coordinator-review", headers=pm, json=body).status_code
+
+        with ThreadPoolExecutor(2) as pool:
+            codes = sorted(pool.map(decide, [{"decision": "Approved"}, {"decision": "Returned", "comment": "No"}]))
+        assert codes == [200, 409], f"round {round_no}"

@@ -46,7 +46,9 @@ def client():
 
     from app.core.database import engine
 
-    event.listen(engine, "connect", _enable_sqlite_fk)
+    # PostgreSQL enforces foreign keys by itself; SQLite has to be asked.
+    if engine.dialect.name == "sqlite":
+        event.listen(engine, "connect", _enable_sqlite_fk)
     engine.dispose()  # drop any already-open connection from an earlier module
 
     create_schema()
@@ -56,7 +58,8 @@ def client():
     with TestClient(app) as c:
         yield c
 
-    event.remove(engine, "connect", _enable_sqlite_fk)
+    if engine.dialect.name == "sqlite":
+        event.remove(engine, "connect", _enable_sqlite_fk)
     engine.dispose()  # so the next module's connections don't inherit this
 
 

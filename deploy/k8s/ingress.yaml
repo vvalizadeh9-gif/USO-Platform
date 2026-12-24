@@ -17,14 +17,19 @@ metadata:
     nginx.ingress.kubernetes.io/proxy-read-timeout: "600"
     nginx.ingress.kubernetes.io/proxy-send-timeout: "600"
     nginx.ingress.kubernetes.io/proxy-request-buffering: "off"
+    # Never plain HTTP: a password would be readable on the way.
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
 spec:
   ingressClassName: from-site-env
-  # Uncomment when IT provides a certificate as Secret "uep-tls" in prd-uep,
-  # and put the same host name as in site.env under hosts.
-  # tls:
-  #   - secretName: uep-tls
-  #     hosts:
-  #       - <HOSTNAME from site.env>
+  # The certificate for the host name, which IT gives as Secret "uep-tls" in
+  # prd-uep. Until that Secret exists the browser warns about the certificate;
+  # it does not fall back to plain HTTP. If IT ends HTTPS in front of the
+  # cluster instead, remove this block and the two redirects above.
+  tls:
+    - secretName: uep-tls
+      hosts:
+        - from-site-env
   rules:
     - host: from-site-env
       http:

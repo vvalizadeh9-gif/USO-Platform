@@ -22,7 +22,7 @@ from __future__ import annotations
 from sqlalchemy import Table
 from sqlalchemy.orm import Session
 
-from app.models.access import ErrorEvent, SystemSnapshot
+from app.models.access import ErrorEvent, SystemAlert, SystemSnapshot
 from app.models.acceptance_case import AcceptanceCase, AcceptanceCaseEvent
 from app.models.action_center import ActionDailySnapshot, DigestLog
 from app.models.notification_read import NotificationRead
@@ -174,6 +174,7 @@ ALL_DATA_EXTRA_ORDER: tuple[tuple[str, Table], ...] = (
     ("action_daily_snapshot", ActionDailySnapshot.__table__),
     ("digest_log", DigestLog.__table__),
     ("error_events", ErrorEvent.__table__),
+    ("system_alerts", SystemAlert.__table__),
     ("system_snapshots", SystemSnapshot.__table__),
     ("budget_files", BudgetFile.__table__),
     ("stored_files", StoredFile.__table__),

@@ -102,7 +102,7 @@ describe('the table', () => {
     page = () => ({ items: [siteRow(1, { stage: 'dt_done', stage_late: true, stage_days: 10, stage_late_days: 3 }), siteRow(2, { stage: 'done', stage_late: false })], total: 2, next_cursor: null })
     await draw()
     expect(document.querySelector('.xp-stage.is-late')).toHaveTextContent('Drive test')
-    expect(document.querySelector('.xp-waiting')).toHaveTextContent('10 days3 days late')
+    expect(document.querySelector('.xp-waiting')).toHaveTextContent('10 days3 late')
     expect(document.querySelector('.xp-stage.is-done')).toHaveTextContent('Accepted')
   })
 

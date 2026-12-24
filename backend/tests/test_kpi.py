@@ -628,7 +628,7 @@ def test_an_unlinked_account_is_told_why_it_cannot_see_the_page(client, actors):
 
     response = client.get("/api/v1/kpi/summary", headers=actors["rm"])
     assert response.status_code == 403
-    assert "province mapping" in response.json()["detail"]
+    assert "not linked to a region" in response.json()["detail"]
 
     db = SessionLocal()
     account = db.query(User).filter(User.username == "test_regionalmanager").one()

@@ -32,7 +32,7 @@ header is the page.**
 - **Colour (UEP-49).** MTN neutrals (ink `#202020`, greys), soft charcoal in
   dark. MTN yellow only on the logo and the current rail item; red only for late. App colours only on app icon tiles. Pressed
   filter pills and the selected tab use neutral ink (`--uep-chrome-solid`);
-  the focus ring is ink. Type is IBM Plex Sans at 400 and 600 only. A theme
+  the focus ring is ink. Type is Inter at 400 and 600 only. A theme
   switch cross-fades the chrome in 150ms; all motion is off under reduced
   motion.
 

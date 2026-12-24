@@ -1,12 +1,11 @@
 # ---- Build stage ----
 #
-# Pinned by digest rather than by tag. `node:20-alpine` points at a different
+# Pinned by digest rather than by tag. `node:24-alpine` points at a different
 # image every time it is rebuilt; the digest does not. This is the tag it
 # corresponded to when pinned:
-#   node:20-alpine  (fetched 2026-08-14)
-# Node 20 reaches end of life inside this platform's expected lifetime, so this
-# line will need changing one day -- see RUNBOOK.md.
-FROM node@sha256:fb4cd12c85ee03686f6af5362a0b0d56d50c58a04632e6c0fb8363f609372293 AS build
+#   node:24-alpine  (fetched 2026-12-24)
+# Node 24 reaches end of life in April 2028, so this line will need changing -- see RUNBOOK.md.
+FROM node@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS build
 WORKDIR /app
 
 # Both files, then `npm ci` -- not `npm install`.
@@ -36,8 +35,8 @@ RUN npm run build
 # its master process as root in order to bind port 80. This variant runs
 # entirely as an unprivileged user (uid 101) and listens on 8080 instead;
 # docker-compose.yml maps the host's port 80 to it.
-#   nginxinc/nginx-unprivileged:1.27-alpine  (fetched 2026-08-14)
-FROM nginxinc/nginx-unprivileged@sha256:09b0d3eda2aa592d2487f284519419015cab010d7df16cd0fe224b585fc60eb6
+#   nginxinc/nginx-unprivileged:stable  (fetched 2026-12-24)
+FROM nginxinc/nginx-unprivileged@sha256:ec0f7ecb1fbd84959ac114e65fb36074ffc97d4d51db0f18ee925162d889dcef
 COPY --from=build /app/dist /usr/share/nginx/html
 
 # Both server configurations ship in the image; the entrypoint picks one at

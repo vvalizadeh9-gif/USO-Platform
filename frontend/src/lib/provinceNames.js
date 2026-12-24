@@ -38,6 +38,13 @@ const persian = (name) => name.trim().replaceAll('\u064a', '\u06cc').replaceAll(
 
 /** "گیلان" reads "Gilan". A name that is not known stays as it is. */
 export const provinceName = (name) => (typeof name === 'string' ? ENGLISH[persian(name)] ?? name : '')
+/** For a narrow list, the three that do not fit. The full name is the tooltip. */
+const SHORT = Object.freeze({
+  'Sistan & Baluchestan': 'Sistan & B.',
+  'Kohgiluyeh & Boyer-Ahmad': 'Kohgiluyeh & B.',
+  'Chaharmahal & Bakhtiari': 'Chaharmahal & B.',
+})
+export const shortProvince = (name) => SHORT[provinceName(name)] ?? provinceName(name)
 /** What a person may type to find a province: both names. */
 export const provinceWords = (name) => (name ? `${name} ${provinceName(name)}` : '')
 /** Rows with a province's `name`, in English, A to Z. */

@@ -1290,7 +1290,9 @@ def _site_grid(db: Session, only: Select | None = None) -> dict[tuple[str | None
     grid: dict[tuple[str | None, str | None], SiteCell] = {}
     for province, contractor, *counts in db.execute(stmt):
         grid[(province, contractor)] = SiteCell(
-            **{name: value or 0 for name, value in zip(names, counts, strict=True)}
+            # PostgreSQL adds up village counts as Decimal, which leaves the
+            # server as text ("40"); the map needs a number.
+            **{name: int(value or 0) for name, value in zip(names, counts, strict=True)}
         )
     return grid
 

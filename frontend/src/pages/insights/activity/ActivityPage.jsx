@@ -47,7 +47,7 @@ export default function ActivityPage() {
       onExport={mayExport ? () => page.save('/kpi/daybook/export.xlsx', asked, 'UEP-Activity.xlsx') : undefined}
       exporting={page.busy}
     >
-      {error && <InsightsFailed what="Activity" onRetry={refresh} />}
+      {error && <InsightsFailed error={error} what="Activity" onRetry={refresh} />}
       {!error && !data && <Bones />}
       {!error && data && (
         <>

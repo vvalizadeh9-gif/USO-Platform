@@ -179,7 +179,7 @@ def case_items(db: Session, user: User, kind: str, since: datetime) -> list[Item
             AcceptanceCaseEvent.kind.in_(CASE_EVENTS),
             AcceptanceCaseEvent.created_at >= since,
             or_(AcceptanceCaseEvent.actor_user_id.is_(None), AcceptanceCaseEvent.actor_user_id != user.id),
-        ).order_by(AcceptanceCaseEvent.created_at.desc()).limit(LIMIT * 2)
+        ).order_by(AcceptanceCaseEvent.created_at.desc(), AcceptanceCaseEvent.id.desc()).limit(LIMIT * 2)
     ).scalars() if _is_news(user, e, rows[e.case_id])]
     names = history._names(db, [e.actor_user_id for e in events])
     labels = history._labels(db)

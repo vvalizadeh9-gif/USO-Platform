@@ -6,7 +6,7 @@ import { ownerOptions } from './reasonModel'
 import { ApprovedBefore, TechPick } from './TechPick'
 import { isRejected, pairOf, whyOf, whyProblems } from './letterModel'
 import { APPROVED } from './villageModel'
-import { provinceName } from '../../lib/provinceNames'
+import ProvinceCell from '../../components/ProvinceCell'
 
 const TECHS = ['2G', '3G', '4G']
 
@@ -49,7 +49,7 @@ function VillageRows({ letter, row, tried, book, onPick, onWhy, onRemove }) {
           <span className="wk-two"><b>{row.village_name ? <Fa>{row.village_name}</Fa> : row.village_code}</b><small>{pairOf(row)}</small></span>
         </td>
         {TECHS.map((tech) => <td key={tech} className="av-c-pick"><TechCell row={row} tech={tech} picks={letter.picks[id]} onPick={(result) => onPick(id, tech, result)} /></td>)}
-        <td className="av-c-province">{provinceName(row.province)}</td>
+        <td className="av-c-province"><ProvinceCell name={row.province} /></td>
         <td className="av-c-out">
           <button type="button" className="ik-icon-button" aria-label={`Remove ${row.village_code}`} title="Remove" onClick={() => onRemove(id)}><Glyph name="close" size={18} /></button>
         </td>

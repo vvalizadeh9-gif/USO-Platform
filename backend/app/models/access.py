@@ -24,6 +24,7 @@ from sqlalchemy import (
     String,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -110,23 +111,44 @@ class SystemSnapshot(Base):
 
 
 class BackupConfirmation(Base):
-    """'Last backup confirmed', entered by an Admin. UEP cannot see the
-    database team's backups, so a person confirms them. Every entry is kept;
-    the newest is the one shown."""
+    """'Last backup confirmed'. scripts/backup.sh writes one after every good
+    night; where IT's database team makes the backups, UEP cannot see them and
+    an Admin confirms them. Every entry is kept; the newest is the one shown."""
 
     __tablename__ = "backup_confirmations"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     confirmed_on: Mapped[date] = mapped_column(Date, nullable=False)
     note: Mapped[str | None] = mapped_column(String(500))
+    #: Written by the backup itself, not by a person.
+    automatic: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
+    #: For an automatic one: a checked copy is on another machine; it was
+    #: restored into a throwaway database and compared.
+    offsite: Mapped[bool | None] = mapped_column(Boolean)
+    restore_tested: Mapped[bool | None] = mapped_column(Boolean)
     entered_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     entered_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
 
 
+class SystemAlert(Base):
+    """A problem on System health that the admins were emailed about. Open
+    while ``closed_at`` is empty, so one problem is one email, and one more
+    when it is over (services/system_alerts.py)."""
+
+    __tablename__ = "system_alerts"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    key: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
+    message: Mapped[str] = mapped_column(String(500), nullable=False)
+    opened_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class ErrorEvent(Base):
-    """One server (5xx) or browser error, counted on System health. Only the
+    """One server (5xx) or browser error, or a page that took too long, counted
+    on System health. Only the
     moment, the source and the route are kept -- never a message or a stack,
     which stay in the log. Pruned after 30 days by the daily job."""
 
@@ -136,6 +158,6 @@ class ErrorEvent(Base):
     occurred_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False, index=True
     )
-    #: 'server' or 'client'.
+    #: 'server', 'client' or 'slow'.
     source: Mapped[str] = mapped_column(String(10), nullable=False)
     route: Mapped[str | None] = mapped_column(String(255))

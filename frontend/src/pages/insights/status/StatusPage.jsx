@@ -48,7 +48,7 @@ export default function StatusPage() {
       onExport={mayExport ? exportScope : undefined}
       exporting={busy}
     >
-      {error && <InsightsFailed what="Status" onRetry={reload} />}
+      {error && <InsightsFailed error={error} what="Status" onRetry={reload} />}
       {!error && !data && <StatusBones />}
       {!error && data && (
         <>

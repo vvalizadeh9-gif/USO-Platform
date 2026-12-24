@@ -15,7 +15,7 @@ These are the only values that differ per site. They live **only** in [`site.env
 
 | Key in `site.env` | Placeholder | What it is | Where to get it | Used in |
 |---|---|---|---|---|
-| `REGISTRY` | `CHANGE_ME_REGISTRY` | Where the cluster pulls images from (no trailing `/`) | Default `ghcr.io/vvalizadeh9-gif` if the cluster can reach the internet. Otherwise IT's registry — also visible in the `image:` field of other teams' workloads in Rancher | both Deployments' `image:` |
+| `REGISTRY` | filled in | Where the cluster pulls images from (no trailing `/`) | Default `ghcr.io/vvalizadeh9-gif` if the cluster can reach the internet. Otherwise IT's registry — also visible in the `image:` field of other teams' workloads in Rancher | both Deployments' `image:` |
 | `HOSTNAME` | `CHANGE_ME_HOSTNAME` | The address users type, without `https://` | IT (DNS name for the Ingress) | Ingress host; `CORS_ORIGINS` and `APP_BASE_URL` in the ConfigMap |
 | `INGRESS_CLASS` | `CHANGE_ME_INGRESS_CLASS` | The Ingress controller's class | IT, or the *Ingress Class* of other teams' Ingresses in Rancher | Ingress `ingressClassName` |
 | `DB_HOST` | `CHANGE_ME_DB_HOST` | The database server, as seen from inside the cluster | IT. `t3vl1177` may only resolve on some networks; ask for the full name or the IP | `DB_HOST` in the ConfigMap |
@@ -35,7 +35,7 @@ These are the only values that differ per site. They live **only** in [`site.env
 | `backend-service.yaml` | Service `backend` on port 8000 — the name nginx proxies `/api` to. |
 | `frontend-deployment.yaml` | nginx: the app's files, security headers, `/api` proxy. Read-only filesystem with memory-backed `/tmp` and `/etc/nginx/conf.d`. |
 | `frontend-service.yaml` | Service `frontend` on port 8080 — what the Ingress points at. |
-| `ingress.yaml` | One host, path `/` → `frontend:8080`, with ingress-nginx annotations for 55 MB uploads and 600 s timeouts. TLS block commented until IT provides a certificate. Applied last. |
+| `ingress.yaml` | One host, path `/` → `frontend:8080`, with ingress-nginx annotations for 55 MB uploads and 600 s timeouts. HTTPS only, with IT's certificate from Secret `uep-tls`. Applied last. |
 | `optional/networkpolicy.yaml` | Pod firewall rules. Not applied by default; ask IT first. |
 | `optional/ephemeral-storage.yaml` | Adds ephemeral-storage values to both containers, only if IT says pods must declare them. |
 

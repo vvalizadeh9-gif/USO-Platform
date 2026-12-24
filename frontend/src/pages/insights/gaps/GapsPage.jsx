@@ -47,7 +47,7 @@ function Gaps({ asked }) {
       exporting={page.busy}
       exportOff={!data}
     >
-      {!data && error && <InsightsFailed what="Lifecycle gaps" onRetry={reload} />}
+      {!data && error && <InsightsFailed error={error} what="Lifecycle gaps" onRetry={reload} />}
       {!data && !error && <Bones count={cards.length} />}
       {data && (
         <div className="gaps-cards" style={{ '--n': cards.length }}>

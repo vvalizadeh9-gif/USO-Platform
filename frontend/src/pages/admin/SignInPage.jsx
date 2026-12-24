@@ -15,13 +15,14 @@ import { LIMITS, formFromServer, isDirty, lastSavedText, toPayload, validateForm
 const URL = '/admin/signin-settings'
 const when = (value) => new Date(value).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 
-/** How the sign-in page looks with these words. */
+/** How the sign-in page looks with these words: the real page, drawn small. */
 function Live({ form }) {
   const window = [form.notice_from && `From ${when(form.notice_from)}`, form.notice_to && `until ${when(form.notice_to)}`].filter(Boolean).join(' ')
   return (
     <section className="adm-live" aria-label="How the sign-in page looks">
-      <div className="adm-live-band"><BandWaves once /><span className="adm-live-mark"><UepMark size={44} brand /></span><strong>Good to see you.</strong><p>Every USO site, from on air to accepted.</p></div>
-      <div className="adm-live-side">
+      <div className="adm-live-band"><BandWaves once /><span className="adm-live-mark"><UepMark size={32} brand /></span><strong>USO Enterprise Platform</strong><i /></div>
+      <motion.div layout className="adm-live-card">
+        <b>Sign in</b>
         <AnimatePresence>
           {form.notice_enabled && (
             <motion.p layout className="adm-note" initial={{ opacity: 0, y: -16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -16 }}>
@@ -29,9 +30,9 @@ function Live({ form }) {
             </motion.p>
           )}
         </AnimatePresence>
-        <motion.div layout className="adm-live-card" aria-hidden="true"><b>Sign in</b><span>Username</span><i /><span>Password</span><i /><em>Sign in</em></motion.div>
-        <motion.div layout className="adm-live-help"><b>{form.support_name || 'Support'}</b><span>{[form.support_email, form.support_phone].filter(Boolean).join(' · ')}</span><span>{form.support_hours}</span></motion.div>
-      </div>
+        <span aria-hidden="true">Username</span><i /><em aria-hidden="true">Continue</em>
+      </motion.div>
+      <motion.div layout className="adm-live-help"><b>{form.support_name || 'Support'}</b><span>{[form.support_email, form.support_phone].filter(Boolean).join(' · ')}</span><span>{form.support_hours}</span></motion.div>
     </section>
   )
 }

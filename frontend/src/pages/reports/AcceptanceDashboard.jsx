@@ -56,7 +56,7 @@ export default function AcceptanceDashboard() {
       onExport={mayExport ? exportAll : undefined}
       exporting={busy}
     >
-      {error && <InsightsFailed onRetry={reload} />}
+      {error && <InsightsFailed error={error} onRetry={reload} />}
       {!error && !data && <InsightsBones />}
       {!error && data && <Board data={data} page={page} isContractor={isContractor} onOpen={open} paused={drill != null} />}
       {drill && (
