@@ -76,6 +76,7 @@ Drop any file. UEP recognises which one it is (`POST /admin/files/recognise`), r
 | CPM | Admin | what differs waits for an answer, here or on Today |
 | Drive tests, ICT and CRA letters | PM | where UEP has another value each one is asked; the file can be taken out again |
 | Mojri | PM | |
+| Allocated budget, price book, extra costs, ICT depreciated list | PM | takes the place of the last one; taken out again from Budget > Sources |
 
 **Brought in** lists every file, with the file itself and what it changed. The templates are on the same page.
 

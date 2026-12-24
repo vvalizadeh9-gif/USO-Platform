@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import Glyph from '../../../components/insights-kit/Glyph'
 import { detailMessage } from '../../../lib/apiError'
 import { Go } from '../kit/parts'
+import BudgetReview from './BudgetReview'
 import CpmReview from './CpmReview'
 import MojriReview from './MojriReview'
 import WorkReview from './WorkReview'
@@ -10,11 +11,13 @@ import { sendFile } from './files'
 const KINDS = {
   cpm: { preview: '/admin/cpm/preview', View: CpmReview },
   work: { preview: '/data-import/batches', View: WorkReview },
+  budget: { preview: '/budget/sources/preview', View: BudgetReview },
   mojri: { preview: '/mojri/import/preview', View: MojriReview },
 }
 
-/** One place for every file: drop it, see what it brings, take it in. */
-export default function DropCard({ onDone }) {
+/** One place for every file: drop it, see what it brings, take it in. With
+ * `only`, a key of KINDS, it is the place of that kind alone. */
+export default function DropCard({ onDone, only, title = 'Drop any file here', children = 'CPM, Mojri, drive tests, ICT or CRA letters, budget files. UEP sees which one it is, and shows you what changes before anything does.' }) {
   const [file, setFile] = useState(null)
   const [read, setRead] = useState(null)
   const [refused, setRefused] = useState('')
@@ -29,7 +32,7 @@ export default function DropCard({ onDone }) {
     setRead(null)
     setRefused('')
     try {
-      const { kind } = await sendFile('/admin/files/recognise', next)
+      const { kind } = only ? { kind: only } : await sendFile('/admin/files/recognise', next)
       const preview = await sendFile(KINDS[kind].preview, next)
       if (latest.current === next) setRead({ kind, preview })
     } catch (err) {
@@ -47,8 +50,8 @@ export default function DropCard({ onDone }) {
       {!file && (
         <div className="adm-slide adm-empty">
           <span className="adm-tile is-large"><Glyph name="upload" size={36} /></span>
-          <h2>Drop any file here</h2>
-          <p>CPM, Mojri, drive tests, ICT or CRA letters. UEP sees which one it is, and shows you what changes before anything does.</p>
+          <h2>{title}</h2>
+          <p>{children}</p>
           <input ref={input} type="file" accept=".xlsx,.xls" hidden aria-label="File" onChange={(e) => { take(e.target.files[0]); e.target.value = '' }} />
           <Go onClick={() => input.current.click()}>Choose a file</Go>
           {refused && <p className="adm-warn" role="alert"><Glyph name="warning" size={20} />{refused}</p>}

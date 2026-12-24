@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **UEP-92: Budget, the big picture of the ICT budget.** User note: "the CEO wants the big picture: the total budget, then the yearly budget, against assigned, on air, drive test, accepted and depreciated, and how much moved to another year"
+  - **Screen.** Insights > Budget has four tabs. **Budget** compares the allocated budget of each year with the assigned budget, used, drive test, accepted and depreciated, as bars or as a map of the money, with every gap named. **Moves year by year** shows the budget that did not fit its year and where it went. **Provinces** shows who did what on the map of Iran, for one year or all. **Sources** holds the Excel files.
+  - **Files.** Allocated budget, price book, extra costs and the ICT depreciated list go in as Excel, on Sources or on Admin > Data. UEP recognises the file, shows what changes, and saves nothing until every row is right. A new file takes the place of the old one; taking it out brings the old one back. Sites, on-air dates, drive tests and approvals come from UEP.
+  - **Templates.** Each budget file has a template, empty or with the rows in use. CPM has one too, on Admin > Data.
+  - **Rules.** docs/user-guide/budget.md. What a site costs follows the price book of its on-air date, or of its assignment date. What does not fit the budget of its year first goes back to free budget of the year before, then forward, at the new or the same price.
+  - **Access.** Two new permissions, `insights_budget` and `budget_sources`, for PM on the first day; an admin gives them to others. The page is for people who see every province, because the allocated budget is not divided over provinces.
+  - **API.** New: `/budget`, `/budget/export.xlsx`, `/budget/sources` (list, templates, preview, errors, commit), `/budget/files/{id}` and its `take-out`, `/admin/cpm/template.xlsx`.
+  - **Deploy:** backend and frontend images together and **one migration** (`c9f5a1b3d7e8`), no environment change. After it, bring in the four files once.
+
 - **Drive test dashboard: the numbers start under one top row.** User note: "my eyes look at the top, but the screen starts 20 percent lower; the titles below are too big; move everything up"
   - **Screen.** Title, filters and search share the top bar, so the totals start 68px higher and the yellow band is shorter. The search says only "Search", in bold, and a click anywhere on the field starts it. The titles of the month, Waiting time and Why problematic are 16px. The chosen month is marked at its name instead of by a tall yellow column. Persian month names under the chart are written whole. For a past year the line under the title says "Pending as of today".
   - **Waiting time.** Sites with no start date are a column of their own, "No date", so the columns add up to the total. No count has changed.

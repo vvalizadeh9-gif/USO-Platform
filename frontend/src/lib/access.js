@@ -26,6 +26,8 @@ export const FEATURE = Object.freeze({
   INSIGHTS_ACCEPTANCE: 'insights_acceptance',
   INSIGHTS_STATUS: 'insights_status',
   INSIGHTS_MAP: 'insights_map',
+  INSIGHTS_BUDGET: 'insights_budget',
+  BUDGET_SOURCES: 'budget_sources',
   INSIGHTS_ACTIVITY: 'insights_activity',
   INSIGHTS_RANKING: 'insights_ranking',
   LIFECYCLE_GAPS: 'lifecycle_gaps',

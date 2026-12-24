@@ -37,6 +37,7 @@ const AcceptanceDashboard = lazyPage(() => import('./pages/reports/AcceptanceDas
 const RolloutToday = lazyPage(() => import('./pages/rollout/RolloutToday.jsx'))
 const StatusPage = lazyPage(() => import('./pages/insights/status/StatusPage.jsx'))
 const MapPage = lazyPage(() => import('./pages/insights/map/MapPage.jsx'))
+const BudgetPage = lazyPage(() => import('./pages/budget/BudgetPage.jsx'))
 const InsightsActivity = lazyPage(() => import('./pages/insights/activity/ActivityPage.jsx'))
 const RankingPage = lazyPage(() => import('./pages/insights/ranking/RankingPage.jsx'))
 const ActivityPage = lazyPage(() => import('./pages/admin/activity/ActivityPage.jsx'))
@@ -253,6 +254,7 @@ export default function App() {
             element={<Protected need={{ all: [KPI_PAGE, canCompare] }}><RolloutToday /></Protected>}
           />
           <Route path="/reports/status" element={<Protected need={F.INSIGHTS_STATUS}><StatusPage /></Protected>} />
+          <Route path="/reports/budget" element={<Protected need={F.INSIGHTS_BUDGET}><BudgetPage /></Protected>} />
           <Route path="/reports/map" element={<Protected need={F.INSIGHTS_MAP}><MapPage /></Protected>} />
           <Route path="/reports/activity" element={<Protected need={F.INSIGHTS_ACTIVITY}><InsightsActivity /></Protected>} />
           <Route path="/reports/daybook" element={<LegacyKpiRedirect page="daybook" />} />

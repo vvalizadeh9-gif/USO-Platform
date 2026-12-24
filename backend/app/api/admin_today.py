@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import io
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile
 from openpyxl import load_workbook
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
@@ -16,7 +16,8 @@ from app.core.database import get_db
 from app.models.acceptance import CpmChangeRequest
 from app.models.auth import PasswordResetRequest
 from app.models.reference import User
-from app.services import admin_today, evidence_store, mojri_tracker, system_health
+from app.services import admin_today, cpm_template, evidence_store, mojri_tracker, system_health
+from app.services.budget import sources as budget_sources
 from app.services.cpm_columns import SHEET_NAME as CPM_SHEET
 from app.services.cpm_import import CpmImportService
 from app.services.data_import import columns as DC
@@ -86,7 +87,7 @@ def decide_quiet_accounts(
 
 # ---------------- Data: one upload ----------------
 def _kind(content: bytes) -> str | None:
-    """'cpm', 'mojri' or 'work', from the sheet's name and its first row."""
+    """'cpm', 'mojri', 'work' or 'budget', from the sheet's name and its first row."""
     try:
         workbook = load_workbook(io.BytesIO(content), read_only=True, data_only=True)
     except Exception:  # noqa: BLE001 -- any parse failure is "not a workbook"
@@ -102,6 +103,8 @@ def _kind(content: bytes) -> str | None:
                 return "work"
             if mojri_tracker.is_mojri_sheet(sheet):
                 return "mojri"
+            if budget_sources.recognise(header):
+                return "budget"
         return None
     finally:
         workbook.close()
@@ -110,7 +113,7 @@ def _kind(content: bytes) -> str | None:
 @router.post("/files/recognise")
 def recognise_file(
     file: UploadFile = File(...),
-    _: User = Depends(require_any((F.CPM_IMPORT, F.DATA_IMPORT, F.MOJRI_UPLOAD), "edit")),
+    _: User = Depends(require_any((F.CPM_IMPORT, F.DATA_IMPORT, F.MOJRI_UPLOAD, F.BUDGET_SOURCES), "edit")),
 ) -> dict:
     """Which file this is. Each kind has its own preview and its own access."""
     if (file.filename or "").lower().endswith(".xls"):
@@ -128,6 +131,16 @@ def recognise_file(
             "UEP does not know this file. It reads the monthly CPM file, and the templates on this page.",
         )
     return {"kind": kind}
+
+
+@router.get("/cpm/template.xlsx")
+def cpm_template_file(_: User = Depends(require_access(F.CPM_IMPORT, "edit"))) -> Response:
+    """The empty CPM file, with the columns the import reads."""
+    return Response(
+        content=cpm_template.build(),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="{cpm_template.FILENAME}"'},
+    )
 
 
 @router.post("/cpm/preview")
