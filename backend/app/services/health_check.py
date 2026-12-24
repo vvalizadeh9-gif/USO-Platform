@@ -538,10 +538,10 @@ def hc_block_reasons(db: Session, work_item_ids) -> dict[int, str]:
     for task in db.execute(
         select(HcTask)
         .where(HcTask.work_item_id.in_(ids), HcTask.completed_at.isnot(None))
-        .order_by(HcTask.completed_at.asc())
+        .order_by(HcTask.completed_at.asc(), HcTask.id.asc())
         .options(selectinload(HcTask.remediations))
     ).scalars():
-        latest[task.work_item_id] = task  # ascending: the last one wins
+        latest[task.work_item_id] = task  # ascending: the last one wins, as in latest_completed_tasks
 
     reasons: dict[int, str] = {}
     for wi_id in ids:
