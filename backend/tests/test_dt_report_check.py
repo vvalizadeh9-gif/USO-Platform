@@ -9,6 +9,7 @@ import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from app.services import dt_report_check  # noqa: E402
 from app.services.dt_report_check import ReportProblem, check  # noqa: E402
 from tests.report_fixture import report, ssv_zip  # noqa: E402
 
@@ -83,7 +84,21 @@ def test_a_cover_that_disagrees_is_a_warning_not_a_result():
     assert result["status"] == "green" and "3G FTP, 4G FTP" in result["warnings"][0]
 
 
-def test_a_report_of_another_village_is_refused():
+@pytest.fixture
+def matching(monkeypatch):
+    monkeypatch.setattr(dt_report_check, "MATCH_VILLAGE", True)
+
+
+def test_a_report_is_judged_by_its_measurements_whatever_village_it_names():
+    result = run(report(), code="252417")
+    assert (result["status"], result["warnings"]) == ("green", [])
+    assert run(report("TelGerdoo"))["warnings"] == []
+    # Of several forms the worst decides, also when it names another village.
+    other = report("E4818_999999_Other", counts={"RSCP": (0, 0, 1000, 0)})
+    assert run(ssv_zip(other, report()), "zip")["status"] == "red"
+
+
+def test_with_matching_on_a_report_of_another_village_is_refused(matching):
     with pytest.raises(ReportProblem, match="E4818_252416_TelGerdoo, not for village 252417"):
         run(report(), code="252417")
     assert "which village" in run(report("TelGerdoo"))["warnings"][0]
@@ -96,7 +111,7 @@ def test_a_table_with_looser_limits_is_refused():
     assert run(report(headings={"RSRP": "RSRP  >= -105"}))["status"] == "green"
 
 
-def test_the_report_is_found_inside_the_ssv_zip():
+def test_the_report_is_found_inside_the_ssv_zip(matching):
     assert run(ssv_zip(report()), "zip")["status"] == "green"
     # A ZIP of the whole site: the village's own report counts.
     other = report("E4818_999999_Other", counts={"RSCP": (0, 0, 1000, 0)})

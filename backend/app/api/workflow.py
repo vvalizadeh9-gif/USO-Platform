@@ -424,7 +424,7 @@ def upload_village_report(
 ):
     """Check one village's report against Resolution 283 (UEP-85). Green: it is
     kept until the drive test is sent. Red: the answer says what failed, and
-    nothing is kept. 422: not a report, or another village's."""
+    nothing is kept. 422: not a report."""
     wi, village = _report_village(db, user, work_item_id, village_id)
     return dt_ssv.receive(db, wi, village, file, user)
 
