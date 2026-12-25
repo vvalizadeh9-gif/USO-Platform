@@ -8,6 +8,7 @@ from app.api import (
     admin,
     auth,
     budget,
+    contractor_progress,
     client_errors,
     admin_today,
     contractors_admin,
@@ -53,6 +54,7 @@ api_router.include_router(acceptance_cases.router)
 api_router.include_router(validation.router)
 api_router.include_router(kpi.router)
 api_router.include_router(budget.router)
+api_router.include_router(contractor_progress.router)
 api_router.include_router(daybook.router)
 api_router.include_router(ranking.router)
 api_router.include_router(gaps.router)

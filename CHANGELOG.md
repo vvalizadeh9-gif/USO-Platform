@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **UEP-100: Insights, Contractors.** User note: "only pm, coordinators and viewer can see this page"
+  - **One new page** that compares every drive test contractor, with four boxes of one size: drive test, ICT approval, CRA approval, and both approvals.
+  - **Progress:** the share done at each step and the average days it takes. A day count in red is slower than all contractors together.
+  - **Late work:** who holds the waiting work, and what is over 30 days. A press on a contractor lists the oldest sites or villages.
+  - **Monthly:** twelve months of work done against the approved monthly plan (PIP), for all contractors or one.
+  - **Who sees it:** PM, Coordinator and Viewer. Admin > Access cannot give it to a role limited to its own contractor, provinces or regions. Not on phones.
+  - **Deploy:** backend and frontend images together; one migration (`b2e8d4f6a1c9`), no environment change.
+
 - **Ranking is for the PM, coordinators and the general manager.** User note: "ranking should be visible only to pm, coordinator and viewer". Contractors and regional managers no longer see it; Admin › Access can give it back. **Deploy:** backend and frontend, run the migration `a4d9c1e7b3f2`.
 
 - **The drive test report check looks at the measurements only, for now.** User note: "keep only technical check and remove matching the report with the site id or village id for now". A report that names another village is no longer refused. Of several forms in one ZIP, the worst one decides. To turn the comparison back on, set `MATCH_VILLAGE` in `dt_report_check.py`. **Deploy:** backend image only, no migration.

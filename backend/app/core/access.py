@@ -73,6 +73,9 @@ class Feature(StrEnum):
     INSIGHTS_RANKING = "insights_ranking"
     #: The Budget page, for people who see all Iran (UEP-92), and its files.
     INSIGHTS_BUDGET = "insights_budget"
+    #: Every drive test contractor side by side (UEP-100). Never grantable to
+    #: a contractor, province or region role (see services/access_admin.py).
+    INSIGHTS_CONTRACTORS = "insights_contractors"
     BUDGET_SOURCES = "budget_sources"
     LIFECYCLE_GAPS = "lifecycle_gaps"
     #: The "ICT vs CRA vs Mojri tracker" card on Lifecycle Gaps and its exports.

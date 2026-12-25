@@ -1,0 +1,44 @@
+import { useTip } from '../../../components/insights-kit/tip'
+import StepCard from './StepCard'
+import { monthRows } from './model'
+
+/** Twelve months of one step: done, what the plan still missed, and the plan
+ * as a line. */
+export default function MonthCard({ data, step, chosen, name }) {
+  const tip = useTip()
+  const rows = monthRows(data, step.key, chosen)
+  const top = Math.max(1, ...rows.map((r) => Math.max(r.done ?? 0, r.plan ?? 0)))
+  const at = (n) => (n / top) * 100
+  // The line breaks at a month without a plan.
+  const line = rows.reduce((path, row, i) => {
+    if (row.plan == null) return path
+    const x = i * 100 + 50
+    const y = 100 - at(row.plan)
+    return `${path}${rows[i - 1]?.plan == null ? `M${x} ${y}` : `L${x} ${y}`}`
+  }, '')
+  return (
+    <StepCard title={step.title} sub={`Green done, pink missed, line plan.${step.key === 'dt' ? '' : ' From Mehr 1405.'}`} beside={<p className="cp-who" title={name}>{name}</p>}>
+      <div className="cp-months">
+        <svg viewBox="0 0 1200 100" preserveAspectRatio="none" aria-hidden="true"><path vectorEffect="non-scaling-stroke" d={line} /></svg>
+        {rows.map((row) => (
+          <div key={row.key} role="img" tabIndex={0} className={`cp-month${row.open ? ' is-open' : ''}`}
+            aria-label={`${row.title}: ${row.done == null ? 'not recorded' : `${row.done} done`}${row.plan == null ? '' : `, plan ${row.plan}`}`}
+            {...tip({
+              title: row.open ? `${row.title} (so far)` : row.title,
+              rows: [
+                { label: 'Done', value: row.done ?? 'Not recorded' },
+                { label: 'Plan', value: row.plan ?? 'No plan' },
+                ...(row.missed ? [{ label: 'Missed', value: row.missed }] : []),
+              ],
+            })}>
+            <div className="cp-plot">
+              <div className="cp-miss" style={{ height: `${at(row.missed)}%` }}>{row.missed > 0 && <em>{row.missed}</em>}</div>
+              <div className="cp-done" style={{ height: `${at(row.done ?? 0)}%` }}>{row.plan == null && row.done > 0 && <em>{row.done}</em>}</div>
+            </div>
+            <small>{row.label}</small>
+          </div>
+        ))}
+      </div>
+    </StepCard>
+  )
+}

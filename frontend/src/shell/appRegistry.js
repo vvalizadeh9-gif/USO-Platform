@@ -35,6 +35,7 @@ export const SYSTEM_NEED = { any: [F.SYSTEM_HEALTH, F.AUDIT_LOG] }
  * @property {*} [need]         What it needs (lib/access.js meets); absent: everyone who sees the app.
  * @property {boolean} [exact]   Its route is not also the page of the addresses under it.
  * @property {boolean} [adminDuplicate] Also in the Admin app: listed here only when the Admin app is not.
+ * @property {boolean} [computerOnly] A report a phone does not list: it has no phone page.
  * @property {string[]} [also]  Other routes that make this page the active one,
  *                               matched on their path and exact `tab` (the
  *                               pipeline's steps and loops; see UEP-06 §1).
@@ -222,6 +223,7 @@ export const APPS = Object.freeze([
         id: 'gaps', label: 'Lifecycle gaps', route: '/reports/gaps', need: F.LIFECYCLE_GAPS, icon: 'gaps',
         description: 'Where approvals are still waiting',
       },
+      { id: 'contractors', label: 'Contractors', route: '/reports/contractors', need: F.INSIGHTS_CONTRACTORS, icon: 'contractors', computerOnly: true, description: 'Progress, late work and months of each contractor' },
       { id: 'budget', label: 'Budget', route: '/reports/budget', need: F.INSIGHTS_BUDGET, icon: 'budget', description: 'Allocated budget against assigned, used, accepted and depreciated' },
     ],
   },
