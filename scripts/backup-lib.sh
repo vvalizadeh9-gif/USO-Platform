@@ -215,12 +215,13 @@ load_files() {
         sed -n "${from},$((from + 199))p" "$list" | rows_as_one "$sealed" |
             "$@" -q -v ON_ERROR_STOP=1 -c "COPY stored_files ($ROW) FROM STDIN (FORMAT binary)"
     done
-    # A copied file has the mark of its first day; the list has the right one.
+    # A copied file has the mark of the day it was copied, which can be before or
+    # after this backup; the list has the right one.
     {
         echo "BEGIN; CREATE TEMP TABLE kept (sha256 text) ON COMMIT DROP; COPY kept FROM STDIN;"
         awk '$2 == "t" { print $1 }' "$list"
         echo '\.'
-        echo "UPDATE stored_files f SET retain = true FROM kept WHERE kept.sha256 = f.sha256 AND NOT f.retain; COMMIT;"
+        echo "UPDATE stored_files SET retain = NOT retain WHERE retain <> (sha256 IN (SELECT sha256 FROM kept)); COMMIT;"
     } | "$@" -q -v ON_ERROR_STOP=1 > /dev/null
     wrong="$("$@" -At -v ON_ERROR_STOP=1 -c "SELECT $total - count(*) FROM stored_files
         WHERE encode(sha256(content), 'hex') = sha256" < /dev/null)"
