@@ -81,7 +81,7 @@ test('the scan, the Excel file and the email read at the right; the full screen 
   await open(page)
   await openLetter(page, /^Letter ۹۸۷۰/)
   const viewer = page.getByRole('region', { name: 'Letter 9870' })
-  await expect(viewer.locator('iframe')).toHaveAttribute('src', /#page=1&view=FitH$/)
+  await expect(viewer.locator('iframe')).toHaveAttribute('src', /#navpanes=0&page=1&view=FitH$/)
   await viewer.getByRole('button', { name: 'Excel' }).click()
   await expect(viewer.locator('tr.is-hit')).toContainText('2316004')
   const full = viewer.getByRole('button', { name: 'Full screen' })

@@ -6,6 +6,7 @@ import { expect, test } from '@playwright/test'
 import { axe, checkPages, expectOneScreen, open } from './dtAppChecks.js'
 
 const ASSIGN = { name: 'Assign health checks', path: '/health-check', title: 'Assign health checks' }
+const ASSIGNED = { name: 'Assignment history', path: '/health-check?tab=assign&view=history', title: 'Assign health checks' }
 const RESULTS = { name: 'Health check results', path: '/health-check?tab=checks', title: 'Health check results' }
 const PROBLEMS = { name: 'Problematic basket', path: '/health-check?tab=remediation', title: 'Problematic basket' }
 const DT_ASSIGN = { name: 'Assign drive tests', path: '/drive-test', title: 'Assign drive tests' }
@@ -13,7 +14,7 @@ const REVIEW = { name: 'Review drive tests', path: '/drive-test?tab=tests', titl
 const HISTORY = { name: 'History of sites', path: '/drive-test?tab=history', title: 'History' }
 
 checkPages([
-  ASSIGN, RESULTS, PROBLEMS, DT_ASSIGN, REVIEW, HISTORY,
+  ASSIGN, ASSIGNED, RESULTS, PROBLEMS, DT_ASSIGN, REVIEW, HISTORY,
   { name: 'Asked to move', path: '/health-check?tab=remediation&view=moves', title: 'Problematic basket' },
   { name: 'With contractors', path: '/drive-test?tab=tests&view=with', title: 'Review drive tests' },
   { name: 'Past drive tests', path: '/drive-test?tab=history&view=tests', title: 'History' },

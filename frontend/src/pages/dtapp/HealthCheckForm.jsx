@@ -34,7 +34,7 @@ function Technology({ name, answer, onChange }) {
       <b>{name}</b>
       <span className="dta-yesno" role="group" aria-label={`${name} result`}>
         {RESULTS.map(([value, label]) => (
-          <button key={value} type="button" aria-pressed={answer.result === value} onClick={() => onChange({ ...answer, result: value })}>{label}</button>
+          <button key={value} type="button" className={value === 'Normal' ? 'is-good' : 'is-bad'} aria-pressed={answer.result === value} onClick={() => onChange({ ...answer, result: value })}>{label}</button>
         ))}
       </span>
       {answer.result === 'NotNormal' && (

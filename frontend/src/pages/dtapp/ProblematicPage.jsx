@@ -4,6 +4,7 @@ import SortList from '../../components/work-kit/SortList'
 import WorkCard from '../../components/work-kit/WorkCard'
 import { BASE_VALUES, PROVINCE_COLUMN, RoundChip, WaitCell, siteColumn, waitScale } from './cells'
 import DtAppPage, { NothingHere } from './DtAppPage'
+import ListHead from './ListHead'
 import FixCard from './FixCard'
 import { useDecisions } from './useDecisions'
 import { listExport, useExport } from './useExport'
@@ -79,7 +80,7 @@ export default function ProblematicPage({ view, onView, find, late }) {
         view === 'moves' ? <NothingHere title="No requests">No team asked to move a fix.</NothingHere> : <NothingHere title="The basket is empty">No site is waiting for a fix.</NothingHere>
       ) : (
         <div className="wk-work">
-          <WorkCard label="Open fixes">
+          <WorkCard label="Open fixes" head={<ListHead />}>
             <SortList label="Open fixes" rows={table.shown} rowKey={keyOf} columns={columns} sort={table.sort} onSort={table.onSort} leaving={decisions.leaving}
               empty="No sites match these filters." chosen={fix?.id} onChoose={(row) => setOpenId(row.id)} />
           </WorkCard>

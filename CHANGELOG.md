@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- **UEP-96: Explorer, Drive test and ICT validation, the details.** User note: "dt review for PM is empty !", "Error uploading SSV", "the PDF can't be read bcz u spend too much space to village in the left"
+  - **The empty review.** CPM writes technologies in one word ("2G3G4G") and the review page got them so, and drew nothing for any site with more than one. They are split now, and the page draws a report also when it does not know the technologies.
+  - **SSV upload.** A site with one village takes a file with any name. For several villages UEP asks which village a file is for when its name has no village ID. The server still refuses the report of another village. Village names are no longer cut.
+  - **Drive test app.** HC, HC review, Assignment, DT review, Submissions, Problematic and History stand in a bar at the top again. The tabs of a list, such as To do and Sent, its filters and "N late" are on the list itself. Results no longer has a heart as its icon, and Drive test has its colour. Normal is green and Not normal is red.
+  - **Assignment history.** Health check, Assign has a second tab with every batch: contractor, who assigned it and when, its sites, and what came back.
+  - **Explorer.** The site page no longer says how long a site waits along its journey, and has no "Open in My Work" and "File letter". Both pages are centred, at most 1400px wide.
+  - **ICT and CRA validation.** The list of villages is as wide as its rows need, and the letter has the rest. The PDF opens without its strip of small pages.
+  - **Page size.** A 1920x1080 screen at Windows 125% shows every page at 90%. Other screens, phones and a browser already at 90% stay as they are.
+  - **API.** `GET /hc/assignments` also gives `contractor`, `assigned_by`, `due_at` and `site_codes`, and the newest 1,000 instead of 200.
+  - **Deploy:** backend and frontend images together, no migration, no environment change.
+
 - **UEP-95: each uploaded file is backed up once.** User note: "actually more than 1,000 sites; i asked it to share 300 GB"
   - **Backup.** The nightly copy no longer holds every drive test report again. Each file is copied once into `backups/files/` and once, encrypted, to the other machine; the rest of the database is copied every night as before. For 2,000 reports that is about 54 GB in each place instead of 54 GB for every night kept.
   - **Checks.** Every Sunday all copies are checked, here and on the other machine, and a damaged one is copied again. The restore test puts 50 files back.

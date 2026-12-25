@@ -4,11 +4,11 @@
    so they stand in one line. */
 
 .rank-sheet {
-  --name: clamp(192px, 13vw, 300px);
+  --name: clamp(192px, calc(13 * var(--uep-vw)), 300px);
   --more: 72px;                  /* "12 down" beside the right names */
-  --wide: clamp(150px, 15vw, 230px);
+  --wide: clamp(150px, calc(15 * var(--uep-vw)), 230px);
   --title: 84px;
-  --row: clamp(36px, calc((100vh - var(--top) - 48px - var(--gap) - var(--foot) - var(--title) - 24px) / var(--n)), 88px);
+  --row: clamp(36px, calc((100 * var(--uep-vh) - var(--top) - 48px - var(--gap) - var(--foot) - var(--title) - 24px) / var(--n)), 88px);
   flex: 0 1 auto;
   min-height: 0;
   display: flex;

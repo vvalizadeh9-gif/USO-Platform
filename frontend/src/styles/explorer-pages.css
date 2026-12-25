@@ -7,6 +7,8 @@
    =================================================================== */
 
 /* ---- 1. Frame and top bar ---- */
+/* There is no side bar: the page keeps to the middle of a wide screen. */
+.xp-page { --uep-ik-max: 1400px; }
 :is(.xp-page, .xp-panel) :is(em, s) { font-style: normal; text-decoration: none; }
 :is(.xp-page, .xp-panel) small { font-size: 14px; }
 :is(.xp-page, .xp-panel) mark { border-radius: var(--uep-ik-r-slim); background: var(--uep-hm-pale); color: inherit; }
@@ -20,7 +22,7 @@
 .xp-search.is-set:not(:focus-within) > div { box-shadow: inset 0 0 0 2px var(--uep-hm-ink); }
 .xp-search svg { flex: none; }
 .xp-search input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-overflow: ellipsis; }
-.xp-search:not(:focus-within) input { font-size: 16px; font-weight: var(--uep-weight-semibold); }
+.xp-search:not(:focus-within) input { font-weight: var(--uep-weight-semibold); }
 .uep-shell .uep-chrome .xp-search input:focus-visible { outline: 0; box-shadow: none; }
 .xp-search input::placeholder { color: var(--uep-hm-sub); opacity: 1; }
 .xp-search:not(:focus-within) input::placeholder { color: var(--uep-hm-ink); }
@@ -139,8 +141,6 @@
 .xp-journey { flex: 0 1 auto; min-height: 0; container: xp-way / inline-size; }
 .xp-journey.is-tested { min-height: 280px; padding-bottom: 4px; overflow: hidden; }
 .xp-journey > header { margin-bottom: 8px; }
-.xp-journey > header p { color: var(--uep-hm-ink); font-weight: var(--uep-weight-medium); }
-.xp-journey > header p.is-late { color: var(--uep-hm-late); }
 .xp-path { --road: var(--uep-ik-rest); flex: none; display: grid; grid-template-columns: minmax(0, 1fr) 40px minmax(240px, 26%); align-items: center; }
 .xp-steps { display: flex; gap: 12px; list-style: none; }
 .xp-steps li { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 12px; white-space: nowrap; }
@@ -153,11 +153,10 @@
 .xp-steps li:not(.is-did, .is-now) b { color: var(--uep-hm-sub); font-weight: var(--uep-weight-medium); }
 .xp-steps .is-now small { color: var(--uep-hm-ink); font-weight: var(--uep-weight-semibold); }
 .xp-steps .is-late small { color: var(--uep-hm-late); }
-/* The way to the next step: a line, the days above it, and the signal. */
+/* The way to the next step: a line and the signal. */
 .xp-steps u { position: relative; flex: 1; min-width: 24px; display: grid; place-items: center; height: 44px; overflow: hidden; }
 .xp-steps u::before { content: ''; position: absolute; inset: 21px 0; background: var(--road); }
 .xp-steps .is-did u::before { background: var(--uep-hm-ink); }
-.xp-steps em { align-self: start; color: var(--uep-hm-sub); line-height: 18px; }
 .xp-steps s { position: absolute; inset: 0; transform: translateX(-103%); }
 .xp-steps s::after { content: ''; position: absolute; right: 0; top: 18px; width: 28px; height: 8px; border-radius: var(--uep-ik-r-slim); background: linear-gradient(90deg, transparent, var(--uep-hm-yellow) 70%); }
 .xp-fork { width: 40px; height: 84px; fill: none; stroke: var(--road); stroke-width: 2; stroke-linecap: round; }
@@ -258,7 +257,6 @@
 .xp-steps li > i { animation: xp-pop 400ms calc(200ms + var(--at) * 180ms) var(--uep-ease-calm) backwards; }
 .xp-steps li > span { animation: xp-next 400ms calc(260ms + var(--at) * 180ms) var(--uep-ease-calm) backwards; }
 .xp-steps u::before { transform-origin: left; animation: ik-growx 320ms calc(320ms + var(--at) * 180ms) var(--uep-ease-calm) backwards; }
-.xp-steps em { animation: ik-fade 300ms calc(500ms + var(--at) * 180ms) backwards; }
 .xp-fork { animation: ik-wipe 400ms 1s var(--uep-ease-calm) backwards; }
 .xp-lane { animation: xp-next 400ms 1200ms var(--uep-ease-calm) backwards; }
 .xp-lane + .xp-lane { animation-delay: 1300ms; }
@@ -311,7 +309,7 @@ html[data-uep-motion='reduce'] .xp-map-halo { opacity: .2; }
   .xp-title { order: 2; flex-basis: 100%; }
   .xp-title .ik-head { flex-wrap: wrap; height: auto; }
   .xp-search { margin-left: auto; }
-  .xp-sites { flex: none; height: max(480px, calc(100vh - 260px)); }
+  .xp-sites { flex: none; height: max(480px, calc(100 * var(--uep-vh) - 260px)); }
   .xp-table table { min-width: 860px; }
   .xp-actions { flex-wrap: wrap; margin-left: 0; }
   .xp-passport { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px 0; }

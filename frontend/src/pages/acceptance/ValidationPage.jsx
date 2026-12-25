@@ -128,7 +128,7 @@ export default function ValidationPage({ authority }) {
     )}>
       {!data && (error ? <InsightsFailed what={title} onRetry={reload} /> : <WorkBones />)}
       {data && (
-        <div className="wk-work is-wide-form">
+        <div className="wk-work av-checks">
           <WorkCard label="Villages to check" head={(
             <NumberStrip label="Show villages" total={rows.length} parts={checkParts(rows)} value={part} onChange={setPart} />
           )}>

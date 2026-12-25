@@ -107,7 +107,7 @@ export const APPS = Object.freeze([
     // a contractor has one group, Your work. `also` keeps the right item marked
     // while an older address is on its way to its new one (lib/dtAppAddress.js).
     pages: [
-      { id: 'hc-check', section: 'Your work', label: 'Health check', route: '/my-health-check', need: F.MY_HEALTH_CHECK, queues: ['hc_submit'], icon: 'checks', tile: '--uep-accent' },
+      { id: 'hc-check', section: 'Your work', label: 'Health check', route: '/my-health-check', need: F.MY_HEALTH_CHECK, queues: ['hc_submit'], icon: 'check-list', tile: '--uep-accent' },
       {
         id: 'hc-assign', section: 'Health check', label: 'Assign', route: '/health-check?tab=assign', need: F.HC_ASSIGN, queues: ['hc_assign'],
         icon: 'assign', tile: '--uep-accent',
@@ -115,7 +115,7 @@ export const APPS = Object.freeze([
       },
       {
         id: 'hc-checks', section: 'Health check', label: 'Results', route: '/health-check?tab=checks', need: F.HC_RESULTS, queues: ['hc_review'],
-        icon: 'checks', tile: '--uep-accent',
+        icon: 'check-list', tile: '--uep-accent',
         also: ['/health-check?tab=running', '/health-check?tab=review', '/health-check?tab=results'],
       },
       {

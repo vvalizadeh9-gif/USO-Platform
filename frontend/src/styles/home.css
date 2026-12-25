@@ -102,7 +102,7 @@
 .hw-empty b { color: var(--uep-text); font-size: var(--uep-fs-card-title); font-weight: var(--uep-weight-semibold); }
 
 /* ---- No access (components/NoAccess.jsx): Home's empty card, centred ---- */
-.uep-no-access { display: grid; place-items: center; min-height: 60vh; padding: var(--uep-space-16); }
+.uep-no-access { display: grid; place-items: center; min-height: calc(60 * var(--uep-vh)); padding: var(--uep-space-16); }
 .uep-no-access .hw-empty { max-width: 420px; text-align: center; }
 .uep-no-access-link { color: var(--uep-accent); font-weight: var(--uep-weight-semibold); }
 .uep-no-access-link:focus-visible { outline: var(--uep-focus-outline-width) solid var(--uep-accent); outline-offset: var(--uep-focus-outline-offset); border-radius: var(--uep-radius-sm); }
@@ -286,7 +286,7 @@
 .uh-cards { flex: 1; display: grid; grid-template-columns: repeat(var(--cards), minmax(0, 1fr)); gap: var(--uep-space-16); }
 .uh-card { background: var(--uep-hm-card); border-radius: var(--uep-hm-r-card); box-shadow: var(--uep-hm-shadow); overflow: hidden; }
 .uh-work-card { display: flex; flex-direction: column; padding-bottom: 8px; }
-.uh-card-head { display: flex; align-items: center; gap: clamp(6px, 2vw - 19px, 14px); min-height: 68px; padding: 0 var(--uep-space-16); }
+.uh-card-head { display: flex; align-items: center; gap: clamp(6px, calc(2 * var(--uep-vw)) - 19px, 14px); min-height: 68px; padding: 0 var(--uep-space-16); }
 .uh-card-head > div { flex: 1; min-width: 0; }
 .uh-card-head h3 { font: var(--uep-weight-semibold) var(--uep-hm-t-card) / 22px var(--uep-font-title); letter-spacing: -0.01em; }
 .uh-card-head p { color: var(--uep-hm-sub); }

@@ -43,6 +43,21 @@ describe('Assign', () => {
     expect(rows()).toHaveLength(40)
   })
 
+  it('keeps every assignment: to whom, by whom, its sites, and what came back', async () => {
+    await draw('/health-check')
+    await press('Assignment history')
+    expect(place()).toBe('/health-check?tab=assign&view=history')
+    const table = () => within(screen.getByRole('table', { name: 'Health check assignments' }))
+    const batches = () => table().getAllByRole('row').slice(1)
+    expect(table().getAllByRole('columnheader').map((head) => head.textContent)).toEqual(['Batch', 'Contractor', 'Assigned', 'By', 'Results back'])
+    expect(batches()).toHaveLength(30)
+    expect(batches()[0]).toHaveTextContent('Sara PM')
+    expect(batches()[0]).toHaveTextContent('6 of 9')
+    fireEvent.change(screen.getByRole('combobox', { name: 'Find a site or village in this list' }), { target: { value: 'HC4-2' } })
+    await waitFor(() => expect(batches()).toHaveLength(1))
+    expect(within(screen.getByRole('table', { name: 'Sites of HC-16OCT-04' })).getAllByRole('row')).toHaveLength(10)
+  })
+
   it('suggests the contractor who checked the site before, and assigns with Undo', async () => {
     await draw('/health-check')
     api.post.mockResolvedValue({ data: { id: 88 } })

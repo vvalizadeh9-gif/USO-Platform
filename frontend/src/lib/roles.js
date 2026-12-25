@@ -51,11 +51,6 @@ export function roleLabel(name) {
 // a tick in Admin changes the interface without a deploy. The server checks
 // the same feature on every request; this only shapes what is offered.
 
-// Who records what ICT or CRA said, on either results page.
-export function canFileAcceptance(user) {
-  return can(user, FEATURE.ICT_RESULTS, 'edit') || can(user, FEATURE.CRA_RESULTS, 'edit')
-}
-
 // The monthly plan screen: the contractor's own form, or the month's queue
 // (offered in menus; Admin keeps URL-only access to the queue's API and is
 // not offered the page).

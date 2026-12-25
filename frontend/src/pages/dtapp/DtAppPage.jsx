@@ -1,48 +1,34 @@
-import Glyph from '../../components/insights-kit/Glyph'
+import { useMemo } from 'react'
 import InsightsPage from '../../components/insights-kit/InsightsPage'
 import { InsightsFailed } from '../../components/insights-kit/PageStates'
-import SelectField from '../../components/insights-kit/SelectField'
 import DrawnTick from '../../components/work-kit/DrawnTick'
-import GlidingTabs from '../../components/work-kit/GlidingTabs'
 import WorkBones from '../../components/work-kit/WorkBones'
+import ListHead, { ListHeadContext } from './ListHead'
 import { SitePanelProvider } from './SitePanel'
+import StepBar from './StepBar'
 import '../../styles/work-kit.css'
 import '../../styles/dt-app.css'
 
-function LateFlag({ count, words = 'late', on, onToggle }) {
-  if (!count && !on) return null
-  const text = `${count} ${words}`
-  return <button type="button" className="dta-late" aria-pressed={on} aria-label={`Show only the ${text}`} onClick={onToggle}>{text}</button>
-}
-
-function Filters({ views, filters }) {
+/** Nothing waits here: the good news, in place of the list. The tabs to the
+ * other views stay above it. */
+export function NothingHere({ title, children }) {
   return (
-    <>
-      {views && <GlidingTabs label="Show" {...views} />}
-      {filters?.selects?.map((select) => <SelectField {...select} key={select.key} grow changed={Boolean(select.value)} />)}
-      {filters?.changed && (
-        <button type="button" className="ik-clear" aria-label="Clear all filters" title="Clear all filters" onClick={filters.onClear}><Glyph name="close" /></button>
-      )}
-    </>
-  )
-}
-
-/** Nothing waits here: the good news, in place of the list. `head` stays above it. */
-export function NothingHere({ title, head, children }) {
-  if (head) return <section className="ik-card wk-card">{head}<NothingHere title={title}>{children}</NothingHere></section>
-  return (
-    <section className="ik-card dta-nothing">
-      <span><DrawnTick size={28} /></span>
-      <b>{title}</b>
-      <p>{children}</p>
+    <section className="ik-card wk-card">
+      <ListHead />
+      <div className="dta-nothing">
+        <span><DrawnTick size={28} /></span>
+        <b>{title}</b>
+        <p>{children}</p>
+      </div>
     </section>
   )
 }
 
 /**
- * The frame of every page of the Drive test app (UEP-83): title, "N late",
- * the word switch, find and filters, Export, the message of the last decision,
- * and the site panel that opens from any site code.
+ * The frame of every page of the Drive test app (UEP-83): title,
+ * the steps of a site, find, Export, the message of the last decision,
+ * and the site panel that opens from any site code. `views`, "N late" and the
+ * filters are drawn by <ListHead>, in the card of the list they change.
  *
  * @param {{ title: string, views?: { value: string, onChange: Function, options: object[] },
  *   filters?: ReturnType<import('./useListView').useListView>['filters'],
@@ -53,13 +39,16 @@ export function NothingHere({ title, head, children }) {
  */
 export default function DtAppPage({ title, views, filters, flag, onExport, exporting, exportOff, message, load, what = 'This list', back, children }) {
   const ready = !load || load.data != null
+  const listHead = useMemo(() => ({ views, filters, flag }), [views, filters, flag])
   return (
     <SitePanelProvider>
-      <InsightsPage title={title} className={`dta-page${views && filters?.selects?.length ? ' is-full' : ''}`} onExport={onExport} exporting={exporting} exportOff={exportOff || !ready} back={back}
+      <ListHeadContext.Provider value={listHead}>
+      <InsightsPage title={title} className="dta-page is-full" onExport={onExport} exporting={exporting} exportOff={exportOff || !ready} back={back}
         find={filters?.onFind && { hint: 'Find a site or village in this list', value: filters.find, onChange: filters.onFind }}
-        switcher={flag && ready && <LateFlag {...flag} />} filters={(views || filters) && <Filters views={views} filters={filters} />}>
-        {ready ? children : load.error ? <InsightsFailed onRetry={load.reload} what={what} /> : <WorkBones />}
+        switcher={<StepBar />}>
+        {ready ? children : load.error ? <InsightsFailed onRetry={load.reload} what={what} /> : <WorkBones head={<ListHead ready={false} />} />}
       </InsightsPage>
+      </ListHeadContext.Provider>
       {message}
     </SitePanelProvider>
   )

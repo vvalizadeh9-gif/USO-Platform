@@ -1,12 +1,13 @@
 # Drive test: from the health check to DT done (PM and coordinator)
 
 Every page has the list on the left and the action on the right. The box in the
-yellow band finds a site or a village. The clock on a card opens the history of
+yellow band finds a site or a village, and the bar beside the title goes from
+step to step. The clock on a card opens the history of
 the site.
 
 | Page | What you do |
 |---|---|
-| **Health check › Assign** | Tick sites, choose a contractor, *Assign*. The card shows what each contractor holds now and what this adds. A site that was fixed says so and shows who checked it before. |
+| **Health check › Assign** | Tick sites, choose a contractor, *Assign*. The card shows what each contractor holds now and what this adds. A site that was fixed says so and shows who checked it before. *Assignment history* keeps every batch from the moment it is assigned: to whom, by whom, its sites and what came back. |
 | **Health check › Results** | Choose a batch. Tick sites and press *Ready for drive test*, or *Problematic* and one or more categories: each category's team gets the site. |
 | **Drive test › Assign** | As for health checks, for the sites that are ready. |
 | **Drive test › Review** | Read the date and the Resolution 283 result of every village: what the contractor saw, with the value of each item. *Open report* on a village, *Download result* for all of them as Excel, *About this check* for who uploaded it and when. A test sent before UEP checked reports says *Not checked*. *Confirm DT done*, or *Send back* with a reason: the test starts again as the next round. |

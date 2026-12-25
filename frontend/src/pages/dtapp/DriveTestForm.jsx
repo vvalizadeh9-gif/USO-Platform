@@ -9,6 +9,7 @@ import { CardBody, CardButtons, Note, SiteHead } from './CardParts'
 import { DueChip } from './DueChip'
 import { rowsSent, rowsToSend } from './reportRows'
 import { plural } from './words'
+import WhichVillage from './WhichVillage'
 
 export const EMPTY_FORM = Object.freeze({ date: '', comment: '', cannot: '' })
 const LEAST_REASON = 3
@@ -45,8 +46,10 @@ function CannotTest({ row, value, busy, onChange, onBack, onGiveBack }) {
 
 /** One drive test: one SSV report for each village with its result, its
  * date, and what changed when it was sent back. It is locked once sent. */
-export default function DriveTestForm({ row, form, reports, busy, onChange, onAddReport, onRemoveReport, onRetryReport, onSend, onGiveBack, onLost }) {
+export default function DriveTestForm({ row, form, reports, busy, onChange, onAddReport, onRemoveReport, onRetryReport, onSend, onGiveBack }) {
   const [cannot, setCannot] = useState(false)
+  /** Files without a village ID in their name, asked about one by one. */
+  const [unplaced, setUnplaced] = useState([])
   const today = useMemo(() => tehranTodayIso(), [])
   const villages = row.villages ?? NO_VILLAGES
   const kept = row.ssv_kept ?? NO_VILLAGES
@@ -58,7 +61,11 @@ export default function DriveTestForm({ row, form, reports, busy, onChange, onAd
   const addFiles = (files, village) => {
     const { matched, lost } = matchFiles(villages, files, village)
     matched.forEach(([id, file]) => onAddReport(id, file))
-    if (lost.length) onLost(`No village ID in the name of ${lost.join(', ')}. Add it on its village.`)
+    if (lost.length) setUnplaced((old) => [...old, ...lost])
+  }
+  const placeNext = (id) => {
+    if (id) onAddReport(id, unplaced[0])
+    setUnplaced((old) => old.slice(1))
   }
   const { over, drop } = useDrop(addFiles)
   const send = () => onSend({
@@ -105,6 +112,10 @@ export default function DriveTestForm({ row, form, reports, busy, onChange, onAd
           </>
         )}
       </WorkCard>
+      {unplaced.length > 0 && (
+        <WhichVillage key={unplaced.length} file={unplaced[0]} villages={villages} hasReport={(id) => Boolean(reports[id]) || kept.includes(id)}
+          onPick={placeNext} onSkip={() => placeNext(null)} />
+      )}
     </div>
   )
 }

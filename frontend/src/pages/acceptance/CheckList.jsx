@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import Glyph from '../../components/insights-kit/Glyph'
 import TickBox from '../../components/work-kit/TickBox'
 import { useRowGlide } from '../../components/work-kit/useRowGlide'
-import { LetterNo, NameCell, SiteCell, TechCells } from './AcceptanceBits'
+import { LetterNo, NameCell, TechCells } from './AcceptanceBits'
 import { dueWords } from './checkModel'
 import { villages } from './words'
 
@@ -29,7 +29,6 @@ function CheckRow({ row, chosen, ticked, changing, leaving, readOnly, on }) {
     <li data-row-key={row.key} className={`av-check${chosen ? ' is-chosen' : ''}${leaving ? ` is-leaving-${leaving}` : ''}`} onClick={() => on.choose(row)}>
       {readOnly ? <span /> : <TickBox label={`Select ${row.village_code}`} checked={ticked} onChange={() => on.tick(row)} />}
       <NameCell row={row} chosen={chosen} onOpen={() => on.choose(row)} />
-      <span className="av-c-site"><SiteCell row={row} /></span>
       <TechCells techs={row.techs} />
       <span className="av-why-cell"><WhyCell row={row} open={changing} readOnly={readOnly} onChange={on.change} /></span>
       {!readOnly && <button type="button" className="av-act is-back" aria-label={`${words.back} ${row.village_code}`} title={words.back} onClick={press(on.askBack)}><Glyph name="undo" size={18} /></button>}

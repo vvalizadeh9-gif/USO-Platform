@@ -77,7 +77,7 @@ export function stepNow({ step, teams = [] }) {
   return teams.length ? `${words}, ${teams.join(' and ')}` : words
 }
 
-export const PATH_STEPS = [['On air', 'tests'], ['Health check', 'checks'], ['Drive test', 'tests'], ['Submitted', 'submit']]
+export const PATH_STEPS = [['On air', 'tests'], ['Health check', 'check-list'], ['Drive test', 'tests'], ['Submitted', 'submit']]
 
 /** @returns {{ at: number, state: 'now' | 'bad' | 'all' }} */
 export function pathPlace(step) {

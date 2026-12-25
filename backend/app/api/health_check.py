@@ -3,6 +3,7 @@
 Coordinator: basket, create assignment, list assignments, results.
 Subcontractor: my assignments, submit per-site result, download/upload template.
 """
+from collections import defaultdict
 from datetime import timedelta
 
 from fastapi import (
@@ -207,24 +208,41 @@ def hc_contractor_load(
     return contractor_load.contractor_load(QueueContext(db, user), "hc")
 
 
+# The newest batches the assignment history lists.
+MAX_ASSIGNMENTS = 1000
+
+
 @router.get("/assignments", response_model=list[HcAssignmentListItem])
 def list_hc_assignments(
     db: Session = Depends(get_db),
     user: User = Depends(require_any((F.HC_ASSIGN, F.HC_RESULTS, F.DT_HISTORY), "view")),
 ):
     # ``HcAssignment.tasks`` uses lazy="selectin", so reading a.tasks over the
-    # 200 assignments issues a single extra IN-query for all their tasks (not
+    # assignments issues a single extra IN-query for all their tasks (not
     # an N+1). That gives us each task's result/completed_at needed for the
     # per-assignment feedback breakdown shown in HC History.
     assignments = (
         db.execute(
             hc.visible_assignments(db, user)
             .order_by(HcAssignment.id.desc())
-            .limit(200)
+            .limit(MAX_ASSIGNMENTS)
         )
         .scalars()
         .all()
     )
+    contractors = dict(db.execute(select(Contractor.id, Contractor.name).where(Contractor.id.in_({a.contractor_id for a in assignments}))).all())
+    people = dict(db.execute(select(User.id, User.full_name).where(User.id.in_({a.assigned_by for a in assignments}))).all())
+    # Only the sites in the caller's scope are named: a batch can hold others.
+    codes = defaultdict(list)
+    for assignment_id, code in db.execute(
+        select(HcTask.hc_assignment_id, Site.site_code)
+        .join(WorkItem, WorkItem.id == HcTask.work_item_id)
+        .join(Site, Site.id == WorkItem.site_id)
+        .where(HcTask.hc_assignment_id.in_([a.id for a in assignments]), HcTask.work_item_id.in_(visible_work_item_ids(user, db)))
+        .order_by(Site.site_code)
+    ):
+        codes[assignment_id].append(code)
+    days = pipeline.sla_days_for(db, [dt_workflow.HC_CHECK_QUEUE])[dt_workflow.HC_CHECK_QUEUE]
     items = []
     for a in assignments:
         stats = hc.build_assignment_stats(a)
@@ -242,6 +260,10 @@ def list_hc_assignments(
                 feedback_received_at=stats["feedback_received_at"],
                 aging_days=stats["aging_days"],
                 aging_ongoing=stats["aging_ongoing"],
+                contractor=contractors.get(a.contractor_id),
+                assigned_by=people.get(a.assigned_by),
+                due_at=stats["assigned_at"] + timedelta(days=days) if stats["assigned_at"] and days else None,
+                site_codes=codes[a.id],
             )
         )
     return items

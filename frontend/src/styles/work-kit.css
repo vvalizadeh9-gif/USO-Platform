@@ -11,7 +11,6 @@
 
 /* ---- 1. Layout ---- */
 .wk-work { flex: 1; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr) 440px; gap: var(--gap); }
-.wk-work.is-wide-form { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); }
 .wk-work.is-wide-list { grid-template-columns: 400px minmax(0, 1fr); }
 .ik-stage:has(.wk-work) { overflow: hidden; }
 .wk-card { padding: 0; overflow: hidden; }
@@ -187,12 +186,12 @@
 
 /* ---- 7. Layers ---- */
 .wk-pop { position: fixed; z-index: 40; right: auto; }
-.wk-pop.ik-menu ul { max-height: min(332px, 60vh); }
+.wk-pop.ik-menu ul { max-height: min(332px, calc(60 * var(--uep-vh))); }
 .wk-pop ul { margin: 0; padding: 0; }
 .wk-pop.ik-menu ul:focus-visible { outline: 0; }
 .wk-ask-root { position: fixed; z-index: 60; inset: 0; display: grid; place-items: center; }
 .wk-scrim { position: absolute; inset: 0; background: var(--uep-hm-scrim); animation: ik-fade 160ms; }
-.wk-ask { position: relative; box-sizing: border-box; width: min(440px, calc(100vw - 32px)); padding: 24px; border-radius: var(--uep-hm-r-sheet); background: var(--uep-hm-card); box-shadow: var(--uep-hm-shadow); animation: ik-open 200ms var(--uep-ease-calm); }
+.wk-ask { position: relative; box-sizing: border-box; width: min(440px, calc(100 * var(--uep-vw) - 32px)); padding: 24px; border-radius: var(--uep-hm-r-sheet); background: var(--uep-hm-card); box-shadow: var(--uep-hm-shadow); animation: ik-open 200ms var(--uep-ease-calm); }
 .wk-ask h2 { font: var(--uep-weight-semibold) 20px/28px var(--uep-font-title); letter-spacing: -0.01em; }
 .wk-ask p { margin: 6px 0 20px; color: var(--uep-hm-sub); }
 .wk-ask > div { display: flex; justify-content: flex-end; gap: 10px; }
@@ -268,8 +267,8 @@ tr.is-leaving-back td { transform: translateX(-28px); }
 /* A phone or a narrow window: the form stands under the list. */
 @media (max-width: 1000px) {
   .ik-stage:has(.wk-work) { overflow: auto; }
-  .wk-work, .wk-work.is-wide-form, .wk-work.is-wide-list { flex: none; grid-template: none / minmax(0, 1fr); }
-  .wk-rows { max-height: 60vh; }
+  .wk-work, .wk-work.is-wide-list { flex: none; grid-template: none / minmax(0, 1fr); }
+  .wk-rows { max-height: calc(60 * var(--uep-vh)); }
   .wk-tabs.is-strip { flex-wrap: wrap; }
   .wk-foot { flex-wrap: wrap; }
 }

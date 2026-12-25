@@ -6,7 +6,7 @@ import { Chip } from '../cells'
 import { useRadioKeys } from '../useRadioKeys'
 import { plural } from '../words'
 import { mojriParts } from './format'
-import ViewTabs from './ViewTabs'
+import ListHead from '../ListHead'
 
 function BatchRow({ batch, chosen, tabStop, onOpen }) {
   const tip = useTip()
@@ -30,7 +30,7 @@ export default function BatchList({ batches, chosen, onOpen, onImport }) {
   const isListed = batches.some((batch) => batch.number === chosen)
   const onKeyDown = useRadioKeys('option')
   return (
-    <WorkCard label="Batches" head={<ViewTabs />}>
+    <WorkCard label="Batches" head={<ListHead />}>
       <div className="dta-batches" role="listbox" aria-label="Batches" onKeyDown={onKeyDown}>
         {batches.map((batch, i) => <BatchRow key={batch.number} batch={batch} chosen={batch.number === chosen} tabStop={isListed ? batch.number === chosen : i === 0} onOpen={onOpen} />)}
       </div>

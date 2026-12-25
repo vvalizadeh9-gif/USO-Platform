@@ -4,8 +4,8 @@
    =================================================================== */
 
 .uep-shell {
-  height: 100vh;
-  height: 100dvh;
+  height: calc(100 * var(--uep-vh));
+  height: calc(100 * var(--uep-dvh));
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -206,7 +206,7 @@
 }
 .uep-search-results {
   position: relative;
-  max-height: min(60vh, 460px);
+  max-height: min(calc(60 * var(--uep-vh)), 460px);
   overflow-y: auto;
   padding: var(--uep-space-8);
 }
@@ -580,7 +580,7 @@ html[data-uep-motion='reduce'] .uep-select-menu { animation: none; }
   background: var(--uep-accent); color: var(--uep-surface); font-size: 11px; line-height: 14px; font-weight: var(--uep-weight-semibold); text-align: center;
 }
 .uep-notes {
-  right: var(--uep-space-12); width: 420px; max-height: calc(100vh - var(--uep-header-height) - var(--uep-space-24));
+  right: var(--uep-space-12); width: 420px; max-height: calc(100 * var(--uep-vh) - var(--uep-header-height) - var(--uep-space-24));
   padding: 0; display: flex; flex-direction: column; overflow: hidden; transform-origin: top right;
   animation-duration: 120ms;
 }

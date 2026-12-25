@@ -21,7 +21,7 @@ import SubmissionsView from './SubmissionsView'
 import { useSubmissions, useViewReload } from './submissionsContext'
 import { useVillageTicks } from './useVillageTicks'
 import VillagePicker from './VillagePicker'
-import ViewTabs from './ViewTabs'
+import ListHead from '../ListHead'
 
 const NO_ROWS = []
 const SELECTS = [BY_PROVINCE]
@@ -134,10 +134,10 @@ export default function ReadyView({ find }) {
   return (
     <SubmissionsView filters={filters} load={list} onExport={onExport} exporting={exporting} exportOff={!table.shown.length}>
       {rows.length === 0 && !isAsked ? (
-        <NothingHere head={<ViewTabs />} title="Nothing to submit">{summary.cycle.due_in == null ? 'Villages appear here when their drive test is confirmed.' : `The next batch is ${cycleOf(summary.cycle).due}.`}</NothingHere>
+        <NothingHere title="Nothing to submit">{summary.cycle.due_in == null ? 'Villages appear here when their drive test is confirmed.' : `The next batch is ${cycleOf(summary.cycle).due}.`}</NothingHere>
       ) : (
         <div className="wk-work">
-          <WorkCard label="Ready to submit" head={<ViewTabs><NewSince on={sinceOn} value={since} onToggle={() => setSinceOn(!sinceOn)} onChange={setSince} /></ViewTabs>}>
+          <WorkCard label="Ready to submit" head={<ListHead><NewSince on={sinceOn} value={since} onToggle={() => setSinceOn(!sinceOn)} onChange={setSince} /></ListHead>}>
             <SortList label="Ready to submit" rows={table.shown} rowKey={keyOf} columns={columns} sort={table.sort} onSort={table.onSort} leaving={decisions.leaving}
               empty="No sites match these filters." ticks={canAct ? new Set(chosen.map(keyOf)) : undefined} canTick={canGo} isPart={(site) => !isWhole(site)}
               onTick={toggle} onTickAll={() => toggleSites(table.shown.filter(canGo))} tickName={(site) => site.site_code} onChoose={canAct ? toggle : undefined} />

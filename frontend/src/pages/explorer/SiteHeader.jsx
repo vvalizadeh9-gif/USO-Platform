@@ -1,12 +1,9 @@
 import { useEffect, useRef } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import Glyph from '../../components/insights-kit/Glyph'
-import { useAuth } from '../../context/AuthContext'
-import { AREA, canAccess } from '../../lib/access'
-import { EXPLORER_PATH, myWorkPath, siteRecordPath } from '../../lib/explorerLinks'
-import { canFileAcceptance } from '../../lib/roles'
+import { EXPLORER_PATH, siteRecordPath } from '../../lib/explorerLinks'
 import { usePageCrumb } from '../../shell/crumbs'
-import { hasOpenVillage, lateText, stageName, stageOf } from './explorerModel'
+import { lateText, stageName, stageOf } from './explorerModel'
 import { lastListSearch } from './listModel'
 import TitleRow from './TitleRow'
 import useListWalk from './useListWalk'
@@ -41,21 +38,11 @@ function Walk({ walk }) {
   )
 }
 
-function Actions({ record, onHistory, onTakeAction }) {
-  const { user } = useAuth()
-  const isContractor = user?.role?.name === 'Contractor'
-  const code = record.site_code
-  const canFile = canFileAcceptance(user) && record.acceptance_started && hasOpenVillage(record.villages)
+function Actions({ onHistory, onTakeAction }) {
   return (
     <div className="xp-actions">
       <button type="button" className="ik-second-button" onClick={onHistory}><Glyph name="history" />Site history</button>
-      {code && canAccess(user, AREA.ACCEPTANCE_WORKSPACE) && (
-        <Link className="ik-second-button" to={myWorkPath({ q: code })}><Glyph name="work" />Open in My Work</Link>
-      )}
       {onTakeAction && <button type="button" className="ik-main-button" onClick={onTakeAction}><Glyph name="tools" />Take action</button>}
-      {code && canFile && (
-        <Link className="ik-main-button" to={myWorkPath({ q: code, tab: isContractor ? 'your_move' : undefined })}><Glyph name="letter" />File letter</Link>
-      )}
     </div>
   )
 }
@@ -77,7 +64,7 @@ export default function SiteHeader({ siteId, record, onHistory, onTakeAction }) 
       <h1 ref={titleRef} tabIndex={-1}><i>{title}</i></h1>
       {record && <StageBadge status={record.status} />}
       {walk && <Walk walk={walk} />}
-      {record && <Actions record={record} onHistory={onHistory} onTakeAction={onTakeAction} />}
+      {record && <Actions onHistory={onHistory} onTakeAction={onTakeAction} />}
     </TitleRow>
   )
 }

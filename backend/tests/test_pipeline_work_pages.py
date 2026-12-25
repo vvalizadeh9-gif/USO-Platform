@@ -350,6 +350,23 @@ def test_load_avg_comes_from_submissions(client, pm):
 
 
 # --------------------------------------------------------------------------
+# The assignment history
+# --------------------------------------------------------------------------
+def test_the_assignment_history_says_to_whom_by_whom_and_which_sites(client, pm):
+    sites = _ready_to_assign(client, pm, 2)
+    contractor = _contractors()[0]
+    assignment = _assign_hc(client, pm, sites, contractor)
+    row = client.get(f"{API}/hc/assignments", headers=pm).json()[0]
+    assert row["id"] == assignment["id"]
+    assert row["site_codes"] == sorted(s["site_code"] for s in sites)
+    assert row["contractor"] and row["assigned_by"]
+    assert row["due_at"] > row["created_at"]
+    assert (row["task_count"], row["sites_pending"]) == (2, 2)
+    assert client.post(f"{API}/hc/assignments/{assignment['id']}/undo", headers=pm).status_code == 200
+    assert assignment["id"] not in [r["id"] for r in client.get(f"{API}/hc/assignments", headers=pm).json()]
+
+
+# --------------------------------------------------------------------------
 # Undo
 # --------------------------------------------------------------------------
 def test_undo_a_health_check_assignment(client, pm):

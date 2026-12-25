@@ -8,6 +8,7 @@ import WorkCard from '../../components/work-kit/WorkCard'
 import { CardBody, SiteHead } from './CardParts'
 import { BASE_VALUES, Fa, Facts, Outcome, PROVINCE_COLUMN, VILLAGES_COLUMN, siteColumn } from './cells'
 import DtAppPage, { NothingHere } from './DtAppPage'
+import ListHead from './ListHead'
 import { dueWords } from './submissions/format'
 import { BY_PROVINCE, useListView } from './useListView'
 import { useLoad } from './useLoad'
@@ -86,7 +87,7 @@ export default function MySubmissionsPage({ view, onView, find }) {
     <DtAppPage title="Submissions" views={{ value: view, onChange: onView, options: OPTIONS }} filters={table.filters} load={list}>
       {all.length === 0 ? <NothingHere title="Nothing in the submission list">Your sites appear here when their drive test is confirmed.</NothingHere> : (
         <div className="wk-work">
-          <WorkCard label="Your sites in the submission list" head={<Tally sites={all} />}>
+          <WorkCard label="Your sites in the submission list" head={<><ListHead /><Tally sites={all} /></>}>
             <SortList label="Your sites in the submission list" rows={table.shown} rowKey={keyOf} columns={COLUMNS} sort={table.sort} onSort={table.onSort}
               empty={`No sites match. ${plural(all.length, 'site')} in all.`} chosen={site?.work_item_id} onChoose={(row) => setOpenId(row.work_item_id)} />
           </WorkCard>

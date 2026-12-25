@@ -3,6 +3,7 @@ import SortList from '../../components/work-kit/SortList'
 import WorkCard from '../../components/work-kit/WorkCard'
 import { canUndo, secondsLeft, useActionLog } from '../../lib/actionLog'
 import { NothingHere } from './DtAppPage'
+import ListHead from './ListHead'
 
 const CLOCK = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false })
 const NO_SORT = { key: '', dir: 1 }
@@ -42,7 +43,7 @@ export default function MyActions({ busy, onUndo }) {
   ]
   return (
     <div className="wk-work dta-one">
-      <WorkCard label="Your actions"><SortList label="Your actions" rows={actions} rowKey={keyOf} columns={columns} sort={NO_SORT} onSort={() => {}} /></WorkCard>
+      <WorkCard label="Your actions" head={<ListHead />}><SortList label="Your actions" rows={actions} rowKey={keyOf} columns={columns} sort={NO_SORT} onSort={() => {}} /></WorkCard>
     </div>
   )
 }

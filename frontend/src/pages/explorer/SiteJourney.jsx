@@ -1,17 +1,17 @@
 import Glyph from '../../components/insights-kit/Glyph'
-import { lanes, pathSteps, story } from './journeyModel'
+import { lanes, pathSteps } from './journeyModel'
 import VillageTable from './VillageTable'
 
 const STATE_CLASS = { done: 'is-did', in_progress: 'is-now', upcoming: '' }
 
-/** One step, and the way to the next one with its days and the signal. */
+/** One step, and the way to the next one with the signal. */
 function Step({ step, index, late }) {
   const isLate = late && step.state === 'in_progress'
   return (
     <li className={`${STATE_CLASS[step.state]}${isLate ? ' is-late' : ''}`} style={{ '--at': index }}>
       <i><Glyph name={step.icon} /></i>
       <span><b>{step.name}</b><small>{step.line}</small></span>
-      <u>{step.state === 'done' && <s aria-hidden="true" />}{step.gap && <em>{step.gap}</em>}</u>
+      <u>{step.state === 'done' && <s aria-hidden="true" />}</u>
     </li>
   )
 }
@@ -35,17 +35,14 @@ function Lane({ lane }) {
   )
 }
 
-/** The journey in one card: the sentence, the path with its two lines, and
+/** The journey in one card: the path with its two lines, and
  * after the drive test the answers by village. */
 export default function SiteJourney({ record, lit, onLetter, onHistory }) {
   const { acceptance_started: started, status, journey, villages } = record
   const late = status.late_days > 0
   return (
     <section className={`ik-card xp-journey${started ? ' is-tested' : ''}`} aria-labelledby="xp-journey">
-      <header>
-        <h2 id="xp-journey">Journey</h2>
-        <p className={late ? 'is-late' : undefined}>{story(record)}</p>
-      </header>
+      <header><h2 id="xp-journey">Journey</h2></header>
       <div className="xp-path">
         <ol className="xp-steps">
           {pathSteps(journey.steps).map((step, i) => <Step key={step.key} step={step} index={i} late={late} />)}

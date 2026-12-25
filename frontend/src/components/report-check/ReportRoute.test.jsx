@@ -42,6 +42,12 @@ describe('uep-report-route', () => {
     expect(ui.getAllByRole('heading', { level: 4 }).map((h) => h.textContent)).toEqual(['2G', '4G'])
   })
 
+  it.each([[[]], [['2G/3G/4G']]])('still shows the result when the technologies of the site read %j', (technologies) => {
+    const { root, ui } = draw([checked(1)], { technologies, editable: false, onDownload: () => {} })
+    expect(ui.getByRole('heading', { name: 'All 12 items passed' })).toBeInTheDocument()
+    expect(root.querySelector('.download')).toHaveTextContent('Download')
+  })
+
   it('says that a report passed, item by item', async () => {
     const { root, ui } = draw([checked(1)])
     expect(ui.getByRole('heading', { name: 'All 12 items passed' })).toBeInTheDocument()

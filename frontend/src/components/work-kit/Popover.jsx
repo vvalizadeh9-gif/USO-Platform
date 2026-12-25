@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
+import { boxOf, windowSize } from '../../lib/pageZoom'
 import '../../styles/work-kit.css'
 
 const GAP = 8
@@ -8,12 +9,13 @@ const LEAST = 184
 
 /** Beside its field, over or under it, and always inside the window. */
 function placeAt(box, anchor) {
-  const at = anchor.getBoundingClientRect()
+  const at = boxOf(anchor)
+  const view = windowSize()
   box.style.minWidth = `${Math.max(at.width, LEAST)}px`
   const { offsetWidth: width, offsetHeight: height } = box
-  const fitsBelow = window.innerHeight - at.bottom > height + GAP * 2 || at.top < height + GAP * 2
-  box.style.left = `${Math.max(EDGE, Math.min(at.left, window.innerWidth - width - EDGE))}px`
-  box.style.top = `${fitsBelow ? Math.min(at.bottom + GAP, window.innerHeight - height - GAP) : at.top - height - GAP}px`
+  const fitsBelow = view.height - at.bottom > height + GAP * 2 || at.top < height + GAP * 2
+  box.style.left = `${Math.max(EDGE, Math.min(at.left, view.width - width - EDGE))}px`
+  box.style.top = `${fitsBelow ? Math.min(at.bottom + GAP, view.height - height - GAP) : at.top - height - GAP}px`
 }
 
 /** Whether the field went out of the part that scrolls. */

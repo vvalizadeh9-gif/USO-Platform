@@ -19,6 +19,7 @@ from app.models.reference import Contractor, User
 from app.models.workitem import Assignment, AssignmentVillage, DriveTest, Site, Village, WorkItem
 from app.services import pipeline
 from app.services.action_queues import sla
+from app.services.tech_parser import parse_technologies
 from app.services.visibility import visible_work_item_ids
 from app.services.workflow import refresh_stage
 
@@ -407,7 +408,7 @@ def tests_list(
                 dt.contractor_comment if dt and (assignment.round_no or 1) > 1 else None
             ),
             "outcome": "DT done" if tab_key == "reviewed" else None,
-            "technologies": [t for t in (wi.requested_technology or "").replace(",", " ").split() if t],
+            "technologies": parse_technologies(wi.requested_technology),
         }
         buckets[tab_key].append(row)
         # A sent-back round also appears in Reviewed, as what was decided.

@@ -4,6 +4,7 @@ import SortList from '../../components/work-kit/SortList'
 import WorkCard from '../../components/work-kit/WorkCard'
 import { BASE_VALUES, Fa, Outcome, PROVINCE_COLUMN, RoundChip, siteColumn } from './cells'
 import DtAppPage, { NothingHere } from './DtAppPage'
+import ListHead from './ListHead'
 import MyActions from './MyActions'
 import SitesHistory from './SitesHistory'
 import { useDecisions } from './useDecisions'
@@ -53,7 +54,7 @@ function ArchivePage({ view, views, find }) {
     <DtAppPage title="History" views={views} filters={table.filters} load={list} onExport={view === 'tests' ? onExport : undefined} exporting={exporting} exportOff={!table.shown.length}>
       {rows.length === 0 ? <NothingHere title="No history">Nothing has been reviewed yet.</NothingHere> : (
         <div className="wk-work dta-one">
-          <WorkCard label={label}>
+          <WorkCard label={label} head={<ListHead />}>
             <SortList label={label} rows={table.shown} rowKey={key} columns={columns} sort={table.sort} onSort={table.onSort} empty="No sites match these filters." />
           </WorkCard>
         </div>

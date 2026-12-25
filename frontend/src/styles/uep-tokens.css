@@ -304,10 +304,10 @@
   /* ---- Component: sign-in (UEP-26, restyled by UEP-72) ----
      A yellow band across the top over a pale layer, one centred card on its
      edge. Also used by Change password. Light only: no body.dark values. */
-  --uep-signin-band-height: clamp(280px, 48vh, 520px);
+  --uep-signin-band-height: clamp(280px, calc(48 * var(--uep-vh)), 520px);
   --uep-signin-under-inset: 40px;
   --uep-signin-under-drop: 18px;
-  --uep-signin-gutter: clamp(16px, 4vw, 48px);
+  --uep-signin-gutter: clamp(16px, calc(4 * var(--uep-vw)), 48px);
   --uep-signin-card-width: 460px;  /* room for the footer on one line where text is drawn wider */
   --uep-signin-card-pad-y: 26px;
   --uep-signin-card-pad-x: 32px;
@@ -337,17 +337,17 @@
   --uep-fs-signin-lead: 14px;
   --uep-fs-signin-links: 13px;      /* both links stay on one line */
   --uep-fs-signin-curtain: 24px;
-  --uep-fs-signin-display: clamp(34px, 2.8vw, 44px);
+  --uep-fs-signin-display: clamp(34px, calc(2.8 * var(--uep-vw)), 44px);
   --uep-fs-signin-display-short: 36px;
   --uep-fs-signin-display-phone: 32px;
   --uep-lh-signin-title: 1.15;
   --uep-tracking-signin-title: -0.025em;
-  --uep-signin-title-above: clamp(4px, calc((100vh - 720px) * .33), 110px);
-  --uep-signin-title-below: clamp(20px, 4vh, 44px);
+  --uep-signin-title-above: clamp(4px, calc((100 * var(--uep-vh) - 720px) * .33), 110px);
+  --uep-signin-title-below: clamp(20px, calc(4 * var(--uep-vh)), 44px);
   --uep-signin-rule-width: 56px;
   --uep-signin-rule-height: 4px;
   --uep-signin-rule-radius: 5px;
-  --uep-signin-rule-above: clamp(8px, 1.6vh, 18px);
+  --uep-signin-rule-above: clamp(8px, calc(1.6 * var(--uep-vh)), 18px);
   --uep-signin-band-drop: 800ms;
   --uep-signin-arc-draw: 900ms;
   --uep-signin-arc-delay: 200ms;
@@ -765,10 +765,10 @@ body.dark {
   --uep-hm-band: 200px;
   --uep-hm-tile: 38px;
   --uep-hm-control: 36px;
-  --uep-hm-row: clamp(72px, 8.6vh, 88px);
+  --uep-hm-row: clamp(72px, calc(8.6 * var(--uep-vh)), 88px);
   --uep-hm-row-min: 54px;
-  --uep-hm-app: clamp(52px, 5.8vh, 60px);
-  --uep-hm-app-many: clamp(44px, 5vh, 54px);
+  --uep-hm-app: clamp(52px, calc(5.8 * var(--uep-vh)), 60px);
+  --uep-hm-app-many: clamp(44px, calc(5 * var(--uep-vh)), 54px);
 
   --uep-hm-r-band: 0 0 32px 32px;
   --uep-hm-r-sheet: 28px;
@@ -888,4 +888,24 @@ body.dark {
   --uep-pn-shadow-key: 0 1px 4px #1a1a1a2e;
   --uep-pn-band-sub: #5c5200;      /* the other tabs, on the yellow band */
   --uep-pn-open: repeating-linear-gradient(90deg, #c4c4bc 0 4px, transparent 4px 7px);
+}
+
+/* ===================================================================
+   Page size (UEP-96). Windows enlarges a 1920x1080 screen to 125%, and the
+   pages are then a little big for it. On such a screen the page is drawn at
+   90%. A browser zoom of 90% gives fewer pixels to a page pixel, which turns
+   this off, so nothing is made smaller twice. Phones and screens that are
+   not enlarged stay as they are.
+
+   A window unit does not know the page's size: write calc(100 *
+   var(--uep-vh)), not 100vh. Script measures with src/lib/pageZoom.js.
+   =================================================================== */
+:root { --uep-vh: 1vh; --uep-vw: 1vw; --uep-dvh: 1dvh; }
+@media (min-width: 1440px) and (max-width: 1699px) and (min-resolution: 1.2dppx) and (max-resolution: 1.6dppx) and (pointer: fine) {
+  :root {
+    --uep-vh: calc(1vh / .9);
+    --uep-vw: calc(1vw / .9);
+    --uep-dvh: calc(1dvh / .9);
+    zoom: .9;
+  }
 }

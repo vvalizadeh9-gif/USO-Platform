@@ -58,8 +58,8 @@ describe('the head', () => {
     await draw()
     expect(screen.getByRole('heading', { level: 1, name: 'W4318' })).toBeInTheDocument()
     expect(document.querySelector('.xp-badge')).toHaveTextContent('Not sent to ICT')
-    expect(screen.getByRole('link', { name: /Open in My Work/ })).toHaveAttribute('href', '/my-work?q=W4318')
-    expect(screen.getByRole('link', { name: /File letter/ })).toHaveAttribute('href', '/my-work?q=W4318')
+    expect(button('Site history')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /My Work|File letter/ })).toBeNull()
   })
 
   it('offers a Viewer the history, and nothing to file', async () => {
@@ -121,13 +121,13 @@ describe('the site card', () => {
 })
 
 describe('the journey', () => {
-  it('has four steps with the days between them, then ICT and CRA as two lines', async () => {
+  it('has four steps with their days, then ICT and CRA as two lines', async () => {
     await draw()
     const steps = [...document.querySelectorAll('.xp-steps li')].map((li) => li.textContent)
-    expect(steps).toEqual(['On air2 Sept 20267 days', 'Health check9 Sept 20267 days', 'Assigned16 Sept 202614 days', 'Drive test30 Sept 202614 days'])
+    expect(steps).toEqual(['On air2 Sept 2026', 'Health check9 Sept 2026', 'Assigned16 Sept 2026', 'Drive test30 Sept 2026'])
     expect(lane('ict')).toHaveTextContent('ICT1 of 3 approved')
     expect(lane('cra')).toHaveTextContent('CRA1 of 3 approved')
-    expect(screen.getByRole('region', { name: 'Journey' })).toHaveTextContent('Waiting to be sent to ICT, 14 days')
+    expect(screen.getByRole('region', { name: 'Journey' })).not.toHaveTextContent(/waiting/i)
   })
 
   it('keeps two lines when both are finished, and before the drive test', async () => {
@@ -183,7 +183,7 @@ describe('the history panel', () => {
     expect(within(panel()).getAllByRole('heading', { level: 3 }).map((h) => h.textContent))
       .toEqual(['Start', 'Health check, round 1', 'Health check, round 2', 'Drive test', 'ICT and CRA'])
     expect(within(panel()).getAllByRole('listitem')[3]).toHaveTextContent('Rejected: 4G not normal5 Sept 2026Hamid Rezaei, آریا موج')
-    expect(panel()).toHaveTextContent('NowWaiting to be sent to ICT, 14 days')
+    expect(panel()).toHaveTextContent('NowNot sent to ICT')
     await user.click(within(panel()).getByRole('button', { name: /1405\/77/ }))
     expect(within(panel()).getByRole('heading', { name: 'ICT letter 1405/77' })).toBeInTheDocument()
     await user.click(within(panel()).getByRole('button', { name: /Back/ }))

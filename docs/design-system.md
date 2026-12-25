@@ -65,7 +65,8 @@ On sign-in only the links under the card are 13px, the rest is 14px or more. Cou
 ## Work pages (decided on Home, 21 December 2026)
 Example: https://claude.ai/artifact/QaiPjYrGaGxYVwgRHRn5wG, source `../home-unity-9/`.
 
-- **Sizes are fixed.** Never zoom or scale a page with the screen. Content is at most 1720px wide, 32px sides, equal columns with 16px gaps.
+- **Sizes are fixed.** A page does not scale with the screen, with one exception (UEP-96, asked for by Vahid): a 1920x1080 screen at Windows 125% shows every page at 90%. It is one rule at the end of `uep-tokens.css`. Write `calc(100 * var(--uep-vh))`, not `100vh`, and place layers with `src/lib/pageZoom.js`.
+- Content is at most 1720px wide, 32px sides, equal columns with 16px gaps.
 - **Type (Home, made smaller on 22 December):** greeting Poppins 600 26/34, section heading 15/24, card name 16/22, counts 20/32 tabular. Row names Inter 700 14/20, sub text 13/18, late label 12/20.
 - **Check every page at 1536x730 and 1280x585:** that is what a 1920x1080 laptop gives at Windows 125% and 150%.
 - **Controls (Home):** 36px high. App tiles 38px, corner 10. Cards corner 20, boxes 12, small labels 8.

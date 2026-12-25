@@ -39,19 +39,17 @@ function Viewer({ letter, code, files, view, onView, head }) {
   const file = files.find((f) => f.id === view.file) ?? files[0]
   return (
     <>
-      <header className="wk-head">
+      <header className="wk-head av-viewer-bar">
         <h2>Letter <LetterNo no={letter.number} /></h2>
-        <Tool icon="download" name="Download" disabled={!file} onClick={() => downloadEvidence(file).catch(() => {})} />
-        {head}
         <p>{[letter.contractor, shamsiDay(letter.date)].filter(Boolean).join(', ')}</p>
-      </header>
-      <div className="av-viewer-bar">
         {files.length > 0 && (
           <GlidingTabs look="card" label="Files" value={String(file.id)} options={fileTabs(files)} onChange={(id) => onView({ ...START, file: Number(id) })} />
         )}
         <span className="ik-spacer" />
         <ViewTools file={file} view={view} onView={onView} />
-      </div>
+        <Tool icon="download" name="Download" disabled={!file} onClick={() => downloadEvidence(file).catch(() => {})} />
+        {head}
+      </header>
       <div className="av-viewer-file" key={`${letter.number}:${file?.id}`}>
         <LetterFile file={file} letter={letter} page={view.page} zoom={ZOOMS[view.zoom]} code={code} />
       </div>

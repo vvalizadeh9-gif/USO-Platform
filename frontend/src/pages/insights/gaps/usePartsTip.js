@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from 'react'
 import { useShowTip } from '../../../components/insights-kit/tip'
 import { useEscape } from '../../../components/insights-kit/useEscape'
 import { fmtCount } from '../../../components/insights-kit/format'
+import { boxOf, pointOf } from '../../../lib/pageZoom'
 import { shareText } from './model'
 
 /** Half the tooltip, so that it hangs under the pointer. */
@@ -23,7 +24,7 @@ export function usePartsTip(parts, base) {
   useEscape(lit !== null, clear)
 
   const open = (part, x) => {
-    const { top, bottom, left } = boxRef.current.getBoundingClientRect()
+    const { top, bottom, left } = boxOf(boxRef.current)
     const rows = parts.filter(({ n }) => n > 0).map((p) => ({
       label: p.label, mark: p.mark, value: fmtCount(p.n), share: shareText(p.n, base), dim: part !== ALL && parts[part] !== p,
     }))
@@ -37,7 +38,7 @@ export function usePartsTip(parts, base) {
       ref: boxRef,
       onPointerMove: (e) => {
         const part = Number(e.target.dataset?.part ?? NaN)
-        if (base > 0 && !Number.isNaN(part) && part !== lit) open(part, e.clientX)
+        if (base > 0 && !Number.isNaN(part) && part !== lit) open(part, pointOf(e).x)
       },
       onPointerLeave: clear,
     },

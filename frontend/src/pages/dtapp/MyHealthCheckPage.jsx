@@ -6,6 +6,7 @@ import { useLeaveGuard } from '../../components/work-kit/useLeaveGuard'
 import BatchTools from './BatchTools'
 import { BASE_VALUES, Chip, Outcome, PROVINCE_COLUMN, RoundChip, siteColumn } from './cells'
 import DtAppPage, { NothingHere } from './DtAppPage'
+import ListHead from './ListHead'
 import HealthCheckForm, { SentCheck } from './HealthCheckForm'
 import { useDecisions } from './useDecisions'
 import { BY_PROVINCE, useListView } from './useListView'
@@ -88,7 +89,7 @@ export default function MyHealthCheckPage({ view, onView, taskId, batchId, find 
       flag={{ count: table.lateCount, on: table.late, onToggle: table.toggleLate }}>
       {rows.length === 0 ? <NothingHere title={title}>{words}</NothingHere> : (
         <div className="wk-work">
-          <WorkCard label={view === 'todo' ? 'Health checks to do' : 'Results sent'}
+          <WorkCard label={view === 'todo' ? 'Health checks to do' : 'Results sent'} head={<ListHead />}
             foot={view === 'todo' && task && <BatchTools batch={task.batch} decisions={decisions} />}>
             <SortList label={view === 'todo' ? 'Health checks to do' : 'Results sent'} rows={table.shown} rowKey={keyOf} columns={columns} sort={table.sort} onSort={table.onSort}
               leaving={decisions.leaving} empty="No sites match these filters." chosen={task?.id} onChoose={(row) => setOpenId(row.id)} />

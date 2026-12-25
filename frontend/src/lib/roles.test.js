@@ -10,7 +10,6 @@ import { userWithAccess } from '../test/seededAccess'
 import {
   CATEGORY_OWNER_ROLES,
   canDecidePlans,
-  canFileAcceptance,
   canOpenMonthlyPlan,
   homeFor,
   isCategoryOwner,
@@ -72,27 +71,6 @@ describe('isCategoryOwner', () => {
     // first render after a reload.
     expect(isCategoryOwner(undefined)).toBe(false)
     expect(isCategoryOwner(null)).toBe(false)
-  })
-})
-
-describe('canFileAcceptance', () => {
-  // Either results page at Change (UEP-84), as the server checks it.
-  it('admits the PM, coordinators and contractors, nobody else', () => {
-    for (const name of ['PM', 'Coordinator', 'Contractor']) expect(canFileAcceptance(as(name)), name).toBe(true)
-    for (const name of ['Admin', 'Viewer', 'RegionalManager', ...CATEGORY_OWNER_ROLES]) {
-      expect(canFileAcceptance(as(name)), name).toBe(false)
-    }
-  })
-
-  it('follows a grant made in Admin › Access, one page at a time', () => {
-    const viewer = (features) => ({ role: { name: 'Viewer' }, access: { features } })
-    expect(canFileAcceptance(viewer({ cra_results: 'edit' }))).toBe(true)
-    expect(canFileAcceptance(viewer({ ict_results: 'view', cra_results: 'view' }))).toBe(false)
-  })
-
-  it('says no rather than throwing when there is no user yet', () => {
-    expect(canFileAcceptance(undefined)).toBe(false)
-    expect(canFileAcceptance({})).toBe(false)
   })
 })
 

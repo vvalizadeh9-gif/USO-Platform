@@ -10,6 +10,7 @@ import { formatDtDate } from '../../lib/dtDate'
 import { BASE_VALUES, Chip, VILLAGES_COLUMN, siteColumn } from './cells'
 import DriveTestForm, { EMPTY_FORM, SentTest } from './DriveTestForm'
 import DtAppPage, { NothingHere } from './DtAppPage'
+import ListHead from './ListHead'
 import { useDecisions } from './useDecisions'
 import { BY_PROVINCE, useListView } from './useListView'
 import { useLoad } from './useLoad'
@@ -93,14 +94,14 @@ export default function MyDriveTestsPage({ view, onView, itemId, status, late, f
       flag={{ count: table.lateCount, on: table.late, onToggle: table.toggleLate }}>
       {rows.length === 0 ? <NothingHere title={title}>{words}</NothingHere> : (
         <div className="wk-work dta-drive">
-          <WorkCard label={view === 'todo' ? 'Drive tests to do' : 'Sent for approval'}>
+          <WorkCard label={view === 'todo' ? 'Drive tests to do' : 'Sent for approval'} head={<ListHead />}>
             <SortList label={view === 'todo' ? 'Drive tests to do' : 'Sent for approval'} rows={table.shown} rowKey={keyOf} columns={columns} sort={table.sort} onSort={table.onSort}
               leaving={decisions.leaving} empty="No sites match these filters." chosen={row?.work_item_id} onChoose={(x) => setOpenId(x.work_item_id)} />
           </WorkCard>
           {row && (view === 'todo' ? (
             <DriveTestForm key={row.work_item_id} row={row} form={forms[row.work_item_id] ?? EMPTY_FORM} reports={uploads.of(row.work_item_id, row.ssv_ready)} busy={decisions.busy}
               onAddReport={(villageId, file) => uploads.add(row.work_item_id, villageId, file)} onRetryReport={(villageId) => uploads.retry(row.work_item_id, villageId)} onRemoveReport={(villageId, report) => uploads.remove(row.work_item_id, villageId, report)}
-              onChange={(patch) => change(row.work_item_id, patch)} onSend={send} onGiveBack={giveBack} onLost={(text) => decisions.say(text, { tone: 'bad' })} />
+              onChange={(patch) => change(row.work_item_id, patch)} onSend={send} onGiveBack={giveBack} />
           ) : <SentTest key={row.work_item_id} row={row} />)}
         </div>
       )}

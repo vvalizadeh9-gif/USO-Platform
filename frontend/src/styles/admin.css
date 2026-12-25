@@ -121,7 +121,7 @@ body, #root { height: 100%; margin: 0; }
 .adm-todo .adm-tile { width: 44px; height: 44px; }
 .adm-todo p { color: var(--uep-hm-sub); }
 .adm-todo p .adm-link { color: var(--uep-hm-ink); }
-.adm-todo-body { grid-column: 2 / -1; max-height: 44vh; margin-top: 12px; overflow: auto; scrollbar-width: thin; }
+.adm-todo-body { grid-column: 2 / -1; max-height: calc(44 * var(--uep-vh)); margin-top: 12px; overflow: auto; scrollbar-width: thin; }
 .adm-todo-nights { width: 140px; }
 .adm-todo-nights .adm-nights { height: 28px; gap: 3px; }
 .adm-names li { display: flex; align-items: center; gap: 12px; min-height: 52px; }
@@ -145,7 +145,7 @@ body, #root { height: 100%; margin: 0; }
 /* People */
 .adm-none { display: grid; justify-items: center; gap: 20px; padding: 80px 24px; }
 .adm-map { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 24px; min-height: 0; padding: 24px 24px 24px 32px; }
-.adm-land { position: relative; justify-self: center; align-self: center; width: min(100%, calc((100vh - 200px) * 1.1)); }
+.adm-land { position: relative; justify-self: center; align-self: center; width: min(100%, calc((100 * var(--uep-vh) - 200px) * 1.1)); }
 .adm-land > svg { display: block; width: 100%; height: auto; overflow: visible; }
 .adm-land path { fill: var(--uep-ik-off); stroke: var(--uep-hm-card); stroke-width: 3; stroke-linejoin: round; cursor: pointer; outline: 0; transition: fill .15s; }
 .adm-land [data-keeper='1'] { fill: var(--uep-ik-basket); }

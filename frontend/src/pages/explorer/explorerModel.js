@@ -50,9 +50,6 @@ export function sideName(side) {
   return { approved: 'Approved', pending: 'Pending', rejected: 'Rejected' }[side.status]
 }
 
-export const hasOpenVillage = (villages) =>
-  villages.some((v) => AUTHORITIES.some((a) => v[a].status !== 'approved'))
-
 /** The workflow forms of the site, each gated as the pipeline pages gate it.
  * Assignment is offered only where the server takes it. */
 const ASSIGNABLE_STAGES = new Set(['Ready for Assignment', 'Returned by Contractor'])

@@ -22,7 +22,8 @@ health check to the submission.
 
 1. Press *Add report* and choose the regulator's Excel form, or the SSV ZIP that
    has it, up to 50 MB. No PDF. For several villages, drop all files at once:
-   UEP puts each one at its village by the village ID in the file name. Send the
+   UEP puts each one at its village by the village ID in the file name. When a name has none, such as
+   the site code, UEP asks which village the file is for. Send the
    ZIP when you can: a village with only an Excel file cannot go to ICT.
 2. The outer ring shows the upload, with its percentage and the time left. You
    can open another site meanwhile. Leaving the page stops the upload.

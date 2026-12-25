@@ -15,18 +15,19 @@ export function reportProblem(file) {
 }
 
 /** Files to their villages: all to `village` when it is given, otherwise each to
- * the village whose ID is in its name. The longest ID wins, so 12 does not take
- * the file of 1234.
+ * the village whose ID is in its name, or to the only village there is. The
+ * longest ID wins, so 12 does not take the file of 1234.
  * @param {{ id: number, code: string }[]} villages @param {File[]} files @param {{ id: number }} [village]
- * @returns {{ matched: [number, File][], lost: string[] }} */
+ * @returns {{ matched: [number, File][], lost: File[] }} */
 export function matchFiles(villages, files, village) {
   const byCode = villages.filter((v) => v.code).sort((a, b) => String(b.code).length - String(a.code).length)
+  const only = villages.length === 1 ? villages[0] : undefined
   const matched = new Map()
   const lost = []
   for (const file of files) {
-    const target = village ?? byCode.find((v) => file.name.includes(String(v.code)))
+    const target = village ?? byCode.find((v) => file.name.includes(String(v.code))) ?? only
     if (target) matched.set(target.id, file)
-    else lost.push(file.name)
+    else lost.push(file)
   }
   return { matched: [...matched], lost }
 }
