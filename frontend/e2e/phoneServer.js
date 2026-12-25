@@ -44,9 +44,10 @@ export async function signInPhone(page, name = 'pm') {
   return { errors }
 }
 
-/** The page has its figures: no bones, no movement. */
+/** The page is there and has its figures: no bones, no movement. On a slow
+ * machine the way from the landing address to a role's page can be seen. */
 export async function settled(page) {
   await page.locator('.pn').waitFor({ timeout: 8000 })
   await page.waitForLoadState('networkidle')
-  await page.waitForFunction(() => !document.querySelector('.pn-bones'))
+  await page.waitForFunction(() => document.querySelector('.pn-view') && !document.querySelector('.pn-bones'))
 }

@@ -112,7 +112,10 @@ for (const [width, height] of [[1280, 585], [1366, 768], [1536, 730], [1920, 108
     await page.setViewportSize({ width, height })
     await open(page)
     await openLetter(page, /^Letter ۹۹۴۱/)
-    await page.waitForLoadState('networkidle')
+    // Not 'networkidle': the browser's PDF reader can keep the frame's request
+    // open, and the network is then never idle.
+    await expect(page.locator('.av-viewer iframe')).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
     const over = await page.evaluate(() => ({
       page: [document.scrollingElement.scrollHeight - window.innerHeight, document.scrollingElement.scrollWidth - window.innerWidth],
       wide: [...document.querySelectorAll('.ik-stage, .wk-rows')].filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.className),

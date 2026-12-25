@@ -29,6 +29,8 @@ const box = (page, sel) => page.locator(sel).first().evaluate((el) => el.getBoun
 async function openHome(page) {
   await page.goto('/home')
   await expect(page.locator('.uh-cards')).toBeVisible()
+  // The loading cards sit in the same place, and give way to the real ones.
+  await expect(page.locator('.uh-bones')).toHaveCount(0)
   await page.waitForLoadState('networkidle')
 }
 

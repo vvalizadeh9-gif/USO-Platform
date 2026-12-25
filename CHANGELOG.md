@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **The Kubernetes test on GitHub fits a private repository.** Private repositories get 2 processors instead of 4, so the test cluster had no room for the frontend, the tests of `main` failed and no image was built. The backend asks for less CPU in that test only; `deploy/k8s/sizing.yaml` is unchanged. The browser tests have 60 seconds each there instead of 30, and the phone tests wait until the page is drawn. The Kubernetes schemas are in `deploy/k8s/schemas/`, because their download was refused.
+
+- **A restore gives every uploaded file the mark it had that day.** When a damaged copy was made again, a restore of an older backup could leave a file marked "keep forever" that was not marked then. No file was lost. **Deploy:** update the `scripts/` folder on the machine that runs the backup.
+
 - **UEP-97: motion that is smooth and short.** User note: "fix them all in one shut"
   - **Nothing arrives twice.** Status, Health check and the Drive test forms no longer vanish and slide in again two seconds after they open. When a filter changes, a chart's bars go once from the old length to the new one; before, they grew again, or did not move at all.
   - **Opening a page.** The yellow band is still between pages: its lines move on the first page only. Titles, cards and charts come in together and are at rest in about 0.6 seconds, where they took 1.3 to 2.3.

@@ -73,7 +73,9 @@ second_files="$(fingerprint)"
 [ "$(stat -c%s "$(newest backups/daily 'uep-*.dump')")" -lt 100000 ]
 
 step "Damaged copies are found and copied again"
-printf x | dd of="$(find backups/files -name '*.row' | head -1)" bs=1 seek=300 conv=notrunc status=none
+# The letter: its mark changed since the first backup, and the new copy has the new mark.
+letter="$(sql "SELECT sha256 FROM stored_files WHERE extension = 'pdf'")"
+printf x | dd of="$(find backups/files -name "$letter.row")" bs=1 seek=300 conv=notrunc status=none
 printf x | dd of="$(find "$WORK/nas/files" -name '*.row.enc' | head -1)" bs=1 seek=300 conv=notrunc status=none
 backup --test | tee run.log
 expect "warnings" "$(grep -c 'WARNING: 1 damaged' run.log)" 2
