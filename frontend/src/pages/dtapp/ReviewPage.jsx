@@ -4,6 +4,7 @@ import SortList from '../../components/work-kit/SortList'
 import WorkCard from '../../components/work-kit/WorkCard'
 import { BASE_VALUES, Chip, Fa, PROVINCE_COLUMN, RoundChip, VILLAGES_COLUMN, WaitCell, siteColumn, waitLabel, waitScale } from './cells'
 import DtAppPage, { NothingHere } from './DtAppPage'
+import ListHead from './ListHead'
 import { resultOf } from './reportRows'
 import ReviewCard from './ReviewCard'
 import { useDecisions } from './useDecisions'
@@ -92,7 +93,7 @@ export default function ReviewPage({ view, onView, find, late }) {
       flag={{ count: table.lateCount, on: table.late, onToggle: table.toggleLate }} onExport={onExport} exporting={exporting} exportOff={!table.shown.length}>
       {rows.length === 0 ? <NothingHere title={title}>{words}</NothingHere> : (
         <div className={`wk-work ${view === 'with' ? 'dta-one' : 'dta-drive'}`}>
-          <WorkCard label={view === 'review' ? 'Drive tests to review' : 'Drive tests with contractors'}>
+          <WorkCard label={view === 'review' ? 'Drive tests to review' : 'Drive tests with contractors'} head={<ListHead />}>
             <SortList label={view === 'review' ? 'Drive tests to review' : 'Drive tests with contractors'} rows={table.shown} rowKey={keyOf} columns={columns}
               sort={table.sort} onSort={table.onSort} leaving={decisions.leaving} empty="No sites match these filters."
               chosen={view === 'review' && !ticked.length ? open?.work_item_id : null} onChoose={view === 'review' ? (row) => setOpenId(row.work_item_id) : undefined}

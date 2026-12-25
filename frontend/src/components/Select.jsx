@@ -1,5 +1,6 @@
 import { Children, Fragment, isValidElement, useEffect, useId, useMemo, useRef, useState } from 'react'
 import Icon from './Icon'
+import { boxOf, windowSize } from '../lib/pageZoom'
 
 /**
  * The one dropdown (UEP-13 §3.10): a single select drawn by UEP, in place of
@@ -253,8 +254,8 @@ export function menuHeight(count, withSearch) {
  * above it than below. */
 export function opensUp(trigger, height) {
   if (!trigger?.getBoundingClientRect) return false
-  const rect = trigger.getBoundingClientRect()
-  const below = window.innerHeight - rect.bottom
+  const rect = boxOf(trigger)
+  const below = windowSize().height - rect.bottom
   const above = rect.top
   return below < height && above > below
 }

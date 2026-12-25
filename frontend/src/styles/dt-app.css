@@ -9,8 +9,16 @@
    =================================================================== */
 
 /* ---- 1. Title row ---- */
-.ik-page .dta-late { flex: none; height: 32px; padding: 0 12px; border: 0; border-radius: var(--uep-hm-r-tile); background: var(--uep-hm-card); color: var(--uep-hm-late); font-weight: var(--uep-weight-semibold); white-space: nowrap; transition: background-color var(--uep-hm-fast); }
-.ik-page .dta-late:hover { background: var(--uep-hm-late-soft); }
+.ik-page .dta-late { flex: none; height: 32px; padding: 0 12px; border: 0; border-radius: var(--uep-hm-r-tile); background: var(--uep-hm-late-soft); color: var(--uep-hm-late); font-weight: var(--uep-weight-semibold); white-space: nowrap; transition: background-color var(--uep-hm-fast); }
+.ik-page .dta-late:hover { box-shadow: inset 0 0 0 1px var(--uep-hm-late); }
+/* The steps of a site, on a pale tray in the top bar. */
+.ik-head > .dta-steps { flex: none; gap: 0; margin-inline-start: auto; padding: 3px; border-radius: var(--uep-hm-r-box); background: var(--uep-ik-field); }
+.dta-steps a { position: relative; z-index: 1; display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: var(--uep-hm-r-tile); color: inherit; font-weight: var(--uep-weight-semibold); text-decoration: none; transition: background-color var(--uep-hm-fast), color var(--uep-hm-fast); }
+.dta-steps a:not([aria-current]):hover { background: var(--uep-hm-card); }
+.dta-steps a[aria-current] { color: var(--uep-hm-card); }
+.dta-steps > .wk-pill { border-radius: var(--uep-hm-r-tile); }
+.dta-back { display: flex; align-items: center; gap: 12px; font-variant-numeric: tabular-nums; }
+.dta-back > :first-child { flex: 1; max-width: 160px; }
 .ik-page .dta-late[aria-pressed='true'] { background: var(--uep-hm-late); color: var(--uep-hm-card); }
 
 /* ---- 2. Layout: list left, action right. A card is as tall as its content,
@@ -118,6 +126,8 @@
 .dta-c-date { width: 124px; }
 .dta-c-times { width: 100px; }
 .dta-c-batch { width: 128px; }
+.dta-b-site { width: 31%; }
+.dta-b-result { width: 33%; }
 .dta-c-no { width: 80px; }
 .dta-c-note { width: 184px; }
 .dta-c-vid { width: 104px; }
@@ -216,7 +226,11 @@
 .dta-yesno button { flex: 1; }
 .ik-page :is(.dta-yesno, .dta-picks) button { height: 40px; padding: 0 12px; border: 0; border-radius: var(--uep-hm-r-tile); background: var(--uep-hm-card); box-shadow: inset 0 0 0 1px var(--uep-hm-edge); font-weight: var(--uep-weight-semibold); white-space: nowrap; transition: background-color var(--uep-hm-fast), color var(--uep-hm-fast); }
 .ik-page :is(.dta-yesno, .dta-picks) button:hover { background: var(--uep-hm-soft); }
-.ik-page :is(.dta-yesno, .dta-picks) button[aria-pressed='true'] { background: var(--uep-hm-ink); box-shadow: none; color: var(--uep-hm-card); }
+.ik-page .dta-yesno .is-good:hover, .ik-page .dta-yesno .is-good[aria-pressed='true'] { background: var(--uep-ik-done-soft); }
+.ik-page .dta-yesno .is-bad:hover, .ik-page .dta-yesno .is-bad[aria-pressed='true'] { background: var(--uep-hm-late-soft); }
+.ik-page .dta-yesno .is-good[aria-pressed='true'] { box-shadow: inset 0 0 0 2px var(--uep-hm-good); color: var(--uep-hm-good); }
+.ik-page .dta-yesno .is-bad[aria-pressed='true'] { box-shadow: inset 0 0 0 2px var(--uep-hm-late); color: var(--uep-hm-late); }
+.ik-page .dta-picks button[aria-pressed='true'] { background: var(--uep-hm-ink); box-shadow: none; color: var(--uep-hm-card); }
 
 .dta-failed { display: flex; align-items: center; gap: 4px; color: var(--uep-hm-sub); }
 .dta-story-bones { display: grid; gap: 12px; }
@@ -263,9 +277,16 @@
 .dta-bar-tip { flex: 1; display: flex; }
 .dta-past-in { flex: none; align-self: flex-start; margin: 4px 12px 12px; }
 
-.dta-views { flex: none; display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px 8px; }
+/* A list's own line: its views as tabs, then its filters. */
+.dta-views { position: relative; z-index: 3; flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: 40px; padding: 0 12px 8px; }
+.dta-filters { display: flex; align-items: center; gap: 4px; min-width: 0; margin-inline-start: auto; }
+.dta-filters:first-child { margin-inline-start: 0; }
+.ik-page .dta-filters .ik-field { height: 36px; padding: 0 8px 0 12px; border-radius: var(--uep-hm-r-tile); background-color: var(--uep-hm-fill); }
+.ik-page .dta-filters .ik-select.is-set .ik-field { background-color: var(--uep-hm-soft); }
+.ik-page .dta-filters .ik-field:is(:hover, [aria-expanded='true']) { background-color: var(--uep-hm-card); }
+.dta-filters .ik-clear { width: 36px; height: 36px; }
+.dta-filters .ik-clear:hover { background: var(--uep-hm-fill); }
 .dta-since { flex: none; display: flex; align-items: center; gap: 8px; margin-inline-start: auto; }
-.ik-page .dta-nothing .dta-nothing { box-shadow: none; }
 .ik-page .dta-word { display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border: 0; border-radius: var(--uep-hm-r-tile); background: var(--uep-hm-fill); white-space: nowrap; font-weight: var(--uep-weight-semibold); transition: background-color var(--uep-hm-fast); }
 .ik-page .dta-word:hover { background: var(--uep-ik-off); }
 .dta-word span { color: var(--uep-hm-sub); font-weight: var(--uep-weight-regular); }
@@ -338,6 +359,14 @@
 .dta-said { align-self: center; margin-inline-end: auto; font-weight: var(--uep-weight-semibold); }
 .dta-said.is-bad { color: var(--uep-hm-late); }
 
+/* Which village a report is for, when its file name does not say. */
+.wk-ask > .dta-which { display: grid; gap: 4px; max-height: 320px; margin: 0 -12px 16px; overflow: auto; list-style: none; }
+.dta-which button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 8px 12px; border-radius: var(--uep-hm-r-tile); text-align: start; }
+.dta-which button:hover { background: var(--uep-hm-soft); }
+.wk-ask .dta-which button:focus-visible { outline-offset: -3px; }
+.dta-which small { color: var(--uep-hm-sub); font-size: 14px; font-variant-numeric: tabular-nums; }
+.dta-which em { display: flex; align-items: center; gap: 4px; margin-inline-start: auto; color: var(--uep-hm-good); font-style: normal; }
+
 /* ---- 9. Motion, screen sizes ---- */
 @keyframes dta-growx { from { transform: scaleX(0); } }
 @keyframes dta-slide { from { opacity: 0; transform: translateX(12px); } }
@@ -367,6 +396,9 @@ html[data-uep-motion='reduce'] :is(.dta-split i, .dta-grow, .dta-act, .dta-wide,
   .dta-c-site { width: 152px; }
   .dta-page { --act: 360px; }
   .dta-page .wk-work.dta-inbox { grid-template-columns: 312px minmax(0, 1fr); }
+  /* The step in black says which page this is. */
+  .ik-head:has(> .dta-steps) h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .ik-head > .dta-steps { margin-inline-start: 0; }
   /* The round is beside the batch's name at the right too. */
   .dta-batches .dta-line > .dta-chip:not(.is-bad, .is-soon) { display: none; }
 }
@@ -406,7 +438,7 @@ html[data-uep-motion='reduce'] :is(.dta-split i, .dta-grow, .dta-act, .dta-wide,
 @media (max-width: 1000px) {
   .dta-page .wk-work, .dta-page .wk-work.dta-inbox, .dta-page .wk-work.dta-drive, .dta-page .wk-work.dta-one { grid-template-columns: minmax(0, 1fr); }
   .dta-page .wk-work > *, .dta-page .dta-batches { max-height: none; }
-  .dta-page .dta-batches { max-height: 40vh; }
+  .dta-page .dta-batches { max-height: calc(40 * var(--uep-vh)); }
   .dta-page .wk-rows { overflow: auto; }
   .dta-page .wk-rows table { min-width: 620px; }
   .dta-head, .dta-letter, .dta-tally, .dta-drive-card > .wk-foot, .dta-send { flex-wrap: wrap; }

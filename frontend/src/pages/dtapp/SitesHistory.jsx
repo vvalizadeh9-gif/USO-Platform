@@ -7,6 +7,7 @@ import WorkCard from '../../components/work-kit/WorkCard'
 import { CardBody, SiteHead } from './CardParts'
 import { PROVINCE_COLUMN, siteColumn } from './cells'
 import DtAppPage, { NothingHere } from './DtAppPage'
+import ListHead from './ListHead'
 import SiteHistory from './SiteHistory'
 import { useExport } from './useExport'
 import { useLoad } from './useLoad'
@@ -68,7 +69,7 @@ export default function SitesHistory({ views, find: firstFind = '' }) {
       filters={{ find, onFind: setFind, changed: isFiltered, onClear: () => { setFind(''); setRejected(false) } }}>
       {!rows.length && !isFiltered ? <NothingHere title="No history">Sites appear here from the day they go on air.</NothingHere> : (
         <div className="wk-work">
-          <WorkCard label="Every site">
+          <WorkCard label="Every site" head={<ListHead />}>
             <SortList label="Every site" rows={rows} rowKey={keyOf} columns={COLUMNS} sort={sort} onSort={(key) => setSort(pressSort(sort, key, DESC))}
               empty="No sites match these filters." chosen={site?.work_item_id} onChoose={(row) => setOpenId(row.work_item_id)}
               onNearEnd={() => { if (rows.length < total && limit <= rows.length) setLimit(limit + PAGE) }} />

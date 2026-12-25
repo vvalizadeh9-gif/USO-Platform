@@ -6,6 +6,7 @@ import { PROCESS } from './assignProcess'
 import { BASE_VALUES, Chip, Fa, PROVINCE_COLUMN, RoundChip, VILLAGES_COLUMN, WaitCell, siteColumn, waitLabel, waitScale } from './cells'
 import ContractorCard from './ContractorCard'
 import DtAppPage, { NothingHere } from './DtAppPage'
+import ListHead from './ListHead'
 import { useDecisions } from './useDecisions'
 import { listExport, useExport } from './useExport'
 import { BY_PROVINCE, useListView } from './useListView'
@@ -38,8 +39,8 @@ const OWN_COLUMNS = {
 }
 
 /** Assign health checks, and assign drive tests: tick sites at the left,
- * choose who gets them at the right (UEP-83). @param {{ process: 'hc' | 'dt', find?: string, late?: boolean }} props */
-export default function AssignPage({ process, find, late }) {
+ * choose who gets them at the right (UEP-83). @param {{ process: 'hc' | 'dt', views?: object, find?: string, late?: boolean }} props */
+export default function AssignPage({ process, views, find, late }) {
   const config = PROCESS[process]
   const readOnly = useReadOnly(process === 'hc' ? FEATURE.HC_ASSIGN : FEATURE.DT_ASSIGNMENT)
   const sla = useSla()
@@ -71,11 +72,11 @@ export default function AssignPage({ process, find, late }) {
   })
 
   return (
-    <DtAppPage title={config.title} filters={view.filters} load={list} message={message} onExport={onExport} exporting={exporting} exportOff={!view.shown.length}
+    <DtAppPage title={config.title} views={views} filters={view.filters} load={list} message={message} onExport={onExport} exporting={exporting} exportOff={!view.shown.length}
       flag={{ count: view.lateCount, on: view.late, onToggle: view.toggleLate }}>
       {rows.length === 0 ? <NothingHere title="Nothing to assign">{config.empty}</NothingHere> : (
         <div className={`wk-work${readOnly ? ' dta-one' : ''}`}>
-          <WorkCard label={config.title}>
+          <WorkCard label={config.title} head={<ListHead />}>
             <SortList label={config.title} rows={view.shown} rowKey={keyOf} columns={columns} sort={view.sort} onSort={view.onSort} leaving={leaving}
               empty="No sites match these filters." onChoose={readOnly ? undefined : toggle} ticks={readOnly ? undefined : ticks}
               onTick={toggle} onTickAll={() => toggleAll(view.shown)} tickName={(row) => row.site_code} />

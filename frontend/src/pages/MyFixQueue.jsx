@@ -4,6 +4,7 @@ import SortList from '../components/work-kit/SortList'
 import WorkCard from '../components/work-kit/WorkCard'
 import { BASE_VALUES, Chip, Fa, PROVINCE_COLUMN, RoundChip, siteColumn } from './dtapp/cells'
 import DtAppPage, { NothingHere } from './dtapp/DtAppPage'
+import ListHead from './dtapp/ListHead'
 import MyFixCard from './dtapp/MyFixCard'
 import { useDecisions } from './dtapp/useDecisions'
 import { BY_PROVINCE, useListView } from './dtapp/useListView'
@@ -65,7 +66,7 @@ export default function MyFixQueue() {
       flag={{ count: table.lateCount, on: table.late, onToggle: table.toggleLate }}>
       {rows.length === 0 ? <NothingHere title="Nothing waiting on you">A site appears here when its health check fails and the PM sends it to your team.</NothingHere> : (
         <div className="wk-work">
-          <WorkCard label="Sites to fix">
+          <WorkCard label="Sites to fix" head={<ListHead />}>
             <SortList label="Sites to fix" rows={table.shown} rowKey={keyOf} columns={COLUMNS} sort={table.sort} onSort={table.onSort} leaving={decisions.leaving}
               empty="No sites match these filters." chosen={fix?.id} onChoose={(row) => setOpenId(row.id)} />
           </WorkCard>

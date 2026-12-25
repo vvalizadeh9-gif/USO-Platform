@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import Count from './Count'
 import { STEP_LINK, layout, passText, stepLabel, tipLines } from './rolloutModel'
 import { formatNumber } from '../../lib/numbers'
+import { boxOf, pointOf } from '../../lib/pageZoom'
 
 const SITE_STEPS = new Set(['assigned', 'on_air', 'dt_done'])
 
@@ -24,8 +25,9 @@ export default function Funnel({ funnel }) {
   const { bars, ribbons } = useMemo(() => (size.w ? layout(steps, size.w, size.h) : { bars: [], ribbons: [] }), [steps, size])
   const worst = bars.find((b) => b.step.key === bottleneck)
   const move = (event, step) => {
-    const rect = box.current.getBoundingClientRect()
-    setTip({ step, x: event.clientX - rect.left, y: event.clientY - rect.top })
+    const rect = boxOf(box.current)
+    const at = pointOf(event)
+    setTip({ step, x: at.x - rect.left, y: at.y - rect.top })
   }
 
   return (

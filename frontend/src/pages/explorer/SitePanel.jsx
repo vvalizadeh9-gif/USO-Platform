@@ -7,8 +7,7 @@ import { FEATURE, can } from '../../lib/access'
 import { describeBlobError } from '../../lib/download'
 import ActionForms from './ActionForms'
 import { letterFiles } from './api'
-import { plural, stageOf } from './explorerModel'
-import { story } from './journeyModel'
+import { plural, stageName, stageOf } from './explorerModel'
 import { letterFacts, letterTitle } from './letterModel'
 import LetterView, { LetterCovers, LetterTabs } from './LetterView'
 import SiteHistory from './SiteHistory'
@@ -75,7 +74,7 @@ function historyProps({ record, panel, onChange, history }) {
     path: [{ key: 'history', name: `History of ${panel.village ?? record.site_code}` }],
     children: (
       <SiteHistory history={history} village={panel.village} letters={record.letters} back={panel.back}
-        now={isOpen && !panel.village ? story(record) : null} isLate={record.status.late_days > 0}
+        now={isOpen && !panel.village ? stageName(stageOf(record.status)) : null} isLate={record.status.late_days > 0}
         onLetter={(letter, top) => onChange({ kind: 'letter', letter, from: { ...panel, back: { letter, top } } })} />
     ),
   }

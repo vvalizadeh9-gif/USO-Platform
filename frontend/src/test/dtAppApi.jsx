@@ -17,6 +17,7 @@ const LISTS = {
   '/hc/queues/remediations': W.remediations,
   '/hc/queues/reroutes': [{ ...W.reroutes[0], id: 3 }],
   '/hc/batches': W.hcBatches,
+  '/hc/assignments': W.hcAssignments,
   '/hc/results': W.hcResults,
   '/hc/my/assignments': W.myAssignments,
   '/search': () => ({ sites: [], villages: [], provinces: [], contractors: [], people: [] }),
@@ -28,6 +29,7 @@ const LISTS = {
   '/submissions/mine': D.mySubmissions,
 }
 const BY_SHAPE = [
+  [/^\/hc\/assignments\/(\d+)$/, (url, id) => W.hcAssignmentDetail(Number(id))],
   [/^\/hc\/batches\/(\d+)$/, (url, id) => W.hcBatchDetail(Number(id))],
   [/^\/hc\/sites\/\d+\/card$/, D.siteCard],
   [/^\/hc\/sites\/\d+\/history$/, () => D.siteEvents],

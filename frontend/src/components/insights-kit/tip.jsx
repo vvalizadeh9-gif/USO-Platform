@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { boxOf, pointOf, windowSize } from '../../lib/pageZoom'
 
 const GAP = 6
 const EDGE = 12
@@ -13,14 +14,17 @@ const TipContext = createContext(() => {})
 
 /** A tooltip that follows the pointer stands this far from it. */
 const POINTER_GAP = 12
-const pointBox = (e) => ({ left: e.clientX - POINTER_GAP, right: e.clientX + POINTER_GAP, top: e.clientY })
+const pointBox = (e) => {
+  const { x, y } = pointOf(e)
+  return { left: x - POINTER_GAP, right: x + POINTER_GAP, top: y }
+}
 
 /** One dark tooltip for every chart under it, for the mouse and for keyboard
  * focus. It repeats what the mark's own label says, so it is hidden from
  * screen readers. */
 export function TipProvider({ children }) {
   const [tip, setTip] = useState(null)
-  const show = useCallback((element, content) => setTip(element ? { rect: element.getBoundingClientRect?.() ?? element, content } : null), [])
+  const show = useCallback((element, content) => setTip(element ? { rect: element.getBoundingClientRect ? boxOf(element) : element, content } : null), [])
   return (
     <TipContext.Provider value={show}>
       {children}
@@ -33,15 +37,16 @@ function Tip({ rect, content }) {
   const ref = useRef(null)
   useLayoutEffect(() => {
     const box = ref.current
+    const view = windowSize()
     if (content.under) {
-      const below = rect.bottom + GAP + box.offsetHeight + EDGE < window.innerHeight
-      box.style.left = `${Math.max(EDGE, Math.min(rect.left, window.innerWidth - box.offsetWidth - EDGE))}px`
+      const below = rect.bottom + GAP + box.offsetHeight + EDGE < view.height
+      box.style.left = `${Math.max(EDGE, Math.min(rect.left, view.width - box.offsetWidth - EDGE))}px`
       box.style.top = `${below ? rect.bottom + GAP : rect.top - box.offsetHeight - GAP}px`
       return
     }
-    const fitsRight = rect.right + GAP + box.offsetWidth + EDGE < window.innerWidth
+    const fitsRight = rect.right + GAP + box.offsetWidth + EDGE < view.width
     const left = fitsRight ? rect.right + GAP : rect.left - box.offsetWidth - GAP
-    const top = Math.min(rect.top + 16, window.innerHeight - box.offsetHeight - EDGE)
+    const top = Math.min(rect.top + 16, view.height - box.offsetHeight - EDGE)
     box.style.left = `${Math.max(EDGE, left)}px`
     box.style.top = `${Math.max(EDGE, top)}px`
   }, [rect, content])

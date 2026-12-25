@@ -271,6 +271,8 @@ def test_green_reports_are_sent_with_their_result(client, world):
     assert {x["village_id"]: x["check"]["passed"] for x in rows} == {a: 12, b: 12}
     listed = client.get("/api/v1/drive-test/tests?tab=review", headers=_login(client, "my_pm")).json()["rows"]
     row = next(x for x in listed if x["work_item_id"] == wi)
+    # CPM writes them in one word, "2G3G4G"; the review draws one line for each.
+    assert row["technologies"] == ["2G", "3G", "4G"]
     assert [x["check"]["status"] for x in row["reports"]] == ["green", "green"]
     with SessionLocal() as db:
         assert db.query(DriveTestReport).filter(DriveTestReport.work_item_id == wi).count() == 0

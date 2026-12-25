@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { MONTHS, fromIso, toIso } from '../lib/dates'
 import { formatDtDate } from '../lib/dtDate'
+import { boxOf, windowSize } from '../lib/pageZoom'
 import Icon from './Icon'
 
 // The week starts on Saturday, as it does for everyone who uses this.
@@ -29,13 +30,13 @@ function addMonths(iso, n) {
 function usePlacement(popRef, anchorRef) {
   useLayoutEffect(() => {
     const pop = popRef.current
-    const anchor = anchorRef.current?.getBoundingClientRect()
+    const anchor = anchorRef.current && boxOf(anchorRef.current)
     if (!pop || !anchor) return
     pop.style.top = '0px'
     pop.style.left = '0px'
-    const origin = pop.getBoundingClientRect()
+    const origin = boxOf(pop)
     const below = anchor.bottom + GAP
-    const top = below + origin.height <= window.innerHeight
+    const top = below + origin.height <= windowSize().height
       ? below
       : Math.max(GAP, anchor.top - GAP - origin.height)
     const left = Math.max(GAP, anchor.right - origin.width)

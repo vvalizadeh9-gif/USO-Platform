@@ -3,6 +3,7 @@ import LetterDate from '../LetterDate'
 import Glyph from '../insights-kit/Glyph'
 import { useLoad } from '../useLoad'
 import { formatBytes } from '../../lib/numbers'
+import { pointOf } from '../../lib/pageZoom'
 import { rowOfVillage } from './sheetRow'
 import '../../styles/letter-files.css'
 
@@ -28,9 +29,10 @@ export function FileNote({ children, onDownload, alert }) {
 }
 
 /** A PDF in the browser's own viewer, framed from this site only (nginx
- * evidence-frame.conf). Its page and zoom go along as open parameters. */
+ * evidence-frame.conf). Its page and zoom go along as open parameters;
+ * navpanes=0 keeps its strip of small pages closed, so the page has the room. */
 export function PdfView({ src, page, zoom, title }) {
-  return <iframe className="lf-pdf" title={title} src={`${src}#page=${page}&${zoom === 100 ? 'view=FitH' : `zoom=${zoom}`}`} />
+  return <iframe className="lf-pdf" title={title} src={`${src}#navpanes=0&page=${page}&${zoom === 100 ? 'view=FitH' : `zoom=${zoom}`}`} />
 }
 
 /** A picture with zoom; drag or scroll to move it. */
@@ -41,10 +43,15 @@ export function ImageView({ src, zoom, alt }) {
   return (
     <div ref={box} className="lf-picture" tabIndex={0} role="region" aria-label={alt}
       onPointerDown={(e) => {
-        drag.current = { x: e.clientX + box.current.scrollLeft, y: e.clientY + box.current.scrollTop }
+        const at = pointOf(e)
+        drag.current = { x: at.x + box.current.scrollLeft, y: at.y + box.current.scrollTop }
         e.currentTarget.setPointerCapture?.(e.pointerId)
       }}
-      onPointerMove={(e) => { if (drag.current) box.current.scrollTo(drag.current.x - e.clientX, drag.current.y - e.clientY) }}
+      onPointerMove={(e) => {
+        if (!drag.current) return
+        const at = pointOf(e)
+        box.current.scrollTo(drag.current.x - at.x, drag.current.y - at.y)
+      }}
       onPointerUp={stop} onPointerCancel={stop}>
       <img src={src} alt={alt} style={{ width: `${zoom}%` }} draggable={false} />
     </div>

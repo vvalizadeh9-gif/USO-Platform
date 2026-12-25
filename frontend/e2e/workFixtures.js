@@ -176,6 +176,21 @@ export const hcBatches = {
   })),
 }
 
+/** The assignment history (GET /hc/assignments), and one of it. */
+export const hcAssignments = hcBatches.rows.map((row) => ({
+  id: row.id, code: row.code, contractor_id: row.contractor_id, contractor: row.contractor, assigned_by: row.assigned_by,
+  created_at: row.assigned_at, due_at: row.due_at, task_count: row.sites, sites_ready: row.counts.ready,
+  sites_not_ready: row.counts.not_ready, sites_pending: row.counts.pending,
+  site_codes: Array.from({ length: row.sites }, (_, j) => `HC${row.id}-${j}`),
+}))
+export const hcAssignmentDetail = (id) => ({
+  ...hcAssignments[id - 1],
+  tasks: hcBatchDetail(id).site_rows.map((site) => ({
+    id: site.task_id, work_item_id: site.work_item_id, site_code: site.site_code, province: site.province,
+    round_no: site.round, overall_result: site.result,
+  })),
+})
+
 /** One batch's sites (GET /hc/batches/:id): to decide first, then pending, then decided. */
 export const hcBatchDetail = (id) => {
   const row = hcBatches.rows[(id - 1) % hcBatches.rows.length]

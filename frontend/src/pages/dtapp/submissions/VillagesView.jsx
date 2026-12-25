@@ -9,7 +9,7 @@ import { useLoad } from '../useLoad'
 import * as api from './api'
 import { villageStatus } from './format'
 import SubmissionsView from './SubmissionsView'
-import ViewTabs from './ViewTabs'
+import ListHead from '../ListHead'
 import { useViewReload } from './submissionsContext'
 import { BatchLink, StateMark, VILLAGE_COLUMN, VILLAGE_ID_COLUMN, VILLAGE_VALUES, withVillage } from './VillageCells'
 
@@ -39,9 +39,9 @@ export default function VillagesView({ find }) {
   const { onExport, exporting } = useExport(() => ({ url: '/submissions/share/excel', body: { village_ids: table.shown.map(keyOf) }, name: 'villages.xlsx' }))
   return (
     <SubmissionsView filters={table.filters} load={list} onExport={onExport} exporting={exporting} exportOff={!table.shown.length}>
-      {rows.length === 0 ? <NothingHere head={<ViewTabs />} title="No villages yet">Villages of your regions appear here when their drive test is confirmed.</NothingHere> : (
+      {rows.length === 0 ? <NothingHere title="No villages yet">Villages of your regions appear here when their drive test is confirmed.</NothingHere> : (
         <div className="wk-work dta-one">
-          <WorkCard label="Your villages" head={<ViewTabs />}>
+          <WorkCard label="Your villages" head={<ListHead />}>
             <SortList label="Your villages" rows={table.shown} rowKey={keyOf} columns={COLUMNS} sort={table.sort} onSort={table.onSort} empty="No villages match these filters." />
           </WorkCard>
         </div>

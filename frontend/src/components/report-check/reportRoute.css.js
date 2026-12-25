@@ -19,14 +19,15 @@ button { min-height: 36px; padding: 0 14px; border: 1px solid #b9b9bd; border-ra
 button:hover { background: #f6f6f4; } button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .add { border-color: var(--ink); background: var(--ink); color: #fff; } .add:hover { background: #38383b; }
 
-/* The villages, when there are several. The small ring of each is its progress. */
-.route { flex: none; display: flex; gap: 2px; margin-inline-end: calc(var(--side) + 20px); padding: 4px; border-radius: 14px; background: #f3f3f5; }
-.town { flex: 1 1 0; min-width: 30px; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 2px 6px; border: 0; background: none; font-weight: 500; }
+/* The villages, when there are several, each with its whole name: they take a
+   second line before a name is cut. The small ring of each is its progress. */
+.route { flex: none; display: flex; flex-wrap: wrap; gap: 2px; max-height: 148px; overflow-y: auto; scrollbar-width: thin; margin-inline-end: calc(var(--side) + 20px); padding: 4px; border-radius: 14px; background: #f3f3f5; }
+.town { flex: 1 0 auto; max-width: 100%; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 2px 10px; border: 0; background: none; font-weight: 500; }
 .town:hover { background: rgb(255 255 255 / 0.6); } .town[aria-pressed=true] { background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / 0.16); font-weight: 600; }
 .name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ring { flex: none; width: 16px; height: 16px; border-radius: 50%; background: conic-gradient(var(--arc, #f2b900) calc(var(--at, 0) * 360deg), #d0d0d6 0); mask: radial-gradient(circle, transparent 4.5px, #000 5px); }
 .town.is-good { --arc: #0f9d6c; } .town.is-bad { --arc: #d93440; }
-:host([many]) .town { flex-direction: column; gap: 3px; padding: 5px 2px; font-size: 13px; line-height: 17px; }
+:host([many]) .town { min-height: 32px; padding: 0 8px; }
 
 .scene { position: absolute; top: var(--top, 70px); right: calc(var(--side) + 40px); bottom: 14px; left: 20px; display: grid; place-items: center; }
 .scene canvas { display: block; }
@@ -76,12 +77,12 @@ button:hover { background: #f6f6f4; } button:focus-visible { outline: 2px solid 
 @media (max-height: 740px) {
   :host { --side: 350px; padding: 0 16px 6px !important; }
   .band { min-height: 42px; padding-bottom: 4px; } .band h3 { font-size: 16px; line-height: 20px; }
-  .scene { bottom: 8px; left: 16px; } .board { bottom: 8px; } .route { padding: 2px; } .town { min-height: 30px; gap: 4px; padding: 2px; font-size: 13px; } .every { flex-grow: 0.5; }
+  .scene { bottom: 8px; left: 16px; } .board { bottom: 8px; } .route { padding: 2px; } .town { min-height: 30px; gap: 4px; padding: 2px; font-size: 13px; } :host([many]) .town { min-height: 26px; font-size: 13px; }
 }
 @media (max-width: 1340px) and (min-width: 761px) { .band { gap: 8px; } .band button { padding: 0 9px; font-size: 13px; } }
 @media (max-height: 740px) and (min-width: 761px) {
   .band p { white-space: nowrap; }
-  :host([many]) .route { display: grid; grid-template-columns: repeat(auto-fit, minmax(44px, 1fr)); gap: 0; } :host([many]) .town { flex-direction: row; min-width: 0; min-height: 24px; gap: 3px; padding: 0 2px; font-size: 12px; }
+  :host([many]) .route { gap: 0; max-height: 86px; }
   :host([many]) .ring { width: 10px; height: 10px; mask: none; }
 }
 @media (max-width: 760px) {

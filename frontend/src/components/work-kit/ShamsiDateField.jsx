@@ -4,6 +4,7 @@ import Field from './Field'
 import ShamsiCalendar from './ShamsiCalendar'
 import { slideIn } from './motion'
 import { tehranTodayIso } from '../../lib/dtDate'
+import { boxOf, windowSize } from '../../lib/pageZoom'
 import { formatShamsiInput, isoToDay, parseShamsiInput, shamsiInputError, tidyShamsiInput } from '../../lib/shamsi'
 import '../../styles/work-kit.css'
 import '../../styles/shamsi-date.css'
@@ -13,11 +14,12 @@ const EDGE = 12
 
 /** Under the field, or over it when there is no room below. @returns {boolean} over it */
 function placeAt(box, field) {
-  const at = field.getBoundingClientRect()
+  const at = boxOf(field)
+  const view = windowSize()
   const { offsetWidth: width, offsetHeight: height } = box
-  const above = window.innerHeight - at.bottom < height + GAP + EDGE && at.top > height + GAP + EDGE
-  const top = above ? at.top - height - GAP : Math.min(at.bottom + GAP, window.innerHeight - height - EDGE)
-  box.style.left = `${Math.max(EDGE, Math.min(at.left, window.innerWidth - width - EDGE))}px`
+  const above = view.height - at.bottom < height + GAP + EDGE && at.top > height + GAP + EDGE
+  const top = above ? at.top - height - GAP : Math.min(at.bottom + GAP, view.height - height - EDGE)
+  box.style.left = `${Math.max(EDGE, Math.min(at.left, view.width - width - EDGE))}px`
   box.style.top = `${Math.max(EDGE, top)}px`
   return above
 }

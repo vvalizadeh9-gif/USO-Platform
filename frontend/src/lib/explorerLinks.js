@@ -19,11 +19,3 @@ export function siteRecordPath(workItemId, village) {
   const base = `${EXPLORER_PATH}/sites/${encodeURIComponent(workItemId)}`
   return village ? `${base}?village=${encodeURIComponent(village)}` : base
 }
-
-/** My Work narrowed to one site; `tab` picks the bucket it opens on. */
-export function myWorkPath({ q, tab } = {}) {
-  const query = new URLSearchParams(
-    Object.entries({ tab, q }).filter(([, v]) => v != null && v !== ''),
-  ).toString()
-  return query ? `/my-work?${query}` : '/my-work'
-}

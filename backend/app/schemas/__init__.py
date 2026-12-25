@@ -1313,6 +1313,11 @@ class HcAssignmentListItem(ORMModel):
     feedback_received_at: datetime | None = None
     aging_days: int | None = None
     aging_ongoing: bool = False
+    # UEP-96, the assignment history: to whom, by whom, when it is due, which sites.
+    contractor: str | None = None
+    assigned_by: str | None = None
+    due_at: datetime | None = None
+    site_codes: list[str] = []
 
 
 class HcResultRow(BaseModel):

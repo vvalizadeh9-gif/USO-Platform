@@ -122,22 +122,34 @@
 
 /* ---- 5. Validation ---- */
 .av-page {
-  --av-check: 20px minmax(90px, 1fr) minmax(0, 1fr) 148px 158px 36px 36px;
+  --av-check: 20px minmax(0, 1fr) auto 36px 36px;
 }
+/* The list is as wide as its rows need; the letter has the rest. */
+.wk-work.av-checks { grid-template-columns: 428px minmax(0, 1fr); }
+.av-checks .wk-tabs.is-strip { gap: 0; }
+.av-checks .wk-tabs.is-strip > button { padding-inline: 10px; }
+.av-checks .wk-foot:not(.av-foot-form) { flex-wrap: wrap; padding-inline: 20px; }
+.av-checks .wk-foot:not(.av-foot-form) > p { flex: 1 0 100%; }
+.av-checks .wk-foot > .ik-main-button { flex: 1; }
 .av-groups { padding-top: 4px; }
 .av-groups section + section { border-top: 1px solid var(--uep-hm-line); }
 .av-group-line { display: flex; align-items: center; gap: 12px; padding-left: 12px; }
 .av-groups .is-open .av-group-line { position: sticky; top: -4px; z-index: 2; background: var(--uep-hm-card); }
-.ik-page .av-group-line button { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; height: 52px; margin: 4px 0; padding: 0 12px 0 8px; border: 0; border-radius: var(--uep-hm-r-tile); background: none; text-align: start; white-space: nowrap; transition: background-color var(--uep-hm-fast); }
+.ik-page .av-group-line button { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto 16px; align-items: center; column-gap: 12px; height: 52px; margin: 4px 0; padding: 0 12px 0 8px; border: 0; border-radius: var(--uep-hm-r-tile); background: none; text-align: start; white-space: nowrap; transition: background-color var(--uep-hm-fast); }
 .ik-page .av-group-line button:hover { background: var(--uep-hm-fill); }
-.av-group-line b { font-size: 16px; }
+.av-group-line b { overflow: hidden; font-size: 16px; line-height: 22px; text-overflow: ellipsis; }
+.av-group-line b + .av-from { grid-area: 2 / 1; }
+.av-group-line .av-from ~ * { grid-row: 1 / span 2; }
 .av-group-line svg { flex: none; rotate: 90deg; transition: rotate 240ms var(--uep-ease-calm); }
 .is-open > .av-group-line svg { rotate: -90deg; }
-.av-from { flex: 1; min-width: 0; color: var(--uep-hm-sub); overflow: hidden; text-overflow: ellipsis; }
+.av-from { min-width: 0; color: var(--uep-hm-sub); line-height: 20px; overflow: hidden; text-overflow: ellipsis; }
 
 .ik-page .av-groups ul { margin: 0; padding: 0 0 8px; overflow: clip; }
-.av-check { display: grid; grid-template-columns: var(--av-check); align-items: center; gap: 12px; height: 52px; padding: 0 8px 0 12px; scroll-margin: 64px 0 8px; border-radius: var(--uep-hm-r-tile); cursor: pointer; transition: background-color var(--uep-hm-fast), opacity 320ms, transform 320ms var(--uep-ease-calm); }
-.av-check > .av-c-site { width: auto; min-width: 0; }
+.av-check { display: grid; grid-template-columns: var(--av-check); align-items: center; gap: 0 10px; min-height: 52px; padding: 0 8px 0 12px; scroll-margin: 64px 0 8px; border-radius: var(--uep-hm-r-tile); cursor: pointer; transition: background-color var(--uep-hm-fast), opacity 320ms, transform 320ms var(--uep-ease-calm); }
+.av-check > .av-why-cell { grid-area: 2 / 2 / auto / -1; }
+.av-check:has(.av-why) { padding-block: 6px; }
+.ik-page .av-check .av-why.wk-two { display: flex; align-items: center; gap: 8px; height: 28px; padding: 0; }
+.ik-page .av-check button.av-why.wk-two { width: auto; max-width: 100%; margin-top: 4px; padding: 0 10px; }
 .av-check:hover { background: var(--uep-hm-fill); }
 .av-check.is-chosen { background: var(--uep-hm-soft); }
 .av-check:is(.is-leaving-on, .is-leaving-back) { opacity: 0; }
@@ -167,7 +179,9 @@
 
 /* ---- 6. The letter ---- */
 .av-viewer { display: flex; flex-direction: column; min-height: 0; }
-.av-viewer-bar { flex: none; display: flex; align-items: center; gap: 4px; padding: 0 16px 10px 20px; }
+.av-viewer-bar { gap: 4px; padding-block: 10px; }
+.ik-page .av-viewer-bar h2 { flex: 0 1 auto; }
+.av-viewer-bar p { flex: 0 1 auto; width: auto; margin-inline: 6px 12px; }
 .av-viewer-bar .wk-tabs { min-width: 0; overflow: auto; scrollbar-width: none; }
 .av-viewer-file { flex: 1; min-height: 0; display: flex; background: var(--uep-ik-off); }
 .av-viewer-file > * { flex: 1; min-width: 0; min-height: 0; }
@@ -178,8 +192,7 @@
 
 /* ---- 7. Screen sizes ---- */
 @media (max-width: 1700px) {
-  .av-c-who, .av-check > .av-c-site, .av-history .av-c-site { display: none; }
-  .av-page { --av-check: 20px minmax(80px, 1fr) 148px 158px 36px 36px; }
+  .av-c-who, .av-history .av-c-site { display: none; }
 }
 @media (max-width: 1500px) {
   .av-c-filed { display: none; }
@@ -187,8 +200,6 @@
   .av-c-pick { width: 96px; }
   .av-c-out { width: 52px; }
   .av-c-status { width: 158px; }
-  .av-page { --av-check: 20px minmax(60px, 1fr) 136px 158px 36px 36px; }
-  .av-check { gap: 8px; }
   .av-techs { gap: 8px; }
   .av-picks .av-was span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
@@ -197,6 +208,8 @@
 }
 @media (max-width: 1340px) {
   .av-letter-form > .wk-pair:first-child { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); }
+  .wk-work.av-checks { grid-template-columns: 396px minmax(0, 1fr); }
+  .av-check { column-gap: 8px; }
   .av-refused { display: grid; grid-template-columns: minmax(0, 1fr) 24px; gap: 0 6px; padding-block: 4px; }
   .av-refused > button { grid-area: 1 / 2 / 3; }
   .av-c-tech { width: 152px; }
@@ -205,7 +218,8 @@
   .ik-page .av-pick button { width: 38px; }
 }
 @media (max-width: 1000px) {
-  .av-viewer { height: 80vh; }
+  .wk-work.av-checks { grid-template-columns: minmax(0, 1fr); }
+  .av-viewer { height: calc(80 * var(--uep-vh)); }
   .av-full-root > .av-viewer { height: auto; }
 }
 /* A laptop in Windows zoom: the buttons name the two files well enough. */

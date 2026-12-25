@@ -81,8 +81,8 @@ input, select, textarea { font-family: inherit; font-size: var(--uep-fs-body); }
      nowrap cell or title widened the column past the viewport and the page
      scrolled sideways. */
   grid-template-columns: 216px minmax(0, 1fr);
-  height: 100vh;
-  height: 100dvh;
+  height: calc(100 * var(--uep-vh));
+  height: calc(100 * var(--uep-dvh));
   overflow: hidden;
   position: relative;
   z-index: 1;
@@ -1216,8 +1216,8 @@ a.stepper-step:focus-visible { outline: 2px solid var(--uep-accent); outline-off
 .drawer {
   position: fixed;
   top: 0; inset-inline-end: 0;
-  height: 100vh;
-  width: min(560px, 100vw);
+  height: calc(100 * var(--uep-vh));
+  width: min(560px, calc(100 * var(--uep-vw)));
   background: var(--uep-page);
   border-inline-start: 1px solid var(--uep-border);
   box-shadow: var(--uep-shadow-popover);
@@ -1262,8 +1262,8 @@ a.stepper-step:focus-visible { outline: 2px solid var(--uep-accent); outline-off
 
 .modal {
   pointer-events: auto;
-  width: min(760px, calc(100vw - 32px));
-  max-height: min(760px, calc(100vh - 48px));
+  width: min(760px, calc(100 * var(--uep-vw) - 32px));
+  max-height: min(760px, calc(100 * var(--uep-vh) - 48px));
   background: var(--uep-page);
   border-radius: var(--uep-radius-card);
   box-shadow: var(--uep-shadow-popover);
@@ -1272,7 +1272,7 @@ a.stepper-step:focus-visible { outline: 2px solid var(--uep-accent); outline-off
   overflow: hidden;
 }
 .modal:focus { outline: none; }
-.modal.modal-sm { width: min(440px, calc(100vw - 32px)); background: var(--uep-surface); }
+.modal.modal-sm { width: min(440px, calc(100 * var(--uep-vw) - 32px)); background: var(--uep-surface); }
 .modal.modal-sm header { border-bottom: none; padding-bottom: 4px; }
 .modal.modal-sm .body { padding-top: 4px; }
 .modal.modal-sm .modal-foot { border-top: none; padding-top: 4px; }
@@ -2340,7 +2340,7 @@ a.dt-contractor-name:hover { text-decoration: underline; text-decoration-color: 
    against the card that opened it. */
 .dt-drill {
   position: fixed; inset-block: 0; inset-inline-end: 0; z-index: 60;
-  width: min(560px, 100vw);
+  width: min(560px, calc(100 * var(--uep-vw)));
   display: grid; grid-template-rows: auto minmax(0, 1fr) auto;
   background: var(--uep-surface);
   border-inline-start: 1px solid var(--uep-border);
@@ -2379,7 +2379,7 @@ a.dt-contractor-name:hover { text-decoration: underline; text-decoration-color: 
 }
 
 @media (max-width: 620px) {
-  .dt-drill { width: 100vw; }
+  .dt-drill { width: calc(100 * var(--uep-vw)); }
 }
 
 /* ---------- the three views ----------
@@ -2876,7 +2876,7 @@ a.lifecycle-step:focus-visible { outline: 2px solid var(--uep-accent); outline-o
    under prefers-reduced-motion. */
 .cov {
   flex: 1 1 auto; min-height: 0;
-  display: grid; grid-template-columns: minmax(0, 1fr) clamp(360px, 24vw, 448px);
+  display: grid; grid-template-columns: minmax(0, 1fr) clamp(360px, calc(24 * var(--uep-vw)), 448px);
   grid-template-rows: minmax(0, 1fr); gap: 16px;
 }
 .cov-map-card.ui-card, .cov-panel.ui-card { padding: 16px 20px; gap: 12px; min-height: 0; min-width: 0; overflow: hidden; }

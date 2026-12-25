@@ -7,6 +7,7 @@ import SplitBar from '../../components/work-kit/SplitBar'
 import WorkCard from '../../components/work-kit/WorkCard'
 import { BASE_VALUES, Chip, Fa, Outcome, PROVINCE_COLUMN, RoundChip, VILLAGES_COLUMN, siteColumn } from './cells'
 import DtAppPage, { NothingHere } from './DtAppPage'
+import ListHead from './ListHead'
 import ResultsFoot from './ResultsFoot'
 import { HistoryState } from './SiteHistory'
 import { useDecisions } from './useDecisions'
@@ -62,7 +63,7 @@ function BatchRow({ batch, chosen, onOpen }) {
 function BatchList({ batches, chosen, onOpen }) {
   const onKeyDown = useRadioKeys('option')
   return (
-    <WorkCard label="Batches">
+    <WorkCard label="Batches" head={<ListHead />}>
       <div className="dta-batches" role="listbox" aria-label="Batches" onKeyDown={onKeyDown}>
         {batches.map((batch) => <BatchRow key={batch.id} batch={batch} chosen={batch.id === chosen} onOpen={onOpen} />)}
       </div>

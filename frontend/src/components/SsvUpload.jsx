@@ -82,7 +82,7 @@ export default function SsvUpload({ villages, reports, kept = [], onAdd, onRemov
   const route = (files) => {
     const { matched, lost } = matchFiles(villages, files)
     matched.forEach(([id, file]) => onAdd(id, file))
-    setNote(lost.length ? `No village code in the name of ${lost.join(', ')}. Drop it on its village instead.` : '')
+    setNote(lost.length ? `No village code in the name of ${lost.map((file) => file.name).join(', ')}. Drop it on its village instead.` : '')
   }
 
   return (

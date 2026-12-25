@@ -7,7 +7,7 @@ import { NothingHere } from '../DtAppPage'
 import { shortDay } from '../words'
 import * as api from './api'
 import SubmissionsView from './SubmissionsView'
-import ViewTabs from './ViewTabs'
+import ListHead from '../ListHead'
 import { useSubmissions, useViewReload } from './submissionsContext'
 import { StateMark, VILLAGE_COLUMN, VILLAGE_ID_COLUMN, VILLAGE_VALUES, withVillage } from './VillageCells'
 
@@ -59,9 +59,9 @@ export default function NoSsvView({ list, find }) {
   }, [decide, canAct])
   return (
     <SubmissionsView filters={table.filters} load={list}>
-      {rows.length === 0 ? <NothingHere head={<ViewTabs />} title="Nothing here">Every village with a done drive test has its SSV report.</NothingHere> : (
+      {rows.length === 0 ? <NothingHere title="Nothing here">Every village with a done drive test has its SSV report.</NothingHere> : (
         <div className="wk-work dta-one">
-          <WorkCard label="Drive-tested in CPM, no SSV" head={<ViewTabs />}>
+          <WorkCard label="Drive-tested in CPM, no SSV" head={<ListHead />}>
             <SortList label="Drive-tested in CPM, no SSV" rows={table.shown} rowKey={keyOf} columns={columns} sort={table.sort} onSort={table.onSort} empty="No villages match these filters." />
           </WorkCard>
         </div>

@@ -17,7 +17,7 @@ export const PATHS = Object.freeze({ hc: '/health-check', dt: '/drive-test' })
 
 /** Every page with its views, the first of them the default. */
 const TABS = {
-  hc: { assign: [''], checks: ['decide', 'open', 'done'], remediation: ['all', 'moves'] },
+  hc: { assign: ['', 'history'], checks: ['decide', 'open', 'done'], remediation: ['all', 'moves'] },
   dt: { assign: [''], tests: ['review', 'with'], history: ['sites', 'tests', 'checks', 'mine'] },
 }
 const DEFAULT_TAB = 'assign'

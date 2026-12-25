@@ -36,16 +36,14 @@ is over the time limit of that step (Admin > SLA).
 ## A site
 
 Beside the site ID is its stage, and the arrows to the previous and next site of
-your list. On the right: **Site history**, **Open in My Work**, **Take action**
-(when you have something to do on this site) and **File letter** for the roles
-that file.
+your list. On the right: **Site history**, and **Take action** when you have
+something to do on this site.
 
 The first card shows the province, the target villages, the site type, the
 technology and both contractors. Click a village to mark it in the table below.
 
-**Journey** says in one line what the site waits for. The path shows On air,
-Health check, Assigned and Drive test with their dates and the days between
-them. Then it splits into **ICT** and **CRA**, each with the villages it approved.
+**Journey** shows On air, Health check, Assigned and Drive test with their
+dates. Then it splits into **ICT** and **CRA**, each with the villages it approved.
 Below it, one line per village: the answer of ICT and of CRA, rejected first,
 with the reason of a rejection.
 

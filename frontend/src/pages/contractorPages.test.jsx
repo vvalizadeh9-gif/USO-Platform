@@ -106,14 +106,26 @@ describe('My drive tests', () => {
     expect(button('Send for approval')).toBeDisabled()
   })
 
-  it('says which file has no village, and takes it on its village', async () => {
+  it('takes a report with any name when the site has one village', async () => {
     await draw('/my-drive-tests?item=1', own)
-    await giveReports([zip('report.zip')])
-    expect(screen.getByRole('alert')).toHaveTextContent('No village ID in the name of report.zip')
-    expect(api.put).not.toHaveBeenCalled()
-    fireEvent.click(route().getByRole('button', { name: 'Add report: گلزار' }))
-    await giveReports([zip('report.zip')])
+    await giveReports([zip('H5318.xlsx')])
+    expect(api.put.mock.calls[0][0]).toBe('/work-items/1/villages/10/report')
     expect(route().getByRole('button', { name: 'Remove: گلزار' })).toBeInTheDocument()
+  })
+
+  it('asks which village a report is for when its name does not say, one file after another', async () => {
+    await draw('/my-drive-tests?item=3', own)
+    await giveReports([zip('H5318.xlsx'), zip('report.zip')])
+    expect(api.put).not.toHaveBeenCalled()
+    const ask = () => within(screen.getByRole('dialog', { name: 'Which village is this report for?' }))
+    expect(ask().getByText(/has no village ID/)).toHaveTextContent('H5318.xlsx')
+    fireEvent.click(ask().getByRole('button', { name: /رابر/ }))
+    await act(() => new Promise((done) => { setTimeout(done, 60) }))
+    expect(api.put.mock.calls.map(([path]) => path)).toEqual(['/work-items/3/villages/31/report'])
+    expect(ask().getByText(/has no village ID/)).toHaveTextContent('report.zip')
+    fireEvent.click(ask().getByRole('button', { name: 'Skip this file' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(api.put).toHaveBeenCalledTimes(1)
   })
 
   it('asks what changed when a test was sent back, and keeps the earlier report', async () => {

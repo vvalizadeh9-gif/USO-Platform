@@ -28,6 +28,13 @@ const speed = (tech, average, share, up) => [item(tech, 'down', 'download, avera
 /** The items in the order the server answers, with the limits it uses. */
 const ITEMS = [...signal('2G', 97), ...signal('3G', 90), ...speed('3G', 1500, 98, 256), ...signal('4G', 90), ...speed('4G', 5000, 98, 1000)]
 
+/** The items of the technologies asked for. When none of them is known, those a
+ * report was checked for, or all: the page is never without its result. */
+function itemsOf({ rows, technologies }) {
+  const checked = new Set(rows.flatMap((row) => row.check?.criteria.map((c) => c.label) ?? []))
+  return [ITEMS.filter((i) => technologies.includes(i.tech)), ITEMS.filter((i) => checked.has(i.label)), ITEMS].find((items) => items.length)
+}
+
 const clamp = (v) => Math.min(1, Math.max(0, v))
 /** Never rounded up: 96.996% must not read as the 97% it missed. */
 const cut = (value) => (Math.floor(value * 100 + 1e-6) / 100).toLocaleString('en-US', { maximumFractionDigits: 2 })
@@ -77,6 +84,8 @@ class ReportRoute extends HTMLElement {
   #spoken = { at: 0, text: '' }
   #el
   #rings = null
+  /** The names wrap when the card gets narrower: what is under them moves down. */
+  #watch = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => this.#placeScene())
   /** The number of the item that is pointed at; its part of the rings stands out. */
   #hot = null
 
@@ -86,7 +95,7 @@ class ReportRoute extends HTMLElement {
     root.innerHTML = HTML
     const $ = (selector) => root.querySelector(selector)
     this.#el = { band: $('.band'), title: $('h3'), line: $('.band p'), add: $('.add'), download: $('.download'), route: $('.route'), board: $('.board'), cards: $('.cards'), about: $('.about'), scene: $('.scene'), status: $('[role=status]') }
-    this.#el.add.addEventListener('click', () => this.#tell('route-pick', { id: null }))
+    this.#el.add.addEventListener('click', () => this.#tell('route-pick', { id: this.#opened()?.id ?? null }))
     this.#el.download.addEventListener('click', () => this.#tell('route-download'))
     this.#el.about.addEventListener('keydown', (e) => { if (e.key === 'Escape') this.#closeAbout() })
   }
@@ -94,12 +103,14 @@ class ReportRoute extends HTMLElement {
   disconnectedCallback() {
     cancelAnimationFrame(this.#frame)
     this.#frame = 0
+    this.#watch?.disconnect()
     this.#rings?.destroy()
     this.#rings = null
   }
 
   connectedCallback() {
     this.#rings = rings(this.#el.scene)
+    this.#watch?.observe(this.#el.route)
     this.#draw()
     this.#wake()
   }
@@ -108,7 +119,7 @@ class ReportRoute extends HTMLElement {
     const isOther = data.rows.length !== this.#data.rows.length || data.rows.some((row, n) => row.id !== this.#data.rows[n].id)
     this.#data = data
     this.#words = { ...WORDS, ...data.words }
-    this.#items = ITEMS.filter((i) => data.technologies.includes(i.tech))
+    this.#items = itemsOf(data)
     if (isOther) this.#follow()
     data.rows.forEach((row) => {
       if (this.#plays.has(this.#key(row))) return
@@ -141,6 +152,9 @@ class ReportRoute extends HTMLElement {
     const open = this.#data.rows.filter((row) => !this.#play(row).over)
     return open.find((row) => row.state !== 'waiting') ?? open[0]
   }
+
+  /** The village the person opened: "Add report" is for it. */
+  #opened() { return this.#data.rows.find((row) => row.id === this.#picked) }
 
   /** The row that is shown, or none for all villages together. */
   #chosen() {
@@ -192,14 +206,18 @@ class ReportRoute extends HTMLElement {
     this.#drawRings(row, answers)
   }
 
+  #placeScene() {
+    const { scene, band, route } = this.#el
+    scene.style.setProperty('--top', `${this.#data.rows.length === 1 ? band.offsetTop + band.offsetHeight : route.offsetTop + route.offsetHeight + 12}px`)
+  }
+
   #drawRings(chosen, answers) {
     if (!this.#rings) return
-    const { scene, band, route } = this.#el
     const { rows } = this.#data
     const w = this.#words
     this.toggleAttribute('single', rows.length === 1)
     this.toggleAttribute('many', rows.length > 4)
-    scene.style.setProperty('--top', `${rows.length === 1 ? band.offsetTop + band.offsetHeight : route.offsetTop + route.offsetHeight + 12}px`)
+    this.#placeScene()
     const isLive = Boolean(chosen && chosen === this.#busy())
     const up = isLive ? this.#play(chosen).up : 1
     const isUploading = isLive && up < 1
@@ -228,7 +246,7 @@ class ReportRoute extends HTMLElement {
     setText(line, small)
     line.title = small
     band.className = `band${tone ? ` is-${tone}` : ''}`
-    setText(add, this.#data.rows.length === 1 ? this.#words.add : this.#words.addReports)
+    setText(add, this.#data.rows.length === 1 || this.#opened() ? this.#words.add : this.#words.addReports)
     setText(download, this.#words.download)
     add.hidden = !this.#data.editable
     download.hidden = !this.#data.canDownload
