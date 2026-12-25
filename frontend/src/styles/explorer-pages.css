@@ -53,7 +53,7 @@
 .xp-menu button[aria-pressed] i { flex: none; width: 6px; height: 12px; margin-inline-end: 4px; border: solid transparent; border-width: 0 2px 2px 0; rotate: 45deg; translate: 0 -2px; }
 .xp-menu button[aria-pressed='true'] i { border-color: var(--uep-hm-ink); }
 .xp-menu button[role='switch'] i { flex: none; position: relative; width: 36px; height: 20px; border-radius: var(--uep-radius-pill); background: var(--uep-hm-line); transition: background-color var(--uep-hm-fast); }
-.xp-menu button[role='switch'] i::after { content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--uep-hm-card); transition: translate var(--uep-hm-fast); }
+.xp-menu button[role='switch'] i::after { content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: var(--uep-radius-pill); background: var(--uep-hm-card); transition: translate var(--uep-hm-fast); }
 .xp-menu button[aria-checked='true'] i { background: var(--uep-hm-ink); }
 .xp-menu button[aria-checked='true'] i::after { translate: 16px 0; }
 .xp-back svg { rotate: 180deg; }
