@@ -101,7 +101,9 @@ jobs:
           curl -sSL "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" \
             | tar -xz -C "$RUNNER_TEMP" kubeconform
           "$RUNNER_TEMP/kubeconform" -strict -summary \
-            -kubernetes-version "$KUBERNETES_VERSION" out/uep-k8s-*.yaml
+            -kubernetes-version "$KUBERNETES_VERSION" \
+            -schema-location 'deploy/k8s/schemas/{{ .NormalizedKubernetesVersion }}/{{ .ResourceKind }}{{ .KindSuffix }}.json' -schema-location default \
+            out/uep-k8s-*.yaml
 
       - name: Check it against prd-uep's quota and rules
         run: |
