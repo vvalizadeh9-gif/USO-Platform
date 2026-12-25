@@ -60,8 +60,8 @@ function Database({ database }) {
       <header><h2>Database</h2><strong>{formatBytes(database.bytes)}</strong></header>
       {points.length > 1 && (
         <svg className="adm-growth" viewBox={`0 0 ${WIDE} ${HIGH}`} preserveAspectRatio="none" aria-hidden="true">
-          <motion.path className="is-area" d={`${line}L${WIDE} ${HIGH}L0 ${HIGH}Z`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: .6 }} />
-          <motion.path d={line} initial={{ clipPath: 'inset(-4px 100% -4px 0px)' }} animate={{ clipPath: 'inset(-4px 0% -4px 0px)' }} transition={{ duration: 1.1 }} />
+          <motion.path className="is-area" d={`${line}L${WIDE} ${HIGH}L0 ${HIGH}Z`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: .32 }} />
+          <motion.path d={line} initial={{ clipPath: 'inset(-4px 100% -4px 0px)' }} animate={{ clipPath: 'inset(-4px 0% -4px 0px)' }} transition={{ duration: .32 }} />
         </svg>
       )}
       <small>{points.length > 1 ? `${formatGrowth(database.growth_90d_bytes)} in ${plural(database.series.length, 'day')}` : 'The growth shows after a few days'}</small>

@@ -23,7 +23,7 @@
 /* ---- 2. Board and cards ---- */
 .pb-page .is-short { color: var(--uep-hm-late); }
 .pb-steps { display: block; width: 300px; }
-.ik-page .pb-board { flex: 0 1 auto; min-height: 0; gap: 0; padding: 0; overflow: hidden; animation: pb-rise 420ms var(--uep-ease-calm) backwards; }
+.ik-page .pb-board { flex: 0 1 auto; min-height: 0; gap: 0; padding: 0; overflow: hidden; animation: ik-rise var(--uep-mo-enter) var(--uep-ease-calm) backwards; }
 .pb-scroll { flex: 1; min-height: 0; overflow: auto; padding: 0 24px 10px; scrollbar-width: thin; }
 .ik-page .pb-board table { width: 100%; min-width: 860px; table-layout: fixed; border-collapse: collapse; }
 .pb-who { width: 21%; }
@@ -33,7 +33,7 @@
 .ik-page .pb-board thead :is(th, td) { position: sticky; top: 0; z-index: 3; height: 48px; background: var(--uep-hm-card); color: var(--uep-hm-ink); font-size: 16px; font-weight: var(--uep-weight-semibold); }
 .pb-board small { color: var(--uep-hm-sub); font-size: 14px; font-weight: var(--uep-weight-regular); }
 .pb-board thead small { margin-left: 8px; }
-.pb-sum { animation: wk-in 380ms calc(120ms + var(--g) * 260ms) var(--uep-ease-calm) backwards; }
+.pb-sum { animation: wk-in var(--uep-mo-enter) calc(var(--g) * 40ms) var(--uep-ease-calm) backwards; }
 .ik-page .pb-board .pb-sum > * { height: 76px; border-top: 1px solid var(--uep-hm-line); vertical-align: middle; }
 .pb-sum h2 { font-size: 20px; line-height: 26px; }
 .pb-total { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; }
@@ -42,10 +42,10 @@
 .pb-gap.is-good { color: var(--uep-hm-good); }
 .pb-of { color: var(--uep-hm-sub); }
 .pb-pieces { display: flex; gap: 2px; height: 12px; border-radius: var(--uep-ik-r-bar); background: var(--uep-ik-track); overflow: hidden; }
-.pb-pieces i { box-sizing: border-box; background: var(--uep-hm-ink); transition: width 500ms var(--uep-ease-calm), opacity 160ms; }
+.pb-pieces i { box-sizing: border-box; background: var(--uep-hm-ink); transition: width var(--uep-mo-chart) var(--uep-ease-calm), opacity 160ms; }
 .pb-pieces.is-contractor i { background: var(--uep-hm-yellow); }
 .pb-pieces .is-dim { opacity: .25; }
-.pb-row { animation: wk-in 320ms calc(200ms + var(--g) * 260ms + var(--i) * 40ms) var(--uep-ease-calm) backwards; }
+.pb-row { animation: wk-in var(--uep-mo-enter) calc(var(--g) * 40ms + min(var(--i), 6) * 12ms) var(--uep-ease-calm) backwards; }
 .ik-page .pb-board .pb-row > * { height: 40px; transition: background-color 160ms; }
 .ik-page .pb-board .pb-row > th { font-weight: var(--uep-weight-semibold); }
 .pb-row small { margin-left: 8px; }
@@ -63,7 +63,7 @@
 .pb-mark i { width: 8px; height: 8px; border: 2px solid var(--uep-hm-edge); border-radius: var(--uep-radius-pill); animation: pb-wait 1.4s ease-in-out infinite; }
 .pb-load { position: relative; display: block; }
 .pb-load u { position: relative; display: block; height: 8px; border-radius: var(--uep-ik-r-line); background: var(--uep-ik-track); text-decoration: none; }
-.pb-load u > i { display: block; height: 100%; border-radius: inherit; background: var(--uep-hm-ink); transition: width 500ms var(--uep-ease-calm); }
+.pb-load u > i { display: block; height: 100%; border-radius: inherit; background: var(--uep-hm-ink); transition: width var(--uep-mo-chart) var(--uep-ease-calm); }
 .pb-board tbody:last-child .pb-cell .pb-load u > i { background: var(--uep-hm-yellow); }
 .pb-load.is-open:active u > i { transition: none; }
 .pb-page .pb-load.is-over u > i { background: var(--uep-ik-bad); }
@@ -90,7 +90,7 @@
 .pb-page .pb-pace.is-late .pb-load u > i { background: var(--uep-ik-bad); }
 .pb-pace.is-late .pb-end { color: var(--uep-hm-late); }
 .pb-cards { flex: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: var(--gap); }
-.pb-page .pb-card { gap: 16px; padding: 22px 24px 18px; animation: pb-rise 460ms calc(var(--i) * 90ms) var(--uep-ease-calm) backwards; }
+.pb-page .pb-card { gap: 16px; padding: 22px 24px 18px; animation: ik-rise var(--uep-mo-enter) var(--uep-ease-calm) backwards; }
 .pb-card > header { display: flex; align-items: center; justify-content: space-between; min-height: 32px; }
 .pb-card h2 { font-size: 20px; }
 .pb-card .wk-tick { color: var(--uep-hm-good); }
@@ -114,7 +114,6 @@
 .ik-page .pb-act { flex: none; flex-direction: row; align-items: center; justify-content: space-between; gap: 16px; min-height: 64px; padding-block: 12px; }
 .ik-page .pb-act .ik-main-button { height: 40px; padding: 0 24px; }
 .pb-act p { font-size: 16px; font-weight: var(--uep-weight-medium); }
-@keyframes pb-rise { from { opacity: 0; transform: translateY(16px); } }
 @keyframes pb-call { 50% { box-shadow: 0 0 0 5px var(--uep-hm-soft); } }
 @keyframes pb-wait { 50% { opacity: .25; } }
 .pb-read { padding-right: 10px; font-size: 16px; text-align: end; font-variant-numeric: tabular-nums; }

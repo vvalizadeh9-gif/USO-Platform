@@ -395,16 +395,13 @@
 
 /* ---- Motion: one entrance, then only the count that changed. Every
    entrance fills backwards only, so no card keeps a transform. ---- */
-@keyframes uh-drop { from { clip-path: inset(0 0 100%); } to { clip-path: inset(0 0 -20px); } }
 @keyframes uh-rise { from { opacity: 0; transform: translateY(var(--uep-hm-rise)); } }
 @keyframes uh-word { from { opacity: 0; transform: translateY(0.35em); } }
 @keyframes uh-fade { from { opacity: 0; } }
 @keyframes uh-pulse { from { opacity: 0.5; } }
-.uh-band { animation: uh-drop var(--uep-hm-drop) var(--uep-ease-calm) backwards; }
-.uh-hello h1 i { animation: uh-word var(--uep-hm-enter) calc(150ms + var(--i) * 80ms) var(--uep-ease-calm) backwards; }
-.uh-numbers { animation: uh-fade 600ms 350ms backwards; }
-.uh-cards > .uh-card, .uh-work > .uh-card, .uh-app-list { animation: uh-rise var(--uep-hm-enter) calc(250ms + var(--i, 0) * 70ms) var(--uep-ease-calm) backwards; }
-.uh-app-list { animation-delay: 460ms; }
+.uh-hello h1 i { animation: uh-word var(--uep-mo-enter) calc(var(--i) * 30ms) var(--uep-ease-calm) backwards; }
+.uh-numbers { animation: uh-fade var(--uep-mo-enter) backwards; }
+.uh-cards > .uh-card, .uh-work > .uh-card, .uh-app-list { animation: uh-rise var(--uep-mo-enter) calc(var(--i, 0) * 20ms) var(--uep-ease-calm) backwards; }
 .uh-row .uh-count { animation: uh-fade 240ms; }
 
 /* ---- Narrow windows and phones: one column, Apps under the work ---- */
@@ -436,9 +433,8 @@
   box-shadow: var(--uep-home-drawer-shadow);
   color: var(--uep-text);
   font-variant-numeric: tabular-nums;
-  animation: hd-in var(--uep-dur-home-drawer) var(--uep-ease-expressive) backwards;
+  animation: ik-side-in var(--uep-mo-sheet) var(--uep-ease-calm) backwards;
 }
-@keyframes hd-in { from { transform: translateX(100%); } }
 @keyframes hd-row { from { opacity: 0; transform: translateX(10px); } }
 .hd-head { padding: var(--uep-space-16) var(--uep-space-20) 14px; border-bottom: var(--uep-border-width) solid var(--uep-border); }
 .hd-top { display: flex; align-items: flex-start; gap: var(--uep-space-12); }
@@ -450,7 +446,7 @@
 .hd-close:hover { border-color: var(--uep-home-edge); color: var(--uep-text); }
 .hd-sum { margin-top: var(--uep-space-12); }
 .hd-bar { display: flex; gap: 2px; height: 8px; border-radius: var(--uep-radius-sm); overflow: hidden; background: var(--uep-divider); }
-.hd-bar i { display: block; flex-basis: 0; height: 100%; transform-origin: left; animation: h-grow 600ms var(--uep-ease-expressive) 120ms backwards; }
+.hd-bar i { display: block; flex-basis: 0; height: 100%; transform-origin: left; animation: h-grow var(--uep-mo-chart) var(--uep-ease-expressive) backwards; }
 .hd-chips { display: flex; flex-wrap: wrap; gap: var(--uep-space-4) 6px; margin-top: 10px; }
 .hd-chip {
   display: inline-flex;
@@ -508,7 +504,7 @@
 .hd-age.hs-late .hd-age-text b { color: var(--uep-home-late); }
 .hd-age.hs-due .hd-age-text b { color: var(--uep-home-due-ink); }
 .hd-track { position: relative; height: 4px; border-radius: var(--uep-home-radius-mark); background: var(--uep-divider); }
-.hd-track i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: var(--uep-home-radius-mark); background: var(--uep-text-3); transform-origin: left; animation: h-grow 600ms var(--uep-ease-expressive) 120ms backwards; }
+.hd-track i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: var(--uep-home-radius-mark); background: var(--uep-text-3); transform-origin: left; animation: h-grow var(--uep-mo-chart) var(--uep-ease-expressive) backwards; }
 .hd-age.hs-late .hd-track i { background: var(--uep-home-late); }
 .hd-age.hs-due .hd-track i { background: var(--uep-home-due); }
 .hd-age.hs-no-date .hd-track { background: var(--uep-home-no-date); }
@@ -543,7 +539,7 @@
 .hd-open:hover { background: var(--uep-accent-hover); }
 .hd-open svg { transition: transform var(--uep-dur-fast) var(--uep-ease-productive); }
 .hd-open:hover svg { transform: translateX(3px); }
-.hd-item, .hd-group { animation: hd-row 300ms var(--uep-ease-entrance) backwards; animation-delay: calc(18ms * min(var(--r, 0), 30) + 60ms); }
+.hd-item, .hd-group { animation: hd-row var(--uep-mo-enter) var(--uep-ease-entrance) backwards; animation-delay: calc(10ms * min(var(--r, 0), 12)); }
 /* Opened from Home it wears Home's look (UEP-73): a floating white sheet. */
 .hd-root.is-home {
   --uep-surface: var(--uep-hm-card);

@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { reducedMotion } from '../../lib/motionPreference'
 
-const DURATION_MS = 700
-const START_DELAY_MS = 150
+const DURATION_MS = 320
 /** Small figures just appear: counting 0→3 reads as a flicker, not motion. */
 const MIN_ANIMATED = 10
 
@@ -23,7 +22,7 @@ export default function useCountUp(value) {
     }
     played.current = true
     let frame = 0
-    const t0 = performance.now() + START_DELAY_MS
+    const t0 = performance.now()
     const step = (t) => {
       const k = Math.min(1, Math.max(0, (t - t0) / DURATION_MS))
       setShown(Math.round(value * (1 - (1 - k) ** 3)))

@@ -8,7 +8,7 @@ const reducedMotion = () =>
 
 /** Glide a list of numbers to new targets (ease-out cubic). No motion when
  * the reader asks for none, or in a test without animation frames. */
-export function useTween(target, duration = 500) {
+export function useTween(target, duration = 320) {
   const [current, setCurrent] = useState(target)
   const from = useRef(target)
   const key = target.join(',')

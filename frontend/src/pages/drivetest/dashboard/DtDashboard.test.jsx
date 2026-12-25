@@ -88,7 +88,7 @@ describe('DtDashboard', () => {
     fireEvent.click(within(within(panel).getByRole('navigation', { name: 'Path' })).getByRole('button', { name: 'Pending' }))
     await waitFor(() => expect(lastParams(DRILL).f).toEqual([]))
     fireEvent.keyDown(panel.querySelector('button'), { key: 'Escape' })
-    expect(total).toHaveFocus()
+    await waitFor(() => expect(total).toHaveFocus())
   })
 
   it('steps the months with the arrow keys and opens the sites tested in one', async () => {
@@ -116,6 +116,7 @@ describe('DtDashboard', () => {
     await screen.findByRole('dialog', { name: 'Temp Power' })
     expect(lastParams(DRILL).f).toEqual(['state:pr', 'category:Temp Power'])
     fireEvent.keyDown(screen.getByRole('dialog').querySelector('button'), { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(line).toHaveAttribute('aria-pressed', 'true')
     act(() => { fireEvent.keyDown(document.body, { key: 'Escape' }) })
     expect(line).toHaveAttribute('aria-pressed', 'false')

@@ -112,5 +112,5 @@ export default function SitePanel({ record, panel, actions, onChange, onDone }) 
   const history = useSiteHistory(record, panel?.kind === 'history')
   if (!panel) return null
   const props = PANELS[panel.kind]({ record, panel, actions, onChange, onDone, history, canExport: can(user, FEATURE.EXPORTS) })
-  return <DetailsDrawer bySide onClose={() => onChange(null)} {...props} />
+  return <DetailsDrawer onClose={() => onChange(null)} {...props} />
 }

@@ -403,11 +403,11 @@ button.ik-field {
 .ik-share-rail, .ik-share-part { position: absolute; inset: 4px 0; overflow: hidden; border-radius: var(--uep-ik-r-line); }
 .ik-share-rail { background: var(--uep-ik-track); }
 .ik-share-rail i { position: absolute; inset: 0; border-radius: var(--uep-ik-r-line); background: var(--tone); }
-.ik-share-part { background: var(--tone); opacity: 0; transition: opacity 250ms, left 450ms var(--uep-ease-calm), right 450ms var(--uep-ease-calm); }
+.ik-share-part { background: var(--tone); opacity: 0; transition: opacity 250ms, left var(--uep-mo-chart) var(--uep-ease-calm), right var(--uep-mo-chart) var(--uep-ease-calm); }
 .ik-share-head { position: absolute; inset: 0; overflow: hidden; }
 .ik-share-head > span { position: absolute; inset: 0; }
 .ik-share-head i { position: absolute; inset: 0 0 0 auto; width: 4px; border-radius: var(--uep-ik-r-line); background: var(--tone); box-shadow: 0 0 0 2px var(--card); transition: opacity 250ms; }
-.ik-share-rail i, .ik-share-head > span { transition: transform 900ms var(--uep-ease-calm), opacity 250ms; }
+.ik-share-rail i, .ik-share-head > span { transition: transform var(--uep-mo-chart) var(--uep-ease-calm), opacity 250ms; }
 .ik-share.is-lit .ik-share-rail i { opacity: .22; }
 .ik-share.is-lit .ik-share-part { opacity: 1; }
 .ik-share.is-lit .ik-share-head i { opacity: 0; }
@@ -549,7 +549,7 @@ button.ik-chip { display: flex; align-items: center; gap: 6px; min-width: 0; hei
 
 .ik-drawer-root { position: fixed; z-index: 60; inset: 0; color: var(--uep-hm-ink); font: var(--uep-weight-regular) 14px/20px var(--uep-font-text); }
 .ik-scrim { position: absolute; inset: 0; background: var(--uep-hm-scrim); animation: ik-fade 200ms; }
-.ik-drawer { position: absolute; inset: 12px 12px 12px auto; width: min(480px, 100% - 24px); display: flex; flex-direction: column; overflow: hidden; border-radius: var(--uep-hm-r-sheet); background: var(--uep-hm-card); box-shadow: var(--uep-hm-shadow); animation: ik-slide 300ms var(--uep-ease-calm); }
+.ik-drawer { position: absolute; inset: 12px 12px 12px auto; width: min(480px, 100% - 24px); display: flex; flex-direction: column; overflow: hidden; border-radius: var(--uep-hm-r-sheet); background: var(--uep-hm-card); box-shadow: var(--uep-hm-shadow); animation: ik-side-in var(--uep-mo-sheet) var(--uep-ease-calm); }
 .ik-drawer > header { display: flex; align-items: flex-start; gap: 12px; padding: 20px 16px 12px 24px; }
 .ik-drawer > header > div { flex: 1; min-width: 0; }
 .ik-drawer h2 { font-size: 20px; line-height: 28px; }
@@ -598,44 +598,38 @@ button.ik-chip { display: flex; align-items: center; gap: 6px; min-width: 0; hei
 .ik-failed b { color: var(--uep-hm-ink); font-size: 16px; line-height: 24px; }
 .ik-failed .ik-main-button { margin-top: 8px; }
 
-/* ---- 8. Motion: one entrance; the charts grow again when a filter changes. ---- */
+/* ---- 8. Motion (UEP-97): one entrance, over in --uep-mo-enter; the band stays
+   still. When the figures change, bars go from the old length to the new one. ---- */
 @keyframes ik-open { from { opacity: 0; transform: translateY(-6px); } }
-@keyframes ik-slide { from { opacity: 0; transform: translateY(-6px); } }
 @keyframes ik-side-in { from { opacity: 0; transform: translateX(24px); } }
 @keyframes ik-side-out { to { opacity: 0; transform: translateX(24px); } }
 @keyframes ik-fade-out { to { opacity: 0; } }
 @keyframes ik-fade { from { opacity: 0; } }
 @keyframes ik-pulse { from { opacity: .5; } }
-@keyframes ik-drop { from { clip-path: inset(0 0 100%); } to { clip-path: inset(0 0 -20px); } }
-@keyframes ik-word { from { opacity: 0; transform: translateY(.35em); } }
-@keyframes ik-rise { from { opacity: 0; transform: translateY(20px); } }
+@keyframes ik-rise { from { opacity: 0; transform: translateY(10px); } }
 @keyframes ik-grow { from { transform: scaleY(0); } }
 @keyframes ik-growx { from { transform: scaleX(0); } }
 @keyframes ik-wipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
 @keyframes ik-tap { 0% { opacity: 0; transform: scale(.6); } }
 
-.is-by-side .ik-drawer { animation-name: ik-side-in; }
-.is-leaving .ik-drawer { animation: ik-side-out 180ms var(--uep-ease-calm) forwards; }
-.is-leaving .ik-scrim { animation: ik-fade-out 180ms forwards; }
-.ik-total:hover .ik-badge-mark { animation: ik-tap 500ms var(--uep-ease-calm); }
+.is-leaving :is(.ik-drawer, .hd-panel, .adm-sheet) { animation: ik-side-out var(--uep-mo-sheet-out) var(--uep-ease-calm) forwards; }
+.is-leaving :is(.ik-scrim, .hd-scrim), .adm-scrim.is-leaving { animation: ik-fade-out var(--uep-mo-sheet-out) forwards; }
+.ik-total:hover .ik-badge-mark { animation: ik-tap var(--uep-mo-chart) var(--uep-ease-calm); }
 .ik-page.is-entering {
-  .ik-band { animation: ik-drop 800ms var(--uep-ease-calm) backwards; }
-  h1 i { animation: ik-word 700ms 150ms var(--uep-ease-calm) backwards; }
-  .ik-filters { animation: ik-fade 600ms 350ms backwards; }
-  :is(.ik-card, .ik-total.is-lead, .ik-total-group) { animation: ik-rise 600ms var(--uep-ease-calm) backwards; }
-  .ik-total.is-lead:nth-child(2) { animation-delay: 50ms; }
-  .ik-total-group { animation-delay: 100ms; }
-  .is-trend { animation-delay: 200ms; }
-  .is-month { animation-delay: 260ms; }
-  :is(.is-wait, .is-why) { animation-delay: 320ms; }
-  .ik-space i { animation: ik-grow 500ms calc(400ms + var(--i, 0) * 140ms) var(--uep-ease-calm) backwards; transform-origin: bottom; }
+  h1 i { animation: ik-fade var(--uep-mo-enter) backwards; }
+  :is(.ik-card, .ik-total.is-lead, .ik-total-group):not(.ik-bones) { animation: ik-rise var(--uep-mo-enter) var(--uep-ease-calm) backwards; }
+  .ik-space i { animation: ik-grow var(--uep-mo-chart) var(--uep-ease-calm) backwards; transform-origin: bottom; }
+  :is(.ik-tower, .ik-slim, .ik-pile) { transform-origin: bottom; animation: ik-grow var(--uep-mo-chart) var(--uep-ease-calm) backwards; }
+  :is(.ik-lines i, .ik-held u) { transform-origin: left; animation: ik-growx var(--uep-mo-chart) var(--uep-ease-calm) backwards; }
 }
-.ik-page:is(.is-entering, .is-regrowing) {
-  :is(.ik-tower, .ik-slim, .ik-pile) { transform-origin: bottom; animation: ik-grow 700ms var(--uep-ease-calm) backwards; }
-  :is(.ik-lines i, .ik-held u) { transform-origin: left; animation: ik-growx 700ms var(--uep-ease-calm) backwards; }
-  .ik-draw { animation: ik-wipe 800ms var(--uep-ease-calm) backwards; }
-}
-.ik-page.is-entering :is(.ik-tower, .ik-slim, .ik-pile, .ik-lines i, .ik-draw) { animation-delay: 400ms; }
+.ik-draw { animation: ik-fade var(--uep-mo-chart) backwards; }
+:is(.ik-tower i, .ik-slim, .ik-pile, .ik-space i, .ik-space u, .ik-marks > b) { transition: height var(--uep-mo-chart) var(--uep-ease-calm), bottom var(--uep-mo-chart) var(--uep-ease-calm); }
+.ik-lines i { transition: width var(--uep-mo-chart) var(--uep-ease-calm); }
+/* A view that is chosen arrives like a card. The rule is the same during the
+   entrance and after it: one that starts to match later would play again on
+   what the person is already reading. */
+.ik-page :is(.st-stops, .is-holders, .is-rank, .dta-act, .dta-wide):not(:has(.ik-bones)) { animation: ik-rise var(--uep-mo-enter) var(--uep-ease-calm) backwards; }
+.ik-page .st-stops .is-stop { animation: none; }
 
 /* Reduced motion (lib/motionPreference). */
 html[data-uep-motion='reduce'] :is(.ik-side, .ik-page, .ik-drawer-root, .ik-tip) *,

@@ -280,10 +280,10 @@ describe('the top bar', () => {
     expect(screen.queryByRole('button', { name: 'Export to Excel' })).not.toBeInTheDocument()
   })
 
-  it('moves the band once and rests, so it needs no pause button', () => {
+  it('keeps the band at rest after the first page of the tab, so it needs no pause button', () => {
     as('PM')
     const { container } = draw()
-    expect(container.querySelector('.uep-band-waves')).toHaveClass('is-once')
+    expect(container.querySelector('.uep-band-waves')).toHaveClass('is-still')
     expect(screen.queryByRole('button', { name: /background motion/ })).toBeNull()
   })
 })
@@ -333,7 +333,8 @@ describe('the right-side panel', () => {
     expect(await within(dialog).findByText('TEH-0101')).toBeInTheDocument()
     expect(api.get).toHaveBeenCalledWith('/me/queues/dt_assign/items', { params: { status: 'all', q: '', group: 'none', size: 1000 } })
     fireEvent.keyDown(dialog, { key: 'Escape' })
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    // It slides out first, as every side panel does.
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(document.activeElement).toBe(opener)
   })
 

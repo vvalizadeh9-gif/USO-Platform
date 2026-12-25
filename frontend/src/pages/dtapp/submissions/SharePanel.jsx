@@ -116,7 +116,7 @@ export default function SharePanel({ villageIds, batch, from, onClose }) {
   }, { done: 'Message with the link copied' })
 
   return (
-    <DetailsDrawer bySide path={[{ key: 'share', name: `Share ${plural(villageIds.length, 'village')}` }]} onStep={onClose} onClose={onClose}
+    <DetailsDrawer path={[{ key: 'share', name: `Share ${plural(villageIds.length, 'village')}` }]} onStep={onClose} onClose={onClose}
       summary={data ? `${plural(data.sites, 'site')}, ${from}` : from}
       footer={(
         <>

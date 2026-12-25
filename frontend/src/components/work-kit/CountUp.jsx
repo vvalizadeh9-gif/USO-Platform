@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { reducedMotion } from '../../lib/motionPreference'
 import { fmtCount } from '../insights-kit/format'
 
-const COUNT_MS = 400
+const COUNT_MS = 320
 const easeOut = (t) => 1 - (1 - t) ** 3
 
 /** A number that counts from its old value to the new one; the first value

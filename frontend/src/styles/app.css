@@ -914,20 +914,6 @@ a.stepper-step:focus-visible { outline: 2px solid var(--uep-accent); outline-off
 }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-.toast-stack {
-  position: fixed; bottom: 24px; right: 24px; z-index: 100;
-  display: flex; flex-direction: column; gap: 10px;
-}
-.toast {
-  background: var(--uep-surface); border: 1px solid var(--uep-border);
-  border-left: 3px solid var(--uep-accent);
-  padding: 12px 16px; border-radius: var(--uep-radius-control);
-  box-shadow: var(--uep-shadow-popover); min-width: 260px; max-width: 360px;
-}
-.toast.error { border-left-color: var(--uep-status-danger-ink); }
-.toast.success { border-left-color: var(--uep-status-success-ink); }
-.toast b { font-size: var(--uep-fs-small); display: block; }
-.toast small { color: var(--uep-text-2); font-size: var(--uep-fs-small); }
 
 @media (max-width: 860px) {
   .app-shell { grid-template-columns: 1fr; }

@@ -12,8 +12,7 @@ function Raise() {
   return <button onClick={() => toast.success('Saved')}>raise</button>
 }
 
-// The animation library schedules timers of its own, so these tests follow
-// the dismiss timers -- the ones set for the toast's duration -- by id.
+// Follows the dismiss timers -- the ones set for the toast's duration -- by id.
 function dismissTimers() {
   const set = vi.spyOn(globalThis, 'setTimeout')
   const clear = vi.spyOn(globalThis, 'clearTimeout')

@@ -39,7 +39,7 @@ function IranMap({ list: all, by, chosen, onChoose, tipOf }) {
           const tip = point(tipOf(p)), [x, y] = IRAN.provinces[p.id].label
           return <path key={p.id} d={IRAN.provinces[p.id].path} fillRule="evenodd"
             {...pressable(chosen === p.id, `${p.name}, ${by.name} ${inT(p[by.key])} trillion rial`, () => toggle(p.id))}
-            style={{ '--d': `${Math.round((x + y) * 0.35)}ms`, fill: `color-mix(in srgb, ${by.color} ${depth(p[by.key]).toFixed(1)}%, var(--uep-bu-empty))` }}
+            style={{ '--d': `${Math.round((x + y) * 0.05)}ms`, fill: `color-mix(in srgb, ${by.color} ${depth(p[by.key]).toFixed(1)}%, var(--uep-bu-empty))` }}
             onMouseMove={(e) => { setNear(p.id); tip.onMouseMove(e) }} onMouseLeave={(e) => { setNear(null); tip.onMouseLeave(e) }} onFocus={() => setNear(p.id)} onBlur={() => setNear(null)} />
         })}
         {ring && <path className="bu-ring" d={ring.path} />}

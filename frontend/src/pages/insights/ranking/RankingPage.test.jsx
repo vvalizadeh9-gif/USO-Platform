@@ -120,7 +120,7 @@ describe('one person', () => {
     await user.click(within(panel).getByRole('button', { name: 'Export villages' }))
     expect(calls(`${GRADE}/person.xlsx`)).toEqual([{ work: 'dt', span: 'all', group: 'contractor', person: 'Zagros Netco' }])
     await user.keyboard('{Escape}')
-    expect(screen.queryByRole('dialog')).toBeNull()
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 
   it('without a grade says why, and a closed month says "would have brought"', async () => {
@@ -132,6 +132,7 @@ describe('one person', () => {
     expect(panel).toHaveTextContent('Fewer than 5 to compare with, so there is no grade.')
     expect(await within(panel).findByText('Tested by province')).toBeVisible()
     await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     await user.click(rows[0])
     expect(await screen.findByRole('dialog')).toHaveTextContent('would have brought grade A.')
   })

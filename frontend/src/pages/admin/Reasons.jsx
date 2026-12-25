@@ -38,7 +38,7 @@ function Reason({ r, place, count, most, kind, owners, canEdit, onMove, onEdit, 
       <NameInPlace label="Reason" value={r.label} disabled={!canEdit} max={owned ? MAX_LABEL.owned : MAX_LABEL.plain} onSave={(label) => onEdit(r, { label }, `Now called ${label}`)} />
       {owned && (
         <>
-          <span className="adm-bar" title={`${plural(r.open_cases, 'village')} open now`}><motion.i initial={{ width: 0 }} animate={{ width: `${(r.open_cases / most) * 100}%` }} transition={{ duration: .7 }} /></span>
+          <span className="adm-bar" title={`${plural(r.open_cases, 'village')} open now`}><motion.i initial={{ width: 0 }} animate={{ width: `${(r.open_cases / most) * 100}%` }} transition={{ duration: .32 }} /></span>
           <b className="adm-open">{r.open_cases}</b>
           <Pick label={`Who gets ${r.label}`} value={r.basket_role} empty="Picked each time" options={owners} disabled={!canEdit} onChange={(role) => onOwner(r, role)} />
         </>

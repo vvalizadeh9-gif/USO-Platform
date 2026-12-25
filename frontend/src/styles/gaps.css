@@ -5,9 +5,7 @@
 /* ---- The cards: no boxes inside, one thin line between the two gaps ---- */
 .gaps-cards { --air: 20px; flex: 0 1 auto; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / repeat(var(--n), minmax(0, 1fr)); gap: var(--gap); }
 .gaps-cards.is-bones { flex: 0 1 535px; }
-.gaps-cards > .is-gaps { padding: 12px 8px 8px; animation: ik-rise 600ms var(--uep-ease-calm) backwards; }
-.gaps-cards > .is-gaps:nth-child(2) { animation-delay: 80ms; }
-.gaps-cards > .is-gaps:nth-child(3) { animation-delay: 160ms; }
+.gaps-cards > .is-gaps { padding: 12px 8px 8px; animation: ik-rise var(--uep-mo-enter) var(--uep-ease-calm) backwards; }
 .is-gaps > header { margin: 0; padding: 0 12px; }
 
 .ik-page .gaps-tile { position: relative; flex: 1 0 auto; box-sizing: border-box; display: flex; flex-direction: column; width: 100%; padding: var(--air) 12px; border: 0; border-radius: var(--uep-hm-r-box); background: none; font-size: 14px; line-height: 20px; text-align: left; transition: background-color var(--uep-hm-fast); }
@@ -30,7 +28,7 @@
 .gaps-squares .is-waiting { fill: var(--uep-ik-wait); }
 .gaps-squares .is-rest { fill: var(--uep-ik-rest); }
 .gaps-squares .is-dim { opacity: .3; }
-.gaps-squares rect[style] { transform-box: fill-box; transform-origin: center; animation: gaps-fill 360ms calc(400ms + var(--at) * 70ms) var(--uep-ease-calm) backwards; }
+.gaps-squares rect[style] { transform-box: fill-box; transform-origin: center; animation: gaps-fill 200ms calc(var(--at) * 12ms) var(--uep-ease-calm) backwards; }
 @keyframes gaps-fill { from { opacity: 0; transform: scale(.4); } }
 .gaps-key { display: flex; justify-content: space-between; gap: 12px; color: var(--uep-hm-sub); white-space: nowrap; }
 .gaps-key > span { display: flex; align-items: center; gap: 8px; }
@@ -53,7 +51,7 @@
 .ik-drawer-root .gaps-holders button:focus-visible { outline-offset: -3px; }
 .gaps-holders button > span > * { display: block; }
 .gaps-holders small { padding-bottom: 6px; color: var(--uep-hm-sub); font-size: 12px; line-height: 16px; }
-.gaps-holders u i { display: block; height: 18px; border-radius: var(--uep-ik-r-bar); background: var(--uep-ik-bad); transform-origin: left; transition: width 600ms var(--uep-ease-calm); animation: ik-growx 600ms calc(var(--i) * 20ms) var(--uep-ease-calm) backwards; }
+.gaps-holders u i { display: block; height: 18px; border-radius: var(--uep-ik-r-bar); background: var(--uep-ik-bad); transform-origin: left; transition: width var(--uep-mo-chart) var(--uep-ease-calm); animation: ik-growx var(--uep-mo-chart) var(--uep-ease-calm) backwards; }
 .gaps-holders b, .gaps-total b { font-size: 16px; font-variant-numeric: tabular-nums; text-align: right; }
 .gaps-holders svg { color: var(--uep-hm-sub); }
 .gaps-total { flex: none; margin: 0 24px; border-top: 1px solid var(--uep-hm-line); }
@@ -62,8 +60,8 @@
 .gaps-view > p { padding: 0 12px 8px; }
 .gaps-view > .ik-second-button { display: flex; margin: 12px auto 0; }
 /* The content moves 12px in the direction of the step. */
-.is-deeper:is(.gaps-view, .gaps-tabs, .gaps-total) { animation: gaps-deeper 300ms var(--uep-ease-calm); }
-.is-back:is(.gaps-view, .gaps-tabs, .gaps-total) { animation: gaps-back 300ms var(--uep-ease-calm); }
+.is-deeper:is(.gaps-view, .gaps-tabs, .gaps-total) { animation: gaps-deeper var(--uep-mo-enter) var(--uep-ease-calm); }
+.is-back:is(.gaps-view, .gaps-tabs, .gaps-total) { animation: gaps-back var(--uep-mo-enter) var(--uep-ease-calm); }
 @keyframes gaps-deeper { from { opacity: 0; transform: translateX(12px); } }
 @keyframes gaps-back { from { opacity: 0; transform: translateX(-12px); } }
 
