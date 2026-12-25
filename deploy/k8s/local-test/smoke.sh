@@ -53,6 +53,9 @@ sed -i \
   -e "s#^DB_HOST=.*#DB_HOST=postgres.dbtest.svc.cluster.local#" \
   "$WORK/site.env"
 sed -i "s/newTag: set-by-ci/newTag: \"${tag}\"/" "$WORK/kustomization.yaml"
+# GitHub gives a private repository two processors, and the cluster itself asks
+# for one: the backend asks for less here, or the frontend finds no room.
+sed -i '0,/cpu: 500m/s//cpu: 100m/' "$WORK/sizing.yaml"
 kubectl kustomize "$WORK" > "$WORK/uep-k8s.yaml"
 python3 "$REPO/scripts/check_k8s_manifests.py" "$WORK/uep-k8s.yaml"
 python3 - "$WORK/uep-k8s.yaml" "$WORK/uep-k8s-no-ingress.yaml" <<'PY'

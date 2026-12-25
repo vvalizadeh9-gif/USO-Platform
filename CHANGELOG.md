@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **The Kubernetes test on GitHub fits a private repository.** Private repositories get 2 processors instead of 4, so the test cluster had no room for the frontend, the tests of `main` failed and no image was built. The backend asks for less CPU in that test only; `deploy/k8s/sizing.yaml` is unchanged.
+
 - **UEP-96: Explorer, Drive test and ICT validation, the details.** User note: "dt review for PM is empty !", "Error uploading SSV", "the PDF can't be read bcz u spend too much space to village in the left"
   - **The empty review.** CPM writes technologies in one word ("2G3G4G") and the review page got them so, and drew nothing for any site with more than one. They are split now, and the page draws a report also when it does not know the technologies.
   - **SSV upload.** A site with one village takes a file with any name. For several villages UEP asks which village a file is for when its name has no village ID. The server still refuses the report of another village. Village names are no longer cut.
