@@ -219,6 +219,31 @@ body, #root { height: 100%; margin: 0; }
 .adm-day li svg { display: inline-block; margin-right: 6px; vertical-align: -4px; }
 .adm-day .is-bad span { color: var(--uep-hm-late); }
 
+/* System, Backup */
+.adm-backup { display: flex; flex-direction: column; gap: 12px; }
+.adm-backup .adm-gone section:first-child svg { color: var(--uep-hm-good); }
+.adm-backup .adm-gone section:last-child svg { color: var(--uep-hm-sub); }
+.adm-backup .adm-gone h3 { margin-top: 4px; }
+.adm-backup h2 + p { margin-top: -12px; }
+.adm-backup .adm-password { margin-top: 0; }
+.adm-backup .adm-warn { align-items: start; }
+.adm-backup .adm-warn svg { flex: none; margin-top: 1px; }
+.adm-backups .adm-files li { grid-template-columns: minmax(0, 1fr) auto; padding: 16px 0; }
+.adm-backups .adm-files li > span > small { color: var(--uep-hm-sub); }
+.adm-backups .adm-files li.is-bad b { color: var(--uep-hm-late); }
+.adm-backups .adm-go { display: inline-flex; align-items: center; gap: 8px; }
+.adm-none { margin-top: 24px; }
+.adm-left { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 8px; }
+.adm-left .adm-link { margin: -4px 0; }
+.adm-week { display: inline-flex; gap: 3px; }
+.adm-week i { width: 14px; height: 8px; border-radius: var(--uep-ik-r-slim); background: var(--uep-hm-soft); }
+.adm-week .is-on { background: var(--uep-hm-good); }
+.adm-busy { display: inline-flex; gap: 6px; padding: 0 16px; }
+.adm-busy i { width: 8px; height: 8px; border-radius: var(--uep-radius-pill); background: var(--uep-hm-yellow); animation: adm-busy 1.2s ease-in-out infinite; }
+.adm-busy i:nth-child(2) { animation-delay: .15s; }
+.adm-busy i:nth-child(3) { animation-delay: .3s; }
+@keyframes adm-busy { 0%, 60%, 100% { opacity: .35; } 30% { opacity: 1; } }
+
 /* Sheet */
 .adm-scrim { position: fixed; z-index: 40; inset: 0; display: flex; justify-content: flex-end; padding: 12px; background: var(--uep-hm-scrim); animation: adm-fade .2s; }
 .adm-sheet { position: relative; display: flex; flex-direction: column; width: min(600px, 100%); border-radius: var(--uep-ik-r-sheet); background: var(--uep-hm-card); outline: 0; overflow: hidden; animation: ik-side-in var(--uep-mo-sheet) var(--uep-ease-calm); }

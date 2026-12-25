@@ -20,6 +20,7 @@ describe('auditWords', () => {
     ['access.user_override_changed', {}, 'changed what a person opens'],
     ['contractor.created', { name: 'Towers Co' }, 'added the contractor “Towers Co”'],
     ['today.unknown_name_closed', { username: 'j.doe' }, 'closed the sign-ins as “j.doe”'],
+    ['backup_file.downloaded', { filename: 'uep-export.dump.enc' }, 'downloaded a backup file of all data'],
     ['BACKUP_CONFIRMED', { confirmed_on: '2026-12-20' }, 'confirmed the backup of 2026-12-20'],
   ])('phrases %s', (action, new_value, did) => {
     expect(auditWords({ ...base, action, new_value }).did).toBe(did)

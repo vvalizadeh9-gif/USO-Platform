@@ -136,6 +136,9 @@ const SAID = {
   'data_import.previewed': () => 'looked at a file of drive tests and letters',
   'data_import.applied': () => 'brought in drive tests and letters',
   'data_import.undone': () => 'took an import back out',
+  'backup_file.made': () => 'made a backup file of all data',
+  'backup_file.downloaded': () => 'downloaded a backup file of all data',
+  'backup_file.deleted': () => 'deleted a backup file',
   BACKUP_CONFIRMED: (nv) => `confirmed the backup of ${nv.confirmed_on ?? 'that day'}`,
 }
 

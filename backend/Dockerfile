@@ -1,3 +1,14 @@
+# PostgreSQL's own pg_dump, for the backup file an Admin downloads (UEP-98). It
+# is the version of the server, 16: the pg_dump of Debian writes files that
+# restore.sh, with version 16, cannot read. Both images are Debian 13, so its
+# libraries fit; the C library itself is not taken.
+#   postgres:16-trixie  (fetched 2026-12-25)
+FROM postgres@sha256:8c56a5f8982cf54400049fdfa1887ac6c3894f9a3c2e1c96646a69a7b9751084 AS postgres
+RUN mkdir -p /opt/pgdump/lib \
+    && cp /usr/lib/postgresql/16/bin/pg_dump /opt/pgdump/ \
+    && ldd /opt/pgdump/pg_dump | awk '$2 == "=>" { print $3 }' \
+       | grep -vE '/lib(c|m|resolv)\.so' | xargs -I{} cp -L {} /opt/pgdump/lib/
+
 # Base image is pinned by digest, not just by tag. Tags move: `python:3.12-slim`
 # points at a different image every time it is rebuilt, so a build that worked
 # in January can fail in March with nothing in this repository having changed.
@@ -35,6 +46,7 @@ WORKDIR /app
 COPY requirements.txt requirements.lock ./
 RUN pip install --no-cache-dir --require-hashes -r requirements.lock
 
+COPY --from=postgres /opt/pgdump /opt/pgdump
 COPY . .
 
 RUN chmod +x /app/entrypoint.sh

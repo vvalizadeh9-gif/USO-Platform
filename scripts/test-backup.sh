@@ -111,6 +111,18 @@ sql "DELETE FROM stored_files" >/dev/null
 restore backups/daily/uep-2026-01-01_0230.dump
 expect "files" "$(fingerprint)" "$second_files"
 
+step "A file downloaded from Admin has no uploaded files: the ones in the database stay"
+# As app/services/backup_files.py makes it.
+docker exec "$BOX" pg_dump -U uep -Fc --exclude-table-data=stored_files uep |
+    openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt -pass "file:$WORK/key" -out uep-export-2026-12-25_1900.dump.enc
+sql "DELETE FROM villages WHERE id > 10" >/dev/null
+if restore uep-export-2026-12-25_1900.dump.enc 2> run.log; then false; fi
+grep -q "use --keep-files" run.log
+expect "villages" "$(sql "SELECT count(*) FROM villages")" 10
+echo replace | ./scripts/restore.sh --keep-files uep-export-2026-12-25_1900.dump.enc
+expect "villages" "$(sql "SELECT count(*) FROM villages")" 501
+expect "files" "$(fingerprint)" "$second_files"
+
 step "What no backup needs any more is removed"
 backup > /dev/null
 gone="$(find backups/files -name '*.row' | head -1)"

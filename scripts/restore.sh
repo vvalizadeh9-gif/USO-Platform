@@ -4,6 +4,10 @@
 #
 #     ./scripts/restore.sh backups/daily/uep-2026-08-14_0230.dump
 #     ./scripts/restore.sh /mnt/nas/uep-backups/uep-2026-08-14_0230.dump.enc
+#     ./scripts/restore.sh --keep-files uep-export-2026-08-14_0230.dump.enc
+#
+# --keep-files is for a file downloaded from Admin > System > Backup. It has no
+# uploaded files, so the ones now in the database stay.
 #
 # THIS REPLACES THE CURRENT DATABASE. Everything entered since that backup was
 # taken is discarded. The script says exactly what it is about to do and makes
@@ -18,10 +22,12 @@ cd "$(dirname "$0")/.."
 umask 077
 . scripts/backup-lib.sh
 
+KEEP_FILES=""
+if [ "${1:-}" = "--keep-files" ]; then KEEP_FILES=yes; shift; fi
 BACKUP_FILE="${1:-}"
 
 if [ -z "$BACKUP_FILE" ]; then
-    echo "Usage: ./scripts/restore.sh <backup file>"
+    echo "Usage: ./scripts/restore.sh [--keep-files] <backup file>"
     echo
     echo "Available backups, newest first:"
     find backups -name 'uep-*.dump' -printf '%T@ %p\t%s bytes\n' 2>/dev/null \
@@ -62,9 +68,12 @@ need_database
 # dump from before UEP-95 holds its files itself and has no list.
 if pg_restore_list < "$BACKUP_FILE" | grep 'TABLE DATA public stored_files' > /dev/null; then
     FILES_LIST=""
+elif [ -n "$KEEP_FILES" ]; then
+    FILES_LIST=""
 elif [ ! -f "$FILES_LIST" ]; then
     echo "ERROR: the .files list that lies beside this backup is missing. Without it the" >&2
-    echo "       uploaded files cannot be put back. Nothing was changed." >&2
+    echo "       uploaded files cannot be put back. Nothing was changed. If you downloaded this" >&2
+    echo "       backup from Admin > System > Backup, use --keep-files." >&2
     exit 1
 elif MISSING="$(count_missing "$FILES_LIST" "$SEALED_FROM")"; [ "$MISSING" != 0 ]; then
     echo "ERROR: $MISSING of $(wc -l < "$FILES_LIST") uploaded files are not in ${STORE}${SEALED_FROM:+ or ${SEALED_FROM}/files}." >&2
@@ -86,6 +95,10 @@ fi
 BACKUP_DATE="$(date -r "$BACKUP_FILE" '+%A %-d %B %Y at %H:%M' 2>/dev/null || echo 'unknown date')"
 SIZE="$(stat -c%s "$BACKUP_FILE" 2>/dev/null || stat -f%z "$BACKUP_FILE")"
 
+if [ -n "$KEEP_FILES" ]; then FILES_SAID="the ones in the database now stay"
+elif [ -z "$FILES_LIST" ]; then FILES_SAID="inside this file"
+else FILES_SAID="$(wc -l < "$FILES_LIST")"; fi
+
 cat <<EOF
 
   ABOUT TO REPLACE THE DATABASE
@@ -94,7 +107,7 @@ cat <<EOF
   Restoring from : $BACKUP_FILE
   Taken          : $BACKUP_DATE
   Size           : $(numfmt --to=iec "$SIZE" 2>/dev/null || echo "$SIZE bytes")
-  Uploaded files : $([ -z "$FILES_LIST" ] && echo "inside this file" || wc -l < "$FILES_LIST")
+  Uploaded files : $FILES_SAID
   Into database  : $DB_NAME${BACKUP_DB_HOST:+ on $BACKUP_DB_HOST:${BACKUP_DB_PORT:-5432}}
 
   Everything currently in the database will be replaced by the contents of
@@ -116,6 +129,7 @@ if [ "$(pg psql -At -c "SELECT to_regclass('stored_files') IS NOT NULL" < /dev/n
     mkdir -p backups/pre-restore
     SAFETY="backups/pre-restore/uep-before-restore-$(date +%Y-%m-%d_%H%M).dump"
     make_backup "$SAFETY"
+    [ -z "$KEEP_FILES" ] || FILES_LIST="$(files_list_of "$SAFETY")"
     echo "[$(date '+%H:%M:%S')] Safety copy: $SAFETY"
     echo "           If this restore turns out to be a mistake, that file puts things back."
 fi

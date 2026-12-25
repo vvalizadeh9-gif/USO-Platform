@@ -73,6 +73,10 @@ ACCESS_ROLE_CREATED = "access.role_created"
 ACCESS_ROLE_DELETED = "access.role_deleted"
 ACCESS_OVERRIDE_EXPIRED = "access.user_override_expired"
 BACKUP_CONFIRMED = "BACKUP_CONFIRMED"
+# UEP-98: a backup file made in Admin, downloaded, or deleted before its week is over.
+BACKUP_FILE_MADE = "backup_file.made"
+BACKUP_FILE_DOWNLOADED = "backup_file.downloaded"
+BACKUP_FILE_DELETED = "backup_file.deleted"
 
 # UEP-84: Admin > Today. Each closes one line of it.
 UNKNOWN_NAME_CLOSED = "today.unknown_name_closed"

@@ -7,6 +7,7 @@ from app.api import (
     acceptance,
     admin,
     auth,
+    backup_files,
     budget,
     client_errors,
     admin_today,
@@ -67,6 +68,7 @@ api_router.include_router(sla_policies.router)
 api_router.include_router(submissions.router)
 api_router.include_router(province_assignments.router)
 api_router.include_router(admin_today.router)
+api_router.include_router(backup_files.router)
 api_router.include_router(contractors_admin.router)
 api_router.include_router(reasons_admin.router)
 api_router.include_router(home.router)

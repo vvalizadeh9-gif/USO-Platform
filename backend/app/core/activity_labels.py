@@ -54,6 +54,9 @@ VERBS: dict[str, tuple[str, str]] = {
     A.ACCESS_ROLE_CREATED: ("Created", KIND_CHANGE),
     A.ACCESS_ROLE_DELETED: ("Deleted", KIND_CHANGE),
     A.BACKUP_CONFIRMED: ("Confirmed", KIND_CHANGE),
+    A.BACKUP_FILE_MADE: ("Made", KIND_CHANGE),
+    A.BACKUP_FILE_DOWNLOADED: ("Downloaded", KIND_VIEW),
+    A.BACKUP_FILE_DELETED: ("Deleted", KIND_CHANGE),
     A.SIGNIN_SETTINGS_CHANGED: ("Changed", KIND_CHANGE),
     A.DATA_IMPORT_PREVIEWED: ("Previewed", KIND_VIEW),
     A.DATA_IMPORT_APPLIED: ("Applied", KIND_CHANGE),
@@ -109,6 +112,7 @@ NOUNS: dict[str, str] = {
     "RankingPointRule": "the ranking points",
     "PasswordResetRequest": "a password reset request",
     "BackupConfirmation": "a backup",
+    "BackupFile": "a backup file",
     "ActionQueueSla": "a queue SLA",
     "Repair": "a repair",
 }

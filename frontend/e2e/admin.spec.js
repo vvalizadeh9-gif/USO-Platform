@@ -169,6 +169,33 @@ test('erasing needs the typed words', async ({ page }) => {
   expect(server.sent).toEqual([])
 })
 
+test('a backup file: locked with a password, downloaded, deleted', async ({ page }) => {
+  const server = await openAdmin(page, '/admin/system?view=backup')
+  await expect(button(page, 'Make the file')).toBeDisabled()
+  await page.getByRole('button', { name: 'Generate' }).click()
+  const password = await page.getByLabel('Password of the file').inputValue()
+  await button(page, 'Make the file').click()
+  const ready = page.getByRole('region', { name: 'Ready to download' })
+  await expect(ready).toContainText('Making the file')
+  expect(sentTo(server, 'POST /admin/backup-files')).toEqual([{ password }])
+  await expect(ready).toContainText('7 days left')
+  // The page forgets the password once the file is on its way.
+  await expect(page.getByLabel('Password of the file')).toHaveValue('')
+  const saved = page.waitForEvent('download')
+  await button(page, 'Download').click()
+  expect((await saved).suggestedFilename()).toBe('uep-export-2026-12-25_1912.dump.enc')
+  await expect(ready).toContainText('downloaded today')
+  await button(page, 'Delete now').click()
+  await button(page, 'Delete it').click()
+  await expect(ready).toContainText('No file yet')
+})
+
+test('a Viewer has no Backup in System', async ({ page }) => {
+  await openAdmin(page, '/admin/system?view=backup', { user: VIEWER })
+  await expect(page.getByRole('heading', { name: 'UEP is up' })).toBeVisible()
+  await expect(page.getByLabel('Password of the file')).toHaveCount(0)
+})
+
 test('System with Kubernetes not connected still says what it knows', async ({ page }) => {
   await openAdmin(page, '/admin/system')
   await expect(page.getByRole('heading', { name: 'UEP is up' })).toBeVisible()

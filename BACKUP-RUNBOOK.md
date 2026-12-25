@@ -29,6 +29,7 @@ system, in [Practising a restore](#practising-a-restore-do-this-every-six-months
 |---|---|
 | `scripts/backup.sh` | Backs up the database and every uploaded file. Tests the restore, puts an encrypted copy on another machine, tells UEP, rotates old ones. |
 | `scripts/restore.sh` | Puts it back, from a local file or an encrypted copy. Asks for confirmation first. |
+| Admin > System > Backup | A locked file with all data except the uploaded documents, to download for 7 days. |
 | `backup.env` | Your settings: where the second copy goes and its key. Made from `scripts/backup.env.example`. |
 | `backups/daily/` | One dump per night, the last **14** kept. |
 | `backups/between/` | A dump every four hours in the day, **2 days** kept. |
@@ -42,6 +43,30 @@ system, in [Practising a restore](#practising-a-restore-do-this-every-six-months
 Two levels of retention because problems are found at two speeds. Someone
 noticing a bad CPM import the next morning needs yesterday's; someone noticing
 in March that acceptance figures went wrong in January needs the weekly set.
+
+### A backup file from Admin
+
+Admin > System > Backup makes one file with everything in the database at that
+moment, locked with a password the Admin chooses, and offers it for download for
+**7 days**. After that UEP deletes it. Only an Admin can make or download it, and
+each time is in the history. It works on Kubernetes too.
+
+**It does not replace the nightly backup.** Somebody has to press the button,
+and the uploaded documents (drive test reports, letters) are not in it: they can
+be tens of gigabytes. UEP cannot open the file without its password and does not
+keep that password.
+
+To put it back, write the password in a text file and run, on the machine with
+Docker:
+
+```bash
+BACKUP_KEY_FILE=password.txt ./scripts/restore.sh --keep-files uep-export-YYYY-MM-DD_HHMM.dump.enc
+```
+
+`--keep-files` keeps the uploaded documents that are in the database now. If that
+database is empty, the documents are missing afterwards: use a nightly backup
+instead. On Kubernetes first follow [Restoring IT's database](#restoring-its-database).
+Delete `password.txt` when you are done.
 
 ### What is backed up
 

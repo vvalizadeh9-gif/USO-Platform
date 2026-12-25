@@ -22,7 +22,7 @@ const LIST = [
   { id: 'data', name: 'Data', icon: 'database', does: 'Imports and checks', tabs: [
     [['cpm_import', 'CPM import'], ['cpm_change_requests', 'CPM changes'], ['mojri_upload', 'Mojri tracker'], ['import_history', 'Import history'], ['data_import', 'Data import'], ['budget_sources', 'Budget files'], ['kpi_mapping', 'Province owners']]] },
   { id: 'admin', name: 'Admin', icon: 'shield', does: 'People, settings and health', tabs: [
-    [['admin_overview', 'Today'], ['users', 'People'], ['access', 'Access'], ['province_assignments', 'Provinces'], ['contractors', 'Contractors'], ['user_activity', 'User activity'], ['sla_policies', 'SLA'], ['problem_categories', 'Problem categories'], ['reasons', 'Reasons'], ['mojri_template', 'Mojri template'], ['signin_settings', 'Sign-in page'], ['system_health', 'System health'], ['audit_log', 'History']],
+    [['admin_overview', 'Today'], ['users', 'People'], ['access', 'Access'], ['province_assignments', 'Provinces'], ['contractors', 'Contractors'], ['user_activity', 'User activity'], ['sla_policies', 'SLA'], ['problem_categories', 'Problem categories'], ['reasons', 'Reasons'], ['mojri_template', 'Mojri template'], ['signin_settings', 'Sign-in page'], ['system_health', 'System health'], ['backup_files', 'Backup files'], ['audit_log', 'History']],
     [['provinces', 'Province names'], ['action_sla', 'Old action limits']]] },
 ]
 const APP_OF = { Explorer: 'explorer', 'Drive test': 'drive', Acceptance: 'acceptance', Planning: 'plan', Insights: 'insights', Admin: 'admin' }

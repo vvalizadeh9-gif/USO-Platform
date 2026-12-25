@@ -86,6 +86,8 @@ Drop any file. UEP recognises which one it is (`POST /admin/files/recognise`), r
 
 The status, processor and memory (when UEP may read them from Kubernetes), database growth, backup, who was here, and the story of what happened. **User activity** opens from here.
 
+**Backup** (Admin only, UEP-98) makes one file with all data, locked with a password the Admin types or generates. It can be downloaded for 7 days, then UEP deletes it; three files at most. UEP does not keep the password. The uploaded documents are not in it. Making, downloading and deleting are in the history. How to put it back: BACKUP-RUNBOOK.md.
+
 ## Old addresses
 
 `/admin?tab=…`, `/admin/provinces` and `/mojri-tracker` open the page that took their place (`AdminRoute` in `App.jsx`).

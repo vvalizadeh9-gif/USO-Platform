@@ -73,6 +73,7 @@ export class AdminServer {
     this.moves = []
     this.batch = { id: 5, number: 5, filename: 'filled.xlsx', status: 'previewed', uploaded_by: 'Programme', uploaded_at: ago(0), applied_at: null, answer: null }
     this.sent = []
+    this.backups = []
   }
 
   keeperOf(id) { return this.people.find((p) => p.role.name === 'Coordinator' && p.provinces.some((q) => q.id === id)) }
@@ -172,6 +173,17 @@ export class AdminServer {
       case 'GET /admin/reasons/dt-send-back': return reasonsAdmin['dt-send-back']
       case 'GET /admin/reasons/validation-return': return reasonsAdmin['validation-return']
       case 'GET /admin/system-health': return health()
+      case 'GET /admin/backup-files': {
+        // Made by the time the page has asked twice.
+        for (const f of this.backups) if (f.status === 'making' && f.asked++ > 0) Object.assign(f, { status: 'ready', size_bytes: 4.1e7 })
+        return { available: true, keep_days: 7, most: 3, documents: { count: 412, bytes: 5.8e9 }, files: this.backups }
+      }
+      case 'POST /admin/backup-files': {
+        this.backups.unshift({ id: this.backups.length + 1, asked: 0, filename: 'uep-export-2026-12-25_1912.dump.enc', status: 'making', size_bytes: 0, made_by: 'Mina Rahimi', made_at: ago(0), expires_at: ago(-7), downloaded_at: null })
+        return { id: this.backups[0].id }
+      }
+      case 'GET /admin/backup-files/:id/download': this.backups.find((f) => f.id === id).downloaded_at = ago(0); return {}
+      case 'DELETE /admin/backup-files/:id': this.backups = this.backups.filter((f) => f.id !== id); return {}
       case 'GET /admin/audit-logs': return { total_count: 1, items: [{ id: 1, user_full_name: 'Mina Rahimi', action: 'LOGIN_SUCCESS', entity_type: 'User', entity_id: 1, created_at: ago(0), result: 'Success' }] }
       case 'GET /admin/signin-settings': return { support_name: 'Service desk', support_phone: '1234', notice_enabled: false }
       case 'POST /admin/files/recognise': return { kind: 'work' }

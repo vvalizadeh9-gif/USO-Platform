@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **UEP-98: a backup file to download from Admin.** User note: "can I have an export file to download and then download will expire after 1W"
+  - **Admin > System > Backup.** One press makes a file with everything in the database, locked with a password the Admin chooses. It can be downloaded for 7 days, then UEP deletes it. Three files at most, one made at a time. It works on Kubernetes, where UEP has no disk: the locked file waits in the database.
+  - **Who.** Only Admin (the new permission "Backup files"). There is no link that works without signing in. Making, downloading and deleting are in the history.
+  - **Not in it.** The uploaded documents, which can be tens of gigabytes. The nightly backup copies them, and stays necessary.
+  - **Putting it back.** `restore.sh --keep-files`, in BACKUP-RUNBOOK.md. The nightly backup leaves these files out.
+  - **API.** `GET` and `POST /admin/backup-files`, `GET /admin/backup-files/{id}/download`, `DELETE /admin/backup-files/{id}`.
+  - **Deploy:** backend and frontend images together and **one migration** (`a9c4e7b1d6f2`). The backend image now has PostgreSQL's `pg_dump`. Update the `scripts/` folder on the machine that runs the backup.
+
 - **The Kubernetes test on GitHub fits a private repository.** Private repositories get 2 processors instead of 4, so the test cluster had no room for the frontend, the tests of `main` failed and no image was built. The backend asks for less CPU in that test only; `deploy/k8s/sizing.yaml` is unchanged. The browser tests have 60 seconds each there instead of 30, and the phone tests wait until the page is drawn. The Kubernetes schemas are in `deploy/k8s/schemas/`, because their download was refused.
 
 - **A restore gives every uploaded file the mark it had that day.** When a damaged copy was made again, a restore of an older backup could leave a file marked "keep forever" that was not marked then. No file was lost. **Deploy:** update the `scripts/` folder on the machine that runs the backup.
