@@ -10,6 +10,8 @@ export function useViewReload(reload) {
   const { viewReload } = useSubmissions()
   useEffect(() => {
     viewReload.current = reload
-    return () => { viewReload.current = null }
+    // Two views are mounted while one takes the other's place (KeepViews): the
+    // one that leaves must not take away what the new one has set.
+    return () => { if (viewReload.current === reload) viewReload.current = null }
   }, [viewReload, reload])
 }

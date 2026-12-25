@@ -55,6 +55,7 @@ HADAF = "هدف"
 # --------------------------------------------------------------------------
 _YES = {
     **{tab: {*CORE, "RegionalManager"} for tab in access.KPI_TABS},
+    Area.INSIGHTS_RANKING: {"PM", "Coordinator", "Viewer"},
     Area.LIFECYCLE_GAPS: {*CORE, "RegionalManager"},
     Area.MOJRI_SECTION: {"PM", "Coordinator", "Viewer"},
     Area.INSIGHTS_DRIVE_TEST: {*CORE, "Admin"},

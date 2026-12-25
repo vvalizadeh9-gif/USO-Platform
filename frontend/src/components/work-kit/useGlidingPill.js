@@ -14,11 +14,13 @@ const boxOf = (el) => ({
  * `pillRef` on an empty `<i>` in it. The pill follows a size change at once.
  *
  * @param {string | number | null | undefined} value  What is chosen now.
+ * @param {{ current: object | null }} [memory]  Where the pill was, for a group that is drawn anew on every page.
  */
-export function useGlidingPill(value) {
+export function useGlidingPill(value, memory) {
   const ref = useRef(null)
   const pillRef = useRef(null)
-  const last = useRef(null)
+  const own = useRef(null)
+  const last = memory ?? own
 
   const place = useCallback((glide) => {
     const pill = pillRef.current
@@ -31,7 +33,7 @@ export function useGlidingPill(value) {
     Object.assign(pill.style, now)
     last.current = now
     if (glide && before && SIDES.some((side) => before[side] !== now[side])) move(pill, [before, now], 320)
-  }, [])
+  }, [last])
 
   useLayoutEffect(() => place(true), [value, place])
   useEffect(() => {

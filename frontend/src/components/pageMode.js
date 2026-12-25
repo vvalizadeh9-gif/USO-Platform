@@ -19,6 +19,10 @@ export const PAGE_MODE = { scroll: 'scroll', fill: 'fill' }
 
 export const PageModeContext = createContext({ setMode: () => {} })
 
+/** Two pages are mounted for a moment while one takes over from the other
+ * (dtapp/KeepViews): the mode goes back only when the last one has gone. */
+let fillPages = 0
+
 /** Put the shell in fill mode while the calling component is mounted.
  *
  * A layout effect, so the mode is set before the first paint and the page
@@ -26,7 +30,11 @@ export const PageModeContext = createContext({ setMode: () => {} })
 export function useFillPage() {
   const { setMode } = useContext(PageModeContext)
   useLayoutEffect(() => {
+    fillPages += 1
     setMode(PAGE_MODE.fill)
-    return () => setMode(PAGE_MODE.scroll)
+    return () => {
+      fillPages -= 1
+      if (!fillPages) setMode(PAGE_MODE.scroll)
+    }
   }, [setMode])
 }

@@ -19,10 +19,11 @@ import '../../styles/insights-kit.css'
 const ENTER_MS = 1900
 
 /** 'is-entering' once. The class goes when nothing it started is moving. */
-function useEntrance() {
+function useEntrance(still) {
   const pageRef = useRef(null)
-  const [entering, setEntering] = useState(true)
+  const [entering, setEntering] = useState(!still)
   useEffect(() => {
+    if (still) return undefined
     let live = true
     const timer = setTimeout(async () => {
       const moving = (pageRef.current?.getAnimations?.({ subtree: true }) ?? []).filter((a) => a.effect?.getComputedTiming().endTime < ENTER_MS)
@@ -30,7 +31,7 @@ function useEntrance() {
       if (live) setEntering(false)
     }, ENTER_MS)
     return () => { live = false; clearTimeout(timer) }
-  }, [])
+  }, [still])
   return { pageRef, entering }
 }
 
@@ -63,14 +64,15 @@ function ExportButton({ busy, disabled, onExport }) {
  *   the top bar's search, so a page never has two (see GlobalSearch).
  * - `here`: what the search finds on this page itself (see GlobalSearch).
  * - `headClass`, `head`: on the title row, and in place of it (Admin, UEP-84).
+ * - `still`: no entrance, for a page that follows another one in the same frame.
  * - `stageClass`: on the stage, for the look of one app's content.
  */
-export default function InsightsPage({ title, switcher, filters, onExport, exports, exporting = false, exportOff = false, aside, note, back, className = '', here, find, headClass = '', head, stageClass = '', children }) {
+export default function InsightsPage({ title, switcher, filters, onExport, exports, exporting = false, exportOff = false, aside, note, back, className = '', here, find, headClass = '', head, stageClass = '', still = false, children }) {
   useFillPage()
   useRegisterHeader()
   const { apps } = useShell()
   const { user, logout } = useAuth()
-  const { pageRef, entering } = useEntrance()
+  const { pageRef, entering } = useEntrance(still)
   const signOut = useCallback(() => logout(), [logout])
   const exportButton = onExport && (exports
     ? <ExportMenu files={exports} busy={exporting} onPick={onExport} />

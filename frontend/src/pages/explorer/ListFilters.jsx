@@ -1,25 +1,125 @@
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import Icon from '../../components/Icon'
 import Glyph from '../../components/insights-kit/Glyph'
-import SelectField from '../../components/insights-kit/SelectField'
-import { filterFieldsFor } from './listModel'
+import { usePopover } from '../../shell/usePopover'
+import { chosenFilters, filterFieldsFor } from './listModel'
 
-/** One filter. Until something is chosen the field reads its own name. */
-function FilterField({ field, options, value, onChange }) {
-  const choices = [{ value: '', label: field.all }, ...field.choices(options)]
+/** A list this long gets a field to find a name in. */
+const FIND_FROM = 9
+
+/** The first step: the categories, each with what is chosen in it. */
+function Categories({ fields, options, filters, onOpen, onChange }) {
   return (
-    <SelectField label={field.label} changed={Boolean(value)} value={value || null} placeholder={field.label}
-      options={choices} onChange={onChange} />
+    <ul className="xp-menu">
+      {fields.map((field) => {
+        const value = filters[field.key]
+        const chosen = value ? field.choices(options).find((c) => c.value === value)?.label ?? 'Chosen' : ''
+        return (
+          <li key={field.key}>
+            <button type="button" data-key={field.key} aria-label={`${field.label}: ${chosen || 'All'}`} onClick={() => onOpen(field.key)}>
+              <span>{field.label}</span>
+              <em>{chosen || 'All'}</em>
+              <Glyph name="chevron" size={18} />
+            </button>
+          </li>
+        )
+      })}
+      <li>
+        <button type="button" role="switch" aria-checked={Boolean(filters.late)} onClick={() => onChange('late', filters.late ? '' : 'true')}>
+          <span>Late only</span>
+          <i aria-hidden="true" />
+        </button>
+      </li>
+    </ul>
   )
 }
 
-export default function ListFilters({ options, filters, isContractor, isFiltered, onChange, onClear }) {
+/** The second step: the list of one category. One press chooses and goes back. */
+function Choices({ field, options, value = '', onPick, onBack }) {
+  const [find, setFind] = useState('')
+  const all = field.choices(options)
+  const words = find.trim().toLowerCase()
+  const shown = [{ value: '', label: field.all }, ...all].filter((o) => !words || String(o.label).toLowerCase().includes(words))
+  return (
+    <>
+      <button type="button" className="xp-back" aria-label="Back to all filters" onClick={onBack}>
+        <Glyph name="chevron" size={18} />
+        <b>{field.label}</b>
+      </button>
+      {all.length >= FIND_FROM && (
+        <input className="xp-find" type="search" aria-label={`Find in ${field.label}`} placeholder="Find" value={find} onChange={(e) => setFind(e.target.value)} />
+      )}
+      <ul className="xp-menu" aria-label={field.label}>
+        {shown.map((o) => (
+          <li key={o.value}>
+            <button type="button" aria-pressed={o.value === value} onClick={() => onPick(o.value)}>
+              <span>{o.label}</span>
+              <i aria-hidden="true" />
+            </button>
+          </li>
+        ))}
+        {!shown.length && <li className="xp-none">No match</li>}
+      </ul>
+    </>
+  )
+}
+
+function Panel({ id, options, filters, fields, count, canClear, onChange, onClear, onClose, openerRef }) {
+  const ref = usePopover(onClose, openerRef)
+  const [at, setAt] = useState(null)
+  const from = useRef(null)
+  const field = fields.find((f) => f.key === at)
+  const back = () => setAt(null)
+  // The keyboard goes with the step: into a list, and back to its category.
+  useEffect(() => {
+    if (at) {
+      from.current = at
+      ref.current.querySelector("[aria-pressed='true'], .xp-back")?.focus()
+    } else if (from.current) ref.current.querySelector(`[data-key='${from.current}']`)?.focus()
+  }, [at, ref])
+  return (
+    <div ref={ref} id={id} className="xp-filter-card" role="dialog" aria-label="Filters">
+      {field
+        ? <Choices key={field.key} field={field} options={options} value={filters[field.key]} onBack={back} onPick={(value) => { onChange(field.key, value); back() }} />
+        : <Categories fields={fields} options={options} filters={filters} onOpen={setAt} onChange={onChange} />}
+      <footer>
+        <span>{count}</span>
+        <button type="button" className="ik-second-button" disabled={!canClear} onClick={onClear}>Clear all</button>
+        <button type="button" className="ik-main-button" onClick={onClose}>Done</button>
+      </footer>
+    </div>
+  )
+}
+
+/** All filters of the list in one menu. The button says what is chosen, so a
+ * filter is never on without being seen; a choice works at once. */
+export default function ListFilters({ options, filters, isContractor, isFiltered, count, onChange, onClear }) {
+  const [open, setOpen] = useState(false)
+  const id = useId()
+  const boxRef = useRef(null)
+  const buttonRef = useRef(null)
+  const close = useCallback(() => setOpen(false), [])
+  useEffect(() => {
+    if (!open) return undefined
+    const outside = (e) => { if (!boxRef.current?.contains(e.target)) close() }
+    document.addEventListener('pointerdown', outside)
+    return () => document.removeEventListener('pointerdown', outside)
+  }, [open, close])
+  const chosen = chosenFilters(filters, options)
+  const words = chosen.join(', ')
   return (
     <div className="ik-filters" role="group" aria-label="Filters">
-      {filterFieldsFor(isContractor).map((field) => (
-        <FilterField key={field.key} field={field} options={options} value={filters[field.key]}
-          onChange={(value) => onChange(field.key, value)} />
-      ))}
-      <button type="button" className="xp-late-only" aria-pressed={Boolean(filters.late)}
-        onClick={() => onChange('late', filters.late ? '' : 'true')}>Late only</button>
+      <div ref={boxRef} className="xp-filter">
+        <button ref={buttonRef} type="button" className={`xp-filter-button${chosen.length ? ' is-set' : ''}`} title={words || undefined}
+          aria-label={words ? `Filters: ${words}` : 'Filters'} aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => setOpen(!open)}>
+          <Icon name="filter" size={18} />
+          <span>{words || 'Filters'}</span>
+          {chosen.length > 1 && <em>{chosen.length}</em>}
+          <Glyph name="chevron" size={18} />
+        </button>
+        {open && <Panel id={id} options={options} filters={filters} fields={filterFieldsFor(isContractor)} count={count} canClear={isFiltered}
+          onChange={onChange} onClear={onClear} onClose={close} openerRef={buttonRef} />}
+      </div>
       {isFiltered && (
         <button type="button" className="ik-clear" aria-label="Clear search and filters" title="Clear search and filters" onClick={onClear}>
           <Glyph name="close" size={18} />

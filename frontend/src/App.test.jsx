@@ -371,13 +371,13 @@ describe('role access matrix routes', () => {
   })
 
   it.each(['PM', 'Coordinator', 'Viewer', 'Contractor'])(
-    'keeps %s on the dashboards, Status, Map, Activity, Ranking and Lifecycle gaps',
+    'keeps %s on the dashboards, Status, Map, Activity and Lifecycle gaps, and Ranking for staff',
     async (role) => {
       signedInAs(role)
       for (const [path, expected] of [
         ['/reports/drive-test', 'dt-dashboard'], ['/reports/acceptance', 'acceptance'],
         ['/reports/status', 'status'], ['/reports/map', 'map'], ['/reports/activity', 'insights-activity'],
-        ['/reports/ranking', 'ranking'], ['/reports/gaps', 'gaps'], ['/explorer', 'explorer'],
+        ['/reports/ranking', role === 'Contractor' ? 'no-access' : 'ranking'], ['/reports/gaps', 'gaps'], ['/explorer', 'explorer'],
       ]) {
         cleanup()
         expect(await landOn(path)).toBe(expected)

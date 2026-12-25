@@ -225,7 +225,7 @@ describe('role access matrix in the registry', () => {
   const pagesBy = (role) => Object.fromEntries(appsFor(role).map((a) => [a.id, a.pages.map((p) => p.id)]))
 
   it('offers a Regional Manager exactly Explorer and the Insights pages of Roles performance', () => {
-    expect(pagesBy('RegionalManager')).toEqual({ explorer: ['explorer'], insights: ['status', 'map', 'activity', 'ranking', 'gaps'] })
+    expect(pagesBy('RegionalManager')).toEqual({ explorer: ['explorer'], insights: ['status', 'map', 'activity', 'gaps'] })
   })
 
   it.each(FIVE)('offers %s no Insights, Explorer, and only the Drive test pages it had', (role) => {
@@ -241,7 +241,7 @@ describe('role access matrix in the registry', () => {
     ['PM', [...STAFF, 'gaps', 'budget']],
     ['Viewer', [...STAFF, 'gaps']],
     ['Coordinator', [...STAFF, 'gaps']],
-    ['Contractor', [...STAFF, 'gaps']],
+    ['Contractor', [...STAFF.filter((id) => id !== 'ranking'), 'gaps']],
   ])('gives %s the flat Insights list', (role, pages) => {
     expect(pagesBy(role).insights).toEqual(pages)
   })

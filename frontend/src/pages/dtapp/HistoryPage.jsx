@@ -4,6 +4,7 @@ import SortList from '../../components/work-kit/SortList'
 import WorkCard from '../../components/work-kit/WorkCard'
 import { BASE_VALUES, Fa, Outcome, PROVINCE_COLUMN, RoundChip, siteColumn } from './cells'
 import DtAppPage, { NothingHere } from './DtAppPage'
+import KeepViews from './KeepViews'
 import ListHead from './ListHead'
 import MyActions from './MyActions'
 import SitesHistory from './SitesHistory'
@@ -78,7 +79,11 @@ function MyActionsPage({ views }) {
 export default function HistoryPage({ view, onView, find }) {
   const [firstFind] = useState(find)
   const views = useMemo(() => ({ value: view, onChange: onView, options: OPTIONS }), [view, onView])
-  if (view === 'mine') return <MyActionsPage views={views} />
-  if (view === 'sites') return <SitesHistory views={views} find={firstFind} />
-  return <ArchivePage key={view} view={view} views={views} find={firstFind} />
+  return (
+    <KeepViews id={view}>
+      {view === 'mine' ? <MyActionsPage views={views} />
+        : view === 'sites' ? <SitesHistory views={views} find={firstFind} />
+          : <ArchivePage key={view} view={view} views={views} find={firstFind} />}
+    </KeepViews>
+  )
 }

@@ -32,9 +32,36 @@
 
 /* ---- 2. List ---- */
 .xp-count { padding-top: 4px; font-weight: var(--uep-weight-medium); }
-.xp-page .xp-late-only { height: 40px; padding: 0 14px; border: 2px solid transparent; border-radius: var(--uep-hm-r-box); background: var(--uep-ik-field) padding-box; font-weight: var(--uep-weight-semibold); white-space: nowrap; }
-.xp-page .xp-late-only:hover { border-color: var(--uep-hm-ink); background-color: var(--uep-hm-card); }
-.xp-page .xp-late-only[aria-pressed='true'] { border-color: var(--uep-hm-ink); background: var(--uep-hm-ink); color: var(--uep-hm-card); }
+/* All filters in one menu. The button says what is chosen. */
+.xp-filter { position: relative; }
+.xp-page .xp-filter-button { display: flex; align-items: center; gap: 8px; box-sizing: border-box; max-width: 340px; height: 40px; padding: 0 10px 0 14px; border: 2px solid transparent; border-radius: var(--uep-hm-r-box); background: var(--uep-ik-field) padding-box; font-weight: var(--uep-weight-semibold); transition: background-color var(--uep-hm-fast), border-color var(--uep-hm-fast); }
+.xp-page .xp-filter-button:is(:hover, .is-set, [aria-expanded='true']) { background-color: var(--uep-hm-card); }
+.xp-page .xp-filter-button:is(:hover, [aria-expanded='true']) { border-color: var(--uep-hm-ink); }
+.xp-filter-button svg { flex: none; }
+.xp-filter-button svg:last-child { rotate: 90deg; transition: rotate 240ms var(--uep-ease-calm); }
+.xp-filter-button[aria-expanded='true'] svg:last-child { rotate: -90deg; }
+.xp-filter-button span { overflow: hidden; text-overflow: ellipsis; }
+.xp-filter-button em { flex: none; min-width: 22px; padding: 0 6px; box-sizing: border-box; border-radius: var(--uep-radius-pill); background: var(--uep-hm-ink); color: var(--uep-hm-card); font-size: 14px; line-height: 22px; text-align: center; }
+.xp-filter-card { position: absolute; top: calc(100% + 8px); right: 0; box-sizing: border-box; display: grid; gap: 4px; width: 320px; padding: 8px; border: 1px solid var(--uep-hm-line); border-radius: var(--uep-hm-r-card); background: var(--uep-hm-card); box-shadow: var(--uep-hm-shadow); animation: ik-open 200ms var(--uep-ease-calm); }
+.xp-menu { display: grid; align-content: start; gap: 2px; max-height: min(320px, calc(100 * var(--uep-vh) - 260px)); margin: 0; padding: 0; overflow-y: auto; list-style: none; scrollbar-width: thin; }
+.xp-page .xp-filter-card :is(.xp-menu button, .xp-back) { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 0 12px; border: 0; border-radius: var(--uep-hm-r-chip); background: none; text-align: start; transition: background-color var(--uep-hm-fast); }
+.xp-page .xp-filter-card :is(.xp-menu button, .xp-back):hover { background: var(--uep-hm-fill); }
+.xp-menu button span { flex: 1; min-width: 0; font-weight: var(--uep-weight-medium); }
+.xp-menu button em { max-width: 150px; overflow: hidden; color: var(--uep-hm-sub); font-style: normal; text-overflow: ellipsis; white-space: nowrap; }
+.xp-menu button svg { flex: none; }
+.xp-menu button[aria-pressed='true'] span { font-weight: var(--uep-weight-semibold); }
+.xp-menu button[aria-pressed] i { flex: none; width: 6px; height: 12px; margin-inline-end: 4px; border: solid transparent; border-width: 0 2px 2px 0; rotate: 45deg; translate: 0 -2px; }
+.xp-menu button[aria-pressed='true'] i { border-color: var(--uep-hm-ink); }
+.xp-menu button[role='switch'] i { flex: none; position: relative; width: 36px; height: 20px; border-radius: var(--uep-radius-pill); background: var(--uep-hm-line); transition: background-color var(--uep-hm-fast); }
+.xp-menu button[role='switch'] i::after { content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: var(--uep-radius-pill); background: var(--uep-hm-card); transition: translate var(--uep-hm-fast); }
+.xp-menu button[aria-checked='true'] i { background: var(--uep-hm-ink); }
+.xp-menu button[aria-checked='true'] i::after { translate: 16px 0; }
+.xp-back svg { rotate: 180deg; }
+.xp-find { box-sizing: border-box; width: 100%; height: 36px; padding: 0 12px; border: 0; border-radius: var(--uep-hm-r-chip); background: var(--uep-hm-fill); font: inherit; }
+.xp-none { padding: 8px 12px; color: var(--uep-hm-sub); }
+.xp-filter-card footer { display: flex; align-items: center; gap: 8px; padding: 10px 4px 4px; border-top: 1px solid var(--uep-hm-line); }
+.xp-filter-card footer span { margin-right: auto; color: var(--uep-hm-sub); }
+.xp-filter-card footer button:disabled { opacity: .45; cursor: default; }
 .xp-sites { flex: 1; padding: 8px 12px 0; }
 .xp-table { flex: 1; min-height: 0; overflow: auto; border-radius: var(--uep-hm-r-tile); scrollbar-width: thin; scrollbar-color: var(--uep-ik-scrollbar) transparent; }
 .uep-shell .xp-page .xp-table:focus-visible { outline-offset: -3px; }
@@ -71,9 +98,8 @@
 .xp-table .xp-under td { height: auto; padding-block: 2px 12px; overflow: visible; }
 .xp-stage { display: flex; align-items: center; gap: 12px; }
 .xp-page .xp-stage b { font-weight: var(--uep-weight-medium); }
-:is(.xp-stage, .xp-waiting) em { color: var(--uep-hm-late); font-weight: var(--uep-weight-semibold); }
+.xp-stage em { color: var(--uep-hm-late); font-weight: var(--uep-weight-semibold); }
 .xp-page .xp-stage.is-done b { color: var(--uep-hm-good); }
-.xp-waiting { display: flex; gap: 8px; font-variant-numeric: tabular-nums; }
 .xp-marks { flex: none; display: inline-flex; gap: 3px; }
 .xp-marks i { width: 12px; height: 8px; border-radius: var(--uep-ik-r-line); background: var(--uep-ik-rest); }
 .xp-marks .did { background: var(--uep-hm-ink); }
@@ -291,7 +317,6 @@ html[data-uep-motion='reduce'] .xp-map-halo { opacity: .2; }
 }
 @media (max-width: 1340px) {
   .xp-actions .ik-second-button, .xp-actions .ik-main-button { padding: 0 14px; }
-  .xp-page .xp-late-only { padding: 0 10px; }
 }
 @media (min-width: 1500px) and (min-height: 850px) {
   .xp-sites { padding: 12px 16px 0; }

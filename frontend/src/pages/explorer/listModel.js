@@ -13,17 +13,16 @@ import { inEnglish } from '../../lib/provinceNames'
 export const PAGE_SIZE = 50
 
 const COLUMNS = Object.freeze([
-  { key: 'site', label: 'Site', width: 14 },
-  { key: 'province', label: 'Province', width: 15 },
-  { key: 'villages', label: 'Villages', width: 9 },
-  { key: 'tech', label: 'Technology', width: 11 },
-  { key: 'dt_contractor', label: 'DT contractor', width: 14 },
-  { key: 'stage', label: 'Stage', width: 20 },
-  { key: 'waiting', label: 'Waiting', width: 17, isFixed: true },
+  { key: 'site', label: 'Site', width: 17 },
+  { key: 'province', label: 'Province', width: 17 },
+  { key: 'villages', label: 'Villages', width: 11 },
+  { key: 'tech', label: 'Technology', width: 14 },
+  { key: 'dt_contractor', label: 'DT contractor', width: 18 },
+  { key: 'stage', label: 'Stage', width: 23 },
 ])
-const SORT_KEYS = new Set(COLUMNS.filter((c) => !c.isFixed).map((c) => c.key))
+const SORT_KEYS = new Set(COLUMNS.map((c) => c.key))
 
-/** The columns in display order (`isFixed`: the server does not sort by it), with widths that fill the row. A
+/** The columns in display order with widths that fill the row. A
  * contractor sees its own sites only, so it has no DT contractor column. */
 export function columnsFor(isContractor) {
   const shown = COLUMNS.filter((c) => !(isContractor && c.key === 'dt_contractor'))
@@ -47,6 +46,13 @@ const FILTER_FIELDS = Object.freeze([
 ])
 export const filterFieldsFor = (isContractor) =>
   FILTER_FIELDS.filter((f) => !(isContractor && f.key === 'dt_contractor'))
+
+/** What is chosen, in words. While the choices load, a filter has its own name. */
+export function chosenFilters(filters, options) {
+  const words = FILTER_FIELDS.filter((f) => filters[f.key])
+    .map((f) => f.choices(options).find((c) => c.value === filters[f.key])?.label ?? f.label)
+  return filters.late ? [...words, 'Late only'] : words
+}
 
 /** A stage the list does not know (an old link) is no filter. */
 const isKnown = (key, value) => Boolean(value) && (key !== 'stage' || STAGE_KEYS.includes(value))

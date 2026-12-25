@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- **Ranking is for the PM, coordinators and the general manager.** User note: "ranking should be visible only to pm, coordinator and viewer". Contractors and regional managers no longer see it; Admin › Access can give it back. **Deploy:** backend and frontend, run the migration `a4d9c1e7b3f2`.
+
+- **The drive test report check looks at the measurements only, for now.** User note: "keep only technical check and remove matching the report with the site id or village id for now". A report that names another village is no longer refused. Of several forms in one ZIP, the worst one decides. To turn the comparison back on, set `MATCH_VILLAGE` in `dt_report_check.py`. **Deploy:** backend image only, no migration.
+
+- **UEP-99: Explorer's filters in one menu, and steps that stand still.** User note: "merge the filters in top bar in a very beautiful menu"
+  - **Filters.** One button in Explorer's top bar holds all filters and says what is chosen. It opens the categories first; a press on one opens its list, with a field to find a name when the list is long. The search box covered the last filter since the page became 1400px wide; with the bell in the bar there was no room for them.
+  - **The list.** The Waiting column is gone and its room is shared by the others. A late site still says "Late" beside its stage.
+  - **Long names.** A contractor's name that is cut is shown in full with the mouse on it, on the list and on the site page.
+  - **Drive test app.** From step to step the bar, the bell, the title and the cards stand still, and only the list changes. The bell used to leave on every page until the server answered. The tabs inside the lists (To do and Sent, Ready and Batches and the others) no longer blank the page: the list stays until the next one has come.
+  - **Deploy:** frontend image only, no migration, no environment change.
+
 - **The Kubernetes test on GitHub fits a private repository.** Private repositories get 2 processors instead of 4, so the test cluster had no room for the frontend, the tests of `main` failed and no image was built. The backend asks for less CPU in that test only; `deploy/k8s/sizing.yaml` is unchanged. The browser tests have 60 seconds each there instead of 30, and the phone tests wait until the page is drawn. The Kubernetes schemas are in `deploy/k8s/schemas/`, because their download was refused.
 
 - **A restore gives every uploaded file the mark it had that day.** When a damaged copy was made again, a restore of an older backup could leave a file marked "keep forever" that was not marked then. No file was lost. **Deploy:** update the `scripts/` folder on the machine that runs the backup.

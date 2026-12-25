@@ -1,6 +1,6 @@
 # Ranking
 
-Insights › **Ranking** compares contractors with contractors, coordinators with coordinators, and regional managers with regional managers. Choose the group beside the title. Everyone who can open the page sees all three groups, with names.
+Insights › **Ranking** compares contractors with contractors, coordinators with coordinators, and regional managers with regional managers. Choose the group beside the title. The PM, coordinators and the general manager can open it, and see all three groups, with names. Admin › Access can give it to others.
 
 ## Reading the page
 

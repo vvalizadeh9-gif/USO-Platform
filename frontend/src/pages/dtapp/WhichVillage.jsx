@@ -6,8 +6,7 @@ import '../../styles/work-kit.css'
 
 /**
  * A report whose file name has no village ID, such as the site's own code: the
- * contractor says which village it is for, and it uploads. The server still
- * refuses the report of another village.
+ * contractor says which village it is for, and it uploads.
  *
  * @param {{ file: File, villages: { id: number, code?: string, name?: string }[],
  *   hasReport: (id: number) => boolean, onPick: (id: number) => void, onSkip: () => void }} props

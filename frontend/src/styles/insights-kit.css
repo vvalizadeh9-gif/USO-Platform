@@ -582,6 +582,9 @@ button.ik-chip { display: flex; align-items: center; gap: 6px; min-width: 0; hei
 .ik-drawer > header:has(> .ik-icon-button:first-child) { padding-left: 12px; }
 .ik-drawer-body > .ik-second-button { display: flex; margin: 12px auto 0; }
 
+/* Text that may be cut; the tip has all of it (FullText.jsx). */
+.ik-full { display: block; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 .ik-tip { position: fixed; z-index: 55; min-width: 150px; padding: 10px 14px; border-radius: var(--uep-hm-r-box); background: var(--uep-hm-ink); color: var(--uep-hm-card); font: var(--uep-weight-regular) 14px/20px var(--uep-font-text); pointer-events: none; }
 .ik-tip p { display: flex; align-items: center; gap: 8px; }
 .ik-tip p > span { min-width: 36px; text-align: right; font-variant-numeric: tabular-nums; }

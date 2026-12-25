@@ -15,9 +15,9 @@ const REPORTS = {
 const OF_ROLE = {
   pm: Object.keys(REPORTS),
   coordinator: Object.keys(REPORTS).filter((name) => name !== 'Budget'),
-  contractor: Object.keys(REPORTS).filter((name) => name !== 'Budget'),
+  contractor: Object.keys(REPORTS).filter((name) => !['Budget', 'Ranking'].includes(name)),
   viewer: Object.keys(REPORTS).filter((name) => name !== 'Budget'),
-  'regional-manager': ['Status', 'Map', 'Activity', 'Ranking', 'Lifecycle gaps'],
+  'regional-manager': ['Status', 'Map', 'Activity', 'Lifecycle gaps'],
 }
 /** The pages for work, and who has them. */
 const WORK = {
