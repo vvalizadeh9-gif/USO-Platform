@@ -36,7 +36,7 @@ function SitePanel({ target, onClose }) {
     <Link to={`/explorer/sites/${target.work_item_id}`} className="ik-second-button">Open in Explorer</Link>
   )
   return (
-    <DetailsDrawer bySide path={[{ key: String(target.work_item_id), name: target.site_code || `Site ${target.work_item_id}` }]} onStep={onClose}
+    <DetailsDrawer path={[{ key: String(target.work_item_id), name: target.site_code || `Site ${target.work_item_id}` }]} onStep={onClose}
       summary={site && <Summary site={site} />} onClose={onClose} footer={explorer}>
       <div className="dta-panel">
         {site ? (

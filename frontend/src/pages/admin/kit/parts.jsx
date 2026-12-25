@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import Glyph from '../../../components/insights-kit/Glyph'
 import { useDialogFocus } from '../../../components/useDialogFocus'
+import { useLeave } from '../../../components/useLeave'
 import { copyText } from '../../../lib/copyText'
 import { initialsOf } from '../../../lib/initials'
 import { landStyle } from './provinces'
@@ -80,11 +81,12 @@ export function Either({ label, value, yes, no, onChange }) {
 /** A panel over the page, from the right. */
 export function Sheet({ label, onClose, children, foot }) {
   const ref = useRef(null)
-  useDialogFocus(true, ref, onClose)
+  const { leaving, close } = useLeave(onClose)
+  useDialogFocus(true, ref, close)
   return createPortal(
-    <div className="adm-app adm-scrim" style={landStyle} onPointerDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
+    <div className={`adm-app adm-scrim${leaving ? ' is-leaving' : ''}`} style={landStyle} onPointerDown={(e) => { if (e.target === e.currentTarget) close() }}>
       <section className="adm-sheet" role="dialog" aria-modal="true" aria-label={label} tabIndex={-1} ref={ref}>
-        <button type="button" className="adm-x" aria-label="Close" onClick={onClose}><Glyph name="close" size={20} /></button>
+        <button type="button" className="adm-x" aria-label="Close" onClick={close}><Glyph name="close" size={20} /></button>
         <div className="adm-sheet-body">{children}</div>
         {foot && <footer>{foot}</footer>}
       </section>

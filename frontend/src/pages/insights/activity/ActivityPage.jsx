@@ -41,7 +41,6 @@ export default function ActivityPage() {
   return (
     <InsightsPage
       title="Activity"
-      view={[view.period, view.from, view.lens].join('|')}
       switcher={<WordSwitch label="Period" options={PERIODS} value={view.period} onChange={setPeriod} />}
       filters={<PeriodStepper unit={view.period} period={data?.period} onDay={setDay} />}
       onExport={mayExport ? () => page.save('/kpi/daybook/export.xlsx', asked, 'UEP-Activity.xlsx') : undefined}

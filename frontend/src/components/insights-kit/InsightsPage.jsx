@@ -14,23 +14,24 @@ import { TipProvider } from './tip'
 import '../../styles/chrome.css'
 import '../../styles/insights-kit.css'
 
-/** How long the entrance, and the charts growing again, keep their class. */
+/** How long the page may still be entering: figures that arrive in this time come
+ * in with the page's entrance, later ones are just there. */
 const ENTER_MS = 1900
-const REGROW_MS = 1800
 
-/** 'is-entering' once, then 'is-regrowing' whenever `view` changes, so a new
- * filter is seen in the charts. */
-function useStageMotion(view) {
-  const [motion, setMotion] = useState('is-entering')
-  const first = useRef(true)
+/** 'is-entering' once. The class goes when nothing it started is moving. */
+function useEntrance() {
+  const pageRef = useRef(null)
+  const [entering, setEntering] = useState(true)
   useEffect(() => {
-    const entering = first.current
-    first.current = false
-    setMotion(entering ? 'is-entering' : 'is-regrowing')
-    const timer = setTimeout(() => setMotion(''), entering ? ENTER_MS : REGROW_MS)
-    return () => clearTimeout(timer)
-  }, [view])
-  return motion
+    let live = true
+    const timer = setTimeout(async () => {
+      const moving = (pageRef.current?.getAnimations?.({ subtree: true }) ?? []).filter((a) => a.effect?.getComputedTiming().endTime < ENTER_MS)
+      await Promise.allSettled(moving.map((a) => a.finished))
+      if (live) setEntering(false)
+    }, ENTER_MS)
+    return () => { live = false; clearTimeout(timer) }
+  }, [])
+  return { pageRef, entering }
 }
 
 function ExportButton({ busy, disabled, onExport }) {
@@ -63,15 +64,13 @@ function ExportButton({ busy, disabled, onExport }) {
  * - `here`: what the search finds on this page itself (see GlobalSearch).
  * - `headClass`, `head`: on the title row, and in place of it (Admin, UEP-84).
  * - `stageClass`: on the stage, for the look of one app's content.
- * - `view`: a string of everything that is filtered; the charts grow again
- *   when it changes.
  */
-export default function InsightsPage({ title, switcher, filters, onExport, exports, exporting = false, exportOff = false, aside, note, back, className = '', here, find, headClass = '', head, stageClass = '', view = '', children }) {
+export default function InsightsPage({ title, switcher, filters, onExport, exports, exporting = false, exportOff = false, aside, note, back, className = '', here, find, headClass = '', head, stageClass = '', children }) {
   useFillPage()
   useRegisterHeader()
   const { apps } = useShell()
   const { user, logout } = useAuth()
-  const motion = useStageMotion(view)
+  const { pageRef, entering } = useEntrance()
   const signOut = useCallback(() => logout(), [logout])
   const exportButton = onExport && (exports
     ? <ExportMenu files={exports} busy={exporting} onPick={onExport} />
@@ -87,7 +86,7 @@ export default function InsightsPage({ title, switcher, filters, onExport, expor
   )
   return (
     <TipProvider>
-      <div className={`ik-page ${className} ${motion}`.replace(/\s+/g, ' ').trim()}>
+      <div ref={pageRef} className={`ik-page ${className} ${entering ? 'is-entering' : ''}`.replace(/\s+/g, ' ').trim()}>
         <div className="ik-band" aria-hidden="true"><div><BandWaves once /></div></div>
         <header className="ik-top uep-chrome" data-testid="insights-top-bar">
           {titleRow}

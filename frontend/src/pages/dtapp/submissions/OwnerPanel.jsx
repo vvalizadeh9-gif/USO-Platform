@@ -30,7 +30,7 @@ export default function OwnerPanel({ onClose, onSaved }) {
     }
   }
   return (
-    <DetailsDrawer bySide path={[{ key: 'owner', name: 'Change owner' }]} onStep={onClose} onClose={onClose}
+    <DetailsDrawer path={[{ key: 'owner', name: 'Change owner' }]} onStep={onClose} onClose={onClose}
       summary="The owner prepares and sends the batches to ICT HQ. The PM can always act too."
       footer={<button type="button" className="ik-main-button" disabled={!chosen || chosen === now || busy} aria-busy={busy || undefined} onClick={save}>Make owner</button>}>
       <div className="dta-form">

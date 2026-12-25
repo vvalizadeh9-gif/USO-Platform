@@ -1,22 +1,12 @@
 import { MotionConfig } from 'framer-motion'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { createPortal } from 'react-dom'
-import Glyph from '../../../components/insights-kit/Glyph'
+import WorkToast from '../../../components/work-kit/WorkToast'
 import { detailMessage } from '../../../lib/apiError'
 import { reducedMotion } from '../../../lib/motionPreference'
 import { AdminContext } from './adminContext'
 import '../../../styles/admin.css'
 
 const TOAST_MS = 7000
-
-function Toast({ toast, onUndo }) {
-  return (
-    <p className={`adm-toast${toast.bad ? ' is-bad' : ''}`} role={toast.bad ? 'alert' : undefined}>
-      <Glyph name={toast.bad ? 'warning' : 'tick'} size={20} />{toast.said}
-      {toast.undo && <button type="button" onClick={onUndo}>Undo</button>}
-    </p>
-  )
-}
 
 /** The messages at the foot of the page, for the Admin pages and for every other
  * page that takes files in with the parts of Admin > Data. */
@@ -40,7 +30,7 @@ export default function AdminMessages({ children }) {
       <MotionConfig reducedMotion={reducedMotion() ? 'always' : 'never'}>
         {children}
       </MotionConfig>
-      {createPortal(<div className="adm-app adm-toast-zone" role="status">{toast && <Toast key={toast.id} toast={toast} onUndo={undo} />}</div>, document.body)}
+      {toast && <WorkToast key={toast.id} tone={toast.bad ? 'bad' : 'good'} holdMs={TOAST_MS} onUndo={toast.undo && undo}>{toast.said}</WorkToast>}
     </AdminContext.Provider>
   )
 }

@@ -1,3 +1,5 @@
+import '../../styles/work-toast.css'
+
 /** A tick that draws itself once. Decorative: the message is beside it. */
 export default function DrawnTick({ size = 22 }) {
   return (

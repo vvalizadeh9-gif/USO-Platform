@@ -32,7 +32,7 @@ const overflow = (page) => page.evaluate(() => {
     page: [Math.max(0, page.scrollHeight - innerHeight), Math.max(0, page.scrollWidth - innerWidth)],
     stage: all('.ik-stage').map((el) => Math.max(0, el.scrollHeight - el.clientHeight - 1)),
     wide: all('.wk-rows, .wk-body, .dta-batches, .ik-drawer-body').filter(over).map(words),
-    cut: all('.dta-page button, .dta-page th, .dta-page .dta-chip, .dta-page h1, .dta-page h2, .dta-page footer p, .is-by-side button, .is-by-side h2')
+    cut: all('.dta-page button, .dta-page th, .dta-page .dta-chip, .dta-page h1, .dta-page h2, .dta-page footer p, .ik-drawer-root button, .ik-drawer-root h2')
       .filter((el) => el.clientWidth > 1 && getComputedStyle(el).display !== 'inline' && !el.title && !el.querySelector('[title]') && over(el)).map(words),
   }
 })

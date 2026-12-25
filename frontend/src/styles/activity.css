@@ -67,8 +67,6 @@
 .act-villages a:hover { background: var(--uep-hm-soft); }
 .ik-page .act-again { padding: 0; border: 0; background: none; font-weight: var(--uep-weight-semibold); }
 
-.ik-page.is-entering .is-who { animation-delay: 200ms; }
-.ik-page.is-entering .is-feed { animation-delay: 260ms; }
 
 /* ---- Screen sizes ---- */
 @media (max-width: 1700px) {

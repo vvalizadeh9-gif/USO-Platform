@@ -32,7 +32,7 @@ export default function TotalCard({ tone, icon, name, value, unit, second, perce
         <span className="ik-tile"><StatusIcon name={icon} /></span>
         <span>
           <span className="ik-total-name">{name}</span>
-          <span className="ik-total-value"><CountUp value={value} duration={900} /> {unit}</span>
+          <span className="ik-total-value"><CountUp value={value} /> {unit}</span>
         </span>
       </span>
       <span className="ik-total-second">{second}{percent != null && !quiet && <b>{percent}%</b>}</span>

@@ -87,7 +87,7 @@ export default function BudgetPage() {
   const mayExport = can(user, FEATURE.EXPORTS) && data?.ready && !sources
   const denied = error?.response?.status === FORBIDDEN
   return (
-    <InsightsPage title="Budget" note="Trillion rial (T)" className="bu-page" view={`${view}|${date}`}
+    <InsightsPage title="Budget" note="Trillion rial (T)" className="bu-page"
       switcher={<WordSwitch label="View" options={seesSources ? [...VIEWS, SOURCES] : VIEWS} value={view} onChange={setView} />}
       filters={!sources && (
         <>

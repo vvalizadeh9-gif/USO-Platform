@@ -38,7 +38,7 @@ export default function LetterPanel({ number, kind, saved, onClose, onSaved }) {
     }
   }
   return (
-    <DetailsDrawer bySide path={[{ key: kind, name }]} onStep={onClose} onClose={onClose} summary={`Letter of batch #${number}`}
+    <DetailsDrawer path={[{ key: kind, name }]} onStep={onClose} onClose={onClose} summary={`Letter of batch #${number}`}
       footer={(
         <>
           {saved.file_id && <button type="button" className="ik-second-button" onClick={() => saveFile(api.letterFileUrl(saved.file_id), 'letter.pdf')}>Open PDF</button>}

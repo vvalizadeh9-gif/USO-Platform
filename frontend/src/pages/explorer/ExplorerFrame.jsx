@@ -40,7 +40,7 @@ function ExportButton() {
 /** Your own last actions, each with Undo for 2 minutes (?view=history). */
 function RecentPanel({ onClose }) {
   return (
-    <DetailsDrawer bySide path={[{ key: 'recent', name: 'Your recent actions' }]} onClose={onClose} className="xp-panel is-recent"
+    <DetailsDrawer path={[{ key: 'recent', name: 'Your recent actions' }]} onClose={onClose} className="xp-panel is-recent"
       summary="Each one can be undone for 2 minutes.">
       <RecentActions extra={{ tools: <></>, description: <></> }} />
     </DetailsDrawer>

@@ -49,7 +49,6 @@ export default function MapPage() {
   return (
     <InsightsPage
       title="Map"
-      view={[layer.key, measure.state, measure.form, model?.place?.id].join('|')}
       switcher={<WordSwitch label="Map of" options={LAYER_WORDS} value={layer.key} onChange={view.setLayer} />}
       filters={(
         <>

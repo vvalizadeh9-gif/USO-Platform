@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import api from '../../api/client'
 import Icon from '../../components/Icon'
 import { useDialogFocus } from '../../components/useDialogFocus'
+import { useLeave } from '../../components/useLeave'
 import { useAuth } from '../../context/AuthContext'
 import { describeBlobError, filenameFrom, saveBlob } from '../../lib/download'
 import { formatNumber } from '../../lib/numbers'
@@ -27,18 +28,21 @@ import { NO_GROUP, STATUSES, ageBar, openUrl, unitFor } from './homeLogic'
  * the list scrolls inside. Esc, ✕ and the scrim close it, and focus returns
  * to the number that opened it (useDialogFocus).
  */
-export default function DrillPanel({ view, canExport, onClose, home = false }) {
+export default function DrillPanel({ view, ...rest }) {
+  return view ? <OpenPanel view={view} {...rest} /> : null
+}
+
+function OpenPanel({ view, canExport, onClose, home = false }) {
   const panelRef = useRef(null)
   const titleId = useId()
-  const open = Boolean(view)
-  useDialogFocus(open, panelRef, onClose)
-  if (!open) return null
+  const { leaving, close } = useLeave(onClose)
+  useDialogFocus(true, panelRef, close)
   const View = VIEWS[view.kind]
   return createPortal(
-    <div className={`hd-root${home ? ' is-home' : ''}`}>
-      <div className="hd-scrim" onClick={onClose} data-testid="drill-scrim" />
+    <div className={`hd-root${home ? ' is-home' : ''}${leaving ? ' is-leaving' : ''}`}>
+      <div className="hd-scrim" onClick={close} data-testid="drill-scrim" />
       <aside ref={panelRef} className="hd-panel" role="dialog" aria-modal="true" aria-labelledby={titleId} data-view={view.kind}>
-        <View view={view} titleId={titleId} canExport={canExport} onClose={onClose} />
+        <View view={view} titleId={titleId} canExport={canExport} onClose={close} />
       </aside>
     </div>,
     document.body,

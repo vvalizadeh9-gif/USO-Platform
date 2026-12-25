@@ -12,7 +12,7 @@ export function Ring({ share, size = 88, tone = '', children }) {
     <span className={`adm-ring ${tone}`} style={{ width: size, height: size }}>
       <svg viewBox="0 0 100 100" aria-hidden="true">
         <circle cx="50" cy="50" r={r} />
-        <motion.circle cx="50" cy="50" r={r} strokeDasharray={length} initial={{ strokeDashoffset: length }} animate={{ strokeDashoffset: length * (1 - Math.min(1, share)) }} transition={{ duration: .9, ease: CALM }} />
+        <motion.circle cx="50" cy="50" r={r} strokeDasharray={length} initial={{ strokeDashoffset: length }} animate={{ strokeDashoffset: length * (1 - Math.min(1, share)) }} transition={{ duration: .32, ease: CALM }} />
       </svg>
       <span>{children}</span>
     </span>

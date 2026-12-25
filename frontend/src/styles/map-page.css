@@ -32,7 +32,7 @@
 .im-b5 { --b: var(--b5); }
 .im-map { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .im-map path { vector-effect: non-scaling-stroke; }
-.im-shapes path { fill: var(--b, var(--uep-ik-off)); stroke: var(--uep-hm-card); stroke-width: 1.5; stroke-linejoin: round; transition: fill 400ms var(--uep-ease-calm), opacity 240ms; }
+.im-shapes path { fill: var(--b, var(--uep-ik-off)); stroke: var(--uep-hm-card); stroke-width: 1.5; stroke-linejoin: round; transition: fill var(--uep-mo-chart) var(--uep-ease-calm), opacity 240ms; }
 .im-shapes [data-shape] { cursor: pointer; }
 .uep-shell .im-shapes [data-shape]:focus-visible { outline: 0; }
 .im-shapes .is-few { fill: url(#im-hatch); }
@@ -127,12 +127,9 @@ button.im-step[aria-pressed='true'], button.im-step[aria-pressed='true']:hover {
 
 /* ---- Motion: the map comes up once, later only its colours move ---- */
 .ik-page.is-entering {
-  .is-place { animation-delay: 80ms; }
-  .is-places { animation-delay: 160ms; }
-  .im-shapes { animation: ik-fade 800ms 250ms backwards; }
-  :is(.im-names, .im-scale) { animation: ik-fade 600ms 600ms backwards; }
+  :is(.im-shapes, .im-names, .im-scale) { animation: ik-fade var(--uep-mo-chart) backwards; }
 }
-.ik-page:is(.is-entering, .is-regrowing) .im-step .im-bar i { transform-origin: left; animation: ik-growx 600ms var(--uep-ease-calm) backwards; }
+.ik-page.is-entering .im-step .im-bar i { transform-origin: left; animation: ik-growx var(--uep-mo-chart) var(--uep-ease-calm) backwards; }
 
 /* ---- Screen sizes ---- */
 @media (max-width: 1500px) { .im-persian.is-long { display: none; } }

@@ -42,7 +42,6 @@ export default function StatusPage() {
   return (
     <InsightsPage
       title="Status"
-      view={[view, scopeParams.scope, page.by, page.measure].join('|')}
       switcher={<WordSwitch label="View" options={viewsFor(own)} value={view} onChange={page.setView} />}
       filters={<Filters own={own} ownName={data?.scope.label} scope={scope} setScope={page.setScope} />}
       onExport={mayExport ? exportScope : undefined}

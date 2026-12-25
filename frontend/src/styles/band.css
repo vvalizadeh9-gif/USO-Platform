@@ -42,6 +42,9 @@
 .uep-band-waves.is-once .uep-band-ring { animation: uep-band-travel var(--uep-band-once-ring) ease-out; }
 .uep-band-waves.is-once .uep-band-ring:last-child { animation-delay: var(--uep-band-once-delay); }
 
+/* Seen once in this tab: the lines rest, the rings are only motion. */
+.uep-band-waves.is-still circle { animation: none; }
+
 .uep-band-waves.is-paused circle { animation-play-state: paused; }
 
 .uep-band-pause {
