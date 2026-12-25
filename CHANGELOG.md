@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **The drive test report check looks at the measurements only, for now.** User note: "keep only technical check and remove matching the report with the site id or village id for now". A report that names another village is no longer refused. Of several forms in one ZIP, the worst one decides. To turn the comparison back on, set `MATCH_VILLAGE` in `dt_report_check.py`. **Deploy:** backend image only, no migration.
+
 - **UEP-98: Explorer's filters in one menu, and steps that stand still.** User note: "merge the filters in top bar in a very beautiful menu"
   - **Filters.** One button in Explorer's top bar holds all filters and says what is chosen. It opens the categories first; a press on one opens its list, with a field to find a name when the list is long. The search box covered the last filter since the page became 1400px wide; with the bell in the bar there was no room for them.
   - **The list.** The Waiting column is gone and its room is shared by the others. A late site still says "Late" beside its stage.

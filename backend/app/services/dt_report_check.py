@@ -41,6 +41,11 @@ MAX_WORKBOOKS = 40
 MAX_ROW, MAX_COLUMN = 200, 60
 
 
+#: Whether a report must name the village it is uploaded for. Off for now: only
+#: the measurements are checked, and nothing is compared with site or village ID.
+MATCH_VILLAGE = False
+
+
 class ReportProblem(ValueError):
     """The file is not a report that can be checked; the text is for the user."""
 
@@ -309,8 +314,9 @@ def check(content: bytes, extension: str, *, village_code: str | None,
     """The result of one village's report, or :class:`ReportProblem`.
 
     ``technologies`` are those the site was asked for; with none on record all
-    three are checked. Of several forms in one ZIP, those of the village count
-    and the worst one decides.
+    three are checked. Of several forms in one ZIP the worst one decides. With
+    ``MATCH_VILLAGE`` on, only the forms of the village count, and the report of
+    another village is refused.
     """
     asked = [t for t in TECHNOLOGIES if t in set(technologies)] or list(TECHNOLOGIES)
     results, others = [], []
@@ -320,7 +326,7 @@ def check(content: bytes, extension: str, *, village_code: str | None,
             continue
         cover = _grid(book, "Cover") if "Cover" in book.sheetnames else {}
         project = _project(cover)
-        match = _is_for(project, village_code) if village_code else True
+        match = _is_for(project, village_code) if MATCH_VILLAGE and village_code else True
         if match is False:
             others.append(project)
             continue
