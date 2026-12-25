@@ -57,9 +57,7 @@
       "offered": [
         "PM",
         "Coordinator",
-        "Viewer",
-        "Contractor",
-        "RegionalManager"
+        "Viewer"
       ],
       "direct": []
     },

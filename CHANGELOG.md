@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Ranking is for the PM, coordinators and the general manager.** User note: "ranking should be visible only to pm, coordinator and viewer". Contractors and regional managers no longer see it; Admin › Access can give it back. **Deploy:** backend and frontend, run the migration `a4d9c1e7b3f2`.
+
 - **The drive test report check looks at the measurements only, for now.** User note: "keep only technical check and remove matching the report with the site id or village id for now". A report that names another village is no longer refused. Of several forms in one ZIP, the worst one decides. To turn the comparison back on, set `MATCH_VILLAGE` in `dt_report_check.py`. **Deploy:** backend image only, no migration.
 
 - **UEP-98: Explorer's filters in one menu, and steps that stand still.** User note: "merge the filters in top bar in a very beautiful menu"
