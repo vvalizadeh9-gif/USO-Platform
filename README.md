@@ -168,8 +168,8 @@ UEP_TEST_POSTGRES_URL="postgresql+psycopg://uep:test@localhost:5433/uep_test" \
 ```
 
 The suite runs on a throwaway SQLite file, so no database is needed for ordinary
-work. GitHub Actions runs it on every push and pull request, and once more on
-PostgreSQL, the database UEP really uses. To do that here, one file at a time:
+work. GitHub Actions runs it for a pull request that changes the backend and for
+every push to `main`, and once more on PostgreSQL, the database UEP really uses. To do that here, one file at a time:
 
 ```bash
 UEP_TEST_SUITE_URL="postgresql+psycopg://uep:test@localhost:5433/uep_test" \
@@ -442,7 +442,7 @@ frontend/
     pages/       one per screen
     components/  shared UI
     context/     authentication, notifications
-scripts/         backup.sh, restore.sh
+scripts/         backup.sh, restore.sh, test-backup.sh
 .github/         CI workflow
 ```
 
