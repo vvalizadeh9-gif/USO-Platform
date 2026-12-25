@@ -215,8 +215,7 @@ def test_a_red_report_says_why_and_does_not_count(client, world):
 def test_what_cannot_be_checked_is_refused(client, world):
     wi, (a, b) = _ready_for_dt(client, world)
     assert _put(client, wi, a, "a.pdf", content=b"%PDF-1.4").status_code == 422
-    # The village a report names is not compared for now.
-    assert _put(client, wi, b).json()["status"] == "green"
+    assert "not for village" in _put(client, wi, b).json()["detail"]
     assert _put(client, wi, 999999).status_code == 404
     assert _put(client, wi, a, user="my_beta").status_code in (403, 404)
 
