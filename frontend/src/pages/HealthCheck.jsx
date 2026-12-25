@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext'
 import { FEATURE as F, can } from '../lib/access'
 import AssignPage from './dtapp/AssignPage'
 import HcAssignmentsPage from './dtapp/HcAssignmentsPage'
+import KeepViews from './dtapp/KeepViews'
 import ProblematicPage from './dtapp/ProblematicPage'
 import ResultsPage from './dtapp/ResultsPage'
 import { useAddress } from './dtapp/useAddress'
@@ -23,6 +24,9 @@ export default function HealthCheck() {
   if (tab === 'checks') return <ResultsPage key={find} view={view} onView={onView} find={find} late={late} batchId={batch} onBatch={onBatch} />
   if (tab === 'remediation') return <ProblematicPage key={find} view={view} onView={onView} find={find} late={late} />
   const views = { value: view, onChange: onView, options: ASSIGN_VIEWS }
-  if (view === 'history') return <HcAssignmentsPage key={find} views={views} find={find} late={late} />
-  return <AssignPage key={find} process="hc" views={views} find={find} late={late} />
+  return (
+    <KeepViews key={find} id={view}>
+      {view === 'history' ? <HcAssignmentsPage views={views} find={find} late={late} /> : <AssignPage process="hc" views={views} find={find} late={late} />}
+    </KeepViews>
+  )
 }

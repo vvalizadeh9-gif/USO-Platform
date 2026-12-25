@@ -1,45 +1,87 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import Icon from '../../components/Icon'
 import Glyph from '../../components/insights-kit/Glyph'
-import SelectField from '../../components/insights-kit/SelectField'
 import { usePopover } from '../../shell/usePopover'
 import { chosenFilters, filterFieldsFor } from './listModel'
 
-/** A filter with few choices: all of them in sight, one press each. */
-function Pills({ field, options, value = '', onChange }) {
-  const id = useId()
+/** A list this long gets a field to find a name in. */
+const FIND_FROM = 9
+
+/** The first step: the categories, each with what is chosen in it. */
+function Categories({ fields, options, filters, onOpen, onChange }) {
   return (
-    <div className="xp-pills" role="group" aria-labelledby={id} data-half={field.isShort || undefined}>
-      <b id={id}>{field.label}</b>
-      <div>
-        {[{ value: '', label: 'All' }, ...field.choices(options)].map((o) => (
-          <button key={o.value} type="button" aria-pressed={o.value === value} onClick={() => onChange(o.value)}>{o.label}</button>
+    <ul className="xp-menu">
+      {fields.map((field) => {
+        const value = filters[field.key]
+        const chosen = value ? field.choices(options).find((c) => c.value === value)?.label ?? 'Chosen' : ''
+        return (
+          <li key={field.key}>
+            <button type="button" data-key={field.key} aria-label={`${field.label}: ${chosen || 'All'}`} onClick={() => onOpen(field.key)}>
+              <span>{field.label}</span>
+              <em>{chosen || 'All'}</em>
+              <Glyph name="chevron" size={18} />
+            </button>
+          </li>
+        )
+      })}
+      <li>
+        <button type="button" role="switch" aria-checked={Boolean(filters.late)} onClick={() => onChange('late', filters.late ? '' : 'true')}>
+          <span>Late only</span>
+          <i aria-hidden="true" />
+        </button>
+      </li>
+    </ul>
+  )
+}
+
+/** The second step: the list of one category. One press chooses and goes back. */
+function Choices({ field, options, value = '', onPick, onBack }) {
+  const [find, setFind] = useState('')
+  const all = field.choices(options)
+  const words = find.trim().toLowerCase()
+  const shown = [{ value: '', label: field.all }, ...all].filter((o) => !words || String(o.label).toLowerCase().includes(words))
+  return (
+    <>
+      <button type="button" className="xp-back" aria-label="Back to all filters" onClick={onBack}>
+        <Glyph name="chevron" size={18} />
+        <b>{field.label}</b>
+      </button>
+      {all.length >= FIND_FROM && (
+        <input className="xp-find" type="search" aria-label={`Find in ${field.label}`} placeholder="Find" value={find} onChange={(e) => setFind(e.target.value)} />
+      )}
+      <ul className="xp-menu" aria-label={field.label}>
+        {shown.map((o) => (
+          <li key={o.value}>
+            <button type="button" aria-pressed={o.value === value} onClick={() => onPick(o.value)}>
+              <span>{o.label}</span>
+              <i aria-hidden="true" />
+            </button>
+          </li>
         ))}
-      </div>
-    </div>
+        {!shown.length && <li className="xp-none">No match</li>}
+      </ul>
+    </>
   )
 }
-
-/** A filter with many choices: a field that opens its list. */
-function Picker({ field, options, value, onChange }) {
-  return (
-    <div className="xp-pills">
-      <b aria-hidden="true">{field.label}</b>
-      <SelectField label={field.label} changed={Boolean(value)} value={value || ''} options={[{ value: '', label: field.all }, ...field.choices(options)]} onChange={onChange} />
-    </div>
-  )
-}
-
-const LATE = { label: 'Time', isShort: true, choices: () => [{ value: 'true', label: 'Late only' }] }
 
 function Panel({ id, options, filters, fields, count, canClear, onChange, onClear, onClose, openerRef }) {
   const ref = usePopover(onClose, openerRef)
-  const filterProps = (field) => ({ field, options, value: filters[field.key], onChange: (value) => onChange(field.key, value) })
+  const [at, setAt] = useState(null)
+  const from = useRef(null)
+  const field = fields.find((f) => f.key === at)
+  const back = () => setAt(null)
+  // The keyboard goes with the step: into a list, and back to its category.
+  useEffect(() => {
+    if (at) {
+      from.current = at
+      ref.current.querySelector("[aria-pressed='true'], .xp-back")?.focus()
+    } else if (from.current) ref.current.querySelector(`[data-key='${from.current}']`)?.focus()
+  }, [at, ref])
   return (
     <div ref={ref} id={id} className="xp-filter-card" role="dialog" aria-label="Filters">
-      {fields.filter((f) => !f.isLong).map((f) => <Pills key={f.key} {...filterProps(f)} />)}
-      <Pills {...filterProps({ ...LATE, key: 'late' })} />
-      <div className="xp-pickers">{fields.filter((f) => f.isLong).map((f) => <Picker key={f.key} {...filterProps(f)} />)}</div>
+      {field
+        ? <Choices key={field.key} field={field} options={options} value={filters[field.key]} onBack={back} onPick={(value) => { onChange(field.key, value); back() }} />
+        : <Categories fields={fields} options={options} filters={filters} onOpen={setAt} onChange={onChange} />}
       <footer>
         <span>{count}</span>
         <button type="button" className="ik-second-button" disabled={!canClear} onClick={onClear}>Clear all</button>

@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
 import DtAppPage from '../DtAppPage'
+import KeepViews from '../KeepViews'
 import { useDecisions } from '../useDecisions'
 import { useExport } from '../useExport'
 import { useLoad } from '../useLoad'
@@ -84,11 +85,13 @@ export default function SubmissionsPage({ view, onView, number, onBatch, find })
   if (!page) return <DtAppPage title="Submissions" load={figures} onExport={onExport} exportOff what="Submissions">{null}</DtAppPage>
   return (
     <SubmissionsContext.Provider value={page}>
-      {page.value === 'ready' && <ReadyView find={find} />}
-      {page.value === 'batches' && <BatchesView number={number} onBatch={onBatch} find={find} />}
-      {page.value === 'follow-up' && <FollowUpView find={find} />}
-      {page.value === 'no-ssv' && <NoSsvView list={cpm} find={find} />}
-      {page.value === 'villages' && <VillagesView find={find} />}
+      <KeepViews id={page.value}>
+        {page.value === 'ready' && <ReadyView find={find} />}
+        {page.value === 'batches' && <BatchesView number={number} onBatch={onBatch} find={find} />}
+        {page.value === 'follow-up' && <FollowUpView find={find} />}
+        {page.value === 'no-ssv' && <NoSsvView list={cpm} find={find} />}
+        {page.value === 'villages' && <VillagesView find={find} />}
+      </KeepViews>
       {panel && <Panel panel={panel} onClose={closePanel} onSaved={onSaved} />}
     </SubmissionsContext.Provider>
   )

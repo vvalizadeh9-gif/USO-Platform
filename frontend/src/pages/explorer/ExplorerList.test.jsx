@@ -80,6 +80,12 @@ const search = () => screen.getByRole('textbox', { name: /^Search by/ })
 const siteLinks = () => [...document.querySelectorAll('.xp-site')]
 const heads = () => screen.getAllByRole('columnheader').map((h) => h.textContent).filter(Boolean)
 const openFilters = (user) => user.click(screen.getByRole('button', { name: /^Filters/ }))
+const lateOnly = () => screen.getByRole('switch', { name: 'Late only' })
+/** Into one category, then one press on the choice. */
+async function choose(user, category, choice) {
+  await user.click(screen.getByRole('button', { name: `${category}: All` }))
+  await user.click(screen.getByRole('button', { name: choice }))
+}
 const table = () => document.querySelector('.xp-table')
 
 describe('the table', () => {
@@ -96,7 +102,7 @@ describe('the table', () => {
     await draw()
     expect(heads()).toEqual(['Site', 'Province', 'Villages', 'Technology', 'Stage'])
     await openFilters(userEvent.setup())
-    expect(screen.getByRole('button', { name: /^Province: / })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Province: All' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^DT contractor: / })).toBeNull()
   })
 
@@ -177,8 +183,8 @@ describe('search and filters', () => {
     const user = userEvent.setup()
     await draw()
     await openFilters(user)
-    await user.click(screen.getByRole('button', { name: 'Assignment' }))
-    await user.click(screen.getByRole('button', { name: 'Late only' }))
+    await choose(user, 'Stage', 'Assignment')
+    await user.click(lateOnly())
     expect(screen.getByRole('button', { name: 'Filters: Assignment, Late only' })).toBeInTheDocument()
     expect(where()).toBe('/explorer?stage=assigned&late=true')
     expect(lastAsked()).toMatchObject({ stage: 'assigned', late: 'true' })
@@ -232,7 +238,7 @@ describe('ticked sites and export', () => {
     await user.click(screen.getByRole('checkbox', { name: 'Select all loaded sites' }))
     expect(screen.getByText('50 selected')).toBeInTheDocument()
     await openFilters(user)
-    await user.click(screen.getByRole('button', { name: 'Late only' }))
+    await user.click(lateOnly())
     expect(screen.queryByRole('region', { name: 'Selected sites' })).toBeNull()
   })
 
@@ -283,7 +289,7 @@ describe('more sites, and coming back', () => {
     const node = table()
     await openFilters(user)
     api.get.mockImplementation(() => new Promise(() => {}))
-    await user.click(screen.getByRole('button', { name: 'Late only' }))
+    await user.click(lateOnly())
     expect(siteLinks()).toHaveLength(50)
     expect(table()).toBe(node)
     expect(table()).toHaveAttribute('aria-busy', 'true')

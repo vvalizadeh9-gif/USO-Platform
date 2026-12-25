@@ -284,6 +284,8 @@
 .dta-past-in { flex: none; align-self: flex-start; margin: 4px 12px 12px; }
 
 /* A list's own line: its views as tabs, then its filters. */
+/* The old list, while the next tab is read: it answers to nothing but the tabs. */
+.dta-page.is-waiting :is(.wk-work, .wk-card, .ik-card) :is(button, a, input, label):not(.dta-views *) { pointer-events: none; }
 .dta-views { position: relative; z-index: 3; flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: 40px; padding: 0 12px 8px; }
 .dta-filters { display: flex; align-items: center; gap: 4px; min-width: 0; margin-inline-start: auto; }
 .dta-filters:first-child { margin-inline-start: 0; }
@@ -464,3 +466,7 @@ html[data-uep-motion='reduce'] :is(.dta-split i, .dta-grow, .dta-act, .dta-wide,
 /* ---- The Fix queue ---- */
 .dta-c-due { width: 124px; }
 .ik-page .dta-problem { padding: 12px 16px; border-radius: var(--uep-hm-r-tile); background: var(--uep-hm-fill); text-align: start; unicode-bidi: plaintext; }
+
+/* KeepViews: the wrapper takes no room of its own. */
+.dta-keep:not([hidden]) { display: contents; }
+.dta-keep.is-old .wk-work :is(button, a, input, label):not(.dta-views *) { pointer-events: none; }

@@ -36,14 +36,13 @@ const same = (values = []) => values.map((v) => ({ value: v, label: v }))
 const named = (values = []) => values.map((v) => ({ value: String(v.id), label: v.name }))
 
 /** The filters: the URL parameter, the label, what "everything" is called, and
- * the choices (from GET /explorer/sites/filters, or fixed). `isLong`: too many
- * choices to show them all; `isShort`: two of them fit side by side. */
+ * the choices (from GET /explorer/sites/filters, or fixed). */
 const FILTER_FIELDS = Object.freeze([
   { key: 'stage', label: 'Stage', all: 'All stages', choices: () => STAGE_KEYS.map((k) => ({ value: k, label: stageName(k) })) },
-  { key: 'province', label: 'Province', all: 'All provinces', isLong: true, choices: (o) => named(inEnglish(o?.provinces)) },
+  { key: 'province', label: 'Province', all: 'All provinces', choices: (o) => named(inEnglish(o?.provinces)) },
   { key: 'type', label: 'Site type', all: 'All types', choices: (o) => (o?.types ?? []).map((t) => ({ value: t, label: typeLabel(t) })) },
-  { key: 'tech', label: 'Technology', all: 'All technologies', isShort: true, choices: (o) => same(o?.technologies) },
-  { key: 'dt_contractor', label: 'DT contractor', all: 'All contractors', isLong: true, choices: (o) => [...named(o?.dt_contractors), { value: NOT_ASSIGNED, label: 'Not assigned' }] },
+  { key: 'tech', label: 'Technology', all: 'All technologies', choices: (o) => same(o?.technologies) },
+  { key: 'dt_contractor', label: 'DT contractor', all: 'All contractors', choices: (o) => [...named(o?.dt_contractors), { value: NOT_ASSIGNED, label: 'Not assigned' }] },
 ])
 export const filterFieldsFor = (isContractor) =>
   FILTER_FIELDS.filter((f) => !(isContractor && f.key === 'dt_contractor'))
