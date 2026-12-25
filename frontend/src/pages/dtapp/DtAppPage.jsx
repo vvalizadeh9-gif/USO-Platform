@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useLayoutEffect, useMemo, useState } from 'react'
 import InsightsPage from '../../components/insights-kit/InsightsPage'
 import { InsightsFailed } from '../../components/insights-kit/PageStates'
 import DrawnTick from '../../components/work-kit/DrawnTick'
@@ -8,6 +8,25 @@ import { SitePanelProvider } from './SitePanel'
 import StepBar from './StepBar'
 import '../../styles/work-kit.css'
 import '../../styles/dt-app.css'
+
+/** How long after one page of the app has gone the next one still follows it. */
+const FOLLOWS_MS = 3000
+let open = 0
+let leftAt = -Infinity
+
+/** True for a page that comes from another page of the app: only its content
+ * changes, so nothing that stays may enter again. */
+function useFollows() {
+  const [follows] = useState(() => open > 0 || performance.now() - leftAt < FOLLOWS_MS)
+  useLayoutEffect(() => {
+    open += 1
+    return () => {
+      open -= 1
+      leftAt = performance.now()
+    }
+  }, [])
+  return follows
+}
 
 /** Nothing waits here: the good news, in place of the list. The tabs to the
  * other views stay above it. */
@@ -39,11 +58,12 @@ export function NothingHere({ title, children }) {
  */
 export default function DtAppPage({ title, views, filters, flag, onExport, exporting, exportOff, message, load, what = 'This list', back, children }) {
   const ready = !load || load.data != null
+  const follows = useFollows()
   const listHead = useMemo(() => ({ views, filters, flag }), [views, filters, flag])
   return (
     <SitePanelProvider>
       <ListHeadContext.Provider value={listHead}>
-      <InsightsPage title={title} className="dta-page is-full" onExport={onExport} exporting={exporting} exportOff={exportOff || !ready} back={back}
+      <InsightsPage title={title} className={`dta-page is-full${follows ? ' is-next' : ''}`} still={follows} onExport={onExport} exporting={exporting} exportOff={exportOff || !ready} back={back}
         find={filters?.onFind && { hint: 'Find a site or village in this list', value: filters.find, onChange: filters.onFind }}
         switcher={<StepBar />}>
         {ready ? children : load.error ? <InsightsFailed onRetry={load.reload} what={what} /> : <WorkBones head={<ListHead ready={false} />} />}

@@ -187,7 +187,7 @@ export default function ExplorerList() {
       <TitleRow>
         <h1><i>Explorer</i></h1>
         <output className="xp-count" aria-live="polite">{countText(list.total, allTotal, filtered)}</output>
-        <ListFilters options={options} filters={state.filters} isContractor={isContractor} isFiltered={filtered}
+        <ListFilters options={options} filters={state.filters} isContractor={isContractor} isFiltered={filtered} count={countText(list.total, allTotal, filtered)}
           onChange={(key, value) => change({ filters: { ...state.filters, [key]: value } })} onClear={clearAll} />
       </TitleRow>
       {list.status === 'error' ? <InsightsFailed what="The sites" onRetry={list.retry} />

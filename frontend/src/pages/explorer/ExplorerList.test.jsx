@@ -4,7 +4,6 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { pickOption } from '../../test/pickOption'
 import { FILTER_OPTIONS, siteRow, siteVillages, sitesPage } from './fixtures'
 
 const auth = vi.hoisted(() => ({ role: 'PM' }))
@@ -80,21 +79,24 @@ async function draw(path = '/explorer') {
 const search = () => screen.getByRole('textbox', { name: /^Search by/ })
 const siteLinks = () => [...document.querySelectorAll('.xp-site')]
 const heads = () => screen.getAllByRole('columnheader').map((h) => h.textContent).filter(Boolean)
+const openFilters = (user) => user.click(screen.getByRole('button', { name: /^Filters/ }))
 const table = () => document.querySelector('.xp-table')
 
 describe('the table', () => {
-  it('has a count, 50 sites and seven columns', async () => {
+  it('has a count, 50 sites and six columns', async () => {
     await draw()
     expect(screen.getByRole('heading', { level: 1, name: 'Explorer' })).toBeInTheDocument()
     expect(screen.getByText('120 sites')).toBeInTheDocument()
     expect(siteLinks()).toHaveLength(50)
-    expect(heads()).toEqual(['Site', 'Province', 'Villages', 'Technology', 'DT contractor', 'Stage', 'Waiting'])
+    expect(heads()).toEqual(['Site', 'Province', 'Villages', 'Technology', 'DT contractor', 'Stage'])
   })
 
   it('has no DT contractor for a contractor', async () => {
     auth.role = 'Contractor'
     await draw()
-    expect(heads()).toEqual(['Site', 'Province', 'Villages', 'Technology', 'Stage', 'Waiting'])
+    expect(heads()).toEqual(['Site', 'Province', 'Villages', 'Technology', 'Stage'])
+    await openFilters(userEvent.setup())
+    expect(screen.getByRole('button', { name: /^Province: / })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^DT contractor: / })).toBeNull()
   })
 
@@ -102,7 +104,7 @@ describe('the table', () => {
     page = () => ({ items: [siteRow(1, { stage: 'dt_done', stage_late: true, stage_days: 10, stage_late_days: 3 }), siteRow(2, { stage: 'done', stage_late: false })], total: 2, next_cursor: null })
     await draw()
     expect(document.querySelector('.xp-stage.is-late')).toHaveTextContent('Drive test')
-    expect(document.querySelector('.xp-waiting')).toHaveTextContent('10 days3 late')
+    expect(screen.getByText('Late')).toHaveAttribute('title', expect.stringContaining('3 days'))
     expect(document.querySelector('.xp-stage.is-done')).toHaveTextContent('Accepted')
   })
 
@@ -174,8 +176,10 @@ describe('search and filters', () => {
   it('filters by stage and late, and clears both', async () => {
     const user = userEvent.setup()
     await draw()
-    await pickOption(screen.getByRole('button', { name: /^Stage: / }), 'Assignment')
+    await openFilters(user)
+    await user.click(screen.getByRole('button', { name: 'Assignment' }))
     await user.click(screen.getByRole('button', { name: 'Late only' }))
+    expect(screen.getByRole('button', { name: 'Filters: Assignment, Late only' })).toBeInTheDocument()
     expect(where()).toBe('/explorer?stage=assigned&late=true')
     expect(lastAsked()).toMatchObject({ stage: 'assigned', late: 'true' })
     await user.click(screen.getByRole('button', { name: 'Clear search and filters' }))
@@ -227,6 +231,7 @@ describe('ticked sites and export', () => {
     await draw()
     await user.click(screen.getByRole('checkbox', { name: 'Select all loaded sites' }))
     expect(screen.getByText('50 selected')).toBeInTheDocument()
+    await openFilters(user)
     await user.click(screen.getByRole('button', { name: 'Late only' }))
     expect(screen.queryByRole('region', { name: 'Selected sites' })).toBeNull()
   })
@@ -276,6 +281,7 @@ describe('more sites, and coming back', () => {
     const user = userEvent.setup()
     await draw()
     const node = table()
+    await openFilters(user)
     api.get.mockImplementation(() => new Promise(() => {}))
     await user.click(screen.getByRole('button', { name: 'Late only' }))
     expect(siteLinks()).toHaveLength(50)

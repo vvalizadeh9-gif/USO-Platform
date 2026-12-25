@@ -3,6 +3,7 @@ import { Link, Outlet, useMatch, useSearchParams } from 'react-router-dom'
 import BandWaves from '../../components/band/BandWaves'
 import DetailsDrawer from '../../components/insights-kit/DetailsDrawer'
 import Glyph from '../../components/insights-kit/Glyph'
+import { TipProvider } from '../../components/insights-kit/tip'
 import { useFileExport } from '../../components/insights-kit/useFileExport'
 import NotificationCenter from '../../components/NotificationCenter'
 import { useFillPage } from '../../components/pageMode'
@@ -83,12 +84,14 @@ export default function ExplorerFrame() {
   }
   return (
     <WorkProvider>
+     <TipProvider>
       <div className="ik-page xp-page is-full">
         <div className="ik-band" aria-hidden="true"><div><BandWaves once /></div></div>
         <TopBar placeRef={setPlace} onHistory={() => show('history')} />
         <div className="ik-stage"><Outlet context={place} /></div>
       </div>
       {params.get('view') === 'history' && <RecentPanel onClose={() => show(null)} />}
+     </TipProvider>
     </WorkProvider>
   )
 }

@@ -13,17 +13,16 @@ import { inEnglish } from '../../lib/provinceNames'
 export const PAGE_SIZE = 50
 
 const COLUMNS = Object.freeze([
-  { key: 'site', label: 'Site', width: 14 },
-  { key: 'province', label: 'Province', width: 15 },
-  { key: 'villages', label: 'Villages', width: 9 },
-  { key: 'tech', label: 'Technology', width: 11 },
-  { key: 'dt_contractor', label: 'DT contractor', width: 14 },
-  { key: 'stage', label: 'Stage', width: 20 },
-  { key: 'waiting', label: 'Waiting', width: 17, isFixed: true },
+  { key: 'site', label: 'Site', width: 17 },
+  { key: 'province', label: 'Province', width: 17 },
+  { key: 'villages', label: 'Villages', width: 11 },
+  { key: 'tech', label: 'Technology', width: 14 },
+  { key: 'dt_contractor', label: 'DT contractor', width: 18 },
+  { key: 'stage', label: 'Stage', width: 23 },
 ])
-const SORT_KEYS = new Set(COLUMNS.filter((c) => !c.isFixed).map((c) => c.key))
+const SORT_KEYS = new Set(COLUMNS.map((c) => c.key))
 
-/** The columns in display order (`isFixed`: the server does not sort by it), with widths that fill the row. A
+/** The columns in display order with widths that fill the row. A
  * contractor sees its own sites only, so it has no DT contractor column. */
 export function columnsFor(isContractor) {
   const shown = COLUMNS.filter((c) => !(isContractor && c.key === 'dt_contractor'))
@@ -37,16 +36,24 @@ const same = (values = []) => values.map((v) => ({ value: v, label: v }))
 const named = (values = []) => values.map((v) => ({ value: String(v.id), label: v.name }))
 
 /** The filters: the URL parameter, the label, what "everything" is called, and
- * the choices (from GET /explorer/sites/filters, or fixed). */
+ * the choices (from GET /explorer/sites/filters, or fixed). `isLong`: too many
+ * choices to show them all; `isShort`: two of them fit side by side. */
 const FILTER_FIELDS = Object.freeze([
   { key: 'stage', label: 'Stage', all: 'All stages', choices: () => STAGE_KEYS.map((k) => ({ value: k, label: stageName(k) })) },
-  { key: 'province', label: 'Province', all: 'All provinces', choices: (o) => named(inEnglish(o?.provinces)) },
+  { key: 'province', label: 'Province', all: 'All provinces', isLong: true, choices: (o) => named(inEnglish(o?.provinces)) },
   { key: 'type', label: 'Site type', all: 'All types', choices: (o) => (o?.types ?? []).map((t) => ({ value: t, label: typeLabel(t) })) },
-  { key: 'tech', label: 'Technology', all: 'All technologies', choices: (o) => same(o?.technologies) },
-  { key: 'dt_contractor', label: 'DT contractor', all: 'All contractors', choices: (o) => [...named(o?.dt_contractors), { value: NOT_ASSIGNED, label: 'Not assigned' }] },
+  { key: 'tech', label: 'Technology', all: 'All technologies', isShort: true, choices: (o) => same(o?.technologies) },
+  { key: 'dt_contractor', label: 'DT contractor', all: 'All contractors', isLong: true, choices: (o) => [...named(o?.dt_contractors), { value: NOT_ASSIGNED, label: 'Not assigned' }] },
 ])
 export const filterFieldsFor = (isContractor) =>
   FILTER_FIELDS.filter((f) => !(isContractor && f.key === 'dt_contractor'))
+
+/** What is chosen, in words. While the choices load, a filter has its own name. */
+export function chosenFilters(filters, options) {
+  const words = FILTER_FIELDS.filter((f) => filters[f.key])
+    .map((f) => f.choices(options).find((c) => c.value === filters[f.key])?.label ?? f.label)
+  return filters.late ? [...words, 'Late only'] : words
+}
 
 /** A stage the list does not know (an old link) is no filter. */
 const isKnown = (key, value) => Boolean(value) && (key !== 'stage' || STAGE_KEYS.includes(value))

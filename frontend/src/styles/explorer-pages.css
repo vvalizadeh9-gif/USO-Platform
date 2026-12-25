@@ -32,9 +32,35 @@
 
 /* ---- 2. List ---- */
 .xp-count { padding-top: 4px; font-weight: var(--uep-weight-medium); }
-.xp-page .xp-late-only { height: 40px; padding: 0 14px; border: 2px solid transparent; border-radius: var(--uep-hm-r-box); background: var(--uep-ik-field) padding-box; font-weight: var(--uep-weight-semibold); white-space: nowrap; }
-.xp-page .xp-late-only:hover { border-color: var(--uep-hm-ink); background-color: var(--uep-hm-card); }
-.xp-page .xp-late-only[aria-pressed='true'] { border-color: var(--uep-hm-ink); background: var(--uep-hm-ink); color: var(--uep-hm-card); }
+/* All filters in one menu. The button says what is chosen. */
+.xp-filter { position: relative; }
+.xp-page .xp-filter-button { display: flex; align-items: center; gap: 8px; box-sizing: border-box; max-width: 340px; height: 40px; padding: 0 10px 0 14px; border: 2px solid transparent; border-radius: var(--uep-hm-r-box); background: var(--uep-ik-field) padding-box; font-weight: var(--uep-weight-semibold); transition: background-color var(--uep-hm-fast), border-color var(--uep-hm-fast); }
+.xp-page .xp-filter-button:is(:hover, .is-set, [aria-expanded='true']) { background-color: var(--uep-hm-card); }
+.xp-page .xp-filter-button:is(:hover, [aria-expanded='true']) { border-color: var(--uep-hm-ink); }
+.xp-filter-button svg { flex: none; }
+.xp-filter-button svg:last-child { rotate: 90deg; transition: rotate 240ms var(--uep-ease-calm); }
+.xp-filter-button[aria-expanded='true'] svg:last-child { rotate: -90deg; }
+.xp-filter-button span { overflow: hidden; text-overflow: ellipsis; }
+.xp-filter-button em { flex: none; min-width: 22px; padding: 0 6px; box-sizing: border-box; border-radius: var(--uep-radius-pill); background: var(--uep-hm-ink); color: var(--uep-hm-card); font-size: 14px; line-height: 22px; text-align: center; }
+.xp-filter-card { position: absolute; top: calc(100% + 8px); right: 0; box-sizing: border-box; display: grid; gap: 16px; width: 480px; padding: 20px; border: 1px solid var(--uep-hm-line); border-radius: var(--uep-hm-r-card); background: var(--uep-hm-card); box-shadow: var(--uep-hm-shadow); animation: ik-open 200ms var(--uep-ease-calm); }
+.xp-filter-card { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.xp-filter-card > :not([data-half]) { grid-column: 1 / -1; }
+.xp-pills { display: grid; align-content: start; gap: 8px; min-width: 0; }
+.xp-pills > b { font-weight: var(--uep-weight-semibold); }
+.xp-pills > div:not(.ik-select) { display: flex; flex-wrap: wrap; gap: 6px; }
+.xp-page .xp-pills > div > button:not(.ik-field) { height: 32px; padding: 0 12px; border: 0; border-radius: var(--uep-hm-r-chip); background: var(--uep-hm-fill); font-weight: var(--uep-weight-medium); white-space: nowrap; transition: background-color var(--uep-hm-fast); }
+.xp-page .xp-pills > div > button:not(.ik-field):hover { background: var(--uep-ik-soft-over); }
+.xp-page .xp-pills > div > button:not(.ik-field)[aria-pressed='true'] { background: var(--uep-hm-ink); color: var(--uep-hm-card); }
+.xp-pickers { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 12px; }
+.xp-page .xp-pickers .ik-field { width: 100%; max-width: none; justify-content: space-between; background-color: var(--uep-hm-fill); }
+.xp-page .xp-pickers .ik-select.is-set .ik-field { background-color: var(--uep-hm-soft); }
+.xp-page.is-full .xp-pickers .ik-field .is-long { display: block; }
+.xp-page.is-full .xp-pickers .ik-field .is-brief { display: none; }
+.xp-pickers .ik-menu { top: auto; bottom: calc(100% + 8px); }
+.xp-pickers .ik-menu ul { max-height: 260px; }
+.xp-filter-card footer { display: flex; align-items: center; gap: 8px; padding-top: 16px; border-top: 1px solid var(--uep-hm-line); }
+.xp-filter-card footer span { margin-right: auto; color: var(--uep-hm-sub); }
+.xp-filter-card footer button:disabled { opacity: .45; cursor: default; }
 .xp-sites { flex: 1; padding: 8px 12px 0; }
 .xp-table { flex: 1; min-height: 0; overflow: auto; border-radius: var(--uep-hm-r-tile); scrollbar-width: thin; scrollbar-color: var(--uep-ik-scrollbar) transparent; }
 .uep-shell .xp-page .xp-table:focus-visible { outline-offset: -3px; }
@@ -71,9 +97,8 @@
 .xp-table .xp-under td { height: auto; padding-block: 2px 12px; overflow: visible; }
 .xp-stage { display: flex; align-items: center; gap: 12px; }
 .xp-page .xp-stage b { font-weight: var(--uep-weight-medium); }
-:is(.xp-stage, .xp-waiting) em { color: var(--uep-hm-late); font-weight: var(--uep-weight-semibold); }
+.xp-stage em { color: var(--uep-hm-late); font-weight: var(--uep-weight-semibold); }
 .xp-page .xp-stage.is-done b { color: var(--uep-hm-good); }
-.xp-waiting { display: flex; gap: 8px; font-variant-numeric: tabular-nums; }
 .xp-marks { flex: none; display: inline-flex; gap: 3px; }
 .xp-marks i { width: 12px; height: 8px; border-radius: var(--uep-ik-r-line); background: var(--uep-ik-rest); }
 .xp-marks .did { background: var(--uep-hm-ink); }
@@ -291,7 +316,6 @@ html[data-uep-motion='reduce'] .xp-map-halo { opacity: .2; }
 }
 @media (max-width: 1340px) {
   .xp-actions .ik-second-button, .xp-actions .ik-main-button { padding: 0 14px; }
-  .xp-page .xp-late-only { padding: 0 10px; }
 }
 @media (min-width: 1500px) and (min-height: 850px) {
   .xp-sites { padding: 12px 16px 0; }

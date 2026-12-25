@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react'
+import FullText from '../../components/insights-kit/FullText'
 import Glyph from '../../components/insights-kit/Glyph'
 import { Fa } from '../../components/work/parts'
 import { plural } from './explorerModel'
@@ -62,7 +63,7 @@ function Contractor({ icon, name, role }) {
   return (
     <div className="xp-firm">
       <Glyph name={icon} size={24} />
-      <span>{name ? <b><Fa>{name}</Fa></b> : <b className="xp-none">Not assigned</b>}<small>{role}</small></span>
+      <span>{name ? <b><FullText text={name}><Fa>{name}</Fa></FullText></b> : <b className="xp-none">Not assigned</b>}<small>{role}</small></span>
     </div>
   )
 }

@@ -10,6 +10,9 @@ const STEPS = [
   ['submissions', 'Submissions'], ['remediation', 'Problematic'], ['history', 'History'],
 ]
 
+/** Every page draws the bar anew; the highlight still glides from the last step. */
+const pillAt = { current: null }
+
 /** The way from step to step at the top of every staff page. The numbers of
  * waiting work stand in the side bar, not here again. Somebody with one
  * of them, or none, has no bar. */
@@ -22,7 +25,7 @@ export default function StepBar() {
     return page ? [{ page, name }] : []
   })
   const here = app && locate([app], pathname, search).page?.id
-  const { ref, pillRef } = useGlidingPill(`${here} ${steps.length}`)
+  const { ref, pillRef } = useGlidingPill(`${here} ${steps.length}`, pillAt)
   if (steps.length < 2) return null
   return (
     <nav ref={ref} className="wk-tabs dta-steps" aria-label="Steps">

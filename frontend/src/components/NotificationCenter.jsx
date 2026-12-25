@@ -18,9 +18,14 @@ import { Tabs } from './ui'
 const POLL_MS = 60000
 const EMPTY = { items: [], unread_count: 0, enabled: false }
 
+/** The last feed, for the next page of the same person: every page has its own
+ * top bar, and without it the bell would leave and push what is beside it. */
+let last = { userId: null, feed: EMPTY }
+
 /** The feed, polled every minute while the tab is visible and again on focus. */
-function useFeed() {
-  const [feed, setFeed] = useState(EMPTY)
+function useFeed(userId) {
+  const [feed, setFeed] = useState(() => (last.userId === userId ? last.feed : EMPTY))
+  useEffect(() => { last = { userId, feed } }, [userId, feed])
   const load = useCallback(
     (config) => api.get('/me/notifications/feed', config).then((r) => setFeed(r.data)).catch(() => {}),
     [],
@@ -124,7 +129,7 @@ function Panel({ feed, isContractor, onOpen, onReadAll, onClose, openerRef }) {
 /** `variant="rail"` (UEP-47) draws a labelled rail row with the unread
  * count as a red pill; the default is a plain bell. */
 export default function NotificationCenter({ user, variant = 'icon' }) {
-  const [feed, setFeed] = useFeed()
+  const [feed, setFeed] = useFeed(user?.id)
   const [open, setOpen] = useState(false)
   const buttonRef = useRef(null)
   const apply = useOptimistic(feed, setFeed)

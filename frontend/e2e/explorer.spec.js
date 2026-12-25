@@ -18,8 +18,9 @@ const sites = (page) => page.getByRole('table', { name: 'Sites' })
 const answers = (page) => page.getByRole('table', { name: 'Answers by village' })
 const button = (page, name) => page.getByRole('button', { name })
 
-async function openList(page, query = '') {
+async function openList(page, query = '', { bell = false } = {}) {
   await signIn(page)
+  if (bell) await page.route('**/api/v1/me/notifications/feed*', (route) => route.fulfill({ json: { items: [], unread_count: 3, enabled: true } }))
   await page.goto(`/explorer${query}`)
   await expect(sites(page).getByRole('link').first()).toBeVisible()
 }
@@ -108,6 +109,20 @@ for (const [width, height] of VIEWPORTS) {
   })
 }
 
+test.describe('the top bar, with the bell', () => {
+  for (const [width, height] of [[1280, 585], [1366, 768], [1536, 730], [1920, 945]]) {
+    test(`nothing covers the filters at ${width}x${height}`, async ({ page }) => {
+      await page.setViewportSize({ width, height })
+      await openList(page, '?stage=assigned&late=true&q=W4', { bell: true })
+      const boxes = await page.locator('.xp-count, .xp-filter-button, .xp-title .ik-clear, .xp-search, .xp-top > .uep-bell').evaluateAll((all) => all.map((el) => el.getBoundingClientRect()).map(({ left, right }) => ({ left, right })))
+      expect(boxes).toHaveLength(5)
+      for (const [i, box] of boxes.slice(1).entries()) expect(box.left).toBeGreaterThanOrEqual(boxes[i].right)
+      await button(page, /^Filters/).click()
+      await expect(page.getByRole('dialog', { name: 'Filters' })).toBeInViewport({ ratio: 1 })
+    })
+  }
+})
+
 test.describe('motion', () => {
   const ENTRANCE = /^(xp-(arrive|next|pop|unfold|side)|ik-(rise|word|drop|wipe|growx|fade))$/
 
@@ -115,6 +130,7 @@ test.describe('motion', () => {
     await openList(page)
     await page.waitForTimeout(ENTRANCES)
     expect((await running(page)).filter((name) => ENTRANCE.test(name))).toEqual([])
+    await button(page, 'Filters').click()
     await button(page, 'Late only').click()
     await expect(page).toHaveURL(/late=true/)
     expect((await running(page)).filter((name) => ENTRANCE.test(name))).toEqual([])
@@ -139,6 +155,9 @@ test.describe('accessibility', () => {
     await button(page, /villages of W4002/).click()
     await page.getByRole('checkbox', { name: 'Select W4001' }).check()
     await page.waitForTimeout(500)
+    expect(await axe(page, '.xp-page')).toEqual([])
+    await button(page, 'Filters').click()
+    await page.waitForTimeout(300)
     expect(await axe(page, '.xp-page')).toEqual([])
     await button(page, /^Province: /).click()
     await page.waitForTimeout(300)

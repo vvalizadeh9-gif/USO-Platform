@@ -21,6 +21,12 @@
 .dta-back > :first-child { flex: 1; max-width: 160px; }
 .ik-page .dta-late[aria-pressed='true'] { background: var(--uep-hm-late); color: var(--uep-hm-card); }
 
+/* From step to step the frame stands still: the cards are there at once, as
+   tall as the page, and the grey rows come only when the list takes long. */
+.is-next .wk-work:has(> .ik-bones) { align-items: stretch; }
+.is-next .ik-bones i { animation: ik-fade 200ms 250ms backwards, ik-pulse 1s 450ms ease-in-out infinite alternate; }
+.ik-page.is-next :is(.dta-act, .dta-wide):not(:has(.ik-bones)) { animation: ik-fade 160ms backwards; }
+
 /* ---- 2. Layout: list left, action right. A card is as tall as its content,
    up to the page. ---- */
 .dta-page { --act: 380px; }
@@ -386,6 +392,11 @@ html[data-uep-motion='reduce'] :is(.dta-split i, .dta-grow, .dta-act, .dta-wide,
 @media (min-width: 1500px) and (min-height: 850px) {
   .dta-page { --act: 420px; }
   .dta-page .wk-work.dta-inbox { grid-template-columns: 360px minmax(0, 1fr); }
+}
+@media (min-width: 1501px) and (max-width: 1640px) and (max-resolution: 1.19dppx) {
+  /* The longest title still leaves the steps in their place. */
+  .ik-head:has(> .dta-steps) h1 { font-size: 24px; }
+  .dta-page .ik-top:has(.dta-steps) .uep-search-zone.is-compact { flex-basis: 190px; }
 }
 @media (max-width: 1500px) {
   /* Views and two lists beside it: the box opens when it is used. */

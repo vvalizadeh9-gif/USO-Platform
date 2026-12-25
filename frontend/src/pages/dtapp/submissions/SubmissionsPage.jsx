@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
 import DtAppPage from '../DtAppPage'
 import { useDecisions } from '../useDecisions'
+import { useExport } from '../useExport'
 import { useLoad } from '../useLoad'
 import * as api from './api'
 import BatchesView from './BatchesView'
@@ -57,6 +58,8 @@ export default function SubmissionsPage({ view, onView, number, onBatch, find })
   const summary = figures.data
   const { say } = decisions
 
+  const { onExport } = useExport(() => null)
+
   const closePanel = useCallback(() => setPanel(null), [])
   const onSaved = useCallback((text) => {
     setPanel(null)
@@ -77,7 +80,8 @@ export default function SubmissionsPage({ view, onView, number, onBatch, find })
     }
   }, [summary, decisions, noSsv, view, onView])
 
-  if (!page) return <DtAppPage title="Submissions" load={figures} what="Submissions">{null}</DtAppPage>
+  // The button holds its place from the start, or the steps beside it would move.
+  if (!page) return <DtAppPage title="Submissions" load={figures} onExport={onExport} exportOff what="Submissions">{null}</DtAppPage>
   return (
     <SubmissionsContext.Provider value={page}>
       {page.value === 'ready' && <ReadyView find={find} />}

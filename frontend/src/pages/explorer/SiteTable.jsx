@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import FullText from '../../components/insights-kit/FullText'
 import Glyph from '../../components/insights-kit/Glyph'
 import { Fa } from '../../components/work/parts'
 import { siteRecordPath } from '../../lib/explorerLinks'
@@ -27,14 +28,9 @@ export function StageCell({ row }) {
     <span className={`xp-stage${tone}`}>
       <span className="xp-marks" aria-hidden="true">{stageMarks(row.stage).map((mark, i) => <i key={i} className={mark} />)}</span>
       <b>{stageName(row.stage)}</b>
+      {row.stage_late && <em title={lateText(row.stage_late_days)}>Late</em>}
     </span>
   )
-}
-
-/** How long the site has been in its stage, and by how much that is too long. */
-function Waiting({ row }) {
-  if (row.stage_days == null) return <None />
-  return <span className="xp-waiting">{plural(row.stage_days, 'day')}{row.stage_late && <em title={lateText(row.stage_late_days)}>{formatNumber(row.stage_late_days)} late</em>}</span>
 }
 
 function VillageCount({ row, open, onToggle }) {
@@ -60,9 +56,8 @@ const CELLS = {
   province: ({ row, term }) => (row.province ? <Marked text={provinceName(row.province)} term={term} /> : <None />),
   villages: (props) => <VillageCount {...props} />,
   tech: ({ row }) => (row.requested_technology.length ? row.requested_technology.join(', ') : <None />),
-  dt_contractor: ({ row }) => (row.dt_contractor ? <Fa>{row.dt_contractor.name}</Fa> : <span className="xp-none">Not assigned</span>),
+  dt_contractor: ({ row }) => (row.dt_contractor ? <FullText text={row.dt_contractor.name}><Fa>{row.dt_contractor.name}</Fa></FullText> : <span className="xp-none">Not assigned</span>),
   stage: ({ row }) => <StageCell row={row} />,
-  waiting: ({ row }) => <Waiting row={row} />,
 }
 
 /** The village the search found, and how many more it found. */
@@ -121,9 +116,9 @@ function HeadCell({ column, sort, dir, onSort }) {
   const way = sort !== column.key ? undefined : dir === 'asc' ? 'ascending' : 'descending'
   return (
     <th scope="col" style={{ width: column.width }} aria-sort={way}>
-      {column.isFixed ? column.label : <button type="button" onClick={() => onSort(column.key)}>
+      <button type="button" onClick={() => onSort(column.key)}>
         {column.label}<span className={`xp-way${way ? ` is-${way}` : ''}`}><Glyph name="chevron" size={16} /></span>
-      </button>}
+      </button>
     </th>
   )
 }
