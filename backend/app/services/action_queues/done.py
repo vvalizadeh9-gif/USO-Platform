@@ -21,7 +21,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, time, timedelta, timezone
 
 from sqlalchemy import Select, select
 from sqlalchemy.orm import Session
@@ -140,8 +140,9 @@ def rules_for(board_role: str) -> list[DoneRule]:
 
 
 def start_of_day(day: date) -> datetime:
-    """Midnight in Tehran, the day "today" means everywhere on the board."""
-    return datetime.combine(day, time.min, tzinfo=sla.TEHRAN)
+    """Midnight in Tehran, the day "today" means everywhere on the board,
+    given in UTC: SQLite compares the stored UTC text and drops an offset."""
+    return datetime.combine(day, time.min, tzinfo=sla.TEHRAN).astimezone(timezone.utc)
 
 
 #: Python's weekday for Saturday: the Iranian working week starts on it.

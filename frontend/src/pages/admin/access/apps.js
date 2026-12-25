@@ -17,7 +17,7 @@ const LIST = [
     [['monthly_plan_queue', 'Plans'], ['internal_pip', 'Internal PIP and history']],
     [['contractor_plan', 'Share a target'], ['plan_approvals', 'Set the PIPs']]] },
   { id: 'insights', name: 'Insights', icon: 'status', does: 'Dashboards, performance and gaps', tabs: [
-    [['insights_drive_test', 'Drive test'], ['insights_acceptance', 'Acceptance'], ['insights_status', 'Status'], ['insights_map', 'Map'], ['insights_activity', 'Activity'], ['insights_ranking', 'Ranking'], ['insights_budget', 'Budget'], ['lifecycle_gaps', 'Lifecycle gaps'], ['exports', 'Excel exports']],
+    [['insights_drive_test', 'Drive test'], ['insights_acceptance', 'Acceptance'], ['insights_status', 'Status'], ['insights_map', 'Map'], ['insights_activity', 'Activity'], ['insights_ranking', 'Ranking'], ['insights_contractors', 'Contractors'], ['insights_budget', 'Budget'], ['lifecycle_gaps', 'Lifecycle gaps'], ['exports', 'Excel exports']],
     [['mojri_section', 'Mojri figures'], ['acceptance_target', 'Acceptance target'], ['acceptance_baskets', 'Acceptance baskets (retired)']]] },
   { id: 'data', name: 'Data', icon: 'database', does: 'Imports and checks', tabs: [
     [['cpm_import', 'CPM import'], ['cpm_change_requests', 'CPM changes'], ['mojri_upload', 'Mojri tracker'], ['import_history', 'Import history'], ['data_import', 'Data import'], ['budget_sources', 'Budget files'], ['kpi_mapping', 'Province owners']]] },

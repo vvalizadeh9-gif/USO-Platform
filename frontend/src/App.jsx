@@ -45,6 +45,7 @@ const RolloutToday = bothPages(() => import('./pages/rollout/RolloutToday.jsx'),
 const StatusPage = bothPages(() => import('./pages/insights/status/StatusPage.jsx'), () => import('./phone/insights/status/StatusReport'))
 const MapPage = bothPages(() => import('./pages/insights/map/MapPage.jsx'), () => import('./phone/insights/map/MapReport'))
 const BudgetPage = bothPages(() => import('./pages/budget/BudgetPage.jsx'), () => import('./phone/insights/budget/BudgetReport'))
+const ContractorsPage = computerPage(() => import('./pages/insights/contractors/ContractorsPage.jsx'))
 const InsightsActivity = bothPages(() => import('./pages/insights/activity/ActivityPage.jsx'), () => import('./phone/insights/activity/ActivityReport'))
 const RankingPage = bothPages(() => import('./pages/insights/ranking/RankingPage.jsx'), () => import('./phone/insights/ranking/RankingReport'))
 const ActivityPage = computerPage(() => import('./pages/admin/activity/ActivityPage.jsx'))
@@ -279,6 +280,7 @@ export default function App() {
             element={<Protected need={{ all: [KPI_PAGE, canCompare] }}><RolloutToday /></Protected>}
           />
           <Route path="/reports/status" element={<Protected need={F.INSIGHTS_STATUS}><StatusPage /></Protected>} />
+          <Route path="/reports/contractors" element={<Protected need={F.INSIGHTS_CONTRACTORS}><ContractorsPage /></Protected>} />
           <Route path="/reports/budget" element={<Protected need={F.INSIGHTS_BUDGET}><BudgetPage /></Protected>} />
           <Route path="/reports/map" element={<Protected need={F.INSIGHTS_MAP}><MapPage /></Protected>} />
           <Route path="/reports/activity" element={<Protected need={F.INSIGHTS_ACTIVITY}><InsightsActivity /></Protected>} />

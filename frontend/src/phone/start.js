@@ -10,7 +10,7 @@ const INSIGHTS = APPS.find((app) => app.id === 'insights')
 
 /** The reports this person is offered, in the order of the side bar.
  * @returns {import('../shell/appRegistry').AppPage[]} */
-export const reportsFor = (user) => INSIGHTS.pages.filter((page) => isOffered(user, page.need))
+export const reportsFor = (user) => INSIGHTS.pages.filter((page) => !page.computerOnly && isOffered(user, page.need))
 
 /** @returns {{ id: string, name: string, to: string }[]} */
 export function tabsFor(user) {

@@ -128,6 +128,11 @@ def _check_scope_rules(label_of: dict[str, FeatureInfo], scope: str, key: str, l
             f"{who} sees only its own {scope.replace('_', ' ')}, so it can't get "
             f"{label_of[key].label}: that would widen its rows."
         )
+    if key == Feature.INSIGHTS_CONTRACTORS and level != LEVEL_NONE and scope in ALL_SITES_FORBIDDEN_SCOPES:
+        raise AccessRuleError(
+            f"{who} sees only its own {scope.replace('_', ' ')}, so it can't get "
+            f"{label_of[key].label}: the page compares every contractor."
+        )
     if key == Feature.INSIGHTS_BUDGET and level != LEVEL_NONE and scope != "all":
         raise AccessRuleError(
             f"{who} does not see all provinces, so it can't get {label_of[key].label}: "
