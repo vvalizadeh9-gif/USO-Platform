@@ -134,10 +134,11 @@ export default function AppShell() {
             {!onHome && headers === 0 && <PageHeader fallback title={page?.label ?? app?.name ?? 'UEP'} />}
             <PageCrumbContext.Provider value={setPageCrumb}>
             <PageModeContext.Provider value={pageModeValue}>
+              {/* A page with its own band has its own entrance: the band stays. */}
               <motion.div
                 key={pageKey(location.pathname)}
                 className="page-outlet"
-                initial={{ opacity: 0 }}
+                initial={onHome || framed ? false : { opacity: 0 }}
                 animate={{ opacity: 1 }}
                 transition={{ duration: 0.12 }}
               >

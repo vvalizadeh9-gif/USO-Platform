@@ -9,7 +9,7 @@ export default function LetterTextPanel({ number, text, onClose }) {
   const hostRef = useRef(null)
   const copy = () => copyText(text, hostRef.current).then(() => setSaid('Copied'), () => setSaid('Not copied. Please try again.'))
   return (
-    <DetailsDrawer bySide path={[{ key: 'text', name: 'Letter text' }]} onStep={onClose} onClose={onClose} summary={`For the MTN letter of batch #${number}`}
+    <DetailsDrawer path={[{ key: 'text', name: 'Letter text' }]} onStep={onClose} onClose={onClose} summary={`For the MTN letter of batch #${number}`}
       footer={<><span role="status" className="dta-said">{said}</span><button type="button" className="ik-main-button" onClick={copy}><Glyph name="copy" size={18} />Copy</button></>}>
       <div ref={hostRef} className="dta-form"><p className="dta-letter-text" dir="rtl" lang="fa">{text}</p></div>
     </DetailsDrawer>

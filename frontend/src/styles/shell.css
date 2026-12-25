@@ -40,6 +40,13 @@
 .uep-icon-btn:hover { background: var(--uep-page); }
 .uep-icon-btn.is-open { background: var(--uep-accent-tint); color: var(--uep-accent); }
 .uep-shell :is(button, a):active { transform: scale(var(--uep-press-scale)); }
+/* Every button goes down and up softly (UEP-97), in the page and in what opens
+   over it. !important, because each button names its own colours to ease and
+   that would drop the press. */
+html:not([data-uep-motion='reduce']) :is(.uep-shell, .ik-drawer-root, .hd-root, .adm-app, .wk-pop, .wk-ask-root) :is(button, a) {
+  transition: transform var(--uep-mo-press) var(--uep-ease-calm), background-color var(--uep-hm-fast), color var(--uep-hm-fast), border-color var(--uep-hm-fast), box-shadow var(--uep-hm-fast), opacity var(--uep-hm-fast) !important;
+}
+:is(.ik-drawer-root, .hd-root, .adm-scrim, .wk-pop, .wk-ask-root) :is(button, a):active { transform: scale(var(--uep-press-scale)); }
 .uep-shell :is(button, a, input):focus-visible {
   outline: var(--uep-focus-outline-width) solid var(--uep-accent);
   outline-offset: var(--uep-focus-outline-offset);
@@ -403,7 +410,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .uep-pop { animation: none; }
-  .uep-shell :is(button, a):active { transform: none; }
+  :is(.uep-shell, .ik-drawer-root, .hd-root, .adm-scrim, .wk-pop, .wk-ask-root) :is(button, a):active { transform: none; }
   .uep-search { --s-move: 1ms; --s-fade: 1ms; --s-exit: 1ms; --s-hi: 1ms; --s-panel-fade: 1ms; --s-row: 1ms; --s-stagger: 0ms; }
   .uep-search-progress i { animation: none; }
 }

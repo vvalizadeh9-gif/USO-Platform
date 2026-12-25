@@ -118,7 +118,7 @@ export function Bars(view) {
           {shown.map((step, k) => {
             const x = x0 + k * (w + BAR_GAP)
             return (
-              <g key={step.key} className="bu-step" style={{ '--d': `${i * 45 + k * 90}ms` }}>
+              <g key={step.key} className="bu-step" style={{ '--d': `${i * 8 + k * 16}ms` }}>
                 <Bar step={step} amount={steps.years[step.key][i]} extra={steps.extra[step.key][i]} gap={gaps[k].years[i]} {...{ x, w, y, base }} />
                 {step.key === 'air' && <Over {...{ r, x, w, y }} />}
               </g>
@@ -175,7 +175,7 @@ export function BudgetMap(view) {
       const level = (v) => base - (r.budget > 0 ? Math.min(1, v / r.budget) : 0) * (base - HEAD), over = r.next + r.sent_back
       const bands = [{ amount: r.budget }, ...layers.map((s) => ({ ...s, amount: steps.years[s.key][i], extra: steps.extra[s.key][i] }))]
       return (
-        <g className="bu-tile" style={{ '--d': `${i * 60}ms` }}>
+        <g className="bu-tile" style={{ '--d': `${i * 12}ms` }}>
           <rect className="bu-ground" x={c.x} width={c.w} y={HEAD} height={base - HEAD} rx={6} />
           {bands.map((step, n) => <Band key={step.key ?? 'budget'} step={step} next={bands[n + 1]} y0={level(step.amount)} y1={bands[n + 1] ? level(bands[n + 1].amount) : base} c={c} />)}
           {assigned && <line className="bu-assigned" x1={c.x} x2={c.x + c.w} y1={level(steps.years.asg[i])} y2={level(steps.years.asg[i])} />}

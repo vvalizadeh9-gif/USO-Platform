@@ -16,7 +16,7 @@ const PAGES = [
 ]
 
 const button = (page, name) => page.getByRole('button', { name, exact: true })
-const said = (page) => page.locator('.adm-toast')
+const said = (page) => page.locator('.wk-toast')
 const sentTo = (server, at) => server.sent.filter(([where]) => where === at).map(([, body]) => body)
 
 test('adding a person: four steps, then the password once', async ({ page }) => {

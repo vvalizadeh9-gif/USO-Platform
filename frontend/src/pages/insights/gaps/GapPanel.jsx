@@ -54,7 +54,6 @@ export default function GapPanel({ gapKey, overview, lens, onLens, mayOpenSites,
   const tabs = <div className={`gaps-tabs${moved}`}><WordSwitch small sliding label="Group by" options={GROUPINGS} value={lens} onChange={onLens} /></div>
   return (
     <DetailsDrawer
-      bySide
       path={[{ key: holder ? `holder:${holder.name}` : gapKey, name: holder?.name ?? title }]}
       summary={holder
         ? <>{title}: <b>{villages(holder.count)}</b></>

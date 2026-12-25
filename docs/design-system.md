@@ -53,8 +53,11 @@ On sign-in only the links under the card are 13px, the rest is 14px or more. Cou
 - **Icons:** one outline set, always beside words or with a label. In the app this is the existing `Icon` component.
 
 ## Motion: calm but alive
-- Entrance once per page: band comes down 0.8s, title words 0.7s with 0.08s between them, card rises 28px in 0.7s. Easing `cubic-bezier(.2,.8,.2,1)`.
-- Between views: slide 12px and fade, 0.3s, forward from the right, back from the left.
+- Entrance once per page, over 0.6s after the press at the latest: titles and cards rise 10px in 0.24s together, bars grow in 0.32s. The band never enters; its lines move on the first page of the tab and rest after that. Easing `cubic-bezier(.2,.8,.2,1)`. Durations: `--uep-mo-*` in `uep-tokens.css`.
+- Between views: the new view rises like a card. Never start it from a class that is taken away later: it would play twice.
+- New figures: a bar goes from its old length to the new one, when the answer is there. It never grows again from zero.
+- Side panels: in from the side 0.26s, out again 0.18s (`useLeave`). Buttons: down and up in 0.12s, one rule in `shell.css`.
+- Messages: `WorkToast` only, at the foot of the page in the middle.
 - Background: thin ink arcs (16% opacity) that breathe over 9s, and two rings that travel outward over 7s. Only on a yellow band, never behind data.
 - Motion that runs for more than 5 seconds needs a pause button. Reduced motion turns all of it off.
 - Not allowed: bounce, shake, floating objects, 3D scenes, lifting on hover.
@@ -157,7 +160,7 @@ Pending and "now" are ink. Not started is grey `#85857D`. A start value is `#C4C
 - One column per age band, up to 38px wide, corner 6, stacked by status with 3px gaps, total above, band name below, legend at the bottom.
 
 ### Motion
-Cards rise 20px in 0.6s, columns grow and lines wipe in 0.7s, once. A filter change moves only the numbers and the charts. Reduced motion turns all of it off.
+Cards rise 10px in 0.24s and columns grow in 0.32s, once. A filter change moves the numbers, and the bars from the old length to the new one. Reduced motion turns all of it off.
 
 ### Rejected, do not repeat
 Rings and donuts as main charts, bright tiles, percentages on totals, filter pop-ups, counts in lists, large number cards, grey track behind thick bars, boxes inside cards, more than four data colours.
@@ -230,7 +233,7 @@ Live example: https://claude.ai/artifact/U8DDfZqxaJGdsrS5XoQfMR, code in `dt-uni
 - Contractor: no on air. A grey column `#CCD3DC` is the basket on day 1 of the month, tests fill it from the bottom. No gap tab.
 - Gap, cumulative (MTN): two 3px lines since the project began, on air `#1E40AF` and drive-tested `#0B7A5B`. The band between them is red, stronger towards today (10% to 28%), with the total gap of every month written inside in `#8F1D24`. Line names stand at the line ends. No axis, grid or legend.
 - Chosen month: pale yellow column (`#FFCC00` at 16%), month name bold.
-- Motion: columns grow and lines wipe in once, on load and when a filter or tab changes. None with reduced motion.
+- Motion: columns grow and lines wipe in once, on load; a filter moves them to their new length. None with reduced motion.
 
 ---
 
@@ -634,7 +637,7 @@ They stand in the frame of the Insights pages, always light. Parts:
 |---|---|
 | Filter or sort | rows glide to their place (`useRowGlide`) |
 | Decided rows | slide out, 320ms: right for yes, left for back |
-| Another village | the form slides 12px |
+| Another village | the form rises 10px |
 | Tabs, numbers, share bar | highlight glides, count runs, bar grows |
 
 Nothing replays while typing or on a refetch. Reduced motion turns all of it off.
@@ -659,7 +662,7 @@ pipeline strip, the assign panels and the review panel of UEP-06 and UEP-31.
 | What | Motion |
 |---|---|
 | Decided rows | slide out, 320ms |
-| Another site or batch | the card slides 12px |
+| Another site or batch | the card rises 10px |
 | Assign | the number of the chosen contractor runs to its new value |
 
 ### Monthly plan

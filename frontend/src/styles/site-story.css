@@ -8,7 +8,7 @@
 .ss-path .is-now b { background: var(--uep-hm-yellow); }
 .ss-path .is-bad b { background: var(--uep-hm-late); color: var(--uep-hm-card); }
 .ss-path u { position: absolute; inset: 13px 12.5% auto; height: 2px; background: var(--uep-hm-line); }
-.ss-path u i { display: block; width: calc(100% * var(--at) / 3); height: 100%; background: var(--uep-ik-done); transition: width 600ms var(--uep-ease-calm); }
+.ss-path u i { display: block; width: calc(100% * var(--at) / 3); height: 100%; background: var(--uep-ik-done); transition: width var(--uep-mo-chart) var(--uep-ease-calm); }
 
 .ss-story :is(h3, p, ol) { margin: 0; padding: 0; }
 .ss-story ol { list-style: none; }

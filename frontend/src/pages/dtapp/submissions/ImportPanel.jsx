@@ -82,7 +82,7 @@ export default function ImportPanel({ onClose, onSaved }) {
     if (done === ready.length) onSaved(`${plural(done, 'past batch', 'past batches')} imported`)
   }
   return (
-    <DetailsDrawer bySide path={[{ key: 'import', name: 'Import past batches' }]} onStep={onClose} onClose={onClose} summary="The Excel file of each batch, with its 18 columns."
+    <DetailsDrawer path={[{ key: 'import', name: 'Import past batches' }]} onStep={onClose} onClose={onClose} summary="The Excel file of each batch, with its 18 columns."
       footer={(
         <button type="button" className="ik-main-button" disabled={!ready.length || busy || !ready.every(hasDay)} aria-busy={busy || undefined} onClick={confirm}>
           {ready.length ? `Import ${plural(ready.length, 'batch', 'batches')}` : 'Import'}

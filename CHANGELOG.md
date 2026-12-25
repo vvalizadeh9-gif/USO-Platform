@@ -4,6 +4,16 @@
 
 - **The Kubernetes test on GitHub fits a private repository.** Private repositories get 2 processors instead of 4, so the test cluster had no room for the frontend, the tests of `main` failed and no image was built. The backend asks for less CPU in that test only; `deploy/k8s/sizing.yaml` is unchanged. The browser tests have 60 seconds each there instead of 30, and the phone tests wait until the page is drawn. The Kubernetes schemas are in `deploy/k8s/schemas/`, because their download was refused.
 
+- **UEP-97: motion that is smooth and short.** User note: "fix them all in one shut"
+  - **Nothing arrives twice.** Status, Health check and the Drive test forms no longer vanish and slide in again two seconds after they open. When a filter changes, a chart's bars go once from the old length to the new one; before, they grew again, or did not move at all.
+  - **Opening a page.** The yellow band is still between pages: its lines move on the first page only. Titles, cards and charts come in together and are at rest in about 0.6 seconds, where they took 1.3 to 2.3.
+  - **Explorer, one site.** The whole journey is there at once. The small signals run along it one time, then the page is still.
+  - **Side panels.** Every one, also on Home and in Admin, slides in from the side and out again.
+  - **Buttons.** Every button goes down and up softly, in 0.12 seconds.
+  - **Messages.** One look and one place on every page: the foot of the page, in the middle. The newest message takes the place of the one before.
+  - **Less motion.** Who asks Windows or UEP for less motion still gets none of it.
+  - **Deploy:** frontend image only, no migration, no environment change.
+
 - **UEP-96: Explorer, Drive test and ICT validation, the details.** User note: "dt review for PM is empty !", "Error uploading SSV", "the PDF can't be read bcz u spend too much space to village in the left"
   - **The empty review.** CPM writes technologies in one word ("2G3G4G") and the review page got them so, and drew nothing for any site with more than one. They are split now, and the page draws a report also when it does not know the technologies.
   - **SSV upload.** A site with one village takes a file with any name. For several villages UEP asks which village a file is for when its name has no village ID. The server still refuses the report of another village. Village names are no longer cut.

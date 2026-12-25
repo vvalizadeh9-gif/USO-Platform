@@ -113,8 +113,8 @@
 .rank-table b { color: var(--uep-hm-ink); }
 
 /* ---- Motion ---- */
-.ik-page.is-entering .rank-sheet { animation: ik-rise 600ms var(--uep-ease-calm) backwards; }
-.ik-page.is-entering .rank-weave > svg { animation: ik-wipe 1s 300ms var(--uep-ease-calm) backwards; }
+.ik-page.is-entering .rank-sheet { animation: ik-rise var(--uep-mo-enter) var(--uep-ease-calm) backwards; }
+.ik-page.is-entering .rank-weave > svg { animation: ik-wipe var(--uep-mo-chart) var(--uep-ease-calm) backwards; }
 
 /* ---- Screen sizes ---- */
 .rank-filters { display: contents; }

@@ -126,7 +126,7 @@ describe('AcceptanceDashboard', () => {
     await screen.findByRole('dialog', { name: 'Rejected by ICT' })
     expect(lastParams(PATHS.drill).f).toEqual(['sub:r_ict'])
     fireEvent.keyDown(screen.getByRole('dialog').querySelector('button'), { key: 'Escape' })
-    expect(screen.queryByRole('dialog')).toBeNull()
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(line).toHaveAttribute('aria-pressed', 'true')
     act(() => { fireEvent.keyDown(document.body, { key: 'Escape' }) })
     expect(line).toHaveAttribute('aria-pressed', 'false')

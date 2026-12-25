@@ -149,6 +149,12 @@
   --uep-ease-expressive: cubic-bezier(0.16, 1, 0.3, 1);
   --uep-enter-distance: 8px;
   --uep-press-scale: 0.98;
+  /* UEP-97: how long things move. A page is still within 600ms of the press. */
+  --uep-mo-press: 120ms;     /* a button going down and up */
+  --uep-mo-enter: 240ms;     /* a card, a title, a form arriving */
+  --uep-mo-chart: 320ms;     /* a bar growing, or going to its new length */
+  --uep-mo-sheet: 260ms;     /* a side panel coming in */
+  --uep-mo-sheet-out: 180ms; /* ... and going out (LEAVE_MS in useLeave.js) */
   --uep-pop-scale: 0.98;
 
   /* ---- Component: app shell (UEP-02) ---- */
@@ -207,7 +213,6 @@
   --uep-home-drawer: 520px;
   --uep-home-scrim: rgba(20, 23, 31, 0.2);
   --uep-home-drawer-shadow: -12px 0 32px rgba(20, 23, 31, 0.10);
-  --uep-dur-home-drawer: 220ms;
   --uep-dur-home-filter: 200ms;
   --uep-home-radius-mark: 2px;    /* strips, tracks, small swatches */
   --uep-home-radius-chip: 6px;    /* legend items, segmented buttons, tooltips */
@@ -294,7 +299,7 @@
   --uep-band-arc-opacity: .16;
   --uep-band-arc-cycle: 9s;
   --uep-band-ring-cycle: 7s;
-  --uep-band-once-arc: 4.6s;     /* a work page's band moves once, then rests */
+  --uep-band-once-arc: 4.6s;     /* a work page's band moves once in a tab, then rests */
   --uep-band-once-ring: 3.8s;
   --uep-band-once-delay: 800ms;
   --uep-band-pause-size: 44px;
@@ -447,7 +452,6 @@
   /* UEP-31: the Drive test pages' calm selection and Carbon motion. A ticked
      row is lighter than Explorer's; the line under the selected strip step
      grows from the centre; a basket number bumps after an assign. */
-  --uep-dur-count: 700ms;
   /* Monthly plan (UEP-18). The PIP line and dots are 3:1 on white (#9AA1AE
      was not); the light accent is "waiting" and the area under the actual
      line; months after the planned one are shaded; red on a selected row. */
@@ -779,9 +783,7 @@ body.dark {
   --uep-hm-r-label: 8px;
 
   --uep-hm-fast: 160ms;
-  --uep-hm-drop: 800ms;
-  --uep-hm-enter: 700ms;
-  --uep-hm-rise: 28px;
+  --uep-hm-rise: 10px;
 }
 /* Home's own corners, for its smaller cards; the Insights pages keep the above. */
 :is(.uep-home-page, .hd-root.is-home) {
