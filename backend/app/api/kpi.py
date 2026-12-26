@@ -162,6 +162,16 @@ class RolloutSubscriptionIn(BaseModel):
     subscribed: bool
 
 
+@router.get("/rollout/subscription")
+def get_rollout_subscription(
+    db: Session = Depends(get_db),
+    user: User = Depends(require_any(KPI_TABS)),
+) -> dict:
+    """Whether the caller gets Rollout today by email every Monday. Read by
+    itself, because the switch stands on every Insights page."""
+    return {"subscribed": rollout.is_subscribed(db, user)}
+
+
 @router.put("/rollout/subscription")
 def put_rollout_subscription(
     body: RolloutSubscriptionIn,

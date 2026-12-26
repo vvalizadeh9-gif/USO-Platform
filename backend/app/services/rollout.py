@@ -5,6 +5,9 @@ Nothing is counted here that Status does not count. The funnel is
 Status), "this month" is the Month tab's same-days comparison, and the
 provinces are the same villages grouped by province. The country, always:
 only PM and Viewer read it.
+
+Villages are the page's number; sites are the second one beside it. The plan
+of the month is the Internal PIP of Monthly plan, for a reader who may see it.
 """
 from __future__ import annotations
 
@@ -16,9 +19,12 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.core import jalali, user_status
+from app.core.access import Area, allows
+from app.models.monthly_plan import STREAM_CRA, STREAM_DT, STREAM_ICT
 from app.models.reference import User
 from app.models.rollout import RolloutSubscription
-from app.services import kpi
+from app.services import acceptance_plan, kpi, kpi_mapping
+from app.services.acceptance_progress import expected_today
 from app.services.mailer import MailNotConfigured, Mailer, Message, SmtpMailer
 from app.services.performance import definitions as D
 from app.services.performance import facts as F
@@ -38,6 +44,16 @@ MEASURES = {
     "cra_approved": D.CRA_APPROVED, "both_approved": D.FULLY_APPROVED,
 }
 STRIP = ("on_air", "dt_done", "ict_approved", "cra_approved")
+#: What each planned tile is planned in: drive tests in sites, approvals in
+#: villages, as in Monthly plan. On air has no plan.
+PLANNED = {
+    "dt_done": (STREAM_DT, D.SITES),
+    "ict_approved": (STREAM_ICT, D.VILLAGES),
+    "cra_approved": (STREAM_CRA, D.VILLAGES),
+}
+#: The day each approval was given, on a village. An approval is dated by
+#: village only, so its sites are counted from the villages.
+APPROVAL_DAY = {"ict_approved": lambda v: v.ict_day, "cra_approved": lambda v: v.cra_day}
 SERIES_MONTHS = 6
 RANKED = 3
 SEND_HOUR = 8  # Tehran, on a Monday
@@ -45,6 +61,15 @@ SEND_HOUR = 8  # Tehran, on a Monday
 
 def _flow(facts: F.Facts, key: str, window: Window) -> int:
     return sum(1 for _ in facts.dated(MEASURES[key].key, D.VILLAGES, window))
+
+
+def _flow_sites(facts: F.Facts, key: str, window: Window) -> int:
+    """The sites behind :func:`_flow`: dated by site for on air and drive test,
+    every site with a village approved in the window for ICT and CRA."""
+    day_of = APPROVAL_DAY.get(key)
+    if day_of is None:
+        return sum(1 for _ in facts.dated(MEASURES[key].key, D.SITES, window))
+    return len({v.site.id for v in facts.villages if (day := day_of(v)) and day in window})
 
 
 def _change(now: int | None, ref: int | None) -> int | None:
@@ -62,6 +87,7 @@ def _tile(facts: F.Facts, key: str, pair, today: date) -> dict:
     return {
         "key": key, "label": LABELS[key], "now": cmp["now"], "ref": cmp["ref"],
         "delta": _change(cmp["now"], cmp["ref"]),
+        "sites": None if cmp["now"] is None else _flow_sites(facts, key, pair.now),
         "series": [
             _flow(facts, key, window_of(m, today)) if recorded(m) else None
             for m in last_months(today, SERIES_MONTHS)
@@ -111,6 +137,55 @@ def _provinces(villages: list[F.VillageNow]) -> dict:
     return {"number": ranked("number"), "rate": ranked("rate")}
 
 
+def _approvals(villages: list[F.VillageNow], region_of: dict[str, str]) -> dict:
+    """ICT and CRA approval of the drive-tested villages, by province and by
+    CRA region, as the Map counts them. ICT works by province, CRA by region.
+    A province with no region in KPI mapping is in no region."""
+    provinces: dict[str, dict] = {}
+    regions: dict[str, dict] = {}
+
+    def add(places: dict[str, dict], key: str, name: str, village: F.VillageNow) -> None:
+        row = places.setdefault(key, {"key": key, "name": name, "dt_done": 0, "ict": 0, "cra": 0})
+        row["dt_done"] += 1
+        row["ict"] += village.ict
+        row["cra"] += village.cra
+
+    for v in villages:
+        fa = v.site.province_fa
+        if fa is None or not v.site.dt_done:
+            continue
+        add(provinces, fa, kpi.province_label(fa), v)
+        if region := region_of.get(fa):
+            add(regions, region, region, v)
+    by_name = lambda row: row["name"]  # noqa: E731
+    return {"all": sorted(provinces.values(), key=by_name), "regions": sorted(regions.values(), key=by_name)}
+
+
+def _region_of(db: Session) -> dict[str, str]:
+    return {row.province_fa: row.cra_region for row in kpi_mapping.current_rows(db)}
+
+
+def _plan(db: Session, key: str, today: date) -> dict | None:
+    """This month's Internal PIP of one tile and the part of it due by today;
+    None (never 0) where no plan is set."""
+    if key not in PLANNED:
+        return None
+    stream, unit = PLANNED[key]
+    month = ShamsiMonth.of(today)
+    target = acceptance_plan.get_current_target(db, month.year, month.month, stream)
+    if target is None:
+        return None
+    day = (today - month.start).days + 1
+    due = expected_today(target.target_count, current=True, future=False, day=day, days=month.days)
+    return {"month": target.target_count, "due": due, "unit": unit}
+
+
+def _with_plans(db: Session, user: User, strip: list[dict]) -> list[dict]:
+    may_read = allows(user, Area.INTERNAL_PIP)
+    today = jalali.tehran_today()
+    return [{**tile, "plan": _plan(db, tile["key"], today) if may_read else None} for tile in strip]
+
+
 def build(db: Session) -> dict:
     """The page's numbers (and the email's), for the whole country."""
     today = jalali.tehran_today()
@@ -124,13 +199,19 @@ def build(db: Session) -> dict:
         },
         "strip": [_tile(facts, key, pair, today) for key in STRIP],
         "funnel": _funnel(facts, pair),
-        "provinces": _provinces(facts.villages),
+        "provinces": {**_provinces(facts.villages), **_approvals(facts.villages, _region_of(db))},
     }
 
 
 def payload(db: Session, user: User) -> dict:
     kpi.require_compare(user)
-    return {**build(db), "subscribed": db.get(RolloutSubscription, user.id) is not None}
+    data = build(db)
+    return {**data, "strip": _with_plans(db, user, data["strip"]), "subscribed": is_subscribed(db, user)}
+
+
+def is_subscribed(db: Session, user: User) -> bool:
+    kpi.require_compare(user)
+    return db.get(RolloutSubscription, user.id) is not None
 
 
 def subscribe(db: Session, user: User, on: bool) -> bool:

@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **UEP-101: Rollout today, drawn anew.** User note: "light to gold and yellow left panel is approved"
+  - **One golden curve** in place of the funnel, from assigned to accepted. ICT and CRA stand side by side, because they work in parallel. Villages are the number everywhere, sites the second one. A step opens its Insights page.
+  - **This month:** each tile has its sites and, where Monthly plan has an Internal PIP, how far it is ahead of or behind what is due by today. Drive tests are compared in sites, ICT and CRA in villages, as they are planned. On air has no plan and keeps its six months.
+  - **Highest and lowest:** ICT by province, CRA by its nine regions, as a share of the drive-tested villages. Under 10 tested villages a place is not ranked. A press opens it on the Map.
+  - **The side bar of Insights is MTN yellow,** for everybody who opens Insights. Pages stand under "How far are we?", "What is stuck?" and "Who delivers?", each with a line of what it shows. This order is also the one on phones, and Insights opens on the Map for a regional manager, not on Status.
+  - **The Monday email** is a switch at the foot of that side bar, not a button on the page. What it says has not changed.
+  - **Gone from the page:** the date line, the chart's title, and the list of three provinces at each end.
+  - **Deploy:** backend and frontend images together; no migration, no environment change.
+
 - **A contractor sees Assignment, not On air.** User note: "on air should be removed for contractor, it should be replaced with assignment"
   - **Drive test and Map, on desktop and phones.** A contractor's sites count from the day they were assigned. The Map, its Excel and its PDF have no On air layer for a contractor; the first step is Assignment. The site list shows "Assigned on" and "Days assigned". Everybody else sees On air as before.
 
