@@ -15,69 +15,11 @@ export const STEP_LINK = {
 /** Insights › Map with this province (its Persian key) selected. */
 export const provinceLink = (key) => `/reports/map?province=${encodeURIComponent(key)}`
 
+/** Insights › Map, CRA layer, with this CRA region selected. */
+export const regionLink = (key) => `/reports/map?tab=cra&region=${encodeURIComponent(key)}`
+
 /** "of all villages": what a step's pass rate is a share of. */
 export const OF = { assigned: 'all villages', on_air: 'on air', dt_done: 'drive-tested' }
-
-const PARALLEL = new Set(['ict_approved', 'cra_approved'])
-const GAP = 88
-const MIN_BAR = 6
-const RIBBONS = [
-  ['assigned', 'on_air'], ['on_air', 'dt_done'],
-  ['dt_done', 'ict_approved'], ['dt_done', 'cra_approved'],
-  ['ict_approved', 'both_approved'], ['cra_approved', 'both_approved'],
-]
-
-/** The words over an ICT or CRA bar. */
-const PAIR_LABEL = 76
-
-/**
- * Where each bar and ribbon goes in a w×h box: five columns, ICT and CRA
- * stacked in the fourth as two parallel branches that rejoin in the fifth.
- * A bar's height is proportional to its villages.
- */
-export function layout(steps, w, h) {
-  const by = Object.fromEntries(steps.map((s) => [s.key, s]))
-  const colW = w / 5
-  const bw = Math.min(88, colW * 0.4)
-  const top = 100
-  const span = h - top - 40
-  const mid = top + span / 2
-  // ICT and CRA stand on each other with their own words: on a low screen all
-  // bars get shorter together, so the pair stays inside the card.
-  const pair = by.ict_approved.villages + by.cra_approved.villages
-  const unit = Math.min(span / (by.assigned.villages || 1), Math.max(0, h - PAIR_LABEL - GAP - 4) / (pair || 1))
-  const height = (key) => Math.max(MIN_BAR, unit * by[key].villages)
-  const stack = height('ict_approved') + height('cra_approved') + GAP
-  const pairTop = Math.max(PAIR_LABEL, Math.min(mid - stack / 2, h - stack - 4))
-  const y = {
-    ict_approved: pairTop + height('ict_approved') / 2,
-    cra_approved: pairTop + stack - height('cra_approved') / 2,
-  }
-  const column = { assigned: 0, on_air: 1, dt_done: 2, ict_approved: 3, cra_approved: 3, both_approved: 4 }
-  const bars = steps.map((s) => {
-    const cy = y[s.key] ?? mid
-    const x = colW * (column[s.key] + 0.5)
-    const hh = height(s.key)
-    return {
-      step: s, x, cy, h: hh, top: cy - hh / 2, width: bw, parallel: PARALLEL.has(s.key),
-      labelTop: PARALLEL.has(s.key) ? cy - hh / 2 - PAIR_LABEL : 0,
-    }
-  })
-  const at = Object.fromEntries(bars.map((b) => [b.step.key, b]))
-  const ribbons = RIBBONS.map(([from, to]) => {
-    const a = at[from]
-    const b = at[to]
-    const x1 = a.x + bw / 2
-    const x2 = b.x - bw / 2
-    const m = (x1 + x2) / 2
-    const [a1, a2] = [a.h / 2, b.h / 2]
-    return {
-      key: `${from}-${to}`,
-      d: `M${x1},${a.cy - a1}C${m},${a.cy - a1} ${m},${b.cy - a2} ${x2},${b.cy - a2}L${x2},${b.cy + a2}C${m},${b.cy + a2} ${m},${a.cy + a1} ${x1},${a.cy + a1}Z`,
-    }
-  })
-  return { bars, ribbons }
-}
 
 /** "69% of all villages" under a step, or null for the first one. */
 export function passText(step) {
@@ -111,8 +53,53 @@ export function sparkHeights(series) {
   return series.map((v) => ((v ?? 0) / max) * 100)
 }
 
-/** A province bar's width in percent of the list's top value (never invisible). */
-export const barWidth = (value, max) => Math.max(3, (value / (max || 1)) * 100)
+/** A share in words: never 100% while one is missing, never 0% once one is done. */
+export function percent(part) {
+  if (part > 0 && part < 0.005) return '<1%'
+  return `${part < 1 ? Math.min(99, Math.round(part * 100)) : Math.round(part * 100)}%`
+}
+
+/** The steps with their share of the step before (`rate`) and of all villages (`part`). */
+export function readSteps(steps) {
+  const villages = Object.fromEntries(steps.map((step) => [step.key, step.villages]))
+  return steps.map((step) => ({
+    ...step,
+    part: step.villages / (villages.assigned || 1),
+    rate: step.base ? step.villages / (villages[step.base] || 1) : null,
+  }))
+}
+
+const SHORT_OF = { assigned: 'all', on_air: 'on air', dt_done: 'tested' }
+
+/** "71% of on air", short enough to stand inside a step of the chart. */
+export const rateText = (step) => (step.rate === null ? 'all villages' : `${percent(step.rate)} of ${SHORT_OF[step.base]}`)
+
+/** Under this many drive-tested villages a place is not ranked. */
+const LOW_SAMPLE = 10
+
+/** The highest and the lowest place of one approval (`ict` or `cra`), by its
+ * share of the place's drive-tested villages; one of them where only one is left. */
+export function endsOf(places, approval) {
+  const ranked = places
+    .filter((place) => place.dt_done >= LOW_SAMPLE)
+    .map((place) => ({ key: place.key, name: place.name, done: place[approval], of: place.dt_done, rate: place[approval] / place.dt_done }))
+    .sort((a, b) => b.rate - a.rate || a.name.localeCompare(b.name))
+  return ranked.length > 1 ? { high: ranked[0], low: ranked.at(-1) } : { high: ranked[0] ?? null, low: null }
+}
+
+/** A tile against the part of its plan due by today, in the plan's own unit:
+ * drive tests are planned in sites, approvals in villages. */
+export function planWords({ now, sites, plan }) {
+  const isSites = plan.unit === 'sites'
+  const done = isSites ? sites : now
+  const apart = done == null ? null : done - plan.due
+  return {
+    isBehind: apart < 0,
+    text: apart === null ? '' : apart === 0 ? 'on plan' : `${formatNumber(Math.abs(apart))} ${apart > 0 ? 'ahead' : 'behind'}`,
+    month: `plan ${formatNumber(plan.month)}${isSites ? ' sites' : ''}`,
+    due: `Due by today: ${formatNumber(plan.due)} ${plan.unit}`,
+  }
+}
 
 /** "08:40" in Tehran. */
 export const clock = (iso) =>

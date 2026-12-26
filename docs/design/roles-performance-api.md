@@ -203,7 +203,13 @@ them, once each. A file needs the Exports permission.
 
 ### Rollout today (UEP-55), under `/api/v1/kpi/rollout`
 
-`GET /kpi/rollout` (PM and Viewer, whole country) returns `month`, `strip` (four tiles: `now`, `ref`, `delta` in percent or null, `series` of six months, null where not recorded), `funnel` (`steps` with villages, sites, `pct` of `base`, `this_month`; `bottleneck`), `provinces` (`number` and `rate`, each `max`, `top`, `bottom`) and the caller's `subscribed`. Counts come from `status.stage_counts`. `PUT /kpi/rollout/subscription` with `{subscribed}` turns the caller's Monday email on or off.
+`GET /kpi/rollout` (PM and Viewer, whole country) returns `month`, `strip` (four tiles: `now`, `ref`, `delta` in percent or null, `series` of six months, null where not recorded, `sites` and `plan`, see below), `funnel` (`steps` with villages, sites, `pct` of `base`, `this_month`; `bottleneck`), `provinces` (`number` and `rate`, each `max`, `top`, `bottom`; `all` and `regions`, see below) and the caller's `subscribed`. Counts come from `status.stage_counts`. `GET` and `PUT /kpi/rollout/subscription` with `{subscribed}` read the caller's Monday email and turn it on or off.
+
+UEP-101 added:
+
+- `strip[].sites`: the sites behind `now`. On air and drive test are dated by site; for ICT and CRA it is every site with a village approved this month.
+- `strip[].plan`: `{month, due, unit}`, this month's Internal PIP, the part of it due by today (prorated by day, rounded down) and its unit: `sites` for drive test, `villages` for ICT and CRA. Null for on air, where no plan is set (never 0), and for a reader without the Internal PIP feature.
+- `provinces.all` and `provinces.regions`: `{key, name, dt_done, ict, cra}` in villages, for each province and each CRA region of KPI mapping. Only drive-tested villages count, as on the Map.
 
 ### Month book, under `/api/v1/month-book`
 

@@ -955,6 +955,82 @@ def test_rollout_provinces_rank_by_number_and_rate_with_ties_by_name():
     assert names == sorted(names)  # the 100% tie
 
 
+def test_rollout_approvals_by_province_and_by_cra_region_count_tested_villages(client, actors):
+    provinces = _rollout(client, actors["viewer"])["provinces"]
+    # S-done (4 villages) and S-both (2), both in Tehran; nothing else is tested.
+    tested = {"dt_done": 6, "ict": 4, "cra": 3}
+    assert [{k: p[k] for k in tested} for p in provinces["all"]] == [tested]
+    assert provinces["all"][0]["key"] == TEHRAN
+    mapping = client.get("/api/v1/kpi/mapping", headers=actors["pm"]).json()
+    region = next(row["cra_region"] for row in mapping["rows"] if row["province_fa"] == TEHRAN)
+    assert provinces["regions"] == [{"key": region, "name": region, **tested}]
+
+
+def test_rollout_region_adds_up_its_provinces_and_skips_what_it_cannot_place():
+    from types import SimpleNamespace as NS
+
+    from app.services import rollout
+
+    def village(province, ict, cra, dt_done=True):
+        return NS(site=NS(province_fa=province, dt_done=dt_done), ict=ict, cra=cra)
+
+    rows = [
+        village("گیلان", True, True), village("مازندران", True, False), village("قم", False, True),
+        village("گیلان", True, True, dt_done=False), village(None, True, True),
+    ]
+    out = rollout._approvals(rows, {"گیلان": "North", "مازندران": "North"})
+    assert out["regions"] == [{"key": "North", "name": "North", "dt_done": 2, "ict": 2, "cra": 1}]
+    assert [(p["key"], p["dt_done"]) for p in out["all"]] and sum(p["dt_done"] for p in out["all"]) == 3
+
+
+def test_rollout_tile_has_its_sites_and_the_plan_due_by_today(client, actors):
+    from app.models.acceptance_plan import AcceptanceMonthlyTarget
+    from app.models.reference import User
+    from app.services import acceptance_plan
+
+    before = {t["key"]: t for t in _rollout(client, actors["viewer"])["strip"]}
+    assert all(t["plan"] is None for t in before.values())  # no plan is never a plan of 0
+    month = client.get("/api/v1/kpi/month", headers=actors["pm"], params={"month": "1405-07"}).json()
+    tested = next(r for s in month["sections"] for r in s["rows"] if r["key"] == "dt_done")
+    assert before["dt_done"]["sites"] == tested["now"]
+
+    db = SessionLocal()
+    try:
+        pm = db.query(User).filter(User.username == "test_pm").one()
+        for stream, count in (("DT", 70), ("ICT", 100)):
+            acceptance_plan.set_target(db, year=1405, month=7, target_count=count, user=pm, stream=stream)
+        db.commit()
+        tiles = {t["key"]: t for t in _rollout(client, actors["viewer"])["strip"]}
+        # Day 10 of 30.
+        assert tiles["dt_done"]["plan"] == {"month": 70, "due": 23, "unit": "sites"}
+        assert tiles["ict_approved"]["plan"] == {"month": 100, "due": 33, "unit": "villages"}
+        assert tiles["cra_approved"]["plan"] is None and tiles["on_air"]["plan"] is None
+    finally:
+        db.query(AcceptanceMonthlyTarget).delete()
+        db.commit()
+        db.close()
+
+
+def test_rollout_hides_the_plan_from_a_reader_without_internal_pip(monkeypatch):
+    from app.services import rollout
+
+    monkeypatch.setattr(rollout, "allows", lambda user, area: False)
+    assert rollout._with_plans(None, None, [{"key": "dt_done"}]) == [{"key": "dt_done", "plan": None}]
+
+
+def test_rollout_counts_the_sites_of_an_approval_once():
+    from types import SimpleNamespace as NS
+
+    from app.services import rollout
+    from app.services.performance.periods import ShamsiMonth, window_of
+
+    window = window_of(ShamsiMonth.of(TODAY), TODAY)
+    village = lambda site, day: NS(site=NS(id=site), ict_day=day)  # noqa: E731
+    facts = NS(villages=[village(1, TODAY), village(1, TODAY), village(2, TODAY), village(3, None),
+                         village(4, TODAY - timedelta(days=60))])
+    assert rollout._flow_sites(facts, "ict_approved", window) == 2
+
+
 def test_rollout_is_for_pm_and_viewer_only(client, actors):
     _rollout(client, actors["pm"])
     _rollout(client, actors["viewer"])
@@ -969,6 +1045,9 @@ def test_rollout_subscription_toggles_for_the_caller_only(client, actors):
     assert _rollout(client, actors["viewer"])["subscribed"] is True
     assert _rollout(client, actors["pm"])["subscribed"] is False
     assert put("viewer", True).status_code == 200  # twice is still one row
+    read = lambda who: client.get("/api/v1/kpi/rollout/subscription", headers=actors[who])  # noqa: E731
+    assert read("viewer").json() == {"subscribed": True} and read("pm").json() == {"subscribed": False}
+    assert read("coordinator").status_code == 403
     assert put("viewer", False).json() == {"subscribed": False}
     assert _rollout(client, actors["viewer"])["subscribed"] is False
     assert put("coordinator", True).status_code == 403

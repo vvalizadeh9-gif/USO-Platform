@@ -850,6 +850,32 @@ body.dark {
   --uep-ik-max: 1720px;
 }
 
+/* ---------- Rollout today (UEP-101): the curve, light to gold, and the yellow
+   side bar of Insights. The curve is a canvas: chart/colours.js reads these. ---------- */
+:root {
+  --uep-rt-area-from: #fffaea;    /* the level, from the first step... */
+  --uep-rt-area-to: #ffefbd;      /* ...to drive-tested */
+  --uep-rt-line-from: #ecd58a;
+  --uep-rt-line-to: #e3bd45;
+  --uep-rt-line-open: #e6dcc0;    /* over the part not approved yet */
+  --uep-rt-line-goal: #e0a100;
+  --uep-rt-open: #f7f5ee;         /* tested, not approved yet */
+  --uep-rt-approved-from: #ffcc00;
+  --uep-rt-approved-to: #ffdf6e;
+  --uep-rt-goal: #f5b400;
+  --uep-rt-glow: rgba(150, 110, 0, .2);
+  --uep-rt-clear: rgba(255, 255, 255, 0);
+  --uep-rt-shine: rgba(255, 255, 255, .7);
+  --uep-rt-dim: rgba(255, 255, 255, .6);
+  --uep-rt-split: rgba(255, 255, 255, .5);
+
+  --uep-ik-side-told: 256px;      /* the side bar that says what each page shows */
+  --uep-ik-switch-off: #74746d;
+  --uep-ik-shadow-pill: 0 12px 22px -12px rgba(26, 26, 26, .8);
+  --uep-ik-r-nav: 14px;
+  --uep-ik-r-icon: 11px;
+}
+
 /* ---------- The map (UEP-77): six steps of one colour, light to dark: blue on
    air, green done, amber pending. Ink on the four light steps, white on the two
    dark ones; coverageMapBands.test.js holds every pair at 4.5:1. ---------- */

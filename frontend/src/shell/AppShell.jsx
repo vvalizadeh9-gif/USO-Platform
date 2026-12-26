@@ -7,6 +7,7 @@ import PageHeader from '../components/PageHeader'
 import { useAuth } from '../context/AuthContext'
 import AppRail from './AppRail'
 import InsightsSideBar from './InsightsSideBar'
+import MondayMail from './MondayMail'
 import { homeFor } from '../lib/roles'
 import { framedPage } from './framedPages'
 import { appRoute, appState, appsFor, locate } from './appRegistry'
@@ -126,7 +127,7 @@ export default function AppShell() {
     <div className="uep-shell">
       <ShellContext.Provider value={shell}>
         <div className="uep-shell-body">
-          {frame?.sideBar && <InsightsSideBar app={rollout ? apps.find((a) => a.id === 'insights') : app} activePage={page} counts={counts} home={startsOnRollout ? 'Rollout today' : 'Home'} onHome={rollout && startsOnRollout} />}
+          {frame?.sideBar && <InsightsSideBar app={rollout ? apps.find((a) => a.id === 'insights') : app} activePage={page} counts={counts} home={startsOnRollout ? 'Rollout today' : 'Home'} onHome={rollout && startsOnRollout} foot={(rollout || startsOnRollout) && <MondayMail />} />}
           {!onHome && !framed && (
             <AppRail app={app} activePage={page} counts={counts} late={late} apps={apps} user={user} onSignOut={logout} />
           )}

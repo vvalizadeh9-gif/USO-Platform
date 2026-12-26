@@ -88,7 +88,7 @@ describe('the region landing (Regional Manager)', () => {
     as('RegionalManager')
     draw()
     await screen.findByRole('heading', { name: 'Your region' })
-    expect(appNames()).toEqual(['Explorer', 'Status', 'Map', 'Activity', 'Lifecycle gaps'])
+    expect(appNames()).toEqual(['Explorer', 'Map', 'Status', 'Lifecycle gaps', 'Activity'])
   })
 
   it('says what went wrong when the region does not load', async () => {

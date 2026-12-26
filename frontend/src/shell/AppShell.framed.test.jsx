@@ -33,7 +33,7 @@ describe('the shell around a framed page', () => {
     const bar = screen.getByRole('complementary', { name: 'Side bar' })
     expect(bar).toHaveClass('ik-side')
     expect(within(bar).getByRole('link', { current: 'page' })).toHaveTextContent('Acceptance')
-    expect(within(bar).getByRole('link', { name: 'Drive test' })).toHaveAttribute('href', '/reports/drive-test')
+    expect(within(bar).getByRole('link', { name: 'Drive test Tested and waiting' })).toHaveAttribute('href', '/reports/drive-test')
     expect(document.body).toHaveClass('light')
     expect(localStorage.getItem(THEME_KEY)).toBe('dark')
   })

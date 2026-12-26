@@ -62,6 +62,7 @@ const ROUTES = {
   '/hc/queues/dt-in-progress': W.dtInProgress,
   '/reference/contractors': F.contractors,
   '/kpi/lenses': F.kpiLenses,
+  '/kpi/rollout/subscription': { subscribed: false },
   '/kpi/month': rpMonth,
   '/kpi/area': rpArea,
   '/gaps/overview': F.gapsOverview,
