@@ -547,3 +547,33 @@ def test_one_active_assignment_keeps_the_newest(engine):
         assert conn.execute(sa.text("SELECT id FROM assignments WHERE is_active")).scalars().all() == [newest]
     with pytest.raises(sa.exc.IntegrityError), engine.begin() as conn:
         conn.execute(add, {"item": item, "contractor": contractor})
+
+
+def test_contractors_named_after_a_site_leave(engine):
+    """c6f1a9d3e7b4: deleted, or put away while a person or a job in UEP still
+    points to them; companies stay."""
+    _wipe(engine)
+    _upgrade(engine, "b2e8d4f6a1c9")
+    names = ("YZ01-New Site", "YZ02-New Site", "KR77-New Site", "DT Co", "Both Co", "Site-2 New Co")
+    with engine.begin() as conn:
+        ids = {n: conn.execute(sa.text("INSERT INTO contractors (name, type, active) VALUES (:n, :t, true) RETURNING id"),
+                               {"n": n, "t": "site" if n == "Both Co" else "drive_test"}).scalar() for n in names}
+        items = []
+        for code, name in (("YZ01", names[0]), ("YZ02", names[1]), ("YZ03", "Both Co"), ("YZ04", "DT Co")):
+            site = conn.execute(sa.text("INSERT INTO sites (site_code) VALUES (:c) RETURNING id"), {"c": code}).scalar()
+            items.append(conn.execute(sa.text(
+                "INSERT INTO work_items (site_id, site_type, current_stage, dt_sc_contractor_id)"
+                " VALUES (:s, 'New Site', 'New', :c) RETURNING id"), {"s": site, "c": ids[name]}).scalar())
+        for item, name, source, remarks in ((items[0], names[0], "import", "CPM import"), (items[1], names[1], "app", None),
+                                            (items[3], "DT Co", "import", "CPM import")):
+            conn.execute(sa.text(
+                "INSERT INTO assignments (work_item_id, assignment_type, contractor_id, assigned_at, is_active, source, remarks)"
+                " VALUES (:i, 'official', :c, now(), true, :s, :r)"), {"i": item, "c": ids[name], "s": source, "r": remarks})
+    _upgrade(engine, "c6f1a9d3e7b4")
+    with engine.connect() as conn:
+        left = {n: (a, t) for n, a, t in conn.execute(sa.text("SELECT name, active, type FROM contractors"))}
+        assert left == {"YZ02-New Site": (False, "drive_test"), "DT Co": (True, "drive_test"),
+                        "Both Co": (True, "drive_test"), "Site-2 New Co": (True, "drive_test")}
+        held = conn.execute(sa.text("SELECT dt_sc_contractor_id FROM work_items ORDER BY id")).scalars().all()
+        assert held == [None, None, ids["Both Co"], ids["DT Co"]]
+        assert conn.execute(sa.text("SELECT count(*) FROM assignments")).scalar() == 2

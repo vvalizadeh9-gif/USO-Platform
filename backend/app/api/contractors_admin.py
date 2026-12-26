@@ -110,7 +110,7 @@ def list_contractors(db: Session = Depends(get_db), user: User = Depends(can_rea
     """Every drive-test contractor, A to Z, with open work and learned provinces."""
     hc, dt = _loads(db, user)
     found = db.execute(
-        select(Contractor).where(Contractor.type == "drive_test").order_by(Contractor.name)
+        select(Contractor).where(Contractor.type == "drive_test", Contractor.active).order_by(Contractor.name)
     ).scalars()
     sites = _sites(db)
     return [_row(c, hc, dt, sites) for c in found]
@@ -121,9 +121,13 @@ def add_contractor(body: ContractorIn, db: Session = Depends(get_db), user: User
     name = " ".join(body.name.split())
     if not name:
         raise HTTPException(422, "Enter a name.")
-    if any(_key(n) == _key(name) for n in db.execute(select(Contractor.name)).scalars()):
+    c = next((c for c in db.execute(select(Contractor)).scalars() if _key(c.name) == _key(name)), None)
+    if c is not None and c.type == "drive_test" and c.active:
         raise HTTPException(409, "A contractor with this name already exists.")
-    c = Contractor(name=name, type="drive_test", active=True, source="manual")
+    if c is None:
+        c = Contractor(name=name, source="manual")
+    # Known only as a site contractor until now, or put away: offered again.
+    c.type, c.active = "drive_test", True
     _set_jobs(c, body.jobs)
     db.add(c)
     db.flush()

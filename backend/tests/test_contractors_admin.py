@@ -102,6 +102,14 @@ def test_post_refuses_a_duplicate_name_whatever_its_case_and_spaces(client, pm):
     assert r.json()["detail"] == "A contractor with this name already exists."
 
 
+def test_post_offers_a_company_known_only_as_a_site_contractor(client, pm):
+    cid = _contractor("Dena Build", kind="site")
+    r = client.post(URL, headers=pm, json={"name": "dena build"})
+    assert r.status_code == 201, r.text
+    assert (r.json()["id"], r.json()["name"]) == (cid, "Dena Build")
+    assert cid in {c["id"] for c in client.get(URL, headers=pm).json()}
+
+
 def test_patch_switches_and_audits(client, pm):
     from app.core import audit_actions
     from app.models.acceptance import AuditLog

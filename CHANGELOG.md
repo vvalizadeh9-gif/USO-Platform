@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Only companies are contractors.** User note: "company list is site id-site type, while it should be only DT SC from CPM and also from added contractor in admin"
+  - **CPM import.** DT SC is found by its header, not by its place in the file, and a value that starts with the row's site ID is never a company. A file with no DT SC header gets a warning before it is imported. A drive-tested site with no contractor gets the one CPM names; a name already in UEP is not changed.
+  - **Admin > Contractors.** A company known only as a site contractor can be added, and shows by itself when CPM names it as DT SC.
+  - **Deploy:** backend image only; run the migration `c6f1a9d3e7b4` (it takes the wrong names out), then import the CPM file again.
+
 - **UEP-100: Insights, Contractors.** User note: "only pm, coordinators and viewer can see this page"
   - **One new page** that compares every drive test contractor, with four boxes of one size: drive test, ICT approval, CRA approval, and both approvals.
   - **Progress:** the share done at each step and the average days it takes. A day count in red is slower than all contractors together.

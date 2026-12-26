@@ -297,6 +297,13 @@ def is_status_word(value: object) -> bool:
     return normalize_dt_status(text) in (DT_STATUS_DONE, DT_STATUS_ONGOING, DT_STATUS_PROBLEMATIC)
 
 
+def is_site_key(value: object, site_code: str | None) -> bool:
+    """True for a contractor cell that holds the row's own site ("YZ01",
+    "YZ01-New Site"), not a company."""
+    text, code = (clean(value) or "").lower(), (site_code or "").lower()
+    return bool(code) and text.startswith(code) and not text[len(code):len(code) + 1].isalnum()
+
+
 # ----- Provinces (column D: استان) -----
 # Iran has exactly 31 provinces. We seed this canonical set and resolve every
 # CPM استان cell to one of them (see province normalisation below), so the
@@ -417,3 +424,27 @@ def find_header_mismatches(header_row: list) -> list[str]:
                 f"{keyword!r}, actually reads {actual!r}"
             )
     return mismatches
+
+
+def locate_history(header_row: list) -> tuple[dict[str, int], list[str]]:
+    """Where the AV..BQ block is in this workbook, and what to warn about.
+
+    "DT Status" places the block and "DT SC" is found by its own header, so a
+    column added before them no longer puts other values in the contractors.
+    """
+    # pandas names a repeated header "DT SC.1".
+    names = [re.sub(r"\.\d+$", "", " ".join(str(h).split())).lower() for h in header_row]
+
+    def find(field: str) -> int | None:
+        name, idx = HEADERS[field].lower(), COL_HISTORY[field]
+        if names[idx:idx + 1] == [name]:
+            return idx
+        return names.index(name) if name in names else None
+
+    status, dt_sc = find("dt_status"), find("dt_sc")
+    shift = 0 if status is None else status - COL_HISTORY["dt_status"]
+    where = {field: idx + shift for field, idx in COL_HISTORY.items()}
+    if dt_sc is None:
+        return where, ['No column is named "DT SC": check the drive test contractors before you import.']
+    where["dt_sc"] = dt_sc
+    return where, []

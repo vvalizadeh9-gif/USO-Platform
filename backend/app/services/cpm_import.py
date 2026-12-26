@@ -92,6 +92,9 @@ def _json_day(value: object) -> str:
 class CpmImportService:
     """Encapsulates CPM Excel ingestion. Bulk-cached, single-flush."""
 
+    #: Where this workbook keeps AV..BQ (:func:`cpm_columns.locate_history`).
+    _history = C.COL_HISTORY
+
     def __init__(self, db: Session, user_id: int | None) -> None:
         self._db = db
         self._user_id = user_id
@@ -217,6 +220,8 @@ class CpmImportService:
         rows = df.values.tolist()
 
         mismatches = C.find_header_mismatches(list(df.columns))
+        self._history, moved = C.locate_history(list(df.columns))
+        mismatches += moved
         if mismatches:
             logger.warning(
                 "CPM import %r: header layout does not match the expected "
@@ -293,7 +298,8 @@ class CpmImportService:
         # UEP-31: a new drive-test name arrives hidden, unless no drive-test
         # contractor is shown yet (the first import on an empty system).
         self._new_dt_shown = not any(
-            c.type == "drive_test" and (c.show_in_hc or c.show_in_dt) for c in self._contractor_cache.values()
+            c.type == "drive_test" and c.source == "cpm" and c.active and (c.show_in_hc or c.show_in_dt)
+            for c in self._contractor_cache.values()
         )
 
     def _load_domain_caches(self) -> None:
@@ -405,6 +411,7 @@ class CpmImportService:
             if not self._seed_mode:
                 self._detect_requested_tech_change(wi, wi_key, incoming)
                 self._apply_non_tracked_fields(wi, incoming)
+            self._fill_dt_sc(wi, raw)
             self._seed_assignment(wi, raw)  # UEP-57: fills a missing date, never replaces
             self._apply_site_sc(wi, raw)
             return wi, False, False
@@ -658,18 +665,37 @@ class CpmImportService:
         """
         if C.normalize_dt_status(wi.dt_status) in (C.DT_STATUS_ONGOING, C.DT_STATUS_DONE):
             return
-        wi.dt_status = C.normalize_dt_status(self._get(raw, C.COL_HISTORY["dt_status"]))
+        wi.dt_status = C.normalize_dt_status(self._get(raw, self._history["dt_status"]))
         if wi.dt_status == C.DT_STATUS_DONE and (wi.current_stage or STAGE_NEW) == STAGE_NEW:
             # UEP-24 F8: a site CPM reports drive-tested is not "New".
             wi.current_stage = STAGE_DT_DONE
         wi.dt_problem_category = C.clean(
-            self._get(raw, C.COL_HISTORY["dt_problem_category"])
+            self._get(raw, self._history["dt_problem_category"])
         )
-        wi.dt_date_gregorian = self._date(self._get(raw, C.COL_HISTORY["dt_date"]))
-        dt_sc = C.clean(self._get(raw, C.COL_HISTORY["dt_sc"]))
-        if not C.is_status_word(dt_sc):
-            wi.dt_sc_contractor = self._contractor(dt_sc, kind="drive_test")
+        wi.dt_date_gregorian = self._date(self._get(raw, self._history["dt_date"]))
+        self._apply_dt_sc(wi, raw)
         self._seed_assignment(wi, raw)
+
+    def _company(self, raw: list, idx: int) -> str | None:
+        """The company a contractor cell names; None for a status word or the
+        row's own site key ("YZ01-New Site")."""
+        name = C.clean(self._get(raw, idx))
+        if C.is_status_word(name) or C.is_site_key(name, C.clean(self._get(raw, C.COL["site_code"]))):
+            return None
+        return name
+
+    def _apply_dt_sc(self, wi: WorkItem, raw: list) -> None:
+        name = self._company(raw, self._history["dt_sc"])
+        if name is not None:
+            wi.dt_sc_contractor = self._contractor(name, kind="drive_test")
+
+    def _fill_dt_sc(self, wi: WorkItem, raw: list) -> None:
+        """A drive-tested site stored without its contractor gets the one CPM
+        names. A contractor or an assignment already in UEP always wins."""
+        if wi.dt_status not in (C.DT_STATUS_DONE, C.DT_STATUS_PROBLEMATIC):
+            return
+        if wi.dt_sc_contractor_id is None and wi.dt_sc_contractor is None and not wi.assignments:
+            self._apply_dt_sc(wi, raw)
 
     def _apply_site_sc(self, wi: WorkItem, raw: list) -> None:
         """UEP-70: CPM DT SC (AV) = "Site SC" means the site contractor did
@@ -677,7 +703,7 @@ class CpmImportService:
         A named DT contractor or an in-app assignment always wins."""
         if wi.dt_sc_contractor is not None or wi.dt_sc_contractor_id is not None:
             return
-        if not C.is_site_sc(self._get(raw, C.COL_HISTORY["dt_sc"])):
+        if not C.is_site_sc(self._get(raw, self._history["dt_sc"])):
             return
         if any(a.is_active for a in wi.assignments):
             return
@@ -688,7 +714,7 @@ class CpmImportService:
         before UEP, dated from column AY, for its DT contractor (AV) -- the
         same record Admin > Data import writes, so Explorer, the Drive test
         pages and the dashboard all read one assignment date."""
-        day = self._date(self._get(raw, C.COL_HISTORY["dt_assignment"]))
+        day = self._date(self._get(raw, self._history["dt_assignment"]))
         if day is None or wi.dt_status != C.DT_STATUS_DONE or wi.dt_sc_contractor is None:
             return
         if wi.assignments:
@@ -708,8 +734,8 @@ class CpmImportService:
         blank cell leaves the stored value alone: a site's rows repeat once per
         village, and one blank row must not clear what another row set.
         """
-        name = C.clean(self._get(raw, C.COL["site_contractor"]))
-        if not C.is_status_word(name):
+        name = self._company(raw, C.COL["site_contractor"])
+        if name is not None:
             wi.site_contractor = self._contractor(name, kind="site")
 
     def _place(self, raw: list) -> tuple[str | None, str | None, str | None]:
@@ -757,8 +783,8 @@ class CpmImportService:
         """
         self._apply_cpm_status(raw, village)
         letter_days = {
-            "ict": self._recent_letter_day(self._get(raw, C.COL_HISTORY["ict_letter_date"])),
-            "cra": self._recent_letter_day(self._get(raw, C.COL_HISTORY["cra_letter_date"])),
+            "ict": self._recent_letter_day(self._get(raw, self._history["ict_letter_date"])),
+            "cra": self._recent_letter_day(self._get(raw, self._history["cra_letter_date"])),
         }
         by_tech = {a.technology: a for a in village.acceptances}
         for tech, ict_key, cra_key in (
@@ -779,11 +805,11 @@ class CpmImportService:
             # acceptance and the CPM file carries no acceptance data at all, so
             # this only ever fires on a stale cell left in some future file —
             # which must not be allowed to undo a coordinator's decision.
-            ict_val = C.clean(self._get(raw, C.COL_HISTORY[ict_key]))
+            ict_val = C.clean(self._get(raw, self._history[ict_key]))
             if ict_val is not None and acc.ict_source != _APP_SOURCE:
                 acc.ict_status = self._approval(ict_val, tech)
                 self._acceptance_touched.add(village)
-            cra_val = C.clean(self._get(raw, C.COL_HISTORY[cra_key]))
+            cra_val = C.clean(self._get(raw, self._history[cra_key]))
             if cra_val is not None and acc.cra_source != _APP_SOURCE:
                 acc.cra_status = self._approval(cra_val, tech)
                 self._acceptance_touched.add(village)
@@ -794,7 +820,7 @@ class CpmImportService:
         """UEP-64: keep CPM's ICT Status / CRA Status text (BA, BI) for
         Status's reasons. A blank cell keeps what an earlier file said."""
         for field, key in (("cpm_ict_status", "ict_status"), ("cpm_cra_status", "cra_status")):
-            text = C.clean(self._get(raw, C.COL_HISTORY[key]))
+            text = C.clean(self._get(raw, self._history[key]))
             if text is not None:
                 setattr(village, field, " ".join(text.split())[:60])
 
@@ -902,6 +928,10 @@ class CpmImportService:
             )
             self._db.add(con)
             self._contractor_cache[normalized_key] = con
+        elif kind == "drive_test" and con.type != "drive_test":
+            # First met as a site contractor: it does drive tests as well.
+            con.type = "drive_test"
+            con.show_in_hc = con.show_in_dt = con.show_in_acceptance = con.show_in_plan = self._new_dt_shown
         return con
 
     # ---- primitive coercion ----
