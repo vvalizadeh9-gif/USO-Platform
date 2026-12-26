@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Contractors start at zero: drive tests finished in CPM are not work to do.** User note: "everything must be zero at the beginning for contractors"
+  - **Cause.** The CPM import keeps the assignment date of a site whose drive test is Done, as an assignment. The drive test lists read that assignment as open work, late from its old date.
+  - **Rule.** A Done site whose assignment came from an import, with nothing tested in UEP, is finished: it is not in a contractor's Drive tests, the PM's and coordinators' "DT with contractors", the "With contractor" tab, the assign panel's open sites, or any late count, and its stage stays DT Done. An assignment made in UEP on a Done site, for villages added later, is still work.
+  - **Kept.** The assignment dates in Explorer and Insights, and villages waiting for ICT and CRA.
+  - **Deploy:** backend image only; no migration, no CPM import.
+
 - **Only companies are contractors.** User note: "company list is site id-site type, while it should be only DT SC from CPM and also from added contractor in admin"
   - **CPM import.** DT SC is found by its header, not by its place in the file, and a value that starts with the row's site ID is never a company. A file with no DT SC header gets a warning before it is imported. A drive-tested site with no contractor gets the one CPM names; a name already in UEP is not changed.
   - **Admin > Contractors.** A company known only as a site contractor can be added, and shows by itself when CPM names it as DT SC.

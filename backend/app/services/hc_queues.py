@@ -36,6 +36,7 @@ from app.services import dt_ssv
 from app.services.health_check import build_assignment_stats, scoped_work_items
 from app.services.tech_parser import parse_technologies
 from app.services.visibility import visible_work_item_ids
+from app.services.workflow import finished_before_uep
 
 
 #: A health check out with a subcontractor for longer than this is late: the
@@ -334,7 +335,8 @@ def dt_in_progress(
     The condition is exactly ``derive_stage(wi) == STAGE_ASSIGNED``, written the
     same way ``workflow.derive_stage`` writes it -- latest *active* assignment
     present and not handed back, and the latest *active* drive test neither
-    ``Submitted`` (it is with the reviewer) nor ``Approved`` (it is done). Both
+    ``Submitted`` (it is with the reviewer) nor ``Approved`` (it is done), and
+    the site not finished before UEP (``workflow.finished_before_uep``). Both
     "latest" are by id, as they are there, so the two can never disagree about
     a site. ``assignment_type`` is deliberately not consulted, for the same
     reason: the stage does not consult it either.
@@ -362,6 +364,8 @@ def dt_in_progress(
             continue
         dt = latest_dt.get(wi.id)
         if dt is not None and dt.status in ("Submitted", "Approved"):
+            continue
+        if finished_before_uep(wi.dt_status, assignment, dt):
             continue
 
         sent_back = dt is not None and dt.status in ("Rejected", "Returned")
@@ -779,7 +783,10 @@ def _active_assignments(db: Session, scoped) -> dict[int, list]:
             Assignment.work_item_id,
             Assignment.contractor_id,
             Assignment.returned_at,
+            Assignment.source,
+            WorkItem.dt_status,
         )
+        .join(WorkItem, Assignment.work_item_id == WorkItem.id)
         .where(Assignment.is_active.is_(True), Assignment.work_item_id.in_(scoped))
         .order_by(Assignment.id.asc())
     ):
@@ -815,6 +822,8 @@ def _owes_drive_test(assignments: list, dt) -> bool:
     """``dt_in_progress``'s condition, for one site."""
     assignment = assignments[-1] if assignments else None
     if assignment is None or assignment.returned_at is not None:
+        return False
+    if finished_before_uep(assignment.dt_status, assignment, dt):
         return False
     return dt is None or dt.status not in ("Submitted", "Approved")
 
