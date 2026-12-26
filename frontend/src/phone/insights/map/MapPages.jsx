@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import {
-  LAYERS, SHAPE_WORDS, bandNames, figuresOf, firstSort, fmtNumber, fmtShare, isBehind, shortName, sizeOf, sortRows, titleOf, toneOf,
+  SHAPE_WORDS, bandNames, figuresOf, firstSort, fmtNumber, fmtShare, isBehind, shortName, sizeOf, sortRows, titleOf, toneOf,
 } from '../../../pages/insights/map/coverageMap'
 import iranMap from '../../../pages/insights/map/iranMap.json'
 import { driftNote } from '../../../pages/insights/map/useMapModel'
@@ -30,14 +30,14 @@ function Scale({ model: { layer, measure, rows, max } }) {
 }
 
 /** Every step of one place, in villages and in sites, against the country. */
-function Steps({ row, total, isPlace, national, layer, onLayer }) {
-  const whole = sizeOf(row, 'total')
+function Steps({ row, total, isPlace, names, layer, layers, onLayer }) {
+  const whole = sizeOf(row, 'total'), { national } = names
   return (
     <table className="pn-steps">
       <thead><tr><th scope="col"><span className="pn-hush">Step</span></th><th scope="col">Villages</th><th scope="col">Sites</th><th scope="col" colSpan={2}>{isPlace && <><u aria-hidden="true" />{national}</>}</th></tr></thead>
       <tbody>
-        <tr><th scope="row">Total</th><td>{fmtNumber(whole.villages)}</td><td>{fmtNumber(whole.sites)}</td><td /><td /></tr>
-        {LAYERS.map((step) => {
+        <tr><th scope="row">{names.total}</th><td>{fmtNumber(whole.villages)}</td><td>{fmtNumber(whole.sites)}</td><td /><td /></tr>
+        {layers.map((step) => {
           const size = sizeOf(row, step.key), { rate } = figuresOf(row, step.key), goal = isPlace ? figuresOf(total, step.key).rate : null
           return (
             <tr key={step.key} className={step.key === layer.key ? 'is-on' : undefined}>
@@ -60,7 +60,7 @@ function About({ place, shape, isRegion }) {
 
 /** The map, and under it the chosen place in full. */
 export function MapPicture({ model, onChoose, onLayer, onOpen }) {
-  const { layer, measure, data, rows, place, names } = model, words = SHAPE_WORDS[layer.shape], note = driftNote(data.provinces)
+  const { layer, layers, measure, data, rows, place, names } = model, words = SHAPE_WORDS[layer.shape], note = driftNote(data.provinces)
   const byId = new Map(rows.map((row) => [row.id, row]))
   const places = [{ value: '', label: names.whole }, ...[...rows].sort((a, b) => a.name.localeCompare(b.name)).map(({ id, name }) => ({ value: id, label: name }))]
   return (
@@ -77,7 +77,7 @@ export function MapPicture({ model, onChoose, onLayer, onOpen }) {
           {place ? <About place={place} shape={layer.shape} isRegion={layer.shape === 'region'} /> : <small>{rows.length} {rows.length === 1 ? words.one : words.many}</small>}
           <RoundButton line="arrow" label={`${layer.pending}, ${place?.name ?? names.whole}: open the details`} onClick={onOpen} />
         </div>
-        <Steps row={place ? place.row : data.total} total={data.total} isPlace={Boolean(place)} national={names.national} layer={layer} onLayer={onLayer} />
+        <Steps row={place ? place.row : data.total} total={data.total} isPlace={Boolean(place)} names={names} layer={layer} layers={layers} onLayer={onLayer} />
       </section>
     </div>
   )

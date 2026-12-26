@@ -2,7 +2,7 @@
 // also when the page shows what is pending. A step opens its layer.
 import { RoundButton } from '../../../components/insights-kit/InsightsCard'
 import { useTip } from '../../../components/insights-kit/tip'
-import { LAYERS, SHAPE_WORDS, figuresOf, fmtNumber, fmtShare, isBehind, sizeOf } from './coverageMap'
+import { SHAPE_WORDS, figuresOf, fmtNumber, fmtShare, isBehind, sizeOf } from './coverageMap'
 
 /** A Persian name longer than this leaves the line on a narrow card. */
 const LONG_NAME = 14
@@ -10,11 +10,11 @@ const LONG_NAME = 14
 const LONG_TITLE = 20
 
 /**
- * @param {{ layer: object, place: object | null, data: object, shapes: number, names: { whole: string, national: string },
+ * @param {{ layer: object, layers: object[], place: object | null, data: object, shapes: number, names: { whole: string, national: string, total: string },
  *   persian?: string, onLayer: (key: string) => void, onClear: () => void, onOpen: () => void }} props
- *   names.whole: "Whole country" or "Your area"; names.national: what the black line is.
+ *   names.whole: "Whole country" or "Your area"; names.national: what the black line is; names.total: the first step.
  */
-export default function PlaceCard({ layer, place, data, shapes, names, persian, onLayer, onClear, onOpen }) {
+export default function PlaceCard({ layer, layers, place, data, shapes, names, persian, onLayer, onClear, onOpen }) {
   const title = place ? place.name : names.whole
   const words = SHAPE_WORDS[layer.shape]
   const source = place ? place.row : data.total
@@ -35,8 +35,8 @@ export default function PlaceCard({ layer, place, data, shapes, names, persian, 
           <span /><span>Villages</span><span>Sites</span>
           <span className="im-national">{place && <><i />{names.national}</>}</span>
         </p>
-        <p className="im-step"><span>Total</span><Sizes size={sizeOf(source, 'total')} /></p>
-        {LAYERS.map((step) => (
+        <p className="im-step"><span>{names.total}</span><Sizes size={sizeOf(source, 'total')} /></p>
+        {layers.map((step) => (
           <Step key={step.key} step={step} row={source} national={place ? figuresOf(data.total, step.key).rate : null}
             nationalName={names.national} pressed={step.key === layer.key} onClick={() => onLayer(step.key)} />
         ))}

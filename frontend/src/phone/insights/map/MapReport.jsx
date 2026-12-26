@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { FORMS, LAYERS, STATES, fileName, pendingSelection, titleOf } from '../../../pages/insights/map/coverageMap'
+import { FORMS, STATES, fileName, layerWords, pendingSelection, titleOf } from '../../../pages/insights/map/coverageMap'
 import { makePdf, placeParams } from '../../../pages/insights/map/useMapExport'
 import { useMapModel } from '../../../pages/insights/map/useMapModel'
 import { useMapView } from '../../../pages/insights/map/useMapView'
@@ -13,7 +13,6 @@ import StatusDetails from '../status/StatusDetails'
 import { MapPicture, PlacesPage } from './MapPages'
 
 const PLACE_KEYS = { province: 'province', region: 'region' }
-const LAYER_WORDS = LAYERS.map(({ key, tab }) => ({ value: key, label: tab }))
 const KINDS = [{ value: 'excel', label: 'Excel' }, { value: 'pdf', label: 'PDF' }]
 
 /** Excel of the server, or the PDF that the phone draws from this page. */
@@ -37,7 +36,7 @@ export default function MapReport() {
   const showOnMap = (id) => write(changed(params, { page: 'map', [PLACE_KEYS[layer.shape]]: id }), { push: true })
   const tools = (
     <div className="pn-tools">
-      <Pick label="Map of" options={LAYER_WORDS} value={layer.key} onChange={view.setLayer} />
+      <Pick label="Map of" options={layerWords(view.layers)} value={layer.key} onChange={view.setLayer} />
       <Words label="Show" options={STATES} value={measure.state} onChange={(state) => view.setMeasure({ state })} />
       <Words label="Show as" options={FORMS} value={measure.form} onChange={(form) => view.setMeasure({ form })} />
     </div>

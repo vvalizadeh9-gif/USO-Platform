@@ -12,14 +12,13 @@ import CoverageMap from './CoverageMap'
 import MapDetails from './MapDetails'
 import PlaceCard from './PlaceCard'
 import PlacesList from './PlacesList'
-import { FORMS, LAYERS, STATES, firstSort, nextSort } from './coverageMap'
+import { FORMS, STATES, firstSort, layerWords, nextSort } from './coverageMap'
 import { useMapExport } from './useMapExport'
 import { driftNote, useMapModel } from './useMapModel'
 import { useMapView } from './useMapView'
 import '../../../styles/map-page.css'
 
 const NO_PARAMS = {}
-const LAYER_WORDS = LAYERS.map(({ key, tab }) => ({ value: key, label: tab }))
 const FILES = [
   { key: 'excel', name: 'Excel', hint: 'Provinces, CRA regions, villages' },
   { key: 'pdf', name: 'PDF', hint: 'This map on one A4 page' },
@@ -49,7 +48,7 @@ export default function MapPage() {
   return (
     <InsightsPage
       title="Map"
-      switcher={<WordSwitch label="Map of" options={LAYER_WORDS} value={layer.key} onChange={view.setLayer} />}
+      switcher={<WordSwitch label="Map of" options={layerWords(view.layers)} value={layer.key} onChange={view.setLayer} />}
       filters={(
         <>
           <WordSwitch label="Show" options={STATES} value={measure.state} onChange={(state) => view.setMeasure({ state })} />
@@ -87,7 +86,7 @@ function Board({ model, view, paused, onOpen }) {
     <div className="im-board" data-testid="map-page">
       <CoverageMap {...shared} max={max} band={band} notes={<DriftNote provinces={data.provinces} />}
         onBand={(i) => setBand((now) => (now === i ? null : i))} />
-      <PlaceCard layer={layer} place={place} data={data} shapes={rows.length} names={names}
+      <PlaceCard layer={layer} layers={view.layers} place={place} data={data} shapes={rows.length} names={names}
         persian={layer.shape === 'province' ? place?.id : undefined} onLayer={view.setLayer} onClear={() => choose(null)} onOpen={onOpen} />
       <PlacesList {...shared} unplaced={unplaced} total={total} sort={sort} onSort={(key) => setSort((now) => nextSort(now, key))} />
     </div>

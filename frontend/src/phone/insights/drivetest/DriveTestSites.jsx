@@ -3,7 +3,7 @@ import { FEATURE, can } from '../../../lib/access'
 import { siteRecordPath } from '../../../lib/explorerLinks'
 import { count } from '../../../pages/drivetest/format'
 import { chipsOf, selectsOf, useNames } from '../../../pages/drivetest/siteFilters'
-import { FIGURES, FIGURE_FILTERS, cellText, columnsFor, filtersFor, isOwnFigure } from '../../../pages/drivetest/siteListModel'
+import { FIGURE_FILTERS, cellText, columnsFor, figuresFor, filtersFor } from '../../../pages/drivetest/siteListModel'
 import { useSiteQuery } from '../../../pages/drivetest/useSiteQuery'
 import { BarHead } from '../../kit/Heads'
 import ExportButton from '../../lists/ExportButton'
@@ -19,7 +19,7 @@ const FIRST = new Set(['villages'])
 
 /** The filters the computer has for this figure, and what each may be. */
 function fieldsOf({ bucket, query, names, data, isContractor }) {
-  const figures = Object.entries(FIGURES).filter(([key]) => isContractor || !isOwnFigure(key)).map(([value, label]) => ({ value, label }))
+  const figures = Object.entries(figuresFor(isContractor)).map(([value, label]) => ({ value, label }))
   return [
     { key: 'bucket', label: 'Figure', value: bucket, normal: bucket, options: figures },
     ...selectsOf({ bucket, isContractor, names, data }).map(([key, label, all, options]) => ({ key, label, value: query[key] ?? '', options: [{ value: '', label: all }, ...options] })),
@@ -29,8 +29,8 @@ function fieldsOf({ bucket, query, names, data, isContractor }) {
 
 /** The columns of the computer's list, the days at the end of the row.
  * @returns {import('../../lists/List').RowView} */
-function rowOf(site, bucket) {
-  const columns = columnsFor(bucket).filter(({ key }) => !FIRST.has(key)).map((column) => ({ column, text: cellText(column, site) })).filter(({ text }) => text !== '—')
+function rowOf(site, bucket, isContractor) {
+  const columns = columnsFor(bucket, isContractor).filter(({ key }) => !FIRST.has(key)).map((column) => ({ column, text: cellText(column, site) })).filter(({ text }) => text !== '—')
   const [last] = columns.filter(({ column }) => column.days).slice(-1)
   const rest = columns.filter((one) => one !== last).map(({ column, text }) => (['province', 'contractor', 'current_stage', 'problem_categories'].includes(column.key) ? text : `${column.label} ${text}`))
   return {
@@ -49,7 +49,7 @@ export default function DriveTestSites() {
     const gone = changes.bucket ? FIGURE_FILTERS.filter((key) => !filtersFor(changes.bucket).includes(key)) : []
     write(changed(params, { ...changes, ...Object.fromEntries(gone.map((key) => [key, null])) }))
   }
-  const title = FIGURES[bucket] ?? 'Sites', size = `${count(list.total)} ${list.total === 1 ? 'site' : 'sites'}`
+  const title = figuresFor(isContractor)[bucket] ?? 'Sites', size = `${count(list.total)} ${list.total === 1 ? 'site' : 'sites'}`
   const chips = chipsOf(list.data?.filters_applied ?? query).map(({ label }) => label)
   const file = { title, note: `${size}, the same columns as on the computer`, name: `drive-test-${bucket}.xlsx`, path: '/drive-test/sites/export', params: query }
   return (
@@ -57,7 +57,7 @@ export default function DriveTestSites() {
       foot={can(user, FEATURE.EXPORTS) && list.total > 0 && <ExportButton file={file} count={list.total} unit="sites" />}>
       <ActiveFilters fields={fields} onChange={change} />
       <p className="pn-pads pn-lead" role="status">{list.data ? [size, ...chips].join(', ') : ' '}</p>
-      <List list={list} label={title} rowOf={(site) => rowOf(site, bucket)} />
+      <List list={list} label={title} rowOf={(site) => rowOf(site, bucket, isContractor)} />
       <Filters fields={fields} onChange={change} />
     </Screen>
   )

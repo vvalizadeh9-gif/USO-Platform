@@ -15,6 +15,8 @@ Two rules worth knowing before reading the numbers:
   Ongoing, Problematic) cannot be rebuilt: CPM overwrites the DT status with
   no date. Agreed with Vahid on 9 Dec 2026: the split is always today's and
   the response says so (``status_today_only``).
+* **A contractor account** has no On air: its sites count from the day they
+  were assigned to it (``counted_from``), under the same ``on_air`` keys.
 """
 from __future__ import annotations
 
@@ -46,7 +48,6 @@ from app.services.drive_test_analytics import (
     is_ongoing,
     is_problematic,
     onair_date,
-    onair_month,
     own_contractor_id,
     problematic_since,
 )
@@ -92,6 +93,10 @@ DRILL_KEYS = (
 #: The drill keys that only make sense on drive-tested sites.
 DONE_KEYS = frozenset({"year_tested", "dt_month"})
 ROOTS = ("onair", "dtdone", "pending")
+
+#: The date a site enters the counts by: on air for staff, its assignment for
+#: a contractor account.
+FROM_ON_AIR, FROM_ASSIGNMENT = "on_air", "assignment"
 
 
 # ------------------------------------------------------------------ counting
@@ -181,6 +186,15 @@ def next_month_start(year: int, month: int) -> date:
 
 
 # ------------------------------------------------------------------ the cut
+def assigned_on(wi: WorkItem, contractor_id: int) -> date | None:
+    """The day the site first came to this contractor. An assignment recorded
+    after the drive test was done dates nothing: it came by the test's day."""
+    days = [a.assigned_at.date() for a in wi.assignments if a.contractor_id == contractor_id and a.assigned_at]
+    if is_dt_done(wi) and wi.dt_date_gregorian is not None:
+        days.append(wi.dt_date_gregorian)
+    return min(days, default=None)
+
+
 @dataclass(frozen=True)
 class AsOf:
     """When the totals are read: today, or the end of a past Shamsi year."""
@@ -196,11 +210,9 @@ class AsOf:
     def is_today(self) -> bool:
         return self.end is None
 
-    def on_air(self, wi: WorkItem) -> bool:
-        if self.end is None:
-            return True
-        launched = onair_date(wi)
-        return launched is not None and launched <= self.end
+    def counts(self, came_on: date | None) -> bool:
+        """Whether a site that came in on this day is counted by then."""
+        return self.end is None or (came_on is not None and came_on <= self.end)
 
     def done(self, wi: WorkItem) -> bool:
         if not is_dt_done(wi):
@@ -225,8 +237,8 @@ class DriveTestDashboard:
         self._user = user
         self._province_id = province_id
         # A contractor account always sees its own work only, whatever it asks.
-        own = own_contractor_id(user)
-        self._contractor_id = own if own is not None else contractor_id
+        self._own_id = own_contractor_id(user)
+        self._contractor_id = self._own_id if self._own_id is not None else contractor_id
         self._analytics = DriveTestAnalytics(db, user, province_id=province_id)
         self._touched: list[WorkItem] | None = None
         self._items: list[WorkItem] | None = None
@@ -241,6 +253,14 @@ class DriveTestDashboard:
     def contractor_id(self) -> int | None:
         """The contractor filter in force (always their own for a contractor)."""
         return self._contractor_id
+
+    @property
+    def counted_from(self) -> str:
+        return FROM_ON_AIR if self._own_id is None else FROM_ASSIGNMENT
+
+    def _came_on(self, wi: WorkItem) -> date | None:
+        """The day a site enters the counts (:attr:`counted_from`)."""
+        return onair_date(wi) if self._own_id is None else assigned_on(wi, self._own_id)
 
     # ---- loading
     def _touched_items(self) -> list[WorkItem]:
@@ -290,6 +310,7 @@ class DriveTestDashboard:
             "year": year,
             "as_of_today": as_of.is_today,
             "status_today_only": not as_of.is_today,
+            "counted_from": self.counted_from,
             "today": {
                 "year": cur_year,
                 "month": cur_month,
@@ -307,7 +328,7 @@ class DriveTestDashboard:
         states = _Buckets()
         for wi in self.items():
             v = self.villages(wi)
-            if as_of.on_air(wi):
+            if as_of.counts(self._came_on(wi)):
                 on_air.add(v)
                 if as_of.done(wi):
                     done.add(v)
@@ -357,13 +378,14 @@ class DriveTestDashboard:
         return [{flow: tally.as_dict() for flow, tally in book.items()} for book in books]
 
     def _placed(self, carry_undated: bool = False) -> tuple[_Buckets, _Buckets, Tally]:
-        """On air and DT done by month. With ``carry_undated`` (the as-of-today
-        views), a site with no launch or DT date is put in the opening balance,
+        """On air (or assigned) and DT done by month. With ``carry_undated`` (the as-of-today
+        views), a site with no such date is put in the opening balance,
         so the open month's pending at end equals the Pending tile."""
         on_by, done_by, unplaced = _Buckets(), _Buckets(), Tally()
         for wi in self.items():
             v = self.villages(wi)
-            period = onair_month(wi)
+            came_on = self._came_on(wi)
+            period = None if came_on is None else jalali.to_shamsi(came_on)
             if period is None:
                 unplaced.add(v)
                 if carry_undated:
@@ -488,7 +510,7 @@ class DriveTestDashboard:
 
     def describe_drill(self, root: str, filters: list[tuple[str, str]]) -> list[str]:
         """The panel's breadcrumb as text, for an export's header block."""
-        crumbs = [ROOT_LABELS[root]]
+        crumbs = ["Assignment" if root == "onair" and self._own_id is not None else ROOT_LABELS[root]]
         for key, value in filters:
             wanted = None if value == "" else value
             labels = self._labels(key, [_typed(key, wanted)])
@@ -497,7 +519,7 @@ class DriveTestDashboard:
 
     def _drill_base(self, year: int | None, root: str) -> list[WorkItem]:
         as_of = AsOf.for_year(year)
-        return [wi for wi in self.items() if as_of.on_air(wi) and _in_root(root, wi, as_of)]
+        return [wi for wi in self.items() if as_of.counts(self._came_on(wi)) and _in_root(root, wi, as_of)]
 
     def _narrow(
         self, items: list[WorkItem], filters: list[tuple[str, str]]
@@ -542,12 +564,15 @@ class DriveTestDashboard:
         elif "state" not in used and len(states) > 1:
             specs.append(("state", "By status", True))
         elif len(states) == 1:
-            specs += _single_state_sections(next(iter(states)), used)
+            specs += [
+                spec for spec in _single_state_sections(next(iter(states)), used)
+                if spec[0] != "time_on_air" or self._own_id is None
+            ]
         if items and STATE_DONE not in states:
             specs.append(("age", "How long it has waited", False))
         if "province" not in used:
             specs.append(("province", "By province", True))
-        if not on_air and "contractor" not in used and own_contractor_id(self._user) is None:
+        if not on_air and "contractor" not in used and self._own_id is None:
             specs.append(("contractor", "By contractor", True))
         return [self._section(items, *spec) for spec in specs]
 

@@ -46,7 +46,7 @@ from app.models.data_import import SOURCE_IMPORT
 from app.models.workitem import Assignment, Site, Village, WorkItem
 from app.services.acceptance_cases import sync as acceptance_sync
 from app.services.acceptance_cases.sync import at_noon
-from app.services import acceptance_tokens as tokens
+from app.services import cpm_acceptance
 from app.services import evidence_store
 from app.services import cpm_columns as C
 from app.services.audit import record_audit
@@ -57,6 +57,10 @@ from app.services.performance import onair_history
 from app.services.submissions import sightings
 
 logger = logging.getLogger(__name__)
+
+_TECHNOLOGIES = ("2G", "3G", "4G")
+#: The two authorities, as the CPM columns and ``Acceptance`` fields name them.
+_AUTHORITY_FIELDS = ("ict", "cra")
 
 
 def letter_cutoff(today: _date_cls) -> tuple[int, int]:
@@ -118,6 +122,8 @@ class CpmImportService:
         self._created_wi_keys: set[tuple[str, str]] = set()
         self._seen_existing_wi_keys: set[tuple[str, str]] = set()
         self._changed_wi_keys: set[tuple[str, str]] = set()
+        # Work items whose site-level fields this file has already given.
+        self._stated_wi_keys: set[tuple[str, str]] = set()
         # Village codes seen this import per work item key (for removed-village
         # detection on re-import).
         self._seen_village_codes: dict[tuple[str, str], set] = {}
@@ -278,6 +284,10 @@ class CpmImportService:
             acceptance_workflow.recompute_authority_statuses(
                 self._db, list(self._acceptance_touched)
             )
+            self._db.flush()
+            acceptance_sync.drop_outdated_imports(
+                self._db, {village.id for village in self._acceptance_touched}
+            )
 
         # The fallback on-air dates for Roles Performance: the first import
         # that saw each site and village on air. Same transaction as the batch.
@@ -345,6 +355,7 @@ class CpmImportService:
         site_type = C.clean(self._get(raw, C.COL["site_type"]))
         if site_code is None or site_type is None:
             return  # unusable row
+        site_code = C.own_site_code(site_code, self._get(raw, C.COL["village_code"]))
 
         if not C.is_pure_target(self._get(raw, C.COL["target_flag"])):
             # Anything that is not exactly هدف — every اقماری variant and the
@@ -408,7 +419,9 @@ class CpmImportService:
         incoming = self._master_fields(raw)
 
         if wi is not None:
-            if not self._seed_mode:
+            if not self._seed_mode and wi_key not in self._stated_wi_keys:
+                # The site's first row speaks for it, as on the first import.
+                self._stated_wi_keys.add(wi_key)
                 self._detect_requested_tech_change(wi, wi_key, incoming)
                 self._apply_non_tracked_fields(wi, incoming)
             self._fill_dt_sc(wi, raw)
@@ -439,6 +452,7 @@ class CpmImportService:
         self._apply_site_sc(wi, raw)
         self._db.add(wi)
         self._work_items[wi_key] = wi
+        self._stated_wi_keys.add(wi_key)
         self._villages[wi_key] = {}
         return wi, True, False
 
@@ -449,7 +463,7 @@ class CpmImportService:
         self._seen_village_codes.setdefault(wi_key, set()).add(code)
         existing = self._villages.setdefault(wi_key, {})
 
-        village = existing.get(code)
+        village = existing.get(code) or self._take_from_shared_site(wi, wi_key, code)
         if village is not None:
             # Only pure هدف rows get this far, so this refresh exists for one
             # case: a village stored by an older, laxer import (e.g. as
@@ -486,6 +500,25 @@ class CpmImportService:
                 added=self._village_data(raw, code),
                 removed=None,
             )
+
+    def _take_from_shared_site(
+        self, wi: WorkItem, wi_key: tuple[str, str], code: str | None
+    ) -> Village | None:
+        """A "No Site ID" village an older import put, with all the others,
+        on one shared site: moved to its own site, with everything it holds."""
+        if code is None or not C.is_unnumbered(wi_key[0]):
+            return None
+        shared_key = next(
+            (k for k, held in self._villages.items()
+             if k[1] == wi_key[1] and C.is_shared_unnumbered(k[0]) and code in held), None)
+        if shared_key is None:
+            return None
+        village = self._villages[shared_key].pop(code)
+        village.work_item = wi
+        self._villages[wi_key][code] = village
+        if not self._villages[shared_key]:
+            self._work_items[shared_key].deleted_at = _dt.now(timezone.utc)
+        return village
 
     # ---- change detection / accumulation ----
     def _detect_requested_tech_change(
@@ -531,12 +564,20 @@ class CpmImportService:
 
     def _detect_removed_villages(self) -> None:
         """Flag villages present in the DB but absent from this import file."""
+        numbered = set().union(*(
+            codes for (site_code, _type), codes in self._seen_village_codes.items()
+            if not C.is_unnumbered(site_code)
+        ))
         for wi_key, existing in self._villages.items():
             if wi_key in self._created_wi_keys:
                 continue  # brand-new this run — nothing to remove
-            if wi_key not in self._seen_village_codes:
-                continue  # work item not touched this import — leave alone
-            seen = self._seen_village_codes[wi_key]
+            seen = self._seen_village_codes.get(wi_key)
+            if seen is None:
+                # Not touched this import — leave alone, unless its village
+                # now has a real site ID: then it is in the file twice over.
+                if not C.is_unnumbered(wi_key[0]):
+                    continue
+                seen = existing.keys() - numbered
             for code, village in existing.items():
                 if code not in seen:
                     # Code and name (UEP-28): applying the removal deletes the
@@ -777,7 +818,8 @@ class CpmImportService:
           file with an empty acceptance cell never downgrades an approval.
         * A verdict already decided in the app is never overwritten, whatever
           the cell says. The app is the system of record.
-        * Otherwise a recognised value (see ``_approval``) sets the status.
+        * Otherwise the ICT / CRA Status column decides, then the technology
+          cells (:mod:`app.services.cpm_acceptance`).
         * Missing per-tech rows are created (defaulting to Pending) so all three
           technologies are always represented.
         """
@@ -787,11 +829,9 @@ class CpmImportService:
             "cra": self._recent_letter_day(self._get(raw, self._history["cra_letter_date"])),
         }
         by_tech = {a.technology: a for a in village.acceptances}
-        for tech, ict_key, cra_key in (
-            ("2G", "ict_2g", "cra_2g"),
-            ("3G", "ict_3g", "cra_3g"),
-            ("4G", "ict_4g", "cra_4g"),
-        ):
+        requested = acceptance_workflow.requested_technologies(village)
+        verdicts = {a: self._row_verdicts(raw, a, requested) for a in _AUTHORITY_FIELDS}
+        for tech in _TECHNOLOGIES:
             acc = by_tech.get(tech)
             if acc is None:
                 acc = Acceptance(
@@ -800,21 +840,27 @@ class CpmImportService:
                 village.acceptances.append(acc)
                 by_tech[tech] = acc
 
-            # A verdict already decided in the app is never overwritten by the
-            # workbook. From this release the app is the system of record for
-            # acceptance and the CPM file carries no acceptance data at all, so
-            # this only ever fires on a stale cell left in some future file —
-            # which must not be allowed to undo a coordinator's decision.
-            ict_val = C.clean(self._get(raw, self._history[ict_key]))
-            if ict_val is not None and acc.ict_source != _APP_SOURCE:
-                acc.ict_status = self._approval(ict_val, tech)
-                self._acceptance_touched.add(village)
-            cra_val = C.clean(self._get(raw, self._history[cra_key]))
-            if cra_val is not None and acc.cra_source != _APP_SOURCE:
-                acc.cra_status = self._approval(cra_val, tech)
-                self._acceptance_touched.add(village)
+            for authority in _AUTHORITY_FIELDS:
+                self._apply_verdict(acc, authority, verdicts[authority].get(tech), village)
             for authority, day in letter_days.items():
                 self._date_approval(acc, authority, day, village)
+
+    def _row_verdicts(self, raw: list, authority: str, requested: list[str]) -> dict[str, str]:
+        def cell(name: str) -> str | None:
+            return C.clean(self._get(raw, self._history[f"{authority}_{name}"]))
+
+        return cpm_acceptance.verdicts(
+            cell("status"), {tech: cell(tech.lower()) for tech in _TECHNOLOGIES}, requested,
+        )
+
+    def _apply_verdict(self, acc: Acceptance, authority: str, verdict: str | None, village: Village) -> None:
+        """Write what the row states. A verdict decided in the app always wins."""
+        if verdict is None or getattr(acc, f"{authority}_source") == _APP_SOURCE:
+            return
+        setattr(acc, f"{authority}_status", verdict)
+        if verdict != cpm_acceptance.APPROVED:
+            setattr(acc, f"{authority}_date", None)
+        self._acceptance_touched.add(village)
 
     def _apply_cpm_status(self, raw: list, village: Village) -> None:
         """UEP-64: keep CPM's ICT Status / CRA Status text (BA, BI) for
@@ -844,36 +890,6 @@ class CpmImportService:
         if day is None or day > self._today:
             return None
         return day if jalali.to_shamsi(day) >= self._letter_cutoff else None
-
-    # Values (case-insensitive) that a field team may type to mean approved or
-    # rejected. Anything unrecognised falls through to Pending. Kept permissive
-    # because these come straight from hand-edited Excel cells.
-    #
-    # They live in services/acceptance_tokens.py because the Mojri tracker
-    # importer reads the same kind of hand-typed cell and must read the same
-    # vocabulary. Two copies would not fail, they would drift: one importer
-    # would learn a spelling the other never did. The yes side, including the
-    # tech-name convention, is ``tokens.is_positive``; the no side is kept
-    # under its old name so the call site below reads as it always did.
-    _REJECTED_TOKENS = tokens.REJECTED_TOKENS
-
-    @classmethod
-    def _approval(cls, cell: str | None, tech: str) -> str:
-        """Map a raw acceptance cell to Approved | Rejected | Pending.
-
-        Accepts the technology name itself ("2G" in the 2G column) as approved —
-        the original CPM convention — plus a broad set of natural English/Persian
-        approval and rejection tokens. The approved side is
-        ``acceptance_tokens.is_positive``, shared with the Mojri importer.
-        """
-        if cell is None:
-            return "Pending"
-        low = str(cell).strip().lower()
-        if tokens.is_positive(low, tech):
-            return "Approved"
-        if low in cls._REJECTED_TOKENS:
-            return "Rejected"
-        return "Pending"
 
     # ---- lookup helpers (cache-only, no per-row queries) ----
     def _province_id(self, value: object) -> int | None:

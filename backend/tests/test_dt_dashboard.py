@@ -147,6 +147,14 @@ def test_a_contractor_sees_only_its_own_sites(client, world):
     assert [c["id"] for c in body["contractors"]] == [world["alfa"]]
 
 
+def test_a_contractor_counts_from_the_assignment_and_never_reads_on_air(client, world):
+    assert _get(client, world["alfa_user"])["counted_from"] == "assignment"
+    assert _get(client, world["admin"])["counted_from"] == "on_air"
+    r = client.get(f"{URL}/drill", headers=world["alfa_user"], params={"root": "onair"})
+    assert r.status_code == 200, r.text
+    assert "on air" not in r.text.lower()
+
+
 def test_a_past_year_is_rebuilt_from_dates_and_flags_the_split(client, world):
     body = _get(client, world["admin"], year="1400")
     assert body["status_today_only"] is True and body["as_of_today"] is False

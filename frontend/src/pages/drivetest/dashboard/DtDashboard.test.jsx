@@ -174,6 +174,14 @@ describe('DtDashboard', () => {
     expect(screen.queryByRole('button', { name: 'Gap, cumulative' })).toBeNull()
   })
 
+  it('counts a contractor from the assignment', async () => {
+    authUser.current = { ...PM, role: { name: 'Contractor' } }
+    change = (data) => ({ ...data, counted_from: 'assignment' })
+    await renderPage()
+    expect(screen.getByTestId('total-onair')).toHaveAccessibleName(/^Assignment:/)
+    expect(screen.getByTestId('dt-dashboard').textContent).not.toMatch(/on air/i)
+  })
+
   it('exports the page only for who may export', async () => {
     await renderPage()
     choose('Province', 'Kerman')

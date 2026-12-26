@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- **A contractor sees Assignment, not On air.** User note: "on air should be removed for contractor, it should be replaced with assignment"
+  - **Drive test and Map, on desktop and phones.** A contractor's sites count from the day they were assigned. The Map, its Excel and its PDF have no On air layer for a contractor; the first step is Assignment. The site list shows "Assigned on" and "Days assigned". Everybody else sees On air as before.
+
+- **The CPM numbers count what the file says.** User note: "make sure everything is counting correctly"
+  - **ICT and CRA.** The Status column decides: Pending and Remain are waiting, WF Letter is not approved, a Reject is rejected. A 0 in a technology cell is a blank. A later file can take back an approval that came from CPM; what was decided in UEP is kept.
+  - **No Site ID.** Each village without a site ID is a site of its own, in its own province. Before, all of them were one site in one province.
+  - **A site with rows that disagree** takes its stage from its first row on every import, not only on the first one.
+  - **Deploy:** backend and frontend images together; no migration. Import the CPM file again.
+
+- **Pending ICT and CRA acceptance follows the drive test contractor.** User note: "when we say contractor, it means DT contractor"
+  - **Rule.** A village's pending ICT and CRA acceptance is on the Home and in the ICT and CRA results of the site's drive test contractor (DT SC in CPM, or the drive test approved in UEP). That contractor files the letters. Where CPM names no DT SC or says "Site SC", only the PM and the coordinators follow it. The site contractor never has it.
+  - **No change:** the PM sees all, a coordinator every contractor in their provinces, a Viewer has no pending work on the landing page and reads it in Insights.
+
 - **Contractors start at zero: drive tests finished in CPM are not work to do.** User note: "everything must be zero at the beginning for contractors"
   - **Cause.** The CPM import keeps the assignment date of a site whose drive test is Done, as an assignment. The drive test lists read that assignment as open work, late from its old date.
   - **Rule.** A Done site whose assignment came from an import, with nothing tested in UEP, is finished: it is not in a contractor's Drive tests, the PM's and coordinators' "DT with contractors", the "With contractor" tab, the assign panel's open sites, or any late count, and its stage stays DT Done. An assignment made in UEP on a Done site, for villages added later, is still work.

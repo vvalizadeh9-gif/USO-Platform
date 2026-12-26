@@ -51,6 +51,12 @@ STEPS = (
 )
 
 
+def steps_for(payload: dict) -> tuple[Step, ...]:
+    """The map's layers. A contractor has no On air: its sites are assigned."""
+    own = payload["lens_label"] == gaps.LENS_LABELS[kpi.LENS_CONTRACTOR]
+    return tuple(step for step in STEPS if not (own and step.key == gaps.STRETCH_ONAIR))
+
+
 @dataclass(frozen=True, slots=True)
 class MapExport:
     content: bytes
@@ -79,14 +85,14 @@ def _step_columns(step: Step) -> list[Column]:
     ]
 
 
-def _place_columns(label: str, *, with_region: bool) -> list[Column]:
+def _place_columns(label: str, steps: Iterable[Step], *, with_region: bool) -> list[Column]:
     region = [Column("CRA region", lambda r: r.get("region"))] if with_region else []
     return [
         Column(label, lambda r: r["name"], _NAME_WIDTH),
         *region,
         Column("Total sites", lambda r: r["detail"]["delivery"]["assigned"]["sites"]),
         Column("Total villages", lambda r: r["detail"]["delivery"]["assigned"]["villages"]),
-        *(column for step in STEPS for column in _step_columns(step)),
+        *(column for step in steps for column in _step_columns(step)),
     ]
 
 
@@ -150,10 +156,11 @@ def build(db: Session, user, *, province: str | None = None, region: str | None 
     place = _chosen(payload, province, region)
     total = {**payload["total"], "name": OWN_AREA if payload["scoped"] else NATIONAL}
 
+    steps = steps_for(payload)
     book = Workbook(write_only=True)
-    add_sheet(book, SHEET_PROVINCES, _place_columns("Province", with_region=True),
+    add_sheet(book, SHEET_PROVINCES, _place_columns("Province", steps, with_region=True),
               _place_rows(payload["provinces"]), total)
-    add_sheet(book, SHEET_REGIONS, _place_columns("CRA region", with_region=False),
+    add_sheet(book, SHEET_REGIONS, _place_columns("CRA region", steps, with_region=False),
               _place_rows(payload["regions"]), total)
     _add_villages(book, place_villages(db, user, *(place or ())))
     buffer = BytesIO()

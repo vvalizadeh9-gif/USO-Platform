@@ -25,7 +25,15 @@ export const LAYERS = Object.freeze([
   { key: 'cra', tab: 'CRA', name: 'CRA approved', pending: 'CRA pending', shape: 'region', unit: 'villages', of: 'drive-tested villages', tone: 'done' },
   { key: 'both', tab: 'Accepted', name: 'Accepted', pending: 'Not accepted yet', shape: 'province', unit: 'villages', of: 'drive-tested villages', tone: 'done' },
 ])
-export const layerOf = (key) => LAYERS.find((l) => l.key === key) ?? LAYERS.find((l) => l.key === 'dt')
+/** A contractor has no On air: its sites count from their assignment. */
+const OWN_LAYERS = Object.freeze(LAYERS.filter((l) => l.key !== 'onair').map((l) => (l.key === 'dt' ? { ...l, of: 'assigned sites' } : l)))
+export const layersFor = (isContractor) => (isContractor ? OWN_LAYERS : LAYERS)
+export const layerOf = (key, isContractor = false) => {
+  const layers = layersFor(isContractor)
+  return layers.find((l) => l.key === key) ?? layers.find((l) => l.key === 'dt')
+}
+/** The switch of the page: one word per layer. */
+export const layerWords = (layers) => layers.map(({ key, tab }) => ({ value: key, label: tab }))
 
 export const SHAPE_WORDS = Object.freeze({
   province: { one: 'province', many: 'provinces', title: 'Provinces' },

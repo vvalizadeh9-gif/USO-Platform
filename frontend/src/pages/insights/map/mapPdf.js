@@ -5,7 +5,7 @@ import interRegular from '../../../assets/fonts/pdf/Inter_400Regular.ttf?url'
 import interSemiBold from '../../../assets/fonts/pdf/Inter_600SemiBold.ttf?url'
 import poppinsSemiBold from '../../../assets/fonts/pdf/Poppins_600SemiBold.ttf?url'
 import {
-  BANDS, LAYERS, SHAPE_WORDS, bandNames, baseLine, figuresOf, fmtNumber, fmtShare, fmtValue, isBehind, shortName, sizeOf,
+  BANDS, SHAPE_WORDS, bandNames, baseLine, figuresOf, fmtNumber, fmtShare, fmtValue, isBehind, shortName, sizeOf,
   sortRows, firstSort, titleOf, toneOf,
 } from './coverageMap'
 import { SEAS, placeLabels, seaBoxes } from './mapLabels'
@@ -173,7 +173,7 @@ function drawScale(pen, { rows, max, measure }) {
 }
 
 /** The steps card. @returns {number} where it ends */
-function drawSteps(pen, { layer, data, place, names }) {
+function drawSteps(pen, { layer, layers, data, place, names }) {
   const { colours } = pen
   const { x, width } = COLUMN
   const [right, villages, sites, bars] = [x + width, x + 47, x + 60, x + 64]
@@ -186,7 +186,7 @@ function drawSteps(pen, { layer, data, place, names }) {
   pen.write('Sites', sites, y, { color: colours.sub, align: 'right' })
   if (place) pen.write(`| ${names.national}`, right, y, { color: colours.sub, align: 'right' })
   y += 5.5
-  for (const step of [{ key: 'total', name: 'Total' }, ...LAYERS]) {
+  for (const step of [{ key: 'total', name: names.total }, ...layers]) {
     const size = sizeOf(row, step.key)
     if (step.key === layer.key) pen.chosen(x, y - 3.7, width, 5.2)
     pen.write(step.name, x, y)

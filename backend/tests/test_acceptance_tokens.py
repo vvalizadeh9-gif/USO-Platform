@@ -59,13 +59,14 @@ def test_is_positive(token, tech, expected):
         ("yes", "4G", "Approved"),
         ("3G", "2G", "Pending"),
         ("no", "2G", "Rejected"),
+        ("0", "2G", "Pending"),
         (None, "2G", "Pending"),
     ],
 )
 def test_the_cpm_importer_reads_a_cell_through_the_shared_rule(cell, tech, expected):
-    from app.services.cpm_import import CpmImportService
+    from app.services import cpm_acceptance
 
-    assert CpmImportService._approval(cell, tech) == expected
+    assert cpm_acceptance.cell_verdict(cell, tech) == expected
 
 
 def test_the_mojri_importer_reads_a_cell_through_the_shared_rule():
@@ -74,12 +75,11 @@ def test_the_mojri_importer_reads_a_cell_through_the_shared_rule():
     from openpyxl import Workbook
 
     from app.models.mojri import IN_TRACKER
-    from app.services import mojri_tracker
-    from app.services.cpm_import import CpmImportService
+    from app.services import cpm_acceptance, mojri_tracker
 
     sheet = Workbook().active
     for tech in mojri_tracker.TEMPLATE_TECHS:
         for value in ("yes", tech, tech.lower(), "تایید"):
             sheet.cell(row=2, column=1, value=value)
-            assert CpmImportService._approval(value, tech) == "Approved"
+            assert cpm_acceptance.cell_verdict(value, tech) == "Approved"
             assert mojri_tracker._read_cell(sheet, 2, 1, tech) == IN_TRACKER, (value, tech)

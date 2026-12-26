@@ -10,7 +10,7 @@ mutation happens here, only when a PM accepts. Three change types are handled:
 from __future__ import annotations
 
 import json
-from datetime import date
+from datetime import date, datetime, timezone
 
 from sqlalchemy.orm import Session
 
@@ -18,7 +18,7 @@ from app.core import audit_actions
 from app.models.acceptance import CpmChangeRequest
 from app.models.workitem import Village, WorkItem
 from app.services.audit import record_audit
-from app.services.cpm_columns import is_pure_target
+from app.services.cpm_columns import is_pure_target, is_unnumbered
 from app.services.drive_test_analytics import is_dt_done
 from app.services.explorer_village_history import removed_code
 from app.services.dt_workflow import reopen_for_new_villages
@@ -116,8 +116,19 @@ def _apply_village_qty(db: Session, cr: CpmChangeRequest, user_id: int | None = 
             db.delete(village)
 
     db.flush()
+    _retire_if_unnumbered(db, wi)
     if brand_new and is_dt_done(wi):
         _reopen_drive_test(db, wi, cr, user_id)
+
+
+def _retire_if_unnumbered(db: Session, wi: WorkItem) -> None:
+    """A "No Site ID" site is only its village: once CPM lists that village
+    under a real site ID, nothing is left of it."""
+    if not is_unnumbered(wi.site.site_code if wi.site else None):
+        return
+    db.expire(wi, ["villages"])
+    if not wi.villages:
+        wi.deleted_at = datetime.now(timezone.utc)
 
 
 def _is_brand_new_target(db: Session, wi: WorkItem, v: dict) -> bool:

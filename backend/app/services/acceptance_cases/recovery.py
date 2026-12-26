@@ -3,7 +3,7 @@
 The owner writes what was fixed. The case stays rejected, with the same owner
 and the same days, and waits in ICT/CRA validation until a PM or coordinator
 
-* **approves**: back to waiting with the site contractor, for a new letter; or
+* **approves**: back to waiting with the contractor, for a new letter; or
 * **sends it back**: the same owner's work again, with the reason.
 
 A PM's or coordinator's own recovery needs no approval. This module is the

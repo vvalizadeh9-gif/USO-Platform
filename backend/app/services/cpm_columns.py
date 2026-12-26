@@ -163,6 +163,31 @@ def clean(value: object) -> str | None:
     return text
 
 
+# ----- Planned villages with no site yet (column M: "No Site ID") -----
+#: What CPM writes until a site has its ID. It is not an ID: each of these
+#: villages is its own site, coded as CPM's own column B does.
+NO_SITE_ID = "No Site ID"
+
+
+def is_unnumbered(site_code: str | None) -> bool:
+    """A site CPM has not given an ID yet, shared or per village."""
+    return " ".join((site_code or "").split()).lower().startswith(NO_SITE_ID.lower())
+
+
+def is_shared_unnumbered(site_code: str | None) -> bool:
+    """The one "No Site ID" site older imports made for all of them."""
+    return " ".join((site_code or "").split()).lower() == NO_SITE_ID.lower()
+
+
+def own_site_code(site_code: str, village_code: object) -> str:
+    """The code a row's site is stored under: its ID, or for a village with
+    no site yet "No Site ID-<village code>"."""
+    village = clean(village_code)
+    if village is None or not is_shared_unnumbered(site_code):
+        return site_code
+    return f"{NO_SITE_ID}-{village}"
+
+
 # The only classification that is imported, and the only one the Acceptance
 # dashboard counts — one gate, used in both places. Every other value in the
 # column is ignored on import; the row is counted and dropped:

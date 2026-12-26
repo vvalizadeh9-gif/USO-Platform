@@ -18,6 +18,11 @@ export const FIGURES = {
   assigned_pending: 'Assigned, not tested yet',
 }
 export const isOwnFigure = (bucket) => bucket.startsWith('assigned_')
+/** The figures an account may pick. A contractor has no On air: those sites
+ * are the ones it holds now. */
+export const figuresFor = (isContractor) => (isContractor
+  ? { ...FIGURES, onair: 'Assigned now' }
+  : Object.fromEntries(Object.entries(FIGURES).filter(([key]) => !isOwnFigure(key))))
 
 const PLACE = ['province_id', 'contractor_id']
 const FILTERS_FOR_BUCKET = {
@@ -53,6 +58,8 @@ const ALL = {
   stage: { key: 'current_stage', label: 'Stage' },
   launch: { key: 'launch_date', label: 'On air since' },
   sinceLaunch: { key: 'days_since_launch', label: 'Days on air', days: true },
+  assigned: { key: 'assignment_date', label: 'Assigned on', sortable: false },
+  sinceAssigned: { key: 'days_since_assignment', label: 'Days assigned', days: true },
   waiting: { key: 'age_band', label: 'Waiting', sortable: false },
   problemDays: { key: 'days_problematic', label: 'Stuck for', days: true },
   problem: { key: 'problem_categories', label: 'Problem', sortable: false },
@@ -75,8 +82,12 @@ const COLUMNS_FOR_BUCKET = {
   ongoing: [...START, 'stage', 'launch', 'sinceLaunch', 'waiting', 'round'],
 }
 
+/** A contractor counts from the assignment, not from on air. */
+const OWN_COLUMN = { launch: 'assigned', sinceLaunch: 'sinceAssigned' }
+
 /** The columns that say something for this figure; the export has all of them. */
-export const columnsFor = (bucket) => (COLUMNS_FOR_BUCKET[bucket] ?? MIXED).map((name) => ALL[name])
+export const columnsFor = (bucket, isContractor = false) => (COLUMNS_FOR_BUCKET[bucket] ?? MIXED)
+  .map((name) => ALL[(isContractor && OWN_COLUMN[name]) || name])
 
 /** A dash, never a zero: "no open fix" is not "open for 0 days". */
 export function cellText(column, row) {

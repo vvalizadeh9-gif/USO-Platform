@@ -26,7 +26,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from datetime import date, datetime, time
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -276,6 +276,38 @@ def _existing(db: Session, village_ids=None) -> set[tuple[int, str]]:
     if village_ids is not None:
         stmt = stmt.where(AcceptanceCase.village_id.in_(list(village_ids)))
     return set(db.execute(stmt).all())
+
+
+def drop_outdated_imports(db: Session, village_ids: set[int]) -> int:
+    """Delete these villages' cases that nobody has worked on and that an
+    import has since contradicted, such as an approval CPM takes back. The
+    next :func:`ensure_cases` opens them again from today's status."""
+    if not village_ids:
+        return 0
+    rows = db.execute(
+        select(AcceptanceCase.id, AcceptanceCase.authority, AcceptanceCase.state,
+               AcceptanceCase.village_id, Village.ict_status, Village.cra_status)
+        .join(Village, Village.id == AcceptanceCase.village_id)
+    ).all()
+    outdated = {
+        case_id for case_id, authority, state, village_id, ict, cra in rows
+        if village_id in village_ids and state != state_for_status(ict if authority == "ICT" else cra)
+    }
+    dropped = 0
+    for ids in _chunks(sorted(outdated)):
+        events = db.execute(
+            select(AcceptanceCaseEvent.case_id, AcceptanceCaseEvent.meta)
+            .where(AcceptanceCaseEvent.case_id.in_(ids))
+        ).all()
+        untouched = set(ids) - {cid for cid, meta in events if "backfill" not in (meta or {})}
+        db.execute(delete(AcceptanceCaseEvent).where(AcceptanceCaseEvent.case_id.in_(untouched)))
+        db.execute(delete(AcceptanceCase).where(AcceptanceCase.id.in_(untouched)))
+        dropped += len(untouched)
+    return dropped
+
+
+def _chunks(ids: list[int], size: int = 5000):
+    return (ids[start:start + size] for start in range(0, len(ids), size))
 
 
 def ensure_cases(db: Session, today: date | None = None, work_item_ids=None) -> int:

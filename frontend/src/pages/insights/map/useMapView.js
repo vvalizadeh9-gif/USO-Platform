@@ -1,6 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { DEFAULT_MEASURE, layerOf, measureOf } from './coverageMap'
+import { useAuth } from '../../../context/AuthContext'
+import { DEFAULT_MEASURE, layerOf, layersFor, measureOf } from './coverageMap'
 
 /** The address key of the chosen place, by the shape the layer is drawn in. */
 const PLACE_KEYS = { province: 'province', region: 'region' }
@@ -12,7 +13,9 @@ const PLACE_KEYS = { province: 'province', region: 'region' }
  */
 export function useMapView() {
   const [params, setParams] = useSearchParams()
-  const layer = layerOf(params.get('tab'))
+  const { user } = useAuth()
+  const isContractor = user?.role?.name === 'Contractor'
+  const layer = layerOf(params.get('tab'), isContractor)
   const { state, form } = measureOf(params.get('measure'))
   const place = params.get(PLACE_KEYS[layer.shape])
 
@@ -49,5 +52,5 @@ export function useMapView() {
     }),
   }), [write])
   const measure = useMemo(() => ({ state, form }), [state, form])
-  return { layer, measure, place, ...actions }
+  return { layer, layers: layersFor(isContractor), isContractor, measure, place, ...actions }
 }

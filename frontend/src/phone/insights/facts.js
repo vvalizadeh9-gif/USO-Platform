@@ -2,7 +2,7 @@
 // where it comes from, and how it is read. The sums are the reports' own.
 import { fmtCount } from '../../components/insights-kit/format'
 import { totalsOf as budgetTotals, inT, viewOf } from '../../pages/budget/model'
-import { totalsOf as testTotals } from '../../pages/drivetest/dashboard/model'
+import { cameName, totalsOf as testTotals } from '../../pages/drivetest/dashboard/model'
 import { figuresOf, fmtShare, layerOf, rowsFor } from '../../pages/insights/map/coverageMap'
 import { byPlace } from '../../pages/insights/ranking/model'
 import { totalsOf as acceptanceTotals } from '../../pages/reports/accDashboard/model'
@@ -13,7 +13,7 @@ const whole = (n) => `${Math.round(n ?? 0)}%`
 export const FACTS = {
   dashboards: {
     path: '/drive-test/dashboard',
-    factOf: (data) => { const [, tested] = testTotals(data).lead; return [fmtCount(tested.value), `${whole(tested.percent)} of on air`] },
+    factOf: (data) => { const [, tested] = testTotals(data).lead; return [fmtCount(tested.value), `${whole(tested.percent)} of ${cameName(data).toLowerCase()}`] },
   },
   'acceptance-dashboard': {
     path: '/acceptance/dashboard',

@@ -49,8 +49,9 @@ from app.models.acceptance_case import (
 )
 from app.models.acceptance_workflow import REVIEW_RETURNED, AcceptanceSubmission
 from app.models.reference import Contractor, Province, User
-from app.models.workitem import Assignment, DriveTest, Site, Village, WorkItem
+from app.models.workitem import Site, Village, WorkItem
 from app.services import acceptance_universe
+from app.services import cpm_columns as C
 from app.services.acceptance_workflow import visible_villages
 from app.services.my_work_scope import onair_clause
 from app.services.visibility import visible_work_item_ids
@@ -93,36 +94,19 @@ def require_kind(user: User) -> str:
     return kind
 
 
-def drove_in_app() -> ColumnElement[bool]:
-    """UEP-34: the site's drive test in force was approved in the app, and its
-    drive-test contractor held an assignment when it was submitted -- the SQL
-    reading of ``drive_test_completion.submitting_assignment``. A later
-    imported drive test supersedes the app's, which ends the rule."""
-    submitted = func.coalesce(DriveTest.submitted_at, DriveTest.created_at)
-    return exists(
-        select(DriveTest.id)
-        .join(Assignment, Assignment.work_item_id == DriveTest.work_item_id)
-        .where(
-            DriveTest.work_item_id == WorkItem.id,
-            DriveTest.status == "Approved",
-            DriveTest.is_active.is_(True),
-            DriveTest.source == "app",
-            Assignment.contractor_id == WorkItem.dt_sc_contractor_id,
-            Assignment.assigned_at <= submitted,
-            or_(Assignment.returned_at.is_(None), Assignment.returned_at > submitted),
-        )
-    ).correlate(WorkItem)
+def _site_sc_id() -> ColumnElement:
+    """The id of the "Site SC" row: CPM's way of saying the site contractor did
+    the drive test (UEP-70). It names no company, so no basket is its own."""
+    row = aliased(Contractor)
+    return select(func.max(row.id)).where(row.name == C.SITE_SC).scalar_subquery()
 
 
 def case_contractor() -> ColumnElement:
-    """The contractor whose basket a site's cases are in: who did its approved
-    in-app drive test (UEP-34), else the CPM site contractor, else the CPM
-    drive-test contractor (the master field is filled by the next import)."""
-    return func.coalesce(
-        case((drove_in_app(), WorkItem.dt_sc_contractor_id)),
-        WorkItem.site_contractor_id,
-        WorkItem.dt_sc_contractor_id,
-    )
+    """The contractor whose basket a site's cases are in: the drive-test
+    contractor, from CPM's DT SC or the drive test approved in UEP. None when
+    there is none or DT SC says "Site SC": the PM and coordinators follow
+    those. The site contractor never has it."""
+    return func.nullif(WorkItem.dt_sc_contractor_id, _site_sc_id())
 
 
 def fileable_villages(user: User, db: Session) -> Select:
