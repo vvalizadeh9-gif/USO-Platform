@@ -158,7 +158,7 @@ def test_returned_drive_test_goes_back_to_the_contractor():
         return SimpleNamespace(
             drive_tests=[SimpleNamespace(id=1, is_active=True, status=dt_status)],
             assignments=[SimpleNamespace(id=1, is_active=True, returned_at=None)],
-            hc_tasks=[], health_checks=[],
+            hc_tasks=[], health_checks=[], dt_status="Ongoing",
         )
 
     assert derive_stage(work_item("Submitted")) == STAGE_DT_SUBMITTED

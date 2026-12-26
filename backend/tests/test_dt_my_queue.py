@@ -10,7 +10,7 @@ Run with:  cd backend && pytest tests/test_dt_my_queue.py -q
 import io
 import os
 import sys
-from datetime import date
+from datetime import date, datetime, timezone
 
 import pytest
 
@@ -397,3 +397,40 @@ def test_an_unknown_tab_gets_400(client, world):
         params={"tab": "anything-else"},
     )
     assert r.status_code == 400, r.text
+
+
+@pytest.mark.parametrize("dt_status, source, owed", [
+    ("Done", "import", False),        # finished before UEP: only a date in history
+    ("Done", "app", True),            # assigned again for villages added later
+    ("Problematic", "import", True),  # an imported assignment still to be tested
+])
+def test_a_drive_test_finished_before_uep_is_nobodys_work(client, world, dt_status, source, owed):
+    """Every list and count agrees, and the site's stage stays DT Done."""
+    from app.models.workitem import Assignment, WorkItem
+    from app.services.workflow import STAGE_ASSIGNED, STAGE_DT_DONE, derive_stage
+
+    before = _counts(client, "my_alpha")["todo"]
+    wi_id, code = _fresh_site(world, "CPMDONE")
+    db = SessionLocal()
+    try:
+        wi = db.get(WorkItem, wi_id)
+        wi.dt_status = dt_status
+        wi.assignments.append(Assignment(
+            assignment_type="official", contractor_id=world["alpha_id"], source=source,
+            assigned_at=datetime(2026, 8, 10, 12, tzinfo=timezone.utc),
+        ))
+        db.commit()
+        assert derive_stage(wi) == (STAGE_ASSIGNED if owed else STAGE_DT_DONE)
+    finally:
+        db.close()
+
+    assert (code in _codes(_queue(client, "my_alpha", "todo"))) is owed
+    assert _counts(client, "my_alpha")["todo"] == before + owed
+
+    staff = _login(client, "my_pm")
+    listed = client.get("/api/v1/hc/queues/dt-in-progress", headers=staff).json()
+    assert (code in _codes(listed)) is owed
+    counts = client.get("/api/v1/hc/queues/counts", headers=staff).json()
+    assert counts["dt_in_progress"] == len(listed)
+    tests = client.get("/api/v1/drive-test/tests", headers=staff, params={"tab": "with"}).json()
+    assert (code in _codes(tests["rows"])) is owed

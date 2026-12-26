@@ -21,7 +21,7 @@ from app.services import pipeline
 from app.services.action_queues import sla
 from app.services.tech_parser import parse_technologies
 from app.services.visibility import visible_work_item_ids
-from app.services.workflow import refresh_stage
+from app.services.workflow import finished_before_uep, refresh_stage
 
 #: The configured queues whose SLA each clock reads.
 HC_CHECK_QUEUE = "hc_in_check"
@@ -343,7 +343,8 @@ def tests_list(
     """Site-based Tests list. One row per site with an official DT assignment:
 
     * ``review`` -- its active drive test is Submitted;
-    * ``with`` -- assigned and nothing submitted for this round yet;
+    * ``with`` -- assigned and nothing submitted for this round yet (not a site
+      whose drive test was finished before UEP);
     * ``reviewed`` -- its latest drive test was Approved or sent back.
 
     Aging is assignment → submission for a submitted site, assignment → now
@@ -379,6 +380,8 @@ def tests_list(
         elif dt is not None and dt.status == "Approved":
             tab_key, end = "reviewed", sla.as_datetime(dt.submitted_at) or now
         elif assignment.returned_at is not None:
+            continue
+        elif finished_before_uep(wi.dt_status, assignment, dt):
             continue
         else:
             # Includes a sent-back site: a new round with the same contractor.

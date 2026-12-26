@@ -174,9 +174,8 @@ def test_is_pure_target():
 
 def test_approval_token_parsing():
     """The parser accepts natural English/Persian tokens, not just the tech name."""
-    from app.services.cpm_import import CpmImportService
+    from app.services.cpm_acceptance import cell_verdict as approve
 
-    approve = CpmImportService._approval
     assert approve("approved", "2G") == "Approved"
     assert approve("Approved", "3G") == "Approved"
     assert approve("2G", "2G") == "Approved"        # original tech-name convention

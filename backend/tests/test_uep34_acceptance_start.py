@@ -299,7 +299,8 @@ def test_the_contractor_change_is_audited_with_old_and_new(client, who):
 
 
 @pytest.mark.parametrize("dt,builder,owner", [
-    (None, None, "No contractor"), ("B", None, "Uep34 B"), ("B", "C", "Uep34 C"),
+    (None, None, "No contractor"), ("B", None, "Uep34 B"), ("B", "C", "Uep34 B"),
+    (None, "C", "No contractor"),
 ])
 def test_no_assignment_keeps_the_current_contractor(client, who, dt, builder, owner):
     """The PM submits a site nobody is assigned to: nothing is guessed."""
@@ -346,17 +347,79 @@ def test_a_cpm_re_import_keeps_the_drive_test_contractor(client, who):
     assert _dt_contractor(wi_id) == IDS["A"]
 
 
-def test_a_later_imported_drive_test_ends_the_in_app_basket_rule(client, who):
-    """Admin > Data import supersedes the app's drive test: the site contractor
-    holds the cases again, as for every site without an in-app approval."""
+def test_the_drive_test_contractor_keeps_the_cases_over_the_builder(client, who):
+    """With or without an in-app approval in force, the cases follow the
+    drive-test contractor, never the company that built the site."""
     wi_id, (village,) = _site(builder="C")
     drive_test_id = _approve_site(client, who, wi_id)
     db = SessionLocal()
     db.get(DriveTest, drive_test_id).is_active = False
     db.commit()
     db.close()
-    assert village in _inbox(client, who["C"])
-    assert village not in _inbox(client, who["A"])
+    assert village in _inbox(client, who["A"])
+    assert village not in _inbox(client, who["C"])
+
+
+def _site_sc() -> int:
+    from app.models.reference import Contractor
+    from app.services import cpm_columns as C
+
+    db = SessionLocal()
+    row = db.execute(select(Contractor).where(Contractor.name == C.SITE_SC)).scalar_one_or_none()
+    if row is None:
+        row = Contractor(name=C.SITE_SC, type="drive_test")
+        db.add(row)
+        db.commit()
+    IDS["Site SC"] = row.id
+    db.close()
+    return IDS["Site SC"]
+
+
+def _waiting(client, headers) -> int:
+    groups = client.get(f"{API}/me/home", headers=headers).json()["groups"]
+    return sum(t["count"] for g in groups for t in g["tickets"] if t["queue_key"] == "ict_case_waiting")
+
+
+@pytest.mark.parametrize("dt,builder,holder", [
+    ("B", "C", "B"), ("B", None, "B"), (None, "C", None), ("Site SC", "C", None),
+])
+def test_cpm_pending_acceptance_is_on_the_drive_test_contractors_home(client, who, dt, builder, holder):
+    """A site CPM reports Done: its pending villages are on the Home of the
+    DT SC. Where CPM names none or says "Site SC", no contractor has them."""
+    _site_sc()
+    before = {c: _waiting(client, who[c]) for c in "ABC"}
+    _, villages = _site(assigned=None, dt=dt, builder=builder, dt_status="Done", villages=2)
+    assert set(villages) <= set(_inbox(client, who["pm"]))
+    for c in "ABC":
+        mine = c == holder
+        assert (set(villages) <= set(_inbox(client, who[c]))) is mine
+        assert _waiting(client, who[c]) - before[c] == (2 if mine else 0)
+
+
+def test_a_coordinator_sees_pending_acceptance_of_their_provinces_only(client, who):
+    """Every contractor's villages, but only inside the coordinator's provinces."""
+    from app.models.reference import Province
+
+    here, inside = _site(assigned=None, dt="B", dt_status="Done")
+    away, outside = _site(assigned=None, dt="B", dt_status="Done")
+    db = SessionLocal()
+    other = Province(name="Uep34 elsewhere")
+    db.add(other)
+    db.flush()
+    db.get(Site, db.get(WorkItem, away).site_id).province_id = other.id
+    coordinator = db.execute(select(User).where(User.username == "uep34_coord")).scalar_one()
+    coordinator.sees_all_provinces = False
+    coordinator.provinces = [db.get(Province, IDS["province"])]
+    db.commit()
+    try:
+        seen = set(_inbox(client, who["coord"]))
+        assert set(inside) <= seen and not set(outside) & seen
+        assert set(inside + outside) <= set(_inbox(client, who["pm"]))
+    finally:
+        coordinator.sees_all_provinces = True
+        coordinator.provinces = []
+        db.commit()
+        db.close()
 
 
 def test_home_rail_and_inbox_counts_match(client, who):
@@ -445,12 +508,12 @@ def test_the_migration_counts_cases_it_moves(client, who):
     from app.services import drive_test_repair
 
     wi_id, _ = _approved_before_uep34(builder="C", villages=2)
-    _inbox(client, who["pm"])  # the old read path created the cases, in C's basket
+    _inbox(client, who["pm"])  # the old read path created the cases, in nobody's basket
     db = SessionLocal()
     counts = drive_test_repair.repair(db)
     db.commit()
     db.close()
-    # dt_sc was empty, so the site is "fixed", and its four cases move C -> A.
+    # dt_sc was empty, so the site is "fixed", and its four cases move to A.
     assert counts["fixed"] >= 1 and counts["moved"] >= 4
 
 

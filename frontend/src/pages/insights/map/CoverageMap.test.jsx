@@ -78,6 +78,18 @@ describe('the layers', () => {
   })
 })
 
+describe('a contractor', () => {
+  it('has no On air on the map: the first step is Assignment', async () => {
+    signedInAs('Contractor')
+    serve({ ...rankedMap(), scoped: true })
+    await open('?tab=onair')
+    expect(screen.getByRole('heading', { name: 'Drive-tested' })).toBeInTheDocument()
+    expect(within(steps()).getByText('Assignment')).toBeInTheDocument()
+    expect(screen.getByTestId('map-page').textContent).not.toMatch(/on air/i)
+    expect(screen.queryByRole('button', { name: 'On air' })).toBeNull()
+  })
+})
+
 describe('the two switches', () => {
   it('keep the state and the form in the address, and never say Left', async () => {
     await open('?tab=ict')

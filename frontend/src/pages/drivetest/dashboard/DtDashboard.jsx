@@ -47,7 +47,7 @@ export default function DtDashboard() {
       {!error && !data && <InsightsBones />}
       {!error && data && <Board data={data} page={page} isContractor={isContractor} onOpen={setDrill} paused={drill != null} />}
       {drill && (
-        <DetailsPanel drill={drill} setDrill={setDrill} scope={scope} currentYear={data?.today.year} unit={unit} onClose={close}
+        <DetailsPanel drill={drill} setDrill={setDrill} scope={scope} summary={data} unit={unit} onClose={close}
           onExport={mayExport ? exportSites : undefined} exporting={busy} />
       )}
     </InsightsPage>

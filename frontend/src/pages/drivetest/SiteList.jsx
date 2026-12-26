@@ -14,7 +14,7 @@ import { SiteCell } from '../dtapp/cells'
 import { SitePanelProvider } from '../dtapp/SitePanel'
 import { PAGE_SIZE } from './constants'
 import { count } from './format'
-import { FIGURES, cellText, columnsFor, filtersFor, isOwnFigure } from './siteListModel'
+import { cellText, columnsFor, figuresFor, filtersFor } from './siteListModel'
 import { chipsOf, selectsOf, useNames } from './siteFilters'
 import { useSiteQuery } from './useSiteQuery'
 import '../../styles/work-kit.css'
@@ -58,7 +58,7 @@ export default function SiteList() {
 
   const columns = useMemo(() => [
     { key: 'site_code', label: 'Site', className: 'sl-c-site', cell: (row) => <SiteCell site={row} /> },
-    ...columnsFor(bucket).map((column) => ({
+    ...columnsFor(bucket, isContractor).map((column) => ({
       ...column,
       label: column.hint ? <span title={column.hint}>{column.label}</span> : column.label,
       className: `sl-c-${column.key}${column.days || column.number ? ' is-number' : ''}`,
@@ -67,7 +67,7 @@ export default function SiteList() {
     { key: 'open', label: <span className="sr-only">Open</span>, sortable: false, className: 'sl-c-open', cell: (row) => (
       <Link to={siteRecordPath(row.work_item_id)} className="sl-open" aria-label={`Open site ${row.site_code || row.work_item_id} in Explorer`} title="Open in Explorer"><Glyph name="chevron" size={18} /></Link>
     ) },
-  ], [bucket])
+  ], [bucket, isContractor])
   const sorted = query.sort ?? ''
   const sort = { key: sorted.replace(/^-/, ''), dir: sorted.startsWith('-') ? -1 : 1 }
   const onSort = useCallback((key) => setFilter('sort', sorted === key ? `-${key}` : key), [sorted, setFilter])
@@ -77,7 +77,7 @@ export default function SiteList() {
       <InsightsPage title={data ? `${count(data.total)} ${data.total === 1 ? 'site' : 'sites'}` : 'Sites'} className={`dta-page sl-page${filtersFor(bucket).length > 3 ? ' is-full' : ''}`} back={DASHBOARD}
         onExport={() => file.save('/drive-test/sites/export', query, `drive-test-${bucket}.xlsx`)} exporting={file.busy} exportOff={!rows.length}
         switcher={(
-          <SelectField label="Figure" value={bucket} changed options={Object.entries(FIGURES).filter(([key]) => isContractor || !isOwnFigure(key)).map(([value, label]) => ({ value, label }))} onChange={setBucket} />
+          <SelectField label="Figure" value={bucket} changed options={Object.entries(figuresFor(isContractor)).map(([value, label]) => ({ value, label }))} onChange={setBucket} />
         )}
         filters={(
           <>

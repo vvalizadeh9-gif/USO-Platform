@@ -5,7 +5,7 @@ Three states, and the moves between them (§4.2):
     waiting  --approved-->   approved
     waiting  --rejected-->   rejected (with a reason and an owner)
     rejected --recovered-->  rejected (the recovery waits for approval)
-             --fixed------>  waiting  (approved: back to the site contractor)
+             --fixed------>  waiting  (approved: back to the contractor)
              --recovery_returned--> rejected (same owner, days go on)
     rejected --approved/rejected / reason or owner change--> as above
 
@@ -165,7 +165,7 @@ def return_recovery(db: Session, case: AcceptanceCase, actor: User, reason: str,
 def fix(db: Session, case: AcceptanceCase, actor: User, text: str | None, *,
         contractor: str | None = None, request_id: str | None = None,
         meta: dict | None = None) -> None:
-    """A recovery that counts: the case goes back to the site contractor for a
+    """A recovery that counts: the case goes back to the contractor for a
     new letter. Only ``recovery.py`` calls this, so no path skips the approval."""
     previous = case.category_id
     _enter(case, STATE_WAITING, BASKET_CONTRACTOR, None)

@@ -5,6 +5,8 @@ so the page's Sites/Villages toggle never needs a second request.
 """
 from __future__ import annotations
 
+from typing import Literal
+
 from pydantic import BaseModel
 
 from app.schemas import ProvinceOption
@@ -88,10 +90,13 @@ class DriveTestDashboard(BaseModel):
     year: int | None  # None = all years
     as_of_today: bool
     status_today_only: bool
+    #: What ``on_air`` counts by: a contractor account's sites count from their
+    #: assignment.
+    counted_from: Literal["on_air", "assignment"]
     today: Today
     totals: Totals
     periods: list[Period]
-    unplaced: Count  # on air with no launch date: not in the chart
+    unplaced: Count  # with no launch (or assignment) date: not in the chart
     pending: PendingBreakdown
     plan_available: bool
     provinces: list[ProvinceOption]

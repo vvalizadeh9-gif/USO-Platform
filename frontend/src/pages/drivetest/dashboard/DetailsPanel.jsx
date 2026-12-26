@@ -1,23 +1,24 @@
 import DetailsDrawer, { BreakdownSection, DrawerButtons } from '../../../components/insights-kit/DetailsDrawer'
 import { fmtCount, unitWord } from '../../../components/insights-kit/format'
 import { useFetch } from './hooks'
-import { ROOTS, deeper, drillParams, sectionsOf, siteListFor } from './model'
+import { deeper, drillParams, rootName, sectionsOf, siteListFor } from './model'
 
 /**
  * The sites behind one figure, broken down by the next questions. A row opens
  * that part, the path steps back, and the Excel file holds exactly the sites
- * counted at the top. `drill` is a selection of model.js.
+ * counted at the top. `drill` is a selection of model.js;
+ * `summary` is the dashboard's answer it was opened from.
  */
-export default function DetailsPanel({ drill, setDrill, scope, currentYear, unit, onClose, onExport, exporting }) {
+export default function DetailsPanel({ drill, setDrill, scope, summary, unit, onClose, onExport, exporting }) {
   const params = drillParams(drill, scope)
   const { data, error, fresh, reload } = useFetch('/drive-test/dashboard/drill', params)
   const shown = fresh ? data : null
   const path = [
-    { key: 'root', name: ROOTS[drill.root].name },
+    { key: 'root', name: rootName(drill.root, summary) },
     ...drill.filters.map(({ key, value, label }) => ({ key: `${key}:${value}`, name: label })),
   ]
   const into = (section, row) => setDrill(deeper(drill, section, row))
-  const list = siteListFor(drill, scope, currentYear)
+  const list = siteListFor(drill, scope, summary?.today.year)
   const footer = (onExport || list) && (
     <DrawerButtons onExport={onExport && (() => onExport(params))} exporting={exporting} main={list && 'Open site list'} to={list} />
   )

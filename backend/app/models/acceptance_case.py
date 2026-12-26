@@ -3,7 +3,7 @@
 A case is the Filing page's unit of work. It is always in exactly one of
 three states, and an open case always sits in exactly one basket:
 
-    waiting   the village's site contractor chases the authority
+    waiting   the village's contractor chases the authority
     rejected  its owner (``basket_role``) recovers it
     approved  done
 
@@ -48,7 +48,7 @@ STATES = (STATE_WAITING, STATE_REJECTED, STATE_APPROVED)
 OPEN_STATES = (STATE_WAITING, STATE_REJECTED)
 
 #: The basket of a waiting case, and of a rejection the contractor owns: the
-#: village's site contractor (resolved from the work item).
+#: village's contractor (``acceptance_cases.scope.case_contractor``).
 BASKET_CONTRACTOR = "Contractor"
 #: The project manager's own basket.
 BASKET_PM = "PM"
@@ -76,7 +76,7 @@ class AcceptanceRejectionCategory(Base):
     """Why an authority rejected, and who usually recovers it.
 
     Master data: seeded by the migration, never hard-coded. ``basket_role``
-    is a role name, or ``Contractor`` for the village's own site contractor;
+    is a role name, or ``Contractor`` for the village's own contractor;
     NULL means the person picks the owner ("Other"). ``authority`` is NULL for
     the reasons from before UEP-82, which only old cases still carry.
     """
@@ -113,7 +113,7 @@ class AcceptanceCase(Base):
     category_id: Mapped[int | None] = mapped_column(
         ForeignKey("acceptance_rejection_categories.id")
     )
-    #: Who holds an open case: ``Contractor`` (the site contractor), ``PM``,
+    #: Who holds an open case: ``Contractor`` (the village's own), ``PM``,
     #: or a team role. NULL for an approved case, and for a rejection that
     #: still needs its category (backfilled from before categories existed).
     basket_role: Mapped[str | None] = mapped_column(String(50))

@@ -21,6 +21,11 @@ export const ROOTS = {
   pending: { name: 'Pending', bucket: 'remaining' },
 }
 
+/** What a site is counted from: on air, or for a contractor's account the day
+ * it was assigned to them. The server says which. */
+export const cameName = (data) => (data?.counted_from === 'assignment' ? 'Assignment' : ROOTS.onair.name)
+export const rootName = (root, data) => (root === 'onair' ? cameName(data) : ROOTS[root].name)
+
 /** Age bands: the name in a tooltip or list, and the one under a column. */
 const AGES = {
   lte_1w: ['Up to 1 week', '≤ 1 wk'], w1_2: ['1 to 2 weeks', '1–2 wk'], w2_3: ['2 to 3 weeks', '2–3 wk'],
@@ -59,7 +64,8 @@ export function scopeParams({ year, provinceId, contractorId }) {
  * `percent` only draws the line: each is a share of the on-air sites. In a past
  * year the parts are today's: they are not a share of that year, nor its sum.
  */
-export function totalsOf({ totals, status_today_only: past }) {
+export function totalsOf(data) {
+  const { totals, status_today_only: past } = data
   const share = (count) => (totals.on_air.sites ? (count.sites / totals.on_air.sites) * 100 : 0)
   const card = (key, name, count, tone, icon, rest) => {
     const second = amount(count, otherUnit('sites'))
@@ -70,7 +76,7 @@ export function totalsOf({ totals, status_today_only: past }) {
   }
   return {
     lead: [
-      card('onair', ROOTS.onair.name, totals.on_air, 'tested', 'onAir'),
+      card('onair', cameName(data), totals.on_air, 'tested', data.counted_from === 'assignment' ? 'all' : 'onAir'),
       card('dtdone', ROOTS.dtdone.name, totals.dt_done, 'accepted', 'tested'),
     ],
     whole: card('pending', ROOTS.pending.name, totals.pending, 'remaining', 'remaining'),
@@ -153,7 +159,7 @@ const minus = (n) => `${n ? '−' : ''}${fmtCount(n)}`
 /** The month card's steps. The sum always closes: what was given to another
  * contractor is a step of its own when there is any. All years have no start. */
 export function stepsOf(month, { basket = false } = {}) {
-  if (month.all) return flow({ came: ['On air', month.onAir, fmtCount(month.onAir)], tested: month.done, end: month.end, now: 'Now' }).slice(1)
+  if (month.all) return flow({ came: [month.came, month.onAir, fmtCount(month.onAir)], tested: month.done, end: month.end, now: 'Now' }).slice(1)
   const now = month.open ? 'Now' : 'At end'
   if (!basket) return flow({ start: ['At start', month.start], came: ['On air', month.onAir], tested: month.done, end: month.end, now })
   const { held } = month
@@ -172,8 +178,8 @@ function flow({ start: [startName, start] = ['', 0], came: [cameName, came, came
 }
 
 /** All years as one "month" for the month card. */
-export const allYearsMonth = ({ totals }, unit) => ({
-  label: 'All years', all: true, onAir: val(totals.on_air, unit), done: val(totals.dt_done, unit), end: val(totals.pending, unit),
+export const allYearsMonth = (data, unit) => ({
+  label: 'All years', all: true, came: cameName(data), onAir: val(data.totals.on_air, unit), done: val(data.totals.dt_done, unit), end: val(data.totals.pending, unit),
 })
 
 // ---- what is pending -----------------------------------------------------

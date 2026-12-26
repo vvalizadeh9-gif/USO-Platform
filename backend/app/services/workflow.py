@@ -5,7 +5,9 @@ system can compute it. This keeps a single source of truth for stage logic.
 """
 from datetime import datetime, timezone
 
+from app.models.data_import import SOURCE_IMPORT
 from app.models.workitem import WorkItem
+from app.services import cpm_columns as C
 
 STAGE_NEW = "New"
 # A health check is out with a subcontractor. Between assignment and
@@ -40,6 +42,21 @@ STAGE_COORD_APPROVED = STAGE_DT_DONE
 
 #: A drive test the reviewer sent back (UEP-14 §3.5).
 DT_SENT_BACK_STATUSES = ("Returned", "Rejected")
+
+
+def finished_before_uep(dt_status: str | None, assignment, drive_test) -> bool:
+    """True when a site's assignment only records a drive test finished before
+    UEP: an import wrote it, the site is Done and nothing was tested in UEP.
+
+    Such an assignment keeps its date (Explorer, the dashboards) but nobody
+    owes work for it. One made in the app on a Done site, for villages CPM
+    added later, is real work.
+    """
+    return (
+        drive_test is None
+        and assignment.source == SOURCE_IMPORT
+        and C.normalize_dt_status(dt_status) == C.DT_STATUS_DONE
+    )
 
 
 def was_sent_back(wi: WorkItem) -> bool:
@@ -88,6 +105,8 @@ def derive_stage(work_item: WorkItem) -> str:
     if active_assignment is not None:
         if active_assignment.returned_at is not None:
             return STAGE_RETURNED
+        if finished_before_uep(work_item.dt_status, active_assignment, active_dt):
+            return STAGE_DT_DONE
         return STAGE_ASSIGNED
 
     # An open check outranks a finished one: a site on its second round is
