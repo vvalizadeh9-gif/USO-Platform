@@ -9,9 +9,10 @@
 #     prd-uep's quota and LimitRange, ready for Rancher's Import YAML;
 #   * uep-images-<sha>.tar.gz (+ .sha256) -- both images in one file, for
 #     carrying into a registry the cluster can reach.
-# All three are one downloadable artifact on the run's page, kept 30 days.
+# All three are one downloadable artifact on the run's page, kept 2 days. A
+# failed upload (storage quota) does not stop the push to the registry.
 #
-# Then it pushes the images:
+# The images are pushed from the build job itself:
 #   * to GitHub's registry, ghcr.io/<owner>/uep-backend and .../uep-frontend
 #     (the default, decided 23 Nov 2026). The cluster can pull them without a
 #     login only if the packages are public -- see KUBERNETES-RUNBOOK.md step 3;
@@ -52,6 +53,9 @@ jobs:
       (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     name: Build images and Kubernetes file
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
     outputs:
       tag: ${{ steps.tag.outputs.tag }}
     steps:
@@ -118,12 +122,39 @@ jobs:
           (cd out && sha256sum "uep-images-${TAG}.tar.gz" > "uep-images-${TAG}.tar.gz.sha256")
           ls -l out
 
+      # Straight from this job, so the images reach ghcr even when GitHub's
+      # artifact storage is full (26 Dec 2026: the upload below failed with
+      # "Artifact storage quota has been hit" and nothing was pushed).
+      - name: Push to GitHub's registry
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+          OWNER: ${{ github.repository_owner }}
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
+          owner=$(echo "$OWNER" | tr '[:upper:]' '[:lower:]')
+          for image in uep-backend uep-frontend; do
+            docker tag "${image}:${TAG}" "ghcr.io/${owner}/${image}:${TAG}"
+            docker push "ghcr.io/${owner}/${image}:${TAG}"
+          done
+          docker logout ghcr.io
+          {
+            echo "## Pushed to GitHub's registry"
+            echo "- \`ghcr.io/${owner}/uep-backend:${TAG}\`"
+            echo "- \`ghcr.io/${owner}/uep-frontend:${TAG}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # The artifact is a convenience (the Kubernetes file, the image archive
+      # for IT's registry). A full storage quota must not fail the build, and
+      # two days is enough: the images themselves live in the registry.
       - name: Upload the artifact
         uses: actions/upload-artifact@v4
+        continue-on-error: true
         with:
           name: uep-${{ steps.tag.outputs.tag }}
           path: out/
-          retention-days: 30
+          retention-days: 2
           if-no-files-found: error
 
       - name: Write the run summary
@@ -146,40 +177,6 @@ jobs:
             else
               echo "All site values are filled in."
             fi
-          } >> "$GITHUB_STEP_SUMMARY"
-
-  push-ghcr:
-    name: Push to GitHub's registry
-    needs: build
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: read
-      packages: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: uep-${{ needs.build.outputs.tag }}
-
-      - name: Load, tag and push
-        env:
-          TAG: ${{ needs.build.outputs.tag }}
-          OWNER: ${{ github.repository_owner }}
-          TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          ACTOR: ${{ github.actor }}
-        run: |
-          sha256sum -c "uep-images-${TAG}.tar.gz.sha256"
-          docker load -i "uep-images-${TAG}.tar.gz"
-          echo "$TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
-          owner=$(echo "$OWNER" | tr '[:upper:]' '[:lower:]')
-          for image in uep-backend uep-frontend; do
-            docker tag "${image}:${TAG}" "ghcr.io/${owner}/${image}:${TAG}"
-            docker push "ghcr.io/${owner}/${image}:${TAG}"
-          done
-          docker logout ghcr.io
-          {
-            echo "## Pushed to GitHub's registry"
-            echo "- \`ghcr.io/${owner}/uep-backend:${TAG}\`"
-            echo "- \`ghcr.io/${owner}/uep-frontend:${TAG}\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
   push-internal:
