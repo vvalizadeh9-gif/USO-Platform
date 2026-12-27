@@ -7,7 +7,9 @@ import AppShell from './AppShell'
 import { THEME_KEY } from './theme'
 import { userWithAccess } from '../test/seededAccess'
 
-const user = userWithAccess({ full_name: 'Test User', role: { name: 'PM' } })
+const as = (name) => userWithAccess({ full_name: 'Test User', role: { name } })
+let user = as('PM')
+vi.mock('../api/client', () => ({ default: { get: () => Promise.resolve({ data: { subscribed: true } }), put: vi.fn() } }))
 vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ user, logout: vi.fn(), mustChangePassword: false }) }))
 vi.mock('../context/ToastContext', () => ({ useToast: () => ({ error: vi.fn() }) }))
 vi.mock('../components/NotificationCenter', () => ({ default: () => null }))
@@ -26,16 +28,44 @@ const draw = (path) => render(
 )
 
 describe('the shell around a framed page', () => {
-  beforeEach(() => localStorage.setItem(THEME_KEY, 'dark'))
+  beforeEach(() => {
+    localStorage.setItem(THEME_KEY, 'dark')
+    user = as('PM')
+  })
 
   it('lists the Insights pages, marks the open one, and is light', () => {
     draw('/reports/acceptance')
     const bar = screen.getByRole('complementary', { name: 'Side bar' })
     expect(bar).toHaveClass('ik-side')
     expect(within(bar).getByRole('link', { current: 'page' })).toHaveTextContent('Acceptance')
-    expect(within(bar).getByRole('link', { name: 'Drive test Tested and waiting' })).toHaveAttribute('href', '/reports/drive-test')
+    expect(within(bar).getByRole('link', { name: 'Drive test' })).toHaveAttribute('href', '/reports/drive-test')
     expect(document.body).toHaveClass('light')
     expect(localStorage.getItem(THEME_KEY)).toBe('dark')
+  })
+
+  // UEP-102: the yellow side bar is the Viewer's only.
+  it('gives a Viewer the pages under their questions, with the Monday email', async () => {
+    user = as('Viewer')
+    draw('/reports/status')
+    const bar = screen.getByRole('complementary', { name: 'Side bar' })
+    expect(bar).toHaveClass('is-told')
+    expect(within(bar).getByRole('link', { current: 'page' })).toHaveAccessibleName('Status Why villages wait')
+    expect(await within(bar).findByRole('switch', { name: /Monday email/ })).toBeChecked()
+  })
+
+  it.each(['PM', 'Coordinator', 'Contractor', 'RegionalManager'])('gives %s the plain side bar', (role) => {
+    user = as(role)
+    draw('/reports/status')
+    const bar = screen.getByRole('complementary', { name: 'Side bar' })
+    expect(bar.className).toBe('ik-side')
+    expect(within(bar).getByRole('link', { current: 'page' })).toHaveAccessibleName('Status')
+    expect(within(bar).queryByRole('switch')).toBeNull()
+  })
+
+  it('keeps the Monday email for a PM who opens Rollout today', async () => {
+    draw('/rollout')
+    expect(await screen.findByRole('switch', { name: /Monday email/ })).toBeChecked()
+    expect(screen.getByRole('complementary', { name: 'Side bar' })).not.toHaveClass('is-told')
   })
 
   it.each(['/explorer', '/explorer/sites/7'])('has no side bar on %s, and is light', (path) => {

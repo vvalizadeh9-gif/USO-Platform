@@ -74,9 +74,10 @@ function ToldPages({ app, activePage, counts }) {
  * and the app's pages under their group captions, each with its open work
  * (UEP-82, the numbers of Home). Always open. Search, notifications and the
  * account are in the page's top bar. Pages not redesigned yet keep AppRail.
- * Insights stands on MTN yellow and says what each page shows (UEP-101).
+ * Pages under questions (pageGroups.js, for who starts on Rollout today) stand
+ * on MTN yellow and say what they show (UEP-101).
  * `home`: what the person's first page is called; `onHome`: it is open;
- * `foot`: at the end of the Insights bar.
+ * `foot`: at the end of the bar.
  */
 export default function InsightsSideBar({ app, activePage, counts = {}, home = 'Home', onHome = false, foot }) {
   const told = isTold(app)
@@ -97,7 +98,7 @@ export default function InsightsSideBar({ app, activePage, counts = {}, home = '
           ? <ToldPages app={app} activePage={activePage} counts={counts} />
           : <PlainPages app={app} activePage={activePage} counts={counts} />)}
       </nav>
-      {told && foot}
+      {foot}
     </aside>
   )
 }

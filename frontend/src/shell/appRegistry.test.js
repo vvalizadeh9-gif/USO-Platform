@@ -153,7 +153,7 @@ describe('Drive test rail without Dashboard', () => {
   it('labels and orders the Insights rail', () => {
     const insights = appsFor('PM').find((a) => a.id === 'insights')
     expect(insights.pages.map((p) => p.label)).toEqual([
-      'Drive test', 'Acceptance', 'Map', 'Budget', 'Status', 'Lifecycle gaps', 'Contractors', 'Ranking', 'Activity',
+      'Drive test', 'Acceptance', 'Status', 'Map', 'Activity', 'Ranking', 'Lifecycle gaps', 'Contractors', 'Budget',
     ])
   })
 })
@@ -225,7 +225,7 @@ describe('role access matrix in the registry', () => {
   const pagesBy = (role) => Object.fromEntries(appsFor(role).map((a) => [a.id, a.pages.map((p) => p.id)]))
 
   it('offers a Regional Manager exactly Explorer and the Insights pages of Roles performance', () => {
-    expect(pagesBy('RegionalManager')).toEqual({ explorer: ['explorer'], insights: ['map', 'status', 'gaps', 'activity'] })
+    expect(pagesBy('RegionalManager')).toEqual({ explorer: ['explorer'], insights: ['status', 'map', 'activity', 'gaps'] })
   })
 
   it.each(FIVE)('offers %s no Insights, Explorer, and only the Drive test pages it had', (role) => {
@@ -235,16 +235,14 @@ describe('role access matrix in the registry', () => {
     expect(appGroupsFor(role).map((g) => g.id)).not.toContain('insights')
   })
 
-  // UEP-101: how far are we, what is stuck, who delivers.
-  const FAR = ['dashboards', 'acceptance-dashboard', 'map']
-  const STUCK = ['status', 'gaps']
-  const WHO = ['contractors', 'ranking', 'activity']
+  // UEP-48: a flat Insights list.
+  const STAFF = ['dashboards', 'acceptance-dashboard', 'status', 'map', 'activity', 'ranking']
   it.each([
-    ['PM', [...FAR, 'budget', ...STUCK, ...WHO]],
-    ['Viewer', [...FAR, ...STUCK, ...WHO]],
-    ['Coordinator', [...FAR, ...STUCK, ...WHO]],
-    ['Contractor', [...FAR, ...STUCK, 'activity']],
-  ])('gives %s the Insights pages under their questions', (role, pages) => {
+    ['PM', [...STAFF, 'gaps', 'contractors', 'budget']],
+    ['Viewer', [...STAFF, 'gaps', 'contractors']],
+    ['Coordinator', [...STAFF, 'gaps', 'contractors']],
+    ['Contractor', [...STAFF.filter((id) => id !== 'ranking'), 'gaps']],
+  ])('gives %s the flat Insights list', (role, pages) => {
     expect(pagesBy(role).insights).toEqual(pages)
   })
 

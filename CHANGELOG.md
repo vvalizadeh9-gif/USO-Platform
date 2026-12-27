@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **UEP-102: the yellow side bar is the Viewer's only.** User note: "refine left side bar of viewer only, not other users, roll back those users to previous version"
+  - **Back as before UEP-101** for every other role: the white side bar of Insights, its order of pages (Drive test, Acceptance, Status, Map, Activity, Ranking, Lifecycle gaps, Contractors, Budget), Home's Apps, and Insights opening on Status for a regional manager. The order on phones is back too, for everybody.
+  - **Who has the yellow one:** whoever starts on Rollout today, so a role made in Admin with that start page has it too. The Rollout today page does not change.
+  - **Deploy:** frontend image only.
+
 - **UEP-101: Rollout today, drawn anew.** User note: "light to gold and yellow left panel is approved"
   - **One golden curve** in place of the funnel, from assigned to accepted. ICT and CRA stand side by side, because they work in parallel. Villages are the number everywhere, sites the second one. A step opens its Insights page.
   - **This month:** each tile has its sites and, where Monthly plan has an Internal PIP, how far it is ahead of or behind what is due by today. Drive tests are compared in sites, ICT and CRA in villages, as they are planned. On air has no plan and keeps its six months.

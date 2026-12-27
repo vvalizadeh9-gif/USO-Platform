@@ -98,7 +98,7 @@ Example: https://claude.ai/artifact/QaiPjYrGaGxYVwgRHRn5wG, source `../home-unit
 | Part | Value |
 |---|---|
 | Side bar | white, 208px at every screen size (`--uep-side-w`). Rows 36px (`--uep-side-row`), corner 10, name Inter 500 14/20 in `#5C5C57` (600 ink when current), icon 20px |
-| Side bar of Insights (UEP-101) | MTN yellow at the top, one band with the page. 256px (244 up to 1500px wide, 232 up to 1340; `--uep-ik-side-told`). Pages in white cards under the question they answer, each with a yellow 36px icon tile, its name and a line of what it shows (`section` and `line` in `shell/appRegistry.js`). Current page: ink with a yellow tile. From seven pages the cards share the height. Styles: `insights-side.css` |
+| Side bar of Insights for who starts on Rollout today, the Viewer (UEP-101, UEP-102) | Everybody else has the white side bar above. MTN yellow at the top, one band with the page. 256px (244 up to 1500px wide, 232 up to 1340; `--uep-ik-side-told`). Pages in white cards under the question they answer, each with a yellow 36px icon tile, its name and a line of what it shows (`QUESTIONS` in `shell/pageGroups.js`). Current page: ink with a yellow tile. From seven pages the cards share the height. Styles: `insights-side.css` |
 | Group caption | a heading: Inter 700 14/20 in ink, 14px above it |
 | Current page | solid `#FFCC00` with ink text. Hover on the others: `#F7F7F4` |
 | App name | ink tile 28px, corner 8, white icon, Poppins 600 16/24 |

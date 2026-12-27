@@ -1,4 +1,4 @@
-// The side bar of Insights (UEP-101): pages under the question they answer,
+// The side bar of who starts on Rollout today (UEP-101, UEP-102): pages under the question they answer,
 // each with a line of what it shows, and the Monday email at its foot.
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
@@ -12,9 +12,10 @@ const api = (await import('../api/client')).default
 const { APPS } = await import('./appRegistry')
 const InsightsSideBar = (await import('./InsightsSideBar')).default
 const MondayMail = (await import('./MondayMail')).default
-const { groupsOf } = await import('./pageGroups')
+const { groupsOf, withQuestions } = await import('./pageGroups')
 
-const insights = APPS.find((app) => app.id === 'insights')
+const plain = APPS.find((app) => app.id === 'insights')
+const insights = withQuestions(APPS).find((app) => app.id === 'insights')
 const show = (props) => render(<MemoryRouter><InsightsSideBar app={insights} {...props} /></MemoryRouter>)
 const bar = () => screen.getByRole('complementary', { name: 'Side bar' })
 
@@ -24,7 +25,7 @@ describe('the side bar of Insights', () => {
   it('has every page once, under its question, with what it shows', () => {
     show({ activePage: insights.pages[2], home: 'Rollout today' })
     expect(screen.getAllByRole('heading').map((h) => h.textContent)).toEqual(['How far are we?', 'What is stuck?', 'Who delivers?'])
-    expect(insights.pages.every((page) => page.section && page.line)).toBe(true)
+    expect(insights.pages.map((page) => page.id).sort()).toEqual(plain.pages.map((page) => page.id).sort())
     expect(within(bar()).getAllByRole('link')).toHaveLength(insights.pages.length + 2)
     expect(screen.getByRole('link', { name: 'Status Why villages wait' })).toHaveAttribute('href', '/reports/status')
     expect(screen.getByRole('link', { current: 'page' })).toHaveAccessibleName('Map Every province')
@@ -36,10 +37,14 @@ describe('the side bar of Insights', () => {
     expect(bar()).not.toHaveClass('is-full')
   })
 
-  it('leaves the side bar of the other apps as it is', () => {
-    show({ app: APPS.find((app) => app.id === 'drive-test'), foot: <p>foot</p> })
-    expect(bar()).not.toHaveClass('is-told')
-    expect(screen.queryByText('foot')).toBeNull()
+  it('is the plain list for everybody else, in the order of the registry', () => {
+    show({ app: plain })
+    expect(bar().className).toBe('ik-side')
+    expect(within(bar()).getAllByRole('link').slice(2).map((link) => link.textContent)).toEqual(plain.pages.map((page) => page.label))
+  })
+
+  it('leaves the other apps as they are', () => {
+    expect(withQuestions(APPS).filter((app) => app.id !== 'insights')).toEqual(APPS.filter((app) => app.id !== 'insights'))
   })
 
   it('makes one group of pages that follow each other under one caption', () => {

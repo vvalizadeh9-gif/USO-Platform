@@ -8,6 +8,7 @@ import { useAuth } from '../context/AuthContext'
 import AppRail from './AppRail'
 import InsightsSideBar from './InsightsSideBar'
 import MondayMail from './MondayMail'
+import { withQuestions } from './pageGroups'
 import { homeFor } from '../lib/roles'
 import { framedPage } from './framedPages'
 import { appRoute, appState, appsFor, locate } from './appRegistry'
@@ -89,16 +90,17 @@ export default function AppShell() {
     return () => setHeaders((n) => n - 1)
   }, [])
 
-  // While an administrator-issued password is outstanding every app answers
-  // 403, so none is offered.
-  const apps = useMemo(
-    () => (mustChangePassword ? [] : appsFor(user)),
-    [mustChangePassword, user],
-  )
   // UEP-55: Rollout today is the Viewer's home: it stands in Home's place in
-  // the side bar, over the pages of Insights.
+  // the side bar, over the pages of Insights. Only who starts there has the
+  // yellow side bar with these pages under questions (UEP-102).
   const rollout = location.pathname === '/rollout'
   const startsOnRollout = homeFor(user) === '/rollout'
+  // While an administrator-issued password is outstanding every app answers
+  // 403, so none is offered.
+  const apps = useMemo(() => {
+    if (mustChangePassword) return []
+    return startsOnRollout ? withQuestions(appsFor(user)) : appsFor(user)
+  }, [mustChangePassword, startsOnRollout, user])
   // A page shared by two apps (a dashboard in its own app and in Insights)
   // stays in the app the user opened: the link's state says which, else the
   // app last shown (kept for the tab, so a reload keeps it too).
