@@ -722,7 +722,7 @@ def test_staff_see_villages_until_both_sides_approve(client, username):
 
 def test_a_contractor_sees_their_own_unfinished_villages(client):
     acceptance = _home(client, "h_sc")["progress"]["acceptance"]
-    assert _parts(acceptance) == {"yours": 0, "elsewhere": 0, "waiting": 2}
+    assert _parts(acceptance) == {"both": 1, "ict_only": 0, "cra_only": 1}
 
 
 @pytest.mark.parametrize("username", ["h_power", "h_rm"])

@@ -64,10 +64,10 @@ contractors (`services/home_progress.py`); it is None for other roles.
   fixed, to assign for drive test, with the contractor, drive test to review.
   A contractor sees their own: health check to submit, drive test to do, sent
   back, waiting for review.
-- **Acceptance.** Villages ICT and CRA have not both approved, filed ones
-  included. Staff: both, ICT only, CRA only. Contractor: theirs to act on
-  (rejected in their basket, or returned), rejected and handled elsewhere (not
-  routed yet, with a team, or a recovery being checked), waiting on ICT or CRA.
+- **Acceptance.** Villages ICT and CRA have not both approved: waiting,
+  rejected and filed ones alike. The same three lines for staff and
+  contractors: both, ICT only, CRA only. A contractor's rejections and
+  returned filings that are theirs to act on keep their own rows below.
 - **Card.** Total, a bar by holder, one line per holder. Drive test also has
   "View all steps". Monthly plan uses the same layout over its own queues.
 - **Nothing is added to the totals.** To do and With others are still summed
