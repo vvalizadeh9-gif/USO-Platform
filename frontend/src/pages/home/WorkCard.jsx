@@ -65,8 +65,9 @@ function MojriRow({ ticket, filter }) {
   )
 }
 
-function CardHeader({ app, headingId, note }) {
+export function CardHeader({ groupKey, headingId, note }) {
   const { user } = useAuth()
+  const app = appById(CARD_APP[groupKey])
   // The arrow opens the app's first page this user may open.
   const openable = appsFor(user).find((a) => a.id === app.id)
   return (
@@ -92,6 +93,13 @@ function headerNote(groupKey, todo, othersHold) {
   return groupKey === 'acceptance' ? 'Waiting on ICT and CRA' : 'Waiting on others'
 }
 
+/** A queue's row, the reminder included. */
+export function TicketRow({ ticket, filter, onOpenQueue }) {
+  return ticket.holder === 'reminder'
+    ? <MojriRow ticket={ticket} filter={filter} />
+    : <QueueRow ticket={ticket} filter={filter} onOpen={onOpenQueue} />
+}
+
 function nothingText(filter) {
   if (filter === WAITING) return 'Nothing with others'
   return filter === 'no_date' ? 'Nothing without a date' : `Nothing ${statusLabel(filter).toLowerCase()} for you`
@@ -107,9 +115,7 @@ export default function WorkCard({ group, filter, index = 0, onOpenQueue }) {
   const all = cardSections(group.tickets)
   const { mine, theirs } = cardSections(group.tickets, filter)
   const rows = mine.length + theirs.length
-  const row = (t) => (t.holder === 'reminder'
-    ? <MojriRow key={t.queue_key} ticket={t} filter={filter} />
-    : <QueueRow key={t.queue_key} ticket={t} filter={filter} onOpen={onOpenQueue} />)
+  const row = (t) => <TicketRow key={t.queue_key} ticket={t} filter={filter} onOpenQueue={onOpenQueue} />
   return (
     <article
       className="uh-card uh-work-card"
@@ -117,7 +123,7 @@ export default function WorkCard({ group, filter, index = 0, onOpenQueue }) {
       data-card={group.key}
       style={{ '--i': index, '--rows': Math.max(rows, FULL_ROWS) }}
     >
-      <CardHeader app={appById(CARD_APP[group.key])} headingId={headingId}
+      <CardHeader groupKey={group.key} headingId={headingId}
         note={headerNote(group.key, ownTotal(group.tickets), all.theirs.length > 0)} />
       {mine.map(row)}
       {mine.length > 0 && theirs.length > 0 && (
