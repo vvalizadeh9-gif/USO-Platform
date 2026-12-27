@@ -63,7 +63,7 @@ function FollowCard({ ticked, days, asOf, busy, onRaise, onResend, onClear }) {
 export default function FollowUpView({ find }) {
   const { summary, decisions } = useSubmissions()
   const { mojri } = summary
-  const list = useLoad(() => api.fetchFollowUp().then((d) => withVillage(d.rows)), 'follow-up')
+  const list = useLoad(() => api.fetchFollowUp().then((d) => withVillage(d.rows)), 'follow-up', { memo: 'dt:follow-up' })
   useViewReload(list.reload)
   const rows = list.data ?? NO_ROWS
   const table = useListView(rows, { selects: SELECTS, values: VALUES, desc: DESC, sort: FIRST_SORT, find })

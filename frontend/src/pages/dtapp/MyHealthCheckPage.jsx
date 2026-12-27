@@ -58,7 +58,7 @@ const columnsOf = (view) => [
  * is normal, send (UEP-83).
  * @param {{ view: 'todo' | 'sent', onView: Function, taskId?: number, batchId?: number, find?: string }} props */
 export default function MyHealthCheckPage({ view, onView, taskId, batchId, find }) {
-  const list = useLoad(loadTasks, 'mine')
+  const list = useLoad(loadTasks, 'mine', { memo: 'dt:my-health-checks' })
   const all = list.data ?? NO_ROWS
   const rows = useMemo(() => all.filter((task) => Boolean(task.overall_result) === (view === 'sent')), [all, view])
   const table = useListView(rows, { selects: SELECTS, values: VALUES, sort: FIRST_SORT[view], isLate, find })

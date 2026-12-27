@@ -1,8 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Glyph from '../insights-kit/Glyph'
 import TickBox from './TickBox'
 import { useRowGlide } from './useRowGlide'
 
+/** The first rows, drawn as the page opens: about one screen. The rest of the
+ * first part follows without blocking, so a long list does not freeze. */
+const FIRST = 30
 /** Rows are drawn in parts of this size as the list is scrolled. */
 const CHUNK = 80
 const NEAR_END = 400
@@ -29,7 +32,8 @@ const always = () => true
 /** How many rows to draw: a first part, more when the end comes near, and
  * always as far as the chosen row. */
 function useGrowing(count, chosenAt, onNearEnd) {
-  const [limit, setLimit] = useState(CHUNK)
+  const [limit, setLimit] = useState(FIRST)
+  useEffect(() => { startTransition(() => setLimit((now) => Math.max(now, CHUNK))) }, [])
   const shown = Math.min(count, Math.max(limit, chosenAt + CHUNK / 2))
   const onScroll = useCallback((e) => {
     const el = e.currentTarget

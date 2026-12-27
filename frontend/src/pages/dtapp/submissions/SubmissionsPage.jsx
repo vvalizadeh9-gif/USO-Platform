@@ -49,7 +49,7 @@ function Panel({ panel, onClose, onSaved }) {
  * @param {{ view: string, onView: (view: string) => void, number?: number, onBatch: (number: number) => void, find?: string }} props
  */
 export default function SubmissionsPage({ view, onView, number, onBatch, find }) {
-  const figures = useLoad(api.fetchSummary, 'summary')
+  const figures = useLoad(api.fetchSummary, 'summary', { memo: 'dt:submissions-summary' })
   const cpm = useLoad(api.fetchCpmOnly, 'cpm-only')
   const [panel, setPanel] = useState(null)
   const viewReload = useRef(null)
