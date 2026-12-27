@@ -141,7 +141,7 @@ export default function ResultsPage({ view, onView, find: firstFind = '', late: 
   const readOnly = useReadOnly(FEATURE.HC_RESULTS)
   const [find, setFind] = useState(firstFind)
   const [late, setLate] = useState(firstLate)
-  const list = useLoad(() => api.get('/hc/batches', { params: { status: STATUS[view] } }).then((r) => r.data.rows), view)
+  const list = useLoad(() => api.get('/hc/batches', { params: { status: STATUS[view] } }).then((r) => r.data.rows), view, { memo: `dt:hc-batches:${view}` })
   const all = list.data ?? NO_ROWS
   const lateCount = all.filter(isLate).length
   const batches = late ? all.filter(isLate) : all

@@ -1,6 +1,7 @@
 // Data hooks for Roles Performance.
 import { useCallback, useEffect, useState } from 'react'
 import api from '../../../api/client'
+import { forget, keeper, peek } from '../../../lib/readMemory'
 import { describeBlobError, filenameFrom, saveBlob } from '../../../lib/download'
 
 function readError(err, fallback) {
@@ -16,17 +17,28 @@ function readError(err, fallback) {
 export function useRpData(path, params) {
   const key = JSON.stringify(params ?? {})
   const [attempt, setAttempt] = useState(0)
-  const [state, setState] = useState({ data: null, error: '', loading: true })
+  // A read made before shows its last answer while the new one is on its way.
+  const [state, setState] = useState(() => {
+    const data = peek(path, params ?? {}) ?? null
+    return { data, error: '', loading: data === null }
+  })
 
   useEffect(() => {
     let live = true
-    setState((s) => ({ data: s.data, error: '', loading: true }))
+    const asked = JSON.parse(key)
+    const keep = keeper(path, asked)
+    const seen = peek(path, asked)
+    setState((s) => ({ data: seen ?? s.data, error: '', loading: seen === undefined }))
     api
-      .get(path, { params: JSON.parse(key) })
-      .then((r) => live && setState({ data: r.data, error: '', loading: false }))
-      .catch((err) => live && setState({
-        data: null, error: readError(err, 'Could not load this view.'), loading: false,
-      }))
+      .get(path, { params: asked })
+      .then((r) => {
+        keep(r.data)
+        if (live) setState({ data: r.data, error: '', loading: false })
+      })
+      .catch((err) => {
+        forget(path, asked)
+        if (live) setState({ data: null, error: readError(err, 'Could not load this view.'), loading: false })
+      })
     return () => {
       live = false
     }

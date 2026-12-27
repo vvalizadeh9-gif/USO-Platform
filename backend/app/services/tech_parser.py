@@ -7,6 +7,8 @@ these consistently in one place.
 """
 from __future__ import annotations
 
+from functools import lru_cache
+
 # Recognised technology tokens, longest-first isn't needed since each is 2 chars.
 KNOWN_TECHNOLOGIES = ("2G", "3G", "4G", "5G")
 
@@ -20,9 +22,17 @@ def parse_technologies(raw: str | None) -> list[str]:
     Unknown fragments are ignored rather than raising, so bad data degrades
     gracefully instead of blocking a whole health check.
     """
-    if not raw:
-        return []
-    text = str(raw).upper().replace(" ", "").replace("/", "").replace(",", "")
+    return list(_tokens(str(raw))) if raw else []
+
+
+@lru_cache(maxsize=2048)
+def _tokens(raw: str) -> tuple[str, ...]:
+    """The work of ``parse_technologies``, once per distinct CPM string.
+
+    A file has a dozen of them and the dashboards ask a hundred thousand
+    times. A tuple, so that no caller can change what the next one gets.
+    """
+    text = raw.upper().replace(" ", "").replace("/", "").replace(",", "")
     found: list[str] = []
     i = 0
     while i < len(text):
@@ -33,4 +43,4 @@ def parse_technologies(raw: str | None) -> list[str]:
             i += 2
         else:
             i += 1  # skip an unrecognised character
-    return found
+    return tuple(found)

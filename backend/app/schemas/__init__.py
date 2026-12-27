@@ -841,8 +841,9 @@ class CpmImportSummary(ORMModel):
     unchanged_count: int
     skipped_satellite: int
     created_at: datetime
-    # Who brought it in; filled by the history only.
+    # Who brought it in, and the size of the kept workbook; history only.
     imported_by_name: str | None = None
+    size_bytes: int | None = None
     # Not persisted -- set on the batch object for this one response only, so
     # a CPM layout drift (a column inserted/removed upstream of one this
     # importer reads positionally) surfaces immediately in the UI instead of

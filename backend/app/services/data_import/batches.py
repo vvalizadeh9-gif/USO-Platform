@@ -250,7 +250,8 @@ def history(db: Session, limit: int = 100) -> list[dict]:
     batches = db.execute(
         select(ImportBatch).order_by(ImportBatch.number.desc()).limit(limit)
     ).scalars().all()
-    return [summary(db, b) for b in batches]
+    sizes = evidence_store.sizes(db, [b.file_sha256 for b in batches])
+    return [summary(db, b) | {"size_bytes": sizes.get(b.file_sha256)} for b in batches]
 
 
 PAGE = 50

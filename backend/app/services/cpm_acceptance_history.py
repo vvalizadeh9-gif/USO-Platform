@@ -21,7 +21,6 @@ from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass
 from datetime import date, datetime, timezone
 
-import pandas as pd
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -32,6 +31,7 @@ from app.models.workitem import Site, Village, WorkItem
 from app.services import cpm_acceptance, evidence_store
 from app.services import cpm_columns as C
 from app.services.tech_parser import parse_technologies
+from app.services import cpm_workbook
 
 log = logging.getLogger("uep.cpm_history")
 
@@ -172,7 +172,7 @@ def _cell(raw: list, index: int) -> object:
 def _file_statements(content: bytes, villages: _Villages) -> dict[Key, tuple[Statement, list[str]]]:
     from app.services.cpm_import import cpm_letter_day
 
-    df = pd.read_excel(io.BytesIO(content), sheet_name=C.SHEET_NAME, header=C.HEADER_ROW)
+    df = cpm_workbook.read_sheet(io.BytesIO(content))
     columns, _moved = C.locate_history(list(df.columns))
     out: dict[Key, tuple[Statement, list[str]]] = {}
     for raw in df.values.tolist():

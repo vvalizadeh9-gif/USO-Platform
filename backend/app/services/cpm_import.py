@@ -35,6 +35,7 @@ from datetime import date as _date_cls, datetime as _dt, timedelta, timezone
 
 import numpy as np
 import pandas as pd
+from sqlalchemy import text
 from sqlalchemy.orm import Session, selectinload
 
 from app.core import audit_actions, jalali
@@ -50,6 +51,7 @@ from app.services import cpm_acceptance
 from app.services import cpm_acceptance_history
 from app.services import evidence_store
 from app.services import cpm_columns as C
+from app.services import cpm_workbook
 from app.services.audit import record_audit
 from app.services.explorer_village_history import removed_code
 from app.services import lifecycle_stage  # noqa: F401 -- keeps the UEP-28 stage current
@@ -172,7 +174,9 @@ class CpmImportService:
         # and in groups. Left to the next page, whoever opened Home first
         # after an import waited for all of them.
         self._db.flush()
+        self._refresh_statistics()
         acceptance_sync.ensure_cases(self._db)
+        self._refresh_statistics()
         if keep is not None:
             ext = evidence_store.extension_of(filename) or "xlsx"
             batch.source_sha256 = evidence_store.store_retained(self._db, ext, keep)
@@ -193,6 +197,12 @@ class CpmImportService:
         # response only and is never written to the batch's own row.
         batch.header_warnings = mismatches
         return batch
+
+    def _refresh_statistics(self) -> None:
+        """A first import fills empty tables, and PostgreSQL still plans for
+        empty ones until it is told: the queries that follow could take minutes."""
+        if self._seed_mode and self._db.get_bind().dialect.name == "postgresql":
+            self._db.execute(text("ANALYZE"))
 
     def preview_file(self, source, filename: str) -> dict:
         """What importing this workbook would do (UEP-84): the import itself,
@@ -225,7 +235,7 @@ class CpmImportService:
 
     def _apply_file(self, source, filename: str) -> tuple[CpmImportBatch, list[str]]:
         """Write everything one workbook brings, without committing it."""
-        df = pd.read_excel(source, sheet_name=C.SHEET_NAME, header=C.HEADER_ROW)
+        df = cpm_workbook.read_sheet(source)
         rows = df.values.tolist()
 
         mismatches = C.find_header_mismatches(list(df.columns))

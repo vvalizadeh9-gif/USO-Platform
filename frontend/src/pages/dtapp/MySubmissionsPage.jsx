@@ -77,7 +77,7 @@ function SubmissionCard({ site, nextIn }) {
  * went to ICT, when, and which did not yet (UEP-83).
  * @param {{ view: 'all' | 'no' | 'yes', onView: Function, find?: string }} props */
 export default function MySubmissionsPage({ view, onView, find }) {
-  const list = useLoad(fetchMine, 'mine')
+  const list = useLoad(fetchMine, 'mine', { memo: 'dt:my-submissions' })
   const all = list.data?.sites ?? NO_ROWS
   const rows = useMemo(() => all.filter(IN_VIEW[view]), [all, view])
   const table = useListView(rows, { selects: SELECTS, values: VALUES, desc: ['letter', 'villages'], sort: FIRST_SORT, find })

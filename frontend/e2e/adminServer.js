@@ -17,6 +17,9 @@ const DAY = 86400000
 const ago = (days) => new Date(Date.now() - days * DAY).toISOString()
 const OWNERS = ['CpgPower', 'CpgRolloutPM', 'ManagedService', 'NwgPlanning', 'HuaweiCleanup']
 
+const cpmImport = (id, days, filename) => ({ id, filename, created_at: ago(days), imported_by_name: 'Mina Rahimi', size_bytes: 4194304, new_count: 2, new_villages_count: 3, changed_count: 0 })
+const CPM_CHECK = { new_count: 2, new_villages_count: 3, unchanged_count: 4350, skipped_satellite: 0, header_warnings: [], changes: [] }
+
 const PROVINCES = Object.entries(IRAN).map(([name, p], i) => ({ id: i + 1, name, en: p.en }))
 const ROLES = Object.entries(MATRIX.data_scope).map(([name, scope], i) => ({
   id: i + 1, name, data_scope_type: scope, is_category_owner: OWNERS.includes(name), description: '', landing: 'standard', is_system: true,
@@ -72,6 +75,8 @@ export class AdminServer {
       .map(([id, name, owner]) => ({ id, name, active: true, owner_role_id: roleOf(owner).id, owner_role_name: owner, sla_days: 7, open_fixes: 3, total_fixes: 12 }))
     this.moves = []
     this.batch = { id: 5, number: 5, filename: 'filled.xlsx', status: 'previewed', uploaded_by: 'Programme', uploaded_at: ago(0), applied_at: null, answer: null }
+    this.kind = 'work'
+    this.cpm = [cpmImport(6, 31, 'CPM 1405-09.xlsx')]
     this.sent = []
   }
 
@@ -174,7 +179,10 @@ export class AdminServer {
       case 'GET /admin/system-health': return health()
       case 'GET /admin/audit-logs': return { total_count: 1, items: [{ id: 1, user_full_name: 'Mina Rahimi', action: 'LOGIN_SUCCESS', entity_type: 'User', entity_id: 1, created_at: ago(0), result: 'Success' }] }
       case 'GET /admin/signin-settings': return { support_name: 'Service desk', support_phone: '1234', notice_enabled: false }
-      case 'POST /admin/files/recognise': return { kind: 'work' }
+      case 'POST /admin/files/recognise': return this.kind === 'cpm' ? { kind: 'cpm', upload: 'held' } : { kind: 'work' }
+      case 'POST /admin/cpm/preview': return CPM_CHECK
+      case 'POST /admin/cpm/import': this.cpm.unshift(cpmImport(7, 0, 'CPM 1405-10.xlsx')); return this.cpm[0]
+      case 'GET /admin/cpm/import-history': return this.cpm
       case 'GET /data-import/batches': return this.batch.applied_at ? [this.file()] : []
       case 'POST /data-import/batches': return this.file()
       case 'GET /data-import/batches/:id/preview': return { tab: params.get('tab'), total: 1, page: 1, page_size: 50, items: params.get('tab') === 'errors'

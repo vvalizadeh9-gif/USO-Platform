@@ -21,6 +21,8 @@ bcrypt==4.2.1
 python-multipart==0.0.32
 pandas==2.2.3
 openpyxl==3.1.5
+# Reads the monthly CPM workbook (app/services/cpm_workbook.py).
+python-calamine==0.11.0
 jdatetime==5.0.0
 # Argon2id, the password hash the platform now stores. bcrypt above is kept
 # because every password set before this change is a bcrypt hash, and those

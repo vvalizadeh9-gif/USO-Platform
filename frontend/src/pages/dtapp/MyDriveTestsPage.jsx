@@ -60,7 +60,7 @@ const columnsOf = (view, reportsOf) => (view === 'sent' ? [
  * report per village, send for approval (UEP-83).
  * @param {{ view: 'todo' | 'sent', onView: Function, itemId?: number, status?: string, late?: boolean, find?: string }} props */
 export default function MyDriveTestsPage({ view, onView, itemId, status, late, find }) {
-  const list = useLoad(() => api.get('/drive-tests/my/queue', { params: { tab: TAB[view] } }).then((r) => r.data), view)
+  const list = useLoad(() => api.get('/drive-tests/my/queue', { params: { tab: TAB[view] } }).then((r) => r.data), view, { memo: `dt:my-tests:${view}` })
   const rows = list.data ?? NO_ROWS
   const picked = useMemo(() => (STATUS_NAMES[status] ? { status } : {}), [status])
   const table = useListView(rows, { selects: SELECTS[view], values: VALUES, sort: FIRST_SORT[view], isLate: view === 'todo' ? isLate : undefined, find, late, picked })

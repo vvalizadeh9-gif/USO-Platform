@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- **UEP-106: Admin > Data, a new page for bringing files in.** User note: "make the upload smaller, and upload read compare bring in bigger and like premium apps, also change layout of templates"
+  - **Four large steps** across the top show where the file is and what each step found. The upload card grows from the progress of the file, with the time left, into the review, and ends on what came in.
+  - **Templates** are tiles beside the card.
+  - **History** is a tab of its own and takes the place of "Brought in": every file with its size, what came with it, a filter by kind, the file itself, What changed and Take out.
+  - **Faster CPM file.** It is sent to the server once instead of three times, and read by calamine, about a third of the time openpyxl took; on the 10,059-row file both readers gave the same values in every column (two village names lose a stray `_x000D_`). A first import no longer risks taking minutes on PostgreSQL.
+  - **Deploy:** backend and frontend images together; no migration, no environment change. The backend image has one new package, `python-calamine`.
+
+- **UEP-105: pages open faster and move smoothly.** User note: "Motions and web components is not smooth, also i want that loading of each page should be 0 second"
+  - **A page seen before opens at once** (under 0.1 s, before 0.2 to 1.9 s) with its last numbers, and reads the new ones behind them. After a change somebody else made, the old numbers can show for a moment. Saving, deciding or signing out in the tab forgets them.
+  - **First openings are faster** where the server converted the same Shamsi dates and technology names again and again: the server answers Ranking in 0.2 s instead of 1.8 s and Acceptance in 0.6 s instead of 0.8 s (measured with the CPM file of 14050914). The numbers are unchanged.
+  - **Changing page** on a computer: the old page stays until the next one is ready (at most 0.3 s), then fades over it, and the side bar slides instead of jumping. Not for a person who asked for less motion, and not on a phone.
+  - **Long lists** (health check, drive test and acceptance work) draw one screen first and the rest after it.
+  - **Unchanged:** every first opening still reads from the server, so it is not 0 seconds. Page files are still downloaded on the first visit.
+  - **Deploy:** backend and frontend images together; no migration, no environment change.
+
 - **UEP-104: Acceptance, search and the contractor's Sent tab.** User note: "comment should be mandatory only for rejected sites", "there should be an export on village base", "pm and coordinators should have access to modify old data", "put search box in all screens", "there should be the history of cpm as well as what we did in uep"
   - **Comments.** A letter for ICT or CRA needs a comment only for a rejected village. In Fill by letter each village has its own comment behind an icon: an outline while empty, solid once written, red when a rejected village still needs one.
   - **History holds the CPM files too.** Every ICT and CRA result that a CPM file brought stands next to the work in UEP, marked "CPM file", with its letter and comment. A result opens the whole story of the village, oldest first. **All months** is a choice beside the months.

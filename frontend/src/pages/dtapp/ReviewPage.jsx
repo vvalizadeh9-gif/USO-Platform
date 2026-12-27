@@ -54,7 +54,7 @@ export default function ReviewPage({ view, onView, find, late }) {
   const readOnly = useReadOnly(FEATURE.DT_REVIEW)
   const sla = useSla()
   const allowed = view === 'review' ? sla.dtReview : sla.dtTest
-  const list = useLoad(() => api.get('/drive-test/tests', { params: { tab: view } }).then((r) => r.data.rows.map((row) => ({ ...row, waiting: daysOf(view, row) }))), view)
+  const list = useLoad(() => api.get('/drive-test/tests', { params: { tab: view } }).then((r) => r.data.rows.map((row) => ({ ...row, waiting: daysOf(view, row) }))), view, { memo: `dt:review:${view}` })
   const rows = list.data ?? NO_ROWS
   const isLate = useCallback((row) => allowed != null && Math.floor(row.waiting ?? 0) > allowed, [allowed])
   const values = useMemo(() => ({ ...BASE_VALUES, contractor: (row) => row.contractor || '', result: (row) => { const r = resultOf(row); return r.passed - r.total - r.unchecked * 100 }, waiting: (row) => row.waiting ?? 0 }), [])

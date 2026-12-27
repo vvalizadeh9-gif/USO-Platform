@@ -256,6 +256,7 @@ class AcceptanceDashboard:
         )
         self._today = jalali.tehran_today()
         self._loaded = False
+        self._approvals: dict[tuple[int, str], tuple[bool, Period | None]] = {}
 
     # ---- loading
     def _load(self) -> None:
@@ -373,6 +374,19 @@ class AcceptanceDashboard:
                 self._selected_by(key, "approved", cut).tally())
 
     # ---- series
+    def _approval(self, row, stream: str) -> tuple[bool, Period | None]:
+        """Whether this village cleared the stream, and in which month.
+
+        Worked out once: the series asks several times about thousands of
+        villages, and the answer reads every requested technology.
+        """
+        key = (row.unit.village_id, stream)
+        if key not in self._approvals:
+            approved = acceptance_plan.is_approved(row.village, stream)
+            period = acceptance_plan.approval_period(row.village, stream) if approved else None
+            self._approvals[key] = (approved, period)
+        return self._approvals[key]
+
     def _placed(self, key: str, stream: str) -> tuple[_Buckets, _Buckets]:
         """DT done and approved per month (None = undated, an opening balance).
 
@@ -389,10 +403,10 @@ class AcceptanceDashboard:
             s = _site(row)
             dt = _month(row.work_item.dt_date_gregorian)
             site_dt[s] = _later(site_dt.get(s), dt)
-            approved = acceptance_plan.is_approved(row.village, stream)
+            approved, period = self._approval(row, stream)
             site_all_ok[s] = site_all_ok[s] and approved
             if approved:
-                site_ok[s] = _later(site_ok.get(s), acceptance_plan.approval_period(row.village, stream))
+                site_ok[s] = _later(site_ok.get(s), period)
         seen: set[tuple] = set()
         for row, _ in rows:
             s = _site(row)
@@ -401,8 +415,9 @@ class AcceptanceDashboard:
             dt_by.by[_month(row.work_item.dt_date_gregorian)].villages += 1
             if first:
                 dt_by.by[site_dt[s]].sites += 1
-            if acceptance_plan.is_approved(row.village, stream):
-                ok_by.by[acceptance_plan.approval_period(row.village, stream)].villages += 1
+            approved, period = self._approval(row, stream)
+            if approved:
+                ok_by.by[period].villages += 1
                 if first and site_all_ok[s]:
                     ok_by.by[site_ok.get(s)].sites += 1
         return dt_by, ok_by

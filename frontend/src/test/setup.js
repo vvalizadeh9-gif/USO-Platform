@@ -6,6 +6,7 @@
 import '@testing-library/jest-dom/vitest'
 import { afterEach } from 'vitest'
 import { cleanup } from '@testing-library/react'
+import { clearReadCache } from '../lib/readMemory'
 
 // Unmount between tests. Without this, a component from an earlier test is
 // still in the document and queries match the wrong one -- which produces
@@ -13,6 +14,7 @@ import { cleanup } from '@testing-library/react'
 afterEach(() => {
   cleanup()
   localStorage.clear()
+  clearReadCache()
 })
 
 // jsdom answers matchMedia as a screen with motion on, and the Drive Test dashboard asks it
