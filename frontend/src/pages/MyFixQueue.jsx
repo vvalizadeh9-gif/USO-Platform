@@ -37,7 +37,7 @@ const loadTeams = async () => (await api.get('/reference/problem-categories')).d
  * problem and two answers: fixed, or not my area.
  */
 export default function MyFixQueue() {
-  const list = useLoad(loadFixes, 'fixes')
+  const list = useLoad(loadFixes, 'fixes', { memo: 'my-fixes' })
   const teams = useLoad(loadTeams, 'teams')
   const rows = list.data ?? NO_ROWS
   const table = useListView(rows, { selects: SELECTS, values: VALUES, desc: DESC, sort: FIRST_SORT, isLate })

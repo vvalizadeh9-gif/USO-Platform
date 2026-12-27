@@ -32,7 +32,7 @@ const COLUMNS = [
 /** A coordinator who is not the owner reads where every drive-tested village
  * of their regions stands (UEP-21). */
 export default function VillagesView({ find }) {
-  const list = useLoad(() => api.fetchVillages().then((d) => withVillage(d.rows)), 'villages')
+  const list = useLoad(() => api.fetchVillages().then((d) => withVillage(d.rows)), 'villages', { memo: 'dt:submission-villages' })
   useViewReload(list.reload)
   const rows = list.data ?? NO_ROWS
   const table = useListView(rows, { selects: SELECTS, values: VALUES, desc: DESC, sort: FIRST_SORT, find })
