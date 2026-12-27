@@ -12,10 +12,12 @@ from __future__ import annotations
 import json
 from datetime import date, datetime, timezone
 
+from sqlalchemy import delete
 from sqlalchemy.orm import Session
 
 from app.core import audit_actions
 from app.models.acceptance import CpmChangeRequest
+from app.models.cpm_acceptance import CpmAcceptanceRecord
 from app.models.workitem import Village, WorkItem
 from app.services.audit import record_audit
 from app.services.cpm_columns import is_pure_target, is_unnumbered
@@ -113,6 +115,7 @@ def _apply_village_qty(db: Session, cr: CpmChangeRequest, user_id: int | None = 
             # Remove dependent acceptance rows first (no DB-level cascade).
             for acc in list(village.acceptances):
                 db.delete(acc)
+            db.execute(delete(CpmAcceptanceRecord).where(CpmAcceptanceRecord.village_id == village.id))
             db.delete(village)
 
     db.flush()

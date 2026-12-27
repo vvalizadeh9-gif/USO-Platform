@@ -636,7 +636,7 @@ def test_list_search_by_province_and_skips_non_hadaf_villages(world):
 
 
 @pytest.mark.parametrize(
-    "sort", ["site", "province", "type", "tech", "villages", "dt_contractor", "stage"]
+    "sort", ["site", "province", "type", "tech", "villages", "dt_contractor", "site_contractor", "stage"]
 )
 @pytest.mark.parametrize("direction", ["asc", "desc"])
 def test_every_sort_pages_without_gaps_or_duplicates(world, sort, direction):

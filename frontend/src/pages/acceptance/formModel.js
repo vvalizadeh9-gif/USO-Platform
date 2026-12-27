@@ -3,7 +3,7 @@
 import { fileIds, isUploading } from '../../lib/letterFiles'
 import { letterDateError, letterDateIso, letterNumberError } from '../../lib/letterRules'
 import { shamsiDay } from '../../lib/shamsi'
-import { REJECTED, hasRejection, openTechs, outcomeOf } from './villageModel'
+import { APPROVED, REJECTED, hasRejection, openTechs, outcomeOf } from './villageModel'
 import { ownerOn } from './reasonModel'
 
 export const blankLetter = () => ({ no: '', date: '', scans: [], attachments: [], comment: '' })
@@ -48,19 +48,22 @@ function reasonProblems(form, row) {
   return form.owner ? {} : { owner: 'Pick an owner.' }
 }
 
-function commentProblem(form, row, book) {
-  if (form.comment.trim()) return {}
+/** A letter that rejects nothing needs no words. */
+export const isCommentOptional = (form, row) => form.act === 'letter' && [APPROVED, 'partial'].includes(resultOf(form, row))
+
+function commentProblem(form, row) {
+  if (form.comment.trim() || isCommentOptional(form, row)) return {}
   if (form.act === 'recover') return { comment: 'Write what was fixed.' }
-  return { comment: needsReason(form, row) && book.needsWords(form.category, form.owner) ? 'Write the reason.' : 'Add a comment.' }
+  return { comment: form.act === 'letter' && needsReason(form, row) ? 'Write why it is rejected.' : 'Add a comment.' }
 }
 
 /** Everything that stops a save, in the order of the screen. */
-export function formProblems(form, row, book, today) {
+export function formProblems(form, row, today) {
   return {
     ...reasonProblems(form, row),
     ...(resultOf(form, row) === 'none' ? {} : letterProblems(form, today)),
     ...(form.act === 'letter' || form.act === 'recover' ? fileProblem(form) : {}),
-    ...commentProblem(form, row, book),
+    ...commentProblem(form, row),
   }
 }
 
@@ -130,10 +133,11 @@ export function partOfResult(form, row) {
 }
 
 // ---- The requests ----
-/** The reason and owner of a village, only when it is rejected. */
-export const reasonBody = (picks, why) => (hasRejection(picks)
-  ? { category: why.category, owner: why.owner || undefined, ...(why.comment?.trim() ? { comment: why.comment.trim() } : {}) }
-  : { category: null })
+/** The reason and owner of a village, only when it is rejected; its comment always. */
+export const reasonBody = (picks, why) => ({
+  ...(hasRejection(picks) ? { category: why.category, owner: why.owner || undefined } : { category: null }),
+  ...(why.comment?.trim() ? { comment: why.comment.trim() } : {}),
+})
 
 /** One letter over its villages. @param {{ row: object, picks: object, why: object }[]} items */
 export const letterBody = ({ authority, letter, items, requestId }) => ({

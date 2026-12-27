@@ -51,7 +51,8 @@
 .dta-sum.is-open, .dta-doc.is-open { color: var(--uep-status-pending-ink); }
 .dta-sum span { color: var(--uep-hm-ink); }
 .dta-page .dta-drive .wk-rows :is(th, td):last-child { width: 96px; }
-.dta-page .dta-drive .wk-rows:has(.dta-c-tested) :is(th, td):last-child { width: 104px; }
+.dta-page .dta-drive .wk-rows:has(.dta-c-tested) :is(.dta-c-code, .dta-c-tested) { width: auto; }
+.dta-page .dta-drive .wk-rows:has(.dta-c-tested) :is(th, td):last-child { width: 120px; }
 .dta-page .dta-drive .wk-rows :is(.dta-c-note, .dta-c-site) { width: auto; }
 .dta-drive .wk-rows .dta-wait u { display: none; }
 .dta-drive .wk-rows:has(.dta-wait) .dta-chip:not(.is-soon, .is-bad) { display: none; }

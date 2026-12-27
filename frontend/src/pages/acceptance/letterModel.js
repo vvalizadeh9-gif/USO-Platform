@@ -1,5 +1,6 @@
 // Fill by letter (UEP-82): one letter, many villages. The villages start as
-// approved; a rejected one gets its own reason, owner and comment.
+// approved; a rejected one gets its own reason, owner and comment. An approved
+// one may have a comment too.
 import { blankLetter, fileProblem, letterProblems } from './formModel'
 import { allApproved, canFill, hasRejection } from './villageModel'
 
@@ -34,28 +35,33 @@ export function withoutRow(letter, id) {
   return { ...letter, rows: letter.rows.filter((row) => row.village_id !== id), picks, whys }
 }
 
+/** An approved village keeps only what is written about it. */
+export const onlyComment = (whys, id) => {
+  const { [id]: why, ...rest } = whys
+  return why?.comment.trim() ? { ...rest, [id]: { ...BLANK_WHY, comment: why.comment } } : rest
+}
+
 export const allRowsApproved = (letter) => ({
-  ...letter, whys: {}, picks: Object.fromEntries(letter.rows.map((row) => [row.village_id, allApproved(row)])),
+  ...letter, whys: letter.rows.reduce((whys, row) => onlyComment(whys, row.village_id), letter.whys), picks: Object.fromEntries(letter.rows.map((row) => [row.village_id, allApproved(row)])),
 })
 
 export const isRejected = (letter, row) => hasRejection(letter.picks[row.village_id])
 
 /** What a rejected village still misses. @returns {{ category?: true, owner?: true, comment?: true }} */
-export function whyProblems(why, book) {
-  if (!why.category) return { category: true }
-  if (!why.owner) return { owner: true }
-  return book.needsWords(why.category, why.owner) && !why.comment.trim() ? { comment: true } : {}
-}
+export const whyProblems = (why) => ({
+  ...(why.category ? {} : { category: true }),
+  ...(why.category && !why.owner ? { owner: true } : {}),
+  ...(why.comment.trim() ? {} : { comment: true }),
+})
 
 /** Everything that stops the letter, in the order of the screen. */
-export function manyProblems(letter, book, today) {
-  const open = letter.rows.filter((row) => isRejected(letter, row) && Object.keys(whyProblems(whyOf(letter, row.village_id), book)).length)
+export function manyProblems(letter, today) {
+  const open = letter.rows.filter((row) => isRejected(letter, row) && Object.keys(whyProblems(whyOf(letter, row.village_id))).length)
   return {
     ...letterProblems(letter, today),
     ...fileProblem(letter),
     ...(letter.rows.length ? {} : { rows: 'Add the villages of the letter.' }),
-    ...(letter.comment.trim() ? {} : { comment: 'Add a comment.' }),
-    ...(open.length ? { whys: `${open.length} rejected ${open.length === 1 ? 'village needs' : 'villages need'} a full reason.` } : {}),
+    ...(open.length ? { whys: `${open.length} rejected ${open.length === 1 ? 'village needs' : 'villages need'} a reason and a comment.` } : {}),
   }
 }
 

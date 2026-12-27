@@ -27,6 +27,7 @@ from app.models.acceptance import AuditLog, CpmChangeRequest, CpmImportBatch
 from app.models.acceptance_case import (
     EVENT_APPROVED,
     EVENT_BASKET_CHANGED,
+    EVENT_CORRECTED,
     EVENT_FIXED,
     EVENT_REJECTED,
     AcceptanceCase,
@@ -332,7 +333,8 @@ def _filing_events(rounds: list[AcceptanceSubmission]) -> Iterator[Event]:
 
 
 _CASE_EVENTS = {EVENT_APPROVED: "approved", EVENT_REJECTED: "rejected",
-                EVENT_FIXED: "rejection_fixed", EVENT_BASKET_CHANGED: "reason_changed"}
+                EVENT_FIXED: "rejection_fixed", EVENT_BASKET_CHANGED: "reason_changed",
+                EVENT_CORRECTED: "result_corrected"}
 
 
 def _decision_events(db: Session, f: _Facts, rounds: list[AcceptanceSubmission]) -> Iterator[Event]:
@@ -435,7 +437,7 @@ _EVENT_ORDER = {name: n for n, name in enumerate((
     # A drive test sent back opens the next round's assignment in one request.
     "test_sent", "test_approved", "test_handed_back", "test_sent_back", "test_assigned",
     "sent_to_ict", "sent_outside", "request_sent", "letter_filed", "letter_returned",
-    "approved", "rejected", "rejection_fixed", "reason_changed",
+    "approved", "rejected", "rejection_fixed", "reason_changed", "result_corrected",
 ))}
 
 

@@ -19,6 +19,7 @@ import {
 } from './model'
 
 const UNITS = ['sites', 'villages']
+const SITE_LIST = { name: 'the site list', to: (term) => `/drive-test/sites?q=${encodeURIComponent(term)}` }
 
 /** The Drive test dashboard (UEP-45, redesigned in UEP-74): one screen, every
  * figure from `GET /drive-test/dashboard`, details from `/drive-test/dashboard/drill`. */
@@ -38,6 +39,7 @@ export default function DtDashboard() {
   return (
     <InsightsPage
       title="Drive test"
+      into={SITE_LIST}
       note={data?.status_today_only ? 'Pending as of today' : undefined}
       filters={<ScopeFilters units={UNITS} data={data} isContractor={isContractor} {...page} />}
       onExport={mayExport ? exportAll : undefined}

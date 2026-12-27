@@ -4,20 +4,19 @@ import { SCAN_RULE, ruleFor } from '../../lib/letterFiles'
 import { newRequestId } from '../../lib/requestId'
 import { resolveLines, saveUpdate } from './api'
 import { letterBody, serverProblems } from './formModel'
-import { allRowsApproved, blankMany, letterItems, manyProblems, pastedLines, whyOf, withFound, withoutRow } from './letterModel'
+import { allRowsApproved, blankMany, letterItems, manyProblems, onlyComment, pastedLines, whyOf, withFound, withoutRow } from './letterModel'
 import useLetterFiles from './useLetterFiles'
-import { APPROVED, REJECTED } from './villageModel'
+import { APPROVED, REJECTED, hasRejection } from './villageModel'
 
 /** Every village has a result for every open technology, so a press changes it, never clears it. */
 const withPick = (letter, id, tech, result) => {
   const picks = { ...letter.picks[id], [tech]: result }
-  const { [id]: _why, ...whys } = letter.whys
-  return { ...letter, picks: { ...letter.picks, [id]: picks }, whys: Object.values(picks).includes(REJECTED) ? letter.whys : whys }
+  return { ...letter, picks: { ...letter.picks, [id]: picks }, whys: hasRejection(picks) ? letter.whys : onlyComment(letter.whys, id) }
 }
 
 /** The state of one letter over many villages: what is filled in, what is
  * wrong with it, and how its villages are found and sent. */
-export function useLetter(authority, book) {
+export function useLetter(authority) {
   const [letter, setLetter] = useState(blankMany)
   const [tried, setTried] = useState(false)
   const [refused, setRefused] = useState({})
@@ -49,7 +48,7 @@ export function useLetter(authority, book) {
     }
   }, [authority, put])
 
-  const problems = manyProblems(letter, book, today)
+  const problems = manyProblems(letter, today)
   return {
     letter, today, files, finding, tried, problems,
     shown: tried ? { ...problems, ...refused } : refused,

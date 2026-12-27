@@ -22,6 +22,7 @@ vi.mock('../../context/AuthContext', () => ({ useAuth: () => globalThis.withSeed
 const ResultsPage = (await import('./ResultsPage')).default
 const BasketPage = (await import('./BasketPage')).default
 const ValidationPage = (await import('./ValidationPage')).default
+const VillageNote = (await import('./VillageNote')).default
 const { ToastProvider } = await import('../../context/ToastContext')
 
 const as = (role) => { state.user = { id: 1, full_name: 'Sina Karimi', role: { name: role } } }
@@ -104,6 +105,66 @@ describe('ICT results', () => {
     await press(screen.getByRole('button', { name: /again/i }))
     await flush()
     expect(screen.getByRole('table', { name: 'Villages' })).toBeInTheDocument()
+  })
+})
+
+describe('ICT history', () => {
+  /** A confirmed result of the fixture: the first village, approved by letter. */
+  const land = () => {
+    const c = state.server.cases.ICT.find((x) => x.village_id === 100)
+    state.server.update({ authority: 'ICT', letter_no: '4711', letter_date: '2026-11-20', comment: '',
+      items: [{ village_id: 100, techs: Object.fromEntries(Object.keys(c.techs).map((tech) => [tech, 'approved'])), category: null, owner: null }] }, state.user)
+    return c.past[0].submission_id
+  }
+
+  it('lets the PM correct a confirmed result, with a reason, and keeps the old value in the story', async () => {
+    const id = land()
+    await open(<ResultsPage authority="ICT" />, `/?view=history&month=all&filing=${id}`)
+    expect(form().getByText('Pending in the CPM file')).toBeInTheDocument()
+    await press(form().getByRole('button', { name: 'Correct this result' }))
+    expect(form().getByRole('button', { name: 'Cancel' })).toBeInTheDocument()
+    await press(form().getByRole('button', { name: '4G rejected' }))
+    await press(form().getByRole('button', { name: 'Save correction' }))
+    expect(form().getByText('Write why it is rejected.')).toBeInTheDocument()
+    expect(form().getByText('Write why it is corrected.')).toBeInTheDocument()
+    expect(state.server.sent).toEqual([])
+    await press(form().getByRole('button', { name: '4G approved' }))
+    type('Letter number', '4712')
+    type('Why is it corrected?', 'Typing mistake')
+    await press(form().getByRole('button', { name: 'Save correction' }))
+    await flush()
+    await flush()
+    expect(state.server.sent.at(-1)).toMatchObject({ path: `/acceptance/filings/${id}/correct`, body: { letter_no: '4712', reason: 'Typing mistake' } })
+    expect(form().getByText('Corrected by Sina Karimi')).toBeInTheDocument()
+  })
+
+  it('sends a contractor to the PM instead', async () => {
+    const id = land()
+    as('Contractor')
+    await open(<ResultsPage authority="ICT" />, `/?view=history&month=all&filing=${id}`)
+    expect(form().queryByRole('button', { name: 'Correct this result' })).toBeNull()
+    expect(form().getByText(/email your PM/)).toBeInTheDocument()
+  })
+})
+
+describe('the comment of one village', () => {
+  const draw = (props) => {
+    const onChange = vi.fn()
+    render(<VillageNote name="Dehno" code="2316000" value="" must={false} wrong={false} onChange={onChange} {...props} />)
+    return onChange
+  }
+  it('is an icon that opens a small box, and takes the text', async () => {
+    const onChange = draw()
+    expect(screen.queryByRole('textbox')).toBeNull()
+    await press(screen.getByRole('button', { name: 'Add a comment, 2316000' }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'Comment on Dehno' }), { target: { value: 'Mast' } })
+    expect(onChange).toHaveBeenCalledWith('Mast')
+    fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Escape' })
+    expect(screen.queryByRole('textbox')).toBeNull()
+  })
+  it('says when a rejected village still needs it', () => {
+    draw({ must: true, wrong: true })
+    expect(screen.getByRole('button', { name: 'Add a comment, needed, 2316000' })).toHaveClass('is-wrong')
   })
 })
 

@@ -141,6 +141,7 @@ export const siteRow = (i, over = {}) => ({
   type: i % 4 === 0 ? 'Add Tech' : 'New Site',
   requested_technology: i % 3 === 0 ? ['3G', '4G'] : ['4G'],
   hadaf_villages: i % 5,
+  site_contractor: i % 5 === 0 ? null : CONTRACTORS[(i + 1) % 2].name,
   dt_contractor: i % 7 === 0 ? null : CONTRACTORS[i % 2],
   village_match: null,
   stage: ['health_check', 'assigned', 'dt_done', 'sent_to_ict', 'acceptance', 'done'][i % 6],

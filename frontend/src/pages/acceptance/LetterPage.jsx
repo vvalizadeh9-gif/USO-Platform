@@ -61,7 +61,7 @@ export default function LetterPage({ authority }) {
   const book = useReasonBook(authority)
   const { data } = useVillages(authority)
   const { say, message } = useSay()
-  const edit = useLetter(authority, book)
+  const edit = useLetter(authority)
   const { letter, shown, problems } = edit
   const [busy, setBusy] = useState(false)
   const [sent, setSent] = useState(null)
@@ -119,7 +119,7 @@ export default function LetterPage({ authority }) {
               <LetterFields letter={letter} errors={shown} onChange={edit.put} files={edit.files} />
               <CodeBox letter={letter} villages={data?.rows ?? []} error={shown.rows} busy={edit.finding} inputRef={codesRef}
                 onText={addText} onRows={edit.addRows} onDropRefused={edit.dropRefused} />
-              <TextArea label="Comment" rows={2} placeholder="Goes to every village in this letter" value={letter.comment} error={shown.comment} onChange={(comment) => edit.put({ comment })} />
+              <TextArea label="Comment on the whole letter" note="optional" rows={2} placeholder="Goes to every village in this letter" value={letter.comment} error={shown.comment} onChange={(comment) => edit.put({ comment })} />
             </form>
           </WorkCard>
           <WorkCard label="Villages in the letter" foot={<LetterFoot letter={letter} wrong={problemLine(shown, 'submit')} busy={busy} onSave={save} />}

@@ -308,12 +308,8 @@ html[data-uep-motion='reduce'] .xp-map-halo { opacity: .2; }
   .xp-steps u { min-width: 0; }
 }
 @media (min-width: 1181px) and (max-width: 1400px) {
-  .xp-search { width: 40px; }
-  .xp-search:not(:focus-within) > div { padding: 0 10px; }
-  .xp-search:not(:focus-within) :is(kbd, button) { display: none; }
-  .xp-search:not(:focus-within) input { opacity: 0; }
-  .xp-search input { position: absolute; inset: 0 14px 0 44px; width: auto; }
-  .xp-search :is(kbd, button) { margin-left: auto; }
+  .xp-search { width: 160px; }
+  .xp-search:not(:focus-within) kbd { display: none; }
 }
 @media (max-width: 1340px) {
   .xp-actions .ik-second-button, .xp-actions .ik-main-button { padding: 0 14px; }

@@ -76,6 +76,7 @@ _FILTER_LABELS: list[tuple[str, str]] = [
     ("month", "Shamsi month"),
     ("overdue", "Overdue only"),
     ("owner_role_id", "Fix owner role"),
+    ("q", "Search"),
     ("sort", "Sorted by"),
 ]
 

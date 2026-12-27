@@ -24,6 +24,7 @@ from sqlalchemy.orm import Session
 
 from app.models.access import ErrorEvent, SystemAlert, SystemSnapshot
 from app.models.acceptance_case import AcceptanceCase, AcceptanceCaseEvent
+from app.models.cpm_acceptance import CpmAcceptanceRecord
 from app.models.action_center import ActionDailySnapshot, DigestLog
 from app.models.notification_read import NotificationRead
 from app.models.stored_file import StoredFile
@@ -140,6 +141,8 @@ WIPE_ORDER: tuple[tuple[str, Table], ...] = (
     # entity reused the id; and it references cpm_import_batches.
     ("lifecycle_status_history", LifecycleStatusHistory.__table__),
     # The CPM hierarchy itself.
+    # What the CPM files said of ICT and CRA; references villages and imports.
+    ("cpm_acceptance_records", CpmAcceptanceRecord.__table__),
     ("villages", Village.__table__),
     ("mojri_import_runs", MojriImportRun.__table__),  # UEP-63: villages reference it
     ("cpm_change_requests", CpmChangeRequest.__table__),

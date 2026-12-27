@@ -112,7 +112,7 @@ def on_filed(db: Session, user: User, authority: str, filed, *, decided: bool,
                 text=text, owner_role=owner, basket_owner=basket_owner(db, village.id, owner),
                 request_id=request_id, meta={"submission_id": submission.id},
             )
-            if not moved and text:
+            if not moved:
                 # UEP-35: a partial letter leaves the village waiting; its
                 # comment and letter still go in the history.
                 transitions.comment(db, case, user, text, request_id=request_id,
@@ -122,9 +122,9 @@ def on_filed(db: Session, user: User, authority: str, filed, *, decided: bool,
                   "choice": ctx.choice if ctx else _choice_of(submission),
                   "category_id": ctx.category_id if ctx else None,
                   "owner_role": ctx.owner_role if ctx else None}
-        if text:
-            transitions.comment(db, case, user, text, request_id=request_id,
-                                meta={"filing": filing}, letter=letter)
+        # With or without words: the round stays in the village's history.
+        transitions.comment(db, case, user, text, request_id=request_id,
+                            meta={"filing": filing}, letter=letter)
 
 
 def _owner_role(category: AcceptanceRejectionCategory | None, chosen: str | None) -> str | None:

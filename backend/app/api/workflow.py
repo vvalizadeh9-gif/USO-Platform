@@ -655,8 +655,8 @@ def my_dt_queue(
     db: Session = Depends(get_db),
     user: User = Depends(require_access(F.MY_DRIVE_TESTS, "view")),
 ):
-    """A contractor's own queue: sites still owed (``todo``) or already
-    submitted and awaiting review (``submitted``)."""
+    """A contractor's own queue: sites still owed (``todo``), or every drive
+    test already sent, each with its answer (``submitted``)."""
     if tab == "todo":
         return hc_queues.contractor_dt_todo(db, user)
     if tab == "submitted":
@@ -669,7 +669,7 @@ def my_dt_counts(
     db: Session = Depends(get_db),
     user: User = Depends(require_access(F.MY_DRIVE_TESTS, "view")),
 ):
-    """Tab badge counts, computed with the same functions as the lists."""
+    """Tab badge counts: the sites to do, and the sent ones still waiting."""
     return hc_queues.contractor_dt_counts(db, user)
 
 

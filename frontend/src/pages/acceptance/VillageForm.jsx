@@ -7,7 +7,7 @@ import StepPath from '../../components/work-kit/StepPath'
 import { slideIn } from '../../components/work-kit/motion'
 import { detailMessage } from '../../lib/apiError'
 import { PROOF_RULE } from '../../lib/letterFiles'
-import { footLine, isCommentOnly, needsResult, partOfResult, problemLine, saveLabel } from './formModel'
+import { footLine, isCommentOnly, isCommentOptional, needsResult, partOfResult, problemLine, saveLabel } from './formModel'
 import LastEvent from './LastEvent'
 import LetterFields from './LetterFields'
 import { OwnerChoice, ReasonChoice } from './ReasonFields'
@@ -171,7 +171,7 @@ export default function VillageForm({ authority, row, viewer, acts, book, onDirt
             options={acts.map((act) => ({ value: act, label: ACT_NAMES[act] }))} />
         )}
         <ActFields row={row} book={book} edit={edit} />
-        <TextArea label="Comment" rows={2} placeholder={HINTS[form.act]} value={form.comment} error={shown.comment}
+        <TextArea label="Comment" note={isCommentOptional(form, row) ? 'optional' : undefined} rows={2} placeholder={HINTS[form.act]} value={form.comment} error={shown.comment}
           onChange={(comment) => edit.put({ comment })} />
       </form>
       <footer className="wk-foot">

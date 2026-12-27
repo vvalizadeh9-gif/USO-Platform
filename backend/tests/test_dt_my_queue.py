@@ -296,7 +296,11 @@ def test_todo_is_exactly_dt_in_progress_restricted_to_this_contractor(client, wo
 
 
 # ---------------- walk one site ----------------
-def test_walk_one_site_assigned_to_neither_tab(client, world):
+def _sent(client, code) -> list[dict]:
+    return [r for r in _queue(client, "my_alpha", "submitted") if r["site_code"] == code]
+
+
+def test_walk_one_site_from_assignment_to_approval(client, world):
     wi_id, code = _fresh_site(world)
     _confirm_ready(client, wi_id, world["alpha_id"])
 
@@ -315,15 +319,20 @@ def test_walk_one_site_assigned_to_neither_tab(client, world):
     assert code not in _codes(_queue(client, "my_alpha", "todo"))
     assert code in _codes(_queue(client, "my_alpha", "submitted"))
 
-    # Sent back: in To do again, flagged, carrying the comment.
+    assert [(r["answer"], r["reviewed_by"]) for r in _sent(client, code)] == [("waiting", None)]
+
+    # Sent back: in To do again, flagged, carrying the comment. UEP-104: it
+    # stays in Sent with the reviewer's answer.
     _decide_dt(client, dt_id, "Rejected", comment="Route coverage incomplete")
-    assert code not in _codes(_queue(client, "my_alpha", "submitted"))
+    (answered,) = _sent(client, code)
+    assert answered["answer"] == "sent_back" and answered["review_comment"] == "Route coverage incomplete"
+    assert answered["reviewed_by"] and answered["reviewed_at"]
     row = next(r for r in _queue(client, "my_alpha", "todo") if r["site_code"] == code)
     assert row["status"] == "sent_back"
     assert row["sent_back_comment"] == "Route coverage incomplete"
     assert row["active_drive_test_id"] == dt_id
 
-    # Resubmit and approve: in neither tab, permanently.
+    # Resubmit and approve: out of To do for good, both rounds in Sent.
     # UEP-40: a resend says what changed.
     r = client.post(f"/api/v1/work-items/{wi_id}/drive-test", headers=_login(client, "my_alpha"),
                     json={"execution_date": date.today().isoformat(), "report_link": "https://reports.example/dt"})
@@ -331,7 +340,24 @@ def test_walk_one_site_assigned_to_neither_tab(client, world):
     dt_id2 = _submit_dt(client, wi_id, "my_alpha", comment="Covered the full route")
     _decide_dt(client, dt_id2, "Approved")
     assert code not in _codes(_queue(client, "my_alpha", "todo"))
-    assert code not in _codes(_queue(client, "my_alpha", "submitted"))
+    assert [(r["drive_test_id"], r["answer"]) for r in _sent(client, code)] == [
+        (dt_id2, "approved"), (dt_id, "sent_back")]
+
+
+def test_a_sent_drive_test_stays_with_the_company_that_sent_it(client, world):
+    """UEP-104: another company never reads it, not even one that gets the site."""
+    wi_id, code = _fresh_site(world)
+    _confirm_ready(client, wi_id, world["alpha_id"])
+    _assign_dt(client, wi_id, world["alpha_id"])
+    dt_id = _submit_dt(client, wi_id, "my_alpha")
+    _decide_dt(client, dt_id, "Rejected", comment="Not this route")
+    from app.models.workitem import Assignment
+
+    with SessionLocal() as db:
+        db.query(Assignment).filter_by(work_item_id=wi_id, is_active=True).one().contractor_id = world["beta_id"]
+        db.commit()
+    assert code in _codes(_queue(client, "my_beta", "todo"))
+    assert code not in _codes(_queue(client, "my_beta", "submitted"))
 
 
 def test_a_contractor_returned_site_leaves_todo(client, world):
@@ -356,7 +382,8 @@ def test_counts_equal_the_list_lengths(client, world):
 
     counts = _counts(client, "my_alpha")
     assert counts["todo"] == len(_queue(client, "my_alpha", "todo"))
-    assert counts["submitted"] == len(_queue(client, "my_alpha", "submitted"))
+    waiting = [r for r in _queue(client, "my_alpha", "submitted") if r["answer"] == "waiting"]
+    assert counts["submitted"] == len(waiting) > 0
 
 
 # ---------------- access ----------------

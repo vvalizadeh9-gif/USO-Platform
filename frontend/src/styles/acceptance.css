@@ -55,6 +55,8 @@
 .wk-rows td.av-c-pick { padding-inline: 8px; }
 .av-c-province { width: 150px; }
 .av-c-out { width: 60px; }
+.av-c-note { width: 52px; }
+.wk-rows td.av-c-note { padding-inline: 4px; }
 
 /* ---- 3. Village form ---- */
 .av-form { display: contents; }
@@ -109,10 +111,23 @@
 .wk-rows .has-why td:first-child { border-bottom-left-radius: 0; }
 .wk-rows .has-why td:last-child { border-bottom-right-radius: 0; }
 .wk-rows tr.av-why-line td { height: auto; padding: 0 12px 12px; border: 0; overflow: visible; }
-.av-why-line .wk-line { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.6fr); gap: 8px; align-items: center; }
-.ik-page .av-why-line .wk-line input[type='text'] { height: 36px; padding: 0 12px; border-radius: var(--uep-hm-r-chip); }
-.av-why-line .wk-line input:last-child { grid-column: -2; }
+.av-why-line .wk-line { display: grid; grid-template-columns: repeat(2, minmax(0, 280px)); gap: 8px; align-items: center; }
 .av-fixed-owner { padding: 0 12px; font-weight: var(--uep-weight-semibold); }
+
+/* The comment of one village: an icon in the row, the note beside it. */
+.ik-page .av-say-one { color: var(--uep-hm-sub); }
+.ik-page .av-say-one.is-written { color: var(--uep-hm-ink); }
+.ik-page .av-say-one.is-needed { background: var(--uep-hm-late-soft); color: var(--uep-hm-late); }
+.ik-page .av-say-one.is-wrong { box-shadow: inset 0 0 0 2px var(--uep-hm-late); }
+.ik-page .av-say-one[aria-expanded='true'] { background: var(--uep-hm-soft); }
+.av-note { box-sizing: border-box; display: grid; gap: 12px; width: 320px; padding: 16px; border-radius: var(--uep-ik-r-list); background: var(--uep-hm-card); box-shadow: var(--uep-hm-shadow); }
+.av-note > p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; }
+.av-note small { color: var(--uep-hm-sub); font-size: 14px; }
+.av-note textarea { box-sizing: border-box; width: 100%; padding: 9px 14px; border: 1px solid var(--uep-hm-edge); border-radius: var(--uep-hm-r-tile); outline: 0; background: var(--uep-hm-fill); color: inherit; font: inherit; resize: none; }
+.av-note textarea:focus { border-color: var(--uep-hm-ink); background: var(--uep-hm-card); box-shadow: inset 0 0 0 1px var(--uep-hm-ink); }
+.av-note > div { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.wk-pop .av-note .ik-main-button { height: 36px; padding: 0 18px; border-radius: var(--uep-hm-r-tile); background: var(--uep-hm-ink); color: var(--uep-hm-card); font-weight: var(--uep-weight-semibold); }
+.av-note button:focus-visible { outline: 3px solid var(--uep-hm-ink); outline-offset: 2px; }
 
 .ik-page .av-sent { flex: 0 1 420px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-align: center; }
 .av-sent h2 { outline: 0; }
@@ -186,6 +201,8 @@
 .av-viewer-file { flex: 1; min-height: 0; display: flex; background: var(--uep-ik-off); }
 .av-viewer-file > * { flex: 1; min-width: 0; min-height: 0; }
 .av-page .av-open-letter { align-self: flex-start; }
+.av-do { display: flex; flex-wrap: wrap; gap: 8px; }
+.av-change s { color: var(--uep-hm-sub); }
 
 .ik-page.av-full-root { position: fixed; z-index: 50; inset: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1100px); justify-content: center; width: auto; height: auto; min-height: 0; padding: 24px; background: none; overflow: hidden; }
 .av-full-root > .av-viewer { position: relative; border-radius: var(--uep-hm-r-sheet); }

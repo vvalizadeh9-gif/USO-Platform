@@ -127,13 +127,17 @@ test('Fill by letter keeps a refused line with its reason and asks why each vill
   await page.getByRole('group', { name: '2316000 4G' }).getByRole('button', { name: '4G rejected' }).click()
   await fillLetter(page.locator('.av-letter-form'), '7001')
   await page.getByRole('button', { name: 'Submit 2 villages' }).click()
-  await expect(page.locator('.wk-foot')).toContainText('needs a full reason')
+  await expect(page.locator('.wk-foot')).toContainText('needs a reason and a comment')
   await page.locator('.av-why-line .wk-pick').click()
   await page.getByRole('option', { name: /Coverage/ }).click()
+  await page.getByRole('button', { name: 'Add a comment, needed, 2316000' }).click()
+  await page.getByRole('textbox', { name: `Comment on ${acceptance.cases.ICT[0].village_name}` }).fill('4G is too far')
+  await page.getByRole('button', { name: 'Done' }).click()
+  await expect(page.getByRole('button', { name: 'Change the comment, 2316000' })).toBeFocused()
   await page.getByRole('button', { name: 'Submit 2 villages' }).click()
   await expect(page.getByRole('heading', { name: /is submitted/ })).toBeFocused()
   expect(acceptance.sent.at(-1).body.items).toEqual([
-    expect.objectContaining({ village_id: 100, category: 'ict_coverage', owner: 'NwgPlanning' }),
+    expect.objectContaining({ village_id: 100, category: 'ict_coverage', owner: 'NwgPlanning', comment: '4G is too far' }),
     expect.objectContaining({ village_id: 102, category: null }),
   ])
 })
@@ -253,6 +257,24 @@ test.describe('axe', () => {
     await page.getByRole('option', { name: /all 2 villages/ }).click()
     await page.getByRole('button', { name: '4G rejected' }).first().click()
     await box.press('Escape')
+    expect(await axe(page)).toEqual([])
+    await page.getByRole('button', { name: /^Add a comment, needed/ }).first().click()
+    expect(await axe(page)).toEqual([])
+  })
+
+  test('correcting a confirmed result, with every error', async ({ page }) => {
+    const acceptance = new AcceptanceServer()
+    const [first] = acceptance.cases.ICT
+    acceptance.update({
+      authority: 'ICT', letter_no: '4711', letter_date: '2026-11-20', comment: '',
+      items: [{ village_id: first.village_id, techs: { '2G': 'approved', '3G': 'approved', '4G': 'approved' }, category: null, owner: null }],
+    }, PM)
+    await settled(page, `/filing/ict?view=history&month=all&filing=${first.past[0].submission_id}`, PM, { acceptance })
+    expect(await axe(page)).toEqual([])
+    await page.getByRole('button', { name: 'Correct this result' }).click()
+    await page.getByRole('button', { name: '4G rejected' }).click()
+    await page.getByRole('button', { name: 'Save correction' }).click()
+    await expect(page.locator('.wk-foot')).toContainText('Fix 3 things')
     expect(await axe(page)).toEqual([])
   })
 })

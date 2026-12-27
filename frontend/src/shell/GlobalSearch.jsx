@@ -184,8 +184,10 @@ function isShown(el) {
  *   find: `{ hint, value, onChange }`, the search of the open page's own list. The
  *   list follows while the person types, Enter keeps it, and the rest of UEP is
  *   offered under it, so a page has one search box.
+ *   into: `{ name, to: (term) => string }`, for a page of figures: the list behind
+ *   them, opened with what is typed.
  */
-export default function GlobalSearch({ apps, compact = false, brief = false, here, find }) {
+export default function GlobalSearch({ apps, compact = false, brief = false, here, find, into }) {
   const navigate = useNavigate()
   const inputRef = useRef(null)
   const listRef = useRef(null)
@@ -250,6 +252,7 @@ export default function GlobalSearch({ apps, compact = false, brief = false, her
     const found = resultGroups(matchPages(apps, term), remote.term === term ? remote.data : null)
     const onPage = matchHere(hereItems, term)
     if (onPage.length) found.unshift({ id: 'here', label: hereLabel, items: onPage })
+    if (into && term) found.unshift({ id: 'find', label: 'This page', items: [{ key: 'into', label: `Show “${term}” in ${into.name}`, to: into.to(term) }] })
     if (hasFind && term) found.unshift({ id: 'find', label: 'This page', items: [{ key: 'find', label: `Show “${term}” in this list`, keep: true }] })
     if (canListSites && term.length >= MIN_QUERY) {
       found.push({
@@ -259,7 +262,7 @@ export default function GlobalSearch({ apps, compact = false, brief = false, her
       })
     }
     return found
-  }, [apps, term, remote, canListSites, hereLabel, hereItems, hasFind])
+  }, [apps, term, remote, canListSites, hereLabel, hereItems, hasFind, into])
   const options = useMemo(() => groups.flatMap((g) => g.items), [groups])
 
   useEffect(() => setActive(0), [term])

@@ -724,17 +724,13 @@ html[data-uep-motion='reduce'] :is(.ik-side, .ik-page, .ik-drawer-root, .ik-tip)
   }
 }
 
-/* A full title row on a small laptop: the search is its icon until it is used. */
+/* A full title row on a small laptop: everything is closer, the search stays a field. */
 @media (min-width: 1181px) and (max-width: 1400px) {
   .ik-page.is-full {
     .ik-head { gap: 8px; }
     .ik-head h1 { font-size: 24px; }
     .ik-words:not(.is-small) button { padding: 0 10px; }
     .ik-filters { gap: 4px; }
-    .ik-top .uep-search-zone.is-compact { flex-basis: 40px; min-width: 40px; }
-    .ik-top .uep-search:not(.is-open) { padding: 0; justify-content: center; }
-    .ik-top .uep-search:not(.is-open) :is(input, .uep-search-clear) { position: absolute; inset: 0; width: 100%; opacity: 0; }
-    .ik-top .uep-search:not(.is-open) .uep-search-clear { display: none; }
   }
 }
 
