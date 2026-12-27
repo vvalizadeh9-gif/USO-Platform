@@ -29,6 +29,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.core import count_cache
+from app.models.data_import import SOURCE_IMPORT
 from app.models.health_check import HcAssignment, HcRemediation, HcTask
 from app.models.reference import Contractor, User
 from app.models.workitem import Assignment, DriveTest, Site, Village, WorkItem
@@ -535,64 +536,94 @@ def contractor_dt_todo(db: Session, user: User) -> list[dict]:
     return rows
 
 
-def contractor_dt_submitted(db: Session, user: User) -> list[dict]:
-    """One contractor's Submitted tab: their own drive tests awaiting review.
+#: A sent drive test's answer for the contractor, by its status. A Superseded
+#: one is a duplicate that a later one replaced: not shown.
+DT_ANSWERS = {"Submitted": "waiting", "Approved": "approved", "Rejected": "sent_back", "Returned": "sent_back"}
 
-    Read-only, like ``dt_review`` -- every row here is waiting on a PM or
-    Coordinator, not on the contractor reading it. Scoped to this company's
-    own active assignments the same way ``contractor_dt_todo`` is, rather
-    than to everything the contractor has ever held.
-    """
+
+def _sent_by(work_item: WorkItem, sent_at: datetime | None) -> int | None:
+    """The company that held the site when the drive test was sent."""
+    held = sorted(work_item.assignments, key=lambda a: (_aware(a.assigned_at), a.id))
+    before = [a for a in held if sent_at is None or _aware(a.assigned_at) <= sent_at]
+    holder = (before or held[:1])[-1:]
+    return holder[0].contractor_id if holder else None
+
+
+def _sent_drive_tests(db: Session, user: User) -> list[tuple[DriveTest, WorkItem]]:
+    """Every drive test this company sent in UEP, newest first. One that still
+    waits is theirs while the site is; an answered one, whoever has it now."""
+    found = []
+    site = selectinload(DriveTest.work_item)
+    for dt in db.scalars(
+        select(DriveTest)
+        .where(DriveTest.work_item_id.in_(visible_work_item_ids(user, db)),
+               DriveTest.status.in_(DT_ANSWERS), DriveTest.source != SOURCE_IMPORT)
+        .options(selectinload(DriveTest.evidence), site.selectinload(WorkItem.assignments),
+                 site.selectinload(WorkItem.site).selectinload(Site.province))
+    ):
+        wi = dt.work_item
+        if dt.status == "Submitted":
+            own = dt.is_active and _own_active_assignment(wi, user.contractor_id) is not None
+        else:
+            own = _sent_by(wi, _sent_at(dt)) == user.contractor_id
+        if own:
+            found.append((dt, wi))
+    return sorted(found, key=lambda row: (_sent_at(row[0]), row[0].id), reverse=True)
+
+
+def _sent_at(dt: DriveTest) -> datetime:
+    return _aware(dt.submitted_at or dt.created_at)
+
+
+def _answer_of(dt: DriveTest, names: dict[int, str]) -> dict:
+    """What the reviewer said; the PM's word where both reviewed."""
+    by_pm = dt.pm_reviewed_at is not None
+    return {
+        "answer": DT_ANSWERS[dt.status],
+        "reviewed_at": _aware(dt.pm_reviewed_at if by_pm else dt.coordinator_reviewed_at),
+        "reviewed_by": names.get(dt.pm_reviewed_by if by_pm else dt.coordinator_reviewed_by),
+        "review_comment": dt.pm_comment if by_pm else dt.coordinator_comment,
+    }
+
+
+def _reviewers(db: Session, tests: list[DriveTest]) -> dict[int, str]:
+    ids = {i for dt in tests for i in (dt.pm_reviewed_by, dt.coordinator_reviewed_by) if i}
+    return dict(db.execute(select(User.id, User.full_name).where(User.id.in_(ids))).all()) if ids else {}
+
+
+def contractor_dt_submitted(db: Session, user: User) -> list[dict]:
+    """One contractor's Sent tab: every drive test they sent, with its reports
+    and the reviewer's answer (UEP-104). Before, a drive test left this list
+    the moment it was answered. ``answer`` is ``waiting`` for the ones the tab's
+    number counts."""
     if user.contractor_id is None:
         return []
-
-    work_item_ids = [
-        wi.id for wi in scoped_work_items(db, user)
-        if _own_active_assignment(wi, user.contractor_id) is not None
+    sent = _sent_drive_tests(db, user)
+    facts = _site_facts(db, list({wi.id: wi for _dt, wi in sent}.values()))
+    names = _reviewers(db, [dt for dt, _wi in sent])
+    return [
+        {
+            **facts[wi.id],
+            **_answer_of(dt, names),
+            "work_item_id": wi.id,
+            "drive_test_id": dt.id,
+            "status": "submitted",
+            "site_code": wi.site.site_code,
+            "province": wi.site.province.name if wi.site.province else None,
+            "execution_date": dt.execution_date,
+            "submitted_at": _sent_at(dt),
+            "days_waiting": _days_since(_sent_at(dt)) or 0,
+            "evidence_filenames": [e.original_filename for e in dt.evidence],
+            "reports": [{"id": e.id, "village_id": e.village_id, "name": e.original_filename,
+                         "size": e.size_bytes, "check": e.report_check} for e in dt.evidence],
+        }
+        for dt, wi in sent
     ]
-    if not work_item_ids:
-        return []
-
-    rows = (
-        db.execute(
-            select(DriveTest, WorkItem, Site)
-            .join(WorkItem, DriveTest.work_item_id == WorkItem.id)
-            .join(Site, WorkItem.site_id == Site.id)
-            .where(
-                DriveTest.is_active.is_(True),
-                DriveTest.status == "Submitted",
-                DriveTest.work_item_id.in_(work_item_ids),
-            )
-            .options(selectinload(DriveTest.evidence))
-            .order_by(DriveTest.submitted_at.asc(), DriveTest.id.asc())
-        )
-        .all()
-    )
-
-    facts = _site_facts(db, [wi for _dt, wi, _site in rows])
-    out = []
-    for dt, wi, site in rows:
-        submitted_at = _aware(dt.submitted_at or dt.created_at)
-        out.append(
-            {
-                **facts[wi.id],
-                "work_item_id": wi.id,
-                "drive_test_id": dt.id,
-                "site_code": site.site_code,
-                "province": site.province.name if site.province else None,
-                "execution_date": dt.execution_date,
-                "submitted_at": submitted_at,
-                "days_waiting": _days_since(submitted_at) or 0,
-                "evidence_filenames": [e.original_filename for e in dt.evidence],
-                "reports": [{"id": e.id, "village_id": e.village_id, "name": e.original_filename,
-                             "size": e.size_bytes, "check": e.report_check} for e in dt.evidence],
-            }
-        )
-    return out
 
 
 def contractor_dt_counts(db: Session, user: User) -> dict[str, int]:
-    """How many rows the two My Drive Tests tabs hold, for the badges.
+    """The two My Drive Tests tabs' badges: the sites to do, and the drive
+    tests sent that still wait for an answer.
 
     Answered from bare columns rather than by building both lists, for the
     reason ``counts`` gives below. The conditions are the lists' own, one for

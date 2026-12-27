@@ -55,6 +55,8 @@
 .wk-rows td.av-c-pick { padding-inline: 6px; }
 .av-c-province { width: 140px; }
 .av-c-out { width: 56px; }
+.av-c-note { width: 48px; }
+.wk-rows td.av-c-note { padding-inline: 4px; }
 
 /* ---- 3. Village form ---- */
 .av-form { display: contents; }
@@ -109,10 +111,23 @@
 .wk-rows .has-why td:first-child { border-bottom-left-radius: 0; }
 .wk-rows .has-why td:last-child { border-bottom-right-radius: 0; }
 .wk-rows tr.av-why-line td { height: auto; padding: 0 10px 10px; border: 0; overflow: visible; }
-.av-why-line .wk-line { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.6fr); gap: 6px; align-items: center; }
-.ik-page .av-why-line .wk-line input[type='text'] { height: 29px; padding: 0 10px; border-radius: var(--uep-hm-r-chip); }
-.av-why-line .wk-line input:last-child { grid-column: -2; }
+.av-why-line .wk-line { display: grid; grid-template-columns: repeat(2, minmax(0, 224px)); gap: 6px; align-items: center; }
 .av-fixed-owner { padding: 0 10px; font-weight: var(--uep-weight-semibold); }
+
+/* The comment of one village: an icon in the row, the note beside it. */
+.ik-page .av-say-one { color: var(--uep-hm-sub); }
+.ik-page .av-say-one.is-written { color: var(--uep-hm-ink); }
+.ik-page .av-say-one.is-needed { background: var(--uep-hm-late-soft); color: var(--uep-hm-late); }
+.ik-page .av-say-one.is-wrong { box-shadow: inset 0 0 0 2px var(--uep-hm-late); }
+.ik-page .av-say-one[aria-expanded='true'] { background: var(--uep-hm-soft); }
+.av-note { box-sizing: border-box; display: grid; gap: 10px; width: 256px; padding: 13px; border-radius: var(--uep-ik-r-list); background: var(--uep-hm-card); box-shadow: var(--uep-hm-shadow); }
+.av-note > p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 10px; }
+.av-note small { color: var(--uep-hm-sub); font-size: 13px; }
+.av-note textarea { box-sizing: border-box; width: 100%; padding: 7px 11px; border: 1px solid var(--uep-hm-edge); border-radius: var(--uep-hm-r-tile); outline: 0; background: var(--uep-hm-fill); color: inherit; font: inherit; resize: none; }
+.av-note textarea:focus { border-color: var(--uep-hm-ink); background: var(--uep-hm-card); box-shadow: inset 0 0 0 1px var(--uep-hm-ink); }
+.av-note > div { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+.wk-pop .av-note .ik-main-button { height: 29px; padding: 0 14px; border-radius: var(--uep-hm-r-tile); background: var(--uep-hm-ink); color: var(--uep-hm-card); font-weight: var(--uep-weight-semibold); }
+.av-note button:focus-visible { outline: 3px solid var(--uep-hm-ink); outline-offset: 2px; }
 
 .ik-page .av-sent { flex: 0 1 336px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-align: center; }
 .av-sent h2 { outline: 0; }
@@ -186,6 +201,8 @@
 .av-viewer-file { flex: 1; min-height: 0; display: flex; background: var(--uep-ik-off); }
 .av-viewer-file > * { flex: 1; min-width: 0; min-height: 0; }
 .av-page .av-open-letter { align-self: flex-start; }
+.av-do { display: flex; flex-wrap: wrap; gap: 6px; }
+.av-change s { color: var(--uep-hm-sub); }
 
 .ik-page.av-full-root { position: fixed; z-index: 50; inset: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 880px); justify-content: center; width: auto; height: auto; min-height: 0; padding: 19px; background: none; overflow: hidden; }
 .av-full-root > .av-viewer { position: relative; border-radius: var(--uep-hm-r-sheet); }
@@ -231,3 +248,8 @@
   .wk-card:has(.av-foot-form) .wk-tools { display: none; }
 }
 [data-uep-motion='reduce'] :is(.av-check, .av-group-line svg) { transition: none; }
+
+/* The footer of the form keeps room for its words beside two buttons on a small screen. */
+@media (max-width: 1340px) {
+  .av-form .wk-foot { gap: 6px; padding-inline: 12px; }
+}

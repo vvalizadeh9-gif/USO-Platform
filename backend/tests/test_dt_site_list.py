@@ -534,6 +534,21 @@ def test_the_export_holds_the_same_rows_as_the_list(client, world):
     assert str(listed["total"]) in ws["A3"].value
 
 
+def test_the_search_box_finds_a_site_by_its_id_or_a_village(client, world):
+    """UEP-104: ``q`` narrows the list and the file the same way."""
+    headers = world["admin"]
+    rows = _sites(client, headers, bucket="onair")["rows"]
+    wanted = next(r for r in rows if r["villages"])
+    for q in (wanted["site_code"].lower(), f" {wanted['villages'].split(',')[0]} "):
+        found = _sites(client, headers, bucket="onair", q=q)
+        assert wanted["site_code"] in [r["site_code"] for r in found["rows"]]
+        assert found["total"] < len(rows) and found["filters_applied"]["q"] == q.strip()
+    assert _sites(client, headers, bucket="onair", q="no such place")["total"] == 0
+    assert _sites(client, headers, bucket="onair", q="  ")["total"] == len(rows)
+    r = client.get(EXPORT, headers=headers, params={"bucket": "onair", "q": wanted["site_code"]})
+    assert r.status_code == 200, r.text
+
+
 def test_the_export_filename_describes_the_filter(client, world):
     r = client.get(
         EXPORT,

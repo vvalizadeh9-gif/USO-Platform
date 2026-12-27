@@ -62,12 +62,13 @@ function ExportButton({ busy, disabled, onExport }) {
  * - `note`: a line under the title.
  * - `find`: `{ hint, value, onChange }`, the search of the page's own list. It is
  *   the top bar's search, so a page never has two (see GlobalSearch).
+ * - `into`: the list that the search of a page of figures opens (see GlobalSearch).
  * - `here`: what the search finds on this page itself (see GlobalSearch).
  * - `headClass`, `head`: on the title row, and in place of it (Admin, UEP-84).
  * - `still`: no entrance, for a page that follows another one in the same frame.
  * - `stageClass`: on the stage, for the look of one app's content.
  */
-export default function InsightsPage({ title, switcher, filters, onExport, exports, exporting = false, exportOff = false, aside, note, back, className = '', here, find, headClass = '', head, stageClass = '', still = false, children }) {
+export default function InsightsPage({ title, switcher, filters, onExport, exports, exporting = false, exportOff = false, aside, note, back, className = '', here, find, into, headClass = '', head, stageClass = '', still = false, children }) {
   useFillPage()
   useRegisterHeader()
   const { apps } = useShell()
@@ -92,7 +93,7 @@ export default function InsightsPage({ title, switcher, filters, onExport, expor
         <div className="ik-band" aria-hidden="true"><div><BandWaves once /></div></div>
         <header className="ik-top uep-chrome" data-testid="insights-top-bar">
           {titleRow}
-          <GlobalSearch apps={apps} compact brief here={here} find={find} />
+          <GlobalSearch apps={apps} compact brief here={here} find={find} into={into} />
           {exportButton}
           <NotificationCenter user={user} />
           <AccountButton className="ik-avatar" user={user} onSignOut={signOut} />

@@ -40,3 +40,6 @@ one to see its values; *All* shows the lowest value of each item.
 
 If a test was sent back, the reason is on the card: say what you changed. Reports
 that passed are kept. A report sent before UEP checked them is asked for again.
+
+**Sent** keeps every drive test you sent, newest first: *Waiting*, *Approved* or
+*Sent back*, with its SSV files and what the reviewer wrote.

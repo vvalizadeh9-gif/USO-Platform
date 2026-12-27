@@ -120,7 +120,7 @@
 .rank-filters { display: contents; }
 /* Three lists and the cross beside "Regional managers", on the smallest laptop. */
 @media (max-width: 1340px) { .rank-filters .ik-select .ik-field { gap: 4px; padding: 0 5px 0 8px; } }
-@media (max-width: 1500px) { .rank-sheet { --wide: 140px; } }
+@media (max-width: 1500px) { .rank-sheet { --wide: 150px; } }
 
 /* ---- Tablet and phone: the page scrolls, the sheet scrolls sideways ---- */
 @media (max-width: 1180px) {

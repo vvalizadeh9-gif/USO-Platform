@@ -41,7 +41,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core import jalali
-from app.models.acceptance_case import EVENT_REJECTED, AcceptanceCase, AcceptanceCaseEvent
+from app.models.acceptance_case import EVENT_CORRECTED, EVENT_REJECTED, AcceptanceCase, AcceptanceCaseEvent
 from app.models.reference import Contractor
 from app.services import dt_universe, kpi, sla_policy
 from app.services.performance import facts as F
@@ -213,12 +213,26 @@ def _village_raws(village: F.VillageNow):
 def _rejections(db: Session, villages: dict[int, F.VillageNow]):
     """Every recorded ICT or CRA rejection decision. VERIFY (UEP-44 4.1): the
     case history is append-only and keeps each ``rejected`` event, so each is
-    counted, dated by when it was recorded."""
-    for village_id, authority, at in db.execute(
-        select(AcceptanceCase.village_id, AcceptanceCase.authority, AcceptanceCaseEvent.created_at)
+    counted, dated by when it was recorded. UEP-104: a result corrected to
+    approved was never a rejection, and one corrected to rejected is."""
+    rows = db.execute(
+        select(AcceptanceCase.village_id, AcceptanceCase.authority, AcceptanceCaseEvent.kind,
+               AcceptanceCaseEvent.created_at, AcceptanceCaseEvent.meta)
         .join(AcceptanceCase, AcceptanceCase.id == AcceptanceCaseEvent.case_id)
-        .where(AcceptanceCaseEvent.kind == EVENT_REJECTED)
-    ):
+        .where(AcceptanceCaseEvent.kind.in_((EVENT_REJECTED, EVENT_CORRECTED)))
+        .order_by(AcceptanceCaseEvent.id)
+    ).all()
+    # What each corrected result is now, by its latest correction.
+    corrected = {meta["corrected_filing"]: (meta["result"], village_id, authority, at)
+                 for village_id, authority, kind, at, meta in rows if kind == EVENT_CORRECTED}
+    # A rejection that came with a CPM file names no filing, only its village.
+    from_cpm = {(village_id, authority) for filing, (_result, village_id, authority, _at) in corrected.items()
+                if filing < 0}
+    decided = [(village_id, authority, at) for village_id, authority, kind, at, meta in rows
+               if kind == EVENT_REJECTED and (meta or {}).get("submission_id") not in corrected
+               and not ("backfill" in (meta or {}) and (village_id, authority) in from_cpm)]
+    decided += [rest for result, *rest in corrected.values() if result == "rejected"]
+    for village_id, authority, at in decided:
         village = villages.get(village_id)
         if village is not None:
             yield Raw("rej", tehran_day(at), village, authority)

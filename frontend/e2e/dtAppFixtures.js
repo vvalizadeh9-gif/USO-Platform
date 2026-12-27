@@ -116,12 +116,16 @@ const TODO = [
 ]
 const SENT = Array.from({ length: 5 }, (_, i) => {
   const villages = villagesOf(41 + i, 2)
-  return mineRow(40 + i, { drive_test_id: 1 + i, execution_date: day(7), submitted_at: iso(6), days_waiting: 6, villages, reports: reportsOf(villages) })
+  const answer = ['waiting', 'approved', 'sent_back'][i % 3]
+  const review = answer === 'waiting' ? {} : { reviewed_at: iso(2), reviewed_by: 'Sara PM', review_comment: answer === 'sent_back' ? 'Route coverage incomplete' : null }
+  return mineRow(40 + i, {
+    status: 'submitted', drive_test_id: 1 + i, execution_date: day(7), submitted_at: iso(6), days_waiting: 6, villages, reports: reportsOf(villages), answer, ...review,
+  })
 })
 
 /** GET /drive-tests/my/queue?tab= and /drive-tests/my/counts */
 export const myQueue = (url) => (new URL(url).searchParams.get('tab') === 'submitted' ? SENT : TODO)
-export const myCounts = { todo: TODO.length, submitted: SENT.length }
+export const myCounts = { todo: TODO.length, submitted: SENT.filter((row) => row.answer === 'waiting').length }
 
 /** GET /submissions/mine */
 export const mySubmissions = {

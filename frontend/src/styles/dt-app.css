@@ -51,7 +51,8 @@
 .dta-sum.is-open, .dta-doc.is-open { color: var(--uep-status-pending-ink); }
 .dta-sum span { color: var(--uep-hm-ink); }
 .dta-page .dta-drive .wk-rows :is(th, td):last-child { width: 90px; }
-.dta-page .dta-drive .wk-rows:has(.dta-c-tested) :is(th, td):last-child { width: 97px; }
+.dta-page .dta-drive .wk-rows:has(.dta-c-tested) :is(.dta-c-code, .dta-c-tested) { width: auto; }
+.dta-page .dta-drive .wk-rows:has(.dta-c-tested) :is(th, td):last-child { width: 112px; }
 .dta-page .dta-drive .wk-rows :is(.dta-c-note, .dta-c-site) { width: auto; }
 .dta-drive .wk-rows .dta-wait u { display: none; }
 .dta-drive .wk-rows:has(.dta-wait) .dta-chip:not(.is-soon, .is-bad) { display: none; }
@@ -133,7 +134,7 @@
 .dta-c-times { width: 93px; }
 .dta-c-batch { width: 119px; }
 .dta-b-site { width: 31%; }
-.dta-b-result { width: 33%; }
+.dta-b-result { width: 30%; }
 .dta-c-no { width: 74px; }
 .dta-c-note { width: 171px; }
 .dta-c-vid { width: 97px; }

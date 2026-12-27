@@ -43,7 +43,13 @@ export function uploadScan(file) {
 
 // ---- History ----
 export const fetchFilings = (params) => get(`${BASE}/filings`, params)
+/** Another result, letter, reason or comment for a confirmed filing. */
+export const sendCorrection = (submissionId, body) => post(`${BASE}/filings/${submissionId}/correct`, body)
 export const fetchFiling = (submissionId) => get(`${BASE}/filings/${submissionId}`)
+
+// ---- Export ----
+/** One row per village; it takes the filters of the list it is pressed on. */
+export const VILLAGES_FILE = `${BASE}/village-list/export.xlsx`
 
 // ---- Validation ----
 export const REVIEW_LETTERS = `${BASE}/letters/review`

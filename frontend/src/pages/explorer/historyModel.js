@@ -34,6 +34,7 @@ const EVENTS = {
   approved: { icon: 'tick', tone: 'good', text: (e) => `Approved by ${e.authority}` },
   rejected: { icon: 'close', tone: 'bad', text: (e) => withDetail(`Rejected by ${e.authority}`)(e) },
   rejection_fixed: { icon: 'tools', tone: 'good', text: (e) => `${e.authority} rejection fixed` },
+  result_corrected: { icon: 'letter', text: (e) => withDetail(`${e.authority} result corrected`)(e) },
   reason_changed: { icon: 'letter', text: (e) => withDetail(`${e.authority} reason changed`)(e) },
 }
 const UNKNOWN = { icon: 'arrow', text: (e) => e.event.replaceAll('_', ' ') }

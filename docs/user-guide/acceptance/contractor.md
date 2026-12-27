@@ -23,7 +23,8 @@ The days turn red when a village is late.
 ## Filling a letter
 
 Choose a village, mark each technology as approved or rejected, and give the
-letter number, its date and a comment. The files are optional. For a rejection
+letter number and its date. The files are optional. A comment is needed only when
+something is rejected. For a rejection
 pick the reason; its owner fills by itself. Only with **Other** you pick the
 owner, and the comment must say why.
 
@@ -34,7 +35,8 @@ form holds what you filed.
 **Fill by letter** is for one letter with many villages. Paste **site ID-village
 ID**, one per line, or two columns from Excel. A line that cannot be added stays
 in view with the reason. All villages start as approved; mark the rejected ones
-and give each its reason.
+and give each its reason and a comment. The comment icon beside a village opens a
+small box; an approved village may have a comment too.
 
 ## Recovering a rejected village
 
@@ -44,6 +46,10 @@ yet** again and you ask the authority for a new letter.
 
 ## History
 
-**History** shows every letter you filed in a month and what MTN decided.
+**History** shows every ICT and CRA result of your villages in a month, or in all
+months: from the CPM files and from UEP. Choose one to see its whole story. If a
+confirmed result is wrong, email your PM; only MTN can change it.
+
+**Export** gives an Excel file with one row per village, the ones on the page.
 
 **Ctrl Enter** saves the form. The arrow keys move through the list.

@@ -11,11 +11,12 @@ const SCREENS = [
 ]
 
 const filled = () => {
+  // Text is measured in part pixels, so one pixel over is not a wider page.
   const { height, right } = document.querySelector('.ik-page').getBoundingClientRect()
   return {
     zoom: Number(getComputedStyle(document.documentElement).zoom),
     height: Math.round(height - innerHeight),
-    wider: right > innerWidth || document.scrollingElement.scrollWidth > innerWidth,
+    wider: right > innerWidth + 1 || document.scrollingElement.scrollWidth > innerWidth + 1,
   }
 }
 

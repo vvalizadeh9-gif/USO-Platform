@@ -192,6 +192,16 @@ def case_select(db: Session, user: User, *columns, kind: str | None = None) -> S
     return stmt.where(clause) if clause is not None else stmt
 
 
+def readable_villages(db: Session, user: User) -> Select:
+    """The villages whose filings this user may read: the inbox's """
+    kind = require_kind(user)
+    if kind == KIND_TEAM:
+        raise ScopeError("Basket teams do not use Filing")
+    if kind == KIND_CONTRACTOR:
+        kind = KIND_CONTRACTOR_READ
+    return case_select(db, user, AcceptanceCase.village_id, kind=kind)
+
+
 # --------------------------------------------------------------------------
 # The one read
 # --------------------------------------------------------------------------

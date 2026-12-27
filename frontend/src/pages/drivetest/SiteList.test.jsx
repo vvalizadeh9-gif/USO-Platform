@@ -265,6 +265,19 @@ describe('the filter bar', () => {
   })
 })
 
+describe('the search box', () => {
+  it('narrows the list, keeps the words in the address, and asks once', async () => {
+    serve()
+    draw('/drive-test/sites?bucket=problematic&province_id=7')
+    await screen.findByText('K-0001')
+    const asked = () => api.get.mock.calls.filter(([path]) => path === '/drive-test/sites').length
+    const before = asked()
+    await userEvent.type(screen.getByRole('combobox', { name: 'Find a site or village in this list' }), 'k-00')
+    await waitFor(() => expect(lastCall('/drive-test/sites')[1].params).toMatchObject({ q: 'k-00', province_id: '7' }))
+    expect(asked()).toBe(before + 1)
+  })
+})
+
 describe('the table', () => {
   it('shows an absent value as a dash, never a zero', async () => {
     serve()

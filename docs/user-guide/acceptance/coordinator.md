@@ -14,12 +14,25 @@ numbers above the list filter it:
 - **Waiting**: with ICT or CRA.
 - **In validation**: a letter or a recovery that waits for your check.
 
-**History** shows every letter filed in a month, and opens it on the right.
+**History** shows every result of a month, or of all months, from the CPM files
+and from UEP. The village's whole story opens on the right.
+
+**Export** gives an Excel file with one row per village, the ones on the page.
+
+### Correcting an old result
+
+In **History**, choose the village and press **Correct this result**. You can
+change the result, the letter, the reason, the owner and the comment, and you
+must write why. It counts at once. The old and new values stay in the history
+with your name. A coordinator corrects their own provinces, the PM all. Only the
+latest confirmed result can be corrected, and not while something of the village
+waits in validation.
 
 ### Recording a letter
 
-Mark each technology as approved or rejected, or press **All approved**. Give
-the letter number, its date and a comment; the files are optional. Your letters
+Mark each technology as approved or rejected, or press **All approved**. Give the
+letter number and its date; the files are optional. A comment is needed only when
+something is rejected. Your letters
 land at once, without a second check.
 
 ### Reason and owner of a rejection
@@ -50,7 +63,8 @@ Your own recovery needs no approval.
 One letter, many villages. Paste **site ID-village ID**, one per line, or two
 columns from Excel, or pick from the suggestions while you type. A line that
 cannot be added stays in view with the reason. All villages start as approved;
-mark the rejected ones, and give each its own reason, owner and comment.
+mark the rejected ones, and give each its own reason, owner and comment. The
+comment icon beside a village opens a small box; it is optional for an approved one.
 
 ## ICT validation and CRA validation
 

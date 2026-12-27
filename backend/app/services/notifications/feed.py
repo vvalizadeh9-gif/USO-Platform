@@ -42,6 +42,7 @@ from app.models.acceptance_case import (
     EVENT_APPROVED,
     EVENT_BASKET_CHANGED,
     EVENT_COMMENT,
+    EVENT_CORRECTED,
     EVENT_FIXED,
     EVENT_RECOVERY_RETURNED,
     EVENT_REJECTED,
@@ -67,7 +68,7 @@ from app.services.visibility import visible_work_item_ids
 DAYS = 30
 LIMIT = 60
 CASE_EVENTS = (EVENT_COMMENT, EVENT_APPROVED, EVENT_REJECTED, EVENT_FIXED, EVENT_BASKET_CHANGED,
-               EVENT_RECOVERY_RETURNED)
+               EVENT_RECOVERY_RETURNED, EVENT_CORRECTED)
 SENT_BACK = ("Returned", "Rejected")
 REMIND_AFTER = timedelta(days=3)
 
@@ -149,16 +150,21 @@ def _case_title(e: AcceptanceCaseEvent, authority: str, label: str | None) -> tu
     if e.kind == EVENT_BASKET_CHANGED:
         owner = (e.meta or {}).get("basket_owner")
         return "basket_changed", f"{authority} now with {owner} ·" if owner else f"{authority} owner changed ·"
+    if e.kind == EVENT_CORRECTED:
+        return "corrected", f"{authority} result corrected ·"
     return "comment", f"{authority} comment ·"
 
 
 def _is_news(user: User, e: AcceptanceCaseEvent, row) -> bool:
     """Two events are news only to some: a recovery sent back, to the owner
-    who must do it again; a change of reason, to nobody when the owner stays."""
+    who must do it again; a change of reason, to nobody when the owner stays.
+    A letter recorded without words is news to nobody."""
     if e.kind == EVENT_RECOVERY_RETURNED:
         return _own_basket(user, row)
     if e.kind == EVENT_BASKET_CHANGED:
         return (e.meta or {}).get("owner_changed", True)
+    if e.kind == EVENT_COMMENT and not e.comment:
+        return False
     return not _is_filing_note(e)
 
 
@@ -192,7 +198,7 @@ def case_items(db: Session, user: User, kind: str, since: datetime) -> list[Item
             sub = "Now in your basket" if _own_basket(user, r) else _join(f"by {by}" if by else None)
         elif item_kind == "approved":
             sub = f"Confirmed by {by}" if by else None
-        elif item_kind in ("comment", "recovery_returned"):
+        elif item_kind in ("comment", "recovery_returned", "corrected"):
             sub = _join(e.comment, f"by {by}" if by else None)
         else:
             sub = f"by {by}" if by else None

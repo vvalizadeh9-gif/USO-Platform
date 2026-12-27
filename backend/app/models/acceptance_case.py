@@ -64,12 +64,16 @@ EVENT_BASKET_CHANGED = "basket_changed"
 #: coordinator sends that back. An approved recovery is ``fixed``.
 EVENT_RECOVERED = "recovered"
 EVENT_RECOVERY_RETURNED = "recovery_returned"
+#: UEP-104: a PM or coordinator put a recorded result right.
+EVENT_CORRECTED = "corrected"
 EVENT_KINDS = (
     EVENT_CREATED, EVENT_SUBMITTED, EVENT_APPROVED, EVENT_REJECTED,
     EVENT_FIXED, EVENT_COMMENT, EVENT_BASKET_CHANGED, EVENT_RECOVERED, EVENT_RECOVERY_RETURNED,
+    EVENT_CORRECTED,
 )
 #: The events that move a case; a comment never resets its clock.
-STATUS_EVENTS = (EVENT_CREATED, EVENT_APPROVED, EVENT_REJECTED, EVENT_FIXED, EVENT_BASKET_CHANGED)
+STATUS_EVENTS = (EVENT_CREATED, EVENT_APPROVED, EVENT_REJECTED, EVENT_FIXED, EVENT_BASKET_CHANGED,
+                 EVENT_CORRECTED)
 
 
 class AcceptanceRejectionCategory(Base):
@@ -142,7 +146,7 @@ class AcceptanceCaseEvent(Base):
         Index("ix_acc_case_events_created_at", "created_at"),
         CheckConstraint(
             "kind IN ('created', 'submitted', 'approved', 'rejected', 'fixed', 'comment', "
-            "'basket_changed', 'recovered', 'recovery_returned')",
+            "'basket_changed', 'recovered', 'recovery_returned', 'corrected')",
             name="ck_acceptance_case_event_kind",
         ),
     )

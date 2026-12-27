@@ -51,9 +51,11 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core import jalali
+from app.core.digits import to_latin
 from app.models.health_check import HcRemediation, HcTask
 from app.models.reference import Contractor, ProblemCategory, Province, Role
 from app.models.workitem import DriveTest, Village, WorkItem
+from app.services.cpm_columns import normalize_persian
 from app.services.drive_test_analytics import (
     AGE_BAND_LABEL_BY_KEY,
     NO_ASSIGNMENT_DATE,
@@ -207,6 +209,8 @@ class Filters:
     month: int | None = None
     overdue: bool = False
     owner_role_id: int | None = None
+    #: The search box, folded (:func:`_folded`); empty for none.
+    q: str = ""
     sort: tuple[tuple[str, bool], ...] = ()
     #: What was actually applied, echoed back to the screen for its pills.
     applied: dict = field(default_factory=dict)
@@ -227,6 +231,7 @@ def parse_filters(
     month: int | None = None,
     overdue: str | None = None,
     owner_role_id: int | None = None,
+    q: str | None = None,
     sort: str | None = None,
 ) -> Filters:
     """Validate a query string into a :class:`Filters`, or raise.
@@ -337,6 +342,10 @@ def parse_filters(
             raise SiteListError(f"unknown owner_role_id: {owner_role_id}")
         applied["owner_role_id"] = str(owner_role_id)
 
+    needle = _folded(q)
+    if needle:
+        applied["q"] = q.strip()
+
     order = _parse_sort(sort, bucket)
     if sort:
         applied["sort"] = sort
@@ -353,9 +362,38 @@ def parse_filters(
         month=month,
         overdue=overdue_flag,
         owner_role_id=owner_role_id,
+        q=needle,
         sort=order,
         applied=applied,
     )
+
+
+def _folded(text: str | None) -> str:
+    """Text as the search compares it: Latin digits, one form of ی and ک,
+    lower case."""
+    return (normalize_persian(to_latin(text or "").strip()) or "").lower()
+
+
+def _searched(db: Session, items: list[WorkItem], needle: str) -> list[WorkItem]:
+    """The sites the search box finds: by site ID, by province, or by the ID or
+    the name of one of the site's villages."""
+    found = {
+        work_item_id for work_item_id, code, name in db.execute(
+            select(Village.work_item_id, Village.village_code, Village.village_name)
+            .where(Village.work_item_id.in_([w.id for w in items]), Village.deleted_at.is_(None)))
+        if needle in _folded(code) or needle in _folded(name)
+    }
+
+    provinces = {pid for pid, name in db.execute(select(Province.id, Province.name))
+                 if needle in _folded(name)}
+
+    def matches(w: WorkItem) -> bool:
+        if w.id in found:
+            return True
+        return w.site is not None and (
+            needle in _folded(w.site.site_code) or w.site.province_id in provinces)
+
+    return [w for w in items if matches(w)]
 
 
 def _resolve_contractor(user, raw: str | None) -> tuple[int | None, bool]:
@@ -449,6 +487,8 @@ def build_rows(db: Session, user, filters: Filters) -> list[dict]:
         ]
     if not own_list:
         items = [w for w in items if _matches_contractor(w, filters)]
+    if filters.q:
+        items = _searched(db, items, filters.q)
     if filters.category is not None:
         items = [
             w for w in items if effective_problem_category(w) == filters.category

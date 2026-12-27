@@ -47,6 +47,7 @@ from app.models.workitem import Assignment, Site, Village, WorkItem
 from app.services.acceptance_cases import sync as acceptance_sync
 from app.services.acceptance_cases.sync import at_noon
 from app.services import cpm_acceptance
+from app.services import cpm_acceptance_history
 from app.services import evidence_store
 from app.services import cpm_columns as C
 from app.services.audit import record_audit
@@ -150,6 +151,8 @@ class CpmImportService:
         # Villages whose ICT/CRA status a workbook cell actually moved, so
         # the cached queue status can be rebuilt for them at the end.
         self._acceptance_touched: set = set()
+        # What each row says of ICT and CRA, for the CPM history (UEP-104).
+        self._statements: dict[tuple[Village, str], cpm_acceptance_history.Statement] = {}
         # UEP-64: CPM letter dates are read only for the last few months.
         self._today = jalali.tehran_today()
         self._letter_cutoff = letter_cutoff(self._today)
@@ -289,11 +292,22 @@ class CpmImportService:
                 self._db, {village.id for village in self._acceptance_touched}
             )
 
+        self._record_acceptance_history(batch)
+
         # The fallback on-air dates for Roles Performance: the first import
         # that saw each site and village on air. Same transaction as the batch.
         onair_history.record_on_air(self._db, batch.id, _dt.now(timezone.utc))
         sightings.record(self._db, self._sightings, _dt.now(timezone.utc), batch.id)
         return batch, mismatches
+
+    def _record_acceptance_history(self, batch: CpmImportBatch) -> None:
+        """Keep what this file says of ICT and CRA next to what earlier files
+        said (UEP-104). Once per village, with the ids of the new ones."""
+        self._db.flush()
+        cpm_acceptance_history.record(self._db, batch, _dt.now(timezone.utc), {
+            (village.id, authority): (said, acceptance_workflow.requested_technologies(village))
+            for (village, authority), said in self._statements.items()
+        })
 
     # ---- cache loading ----
     def _load_reference_caches(self) -> None:
@@ -483,6 +497,7 @@ class CpmImportService:
             # ICT/CRA approval columns are re-applied on every import (not just
             # first seed) so coordinators can update approvals via the CPM file.
             self._apply_acceptance(raw, village)
+            self._note_statements(raw, village)
             return
 
         if seed or wi_key in self._created_wi_keys:
@@ -492,6 +507,7 @@ class CpmImportService:
             existing[code] = village
             self._new_villages += 1
             self._apply_acceptance(raw, village)
+            self._note_statements(raw, village)
         else:
             # New village on an EXISTING work item during a re-import: tracked
             # change (blocked). Accumulate; do NOT add.
@@ -844,6 +860,12 @@ class CpmImportService:
                 self._apply_verdict(acc, authority, verdicts[authority].get(tech), village)
             for authority, day in letter_days.items():
                 self._date_approval(acc, authority, day, village)
+
+    def _note_statements(self, raw: list, village: Village) -> None:
+        """What the row says of ICT and CRA, for the CPM history (UEP-104)."""
+        for authority in _AUTHORITY_FIELDS:
+            self._statements[(village, authority.upper())] = cpm_acceptance_history.read_row(
+                lambda name: self._get(raw, self._history[name]), authority, cpm_letter_day)
 
     def _row_verdicts(self, raw: list, authority: str, requested: list[str]) -> dict[str, str]:
         def cell(name: str) -> str | None:

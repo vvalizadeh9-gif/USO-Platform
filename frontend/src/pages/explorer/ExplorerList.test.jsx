@@ -89,18 +89,18 @@ async function choose(user, category, choice) {
 const table = () => document.querySelector('.xp-table')
 
 describe('the table', () => {
-  it('has a count, 50 sites and six columns', async () => {
+  it('has a count, 50 sites and seven columns', async () => {
     await draw()
     expect(screen.getByRole('heading', { level: 1, name: 'Explorer' })).toBeInTheDocument()
     expect(screen.getByText('120 sites')).toBeInTheDocument()
     expect(siteLinks()).toHaveLength(50)
-    expect(heads()).toEqual(['Site', 'Province', 'Villages', 'Technology', 'DT contractor', 'Stage'])
+    expect(heads()).toEqual(['Site', 'Province', 'Villages', 'Technology', 'Site contractor', 'DT contractor', 'Stage'])
   })
 
   it('has no DT contractor for a contractor', async () => {
     auth.role = 'Contractor'
     await draw()
-    expect(heads()).toEqual(['Site', 'Province', 'Villages', 'Technology', 'Stage'])
+    expect(heads()).toEqual(['Site', 'Province', 'Villages', 'Technology', 'Site contractor', 'Stage'])
     await openFilters(userEvent.setup())
     expect(screen.getByRole('button', { name: 'Province: All' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^DT contractor: / })).toBeNull()
