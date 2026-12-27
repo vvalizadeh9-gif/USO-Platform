@@ -33,7 +33,7 @@ describe('where a phone starts', () => {
 
 describe('the reports of each role', () => {
   it('gives the PM all eight', () => {
-    expect(reports('PM')).toEqual(['dashboards', 'acceptance-dashboard', 'map', 'budget', 'status', 'gaps', 'ranking', 'activity'])
+    expect(reports('PM')).toEqual(['dashboards', 'acceptance-dashboard', 'status', 'map', 'activity', 'ranking', 'gaps', 'budget'])
   })
   it('follows the access of the computer', () => {
     expect(reports('RegionalManager')).not.toContain('dashboards')

@@ -9,15 +9,15 @@ import { PHONE_ROLES, settled, signInPhone } from './phoneServer.js'
 const SIZES = [[360, 640], [390, 844], [430, 932], [844, 390]]
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
 const REPORTS = {
-  'Drive test': '/reports/drive-test', Acceptance: '/reports/acceptance', Map: '/reports/map', Budget: '/reports/budget',
-  Status: '/reports/status', 'Lifecycle gaps': '/reports/gaps', Ranking: '/reports/ranking', Activity: '/reports/activity',
+  'Drive test': '/reports/drive-test', Acceptance: '/reports/acceptance', Status: '/reports/status', Map: '/reports/map',
+  Activity: '/reports/activity', Ranking: '/reports/ranking', 'Lifecycle gaps': '/reports/gaps', Budget: '/reports/budget',
 }
 const OF_ROLE = {
   pm: Object.keys(REPORTS),
   coordinator: Object.keys(REPORTS).filter((name) => name !== 'Budget'),
   contractor: Object.keys(REPORTS).filter((name) => !['Budget', 'Ranking'].includes(name)),
   viewer: Object.keys(REPORTS).filter((name) => name !== 'Budget'),
-  'regional-manager': ['Map', 'Status', 'Lifecycle gaps', 'Activity'],
+  'regional-manager': ['Status', 'Map', 'Activity', 'Lifecycle gaps'],
 }
 /** The pages for work, and who has them. */
 const WORK = {

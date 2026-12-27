@@ -78,11 +78,6 @@ export const HOME_APP = Object.freeze({
   route: '/home',
 })
 
-/** What the pages of Insights answer: their captions in its side bar. */
-const HOW_FAR = 'How far are we?'
-const WHAT_IS_STUCK = 'What is stuck?'
-const WHO_DELIVERS = 'Who delivers?'
-
 /** @type {readonly AppDef[]} */
 export const APPS = Object.freeze([
   {
@@ -214,18 +209,22 @@ export const APPS = Object.freeze([
     // UEP-48: a flat list. Roles performance's tabs are pages of their own;
     // Acceptance baskets is gone (Status › Who holds it answers it); Exports
     // moved to Data › Province owners.
-    // UEP-101: each page stands under the question it answers (`section`) and
-    // says in a few words what it shows (`line`).
     pages: [
-      { id: 'dashboards', section: HOW_FAR, label: 'Drive test', line: 'Tested and waiting', route: '/reports/drive-test', also: ['/drive-test/sites'], need: F.INSIGHTS_DRIVE_TEST, icon: 'drive-test' },
-      { id: 'acceptance-dashboard', section: HOW_FAR, label: 'Acceptance', line: 'ICT and CRA results', route: '/reports/acceptance', need: F.INSIGHTS_ACCEPTANCE, icon: 'acceptance' },
-      { id: 'map', section: HOW_FAR, label: 'Map', line: 'Every province', route: '/reports/map', need: F.INSIGHTS_MAP, icon: 'map', description: 'ICT and CRA approval on the map' },
-      { id: 'budget', section: HOW_FAR, label: 'Budget', line: 'Given and used', route: '/reports/budget', need: F.INSIGHTS_BUDGET, icon: 'budget', description: 'Allocated budget against assigned, used, accepted and depreciated' },
-      { id: 'status', section: WHAT_IS_STUCK, label: 'Status', line: 'Why villages wait', route: '/reports/status', need: F.INSIGHTS_STATUS, icon: 'status', description: 'Why the rest is not done, and who holds it' },
-      { id: 'gaps', section: WHAT_IS_STUCK, label: 'Lifecycle gaps', line: 'Missing approvals', route: '/reports/gaps', need: F.LIFECYCLE_GAPS, icon: 'gaps', description: 'Where approvals are still waiting' },
-      { id: 'contractors', section: WHO_DELIVERS, label: 'Contractors', line: 'Progress, late work', route: '/reports/contractors', need: F.INSIGHTS_CONTRACTORS, icon: 'contractors', computerOnly: true, description: 'Progress, late work and months of each contractor' },
-      { id: 'ranking', section: WHO_DELIVERS, label: 'Ranking', line: 'Highest and lowest', route: '/reports/ranking', need: F.INSIGHTS_RANKING, icon: 'ranking', description: 'Quantity, percentage and grade, league by league' },
-      { id: 'activity', section: WHO_DELIVERS, label: 'Activity', line: 'Work done each day', route: '/reports/activity', need: F.INSIGHTS_ACTIVITY, icon: 'activity', description: 'The work done, day by day' },
+      { id: 'dashboards', label: 'Drive test', route: '/reports/drive-test', also: ['/drive-test/sites'], need: F.INSIGHTS_DRIVE_TEST, icon: 'drive-test' },
+      { id: 'acceptance-dashboard', label: 'Acceptance', route: '/reports/acceptance', need: F.INSIGHTS_ACCEPTANCE, icon: 'acceptance' },
+      {
+        id: 'status', label: 'Status', route: '/reports/status', need: F.INSIGHTS_STATUS, icon: 'status',
+        description: 'Why the rest is not done, and who holds it',
+      },
+      { id: 'map', label: 'Map', route: '/reports/map', need: F.INSIGHTS_MAP, icon: 'map', description: 'ICT and CRA approval on the map' },
+      { id: 'activity', label: 'Activity', route: '/reports/activity', need: F.INSIGHTS_ACTIVITY, icon: 'activity', description: 'The work done, day by day' },
+      { id: 'ranking', label: 'Ranking', route: '/reports/ranking', need: F.INSIGHTS_RANKING, icon: 'ranking', description: 'Quantity, percentage and grade, league by league' },
+      {
+        id: 'gaps', label: 'Lifecycle gaps', route: '/reports/gaps', need: F.LIFECYCLE_GAPS, icon: 'gaps',
+        description: 'Where approvals are still waiting',
+      },
+      { id: 'contractors', label: 'Contractors', route: '/reports/contractors', need: F.INSIGHTS_CONTRACTORS, icon: 'contractors', computerOnly: true, description: 'Progress, late work and months of each contractor' },
+      { id: 'budget', label: 'Budget', route: '/reports/budget', need: F.INSIGHTS_BUDGET, icon: 'budget', description: 'Allocated budget against assigned, used, accepted and depreciated' },
     ],
   },
   {
