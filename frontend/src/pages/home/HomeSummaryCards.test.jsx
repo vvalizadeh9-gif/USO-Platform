@@ -61,6 +61,13 @@ describe('Home summary cards', () => {
     expect(within(card).getByRole('link', { name: /Waiting on ICT only/ })).toHaveAttribute('href', '/filing?authority=ICT')
   })
 
+  it('gives a contractor the same three lines, and keeps their own rejections', () => {
+    const group = { key: 'acceptance', tickets: [ticket('case_rejected_contractor', 3, { unit: 'villages' })] }
+    expect(summaryCard(group, progress, true).parts.map((p) => p.label))
+      .toEqual(['Waiting on both', 'Waiting on ICT only', 'Waiting on CRA only'])
+    expect(extraTickets(group)).toHaveLength(1)
+  })
+
   it('opens the list behind a monthly plan line', () => {
     const open = vi.fn()
     const group = { key: 'plans', tickets: [ticket('plans_approve', 3, { unit: 'plans' })] }

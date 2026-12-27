@@ -16,7 +16,6 @@ from dataclasses import dataclass
 
 from sqlalchemy import select
 
-from app.models.acceptance_case import STATE_REJECTED
 from app.models.health_check import HcRemediation
 from app.models.workitem import WorkItem
 from app.services import hc_queues
@@ -30,8 +29,7 @@ from app.services.drive_test_analytics import is_dt_done, is_onair
 #: The drive-test steps staff see, in the order a site passes through them.
 STAFF_DT_STEPS = ("hc_assign", "hc_check", "hc_review", "fix", "dt_assign", "dt_test", "dt_review")
 CONTRACTOR_DT_STEPS = ("hc_submit", "dt_todo", "dt_redo", "dt_review")
-STAFF_ACCEPTANCE_PARTS = ("both", "ict_only", "cra_only")
-CONTRACTOR_ACCEPTANCE_PARTS = ("yours", "elsewhere", "waiting")
+ACCEPTANCE_PARTS = ("both", "ict_only", "cra_only")
 
 
 @dataclass(frozen=True)
@@ -113,49 +111,30 @@ def _contractor_drive_test(ctx: QueueContext) -> dict:
     return _breakdown(CONTRACTOR_DT_STEPS, step.values())
 
 
-def _staff_acceptance(ctx: QueueContext) -> dict:
-    """Villages with ICT, CRA or both still open, filed ones included."""
+def _acceptance(rows: Iterable[case_scope.CaseRow]) -> dict:
+    """Villages with ICT, CRA or both not approved: waiting, rejected and filed
+    ones alike."""
     sides: dict[int, set[str]] = {}
-    for row in cases._rows(ctx):
+    for row in rows:
         sides.setdefault(row.village_id, set()).add(row.authority)
     names = {frozenset({"ICT", "CRA"}): "both", frozenset({"ICT"}): "ict_only", frozenset({"CRA"}): "cra_only"}
-    return _breakdown(STAFF_ACCEPTANCE_PARTS, (names[frozenset(s)] for s in sides.values()))
+    return _breakdown(ACCEPTANCE_PARTS, (names[frozenset(s)] for s in sides.values()))
 
 
-def _contractor_part(row: case_scope.CaseRow) -> str:
-    """Whose move a village's open side is, for its contractor: theirs (a
-    rejection in their basket, or a returned filing), someone else's (a
-    rejection not routed yet, with a team, or a recovery being checked), or
-    ICT and CRA's."""
-    if row.returned and not row.in_validation:
-        return "yours"
-    if row.state != STATE_REJECTED:
-        return "waiting"
-    return "yours" if case_scope.contractor_acts_on(row) and not row.recovering else "elsewhere"
-
-
-def _contractor_acceptance(ctx: QueueContext) -> dict:
-    """The company's villages not yet approved. A rejection that is not in its
-    basket is shown apart, so the total is complete without changing who has
-    to recover it."""
-    rows = case_scope.load_cases(
+def _contractor_cases(ctx: QueueContext) -> list[case_scope.CaseRow]:
+    """Every open case on the company's sites, whichever basket it is in, so a
+    rejection with the PM or a team still counts as not approved."""
+    return case_scope.load_cases(
         ctx.db, ctx.user, case_counts.clock(ctx.db), open_only=True,
         kind=case_scope.KIND_CONTRACTOR_READ,
     )
-    rank = {key: i for i, key in enumerate(CONTRACTOR_ACCEPTANCE_PARTS)}
-    village: dict[int, str] = {}
-    for row in rows:
-        part = _contractor_part(row)
-        held = village.get(row.village_id, part)
-        village[row.village_id] = min(held, part, key=rank.__getitem__)
-    return _breakdown(CONTRACTOR_ACCEPTANCE_PARTS, village.values())
 
 
 def build(ctx: QueueContext, role: str) -> dict | None:
     """The unfinished work for this Home, or None for a role whose Home has no
     such cards (Regional manager, problem owners)."""
     if role in (PM, COORDINATOR):
-        return {"drive_test": _staff_drive_test(ctx), "acceptance": _staff_acceptance(ctx)}
+        return {"drive_test": _staff_drive_test(ctx), "acceptance": _acceptance(cases._rows(ctx))}
     if role == CONTRACTOR:
-        return {"drive_test": _contractor_drive_test(ctx), "acceptance": _contractor_acceptance(ctx)}
+        return {"drive_test": _contractor_drive_test(ctx), "acceptance": _acceptance(_contractor_cases(ctx))}
     return None

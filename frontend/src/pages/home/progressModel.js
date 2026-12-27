@@ -31,22 +31,17 @@ const CONTRACTOR_HOLDERS = [
   { key: 'rest', label: 'Waiting for review', note: 'With PM or coordinator' },
 ]
 
-const STAFF_ACCEPTANCE = [
+/** The same three lines for staff and contractors. */
+const ACCEPTANCE = [
   { key: 'both', label: 'Waiting on both', note: 'ICT and CRA not approved', tone: 'own', to: '/filing' },
   { key: 'ict_only', label: 'Waiting on ICT only', note: 'CRA approved', tone: 'other', to: '/filing?authority=ICT' },
   { key: 'cra_only', label: 'Waiting on CRA only', note: 'ICT approved', tone: 'rest', to: '/filing?authority=CRA' },
 ]
 
-const CONTRACTOR_ACCEPTANCE = [
-  { key: 'yours', label: 'Yours to act on', note: 'Rejected or returned to you', tone: 'own', to: '/filing?tab=rejected' },
-  { key: 'elsewhere', label: 'Rejected, being handled', note: 'With PM or a team', tone: 'rest', to: '/filing' },
-  { key: 'waiting', label: 'Waiting on ICT and CRA', note: 'Filed or in review', tone: 'other', to: '/filing?tab=waiting' },
-]
-
 /** Queues a summary card already counts; the rest keep their own row. */
 const COUNTED = {
   drive_test: new Set(['hc_assign', 'hc_review', 'hc_submit', 'dt_assign', 'dt_review', 'dt_todo', 'dt_redo', 'dt_with_contractors', 'fixes_open']),
-  acceptance: new Set(['ict_pending', 'cra_pending', 'ict_case_waiting', 'cra_case_waiting', 'case_rejected_contractor', 'case_returned']),
+  acceptance: new Set(['ict_pending', 'cra_pending', 'ict_case_waiting', 'cra_case_waiting']),
 }
 
 const counts = (breakdown) => Object.fromEntries(breakdown.parts.map((p) => [p.key, p.count]))
@@ -78,12 +73,12 @@ function driveTestCard(breakdown, contractor) {
   }
 }
 
-function acceptanceCard(breakdown, contractor) {
+function acceptanceCard(breakdown) {
   return {
     note: 'Tested, not yet finalized',
     total: breakdown.total,
     unit: breakdown.total === 1 ? 'village' : 'villages',
-    parts: withCounts(contractor ? CONTRACTOR_ACCEPTANCE : STAFF_ACCEPTANCE, breakdown),
+    parts: withCounts(ACCEPTANCE, breakdown),
   }
 }
 
@@ -106,7 +101,7 @@ function planCard(group) {
 export function summaryCard(group, progress, contractor) {
   if (!progress) return null
   if (group.key === 'drive_test') return driveTestCard(progress.drive_test, contractor)
-  if (group.key === 'acceptance') return acceptanceCard(progress.acceptance, contractor)
+  if (group.key === 'acceptance') return acceptanceCard(progress.acceptance)
   return planCard(group)
 }
 
