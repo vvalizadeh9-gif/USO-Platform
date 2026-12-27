@@ -25,7 +25,7 @@ from sqlalchemy.orm import Session
 
 from app.core import count_cache, jalali
 from app.models.reference import User
-from app.services import home_trends
+from app.services import home_progress, home_trends
 from app.services.action_queues import board as boards
 from app.services.action_queues import done, sla
 from app.services.action_queues.board import NotOnBoard
@@ -305,6 +305,7 @@ def build(db: Session, user: User, now: datetime | None = None) -> dict:
         "groups": groups,
         "plan": _plan(db, user, role, today),
         "app_badges": _badges(tickets),
+        "progress": home_progress.build(ctx, role),
         "cpm_imported_at": _cpm_imported_at(db),
         # Counted like a card's rows, shown on none: a page's own number for
         # its rail badge and header (types.RAIL_QUEUES; UEP-16 Filing), and

@@ -146,6 +146,25 @@ class HomeBadgeOut(BaseModel):
     parts: list[HomeBadgePartOut]
 
 
+class HomeBreakdownPartOut(BaseModel):
+    key: str
+    count: int
+
+
+class HomeBreakdownOut(BaseModel):
+    """What is not finished yet; the parts add up to ``total``."""
+
+    total: int
+    parts: list[HomeBreakdownPartOut]
+
+
+class HomeProgressOut(BaseModel):
+    #: Sites on air whose drive test is not Done.
+    drive_test: HomeBreakdownOut
+    #: Villages ICT and CRA have not both approved.
+    acceptance: HomeBreakdownOut
+
+
 class HomeSummaryOut(BaseModel):
     role: str
     scope_label: str
@@ -164,6 +183,8 @@ class HomeSummaryOut(BaseModel):
     app_badges: dict[str, HomeBadgeOut]
     #: Rail-only queues (UEP-16): a page's own count and lateness, on no card.
     rail_tickets: list[HomeTicketOut] = []
+    #: None for a role without these cards (Regional manager, problem owners).
+    progress: HomeProgressOut | None = None
     #: When the last CPM workbook was imported (UEP-27 footer).
     cpm_imported_at: datetime | None = None
 

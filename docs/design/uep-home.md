@@ -13,7 +13,7 @@ Action Center's queue registry and adds nothing that could disagree with it.
 
 ---
 
-## UEP-73: Home on the UEP design system (current)
+## UEP-73: Home on the UEP design system
 
 Unity shapes and MTN colours (`docs/design-system.md`, "Work pages"). Styles:
 `styles/home.css` (`uh-` page, `hd-` list panel) and the `--uep-hm-*` tokens.
@@ -51,6 +51,33 @@ Unity shapes and MTN colours (`docs/design-system.md`, "Work pages"). Styles:
 - **Motion.** The entrance plays once: the 60 second refresh and a filter
   never replay it. The band's arcs move until paused. Reduced motion turns
   everything off and hides the pause button.
+
+## Unfinished work on the cards (current, on top of UEP-73)
+
+Home keeps showing work until it is finished, not only while somebody has to
+act on it. `GET /me/home` carries `progress` for the PM, coordinators and
+contractors (`services/home_progress.py`); it is None for other roles.
+
+- **Drive test.** Every on-air site in scope whose drive test is not Done, the
+  Drive test dashboard's Remaining. Each site is in exactly one step: to assign
+  for health check, in health check, health check to review, problem being
+  fixed, to assign for drive test, with the contractor, drive test to review.
+  A contractor sees their own: health check to submit, drive test to do, sent
+  back, waiting for review.
+- **Acceptance.** Villages ICT and CRA have not both approved, filed ones
+  included. Staff: both, ICT only, CRA only. Contractor: theirs to act on
+  (rejected in their basket, or returned), rejected and handled elsewhere (not
+  routed yet, with a team, or a recovery being checked), waiting on ICT or CRA.
+- **Card.** Total, a bar by holder, one line per holder. Drive test also has
+  "View all steps". Monthly plan uses the same layout over its own queues.
+- **Nothing is added to the totals.** To do and With others are still summed
+  from the queues. With others counts a village once per authority, so it can
+  be higher than the Acceptance total.
+- **Other queues** (submissions, validation, team baskets, Mojri tracker,
+  re-routes) keep their own row under the summary.
+- **Filters.** With a key number on, the cards show the UEP-73 queue rows.
+- A line opens its page; a page filtered to one authority also lists the
+  villages waiting on both, so its number can be higher than the line.
 
 ## 000. UEP-49: Home and side bar restyle (replaced by UEP-73)
 

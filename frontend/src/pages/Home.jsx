@@ -14,7 +14,9 @@ import DrillPanel from './home/DrillPanel'
 import HomeOverview, { OverviewNote } from './home/HomeOverview'
 import HomeTopBar from './home/HomeTopBar'
 import RegionSummary from './home/RegionSummary'
+import SummaryCard from './home/SummaryCard'
 import WorkCard from './home/WorkCard'
+import { hasUnfinished, summaryCard } from './home/progressModel'
 import { WAITING, allTickets, englishDate, greeting, lateByApp, statusLabel } from './home/homeLogic'
 import { useRpData } from './insights/shared/hooks'
 import { formatNumber } from '../lib/numbers'
@@ -94,9 +96,12 @@ function WorkSection({ children, chip }) {
   )
 }
 
-function WorkCards({ groups, quiet, filter, onOpenQueue }) {
-  // A card shows only when its role has at least one live queue in it.
-  const cards = groups.filter((g) => g.tickets.some((t) => t.count > 0))
+/** Unfiltered, a card shows its unfinished work; a filter shows its queues. */
+function WorkCards({ groups, progress, contractor, quiet, filter, onOpenQueue }) {
+  const summaries = filter ? null : progress
+  // A card shows when it has a live queue, or unfinished work to count.
+  const cards = groups.filter((g) => g.tickets.some((t) => t.count > 0)
+    || (g.key !== 'plans' && hasUnfinished(summaries)))
   if (cards.length === 0 && quiet) {
     return <MessageCard><p data-testid="work-empty">Nothing is waiting on you.</p></MessageCard>
   }
@@ -109,7 +114,12 @@ function WorkCards({ groups, quiet, filter, onOpenQueue }) {
   }
   return (
     <div className="uh-cards" style={{ '--cards': cards.length }}>
-      {cards.map((g, i) => <WorkCard key={g.key} group={g} index={i} filter={filter} onOpenQueue={onOpenQueue} />)}
+      {cards.map((g, i) => {
+        const summary = summaryCard(g, summaries, contractor)
+        return summary
+          ? <SummaryCard key={g.key} group={g} summary={summary} index={i} onOpenQueue={onOpenQueue} />
+          : <WorkCard key={g.key} group={g} index={i} filter={filter} onOpenQueue={onOpenQueue} />
+      })}
     </div>
   )
 }
@@ -246,7 +256,8 @@ function homeParts({ user, data, error, reload, quiet, ui }) {
     numbers: <HomeOverview totals={data.totals} filter={ui.filter} onFilter={ui.toggleFilter} />,
     work: (
       <WorkSection chip={ui.filter && <FilterChip filter={ui.filter} onClear={ui.clearFilter} />}>
-        <WorkCards groups={data.groups} quiet={quiet} filter={ui.filter} onOpenQueue={ui.openQueue} />
+        <WorkCards groups={data.groups} progress={data.progress} contractor={user?.role?.name === 'Contractor'}
+          quiet={quiet} filter={ui.filter} onOpenQueue={ui.openQueue} />
       </WorkSection>
     ),
   }

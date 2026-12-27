@@ -344,6 +344,32 @@
 }
 .uh-row .uh-late { margin-top: 2px; }
 .uh-app .uh-late { white-space: nowrap; }
+/* A summary card (docs/design/uep-home.md): total, share by holder, one line
+ * per holder or per step. */
+.uh-total { display: flex; align-items: baseline; gap: 8px; padding: 4px var(--uep-space-16) 8px; color: var(--uep-hm-sub); }
+.uh-total b { font: var(--uep-weight-semibold) 40px / 44px var(--uep-font-title); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--uep-hm-ink); }
+.uh-split { display: flex; flex: none; gap: 2px; height: 8px; margin: 0 var(--uep-space-16) 6px; border-radius: var(--uep-hm-r-label); overflow: hidden; background: var(--uep-hm-line); }
+.uh-split i { min-width: 6px; }
+.uh-card .is-own { --uh-tone: var(--uep-hm-yellow); }
+.uh-card .is-other { --uh-tone: var(--uep-hm-ink); }
+.uh-card .is-rest { --uh-tone: var(--uep-hm-edge); }
+:is(.uh-split i, .uh-key, .uh-node) { background: var(--uh-tone); }
+.uh-row.uh-part { flex: none; justify-content: flex-start; gap: 12px; min-height: var(--uep-hm-row-min); padding-block: 8px; text-decoration: none; color: inherit; }
+.uh-part .uh-row-text { flex: 1; }
+.uh-key { flex: none; width: 4px; height: 30px; border-radius: var(--uep-hm-r-label); }
+.uh-count.is-zero, .uh-step.is-zero { color: var(--uep-hm-edge); }
+.uh-steps { list-style: none; margin: 0; padding: 0 var(--uep-space-16); }
+.uh-step { position: relative; display: flex; align-items: center; gap: 12px; height: 36px; color: inherit; text-decoration: none; border-radius: var(--uep-hm-r-chip); }
+.uh-step:hover { background: var(--uep-hm-soft); }
+.uh-step span { flex: 1; min-width: 0; }
+.uh-step b { font: var(--uep-weight-semibold) var(--uep-hm-t-card) / 18px var(--uep-font-title); font-variant-numeric: tabular-nums; }
+.uh-node { flex: none; width: 10px; height: 10px; border-radius: var(--uep-dtx-r-round); }
+.uh-steps li:not(:last-child) .uh-step::after { content: ''; position: absolute; left: 4px; top: 23px; width: 2px; height: 26px; background: var(--uep-hm-line); }
+.uh-extra { display: flex; flex-direction: column; }
+.uh-extra .uh-row { flex: none; min-height: var(--uep-hm-row-min); }
+.uh-more { display: flex; flex: none; align-items: center; justify-content: center; gap: 10px; min-height: var(--uep-hm-control); margin: auto var(--uep-space-16) 0; border: 0; border-top: 1px solid var(--uep-hm-line); background: none; color: inherit; font: var(--uep-weight-semibold) var(--uep-hm-t-sub) / 16px var(--uep-font-text); cursor: pointer; }
+.uh-more i { width: 7px; height: 7px; border-right: 2px solid; border-bottom: 2px solid; transform: translateY(-2px) rotate(45deg); }
+.uh-more[aria-expanded='true'] i { transform: translateY(2px) rotate(225deg); }
 .uh-sub { position: relative; padding: 8px var(--uep-space-16) 5px; color: var(--uep-hm-sub); font-weight: var(--uep-weight-semibold); }
 .uh-sub + .uh-row::before { content: none; }
 .uh-end { position: relative; display: flex; align-items: center; gap: 8px; min-height: var(--uh-row); padding: 0 var(--uep-space-16); color: var(--uep-hm-sub); }
@@ -388,7 +414,7 @@
 .uh-page > .hf-footer { grid-column: 1 / -1; grid-row: 4; align-self: end; margin-top: var(--uep-space-24); padding: 0 0 10px; border-top: 0; color: var(--uep-hm-sub); font-size: var(--uep-hm-t-text); }
 
 /* ---- Focus ---- */
-.uep-shell .uh-page :is(.uh-number, .uh-chip, .uh-open, .uh-row, .uh-app, .uh-second-btn, .uh-message a):focus-visible { outline: 3px solid var(--uep-hm-ink); outline-offset: 2px; }
+.uep-shell .uh-page :is(.uh-number, .uh-chip, .uh-open, .uh-step, .uh-more, .uh-row, .uh-app, .uh-second-btn, .uh-message a):focus-visible { outline: 3px solid var(--uep-hm-ink); outline-offset: 2px; }
 .uep-shell .uh-page .uh-row:focus-visible { outline-offset: -4px; border-radius: var(--uep-hm-r-tile); }
 /* The shell's press effect would shift a whole row. */
 .uep-shell .uh-page :is(.uh-number, .uh-row, .uh-app):active { transform: none; }
