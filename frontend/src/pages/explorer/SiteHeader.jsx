@@ -13,7 +13,7 @@ function StageBadge({ status }) {
   const done = stage === 'done'
   return (
     <span className={`xp-badge${done ? ' is-done' : status.late_days ? ' is-late' : ''}`}>
-      <Glyph name={done ? 'approved' : 'clock'} size={18} />
+      <Glyph name={done ? 'approved' : 'clock'} size={14} />
       {stageName(stage)}{status.late_days ? `, ${lateText(status.late_days)}` : ''}
     </span>
   )

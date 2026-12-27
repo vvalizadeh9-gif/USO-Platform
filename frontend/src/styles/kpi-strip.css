@@ -9,8 +9,8 @@
 .hk-strip {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
-  padding: 6px;
+  gap: 5px;
+  padding: 5px;
   background: var(--uep-surface);
   border: var(--uep-border-width) solid var(--uep-border);
   border-radius: var(--uep-radius-card);
@@ -51,7 +51,7 @@
 
 /* 1366x768: tighter, nothing hidden. */
 @media (max-height: 820px) {
-  .hk-tile { padding: var(--uep-space-8) var(--uep-space-12) 6px; }
+  .hk-tile { padding: var(--uep-space-8) var(--uep-space-12) 5px; }
   .hk-value { font-size: var(--uep-fs-page-title); }
 }
 @media (max-width: 720px) {

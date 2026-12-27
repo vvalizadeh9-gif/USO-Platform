@@ -4,7 +4,7 @@ import Glyph from '../insights-kit/Glyph'
 /** The error of a field in words, with an icon. */
 export function FieldError({ id, role, children }) {
   if (!children) return null
-  return <p className="wk-wrong" id={id} role={role}><Glyph name="warning" size={16} />{children}</p>
+  return <p className="wk-wrong" id={id} role={role}><Glyph name="warning" size={14} />{children}</p>
 }
 
 /**

@@ -64,7 +64,7 @@ export default function SelectField({ label, options, value, onChange, changed =
       >
         <span title={name} className={brief ? 'is-long' : undefined}>{name}</span>
         {brief && <span className="is-brief" aria-hidden="true">{label}</span>}
-        <Glyph name="chevron" size={18} />
+        <Glyph name="chevron" size={14} />
       </button>
       {open && (
         <div className="ik-menu">

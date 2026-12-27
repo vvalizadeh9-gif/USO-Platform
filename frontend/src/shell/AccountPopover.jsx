@@ -15,11 +15,11 @@ export default function AccountPopover({ user, onClose, onSignOut, openerRef }) 
           <span>{roleLabel(user?.role?.name)}</span>
         </div>
         <Link to="/change-password" className="uep-account-item" onClick={onClose}>
-          <Icon name="password" size={16} />
+          <Icon name="password" size={14} />
           Profile and security
         </Link>
         <button type="button" className="uep-account-item" onClick={onSignOut}>
-          <Icon name="logout" size={16} />
+          <Icon name="logout" size={14} />
           Sign out
         </button>
       </div>

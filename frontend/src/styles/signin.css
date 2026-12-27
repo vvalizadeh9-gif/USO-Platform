@@ -24,6 +24,16 @@
   --uep-radius-sm: var(--uep-signin-radius-small);
   --uep-radius-control: var(--uep-signin-radius-control);
   --uep-radius-card: var(--uep-signin-radius-card);
+  /* Sign-in keeps its own size: the compact size of the work pages stops here. */
+  --uep-t-14: 14px;
+  --uep-t-16: 16px;
+  --uep-space-8: 8px;
+  --uep-space-12: 12px;
+  --uep-space-16: 16px;
+  --uep-space-20: 20px;
+  --uep-space-24: 24px;
+  --uep-band-pause-size: 44px;
+  --uep-band-pause-radius: 16px;
 
   color-scheme: light;
   color: var(--uep-text);

@@ -4,11 +4,11 @@
    so they stand in one line. */
 
 .rank-sheet {
-  --name: clamp(192px, calc(13 * var(--uep-vw)), 300px);
-  --more: 72px;                  /* "12 down" beside the right names */
-  --wide: clamp(150px, calc(15 * var(--uep-vw)), 230px);
-  --title: 84px;
-  --row: clamp(36px, calc((100 * var(--uep-vh) - var(--top) - 48px - var(--gap) - var(--foot) - var(--title) - 24px) / var(--n)), 88px);
+  --name: clamp(154px, 13vw, 240px);
+  --more: 58px;                  /* "12 down" beside the right names */
+  --wide: clamp(120px, 15vw, 184px);
+  --title: 67px;
+  --row: clamp(29px, calc((100vh - var(--top) - 38px - var(--gap) - var(--foot) - var(--title) - 19px) / var(--n)), 70px);
   flex: 0 1 auto;
   min-height: 0;
   display: flex;
@@ -18,24 +18,24 @@
   box-shadow: var(--uep-ik-shadow);
 }
 .rank-scroll { position: relative; flex: 1; min-width: 0; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: var(--uep-ik-scrollbar) transparent; }
-.rank-titles, .rank-rows { display: grid; grid-template-columns: var(--name) minmax(0, 1fr) calc(var(--name) + var(--more)); padding: 0 24px; }
-.rank-rows { padding-bottom: 24px; }
-.rank-weave { position: relative; margin: 0 calc(var(--wide) / 2 + 8px); }
+.rank-titles, .rank-rows { display: grid; grid-template-columns: var(--name) minmax(0, 1fr) calc(var(--name) + var(--more)); padding: 0 19px; }
+.rank-rows { padding-bottom: 19px; }
+.rank-weave { position: relative; margin: 0 calc(var(--wide) / 2 + 6px); }
 
 /* ---- The titles stay when the rows scroll ---- */
 .rank-titles { position: sticky; z-index: 4; top: 0; height: var(--title); background: var(--uep-hm-card); }
-.rank-titles .rank-weave > div { position: absolute; top: 12px; bottom: 0; left: 0; box-sizing: border-box; width: var(--wide); translate: -50%; padding-top: 12px; border-radius: var(--uep-hm-r-card) var(--uep-hm-r-card) 0 0; background: var(--uep-hm-fill); text-align: center; }
+.rank-titles .rank-weave > div { position: absolute; top: 10px; bottom: 0; left: 0; box-sizing: border-box; width: var(--wide); translate: -50%; padding-top: 10px; border-radius: var(--uep-hm-r-card) var(--uep-hm-r-card) 0 0; background: var(--uep-hm-fill); text-align: center; }
 .rank-weave > :nth-child(2):is(div) { left: 50%; }
 .rank-titles .rank-weave > :nth-child(3) { left: 100%; background: none; }
-.rank-titles h2 { font-size: 20px; line-height: 28px; }
+.rank-titles h2 { font-size: 16px; line-height: 23px; }
 .rank-titles p { color: var(--uep-hm-sub); white-space: nowrap; }
-.ik-page .rank-change { padding: 24px 8px 0 0; text-align: right; }
+.ik-page .rank-change { padding: 19px 6px 0 0; text-align: right; }
 .rank-change span { display: block; }
-.ik-page .rank-help { position: absolute; top: 6px; right: 6px; }
+.ik-page .rank-help { position: absolute; top: 5px; right: 5px; }
 .ik-page .rank-help:hover { background: var(--uep-hm-fill); }
 
 /* ---- The columns behind the values ---- */
-.rank-pillars { position: absolute; inset: 0 0 -12px; }
+.rank-pillars { position: absolute; inset: 0 0 -10px; }
 .rank-pillars i { position: absolute; inset: 0 auto 0 0; width: var(--wide); translate: -50%; border-radius: 0 0 var(--uep-hm-r-card) var(--uep-hm-r-card); background: var(--uep-hm-fill); }
 .rank-pillars i:nth-child(2) { left: 50%; }
 .rank-pillars i:nth-child(3) { left: 100%; background: none; }
@@ -46,7 +46,7 @@
 .rank-line path { fill: none; stroke: var(--uep-ik-start); stroke-width: 3; stroke-linecap: round; vector-effect: non-scaling-stroke; transition: stroke var(--uep-hm-fast); }
 .rank-line.is-lit path { stroke: var(--uep-hm-ink); stroke-width: 6; }
 .rank-line .rank-hit, .rank-line.is-lit .rank-hit { stroke: transparent; stroke-width: 20; pointer-events: stroke; }
-.rank-values span { position: absolute; translate: -50% -50%; box-sizing: border-box; min-width: 64px; height: min(36px, calc(var(--row) - 6px)); padding: 0 12px; display: grid; place-items: center; border-radius: var(--uep-hm-r-tile); background: var(--uep-hm-card); box-shadow: inset 0 0 0 1px var(--uep-ik-start); font-size: 16px; font-weight: var(--uep-weight-semibold); font-variant-numeric: tabular-nums; pointer-events: none; }
+.rank-values span { position: absolute; translate: -50% -50%; box-sizing: border-box; min-width: 51px; height: min(29px, calc(var(--row) - 5px)); padding: 0 10px; display: grid; place-items: center; border-radius: var(--uep-hm-r-tile); background: var(--uep-hm-card); box-shadow: inset 0 0 0 1px var(--uep-ik-start); font-size: 14px; font-weight: var(--uep-weight-semibold); font-variant-numeric: tabular-nums; pointer-events: none; }
 .rank-values .is-none { background: var(--uep-hm-fill); color: var(--uep-hm-sub); }
 .rank-values .is-best { box-shadow: inset 0 0 0 2px var(--uep-hm-ink); }
 .rank-values.is-winner .is-best:last-child { background: var(--uep-hm-yellow); }
@@ -55,14 +55,14 @@
 
 /* ---- The names ---- */
 .rank-names { display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: var(--row); list-style: none; }
-.ik-page .rank-name { box-sizing: border-box; display: flex; align-items: center; gap: 8px; width: 100%; height: 100%; padding: 0 8px; border: 0; border-radius: var(--uep-hm-r-tile); background: none; font-size: 16px; text-align: left; cursor: pointer; transition: background-color var(--uep-hm-fast); }
+.ik-page .rank-name { box-sizing: border-box; display: flex; align-items: center; gap: 6px; width: 100%; height: 100%; padding: 0 6px; border: 0; border-radius: var(--uep-hm-r-tile); background: none; font-size: 14px; text-align: left; cursor: pointer; transition: background-color var(--uep-hm-fast); }
 .ik-page .rank-name.is-lit { background: var(--uep-hm-fill); }
 .uep-shell .rank-name:focus-visible { outline-offset: -3px; }
-.rank-place { flex: none; width: 24px; color: var(--uep-hm-sub); font-weight: var(--uep-weight-semibold); font-variant-numeric: tabular-nums; text-align: center; }
+.rank-place { flex: none; width: 19px; color: var(--uep-hm-sub); font-weight: var(--uep-weight-semibold); font-variant-numeric: tabular-nums; text-align: center; }
 .is-lit .rank-place { color: var(--uep-hm-ink); }
 /* A long name takes a second line; only what is longer still ends in dots. */
-.rank-who { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-weight: var(--uep-weight-semibold); line-height: 18px; overflow-wrap: anywhere; }
-.rank-name em { flex: none; display: flex; align-items: center; gap: 2px; margin-left: auto; font-size: 14px; font-style: normal; font-weight: var(--uep-weight-semibold); white-space: nowrap; }
+.rank-who { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-weight: var(--uep-weight-semibold); line-height: 16px; overflow-wrap: anywhere; }
+.rank-name em { flex: none; display: flex; align-items: center; gap: 2px; margin-left: auto; font-size: 13px; font-style: normal; font-weight: var(--uep-weight-semibold); white-space: nowrap; }
 .rank-name em svg { rotate: -90deg; }
 .rank-name .is-up { color: var(--uep-hm-good); }
 .rank-name .is-down { color: var(--uep-hm-late); }
@@ -70,46 +70,46 @@
 .rank-name .is-same { color: var(--uep-hm-sub); font-weight: var(--uep-weight-regular); }
 
 /* ---- States ---- */
-.rank-empty { align-items: center; gap: 4px; padding: 64px 24px 72px; color: var(--uep-hm-sub); }
-.rank-empty b { color: var(--uep-hm-ink); font-size: 16px; line-height: 24px; }
+.rank-empty { align-items: center; gap: 4px; padding: 51px 19px 58px; color: var(--uep-hm-sub); }
+.rank-empty b { color: var(--uep-hm-ink); font-size: 14px; line-height: 20px; }
 .rank-bones { flex: 1; }
 
 /* ---- One person ---- */
-.rank-standing { display: grid; grid-template-columns: repeat(3, 1fr); padding: 4px 12px 8px; }
+.rank-standing { display: grid; grid-template-columns: repeat(3, 1fr); padding: 4px 10px 6px; }
 .rank-standing > div { display: grid; align-content: start; }
-.rank-standing > div + div { padding-left: 16px; border-left: 1px solid var(--uep-hm-line); }
-.rank-standing :is(small, span) { color: var(--uep-hm-sub); font-size: 14px; }
-.rank-standing strong { font: var(--uep-weight-semibold) 28px/36px var(--uep-font-title); letter-spacing: -.03em; }
+.rank-standing > div + div { padding-left: 13px; border-left: 1px solid var(--uep-hm-line); }
+.rank-standing :is(small, span) { color: var(--uep-hm-sub); font-size: 13px; }
+.rank-standing strong { font: var(--uep-weight-semibold) 22px/28px var(--uep-font-title); letter-spacing: -.03em; }
 .ik-drawer :is(.rank-standing, .ik-quiet) b { color: var(--uep-hm-ink); }
-.ik-drawer .ik-drawer-body > .ik-quiet { padding: 4px 12px; }
-.ik-drawer .rank-grades { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 4px 12px; list-style: none; }
-.rank-grades li { display: grid; justify-items: center; padding: 8px 4px; border-radius: var(--uep-hm-r-tile); background: var(--uep-hm-fill); }
-.rank-grades b { font: var(--uep-weight-semibold) 20px/28px var(--uep-font-title); }
-.rank-grades small { color: var(--uep-hm-sub); font-size: 13px; white-space: nowrap; }
+.ik-drawer .ik-drawer-body > .ik-quiet { padding: 4px 10px; }
+.ik-drawer .rank-grades { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 4px 10px; list-style: none; }
+.rank-grades li { display: grid; justify-items: center; padding: 6px 4px; border-radius: var(--uep-hm-r-tile); background: var(--uep-hm-fill); }
+.rank-grades b { font: var(--uep-weight-semibold) 16px/23px var(--uep-font-title); }
+.rank-grades small { color: var(--uep-hm-sub); font-size: 12px; white-space: nowrap; }
 .rank-grades [aria-current] { background: var(--uep-hm-yellow); }
 .rank-grades [aria-current] small { color: var(--uep-hm-ink); }
-.ik-drawer .ik-drawer-body > .ik-legend { padding: 0 12px 4px; }
+.ik-drawer .ik-drawer-body > .ik-legend { padding: 0 10px 4px; }
 .ik-drawer .rank-provinces { list-style: none; }
-.rank-provinces li { display: grid; grid-template-columns: 200px minmax(0, 1fr) 36px 48px; align-items: center; gap: 8px; height: 36px; padding: 0 12px; }
+.rank-provinces li { display: grid; grid-template-columns: 160px minmax(0, 1fr) 29px 38px; align-items: center; gap: 6px; height: 29px; padding: 0 10px; }
 .rank-provinces span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rank-provinces u { display: flex; gap: 2px; height: 10px; }
+.rank-provinces u { display: flex; gap: 2px; height: 8px; }
 .rank-provinces i { border-radius: var(--uep-ik-r-slim); }
 .rank-provinces .is-done { background: var(--uep-ik-done); }
 .rank-provinces .is-left { background: var(--uep-ik-bad-pale); }
 .rank-provinces b { font-variant-numeric: tabular-nums; text-align: right; }
-.rank-provinces small { color: var(--uep-hm-sub); font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rank-provinces small { color: var(--uep-hm-sub); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ik-drawer .ik-second-button:disabled { opacity: .45; cursor: default; }
 
 /* ---- How the grade works ---- */
-.ik-drawer .rank-rules { padding: 8px 12px 0 32px; list-style: decimal; }
-.rank-rules li { padding: 0 0 12px 4px; }
+.ik-drawer .rank-rules { padding: 6px 10px 0 26px; list-style: decimal; }
+.rank-rules li { padding: 0 0 10px 4px; }
 .rank-rules li::marker { font-weight: var(--uep-weight-semibold); }
-.rank-rules b { font-size: 16px; }
-.rank-table { width: calc(100% - 24px); margin: 0 12px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-.rank-table :is(th, td) { height: 36px; padding: 0; border: 0; background: none; color: var(--uep-hm-ink); font-size: 14px; font-weight: var(--uep-weight-regular); letter-spacing: 0; text-align: right; text-transform: none; }
+.rank-rules b { font-size: 14px; }
+.rank-table { width: calc(100% - 19px); margin: 0 10px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.rank-table :is(th, td) { height: 29px; padding: 0; border: 0; background: none; color: var(--uep-hm-ink); font-size: 13px; font-weight: var(--uep-weight-regular); letter-spacing: 0; text-align: right; text-transform: none; }
 .rank-table th:first-child { text-align: left; }
 .rank-table :is(td, thead th) { color: var(--uep-hm-sub); }
-.rank-table:not(.is-bands) td:last-child { width: 88px; font-size: 16px; }
+.rank-table:not(.is-bands) td:last-child { width: 70px; font-size: 14px; }
 .rank-table b { color: var(--uep-hm-ink); }
 
 /* ---- Motion ---- */
@@ -119,12 +119,12 @@
 /* ---- Screen sizes ---- */
 .rank-filters { display: contents; }
 /* Three lists and the cross beside "Regional managers", on the smallest laptop. */
-@media (max-width: 1340px) { .rank-filters .ik-select .ik-field { gap: 4px; padding: 0 6px 0 10px; } }
-@media (max-width: 1500px) { .rank-sheet { --wide: 156px; } }
+@media (max-width: 1340px) { .rank-filters .ik-select .ik-field { gap: 4px; padding: 0 5px 0 8px; } }
+@media (max-width: 1500px) { .rank-sheet { --wide: 140px; } }
 
 /* ---- Tablet and phone: the page scrolls, the sheet scrolls sideways ---- */
 @media (max-width: 1180px) {
-  .rank-sheet { --row: 48px; flex: none; }
+  .rank-sheet { --row: 38px; flex: none; }
   .rank-scroll { overflow: auto hidden; }
-  .rank-titles, .rank-rows { min-width: 1040px; }
+  .rank-titles, .rank-rows { min-width: 832px; }
 }

@@ -26,16 +26,16 @@
 .acc-page .acc-pip-section .dt-card-tile { background: var(--uep-app-monthly-plan); }
 
 /* Scope: two buttons side by side. */
-.acc-scope { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.acc-scope .dt-scope-menu { max-height: min(calc(60 * var(--uep-vh)), 480px); overflow-y: auto; }
+.acc-scope { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.acc-scope .dt-scope-menu { max-height: min(60vh, 384px); overflow-y: auto; }
 
 /* Tabs: ICT and CRA carry an 8px authority dot before the label. */
-.acc-tab-dot { display: inline-block; width: 8px; height: 8px; border-radius: var(--uep-radius-pill); flex: none; }
+.acc-tab-dot { display: inline-block; width: 6px; height: 6px; border-radius: var(--uep-radius-pill); flex: none; }
 
 /* ---------- KPI strip ---------- */
 .acc-kpis-failed .dt-failed { margin: 0; }
 .acc-page .acc-kpis .dt-kpi-figure.drill { align-self: flex-start; text-align: left; border-bottom-width: 1px; }
-.acc-page .acc-kpis .dt-kpi-card { min-height: 104px; }
+.acc-page .acc-kpis .dt-kpi-card { min-height: 83px; }
 .acc-page .dt-kpi-change .drill { font-size: inherit; line-height: inherit; }
 .acc-line-fig { display: inline-flex; align-items: baseline; gap: 0.25em; }
 /* A zero is not news: it reads in the quiet ink whatever its tone. */
@@ -44,13 +44,13 @@
 .acc-tone-danger, .acc-tone-danger b { color: var(--uep-danger); }
 .acc-tone-pending, .acc-tone-pending b { color: var(--uep-status-pending-ink); }
 .acc-kpi-visual { margin-top: auto; }
-.acc-meter { display: block; height: 6px; border-radius: var(--uep-radius-sm); background: var(--uep-track); overflow: hidden; }
+.acc-meter { display: block; height: 5px; border-radius: var(--uep-radius-sm); background: var(--uep-track); overflow: hidden; }
 .acc-meter > i { display: block; height: 100%; border-radius: var(--uep-radius-sm); background: var(--uep-accent); }
 .acc-page .hk-strip .acc-kpi-visual.dt-kpi-split { display: flex; overflow: hidden; background: var(--uep-track); }
 
 /* ---------- chart card ---------- */
 .acc-year {
-  height: 28px; padding: 0 28px 0 10px; border: 1px solid var(--uep-border); border-radius: var(--uep-radius-control);
+  height: 22px; padding: 0 22px 0 8px; border: 1px solid var(--uep-border); border-radius: var(--uep-radius-control);
   background-color: var(--uep-surface); color: var(--uep-text);
   font-family: var(--uep-font-persian); font-weight: var(--uep-weight-semibold); font-size: var(--uep-fs-small);
 }
@@ -58,41 +58,41 @@
 
 /* The year plan track: label, an 8px track with the Today tick, figures. */
 .acc-yeartrack {
-  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px;
-  padding-block: 2px 16px; font-size: var(--uep-fs-caption); line-height: 16px; color: var(--uep-text-3); flex: none;
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px;
+  padding-block: 2px 13px; font-size: var(--uep-fs-caption); line-height: 15px; color: var(--uep-text-3); flex: none;
 }
 .acc-yeartrack-label { font-weight: var(--uep-weight-medium); color: var(--uep-text-2); }
-.acc-yeartrack-bar { position: relative; height: 8px; border-radius: var(--uep-radius-sm); background: var(--uep-track); }
+.acc-yeartrack-bar { position: relative; height: 6px; border-radius: var(--uep-radius-sm); background: var(--uep-track); }
 .acc-yeartrack-fill { position: absolute; inset-block: 0; inset-inline-start: 0; border-radius: var(--uep-radius-sm); background: var(--uep-accent); }
 .acc-yeartrack-due {
-  position: absolute; top: -3px; width: 2px; height: 14px; background: var(--uep-text); border-radius: var(--uep-radius-sm); transform: translateX(-1px);
+  position: absolute; top: -3px; width: 2px; height: 11px; background: var(--uep-text); border-radius: var(--uep-radius-sm); transform: translateX(-1px);
 }
 .acc-yeartrack-due-label {
-  position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
+  position: absolute; top: 11px; left: 50%; transform: translateX(-50%);
   font-size: var(--uep-fs-caption); line-height: 14px; font-weight: var(--uep-weight-medium); color: var(--uep-text); white-space: nowrap;
 }
 .acc-yeartrack-figures { white-space: nowrap; }
 .acc-yeartrack-figures b { color: var(--uep-text); font-weight: var(--uep-weight-semibold); }
 
 /* Key row: the key left, readout and the Table toggle right. */
-.acc-page .acc-keyrow { padding: 6px 0 8px; margin-block-end: 6px; flex: none; }
-.acc-keyrow-end { display: inline-flex; align-items: center; gap: 8px; margin-inline-start: auto; }
-.acc-table-toggle { height: 28px; padding: 0 8px; font-size: var(--uep-fs-small); }
+.acc-page .acc-keyrow { padding: 5px 0 6px; margin-block-end: 5px; flex: none; }
+.acc-keyrow-end { display: inline-flex; align-items: center; gap: 6px; margin-inline-start: auto; }
+.acc-table-toggle { height: 22px; padding: 0 6px; font-size: var(--uep-fs-small); }
 .acc-readout-label { color: var(--uep-text-3); }
-.acc-caption { margin: 0 0 6px; font-size: var(--uep-fs-caption); color: var(--uep-text-3); flex: none; }
+.acc-caption { margin: 0 0 5px; font-size: var(--uep-fs-caption); color: var(--uep-text-3); flex: none; }
 
 /* Legend and readout swatches: each mark as the chart draws it. */
-.acc-key { display: inline-block; flex: none; width: 10px; height: 10px; border-radius: var(--uep-radius-sm); }
+.acc-key { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: var(--uep-radius-sm); }
 .acc-key-approved { background: var(--uep-accent); }
 .acc-key-internal { background: var(--uep-accent-tint); box-shadow: inset 0 0 0 1px var(--uep-accent-on-tint); }
-.acc-key-contractor { width: 14px; height: 2px; border-radius: var(--uep-radius-sm); background: var(--uep-text); }
+.acc-key-contractor { width: 11px; height: 2px; border-radius: var(--uep-radius-sm); background: var(--uep-text); }
 .acc-key-current {
   background: repeating-linear-gradient(45deg, var(--uep-accent) 0 2px, var(--uep-accent-tint) 2px 4px);
 }
 .acc-key-planned { background: none; box-shadow: inset 0 0 0 1px var(--uep-accent); border: 0; outline: 1px dashed var(--uep-surface); outline-offset: -1px; }
 
 /* The plot: drawn in the card's own pixels (useElementSize). */
-.acc-plot { position: relative; flex: 1 1 auto; min-height: 160px; outline: none; }
+.acc-plot { position: relative; flex: 1 1 auto; min-height: 128px; outline: none; }
 .acc-plot:focus-visible { outline: 2px solid var(--uep-accent); outline-offset: 4px; border-radius: var(--uep-radius-sm); }
 .acc-svg { display: block; overflow: visible; }
 .acc-grid line { stroke: var(--uep-divider); stroke-width: 1; }
@@ -116,10 +116,10 @@
 .acc-month {
   width: 100%; height: 100%; padding: 4px 0 0; border: 0; background: none; cursor: pointer;
   display: flex; flex-direction: column; align-items: center; gap: 0;
-  font-size: var(--uep-fs-caption); line-height: 16px; color: var(--uep-text-2);
+  font-size: var(--uep-fs-caption); line-height: 15px; color: var(--uep-text-2);
 }
 .acc-month:disabled { cursor: default; }
-.acc-month-name { font-size: var(--uep-fs-caption); line-height: 16px; }
+.acc-month-name { font-size: var(--uep-fs-caption); line-height: 15px; }
 .acc-month.is-active .acc-month-name { color: var(--uep-text); }
 .acc-month.is-selected .acc-month-name { font-weight: var(--uep-weight-semibold); color: var(--uep-text); }
 .acc-month-under { font-size: var(--uep-fs-caption); line-height: 14px; color: var(--uep-text-3); }
@@ -132,36 +132,36 @@
 
 /* ---------- PIP card ---------- */
 .acc-steps { display: inline-flex; gap: 2px; }
-.acc-step { width: 28px; height: 28px; padding: 0; display: inline-grid; place-items: center; color: var(--uep-text-2); }
+.acc-step { width: 22px; height: 22px; padding: 0; display: inline-grid; place-items: center; color: var(--uep-text-2); }
 .acc-step:disabled { opacity: 0.4; }
-.acc-pip { flex: 1 1 auto; display: flex; flex-direction: column; gap: 14px; min-height: 0; }
+.acc-pip { flex: 1 1 auto; display: flex; flex-direction: column; gap: 11px; min-height: 0; }
 /* UEP-41: "Day d of n" (or "Closed"), a neutral chip beside the month steps. */
 .acc-pip-chip {
-  display: inline-flex; align-items: center; height: 22px; padding: 0 9px; margin-inline-end: 4px; align-self: center;
+  display: inline-flex; align-items: center; height: 18px; padding: 0 7px; margin-inline-end: 4px; align-self: center;
   border-radius: var(--uep-radius-pill); background: var(--uep-track);
   font-size: var(--uep-fs-caption); color: var(--uep-text-2); white-space: nowrap;
 }
-.acc-plan { flex: none; display: flex; flex-direction: column; gap: 8px; }
+.acc-plan { flex: none; display: flex; flex-direction: column; gap: 6px; }
 /* The card's chrome on one line: mark, PIP, the month, the day chip, the steps. */
-.acc-page .acc-pip-section .dt-section-head { column-gap: 8px; }
-.acc-plan + .acc-plan { padding-block-start: 14px; border-block-start: 1px solid var(--uep-divider); }
-.acc-plan-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: var(--uep-fs-body); line-height: 20px; }
-.acc-plan-name { display: inline-flex; align-items: center; gap: 6px; font-weight: var(--uep-weight-semibold); color: var(--uep-text); }
+.acc-page .acc-pip-section .dt-section-head { column-gap: 6px; }
+.acc-plan + .acc-plan { padding-block-start: 11px; border-block-start: 1px solid var(--uep-divider); }
+.acc-plan-head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; font-size: var(--uep-fs-body); line-height: 18px; }
+.acc-plan-name { display: inline-flex; align-items: center; gap: 5px; font-weight: var(--uep-weight-semibold); color: var(--uep-text); }
 .acc-plan-note { font-size: var(--uep-fs-caption); color: var(--uep-text-3); text-align: end; }
-.acc-plan-figures { margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.acc-plan-figures dt { font-size: var(--uep-fs-caption); line-height: 16px; color: var(--uep-text-3); }
-.acc-plan-figures dd { margin: 0; font-size: 22px; line-height: 28px; font-weight: var(--uep-weight-semibold); color: var(--uep-text); }
+.acc-plan-figures { margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.acc-plan-figures dt { font-size: var(--uep-fs-caption); line-height: 15px; color: var(--uep-text-3); }
+.acc-plan-figures dd { margin: 0; font-size: 18px; line-height: 23px; font-weight: var(--uep-weight-semibold); color: var(--uep-text); }
 .acc-plan-figures dd.acc-tone-none { color: var(--uep-text-3); }
 .acc-plan-figures dd.acc-tone-danger { color: var(--uep-danger); }
 /* The bar: cobalt fill = actual / plan, a dark Today tick at day / days. */
-.acc-page .acc-pip-section .acc-plan-bar.dt-plan-progress { flex: none; height: 8px; margin: 0; border-radius: var(--uep-radius-sm); background: var(--uep-border); }
+.acc-page .acc-pip-section .acc-plan-bar.dt-plan-progress { flex: none; height: 6px; margin: 0; border-radius: var(--uep-radius-sm); background: var(--uep-border); }
 .acc-page .acc-pip-section .acc-plan-bar.dt-plan-progress::before { content: none; }
 .acc-page .acc-pip-section .acc-plan-bar .dt-plan-progress-fill { background: var(--uep-accent); border-radius: var(--uep-radius-sm); }
-.acc-plan-today { position: absolute; top: -4px; width: 2px; height: 16px; margin-inline-start: -1px; background: var(--uep-text); }
-.acc-plan-line { margin: 0; font-size: var(--uep-fs-caption); line-height: 16px; color: var(--uep-text-2); }
+.acc-plan-today { position: absolute; top: -4px; width: 2px; height: 13px; margin-inline-start: -1px; background: var(--uep-text); }
+.acc-plan-line { margin: 0; font-size: var(--uep-fs-caption); line-height: 15px; color: var(--uep-text-2); }
 /* A contractor with no approved plan: yellow, because it is waiting. */
 .acc-pip-missing {
-  flex: none; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: var(--uep-radius-control);
+  flex: none; display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: var(--uep-radius-control);
   background: var(--uep-waiting-tint); color: var(--uep-waiting);
 }
 .acc-pip-missing > span { flex: 1 1 auto; display: flex; flex-direction: column; font-size: var(--uep-fs-caption); }
@@ -170,16 +170,16 @@
 .acc-pip-missing a:hover { color: var(--uep-accent-hover); }
 
 .acc-pip-todate {
-  margin: auto 0 0; padding-block-start: 12px; border-block-start: 1px solid var(--uep-divider);
-  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; gap: 8px;
+  margin: auto 0 0; padding-block-start: 10px; border-block-start: 1px solid var(--uep-divider);
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; gap: 6px;
 }
-.acc-pip-todate dt { font-size: var(--uep-fs-caption); line-height: 16px; color: var(--uep-text-3); }
-.acc-pip-todate dd { margin: 0; font-size: var(--uep-fs-body); line-height: 20px; font-weight: var(--uep-weight-semibold); color: var(--uep-text); }
+.acc-pip-todate dt { font-size: var(--uep-fs-caption); line-height: 15px; color: var(--uep-text-3); }
+.acc-pip-todate dd { margin: 0; font-size: var(--uep-fs-body); line-height: 18px; font-weight: var(--uep-weight-semibold); color: var(--uep-text); }
 
 /* ---------- below 980px of page: one column, the body may scroll ---------- */
 @container dt-bench (max-width: 979px) {
   .acc-page .acc-grid { grid-template-rows: none; }
-  .acc-page .acc-plot { min-height: 260px; }
+  .acc-page .acc-plot { min-height: 208px; }
 }
 @media (max-width: 1099px) {
   .acc-page .page-body { overflow-y: auto; }
@@ -188,12 +188,12 @@
 
 /* ---------- 1366x768: tighter, nothing hidden ---------- */
 @media (max-height: 820px) {
-  .acc-page .acc-kpis .dt-kpi-card { min-height: 88px; }
-  .acc-yeartrack { padding-block-end: 12px; }
+  .acc-page .acc-kpis .dt-kpi-card { min-height: 70px; }
+  .acc-yeartrack { padding-block-end: 10px; }
   .acc-page .acc-keyrow { padding-block: 2px 4px; margin-block-end: 2px; }
-  .acc-pip { gap: 8px; }
-  .acc-plan { padding-block-start: 6px; }
-  .acc-pip-approved b { font-size: var(--uep-fs-page-title); line-height: 28px; }
+  .acc-pip { gap: 6px; }
+  .acc-plan { padding-block-start: 5px; }
+  .acc-pip-approved b { font-size: var(--uep-fs-page-title); line-height: 23px; }
 }
 
 /* Green means approved, and nothing else: the freshness dot is neutral here. */

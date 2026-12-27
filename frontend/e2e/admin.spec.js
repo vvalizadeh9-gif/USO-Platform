@@ -209,7 +209,7 @@ for (const [width, height] of [[1440, 900], [1366, 768]]) {
         return {
           across: document.scrollingElement.scrollWidth - window.innerWidth,
           down: document.scrollingElement.scrollHeight - window.innerHeight,
-          odd: [...new Set(texts.map((el) => getComputedStyle(el).fontSize))].filter((s) => !['14px', '16px', '28px', '32px'].includes(s)),
+          odd: [...new Set(texts.map((el) => getComputedStyle(el).fontSize))].filter((s) => !['13px', '14px', '22px', '24px'].includes(s)),
         }
       })
       expect(found.across, `${name} across`).toBeLessThanOrEqual(0)

@@ -13,7 +13,7 @@ export default function RailBrand({ apps, collapsed, onToggle }) {
   return (
     <div className="uep-rail-brand">
       <Link to="/home" className="uep-rail-logo" aria-label="UEP Home" data-tip="Home">
-        <UepMark brand size={28} />
+        <UepMark brand size={22} />
         <span className="uep-rail-row-label">UEP</span>
       </Link>
       <button
@@ -25,7 +25,7 @@ export default function RailBrand({ apps, collapsed, onToggle }) {
         data-tip="Apps"
         onClick={() => setOpen((o) => !o)}
       >
-        <Icon name="switcher" size={16} />
+        <Icon name="switcher" size={14} />
       </button>
       <button
         type="button"
@@ -35,7 +35,7 @@ export default function RailBrand({ apps, collapsed, onToggle }) {
         data-tip={collapsed ? 'Expand' : 'Collapse'}
         onClick={onToggle}
       >
-        <Icon name={collapsed ? 'side-panel--open' : 'side-panel--close'} size={16} />
+        <Icon name={collapsed ? 'side-panel--open' : 'side-panel--close'} size={14} />
       </button>
       {open && <AppLauncher apps={apps} onClose={close} openerRef={launcherRef} />}
     </div>

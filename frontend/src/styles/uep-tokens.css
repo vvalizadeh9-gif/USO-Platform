@@ -89,53 +89,53 @@
   --uep-weight-semibold: 600;
   --uep-weight-bold: 700;          /* headline figures on Roles Performance only */
   --uep-fs-caption: 12px;
-  --uep-fs-small: 13px;
-  --uep-fs-body: 14px;
-  --uep-fs-15: 15px;
-  --uep-fs-card-title: 16px;
-  --uep-fs-section: 18px;
-  --uep-fs-page-title: 24px;
-  --uep-fs-greeting: 26px;
+  --uep-fs-small: 12px;
+  --uep-fs-body: 13px;
+  --uep-fs-15: 13px;
+  --uep-fs-card-title: 14px;
+  --uep-fs-section: 15px;
+  --uep-fs-page-title: 20px;
+  --uep-fs-greeting: 21px;
   --uep-fs-signin-title: 28px;  /* the old sign-in title; reused by page heads and KPI figures */
-  --uep-fs-kpi: 32px;
+  --uep-fs-kpi: 24px;
   --uep-lh-ui: 1.45;
   --uep-tracking-heading: -0.02em;
 
   /* ---- Shape ---- */
   --uep-radius-sm: 4px;       /* chips, bar ends, small marks */
-  --uep-radius-control: 8px;  /* inputs, buttons */
-  --uep-radius-logo: 8px;
-  --uep-radius-tile: 8px;     /* tiles, rail items, KPI tiles */
-  --uep-radius-card: 12px;
-  --uep-radius-avatar: 13px;  /* the 44px coordinator tile (UEP-17) */
+  --uep-radius-control: 6px;  /* inputs, buttons */
+  --uep-radius-logo: 6px;
+  --uep-radius-tile: 6px;     /* tiles, rail items, KPI tiles */
+  --uep-radius-card: 10px;
+  --uep-radius-avatar: 10px;  /* the 44px coordinator tile (UEP-17) */
   --uep-radius-pill: 999px;
   --uep-border-width: 1px;
 
   /* ---- Spacing, named by their pixel value ---- */
   --uep-space-4: 4px;
-  --uep-space-8: 8px;
-  --uep-space-12: 12px;
-  --uep-space-16: 16px;
-  --uep-space-20: 20px;
-  --uep-space-24: 24px;
-  --uep-space-32: 32px;
-  --uep-space-40: 40px;
-  --uep-space-48: 48px;
-  --uep-space-56: 56px;
-  --uep-space-64: 64px;
+  --uep-space-8: 6px;
+  --uep-space-12: 10px;
+  --uep-space-16: 13px;
+  --uep-space-20: 16px;
+  --uep-space-24: 19px;
+  --uep-space-32: 26px;
+  --uep-space-40: 32px;
+  --uep-space-48: 38px;
+  --uep-space-56: 45px;
+  --uep-space-64: 51px;
 
   /* ---- Elevation and focus. Flat by default. ---- */
-  --uep-shadow-popover: 0 8px 24px rgba(20, 23, 31, 0.12);
-  --uep-shadow-card-hover: 0 4px 16px rgba(20, 23, 31, 0.06);
+  --uep-shadow-popover: 0 6px 19px rgba(20, 23, 31, 0.12);
+  --uep-shadow-card-hover: 0 4px 13px rgba(20, 23, 31, 0.06);
   --uep-focus-ring: 0 0 0 3px rgba(29, 78, 216, 0.16);
   --uep-danger-ring: 0 0 0 3px rgba(180, 35, 24, 0.16);
   --uep-focus-outline-width: 2px;
   --uep-focus-outline-offset: 2px;
 
   /* ---- Icons (Phosphor bold) ---- */
-  --uep-icon-sm: 16px;
-  --uep-icon-md: 18px;
-  --uep-icon-lg: 20px;
+  --uep-icon-sm: 13px;
+  --uep-icon-md: 14px;
+  --uep-icon-lg: 16px;
   --uep-icon-muted-opacity: 0.55;
 
   /* ---- Motion (IBM Carbon motion) ---- */
@@ -147,7 +147,7 @@
   --uep-ease-entrance: cubic-bezier(0, 0, 0.3, 1);
   --uep-ease-standard: cubic-bezier(0.2, 0, 0, 1); /* standard ease-out: the coverage map */
   --uep-ease-expressive: cubic-bezier(0.16, 1, 0.3, 1);
-  --uep-enter-distance: 8px;
+  --uep-enter-distance: 6px;
   --uep-press-scale: 0.98;
   /* UEP-97: how long things move. A page is still within 600ms of the press. */
   --uep-mo-press: 120ms;     /* a button going down and up */
@@ -158,37 +158,37 @@
   --uep-pop-scale: 0.98;
 
   /* ---- Component: app shell (UEP-02) ---- */
-  --uep-header-height: 56px;
-  --uep-header-control: 36px;
-  --uep-search-height: 34px;      /* the launcher's filter field */
-  --uep-badge-size: 16px;
-  --uep-launcher-width: 380px;
-  --uep-account-width: 260px;
-  --uep-rail-width: 232px;
+  --uep-header-height: 45px;
+  --uep-header-control: 29px;
+  --uep-search-height: 27px;      /* the launcher's filter field */
+  --uep-badge-size: 13px;
+  --uep-launcher-width: 304px;
+  --uep-account-width: 208px;
+  --uep-rail-width: 186px;
   --uep-backdrop: rgba(20, 23, 31, 0.16);
   --uep-dur-card-hover: 200ms;
 
   /* ---- Component: header search (UEP-12) ----
      A filled field that widens on focus; results that enter and leave.
      Exits are faster than entrances and accelerate out. */
-  --uep-header-search-width: 480px;
-  --uep-header-search-width-open: 640px;
-  --uep-header-search-height: 36px;
+  --uep-header-search-width: 384px;
+  --uep-header-search-width-open: 512px;
+  --uep-header-search-height: 29px;
   --uep-search-fill: var(--uep-divider);
   --uep-search-fill-hover: #E6E9EE;
-  --uep-search-radius: 8px;
+  --uep-search-radius: 6px;
   --uep-search-kbd-radius: 4px;
-  --uep-search-tile: 28px;
-  --uep-search-tile-radius: 8px;
-  --uep-search-row: 42px;
-  --uep-search-footer: 36px;
-  --uep-search-gap: 6px;              /* field to panel */
+  --uep-search-tile: 22px;
+  --uep-search-tile-radius: 6px;
+  --uep-search-row: 34px;
+  --uep-search-footer: 29px;
+  --uep-search-gap: 5px;              /* field to panel */
   --uep-search-rise: 4px;             /* rows and the Enter arrow */
   --uep-search-hint-shift: 3px;       /* Ctrl K / Esc cross-fade */
-  --uep-search-panel-shift: -6px;
+  --uep-search-panel-shift: -5px;
   --uep-search-panel-scale: 0.985;
   --uep-search-progress: 2px;
-  --uep-shadow-search: 0 16px 40px rgba(20, 23, 31, 0.12), 0 2px 6px rgba(20, 23, 31, 0.06);
+  --uep-shadow-search: 0 13px 32px rgba(20, 23, 31, 0.12), 0 2px 5px rgba(20, 23, 31, 0.06);
   --uep-surface-sunken: #FAFBFC;
   --uep-search-tile-insights: var(--uep-cra-soft);  /* Insights' hue, softened */
   --uep-dur-search-move: 240ms;       /* width change, panel enter */
@@ -202,7 +202,7 @@
   --uep-ease-exit: cubic-bezier(0.3, 0, 1, 1);
 
   /* ---- Component: Home (UEP-02) ---- */
-  --uep-home-max: 1280px;
+  --uep-home-max: 1024px;
   /* ---- UEP-27 Home: status colours (no green on Home), layout, motion ---- */
   --uep-home-late: #B42318;      /* = --uep-danger */
   --uep-home-due: #E0A800;       /* Due soon */
@@ -210,17 +210,17 @@
   --uep-home-no-date: repeating-linear-gradient(135deg, #7A8291 0 2px, #E3E6EC 2px 5px);
   --uep-home-due-ink: #8A5600;   /* "due" text on white (4.5:1) */
   --uep-home-edge: #868F9F;      /* quiet app tiles' border, 3:1 on white */
-  --uep-home-drawer: 520px;
+  --uep-home-drawer: 416px;
   --uep-home-scrim: rgba(20, 23, 31, 0.2);
-  --uep-home-drawer-shadow: -12px 0 32px rgba(20, 23, 31, 0.10);
+  --uep-home-drawer-shadow: -10px 0 26px rgba(20, 23, 31, 0.10);
   --uep-dur-home-filter: 200ms;
   --uep-home-radius-mark: 2px;    /* strips, tracks, small swatches */
-  --uep-home-radius-chip: 6px;    /* legend items, segmented buttons, tooltips */
+  --uep-home-radius-chip: 5px;    /* legend items, segmented buttons, tooltips */
   --uep-home-excel: #1D6F42;      /* Excel's green, on the export icon only */
-  --uep-spark-height: 28px;
-  --uep-progress-height: 6px;
-  --uep-fs-queue-count: 20px;
-  --uep-fs-flip: 17px;           /* the flip-board digits (Ranking) */
+  --uep-spark-height: 22px;
+  --uep-progress-height: 5px;
+  --uep-fs-queue-count: 16px;
+  --uep-fs-flip: 14px;           /* the flip-board digits (Ranking) */
   --uep-rank-ink: #0F172A;       /* a mid-table rank tile (Ranking) */
   --uep-kpi-stagger: 60ms;
   --uep-spark-delay: 250ms;
@@ -230,21 +230,21 @@
 
   /* ---- Component: work pages (UEP-06) ----
      The Health check and Drive test pipeline pages, and All sites. */
-  --uep-control-height: 34px;
+  --uep-control-height: 27px;
   --uep-row-hover: #F8F9FB;          /* a site row under the pointer */
   --uep-on-accent-soft: rgba(255, 255, 255, 0.2);   /* number circle on the hero tile */
   --uep-on-accent-track: rgba(255, 255, 255, 0.25); /* volume-bar track on the hero tile */
-  --uep-fs-strip-figure-tight: 20px;
-  --uep-table-head: 40px;
-  --uep-table-row: 44px;
-  --uep-col-icon: 56px;
-  --uep-search-width: 220px;
+  --uep-fs-strip-figure-tight: 16px;
+  --uep-table-head: 32px;
+  --uep-table-row: 35px;
+  --uep-col-icon: 45px;
+  --uep-search-width: 176px;
   --uep-selected-inset: 3px;
-  --uep-control-sm: 28px;          /* row buttons and icon buttons */
-  --uep-dot: 8px;
-  --uep-check-box: 16px;
-  --uep-state-icon: 36px;
-  --uep-state-min: 160px;
+  --uep-control-sm: 22px;          /* row buttons and icon buttons */
+  --uep-dot: 6px;
+  --uep-check-box: 13px;
+  --uep-state-icon: 29px;
+  --uep-state-min: 128px;
   --uep-kbd-radius: 4px;
   /* Roles Performance, Status (UEP-43a): meaning colours for the three tones. */
   --uep-st-graphite: #334155;
@@ -265,15 +265,15 @@
   --uep-st-grey-ink: #475569;
   --uep-st-bad-tint: #FEF2F2;
   --uep-st-dt-soft: #E8EEFC;
-  --uep-st-card-shadow: 0 1px 2px rgba(20, 27, 43, 0.05), 0 4px 14px rgba(20, 27, 43, 0.05);
+  --uep-st-card-shadow: 0 1px 2px rgba(20, 27, 43, 0.05), 0 4px 11px rgba(20, 27, 43, 0.05);
 
   /* ---- Component: Roles Performance (UEP-09) ----
      Colour marks the exception only: the second owner on Month, and the
      shortfall to national on Area (light red stripes, never green). */
   --uep-rank-second: #7C9BEE;        /* the second owner's strip segment */
   --uep-danger-stripe: #F2B8B8;      /* "worse" stripes, with --uep-danger-tint */
-  --uep-rank-bar: 10px;
-  --uep-share-strip: 14px;
+  --uep-rank-bar: 8px;
+  --uep-share-strip: 11px;
   --uep-dur-grow: 500ms;             /* a bar or strip growing in */
   --uep-ease-grow: cubic-bezier(0.2, 0.7, 0.2, 1);
   --uep-grow-follow: 150ms;          /* the difference segment follows the fill */
@@ -286,8 +286,8 @@
   --uep-row-selected: #EDF2FD;             /* a checked row */
   --uep-search-mark: #FDF0C4;              /* soft yellow under matched text */
   /* Record: the passport, the ribbon and the village table. */
-  --uep-radius-box: 10px;                  /* the village table box, menus, the bulk bar */
-  --uep-radius-option: 6px;                /* menu options, tech tags, small buttons */
+  --uep-radius-box: 8px;                  /* the village table box, menus, the bulk bar */
+  --uep-radius-option: 5px;                /* menu options, tech tags, small buttons */
   --uep-dur-explorer-bulk: 220ms;          /* the bulk bar rising */
 
   /* ---- Yellow band, shared (UEP-72): fonts, easing, waves, pause button.
@@ -302,17 +302,17 @@
   --uep-band-once-arc: 4.6s;     /* a work page's band moves once in a tab, then rests */
   --uep-band-once-ring: 3.8s;
   --uep-band-once-delay: 800ms;
-  --uep-band-pause-size: 44px;
-  --uep-band-pause-radius: 16px;
+  --uep-band-pause-size: 35px;
+  --uep-band-pause-radius: 13px;
   --uep-band-pause-hover: rgba(26, 26, 26, .14);
 
   /* ---- Component: sign-in (UEP-26, restyled by UEP-72) ----
      A yellow band across the top over a pale layer, one centred card on its
      edge. Also used by Change password. Light only: no body.dark values. */
-  --uep-signin-band-height: clamp(280px, calc(48 * var(--uep-vh)), 520px);
+  --uep-signin-band-height: clamp(280px, 48vh, 520px);
   --uep-signin-under-inset: 40px;
   --uep-signin-under-drop: 18px;
-  --uep-signin-gutter: clamp(16px, calc(4 * var(--uep-vw)), 48px);
+  --uep-signin-gutter: clamp(16px, 4vw, 48px);
   --uep-signin-card-width: 460px;  /* room for the footer on one line where text is drawn wider */
   --uep-signin-card-pad-y: 26px;
   --uep-signin-card-pad-x: 32px;
@@ -342,17 +342,17 @@
   --uep-fs-signin-lead: 14px;
   --uep-fs-signin-links: 13px;      /* both links stay on one line */
   --uep-fs-signin-curtain: 24px;
-  --uep-fs-signin-display: clamp(34px, calc(2.8 * var(--uep-vw)), 44px);
+  --uep-fs-signin-display: clamp(34px, 2.8vw, 44px);
   --uep-fs-signin-display-short: 36px;
   --uep-fs-signin-display-phone: 32px;
   --uep-lh-signin-title: 1.15;
   --uep-tracking-signin-title: -0.025em;
-  --uep-signin-title-above: clamp(4px, calc((100 * var(--uep-vh) - 720px) * .33), 110px);
-  --uep-signin-title-below: clamp(20px, calc(4 * var(--uep-vh)), 44px);
+  --uep-signin-title-above: clamp(4px, calc((100vh - 720px) * .33), 110px);
+  --uep-signin-title-below: clamp(20px, 4vh, 44px);
   --uep-signin-rule-width: 56px;
   --uep-signin-rule-height: 4px;
   --uep-signin-rule-radius: 5px;
-  --uep-signin-rule-above: clamp(8px, calc(1.6 * var(--uep-vh)), 18px);
+  --uep-signin-rule-above: clamp(8px, 1.6vh, 18px);
   --uep-signin-band-drop: 800ms;
   --uep-signin-arc-draw: 900ms;
   --uep-signin-arc-delay: 200ms;
@@ -402,20 +402,20 @@
   --uep-dt-age-5: #6D49C1;
   --uep-dt-age-6: #5737A8;
   --uep-dt-ghost: rgba(85, 99, 122, 0.17);
-  --uep-dt-gap: 10px;
+  --uep-dt-gap: 8px;
   --uep-dt-muted: #8391A7;
   --uep-dt-pending-bar: #6B788D;
   --uep-stage-hc-ink: #475569;
   --uep-stage-dt-ink: #1E40AF;
   --uep-stage-plans-ink: #5F6B7E;
-  --uep-lh-display: 36px;
-  --uep-lh-figure: 40px;  /* a 32px figure needs 40px; 38 clipped it */
-  --uep-lh-heading: 24px;
-  --uep-lh-title: 22px;
-  --uep-lh-body: 22px;
-  --uep-lh-control: 20px;
-  --uep-lh-meta: 18px;
-  --uep-lh-caption: 16px;
+  --uep-lh-display: 29px;
+  --uep-lh-figure: 32px;  /* a 32px figure needs 40px; 38 clipped it */
+  --uep-lh-heading: 19px;
+  --uep-lh-title: 18px;
+  --uep-lh-body: 18px;
+  --uep-lh-control: 16px;
+  --uep-lh-meta: 14px;
+  --uep-lh-caption: 13px;
   /* Heatmap cells on the KPI page: better / worse than the country. */
   --uep-kpi-better-strong: #9FDDD2;
   --uep-kpi-better: #E3F5F2;
@@ -464,11 +464,11 @@
 
   /* Acceptance cases (UEP-22): Filing and Insights › Acceptance baskets.
      Yellow is waiting, red rejected / late / no comment, green approved only. */
-  --uep-baskets-detail: 400px;         /* Baskets' selected-cell card */
-  --uep-case-name: 30px;               /* the selected village's name */
-  --uep-basket-cell: 32px;             /* one grid cell's height */
-  --uep-basket-name: 180px;            /* the grid's basket column */
-  --uep-basket-total: 60px;            /* the grid's Total column */
+  --uep-baskets-detail: 320px;         /* Baskets' selected-cell card */
+  --uep-case-name: 24px;               /* the selected village's name */
+  --uep-basket-cell: 26px;             /* one grid cell's height */
+  --uep-basket-name: 144px;            /* the grid's basket column */
+  --uep-basket-total: 48px;            /* the grid's Total column */
   --uep-heat-blue-1: #F3F7FF;          /* Under 3 months, five steps by count */
   --uep-heat-blue-2: #DBE6FE;
   --uep-heat-blue-3: #B4CBFC;
@@ -487,8 +487,8 @@
   --uep-stripe-line: #FCA5A5;          /* No comment's border */
 
   /* Acceptance refined (UEP-32): ICT / CRA filing, Fill by letter, validation. */
-  --uep-shadow-3: 0 12px 32px rgba(20, 23, 31, 0.16), 0 2px 6px rgba(20, 23, 31, 0.08);
-  --uep-tech-chip: 22px;               /* one technology chip */
+  --uep-shadow-3: 0 10px 26px rgba(20, 23, 31, 0.16), 0 2px 5px rgba(20, 23, 31, 0.08);
+  --uep-tech-chip: 18px;               /* one technology chip */
   /* UEP-35: hint text that can never be mistaken for a typed value (4.83:1
      on white, 2.3x lighter than --uep-text-3), and form-field borders that
      meet WCAG 1.4.11's 3:1 for a control's edge (3.15:1 on white). */
@@ -501,11 +501,11 @@
 
 /* UEP-32: thin scroll bars everywhere, a transparent track and a grey thumb. */
 * { scrollbar-width: thin; scrollbar-color: var(--uep-scrollbar-thumb) transparent; }
-*::-webkit-scrollbar { width: 10px; height: 10px; }
+*::-webkit-scrollbar { width: 8px; height: 8px; }
 *::-webkit-scrollbar-track, *::-webkit-scrollbar-corner { background: transparent; }
 *::-webkit-scrollbar-thumb {
   border: 3px solid transparent;
-  border-radius: 999px;
+  border-radius: 799px;
   background: var(--uep-scrollbar-thumb);
   background-clip: padding-box;
 }
@@ -543,7 +543,7 @@
   --uep-ins-hl: rgba(0, 0, 0, .04);
   --uep-ins-card-shadow: 0 1px 2px rgba(0, 0, 0, .04);
   --uep-ins-scrim: rgba(0, 0, 0, .25);
-  --uep-ins-drawer-shadow: -18px 0 50px -12px rgba(0, 0, 0, .25);
+  --uep-ins-drawer-shadow: -14px 0 40px -10px rgba(0, 0, 0, .25);
 }
 body.dark {
   --uep-ins-air: #c2c2c2;
@@ -554,33 +554,33 @@ body.dark {
   --uep-ins-hl: rgba(255, 255, 255, .04);
   --uep-ins-card-shadow: none;  /* a 1px line and no shadow in dark */
   --uep-ins-scrim: rgba(0, 0, 0, .45);
-  --uep-ins-drawer-shadow: -18px 0 50px -10px rgba(0, 0, 0, .8);
+  --uep-ins-drawer-shadow: -14px 0 40px -8px rgba(0, 0, 0, .8);
 }
 :root {
   /* Radii by pixel value, shared with the chrome and Home. */
-  --uep-dtx-r-6: 6px;
-  --uep-dtx-r-7: 7px;
-  --uep-dtx-r-9: 9px;
-  --uep-dtx-r-12: 12px;
-  --uep-dtx-r-14: 14px;
-  --uep-dtx-r-18: 18px;
-  --uep-dtx-r-999: 999px;
+  --uep-dtx-r-6: 5px;
+  --uep-dtx-r-7: 6px;
+  --uep-dtx-r-9: 7px;
+  --uep-dtx-r-12: 10px;
+  --uep-dtx-r-14: 11px;
+  --uep-dtx-r-18: 14px;
+  --uep-dtx-r-999: 799px;
   --uep-dtx-r-round: 50%;
 }
 :root {
   /* Shape and spacing (UEP-50). Type is --uep-t-12…32, motion --uep-m-*. */
-  --uep-r-16: 16px;          /* cards and stat tiles */
+  --uep-r-16: 13px;          /* cards and stat tiles */
   --uep-r-2: 2px;            /* swatches and dots */
   --uep-r-4: 4px;            /* bars */
-  --uep-ins-page-pad: 16px 20px;
-  --uep-ins-gap: 12px;       /* tile rows and the page grid */
-  --uep-ins-card-pad: 16px 18px;
-  --uep-ins-card-gap: 10px;
-  --uep-ins-tile-pad: 14px 16px;
-  --uep-ins-tile-min: 104px;
+  --uep-ins-page-pad: 13px 16px;
+  --uep-ins-gap: 10px;       /* tile rows and the page grid */
+  --uep-ins-card-pad: 13px 14px;
+  --uep-ins-card-gap: 8px;
+  --uep-ins-tile-pad: 11px 13px;
+  --uep-ins-tile-min: 83px;
   --uep-ins-tile-bar: 4px;
-  --uep-ins-row: 36px;
-  --uep-ins-bar: 8px;
+  --uep-ins-row: 29px;
+  --uep-ins-bar: 6px;
   --uep-m-700: 700ms;        /* figures counting, rings drawing */
   --uep-m-bar-stagger: 35ms; /* bars growing one after another */
 }
@@ -633,9 +633,9 @@ body.dark {
   --uep-chrome-text-3: #606060;
   --uep-chrome-line: #e6e6e6;
   --uep-chrome-hover: #f4f4f4;
-  --uep-chrome-pop: 0 12px 40px -8px rgba(0, 0, 0, .22), 0 2px 6px rgba(0, 0, 0, .06);
-  --uep-chrome-shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 10px 30px -18px rgba(0, 0, 0, .18);
-  --uep-chrome-shadow-lift: 0 16px 36px -18px rgba(0, 0, 0, .3);
+  --uep-chrome-pop: 0 10px 32px -6px rgba(0, 0, 0, .22), 0 2px 5px rgba(0, 0, 0, .06);
+  --uep-chrome-shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 8px 24px -14px rgba(0, 0, 0, .18);
+  --uep-chrome-shadow-lift: 0 13px 29px -14px rgba(0, 0, 0, .3);
   --uep-chrome-focus: #202020;
   --uep-chrome-focus-ink: #202020;
   --uep-chrome-focus-halo: #f0f0f0;
@@ -650,11 +650,11 @@ body.dark {
   --uep-chrome-tip-bg: #202020;
   --uep-chrome-tip-ink: #f4f4f4;
   --uep-chrome-on-tile: #fff;
-  --uep-side-w: 208px;           /* every side bar */
-  --uep-side-row: 36px;
+  --uep-side-w: 200px;           /* every side bar */
+  --uep-side-row: 29px;
   --uep-chrome-rail-w: var(--uep-side-w);
-  --uep-chrome-rail-w-collapsed: 56px;
-  --uep-chrome-header: 52px;
+  --uep-chrome-rail-w-collapsed: 45px;
+  --uep-chrome-header: 42px;
 
   /* Home's status scale, red to grey (no blue, teal or amber). */
   --uep-home-s-late: #d03b2f;
@@ -665,15 +665,15 @@ body.dark {
 
   /* Type (UEP-49): Inter, 400 and 600, five sizes. */
   --uep-t-12: 12px;
-  --uep-t-14: 14px;
-  --uep-t-16: 16px;
-  --uep-t-20: 20px;
-  --uep-t-32: 32px;
+  --uep-t-14: 13px;
+  --uep-t-16: 14px;
+  --uep-t-20: 16px;
+  --uep-t-32: 24px;
 
   /* Shape and motion (UEP-49). */
-  --uep-r-card-lg: 24px;
-  --uep-r-control-8: 8px;
-  --uep-r-row: 10px;
+  --uep-r-card-lg: 19px;
+  --uep-r-control-8: 6px;
+  --uep-r-row: 8px;
   --uep-m-ease: cubic-bezier(.2, 0, 0, 1);
   --uep-m-120: 120ms;
   --uep-m-150: 150ms;
@@ -683,7 +683,7 @@ body.dark {
   --uep-m-160: 160ms;  /* card hover lift */
   --uep-m-220: 220ms;  /* the drill panel sliding in */
   --uep-m-step: 50ms;  /* load stagger */
-  --uep-m-rise: 8px;
+  --uep-m-rise: 6px;
   --uep-m-lift: -2px;
 }
 body.dark {
@@ -697,9 +697,9 @@ body.dark {
   --uep-chrome-text-3: #9a9ea6;
   --uep-chrome-line: #34383e;
   --uep-chrome-hover: #2a2d32;
-  --uep-chrome-pop: 0 18px 50px -10px rgba(0, 0, 0, .8), 0 0 0 1px rgba(255, 255, 255, .04);
-  --uep-chrome-shadow: 0 1px 0 rgba(255, 255, 255, .03) inset, 0 12px 30px -16px rgba(0, 0, 0, .7);
-  --uep-chrome-shadow-lift: 0 16px 36px -16px rgba(0, 0, 0, .8);
+  --uep-chrome-pop: 0 14px 40px -8px rgba(0, 0, 0, .8), 0 0 0 1px rgba(255, 255, 255, .04);
+  --uep-chrome-shadow: 0 1px 0 rgba(255, 255, 255, .03) inset, 0 10px 24px -13px rgba(0, 0, 0, .7);
+  --uep-chrome-shadow-lift: 0 13px 29px -13px rgba(0, 0, 0, .8);
   --uep-chrome-focus: #e6e6e6;
   --uep-chrome-focus-ink: #e6e6e6;
   --uep-chrome-focus-halo: #2d3036;
@@ -754,42 +754,42 @@ body.dark {
   --uep-hm-glass-over: rgba(255, 255, 255, .4);
   --uep-hm-glass-line: rgba(255, 255, 255, .7);
   --uep-hm-scrim: rgba(26, 26, 26, .4);
-  --uep-hm-shadow: 0 24px 56px -16px rgba(26, 26, 26, .22), 0 4px 12px rgba(26, 26, 26, .07);
+  --uep-hm-shadow: 0 19px 45px -13px rgba(26, 26, 26, .22), 0 4px 10px rgba(26, 26, 26, .07);
 
-  --uep-hm-t-title: 26px;
-  --uep-hm-t-count: 20px;
-  --uep-hm-t-card: 16px;
-  --uep-hm-t-heading: 15px;
-  --uep-hm-t-name: 14px;
-  --uep-hm-t-sub: 13px;
-  --uep-hm-t-text: 13px;
+  --uep-hm-t-title: 21px;
+  --uep-hm-t-count: 16px;
+  --uep-hm-t-card: 14px;
+  --uep-hm-t-heading: 13px;
+  --uep-hm-t-name: 13px;
+  --uep-hm-t-sub: 12px;
+  --uep-hm-t-text: 12px;
   --uep-hm-t-label: 12px;
 
-  --uep-hm-max: 1720px;
-  --uep-hm-band: 200px;
-  --uep-hm-tile: 38px;
-  --uep-hm-control: 36px;
-  --uep-hm-row: clamp(72px, calc(8.6 * var(--uep-vh)), 88px);
-  --uep-hm-row-min: 54px;
-  --uep-hm-app: clamp(52px, calc(5.8 * var(--uep-vh)), 60px);
-  --uep-hm-app-many: clamp(44px, calc(5 * var(--uep-vh)), 54px);
+  --uep-hm-max: 1376px;
+  --uep-hm-band: 160px;
+  --uep-hm-tile: 30px;
+  --uep-hm-control: 29px;
+  --uep-hm-row: clamp(58px, 8.6vh, 70px);
+  --uep-hm-row-min: 43px;
+  --uep-hm-app: clamp(42px, 5.8vh, 48px);
+  --uep-hm-app-many: clamp(35px, 5vh, 43px);
 
-  --uep-hm-r-band: 0 0 32px 32px;
-  --uep-hm-r-sheet: 28px;
-  --uep-hm-r-card: 24px;
-  --uep-hm-r-box: 16px;
-  --uep-hm-r-tile: 12px;
-  --uep-hm-r-chip: 10px;
-  --uep-hm-r-label: 8px;
+  --uep-hm-r-band: 0 0 26px 26px;
+  --uep-hm-r-sheet: 22px;
+  --uep-hm-r-card: 19px;
+  --uep-hm-r-box: 13px;
+  --uep-hm-r-tile: 10px;
+  --uep-hm-r-chip: 8px;
+  --uep-hm-r-label: 6px;
 
   --uep-hm-fast: 160ms;
-  --uep-hm-rise: 10px;
+  --uep-hm-rise: 8px;
 }
 /* Home's own corners, for its smaller cards; the Insights pages keep the above. */
 :is(.uep-home-page, .hd-root.is-home) {
-  --uep-hm-r-card: 20px;
-  --uep-hm-r-box: 12px;
-  --uep-hm-r-tile: 10px;
+  --uep-hm-r-card: 16px;
+  --uep-hm-r-box: 10px;
+  --uep-hm-r-tile: 8px;
 }
 
 /* ---------- Insights pages (UEP-75): side bar, yellow band, cards and charts.
@@ -800,8 +800,8 @@ body.dark {
   --uep-ik-soft-over: #ffedaa;
   --uep-ik-off: #eeeeea;
   --uep-ik-field: rgba(255, 255, 255, .5);
-  --uep-ik-shadow: 0 10px 24px -12px rgba(26, 26, 26, .12);
-  --uep-ik-shadow-round: 0 4px 12px rgba(26, 26, 26, .12);
+  --uep-ik-shadow: 0 8px 19px -10px rgba(26, 26, 26, .12);
+  --uep-ik-shadow-round: 0 4px 10px rgba(26, 26, 26, .12);
   --uep-ik-scrollbar: #cfcfc9;
 
   /* Data. Always with a name beside the colour. */
@@ -829,9 +829,9 @@ body.dark {
   --uep-ik-sum-over: #fff3cf;
   --uep-ik-sum-line: #e9dfc0;
 
-  --uep-ik-r-list: 20px;
-  --uep-ik-r-sheet: 32px;        /* one card that fills the page */
-  --uep-ik-r-bar: 6px;
+  --uep-ik-r-list: 16px;
+  --uep-ik-r-sheet: 26px;        /* one card that fills the page */
+  --uep-ik-r-bar: 5px;
   --uep-ik-r-slim: 4px;
   --uep-ik-r-line: 3px;
   /* Budget (UEP-92): the five amounts next to --uep-ik-air and --uep-ik-done */
@@ -869,11 +869,11 @@ body.dark {
   --uep-rt-dim: rgba(255, 255, 255, .6);
   --uep-rt-split: rgba(255, 255, 255, .5);
 
-  --uep-ik-side-told: 256px;      /* the side bar that says what each page shows */
+  --uep-ik-side-told: 200px;      /* the side bar that says what each page shows */
   --uep-ik-switch-off: #74746d;
-  --uep-ik-shadow-pill: 0 12px 22px -12px rgba(26, 26, 26, .8);
-  --uep-ik-r-nav: 14px;
-  --uep-ik-r-icon: 11px;
+  --uep-ik-shadow-pill: 0 10px 18px -10px rgba(26, 26, 26, .8);
+  --uep-ik-r-nav: 11px;
+  --uep-ik-r-icon: 9px;
 }
 
 /* ---------- The map (UEP-77): six steps of one colour, light to dark: blue on
@@ -918,22 +918,3 @@ body.dark {
   --uep-pn-open: repeating-linear-gradient(90deg, #c4c4bc 0 4px, transparent 4px 7px);
 }
 
-/* ===================================================================
-   Page size (UEP-96). Windows enlarges a 1920x1080 screen to 125%, and the
-   pages are then a little big for it. On such a screen the page is drawn at
-   90%. A browser zoom of 90% gives fewer pixels to a page pixel, which turns
-   this off, so nothing is made smaller twice. Phones and screens that are
-   not enlarged stay as they are.
-
-   A window unit does not know the page's size: write calc(100 *
-   var(--uep-vh)), not 100vh. Script measures with src/lib/pageZoom.js.
-   =================================================================== */
-:root { --uep-vh: 1vh; --uep-vw: 1vw; --uep-dvh: 1dvh; }
-@media (min-width: 1440px) and (max-width: 1699px) and (min-resolution: 1.2dppx) and (max-resolution: 1.6dppx) and (pointer: fine) {
-  :root {
-    --uep-vh: calc(1vh / .9);
-    --uep-vw: calc(1vw / .9);
-    --uep-dvh: calc(1dvh / .9);
-    zoom: .9;
-  }
-}

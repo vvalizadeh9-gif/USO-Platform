@@ -39,7 +39,7 @@ export default function PickField({ label, value, onChange, options, placeholder
         aria-label={`${label}: ${name}`} aria-describedby={error && !bare ? `${id}-error` : undefined}
         onClick={() => setOpen(!open)} onKeyDown={onKeyDown}>
         <span className={chosen < 0 ? 'is-none' : undefined}>{name}</span>
-        <Glyph name="chevron" size={16} />
+        <Glyph name="chevron" size={14} />
       </button>
       {open && (
         <Popover anchorRef={ref} onClose={close} className="ik-menu">

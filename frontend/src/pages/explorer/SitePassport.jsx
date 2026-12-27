@@ -62,7 +62,7 @@ function Villages({ villages, started, lit, onLight, onMore }) {
 function Contractor({ icon, name, role }) {
   return (
     <div className="xp-firm">
-      <Glyph name={icon} size={24} />
+      <Glyph name={icon} size={19} />
       <span>{name ? <b><FullText text={name}><Fa>{name}</Fa></FullText></b> : <b className="xp-none">Not assigned</b>}<small>{role}</small></span>
     </div>
   )

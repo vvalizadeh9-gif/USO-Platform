@@ -23,14 +23,14 @@ export default function RailGlobal({ user, collapsed, onSignOut }) {
       {collapsed ? (
         <button type="button" className="uep-rail-row" data-tip={themeLabel} onClick={toggleTheme}
           aria-label={`Switch to ${themeLabel.toLowerCase()}`}>
-          <Icon name={theme === 'dark' ? 'light' : 'asleep'} size={16} />
+          <Icon name={theme === 'dark' ? 'light' : 'asleep'} size={14} />
           <span className="uep-rail-row-label">{themeLabel}</span>
         </button>
       ) : (
         <div className="uep-rail-theme" role="group" aria-label="Theme">
           {[['light', 'Light', 'light'], ['dark', 'Dark', 'asleep']].map(([value, label, icon]) => (
             <button key={value} type="button" aria-pressed={theme === value} onClick={() => setTheme(value)}>
-              <Icon name={icon} size={16} />
+              <Icon name={icon} size={14} />
               {label}
             </button>
           ))}

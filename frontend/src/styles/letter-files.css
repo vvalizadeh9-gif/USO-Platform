@@ -1,31 +1,31 @@
 /* A letter's files on screen (UEP-82): PDF, picture, email, Excel. Shared by the
  * Acceptance pages and Explorer; components/letter-files. Prefix lf-. */
-.lf-email-head { display: grid; gap: 10px; margin: 0; }
-.lf-email-head > div { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 12px; }
+.lf-email-head { display: grid; gap: 8px; margin: 0; }
+.lf-email-head > div { display: grid; grid-template-columns: 83px minmax(0, 1fr); gap: 10px; }
 .lf-email-head dt { color: var(--uep-hm-sub); }
 .lf-email-head dd { margin: 0; font-weight: var(--uep-weight-medium); overflow-wrap: anywhere; }
 .lf-pdf { display: block; box-sizing: border-box; width: 100%; height: 100%; border: 0; }
-.lf-picture { padding: 20px; overflow: auto; scrollbar-width: thin; cursor: grab; }
+.lf-picture { padding: 16px; overflow: auto; scrollbar-width: thin; cursor: grab; }
 .lf-picture:active { cursor: grabbing; }
 .lf-picture img { display: block; margin: 0 auto; background: var(--uep-hm-card); box-shadow: var(--uep-ik-shadow-round); user-select: none; }
-.lf-file-note { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; color: var(--uep-hm-sub); text-align: center; }
+.lf-file-note { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 19px; color: var(--uep-hm-sub); text-align: center; }
 .lf-file-note .ik-second-button.ik-second-button { background: var(--uep-hm-card); color: var(--uep-hm-ink); }
-.lf-email { padding: 20px 24px; background: var(--uep-hm-card); overflow: auto; scrollbar-width: thin; }
-.lf-email pre { margin: 20px 0; padding-top: 16px; border-top: 1px solid var(--uep-hm-line); font: inherit; line-height: 24px; white-space: pre-wrap; overflow-wrap: anywhere; }
-.lf-email-files.lf-email-files { display: grid; gap: 6px; margin: 0; padding: 0; }
-.lf-email-files li { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 6px 0 12px; border-radius: var(--uep-hm-r-tile); background: var(--uep-hm-fill); }
+.lf-email { padding: 16px 19px; background: var(--uep-hm-card); overflow: auto; scrollbar-width: thin; }
+.lf-email pre { margin: 16px 0; padding-top: 13px; border-top: 1px solid var(--uep-hm-line); font: inherit; line-height: 20px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.lf-email-files.lf-email-files { display: grid; gap: 5px; margin: 0; padding: 0; }
+.lf-email-files li { display: flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 5px 0 10px; border-radius: var(--uep-hm-r-tile); background: var(--uep-hm-fill); }
 .lf-email-files bdi { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lf-email-files small { color: var(--uep-hm-sub); font-size: 14px; }
-.lf-email-file { display: flex; flex-direction: column; gap: 6px; padding-top: 6px; }
-.lf-link.lf-link { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px; border: 0; border-radius: var(--uep-hm-r-label); background: none; font-weight: var(--uep-weight-semibold); white-space: nowrap; }
+.lf-email-files small { color: var(--uep-hm-sub); font-size: 13px; }
+.lf-email-file { display: flex; flex-direction: column; gap: 5px; padding-top: 5px; }
+.lf-link.lf-link { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 6px; border: 0; border-radius: var(--uep-hm-r-label); background: none; font-weight: var(--uep-weight-semibold); white-space: nowrap; }
 .lf-link.lf-link:hover { background: var(--uep-hm-soft); }
-.lf-email-file > .lf-link { align-self: flex-start; margin-left: 12px; }
+.lf-email-file > .lf-link { align-self: flex-start; margin-left: 10px; }
 .lf-email-file > :last-child { flex: 1; min-height: 0; }
 .lf-sheet { overflow: auto; scrollbar-width: thin; }
 .lf-sheet table { border-spacing: 0; border-collapse: separate; background: var(--uep-hm-card); white-space: nowrap; }
-.lf-sheet :is(th, td) { height: 36px; padding: 0 14px; border: solid var(--uep-hm-line); border-width: 0 1px 1px 0; font-size: 14px; font-variant-numeric: tabular-nums; text-align: start; }
+.lf-sheet :is(th, td) { height: 29px; padding: 0 11px; border: solid var(--uep-hm-line); border-width: 0 1px 1px 0; font-size: 13px; font-variant-numeric: tabular-nums; text-align: start; }
 .lf-sheet th { background: var(--uep-hm-fill); font-weight: var(--uep-weight-semibold); letter-spacing: normal; text-transform: none; }
 .lf-sheet thead th { position: sticky; top: 0; }
-.lf-sheet tbody th { width: 44px; color: var(--uep-hm-sub); font-weight: var(--uep-weight-regular); text-align: center; }
+.lf-sheet tbody th { width: 35px; color: var(--uep-hm-sub); font-weight: var(--uep-weight-regular); text-align: center; }
 .lf-sheet .is-hit :is(th, td) { background: var(--uep-hm-pale); }
-.lf-sheet p { padding: 12px 14px; color: var(--uep-hm-sub); }
+.lf-sheet p { padding: 10px 11px; color: var(--uep-hm-sub); }

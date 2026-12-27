@@ -3,7 +3,6 @@ import LetterDate from '../LetterDate'
 import Glyph from '../insights-kit/Glyph'
 import { useLoad } from '../useLoad'
 import { formatBytes } from '../../lib/numbers'
-import { pointOf } from '../../lib/pageZoom'
 import { rowOfVillage } from './sheetRow'
 import '../../styles/letter-files.css'
 
@@ -43,14 +42,12 @@ export function ImageView({ src, zoom, alt }) {
   return (
     <div ref={box} className="lf-picture" tabIndex={0} role="region" aria-label={alt}
       onPointerDown={(e) => {
-        const at = pointOf(e)
-        drag.current = { x: at.x + box.current.scrollLeft, y: at.y + box.current.scrollTop }
+        drag.current = { x: e.clientX + box.current.scrollLeft, y: e.clientY + box.current.scrollTop }
         e.currentTarget.setPointerCapture?.(e.pointerId)
       }}
       onPointerMove={(e) => {
         if (!drag.current) return
-        const at = pointOf(e)
-        box.current.scrollTo(drag.current.x - at.x, drag.current.y - at.y)
+        box.current.scrollTo(drag.current.x - e.clientX, drag.current.y - e.clientY)
       }}
       onPointerUp={stop} onPointerCancel={stop}>
       <img src={src} alt={alt} style={{ width: `${zoom}%` }} draggable={false} />

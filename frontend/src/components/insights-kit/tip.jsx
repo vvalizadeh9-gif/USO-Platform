@@ -1,6 +1,5 @@
 import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { boxOf, pointOf, windowSize } from '../../lib/pageZoom'
 
 const GAP = 6
 const EDGE = 12
@@ -15,7 +14,7 @@ const TipContext = createContext(() => {})
 /** A tooltip that follows the pointer stands this far from it. */
 const POINTER_GAP = 12
 const pointBox = (e) => {
-  const { x, y } = pointOf(e)
+  const { clientX: x, clientY: y } = e
   return { left: x - POINTER_GAP, right: x + POINTER_GAP, top: y }
 }
 
@@ -24,7 +23,7 @@ const pointBox = (e) => {
  * screen readers. */
 export function TipProvider({ children }) {
   const [tip, setTip] = useState(null)
-  const show = useCallback((element, content) => setTip(element ? { rect: element.getBoundingClientRect ? boxOf(element) : element, content } : null), [])
+  const show = useCallback((element, content) => setTip(element ? { rect: element.getBoundingClientRect?.() ?? element, content } : null), [])
   return (
     <TipContext.Provider value={show}>
       {children}
@@ -37,7 +36,7 @@ function Tip({ rect, content }) {
   const ref = useRef(null)
   useLayoutEffect(() => {
     const box = ref.current
-    const view = windowSize()
+    const view = { width: window.innerWidth, height: window.innerHeight }
     if (content.under) {
       const below = rect.bottom + GAP + box.offsetHeight + EDGE < view.height
       box.style.left = `${Math.max(EDGE, Math.min(rect.left, view.width - box.offsetWidth - EDGE))}px`

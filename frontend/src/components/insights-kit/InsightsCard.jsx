@@ -24,7 +24,7 @@ export default function InsightsCard({ area, title, sub, beside, tools, children
 export const RoundButton = forwardRef(function RoundButton({ glyph, label, ...rest }, ref) {
   return (
     <button ref={ref} type="button" className="ik-round" aria-label={label} title={label} {...rest}>
-      <Glyph name={glyph} size={18} />
+      <Glyph name={glyph} size={14} />
     </button>
   )
 })

@@ -58,13 +58,13 @@ describe('PageHeader', () => {
     expect(screen.getByRole('combobox', { name: /Search sites/ })).toBeInTheDocument()
   })
 
-  it('keeps the tabs inline, in one 52px row', () => {
+  it('keeps the tabs inline, in one 42px row', () => {
     const { container } = inShell(<Scoped />)
     const header = container.querySelector('header.uep-page-header')
     expect(header.querySelector(':scope > [data-slot="tabs"] [role="tablist"]')).toBeInTheDocument()
     const css = read('chrome.css')
     expect(css).toMatch(/\.uep-page-header \{[^}]*height: var\(--uep-chrome-header\);/)
-    expect(read('uep-tokens.css')).toMatch(/--uep-chrome-header: 52px;/)
+    expect(read('uep-tokens.css')).toMatch(/--uep-chrome-header: 42px;/)
     expect(css).not.toMatch(/has-tabs/)
   })
 

@@ -58,7 +58,7 @@ export default function OptionList({ id, label, options, chosen, onTake, onClose
           onClick={() => onTake(i)} onMouseMove={() => i !== at && point(i, false)}>
           <b>{o.label}</b>
           {o.hint && <small>{o.hint}</small>}
-          {i === chosen && <Glyph name="tick" size={18} />}
+          {i === chosen && <Glyph name="tick" size={14} />}
         </li>
       ))}
     </ul>

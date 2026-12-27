@@ -14,6 +14,25 @@ Locked by Vahid on 21 December 2026 with the sign-in page. Every UEP page redesi
 5. Red and green only mean error and success, always with an icon or words.
 6. Few colours. A new colour needs a reason.
 
+## Compact size (UEP-103, approved by Vahid, 27 December 2026)
+
+The size standard of every page on a computer, for every user, with no setting. It replaces the sizes written in older parts of this file, the 90% page rule (UEP-96) and "nothing below 14px". Phones and the sign-in page keep their own sizes.
+
+| Part | Size |
+|---|---|
+| Text | 13px; small labels and units 12px, never less |
+| Card title | 16px |
+| Page title | 22 / 28 |
+| Large numbers | about 24px |
+| Rows, buttons, fields, filters | 32px high |
+| Side bar | 200px, one line per page, rows 32px |
+| Boxes, padding, icons | about four fifths of the older sizes |
+
+- **Text shrank less than boxes.** A column or field that holds words is sized for its words (about 0.93 of the older width), not scaled with the padding.
+- **Semibold** only for titles, the current choice and the main numbers. Buttons and names are medium.
+- **A target is at least 24px high,** also where it looks smaller.
+- **A chart does not stretch** to fill a tall screen.
+
 ## Colour
 | Use | Value | Contrast |
 |---|---|---|
@@ -68,7 +87,7 @@ On sign-in only the links under the card are 13px, the rest is 14px or more. Cou
 ## Work pages (decided on Home, 21 December 2026)
 Example: https://claude.ai/artifact/QaiPjYrGaGxYVwgRHRn5wG, source `../home-unity-9/`.
 
-- **Sizes are fixed.** A page does not scale with the screen, with one exception (UEP-96, asked for by Vahid): a 1920x1080 screen at Windows 125% shows every page at 90%. It is one rule at the end of `uep-tokens.css`. Write `calc(100 * var(--uep-vh))`, not `100vh`, and place layers with `src/lib/pageZoom.js`.
+- **Sizes are fixed.** A page does not scale with the screen: no zoom, no `transform: scale`. The sizes are those of "Compact size" below.
 - Content is at most 1720px wide, 32px sides, equal columns with 16px gaps.
 - **Type (Home, made smaller on 22 December):** greeting Poppins 600 26/34, section heading 15/24, card name 16/22, counts 20/32 tabular. Row names Inter 700 14/20, sub text 13/18, late label 12/20.
 - **Check every page at 1536x730 and 1280x585:** that is what a 1920x1080 laptop gives at Windows 125% and 150%.

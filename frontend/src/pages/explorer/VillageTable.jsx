@@ -14,7 +14,7 @@ function Answer({ side, letter, onLetter }) {
   const date = formatGregorian(side.decided_date ?? side.filed_date)
   return (
     <span className={`xp-answer is-${side.status}`} title={date ?? undefined}>
-      <i><Glyph name={MARK[side.status]} size={16} /></i>
+      <i><Glyph name={MARK[side.status]} size={14} /></i>
       <b>{sideName(side)}</b>
       {side.status === 'rejected' && side.case?.category && <small title={side.case.category}>{side.case.category}</small>}
       {letter && <LetterButton letter={letter} onOpen={onLetter} />}
@@ -39,7 +39,7 @@ export default function VillageTable({ villages, letters, lit, onLetter, onHisto
               <tr key={v.id} ref={isLit ? litRef : undefined} className={isLit ? 'is-on' : undefined} data-village={v.code} style={{ '--at': Math.min(i, LAST_IN_TURN) }}>
                 <th scope="row">
                   <button type="button" className="xp-who" title={`History of ${v.code}`} onClick={() => onHistory(v.code)}>
-                    <Fa>{v.name}</Fa><small>{v.code || '—'}</small><Glyph name="history" size={18} />
+                    <Fa>{v.name}</Fa><small>{v.code || '—'}</small><Glyph name="history" size={14} />
                   </button>
                 </th>
                 {[v.ict, v.cra].map((side, k) => (

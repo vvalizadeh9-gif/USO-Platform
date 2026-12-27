@@ -16,7 +16,7 @@ function MonthStep({ way, off, onStep }) {
   const label = way < 0 ? 'Month before' : 'Month after'
   return (
     <button type="button" aria-label={label} title={label} disabled={off} onClick={() => onStep(way)}>
-      <Glyph name={way < 0 ? 'left' : 'right'} size={18} />
+      <Glyph name={way < 0 ? 'left' : 'right'} size={14} />
     </button>
   )
 }

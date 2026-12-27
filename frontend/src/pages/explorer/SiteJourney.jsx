@@ -28,7 +28,7 @@ const Fork = () => (
 function Lane({ lane }) {
   return (
     <div className={`xp-lane ${STATE_CLASS[lane.state]}`.trim()} role="listitem" data-lane={lane.key}>
-      <i><Glyph name={lane.state === 'done' ? 'tick' : 'letter'} size={18} /></i>
+      <i><Glyph name={lane.state === 'done' ? 'tick' : 'letter'} size={14} /></i>
       <b>{lane.name}</b><span>{lane.text}</span>
       <u aria-hidden="true">{lane.blocks.map((status, i) => <i key={i} className={`is-${status}`} />)}</u>
     </div>

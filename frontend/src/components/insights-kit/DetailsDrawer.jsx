@@ -94,13 +94,13 @@ export function DrawerButtons({ onExport, exporting, main, onMain, to, back = fa
     <>
       {onExport && (
         <button type="button" className="ik-second-button" aria-busy={exporting} onClick={exporting ? undefined : onExport}>
-          <Icon name="download" size={20} />{exporting ? 'Preparing' : 'Export'}
+          <Icon name="download" size={16} />{exporting ? 'Preparing' : 'Export'}
         </button>
       )}
-      {to && <Link className="ik-main-button" to={to}>{main}<Glyph name="arrow" size={18} /></Link>}
+      {to && <Link className="ik-main-button" to={to}>{main}<Glyph name="arrow" size={14} /></Link>}
       {main && !to && (
         <button type="button" className="ik-main-button" onClick={onMain}>
-          {back && <Glyph name="left" size={18} />}{main}{!back && <Glyph name="arrow" size={18} />}
+          {back && <Glyph name="left" size={14} />}{main}{!back && <Glyph name="arrow" size={14} />}
         </button>
       )}
     </>

@@ -40,7 +40,7 @@ function SortHead({ name, unit, column, sort, onSort }) {
     <th scope="col" aria-sort={way || 'none'}>
       <button type="button" onClick={() => onSort(nextSort(sort, column))}>
         {name}{unit && <small>{unit}</small>}
-        <span className={`ik-way${way ? ` is-${way}` : ''}`}><Glyph name="chevron" size={16} /></span>
+        <span className={`ik-way${way ? ` is-${way}` : ''}`}><Glyph name="chevron" size={14} /></span>
       </button>
     </th>
   )

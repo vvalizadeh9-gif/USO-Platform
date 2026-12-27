@@ -1,18 +1,18 @@
 /* The Shamsi calendar of a date field (UEP-83, work-kit/ShamsiDateField). It
    stands in the top layer, outside the page's own styles. */
-.wk-cal { position: fixed; z-index: 70; inset: auto; box-sizing: border-box; width: 308px; margin: 0; padding: 12px; border: 1px solid var(--uep-hm-line); border-radius: var(--uep-hm-r-card); background: var(--uep-hm-card); box-shadow: var(--uep-hm-shadow); color: var(--uep-hm-ink); font: var(--uep-weight-regular) 14px/20px var(--uep-font-text); }
+.wk-cal { position: fixed; z-index: 70; inset: auto; box-sizing: border-box; width: 246px; margin: 0; padding: 10px; border: 1px solid var(--uep-hm-line); border-radius: var(--uep-hm-r-card); background: var(--uep-hm-card); box-shadow: var(--uep-hm-shadow); color: var(--uep-hm-ink); font: var(--uep-weight-regular) 13px/18px var(--uep-font-text); }
 /* Above .ik-page and .wk-date, which style the buttons around this one. */
-.wk-date .wk-cal button { position: static; display: block; width: auto; height: 36px; padding: 0; border: 0; border-radius: var(--uep-hm-r-tile); background: none; color: inherit; font: inherit; font-weight: var(--uep-weight-medium); font-variant-numeric: tabular-nums; text-align: center; cursor: pointer; transition: background-color var(--uep-hm-fast); }
+.wk-date .wk-cal button { position: static; display: block; width: auto; height: 29px; padding: 0; border: 0; border-radius: var(--uep-hm-r-tile); background: none; color: inherit; font: inherit; font-weight: var(--uep-weight-medium); font-variant-numeric: tabular-nums; text-align: center; cursor: pointer; transition: background-color var(--uep-hm-fast); }
 .wk-date .wk-cal button:not(:disabled):hover { background: var(--uep-hm-soft); }
 .wk-date .wk-cal button:disabled { background: none; color: var(--uep-hm-edge); cursor: default; }
 .wk-date .wk-cal button:focus-visible { outline: 3px solid var(--uep-hm-ink); outline-offset: -2px; }
 .wk-cal-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
-.wk-cal-top b { font: var(--uep-weight-semibold) 16px/24px var(--uep-font-title); }
-.wk-date .wk-cal .wk-cal-top button { display: grid; place-items: center; width: 36px; }
+.wk-cal-top b { font: var(--uep-weight-semibold) 14px/20px var(--uep-font-title); }
+.wk-date .wk-cal .wk-cal-top button { display: grid; place-items: center; width: 29px; }
 .wk-date .wk-cal .wk-cal-top button:disabled { color: var(--uep-ik-start); }
 .wk-cal-week, .wk-cal-days { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; }
-.wk-cal-week span { color: var(--uep-hm-sub); line-height: 28px; }
-.wk-cal-days { grid-template-rows: repeat(6, 36px); }
+.wk-cal-week span { color: var(--uep-hm-sub); line-height: 23px; }
+.wk-cal-days { grid-template-rows: repeat(6, 29px); }
 .wk-date .wk-cal [aria-current='date'] { box-shadow: inset 0 0 0 1px var(--uep-hm-edge); font-weight: var(--uep-weight-semibold); }
 .wk-date .wk-cal [aria-pressed='true'], .wk-date .wk-cal [aria-pressed='true']:hover { background: var(--uep-hm-ink); box-shadow: none; color: var(--uep-hm-card); }
-.wk-date .wk-cal .wk-cal-today { width: 100%; margin-top: 8px; font-weight: var(--uep-weight-semibold); }
+.wk-date .wk-cal .wk-cal-today { width: 100%; margin-top: 6px; font-weight: var(--uep-weight-semibold); }

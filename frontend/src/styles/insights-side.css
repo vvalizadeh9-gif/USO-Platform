@@ -1,70 +1,52 @@
 /* The side bar of Insights (UEP-101): MTN yellow at the top, one card for each
-   question, and under every page's name what it shows. On insights-kit.css. */
-.ik-side.is-told { position: relative; isolation: isolate; width: var(--uep-ik-side-told); padding: 12px 12px 36px; }
+   question, one line for each page. On insights-kit.css. */
+.ik-side.is-told { position: relative; isolation: isolate; width: var(--uep-ik-side-told); padding: 8px 10px 16px; }
 
 /* One yellow band over the side bar and the page: same height, no gap. */
-.ik-side.is-told::before { content: ''; position: absolute; z-index: -1; inset: 0 0 auto; height: 116px; background: var(--uep-ik-band); box-shadow: 0 18px var(--uep-hm-soft); }
+.ik-side.is-told::before { content: ''; position: absolute; z-index: -1; inset: 0 0 auto; height: 93px; background: var(--uep-ik-band); box-shadow: 0 18px var(--uep-hm-soft); }
 .ik-side.is-told ~ main .ik-band::before { left: 0; border-bottom-left-radius: 0; }
 .ik-side.is-told ~ main .ik-band > div { border-bottom-left-radius: 0; }
 
 /* The highlight glides over the cards and under the words. */
 .is-told .ik-nav-pill { z-index: 0; border-radius: var(--uep-ik-r-nav); background: var(--uep-hm-ink); box-shadow: var(--uep-ik-shadow-pill); }
-.is-told .ik-nav { position: relative; z-index: 1; flex: none; gap: 12px; height: 48px; padding: 0 8px; border-radius: var(--uep-ik-r-nav); }
+.is-told .ik-nav { position: relative; z-index: 1; flex: none; gap: 8px; height: 32px; padding: 0 5px; border-radius: var(--uep-ik-r-nav); }
 .is-told .ik-nav:active { transform: scale(.98); }
-.ik-nav-tile { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: var(--uep-ik-r-icon); background: var(--uep-hm-yellow); color: var(--uep-hm-ink); font-style: normal; }
+.ik-nav-tile { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: var(--uep-ik-r-icon); background: var(--uep-hm-yellow); color: var(--uep-hm-ink); font-style: normal; }
 .is-told nav > .ik-nav:not([aria-current]) .ik-nav-tile { background: var(--uep-hm-card); }
-.ik-nav-words { display: grid; min-width: 0; font-weight: var(--uep-weight-regular); line-height: 18px; }
-.ik-nav-words b { color: var(--uep-hm-ink); font-weight: var(--uep-weight-semibold); }
-.ik-nav-words span { overflow: hidden; color: var(--uep-hm-sub); text-overflow: ellipsis; white-space: nowrap; }
-.is-told nav > .ik-nav:not([aria-current]) .ik-nav-words span { color: var(--uep-hm-ink); }
-.is-told .ik-nav[aria-current] :is(b, span, small) { color: var(--uep-hm-card); }
+.ik-nav-words { display: grid; min-width: 0; line-height: 16px; }
+.ik-nav-words b { overflow: hidden; color: var(--uep-hm-ink); font-weight: var(--uep-weight-medium); text-overflow: ellipsis; white-space: nowrap; }
+.ik-nav[aria-current] .ik-nav-words b { font-weight: var(--uep-weight-semibold); }
+/* What a page shows: not drawn, but still read out and shown on hover. */
+.ik-nav-words span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.is-told .ik-nav[aria-current] :is(b, small) { color: var(--uep-hm-card); }
 
-.ik-group { flex: none; display: grid; margin-top: 10px; padding: 6px; border-radius: var(--uep-ik-r-list); background: var(--uep-hm-card); box-shadow: 0 0 0 1px var(--uep-hm-line); }
-.is-told .ik-group h3 { margin: 0; padding: 4px 8px; font: var(--uep-weight-semibold) 14px/20px var(--uep-font-title); }
-.ik-group .ik-nav { gap: 10px; height: auto; min-height: 44px; padding: 0 6px; }
+.ik-group { flex: none; display: grid; row-gap: 2px; margin-top: 8px; padding: 5px; border-radius: var(--uep-ik-r-list); background: var(--uep-hm-card); box-shadow: 0 0 0 1px var(--uep-hm-line); }
+.is-told .ik-group h3 { margin: 0; padding: 4px 6px; font: var(--uep-weight-semibold) 13px/18px var(--uep-font-title); }
 .ik-group .ik-nav:not([aria-current]):hover { background: var(--uep-hm-soft); }
-.ik-group .ik-nav::after { content: ''; position: absolute; right: 12px; width: 7px; height: 7px; border: solid var(--uep-hm-ink); border-width: 2px 2px 0 0; opacity: 0; rotate: 45deg; translate: -6px; transition: opacity var(--uep-hm-fast), translate var(--uep-hm-fast); }
+.ik-group .ik-nav::after { content: ''; position: absolute; right: 10px; width: 6px; height: 6px; border: solid var(--uep-hm-ink); border-width: 2px 2px 0 0; opacity: 0; rotate: 45deg; translate: -5px; transition: opacity var(--uep-hm-fast), translate var(--uep-hm-fast); }
 .ik-group .ik-nav[aria-current]::after { border-color: var(--uep-hm-yellow); }
 .ik-group .ik-nav:is(:hover, :focus-visible)::after { opacity: 1; translate: 0; }
 .ik-group .ik-nav:has(small)::after { content: none; }
 
-/* All pages of Insights: the cards share the height, to the foot of the page. */
+/* All pages of Insights: the cards stack at the top, the mail switch at the foot. */
 .ik-side.is-full nav { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.is-full .ik-group { flex: var(--n) 0 auto; grid-template-rows: auto; grid-auto-rows: minmax(min-content, 1fr); }
 
 /* The Monday email: a switch. */
-.ik-mail { flex: none; display: flex; align-items: center; gap: 10px; box-sizing: border-box; width: 100%; min-height: 60px; margin-top: 10px; padding: 6px 12px; border: 0; border-radius: var(--uep-ik-r-list); background: var(--uep-hm-card); box-shadow: 0 0 0 1px var(--uep-hm-line); color: var(--uep-hm-ink); font: inherit; text-align: left; cursor: pointer; }
+.ik-mail { flex: none; display: flex; align-items: center; gap: 8px; box-sizing: border-box; width: 100%; min-height: 40px; margin-top: auto; padding: 5px 10px; border: 0; border-radius: var(--uep-ik-r-list); background: var(--uep-hm-card); box-shadow: 0 0 0 1px var(--uep-hm-line); color: var(--uep-hm-ink); font: inherit; text-align: left; cursor: pointer; }
 .ik-mail:hover { background: var(--uep-hm-soft); }
 .ik-mail .ik-nav-tile { background: var(--uep-hm-ink); color: var(--uep-hm-yellow); }
-.ik-mail s { flex: none; box-sizing: border-box; width: 40px; height: 24px; margin-left: auto; padding: 3px; border-radius: var(--uep-hm-r-tile); background: var(--uep-ik-switch-off); transition: background-color var(--uep-hm-fast); }
-.ik-mail s::before { content: ''; display: block; width: 18px; height: 18px; border-radius: var(--uep-hm-r-chip); background: var(--uep-hm-card); transition: translate var(--uep-hm-fast) var(--uep-ease-calm); }
+.ik-mail s { flex: none; box-sizing: border-box; width: 32px; height: 19px; margin-left: auto; padding: 3px; border-radius: var(--uep-hm-r-tile); background: var(--uep-ik-switch-off); transition: background-color var(--uep-hm-fast); }
+.ik-mail s::before { content: ''; display: block; width: 14px; height: 14px; border-radius: var(--uep-hm-r-chip); background: var(--uep-hm-card); transition: translate var(--uep-hm-fast) var(--uep-ease-calm); }
 .ik-mail[aria-checked='true'] s { background: var(--uep-hm-good); }
-.ik-mail[aria-checked='true'] s::before { translate: 16px; }
+.ik-mail[aria-checked='true'] s::before { translate: 13px; }
 
 /* ---- Screen sizes ---- */
-@media (min-width: 1501px) and (min-height: 801px) {
-  .is-told .ik-group .ik-nav-tile, .ik-mail .ik-nav-tile { width: 40px; height: 40px; }
-  .ik-group, .ik-mail { margin-top: 12px; }
-}
-@media (max-width: 1500px) { .ik-side.is-told { width: calc(var(--uep-ik-side-told) - 12px); padding-inline: 8px; } }
-@media (max-width: 1340px) { .ik-side.is-told { width: calc(var(--uep-ik-side-told) - 24px); } }
-@media (max-height: 800px) { .ik-side.is-told::before { height: 108px; } }
-@media (max-height: 740px) {
-  .ik-side.is-told { padding-bottom: 24px; }
-  .ik-group { margin-top: 8px; }
-  .ik-mail { min-height: 52px; margin-top: 8px; }
-}
-@media (max-height: 700px) {
-  .ik-side.is-told { padding-top: 8px; }
-  .is-told .ik-brand { margin-bottom: 2px; }
-  .is-told nav > .ik-nav { height: 44px; }
-}
+@media (max-height: 800px) { .ik-side.is-told::before { height: 86px; } }
 @media (max-height: 640px) {
-  .ik-side.is-told { padding-block: 4px 16px; }
-  .is-told .ik-brand { height: 36px; }
-  .ik-group { margin-top: 5px; padding: 2px 4px 4px; border-radius: var(--uep-hm-r-box); }
-  .is-told .ik-group h3 { padding-block: 2px; }
-  .ik-group .ik-nav { min-height: 38px; }
-  .ik-mail { min-height: 42px; margin-top: 5px; padding: 2px 10px; border-radius: var(--uep-hm-r-box); }
-  .ik-group .ik-nav-tile, .ik-mail .ik-nav-tile { width: 32px; height: 32px; }
+  .ik-side.is-told { padding-block: 4px 12px; }
+  .is-told .ik-brand { height: 29px; margin-bottom: 2px; }
+  .is-told .ik-nav, .is-told nav > .ik-nav { height: 28px; }
+  .ik-group { margin-top: 4px; padding: 2px 4px 4px; border-radius: var(--uep-hm-r-box); row-gap: 0; }
+  .is-told .ik-group h3 { padding-block: 1px; }
+  .ik-mail { min-height: 34px; padding: 2px 8px; border-radius: var(--uep-hm-r-box); }
 }

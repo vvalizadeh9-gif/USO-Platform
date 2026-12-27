@@ -6,13 +6,13 @@
 .dtf, .dtf-form { display: flex; flex-direction: column; min-height: 0; }
 .dtf-body { display: flex; flex-direction: column; gap: var(--uep-space-20); min-height: 0; }
 .dtf-send-row { display: flex; flex: none; flex-direction: column; gap: var(--uep-space-8); padding-top: var(--uep-space-16); }
-.dtf-send.uw-btn { width: 100%; height: 44px; font-size: var(--uep-fs-body); font-weight: var(--uep-weight-semibold); }
+.dtf-send.uw-btn { width: 100%; height: 35px; font-size: var(--uep-fs-body); font-weight: var(--uep-weight-semibold); }
 .dtf-send.uw-btn:disabled { background: var(--uep-accent); border-color: var(--uep-accent); color: var(--uep-on-accent); opacity: 0.6; }
 .dtf-lock {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 5px;
   margin: 0;
   font-size: var(--uep-fs-small);
   color: var(--uep-text-3);
@@ -23,7 +23,7 @@
 .dtf-textarea {
   display: block;
   width: 100%;
-  min-height: 72px;
+  min-height: 58px;
   padding: var(--uep-space-8) var(--uep-space-12);
   border: var(--uep-border-width) solid var(--uep-home-edge);
   border-radius: var(--uep-radius-control);
@@ -39,11 +39,11 @@
 
 /* ---- The date field ---- */
 .dtd { position: relative; }
-.dtd-label { display: block; margin-bottom: 6px; font-size: var(--uep-fs-body); font-weight: var(--uep-weight-semibold); }
+.dtd-label { display: block; margin-bottom: 5px; font-size: var(--uep-fs-body); font-weight: var(--uep-weight-semibold); }
 .dtd-box {
   display: flex;
   align-items: center;
-  height: 44px;
+  height: 35px;
   padding: 0 var(--uep-space-4) 0 var(--uep-space-12);
   border: var(--uep-border-width) solid var(--uep-home-edge);
   border-radius: var(--uep-radius-control);
@@ -55,7 +55,7 @@
 .dtd-input {
   flex: 1;
   min-width: 0;
-  height: 38px;
+  height: 30px;
   border: 0;
   background: transparent;
   color: var(--uep-text);
@@ -69,8 +69,8 @@
   display: inline-grid;
   flex: none;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: 29px;
+  height: 29px;
   border: 0;
   border-radius: var(--uep-radius-option);
   background: none;
@@ -78,14 +78,14 @@
   cursor: pointer;
 }
 .dtd-toggle:hover, .dtd-toggle[aria-expanded='true'], .dtc-icon:hover { background: var(--uep-hover); }
-.dtd-error { margin-top: 6px; font-size: var(--uep-fs-small); color: var(--uep-status-danger-ink); }
+.dtd-error { margin-top: 5px; font-size: var(--uep-fs-small); color: var(--uep-status-danger-ink); }
 .dtd-error:empty { margin-top: 0; }
 
 /* ---- The calendar ---- */
 .dtc {
   position: fixed;
   z-index: 400;
-  width: 308px;
+  width: 246px;
   padding: var(--uep-space-12);
   border: var(--uep-border-width) solid var(--uep-border);
   border-radius: var(--uep-radius-card);
@@ -94,12 +94,12 @@
   box-sizing: border-box;
 }
 .dtc-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--uep-space-8); font-size: var(--uep-fs-body); }
-.dtc-icon { width: 32px; height: 32px; }
+.dtc-icon { width: 26px; height: 26px; }
 .dtc-icon[aria-disabled='true'] { color: var(--uep-border-strong); cursor: default; background: none; }
 .dtc-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
 .dtc-week { margin-bottom: var(--uep-space-4); text-align: center; font-size: var(--uep-fs-caption); color: var(--uep-text-3); }
 .dtc-day {
-  height: 36px;
+  height: 29px;
   border: var(--uep-border-width) solid transparent;
   border-radius: var(--uep-radius-control);
   background: none;
@@ -121,7 +121,7 @@
   border-top: var(--uep-border-width) solid var(--uep-divider);
 }
 .dtc-quick {
-  height: 32px;
+  height: 26px;
   padding: 0 var(--uep-space-12);
   border: var(--uep-border-width) solid var(--uep-border);
   border-radius: var(--uep-radius-option);
