@@ -1,0 +1,23 @@
+/* The change of page (shell/pageTurn.js). Names are given only while a page is
+   turning: a named element makes a stacking layer of its own, which would put
+   a drawer or a list of the page under the side bar. */
+html[data-uep-turning] .ik-side { view-transition-name: uep-side; }
+html[data-uep-turning] .uep-shell-main { view-transition-name: uep-page; }
+
+::view-transition { background: var(--uep-hm-ground); }
+::view-transition-group(*) { animation-duration: 260ms; animation-timing-function: cubic-bezier(.2, .7, .2, 1); }
+::view-transition-image-pair(uep-page) { overflow: clip; }
+::view-transition-old(uep-page), ::view-transition-new(uep-page) { height: 100%; width: 100%; object-fit: none; object-position: left top; }
+
+/* The next page lies ready under the old one, which fades: the yellow band
+   never turns pale on the way. The browser's own fade adds the two pictures
+   together by an animation, so both animations are replaced, not restyled. */
+::view-transition-old(uep-page) { z-index: 1; animation: 180ms ease both uep-page-out; }
+::view-transition-new(uep-page) { animation: none; }
+@keyframes uep-page-out { to { opacity: 0; } }
+
+/* A side bar that arrives or leaves slides, and the page moves with it. */
+::view-transition-new(uep-side):only-child { animation: 260ms cubic-bezier(.2, .7, .2, 1) uep-side-in; }
+::view-transition-old(uep-side):only-child { animation: 260ms cubic-bezier(.2, .7, .2, 1) uep-side-out forwards; }
+@keyframes uep-side-in { from { transform: translateX(-100%); } }
+@keyframes uep-side-out { to { transform: translateX(-100%); } }

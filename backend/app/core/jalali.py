@@ -68,6 +68,7 @@ def next_period(year: int, month: int) -> tuple[int, int]:
     return year, month + 1
 
 
+@lru_cache(maxsize=1024)
 def days_in_month(year: int, month: int) -> int:
     """How many days that Shamsi month has: 29, 30 or 31.
 
@@ -116,18 +117,24 @@ def month_name(month: int) -> str:
     return str(month)
 
 
+@lru_cache(maxsize=8192)
 def to_shamsi_date(gregorian: date) -> tuple[int, int, int]:
     """Convert a Gregorian date to a (year, month, day) Shamsi tuple."""
     j = jdatetime.date.fromgregorian(date=gregorian)
     return j.year, j.month, j.day
 
 
+@lru_cache(maxsize=8192)
 def from_shamsi_date(year: int, month: int, day: int) -> date:
     """Convert a Shamsi (year, month, day) to a Gregorian ``date``.
 
     Raises ``ValueError`` for a date that does not exist — 31 Esfand in a
     common year, for example. Letter dates are typed by hand, so the invalid
     ones have to fail loudly rather than be silently shifted.
+
+    Cached, like the other conversions here: Ranking asks for the same month
+    ends hundreds of thousands of times in one request. A date that does not
+    exist raises every time, because an exception is never cached.
     """
     return jdatetime.date(year, month, day).togregorian()
 

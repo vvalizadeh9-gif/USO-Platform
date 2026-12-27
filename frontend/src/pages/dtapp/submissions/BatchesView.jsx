@@ -20,7 +20,7 @@ const FIRST_SORT = { key: 'site', dir: 1 }
  * @param {{ number?: number, onBatch: (number: number) => void, find?: string }} props */
 export default function BatchesView({ number, onBatch, find }) {
   const { canAct, openPanel } = useSubmissions()
-  const list = useLoad(() => api.fetchBatches().then((d) => d.rows), 'batches')
+  const list = useLoad(() => api.fetchBatches().then((d) => d.rows), 'batches', { memo: 'dt:batches' })
   const batches = list.data ?? NO_ROWS
   const open = number ?? batches[0]?.number ?? null
   const load = useLoad(() => (open == null ? Promise.resolve(null) : api.fetchBatch(open)), String(open))

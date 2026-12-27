@@ -47,7 +47,7 @@ const ARCHIVE = {
 
 function ArchivePage({ view, views, find }) {
   const { label, load, key, columns } = ARCHIVE[view]
-  const list = useLoad(load, view)
+  const list = useLoad(load, view, { memo: `dt:history:${view}` })
   const rows = list.data ?? NO_ROWS
   const table = useListView(rows, { selects: SELECTS, values: VALUES, desc: DESC, sort: FIRST_SORT, find })
   const { onExport, exporting } = useExport(() => listExport('dt-reviewed', table.shown))

@@ -45,8 +45,8 @@ export default function AssignPage({ process, views, find, late }) {
   const readOnly = useReadOnly(process === 'hc' ? FEATURE.HC_ASSIGN : FEATURE.DT_ASSIGNMENT)
   const sla = useSla()
   const allowed = sla[config.waits]
-  const list = useLoad(config.list, process)
-  const loads = useLoad(config.loads, process)
+  const list = useLoad(config.list, process, { memo: `dt:assign:${process}` })
+  const loads = useLoad(config.loads, process, { memo: `dt:assign-loads:${process}` })
   const rows = list.data ?? NO_ROWS
   const isLate = useCallback((row) => allowed != null && row.days_waiting > allowed, [allowed])
   const view = useListView(rows, { selects: SELECTS, values: VALUES, desc: DESC, sort: FIRST_SORT, isLate, find, late })

@@ -37,7 +37,7 @@ const loadFixes = async () => {
  * @param {{ view: 'all' | 'moves', onView: Function, find?: string, late?: boolean }} props */
 export default function ProblematicPage({ view, onView, find, late }) {
   const readOnly = useReadOnly(FEATURE.HC_PROBLEMATIC)
-  const list = useLoad(loadFixes, 'fixes')
+  const list = useLoad(loadFixes, 'fixes', { memo: 'dt:problematic' })
   const all = list.data ?? NO_ROWS
   const rows = useMemo(() => (view === 'moves' ? all.filter((fix) => fix.move) : all), [all, view])
   const table = useListView(rows, { selects: SELECTS, values: VALUES, desc: DESC, sort: FIRST_SORT, isLate, find, late })

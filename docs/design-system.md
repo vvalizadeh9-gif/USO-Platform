@@ -79,6 +79,8 @@ On sign-in only the links under the card are 13px, the rest is 14px or more. Cou
 - Messages: `WorkToast` only, at the foot of the page in the middle.
 - Background: thin ink arcs (16% opacity) that breathe over 9s, and two rings that travel outward over 7s. Only on a yellow band, never behind data.
 - Motion that runs for more than 5 seconds needs a pause button. Reduced motion turns all of it off.
+- Changing page on a computer is one view transition (`shell/pageTurn.js`): the old page stays until the next one is drawn, at most 0.32s, then fades in 0.18s over it, and the side bar slides in 0.26s. It is the page's one entrance: the page's own entrance does not play after it.
+- A page seen before opens with its last answer while the new one is read (`lib/readMemory.js`). A list page passes a `memo` name to `useLoad`; a write in the tab, sign-out or an access change forgets everything.
 - Not allowed: bounce, shake, floating objects, 3D scenes, lifting on hover.
 
 ## Backgrounds already rejected

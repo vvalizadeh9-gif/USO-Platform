@@ -75,7 +75,7 @@ function Batch({ batch }) {
  * and what came back. The newest first, from the moment it is assigned.
  * @param {{ views: object, find?: string, late?: boolean }} props */
 export default function HcAssignmentsPage({ views, find, late }) {
-  const list = useLoad(load, 'assignments')
+  const list = useLoad(load, 'assignments', { memo: 'dt:hc-assignments' })
   const rows = list.data ?? NO_ROWS
   const table = useListView(rows, { selects: SELECTS, values: VALUES, desc: DESC, sort: FIRST_SORT, isLate, find, late })
   const [openId, setOpenId] = useState(null)
