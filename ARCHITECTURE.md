@@ -3277,6 +3277,8 @@ Two rules keep it honest:
 
 The layout tests run the real app on Vite's dev server with the API mocked in
 the page (`frontend/e2e/`), so they need no backend: `npm run test:e2e`.
+GitHub runs them on four machines side by side, a quarter each; one quarter is
+`npm run test:e2e -- --shard=1/4`.
 
 ---
 
