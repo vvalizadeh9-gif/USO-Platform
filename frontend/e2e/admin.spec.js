@@ -184,6 +184,8 @@ test('the CPM file is sent once, brought in, and then stands in History', async 
   await expect(list.getByRole('group', { name: 'Kind of file' }).getByRole('button')).toHaveText(['All files', 'CPM'])
   await list.getByRole('button', { name: 'CPM', exact: true }).click()
   await expect(list.getByRole('row')).toHaveCount(3)
+  // Colours are measured once the table has finished fading in.
+  await list.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)))
   const found = await new AxeBuilder({ page }).include('main').analyze()
   expect(found.violations).toEqual([])
 })
