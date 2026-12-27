@@ -34,7 +34,7 @@ export default function MondayMail() {
   if (isOn === null) return null
   return (
     <button type="button" className="ik-mail" role="switch" aria-checked={isOn} onClick={toggle}>
-      <i className="ik-nav-tile" aria-hidden="true"><Icon name="email" size={20} /></i>
+      <i className="ik-nav-tile" aria-hidden="true"><Icon name="email" size={16} /></i>
       <span className="ik-nav-words"><b>Monday email</b><span>{isOn ? 'On, 08:00' : 'Off'}</span></span>
       <s aria-hidden="true" />
     </button>

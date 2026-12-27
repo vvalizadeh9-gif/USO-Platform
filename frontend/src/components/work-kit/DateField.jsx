@@ -46,7 +46,7 @@ export default function DateField({ label, text, onChange, error, today, inputRe
           <input type="text" autoComplete="off" ref={inputRef} {...control} placeholder={placeholder} value={text}
             onChange={(e) => onChange(e.target.value)} onBlur={tidy} />
           <button type="button" ref={buttonRef} aria-label="Pick a day" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(!open)}>
-            <Glyph name="calendar" size={18} />
+            <Glyph name="calendar" size={14} />
           </button>
           {open && <DriveTestCalendar value={usable ? iso : ''} today={today} onPick={pick} anchorRef={boxRef} label={`Pick the ${label.toLowerCase()}`} />}
         </span>

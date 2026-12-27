@@ -53,7 +53,7 @@ function TopBar({ placeRef, onHistory }) {
   return (
     <header className="ik-top uep-chrome xp-top" data-testid="explorer-top-bar">
       <Link to="/home" className="ik-brand" aria-label="UEP Home">
-        <UepMark size={36} ink />
+        <UepMark size={29} ink />
       </Link>
       <div ref={placeRef} className="xp-title" />
       <ExplorerSearch />

@@ -27,7 +27,7 @@ export default function ScopeFilters({ data, isContractor, units, unit, scope, s
         onChange={(value) => pick({ provinceId: idOf(value) })} changed={scope.provinceId != null} />
       {changed && (
         <button type="button" className="ik-clear" aria-label="Reset the filters" title="Reset the filters" onClick={reset}>
-          <Glyph name="close" size={18} />
+          <Glyph name="close" size={14} />
         </button>
       )}
     </>

@@ -25,7 +25,7 @@ export default function MonthTile({ tile }) {
       {tile.plan ? <Plan tile={tile} /> : <Spark tile={tile} />}
       {change && (
         <span className={`rt-change${change.up ? '' : ' is-down'}`} role="img" aria-label={change.label} title={change.label}>
-          <Icon name={change.up ? 'arrow--up' : 'arrow--down'} size={16} />{change.text}
+          <Icon name={change.up ? 'arrow--up' : 'arrow--down'} size={14} />{change.text}
         </span>
       )}
     </div>

@@ -4,10 +4,10 @@
 // height is villages. Geometry first, then the drawing by time.
 
 /** Room for a step's words over its level, and for "In parallel" over a full one. */
-export const WORDS = 112
-const HEAD = 18
+export const WORDS = 94
+const HEAD = 16
 /** The lowest level that has room for its rate inside it. */
-const RATE_ROOM = 26
+const RATE_ROOM = 22
 
 const clamp = (x) => Math.min(1, Math.max(0, x))
 const easeOut = (x) => 1 - (1 - clamp(x)) ** 4
@@ -79,7 +79,7 @@ function drawLevel(ctx, t, { w, h, columns, colours: c }, edge, area) {
   ctx.shadowColor = c.glow
   ctx.shadowBlur = 16
   ctx.shadowOffsetY = 6
-  ctx.lineWidth = 5
+  ctx.lineWidth = 4
   ctx.strokeStyle = gradient(ctx, across, [[0, c.lineFrom], [at(2.88), c.lineTo], [at(3.18), c.lineOpen], [at(4.82), c.lineOpen], [at(5.18), c.lineGoal]])
   ctx.stroke(edge)
   ctx.restore()

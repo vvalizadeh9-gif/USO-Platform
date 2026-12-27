@@ -33,7 +33,7 @@ function PlainPages({ app, activePage, counts }) {
           <Fragment key={page.id}>
             {caption && <h3>{caption}</h3>}
             <Link to={page.route} state={appState(app)} className="ik-nav" aria-current={page.id === activePage?.id ? 'page' : undefined}>
-              <Icon name={page.icon} size={20} />
+              <Icon name={page.icon} size={16} />
               <span>{page.label}</span>
               <PageCount page={page} counts={counts} />
             </Link>
@@ -47,8 +47,8 @@ function PlainPages({ app, activePage, counts }) {
 /** A page with its icon on a tile and one line of what it shows. */
 function ToldLink({ to, state, icon, name, line, isCurrent, children }) {
   return (
-    <Link to={to} state={state} className="ik-nav" aria-current={isCurrent ? 'page' : undefined}>
-      <i className="ik-nav-tile" aria-hidden="true"><Icon name={icon} size={20} /></i>
+    <Link to={to} state={state} className="ik-nav" title={line} aria-current={isCurrent ? 'page' : undefined}>
+      <i className="ik-nav-tile" aria-hidden="true"><Icon name={icon} size={16} /></i>
       <span className="ik-nav-words"><b>{name}</b> <span>{line}</span></span>
       {children}
     </Link>
@@ -86,14 +86,14 @@ export default function InsightsSideBar({ app, activePage, counts = {}, home = '
   return (
     <aside className={`ik-side${look}`} aria-label="Side bar">
       <Link to="/home" className="ik-brand" aria-label="UEP Home">
-        <UepMark size={32} brand />
+        <UepMark size={26} brand />
         <span>UEP</span>
       </Link>
       <nav aria-label="Main" ref={ref}>
         <i ref={pillRef} className="ik-nav-pill" aria-hidden="true" />
         {told
           ? <ToldLink to="/home" icon="home" name={home} line={home === 'Home' ? 'Your work' : 'Key numbers'} isCurrent={onHome} />
-          : <Link to="/home" className="ik-nav" aria-current={onHome ? 'page' : undefined}><Icon name="home" size={20} /><span>{home}</span></Link>}
+          : <Link to="/home" className="ik-nav" aria-current={onHome ? 'page' : undefined}><Icon name="home" size={16} /><span>{home}</span></Link>}
         {app && (told
           ? <ToldPages app={app} activePage={activePage} counts={counts} />
           : <PlainPages app={app} activePage={activePage} counts={counts} />)}

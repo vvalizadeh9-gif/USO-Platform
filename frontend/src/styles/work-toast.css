@@ -6,19 +6,19 @@
 /* It stands outside the page, so it brings its own basics. */
 .wk-toast :is(i, b) { margin: 0; padding: 0; font-style: normal; }
 .wk-toast b { font-weight: var(--uep-weight-semibold); }
-.wk-toast { position: fixed; z-index: 90; bottom: 12px; left: 50%; translate: -50%; display: flex; align-items: center; gap: 12px; width: max-content; max-width: min(560px, 60%); padding: 12px 18px; border-radius: var(--uep-hm-r-box); background: var(--uep-hm-ink); color: var(--uep-hm-card); font: var(--uep-weight-medium) 14px/20px var(--uep-font-text); -webkit-font-smoothing: antialiased; box-sizing: border-box; box-shadow: var(--uep-hm-shadow); overflow: hidden; animation: wk-toast-in var(--uep-mo-enter) var(--uep-ease-calm); }
+.wk-toast { position: fixed; z-index: 90; bottom: 10px; left: 50%; translate: -50%; display: flex; align-items: center; gap: 10px; width: max-content; max-width: min(448px, 60%); padding: 10px 14px; border-radius: var(--uep-hm-r-box); background: var(--uep-hm-ink); color: var(--uep-hm-card); font: var(--uep-weight-medium) 13px/18px var(--uep-font-text); -webkit-font-smoothing: antialiased; box-sizing: border-box; box-shadow: var(--uep-hm-shadow); overflow: hidden; animation: wk-toast-in var(--uep-mo-enter) var(--uep-ease-calm); }
 /* In the middle of the page beside a side bar, and over a bar that floats at the foot. */
-body:has(.ik-side) .wk-toast { left: calc(50% + 104px); }
-body:has(:is(.xp-bulk, .adm-savebar)) .wk-toast { bottom: 84px; }
-@media (max-width: 600px) { .wk-toast.wk-toast { bottom: 96px; left: 50%; max-width: calc(100% - 32px); } }
+body:has(.ik-side) .wk-toast { left: calc(50% + 83px); }
+body:has(:is(.xp-bulk, .adm-savebar)) .wk-toast { bottom: 67px; }
+@media (max-width: 600px) { .wk-toast.wk-toast { bottom: 77px; left: 50%; max-width: calc(100% - 26px); } }
 .wk-toast > span { overflow: hidden; text-overflow: ellipsis; }
 .wk-toast:not(.is-bad) > span { white-space: nowrap; }
 .wk-toast .wk-tick { margin: -1px -4px; color: var(--uep-hm-yellow); }
-.wk-toast button { display: flex; align-items: center; gap: 6px; height: 32px; margin: -6px -8px -6px 0; padding: 0 12px; border: 0; border-radius: var(--uep-hm-r-chip); background: none; color: var(--uep-hm-yellow); font: inherit; font-weight: var(--uep-weight-semibold); cursor: pointer; }
+.wk-toast button { display: flex; align-items: center; gap: 5px; height: 26px; margin: -5px -6px -5px 0; padding: 0 10px; border: 0; border-radius: var(--uep-hm-r-chip); background: none; color: var(--uep-hm-yellow); font: inherit; font-weight: var(--uep-weight-semibold); cursor: pointer; }
 .wk-toast button:hover { background: var(--uep-hm-ink-over); }
 .wk-toast button:focus-visible { outline: 3px solid; outline-color: var(--uep-hm-card); outline-offset: -3px; }
 .wk-toast > i { position: absolute; inset: auto 0 0; height: 3px; background: var(--uep-hm-yellow); transform-origin: left; animation: wk-shrink 6s linear both; }
 @keyframes wk-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 @keyframes wk-shrink { to { transform: scaleX(0); } }
-@keyframes wk-toast-in { from { opacity: 0; transform: translateY(10px); } }
+@keyframes wk-toast-in { from { opacity: 0; transform: translateY(8px); } }
 [data-uep-motion='reduce'] :is(.wk-tick path, .wk-toast, .wk-toast > i) { animation: none; }

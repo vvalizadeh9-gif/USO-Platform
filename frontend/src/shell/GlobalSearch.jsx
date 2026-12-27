@@ -387,7 +387,7 @@ export default function GlobalSearch({ apps, compact = false, brief = false, her
           autoComplete="off"
         />
         {find?.value && !open && (
-          <button type="button" className="uep-search-clear" aria-label="Clear the search" onClick={() => setQ('')}><Glyph name="close" size={16} /></button>
+          <button type="button" className="uep-search-clear" aria-label="Clear the search" onClick={() => setQ('')}><Glyph name="close" size={14} /></button>
         )}
         <span className="uep-search-kbd" aria-hidden="true">
           <kbd className="is-rest">{SHORTCUT}</kbd>

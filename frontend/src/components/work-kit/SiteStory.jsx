@@ -17,7 +17,7 @@ function Event({ event }) {
   const { icon, tone, title, note, by, aging } = eventWords(event)
   return (
     <li className={tone && `is-${tone}`}>
-      <i><Glyph name={icon} size={16} /></i>
+      <i><Glyph name={icon} size={14} /></i>
       <b>{title}</b>
       <time dateTime={event.at ?? undefined}>{gregorianText(event.at) ?? ''}</time>
       {note && <Said>{note}</Said>}

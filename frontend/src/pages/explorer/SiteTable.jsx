@@ -38,7 +38,7 @@ function VillageCount({ row, open, onToggle }) {
   return (
     <button type="button" className="xp-many" aria-expanded={open} aria-controls={open ? `xp-villages-${row.id}` : undefined}
       aria-label={`${plural(row.hadaf_villages, 'village')} of ${row.site_code}`} onClick={() => onToggle(row.id)}>
-      {formatNumber(row.hadaf_villages)}<Glyph name="chevron" size={16} />
+      {formatNumber(row.hadaf_villages)}<Glyph name="chevron" size={14} />
     </button>
   )
 }
@@ -120,7 +120,7 @@ function HeadCell({ column, sort, dir, onSort }) {
   return (
     <th scope="col" style={{ width: column.width }} aria-sort={way}>
       <button type="button" onClick={() => onSort(column.key)}>
-        {column.label}<span className={`xp-way${way ? ` is-${way}` : ''}`}><Glyph name="chevron" size={16} /></span>
+        {column.label}<span className={`xp-way${way ? ` is-${way}` : ''}`}><Glyph name="chevron" size={14} /></span>
       </button>
     </th>
   )

@@ -20,7 +20,7 @@ export default function SitePath({ step }) {
     <div className="ss-path" role="img" aria-label={`Step ${place.at + 1} of ${PATH_STEPS.length}: ${PATH_STEPS[place.at][0]}`} style={{ '--at': place.at }}>
       <u><i /></u>
       {PATH_STEPS.map(([name, icon], i) => (
-        <span key={name} className={toneOf(i, place)}><b><Glyph name={iconOf(icon, i, place)} size={16} /></b>{name}</span>
+        <span key={name} className={toneOf(i, place)}><b><Glyph name={iconOf(icon, i, place)} size={14} /></b>{name}</span>
       ))}
     </div>
   )

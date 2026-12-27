@@ -85,7 +85,7 @@ export default function ExplorerSearch() {
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => { if (e.key === 'Escape' && text) clear() }} />
       {text
-        ? <button type="button" aria-label="Clear the search" onClick={clear}><Glyph name="close" size={18} /></button>
+        ? <button type="button" aria-label="Clear the search" onClick={clear}><Glyph name="close" size={14} /></button>
         : <kbd aria-hidden="true">Ctrl K</kbd>}
      </div>
     </div>

@@ -39,7 +39,7 @@ function ExportButton({ busy, disabled, onExport }) {
   const label = busy ? 'Preparing the export' : 'Export'
   return (
     <button type="button" className="ik-icon-button" aria-label={label} title={label} aria-busy={busy} disabled={disabled} onClick={busy ? undefined : onExport}>
-      <Icon name="download" size={20} />
+      <Icon name="download" size={16} />
     </button>
   )
 }

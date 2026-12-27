@@ -43,7 +43,7 @@ export default function ExportMenu({ files, busy, onPick }) {
     <div ref={boxRef} className="ik-export">
       <button ref={buttonRef} type="button" className="ik-export-button" aria-haspopup="menu" aria-expanded={open}
         aria-controls={open ? id : undefined} aria-busy={busy} onClick={() => !busy && setOpen(!open)}>
-        <Icon name="download" size={20} />{busy ? 'Preparing' : 'Export'}
+        <Icon name="download" size={16} />{busy ? 'Preparing' : 'Export'}
       </button>
       {open && (
         <div ref={listRef} id={id} className="ik-menu ik-export-menu" role="menu" tabIndex={-1} aria-label="Export" onKeyDown={onKeyDown}>

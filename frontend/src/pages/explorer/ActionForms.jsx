@@ -144,7 +144,7 @@ function CoordinatorReviewAction({ submissionDate, onDecide }) {
   return (
     <div className="card card-pad">
       <div className="row" style={{ gap: 8, marginBottom: 4, color: 'var(--uep-status-pending-ink)' }}>
-        <CheckCircle2 size={17} />
+        <CheckCircle2 size={14} />
         <h3>Drive test awaiting your validation</h3>
       </div>
       <p className="muted" style={{ fontSize: 13, marginBottom: 16, maxWidth: '60ch' }}>
@@ -170,7 +170,7 @@ function CoordinatorReviewAction({ submissionDate, onDecide }) {
          
           onClick={() => setPending('Approved')}
         >
-          <CheckCircle2 size={15} /> Approve
+          <CheckCircle2 size={14} /> Approve
         </button>
         <button
           className="btn"
@@ -178,7 +178,7 @@ function CoordinatorReviewAction({ submissionDate, onDecide }) {
           disabled={comment.trim().length < 3}
           onClick={() => setPending('Rejected')}
         >
-          <XCircle size={15} /> Reject
+          <XCircle size={14} /> Reject
         </button>
       </div>
 

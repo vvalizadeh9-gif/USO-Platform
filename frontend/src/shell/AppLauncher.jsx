@@ -55,7 +55,7 @@ export default function AppLauncher({ apps, onClose, openerRef }) {
         <div className="uep-launcher-grid" aria-labelledby="launcher-your-apps" onKeyDown={onGridKey}>
           {tiles.map((app) => (
             <Link key={app.id} to={appRoute(app)} state={appState(app)} className="uep-launcher-tile" onClick={onClose}>
-              <AppTile app={app} size={40} />
+              <AppTile app={app} size={32} />
               <span>{app.name}</span>
             </Link>
           ))}

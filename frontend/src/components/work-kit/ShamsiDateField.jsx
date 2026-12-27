@@ -4,7 +4,6 @@ import Field from './Field'
 import ShamsiCalendar from './ShamsiCalendar'
 import { slideIn } from './motion'
 import { tehranTodayIso } from '../../lib/dtDate'
-import { boxOf, windowSize } from '../../lib/pageZoom'
 import { formatShamsiInput, isoToDay, parseShamsiInput, shamsiInputError, tidyShamsiInput } from '../../lib/shamsi'
 import '../../styles/work-kit.css'
 import '../../styles/shamsi-date.css'
@@ -14,8 +13,8 @@ const EDGE = 12
 
 /** Under the field, or over it when there is no room below. @returns {boolean} over it */
 function placeAt(box, field) {
-  const at = boxOf(field)
-  const view = windowSize()
+  const at = field.getBoundingClientRect()
+  const view = { width: window.innerWidth, height: window.innerHeight }
   const { offsetWidth: width, offsetHeight: height } = box
   const above = view.height - at.bottom < height + GAP + EDGE && at.top > height + GAP + EDGE
   const top = above ? at.top - height - GAP : Math.min(at.bottom + GAP, view.height - height - EDGE)
@@ -103,7 +102,7 @@ export default function ShamsiDateField({ label, value, onChange, note, error: s
         {...props} value={value} onKeyDown={onKeyDown} onBlur={() => setLeft(true)}
         onChange={(e) => { setLeft(false); onChange(tidyShamsiInput(e.target.value)) }} />
       <button ref={buttonRef} type="button" aria-label={`${label}: open the calendar`} aria-haspopup="dialog" aria-expanded={open}
-        onClick={() => setOpen(!open)}><Glyph name="calendar" size={18} /></button>
+        onClick={() => setOpen(!open)}><Glyph name="calendar" size={14} /></button>
       {open && (
         <CalendarLayer fieldRef={boxRef} label={label} today={today} onTake={take} onClose={close}
           day={typed !== null && typed <= today ? typed : today} />

@@ -13,7 +13,7 @@ export default function WorkToast({ children, tone = 'good', onUndo, busy = fals
       <span>{children}</span>
       {onUndo && (
         <>
-          <button type="button" onClick={onUndo} disabled={busy}><Glyph name="undo" size={18} />Undo</button>
+          <button type="button" onClick={onUndo} disabled={busy}><Glyph name="undo" size={14} />Undo</button>
           <i style={{ animationDuration: `${holdMs}ms` }} aria-hidden="true" />
         </>
       )}

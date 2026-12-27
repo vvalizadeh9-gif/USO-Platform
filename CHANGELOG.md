@@ -12,6 +12,12 @@
   - **Explorer** shows the site contractor and the DT contractor side by side. Everywhere else "contractor" is the DT contractor.
   - **Deploy:** backend and frontend images together; one migration (`d4f7b1c9e6a2`), no environment change. The CPM files imported earlier are read into the history by the backend itself, within the first minutes after it starts. Do not use Erase data before that: it deletes those files.
 
+- **UEP-103: a compact size for every page on a computer.** User note: "i think everything is too big"
+  - **Smaller, so more is on the screen.** Text is 13px (never below 12), page titles 22px, rows, buttons and filters 32px, and the side bar of Insights 200px with one line per page. Boxes, padding and icons are about four fifths of what they were. Explorer shows about two more rows at Windows 125% and four more at 150%.
+  - **For everybody,** with no setting. It replaces the 90% page of UEP-96.
+  - **Unchanged:** phones and the sign-in page.
+  - **Deploy:** frontend image only; no migration, no environment change.
+
 - **UEP-102: the yellow side bar is the Viewer's only.** User note: "refine left side bar of viewer only, not other users, roll back those users to previous version"
   - **Back as before UEP-101** for every other role: the white side bar of Insights, its order of pages (Drive test, Acceptance, Status, Map, Activity, Ranking, Lifecycle gaps, Contractors, Budget), Home's Apps, and Insights opening on Status for a regional manager. The order on phones is back too, for everybody.
   - **Who has the yellow one:** whoever starts on Rollout today, so a role made in Admin with that start page has it too. The Rollout today page does not change.

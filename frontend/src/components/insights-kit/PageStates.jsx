@@ -19,7 +19,7 @@ export function InsightsFailed({ onRetry, what = 'The dashboard', error = null }
   const refused = error?.response?.status === 403
   return (
     <div className="ik-card ik-failed" role="alert">
-      <Glyph name="warning" size={28} />
+      <Glyph name="warning" size={22} />
       <b>{refused ? `${what} is not open for you yet` : `${what} did not load`}</b>
       <span>{refused ? detailMessage(error, 'Ask an admin for access.') : 'Check your connection, then try again.'}</span>
       {!refused && <button type="button" className="ik-main-button" onClick={onRetry}>Try again</button>}

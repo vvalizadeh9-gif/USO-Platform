@@ -34,7 +34,7 @@ export default function SearchOption({ id, item, look, term, active, rise, onHov
       onClick={onPick}
     >
       <span className="uep-search-tile" data-tone={look.tone}>
-        <Icon name={look.icon} size={16} />
+        <Icon name={look.icon} size={14} />
       </span>
       <span className="uep-search-option-label">
         <Part text={item.label}>
@@ -51,7 +51,7 @@ export default function SearchOption({ id, item, look, term, active, rise, onHov
           ))}
         </span>
       )}
-      <Icon name="return" size={16} className="uep-search-enter" />
+      <Icon name="return" size={14} className="uep-search-enter" />
     </button>
   )
 }

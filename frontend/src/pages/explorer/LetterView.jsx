@@ -34,7 +34,7 @@ export function LetterTabs({ files, at, onPick }) {
 function NoScan() {
   return (
     <div className="xp-empty">
-      <Glyph name="letter" size={28} />
+      <Glyph name="letter" size={22} />
       <b>No scan of this letter in UEP</b>
       <span>Its number and date came with the CPM file.</span>
     </div>

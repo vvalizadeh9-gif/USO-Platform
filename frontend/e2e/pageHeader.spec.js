@@ -1,6 +1,6 @@
 // The one-row top bar of the framed pages (shell/framedPages.js) on User activity, at 1440×900 and
 // 1366×768, light whichever theme is stored; Home has its own (home.spec.js). The title row is exactly
-// 48px, the page does not scroll, and nothing logs a console error.
+// 38px, the page does not scroll, and nothing logs a console error.
 import { expect, test } from '@playwright/test'
 import { signIn } from './mockApi.js'
 
@@ -24,7 +24,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768
           await page.waitForLoadState('networkidle')
           const header = page.getByTestId('page-header')
           await expect(header).toHaveCount(1)
-          expect((await header.boundingBox()).height).toBe(48)
+          expect((await header.boundingBox()).height).toBe(38)
           await expect(page.locator('.uep-header')).toHaveCount(0)
           await expect(page.locator('body')).toHaveClass(/light/)
           await expect(page.getByRole('complementary', { name: 'Side bar' })).toBeVisible()

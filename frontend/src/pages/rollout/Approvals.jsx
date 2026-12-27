@@ -36,7 +36,7 @@ function Approval({ field, title, places, linkOf }) {
 function Place({ place, to, line, icon }) {
   return (
     <Link to={to} className="ra-place" title={`${place.name}: ${formatNumber(place.done)} of ${formatNumber(place.of)} drive-tested villages`}>
-      <i className="ik-nav-tile" aria-hidden="true"><Icon name={icon} size={20} /></i>
+      <i className="ik-nav-tile" aria-hidden="true"><Icon name={icon} size={16} /></i>
       <span><b>{shortName(place.name)}</b><span>{line}</span></span>
       <strong>{percent(place.rate)}</strong>
     </Link>

@@ -19,7 +19,7 @@ function Categories({ fields, options, filters, onOpen, onChange }) {
             <button type="button" data-key={field.key} aria-label={`${field.label}: ${chosen || 'All'}`} onClick={() => onOpen(field.key)}>
               <span>{field.label}</span>
               <em>{chosen || 'All'}</em>
-              <Glyph name="chevron" size={18} />
+              <Glyph name="chevron" size={14} />
             </button>
           </li>
         )
@@ -43,7 +43,7 @@ function Choices({ field, options, value = '', onPick, onBack }) {
   return (
     <>
       <button type="button" className="xp-back" aria-label="Back to all filters" onClick={onBack}>
-        <Glyph name="chevron" size={18} />
+        <Glyph name="chevron" size={14} />
         <b>{field.label}</b>
       </button>
       {all.length >= FIND_FROM && (
@@ -112,17 +112,17 @@ export default function ListFilters({ options, filters, isContractor, isFiltered
       <div ref={boxRef} className="xp-filter">
         <button ref={buttonRef} type="button" className={`xp-filter-button${chosen.length ? ' is-set' : ''}`} title={words || undefined}
           aria-label={words ? `Filters: ${words}` : 'Filters'} aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => setOpen(!open)}>
-          <Icon name="filter" size={18} />
+          <Icon name="filter" size={14} />
           <span>{words || 'Filters'}</span>
           {chosen.length > 1 && <em>{chosen.length}</em>}
-          <Glyph name="chevron" size={18} />
+          <Glyph name="chevron" size={14} />
         </button>
         {open && <Panel id={id} options={options} filters={filters} fields={filterFieldsFor(isContractor)} count={count} canClear={isFiltered}
           onChange={onChange} onClear={onClear} onClose={close} openerRef={buttonRef} />}
       </div>
       {isFiltered && (
         <button type="button" className="ik-clear" aria-label="Clear search and filters" title="Clear search and filters" onClick={onClear}>
-          <Glyph name="close" size={18} />
+          <Glyph name="close" size={14} />
         </button>
       )}
     </div>
