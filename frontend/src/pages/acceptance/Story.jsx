@@ -5,7 +5,7 @@ import { countOf, plain, shortDay } from './words'
 /** The mark of a step: ink for a start, then the statuses' own colours. */
 const TONES = {
   dt: 'ink', submitted: 'wait', filed: 'wait', recovered: 'wait', rejected: 'bad', returned: 'bad',
-  recovery_returned: 'bad', approved: 'good', fixed: 'good', now: 'now',
+  recovery_returned: 'bad', corrected: 'ink', approved: 'good', fixed: 'good', now: 'now',
 }
 
 function StepLetter({ letter }) {
@@ -22,10 +22,18 @@ function StepLetter({ letter }) {
   )
 }
 
+/** A value that was corrected: the old one struck out, then the new one. */
+const Change = ({ name, from, to }) => (
+  <p className="av-change">
+    {name}: {from && <><s dir="auto"><span className="sr-only">was </span>{from}</s>{' '}</>}<b dir="auto"><span className="sr-only">now </span>{to || 'removed'}</b>
+  </p>
+)
+
 /**
  * What happened, oldest first, with the days between two steps.
  * @param {{ steps: { kind?: string, tone?: string, title: string, date: string, delta_days?: number | null,
- *   sub?: string | null, note?: string | null, letter?: object | null }[] }} props
+ *   sub?: string | null, note?: string | null, letter?: object | null,
+ *   changes?: { name: string, from: string, to: string }[] }[] }} props
  */
 export default function Story({ steps }) {
   return (
@@ -41,6 +49,7 @@ export default function Story({ steps }) {
             </span>
             {step.sub && <p className="av-quiet">{plain(step.sub)}</p>}
             <StepLetter letter={step.letter} />
+            {step.changes?.map((change) => <Change key={change.name} {...change} />)}
             {step.note && <p dir="auto">{step.note}</p>}
           </div>
         </li>

@@ -111,7 +111,7 @@ export class AcceptanceServer {
       [/^\/acceptance\/inbox$/, () => this.inbox(authority, ask, user)],
       [/^\/acceptance\/categories$/, () => this.categories(authority, user)],
       [/^\/acceptance\/filings$/, () => this.filings(authority, ask)],
-      [/^\/acceptance\/filings\/(\d+)$/, (id) => this.filing(id)],
+      [/^\/acceptance\/filings\/(\d+)$/, (id) => this.filing(id, user)],
       [/^\/acceptance\/cases\/(\d+)\/history$/, (id) => this.history(authority, id)],
       [/^\/acceptance\/my-work\/validation\/villages$/, () => this.checks(authority, ask)],
       [/^\/acceptance\/my-work\/evidence\/\d+\/sheet$/, () => this.sheet()],
@@ -122,6 +122,7 @@ export class AcceptanceServer {
       [/^\/acceptance\/villages\/resolve$/, () => this.resolve(body, user)],
       [/^\/acceptance\/cases\/update$/, () => this.update(body, user)],
       [/^\/acceptance\/cases\/(\d+)\/basket$/, (id) => this.basket(id, body, user)],
+      [/^\/acceptance\/filings\/(\d+)\/correct$/, (id) => this.correct(id, body, user)],
       [/^\/acceptance\/letters\/review$/, () => this.reviewLetters(body, user)],
       [/^\/acceptance\/recoveries\/review$/, () => this.reviewRecoveries(body, user)],
     ]
@@ -193,6 +194,7 @@ export class AcceptanceServer {
       submission_id: f.submission_id, village_id: c.village_id, village_code: c.village_code, village_name: c.village_name, site_code: c.site_code, province: c.province,
       contractor: c.contractor.name, techs: TECHS.filter((t) => f.techs[t]).map((tech) => ({ tech, result: f.techs[tech] })), letter_no: letter.number, letter_date: letter.date,
       filed_by: f.filed_by, filed_at: f.filed_at, status: f.status, review_comment: f.review_comment ?? null,
+      source: 'uep', corrected: Boolean(f.corrected),
     }
   }
 
@@ -205,7 +207,7 @@ export class AcceptanceServer {
     return { rows, total: rows.length, counts, next_cursor: null }
   }
 
-  filing(id) {
+  filing(id, user) {
     for (const authority of ['ICT', 'CRA']) {
       const hit = this.filedRows(authority).find(([, f]) => f.submission_id === id)
       if (!hit) continue
@@ -215,7 +217,13 @@ export class AcceptanceServer {
         ...this.filingRow(authority, c, f), comment: f.comment, letter_date_shamsi: letter.date_shamsi,
         why: f.category ? { reason: reasonOf(f.category).label, owner: ownerName(f.owner) } : null,
         evidence: letter.evidence.map(({ id: file, kind, viewer, filename }) => ({ id: file, role: kind, kind: viewer, filename })),
-        chain: [{ title: 'Filed', at: f.filed_at, date: f.filed_at.slice(0, 10), sub: `by ${f.filed_by}`, dot: 'filed' }],
+        category: f.category ?? null, owner_role: f.owner ?? null,
+        can_correct: ['PM', 'Coordinator'].includes(user?.role.name) && f.status === 'confirmed' && c.past[0] === f && !c.submission,
+        chain: [
+          { title: 'Pending in the CPM file', date: dayAgo(120), sub: null, dot: 'waiting' },
+          { title: 'Result filed', date: f.filed_at.slice(0, 10), sub: `UEP, by ${f.filed_by}`, letter: { no: letter.number }, note: f.comment || null, dot: 'filed' },
+          ...(f.corrected ?? []),
+        ],
       }
     }
     return null
@@ -252,6 +260,16 @@ export class AcceptanceServer {
   }
 
   // ---- Changing ----
+  correct(id, body, user) {
+    const [c, f] = this.all().flatMap((x) => (x.past ?? []).map((p) => [x, p])).find(([, p]) => p.submission_id === id)
+    const changes = TECHS.filter((t) => f.techs[t] !== body.techs[t]).map((t) => ({ name: t, from: f.techs[t], to: body.techs[t] }))
+    const line = { title: `Corrected by ${user.full_name}`, date: dayAgo(0), sub: 'UEP', note: body.reason, changes, dot: 'corrected' }
+    Object.assign(f, { techs: body.techs, category: body.category, owner: body.owner, comment: body.comment, corrected: [...(f.corrected ?? []), line] })
+    c.techs = { ...c.techs, ...body.techs }
+    c.state = Object.values(c.techs).includes('rejected') ? 'rejected' : 'approved'
+    return { ok: true }
+  }
+
   resolve({ authority, lines }, user) {
     const rows = this.inbox(authority, {}, user).rows
     const villages = []

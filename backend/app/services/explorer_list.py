@@ -65,7 +65,7 @@ MAX_LIMIT = 100
 
 SORT_SITE = "site"
 SORT_STAGE = "stage"
-SORT_KEYS = (SORT_SITE, "province", "type", "tech", "villages", "dt_contractor", SORT_STAGE)
+SORT_KEYS = (SORT_SITE, "province", "type", "tech", "villages", "dt_contractor", "site_contractor", SORT_STAGE)
 #: An unknown "since" sorts after every real day.
 _NO_DATE = date(9999, 12, 31)
 DIRECTIONS = ("asc", "desc")
@@ -138,6 +138,7 @@ class _Columns:
     """The page query's columns, so sort keys and the row share one source."""
 
     hadaf_count: ColumnElement[int]
+    site_contractor: ColumnElement[str]
 
     def sort_value(self, key: str) -> ColumnElement:
         return {
@@ -147,6 +148,7 @@ class _Columns:
             "tech": WorkItem.requested_technology,
             "villages": self.hadaf_count,
             "dt_contractor": Contractor.name,
+            "site_contractor": self.site_contractor,
         }[key]
 
 
@@ -159,7 +161,7 @@ def _base(db: Session, user: User, hadaf: ColumnElement[bool]) -> tuple[Select, 
         .subquery()
     )
     builder = aliased(Contractor)
-    cols = _Columns(hadaf_count=func.coalesce(counts.c.n, 0))
+    cols = _Columns(hadaf_count=func.coalesce(counts.c.n, 0), site_contractor=builder.name)
     stmt = (
         select(
             WorkItem.id,

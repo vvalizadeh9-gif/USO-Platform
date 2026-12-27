@@ -214,6 +214,29 @@ def test_rejections_are_counted_by_decision(client, actors):
     assert _last(_person(_get(client, actors["pm"]), "contractor", BETA)["counts"]["rej"]) == 0
 
 
+def test_a_corrected_result_counts_as_what_it_is_now(client, actors):
+    """UEP-104: corrected to approved it was never a rejection; to rejected it is."""
+    from app.models.acceptance_case import AcceptanceCase, AcceptanceCaseEvent
+
+    def rejections():
+        return _last(_person(_get(client, actors["pm"]), "contractor", ALPHA)["counts"]["rej"])
+
+    with SessionLocal() as db:
+        case = db.query(AcceptanceCase).filter_by(authority="ICT", state="rejected").one()
+        rejected = db.query(AcceptanceCaseEvent).filter_by(case_id=case.id, kind="rejected").one()
+        rejected.meta = {"submission_id": 77}
+        corrected = AcceptanceCaseEvent(case_id=case.id, kind="corrected", created_at=at(6, 16),
+                                        meta={"corrected_filing": 77, "result": "approved"})
+        db.add(corrected)
+        db.commit()
+        assert rejections() == 0
+        corrected.meta = {"corrected_filing": 77, "result": "rejected"}
+        db.commit()
+        assert rejections() == 1
+        db.delete(corrected)
+        db.commit()
+
+
 # ----- Undated data and steps --------------------------------------------------
 
 

@@ -1042,9 +1042,12 @@ def test_uep41_history_lists_rounds_in_scope_with_status_and_chain(client, who):
     assert set(_filing_rows(client, who["co_a"], status="waiting")).isdisjoint({first, second})
 
     detail = client.get(f"{API}/filings/{second}", headers=who["co_a"]).json()
-    assert [s["title"].split(" by ")[0] for s in detail["chain"]] == ["Filed", "Returned", "Filed again", "Confirmed"]
-    assert detail["chain"][1]["sub"] == "Wrong attachment" and detail["chain"][1]["dot"] == "returned"
-    assert detail["chain"][3]["sub"] == "counted as ICT approved"
+    chain = detail["chain"]
+    assert [s["title"] for s in chain] == ["Result filed", "Returned", "Result filed", "Confirmed"]
+    assert chain[0]["sub"].startswith("UEP, by ") and chain[0]["sub"].endswith("2G approved, 3G approved")
+    assert chain[0]["note"] == "Both techs signed" and chain[0]["letter"] == {"no": "9941"}
+    assert chain[1]["note"] == "Wrong attachment" and chain[1]["dot"] == "returned"
+    assert chain[3]["dot"] == "approved"
     assert client.get(f"{API}/filings/{second}", headers=who["co_b"]).status_code == 404
     first_detail = client.get(f"{API}/filings/{first}", headers=who["pm"]).json()
     assert first_detail["comment"] == "Both techs signed"
@@ -1084,7 +1087,7 @@ def test_uep41_a_staff_entry_is_a_confirmed_round(client, who):
     row = next(x for x in _filings(client, who["coord"]).json()["rows"] if x["village_id"] == vid)
     assert row["status"] == "confirmed" and row["by_staff"] is True
     chain = client.get(f"{API}/filings/{row['submission_id']}", headers=who["pm"]).json()["chain"]
-    assert [s["title"].split(" by ")[0] for s in chain] == ["Recorded"]
+    assert [(s["title"], s["dot"]) for s in chain] == [("Result recorded", "approved")]
 
 
 # --------------------------------------------------------------------------

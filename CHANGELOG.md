@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **UEP-104: Acceptance, search and the contractor's Sent tab.** User note: "comment should be mandatory only for rejected sites", "there should be an export on village base", "pm and coordinators should have access to modify old data", "put search box in all screens", "there should be the history of cpm as well as what we did in uep"
+  - **Comments.** A letter for ICT or CRA needs a comment only for a rejected village. In Fill by letter each village has its own comment behind an icon: an outline while empty, solid once written, red when a rejected village still needs one.
+  - **History holds the CPM files too.** Every ICT and CRA result that a CPM file brought stands next to the work in UEP, marked "CPM file", with its letter and comment. A result opens the whole story of the village, oldest first. **All months** is a choice beside the months.
+  - **Correct this result.** In History, the PM (all villages) and a coordinator (own provinces) can change the result, the letter, the reason, the owner and the comment of a village's latest confirmed result. It counts at once. Why it is corrected must be written; the old and new values stay in the history with the name and the date. A contractor cannot; the page tells them to email the PM.
+  - **Export** on ICT and CRA results (To do and History), validation and My basket: Excel with one row per village, the ones that the page shows.
+  - **Search** is a full box at the top of every page, also in the Drive test app. The site list behind the Drive test dashboard can be searched by site, village or province, and its Excel file follows.
+  - **Sent** in the contractor's Drive tests keeps every drive test the company sent, newest first: Waiting, Approved or Sent back, with its SSV files and the reviewer's comment. Before, a test left the tab once it was answered.
+  - **Explorer** shows the site contractor and the DT contractor side by side. Everywhere else "contractor" is the DT contractor.
+  - **Deploy:** backend and frontend images together; one migration (`d4f7b1c9e6a2`), no environment change. The CPM files imported earlier are read into the history by the backend itself, within the first minutes after it starts. Do not use Erase data before that: it deletes those files.
+
 - **UEP-102: the yellow side bar is the Viewer's only.** User note: "refine left side bar of viewer only, not other users, roll back those users to previous version"
   - **Back as before UEP-101** for every other role: the white side bar of Insights, its order of pages (Drive test, Acceptance, Status, Map, Activity, Ranking, Lifecycle gaps, Contractors, Budget), Home's Apps, and Insights opening on Status for a regional manager. The order on phones is back too, for everybody.
   - **Who has the yellow one:** whoever starts on Rollout today, so a role made in Admin with that start page has it too. The Rollout today page does not change.

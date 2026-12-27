@@ -48,7 +48,7 @@ function useSites(query, offset) {
 export default function SiteList() {
   const { user } = useAuth()
   const isContractor = user?.role?.name === 'Contractor'
-  const { bucket, query, offset, setFilter, setBucket, setOffset, clear } = useSiteQuery()
+  const { find, onFind, bucket, query, offset, setFilter, setBucket, setOffset, clear } = useSiteQuery()
   const { data, error } = useSites(query, offset)
   const names = useNames(isContractor)
   const file = useFileExport()
@@ -75,6 +75,7 @@ export default function SiteList() {
   return (
     <SitePanelProvider>
       <InsightsPage title={data ? `${count(data.total)} ${data.total === 1 ? 'site' : 'sites'}` : 'Sites'} className={`dta-page sl-page${filtersFor(bucket).length > 3 ? ' is-full' : ''}`} back={DASHBOARD}
+        find={{ hint: 'Find a site or village in this list', value: find, onChange: onFind }}
         onExport={() => file.save('/drive-test/sites/export', query, `drive-test-${bucket}.xlsx`)} exporting={file.busy} exportOff={!rows.length}
         switcher={(
           <SelectField label="Figure" value={bucket} changed options={Object.entries(figuresFor(isContractor)).map(([value, label]) => ({ value, label }))} onChange={setBucket} />

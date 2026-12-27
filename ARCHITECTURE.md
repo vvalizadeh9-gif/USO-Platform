@@ -2805,6 +2805,34 @@ name or code, site, letter number). Code: `services/acceptance_cases/filings.py`
 - Index `ix_acc_sub_authority_submitted (authority, submitted_at)` serves the
   month list; `(village_id, authority)` was already covered.
 
+### CPM history and corrections (UEP-104)
+
+History is one list of two sources, in one form (`acceptance_cases/filed.py`,
+`Filed`): filing rounds (`source: uep`) and `cpm_acceptance_records`
+(`source: cpm`, with negative ids). `month=all` lifts the month.
+
+- **`cpm_acceptance_records`**: one row each time a CPM file says something new
+  of a village and authority (status, technologies, letter, comment). A file
+  that says the same adds nothing. `services/cpm_acceptance_history.py` writes
+  them during the import. Workbooks imported before UEP-104 are read by the
+  hourly job, each once (`cpm_import_batches.acceptance_read_at`); after an
+  Erase there is nothing left to read.
+- `GET /acceptance/filings/{id}`: `chain` is the whole story of the village for
+  that authority (`village_story.py`), CPM and UEP, oldest first.
+- **`POST /acceptance/filings/{id}/correct`** (`correction.py`): PM, or the
+  coordinator of the province; anybody else gets 403. Only the result that
+  counts today, and only while nothing waits for a check (409). It takes effect
+  at once: the round or CPM record is changed in place, the verdicts are
+  projected again, and the case moves with a `corrected` event that holds the
+  old and new values and the reason. `can_correct` in the detail says whether to
+  offer it.
+- **Ranking** counts a corrected result as what it is now.
+- **`GET /acceptance/village-list/export.xlsx?authority&view=todo|history|validation|basket`**
+  plus the page's own filters: one row per village (`services/village_export.py`,
+  feature `exports`, recorded as an export).
+
+A comment is required for a rejected village only (`acceptance_cases/update.py`).
+
 The filling panel's own history (`GET /acceptance/cases/{id}/history`) now
 has **filed** and **returned** steps of their own: a contractor's filing (who,
 technologies, letter) and a validation return (who, their role, the reason),

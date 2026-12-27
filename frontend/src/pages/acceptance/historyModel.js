@@ -11,11 +11,20 @@ export const filingParts = (counts) => Object.entries(FILING_STATUS).map(([key, 
   key, name, tone, count: counts?.[key] ?? 0,
 }))
 
+/** Where a result came from: an imported CPM file, or work done in UEP. */
+export const FROM_CPM = 'cpm'
+export const SOURCES = { [FROM_CPM]: 'CPM file', uep: 'UEP' }
+
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const monthKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
 
+/** Every month: old letters are looked for by village, not by month. */
+export const ALL_MONTHS = 'all'
+export const ANY_MONTH = { value: ALL_MONTHS, label: 'All months' }
+
 /** "Dec 2026" for "2026-12". */
 export function monthName(key) {
+  if (key === ALL_MONTHS) return 'all months'
   const [year, month] = String(key).split('-').map(Number)
   return MONTHS[month - 1] ? `${MONTHS[month - 1]} ${year}` : ''
 }
@@ -43,10 +52,10 @@ export function appendPage(rows, page) {
 /** The technologies of a filing as TechCells reads them. */
 export const filedTechs = (techs) => techs.map(({ tech, result }) => ({ tech, state: result }))
 
-const DOTS = { filed: 'wait', returned: 'bad', rejected: 'bad', approved: 'good' }
+const DOTS = { filed: 'wait', waiting: 'wait', returned: 'bad', rejected: 'bad', approved: 'good' }
 /** The filing's own steps as Story reads them. */
-export const chainSteps = (chain) => chain.map(({ title, date, sub, dot }) => ({
-  title, date, sub, tone: DOTS[dot] ?? 'ink',
+export const chainSteps = (chain) => chain.map(({ title, date, sub, dot, note, letter, changes }) => ({
+  title, date, sub, note, letter, changes, tone: DOTS[dot] ?? 'ink',
 }))
 
 /** The filing's letter as LetterViewer reads it. */

@@ -106,7 +106,8 @@ def test_contractor_counts_match_the_lists(db, username):
     user = _user(db, username)
     expected = {
         "todo": len(hc_queues.contractor_dt_todo(db, user)),
-        "submitted": len(hc_queues.contractor_dt_submitted(db, user)),
+        # The Sent tab keeps the answered ones too; its number counts the rest.
+        "submitted": sum(r["answer"] == "waiting" for r in hc_queues.contractor_dt_submitted(db, user)),
     }
     assert hc_queues.contractor_dt_counts(db, user) == expected
     if username == "p_sc0":

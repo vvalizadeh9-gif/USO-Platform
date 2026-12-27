@@ -320,6 +320,9 @@ class CpmImportBatch(Base):
     # The imported workbook itself, kept forever in stored_files (UEP-20).
     # Null for imports made before the workbook was kept in the database.
     source_sha256: Mapped[str | None] = mapped_column(String(64))
+    # When the file's ICT and CRA columns were read into the CPM history
+    # (UEP-104). Null: an older import whose kept workbook is still to be read.
+    acceptance_read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     change_requests: Mapped[list[CpmChangeRequest]] = relationship(
         back_populates="batch"

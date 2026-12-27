@@ -75,7 +75,7 @@ describe('My drive tests', () => {
     expect(screen.getByText('You cannot change it after sending')).toBeInTheDocument()
     await press('Send for approval')
     expect(posts(api)).toEqual([['/work-items/3/drive-test', { execution_date: '2026-11-28' }]])
-    expect(said()).toContain('SITE-3 sent for approval')
+    expect(said()).toContain('SITE-3 is sent for approval. You can see it in Sent.')
   })
 
   it('keeps Send locked while a report failed, and says the value and its limit', async () => {
@@ -173,6 +173,14 @@ describe('My drive tests', () => {
     expect(card('Sent drive test').getByText('Waiting for approval. The reviewer can send it back.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Send for approval' })).toBeNull()
   })
+
+  it('keeps every sent test in Sent, with its answer and what the reviewer wrote', async () => {
+    await draw('/my-drive-tests?tab=submitted')
+    const sent = within(list())
+    for (const answer of ['Waiting', 'Approved', 'Sent back']) expect(sent.getAllByText(answer).length).toBeGreaterThan(0)
+    await press(sent.getAllByText('Sent back')[0].closest('tr'))
+    expect(await screen.findByText(/Route coverage incomplete/)).toBeInTheDocument()
+  })
 })
 
 describe('My health check', () => {
@@ -257,7 +265,7 @@ describe('My submissions', () => {
 describe('every page', () => {
   it.each([
     ['/my-drive-tests', '/drive-tests/my/queue', [], 'No drive tests to do'],
-    ['/my-drive-tests?tab=submitted', '/drive-tests/my/queue', [], 'Nothing is waiting for approval'],
+    ['/my-drive-tests?tab=submitted', '/drive-tests/my/queue', [], 'No drive tests sent yet'],
     ['/my-health-check', '/hc/my/assignments', [], 'No health checks to do'],
     ['/my-submissions', '/submissions/mine', { sites: [], submitted: 0, next_batch_in: null }, 'Nothing in the submission list'],
   ])('%s says when it is empty', async (address, path, data, title) => {

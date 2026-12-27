@@ -1,14 +1,14 @@
-"""ICT / CRA results' History tab (UEP-41): every filing round, read-only.
+"""ICT / CRA results' History tab (UEP-41): every result on record.
 
-A row is one ``AcceptanceSubmission``: one village, one authority, one round.
-Every letter takes ``acceptance_letters.file_letter``, a PM's or a
-coordinator's included (``flow.record_decided`` writes their round already
-validated), so the rounds are the whole record and nothing else is merged in.
-Withdrawn duplicates are left out.
+A row is one result of one village for one authority: a filing round made in
+UEP (one ``AcceptanceSubmission``, whoever filed it) or, since UEP-104, what a
+CPM file said (one ``CpmAcceptanceRecord``). ``filed.Filed`` is the common form
+and says how the two are told apart. Withdrawn duplicates are left out, and so
+is a CPM row that only says "pending": that is no result.
 
 Status is the round's progress, never its result: ``waiting`` (Pending),
-``confirmed`` (Validated) and ``returned`` (Returned). The result is per
-technology, on the row.
+``confirmed`` (Validated, and every CPM result) and ``returned`` (Returned).
+The result is per technology, on the row.
 
 Who sees what is the filing inbox's scope (``scope.case_select``): staff their
 row scope, a contractor the villages whose cases are theirs (any basket, as
@@ -16,44 +16,37 @@ Filing's village view), and a basket team nothing -- they do not use Filing.
 """
 from __future__ import annotations
 
+from collections.abc import Iterator
 from dataclasses import dataclass, replace
 from datetime import date, datetime
 
-from sqlalchemy import Select, func, or_, select
+from sqlalchemy import Select, func, literal, or_, select, union_all
 from sqlalchemy.orm import Session
 
 from app.core import jalali
-from app.models.acceptance_case import (
-    EVENT_REJECTED,
-    AcceptanceCase,
-    AcceptanceCaseEvent,
-    AcceptanceRejectionCategory,
-)
 from app.models.acceptance_workflow import (
-    CLAIM_APPROVED,
     REVIEW_PENDING,
     REVIEW_RETURNED,
     REVIEW_VALIDATED,
     REVIEW_WITHDRAWN,
-    SOURCE_COORDINATOR,
     AcceptanceEvidence,
     AcceptanceSubmission,
 )
-from app.models.reference import Province, User
+from app.models.cpm_acceptance import CpmAcceptanceRecord
+from app.models.reference import Contractor, Province, User
 from app.models.workitem import Site, Village, WorkItem
 from app.services.acceptance_validation import evidence_file
 
-from . import history, rules, scope
-from .owners import owner_name
-from .validation_link import proposals
+from . import correction, history, scope, village_story
+from . import filed as F
+from .filed import Filed, Notebook
 
 PAGE = 50
-STATUS_OF = {REVIEW_PENDING: "waiting", REVIEW_VALIDATED: "confirmed", REVIEW_RETURNED: "returned"}
+STATUS_OF = F.STATUS_OF
 FILTERS = {"all": None, "waiting": REVIEW_PENDING, "confirmed": REVIEW_VALIDATED,
            "returned": REVIEW_RETURNED}
-
-#: Timeline dot per step, the board's colours by meaning.
-DOT_FILED, DOT_RETURNED, DOT_APPROVED, DOT_REJECTED = "filed", "returned", "approved", "rejected"
+#: ``month=all``: results of every month.
+ALL_MONTHS = "all"
 
 
 class FilingsError(ValueError):
@@ -63,34 +56,27 @@ class FilingsError(ValueError):
 @dataclass(frozen=True)
 class Query:
     authority: str
-    month: tuple[int, int]
+    #: None: every month.
+    month: tuple[int, int] | None
     status: str = "all"
     q: str | None = None
     cursor: str | None = None
 
 
 # --------------------------------------------------------------------------
-# Scope and filters
+# Filters
 # --------------------------------------------------------------------------
-def _readable_villages(db: Session, user: User) -> Select:
-    """The villages whose filings this user may read: the inbox's scope."""
-    kind = scope.require_kind(user)
-    if kind == scope.KIND_TEAM:
-        raise scope.ScopeError("Basket teams do not use Filing")
-    if kind == scope.KIND_CONTRACTOR:
-        kind = scope.KIND_CONTRACTOR_READ
-    return scope.case_select(db, user, AcceptanceCase.village_id, kind=kind)
-
-
-def parse_month(raw: str | None, today: date) -> tuple[int, int]:
-    """``YYYY-MM`` (Gregorian), the current month by default."""
+def parse_month(raw: str | None, today: date) -> tuple[int, int] | None:
+    """``YYYY-MM`` (Gregorian), the current month by default; None for all."""
+    if raw == ALL_MONTHS:
+        return None
     if not raw:
         return today.year, today.month
     try:
         year, month = (int(p) for p in raw.split("-"))
         date(year, month, 1)
     except ValueError:
-        raise FilingsError("month must be YYYY-MM") from None
+        raise FilingsError("month must be YYYY-MM or all") from None
     return year, month
 
 
@@ -102,246 +88,208 @@ def _month_bounds(month: tuple[int, int]) -> tuple[datetime, datetime]:
     return start, end
 
 
-def _search(stmt: Select, q: str | None) -> Select:
+def _search(stmt: Select, q: str | None, letter_number) -> Select:
     needle = (q or "").strip()
     if not needle:
         return stmt
     like = f"%{needle.lower()}%"
     return stmt.where(or_(
         func.lower(Village.village_name).like(like), func.lower(Village.village_code).like(like),
-        func.lower(Site.site_code).like(like), func.lower(AcceptanceSubmission.letter_number).like(like),
+        func.lower(Site.site_code).like(like), func.lower(letter_number).like(like),
     ))
 
 
-def _base(db: Session, user: User, qy: Query) -> Select:
-    if qy.status not in FILTERS:
-        raise FilingsError("status must be all, waiting, confirmed or returned")
-    start, end = _month_bounds(qy.month)
+def _narrowed(stmt: Select, table, at, qy: Query, readable: Select) -> Select:
+    """One kind of result under the filters both kinds share."""
     stmt = (
-        select(AcceptanceSubmission, Village, Site.site_code, Province.name)
-        .join(Village, AcceptanceSubmission.village_id == Village.id)
+        stmt.join(Village, table.village_id == Village.id)
         .join(WorkItem, Village.work_item_id == WorkItem.id)
         .join(Site, WorkItem.site_id == Site.id)
-        .outerjoin(Province, Site.province_id == Province.id)
-        .where(
-            AcceptanceSubmission.authority == qy.authority,
-            AcceptanceSubmission.review_status != REVIEW_WITHDRAWN,
-            AcceptanceSubmission.submitted_at >= start,
-            AcceptanceSubmission.submitted_at < end,
-            AcceptanceSubmission.village_id.in_(_readable_villages(db, user)),
-        )
+        .where(table.authority == qy.authority, table.village_id.in_(readable))
     )
-    wanted = FILTERS[qy.status]
-    if wanted:
-        stmt = stmt.where(AcceptanceSubmission.review_status == wanted)
-    return _search(stmt, qy.q)
+    if qy.month:
+        start, end = _month_bounds(qy.month)
+        stmt = stmt.where(at >= start, at < end)
+    return _search(stmt, qy.q, table.letter_number)
+
+
+def _found(db: Session, user: User, qy: Query):
+    """Every result the filters leave, as ``(at, id, status)``; the status
+    filter is the caller's, because the counts are over all of them."""
+    s, r = AcceptanceSubmission, CpmAcceptanceRecord
+    readable = scope.readable_villages(db, user)
+    filings = _narrowed(
+        select(s.submitted_at.label("at"), s.id.label("id"), s.review_status.label("status")).select_from(s),
+        s, s.submitted_at, qy, readable,
+    ).where(s.review_status != REVIEW_WITHDRAWN)
+    from_cpm = _narrowed(
+        select(r.recorded_at.label("at"), (-r.id).label("id"), literal(REVIEW_VALIDATED).label("status"))
+        .select_from(r),
+        r, r.recorded_at, qy, readable,
+    ).where(r.decided.is_(True))
+    return union_all(filings, from_cpm).subquery("results")
 
 
 # --------------------------------------------------------------------------
-# Cursor: newest first, (submitted_at, id) descending
+# Cursor: newest first, (at, id) descending
 # --------------------------------------------------------------------------
-def _cursor_of(sub: AcceptanceSubmission) -> str:
-    return f"{sub.submitted_at.isoformat()}|{sub.id}"
+def _cursor_of(filed: Filed) -> str:
+    return f"{filed.at.isoformat()}|{filed.id}"
 
 
-def _after(stmt: Select, cursor: str | None) -> Select:
+def _after(stmt: Select, found, cursor: str | None) -> Select:
     if not cursor:
         return stmt
     try:
         at_raw, id_raw = cursor.rsplit("|", 1)
-        at, sid = datetime.fromisoformat(at_raw), int(id_raw)
+        at, last = datetime.fromisoformat(at_raw), int(id_raw)
     except ValueError:
         raise FilingsError("bad cursor") from None
-    return stmt.where(or_(
-        AcceptanceSubmission.submitted_at < at,
-        (AcceptanceSubmission.submitted_at == at) & (AcceptanceSubmission.id < sid),
-    ))
+    return stmt.where(or_(found.c.at < at, (found.c.at == at) & (found.c.id < last)))
+
+
+def _newest(db: Session, found, qy: Query, limit: int | None = None) -> list[Filed]:
+    """The results of the asked status after the cursor, newest first."""
+    stmt = _after(select(found.c.id), found, qy.cursor).order_by(found.c.at.desc(), found.c.id.desc())
+    wanted = FILTERS[qy.status]
+    if wanted:
+        stmt = stmt.where(found.c.status == wanted)
+    ids = list(db.scalars(stmt.limit(limit) if limit else stmt))
+    results = F.load(db, ids)
+    return [results[i] for i in ids]
 
 
 # --------------------------------------------------------------------------
 # Rows
 # --------------------------------------------------------------------------
-def techs_of(sub: AcceptanceSubmission) -> list[dict]:
-    return [{"tech": t.technology, "result": "approved" if t.claimed_status == CLAIM_APPROVED else "rejected"}
-            for t in sorted(sub.technologies, key=lambda t: t.technology)]
+@dataclass(frozen=True)
+class Place:
+    """The village of a result."""
+
+    village_code: str | None
+    village_name: str | None
+    site_code: str
+    province: str | None
+
+
+def places(db: Session, village_ids: set[int]) -> dict[int, Place]:
+    rows = db.execute(
+        select(Village.id, Village.village_code, Village.village_name, Site.site_code, Province.name)
+        .join(WorkItem, Village.work_item_id == WorkItem.id)
+        .join(Site, WorkItem.site_id == Site.id)
+        .outerjoin(Province, Site.province_id == Province.id)
+        .where(Village.id.in_(village_ids))
+    )
+    return {village_id: Place(*rest) for village_id, *rest in rows}
+
+
+def contractors(db: Session, village_ids: set[int]) -> dict[int, str]:
+    """Village id -> the drive test contractor its case is with."""
+    rows = db.execute(
+        select(Village.id, Contractor.name)
+        .join(WorkItem, Village.work_item_id == WorkItem.id)
+        .join(Contractor, Contractor.id == scope.case_contractor())
+        .where(Village.id.in_(village_ids)))
+    return dict(rows.all())
 
 
 def _iso(at: datetime | None) -> str | None:
     return at.isoformat() if at else None
 
 
-def row_out(sub: AcceptanceSubmission, village: Village, site: str | None, province: str | None,
-            names: dict[int, str]) -> dict:
+def row_out(filed: Filed, place: Place, names: dict[int, str], book: Notebook) -> dict:
     return {
-        "submission_id": sub.id,
-        "village_id": village.id,
-        "village_code": village.village_code,
-        "village_name": village.village_name,
-        "site_code": site,
-        "province": province,
-        "authority": sub.authority,
-        "round": sub.round_no,
-        "techs": techs_of(sub),
-        "letter_no": sub.letter_number,
-        "letter_date": sub.letter_date.isoformat() if sub.letter_date else None,
-        "letter_date_shamsi": jalali.format_shamsi(sub.letter_date),
-        "filed_by": names.get(sub.submitted_by),
-        "filed_at": _iso(sub.submitted_at),
-        "by_staff": sub.source == SOURCE_COORDINATOR,
-        "status": STATUS_OF.get(sub.review_status, "waiting"),
-        "reviewed_by": names.get(sub.reviewed_by),
-        "reviewed_at": _iso(sub.reviewed_at),
-        "review_comment": sub.review_comment,
+        "submission_id": filed.id,
+        "source": filed.source,
+        "corrected": bool(book.corrections(filed.id)),
+        "village_id": filed.village_id,
+        "village_code": place.village_code,
+        "village_name": place.village_name,
+        "site_code": place.site_code,
+        "province": place.province,
+        "authority": filed.authority,
+        "round": filed.round_no,
+        "techs": [{"tech": tech, "result": result} for tech, result in filed.techs.items()],
+        "letter_no": filed.letter_no,
+        "letter_date": filed.letter_date.isoformat() if filed.letter_date else None,
+        "letter_date_shamsi": jalali.format_shamsi(filed.letter_date),
+        "filed_by": F.CPM_FILE if filed.is_cpm else names.get(filed.filed_by),
+        "filed_at": _iso(filed.at),
+        "by_staff": filed.by_staff,
+        "status": filed.status,
+        "reviewed_by": names.get(filed.reviewed_by),
+        "reviewed_at": _iso(filed.reviewed_at),
+        "review_comment": filed.review_comment,
     }
 
 
-def _people(db: Session, subs: list[AcceptanceSubmission]) -> dict[int, str]:
-    return history._names(db, [s.submitted_by for s in subs] + [s.reviewed_by for s in subs])
+def _rows(db: Session, results: list[Filed], book: Notebook) -> Iterator[tuple[Filed, dict]]:
+    where = places(db, {f.village_id for f in results})
+    names = history._names(db, [i for f in results for i in (f.filed_by, f.reviewed_by)])
+    for filed in results:
+        yield filed, row_out(filed, where[filed.village_id], names, book)
 
 
-def _status_counts(db: Session, user: User, qy: Query) -> dict[str, int]:
-    """The month's filings by status, whatever status is asked for."""
-    statuses = _base(db, user, replace(qy, status="all")).with_only_columns(
-        AcceptanceSubmission.review_status, func.count(), maintain_column_froms=True,
-    ).group_by(AcceptanceSubmission.review_status)
+def _status_counts(db: Session, found) -> dict[str, int]:
+    """The results by status, whatever status is asked for."""
     counts = {key: 0 for key, wanted in FILTERS.items() if wanted}
-    for review_status, n in db.execute(statuses):
-        counts[STATUS_OF.get(review_status, "waiting")] += n
+    for status, n in db.execute(select(found.c.status, func.count()).group_by(found.c.status)):
+        counts[STATUS_OF.get(status, "waiting")] += n
     return counts
 
 
+def _checked(qy: Query) -> Query:
+    if qy.status not in FILTERS:
+        raise FilingsError("status must be all, waiting, confirmed or returned")
+    return qy
+
+
 def list_filings(db: Session, user: User, qy: Query) -> dict:
-    """One page of rows (newest first), the month's counts and the next cursor."""
-    base = _base(db, user, qy)
-    counts = _status_counts(db, user, qy)
-    total = sum(counts.values()) if qy.status == "all" else counts[qy.status]
-    page = db.execute(
-        _after(base, qy.cursor)
-        .order_by(AcceptanceSubmission.submitted_at.desc(), AcceptanceSubmission.id.desc())
-        .limit(PAGE + 1)
-    ).all()
-    more = len(page) > PAGE
-    page = page[:PAGE]
-    names = _people(db, [r[0] for r in page])
+    """One page of rows (newest first), the counts and the next cursor."""
+    found = _found(db, user, _checked(qy))
+    counts = _status_counts(db, found)
+    page = _newest(db, found, qy, PAGE + 1)
+    more, page = len(page) > PAGE, page[:PAGE]
     return {
-        "rows": [row_out(sub, v, site, prov, names) for sub, v, site, prov in page],
-        "total": total,
+        "rows": [row for _filed, row in _rows(db, page, F.read_notes(db, qy.authority, page))],
+        "total": sum(counts.values()) if qy.status == "all" else counts[qy.status],
         "counts": counts,
-        "next_cursor": _cursor_of(page[-1][0]) if more else None,
+        "next_cursor": _cursor_of(page[-1]) if more else None,
     }
 
 
+def export_rows(db: Session, user: User, qy: Query) -> Iterator[dict]:
+    """Every result the filters leave, with its reason, owner and comment."""
+    results = _newest(db, _found(db, user, _checked(qy)), replace(qy, cursor=None))
+    book = F.read_notes(db, qy.authority, results)
+    for filed, row in _rows(db, results, book):
+        yield {**row, "why": book.why(filed), "comment": book.comment(filed)}
+
+
 # --------------------------------------------------------------------------
-# Detail: one round, its files, its comment and its chain
+# Detail: one result, its files, its comment and the village's story
 # --------------------------------------------------------------------------
-def _counted(sub: AcceptanceSubmission) -> tuple[str, bool]:
-    """"counted as ICT approved" (or rejected) and whether it approved."""
-    approved = all(t.claimed_status == CLAIM_APPROVED for t in sub.technologies)
-    return f"counted as {sub.authority} {'approved' if approved else 'rejected'}", approved
+def _files(db: Session, submission_id: int) -> list[dict]:
+    return [evidence_file(f) for f in db.scalars(
+        select(AcceptanceEvidence).where(AcceptanceEvidence.submission_id == submission_id)
+        .order_by(AcceptanceEvidence.id))]
 
 
-def _techs_text(sub: AcceptanceSubmission) -> str:
-    return ", ".join(f"{t['tech']} {t['result']}" for t in techs_of(sub))
-
-
-def _step(title: str, at: datetime | None, sub: str | None, dot: str) -> dict:
-    return {"title": title, "at": _iso(at), "date": _iso_day(at), "sub": sub, "dot": dot}
-
-
-def _iso_day(at: datetime | None) -> str | None:
-    day = rules.local_date(at)
-    return day.isoformat() if day else None
-
-
-def chain_steps(subs: list[AcceptanceSubmission], names: dict[int, str]) -> list[dict]:
-    """The village's rounds for one authority as a timeline, oldest first:
-    filed (or recorded by staff), then returned or confirmed."""
-    steps = []
-    for i, s in enumerate(subs):
-        who = names.get(s.submitted_by) or "someone"
-        letter = f"letter {s.letter_number}"
-        reviewer = names.get(s.reviewed_by) or "the reviewer"
-        counted, approved = _counted(s)
-        if s.source == SOURCE_COORDINATOR and s.review_status == REVIEW_VALIDATED:
-            steps.append(_step(f"Recorded by {who}", s.submitted_at, f"{letter} · {counted}",
-                               DOT_APPROVED if approved else DOT_REJECTED))
-            continue
-        verb = "Filed again" if i else "Filed"
-        steps.append(_step(f"{verb} by {who}", s.submitted_at, f"{_techs_text(s)} · {letter}", DOT_FILED))
-        if s.review_status == REVIEW_RETURNED:
-            steps.append(_step(f"Returned by {reviewer}", s.reviewed_at, s.review_comment, DOT_RETURNED))
-        elif s.review_status == REVIEW_VALIDATED:
-            steps.append(_step(f"Confirmed by {reviewer}", s.reviewed_at, counted,
-                               DOT_APPROVED if approved else DOT_REJECTED))
-    return steps
-
-
-def _comment(db: Session, sub: AcceptanceSubmission) -> str | None:
-    """What the filer wrote: the case comment that carried this round, else
-    the per-technology reasons."""
-    events = db.execute(
-        select(AcceptanceCaseEvent.comment, AcceptanceCaseEvent.meta)
-        .join(AcceptanceCase, AcceptanceCaseEvent.case_id == AcceptanceCase.id)
-        .where(AcceptanceCase.village_id == sub.village_id, AcceptanceCase.authority == sub.authority,
-               AcceptanceCaseEvent.comment.isnot(None))
-        .order_by(AcceptanceCaseEvent.id)
-    ).all()
-    for text, meta in events:
-        meta = meta or {}
-        if (meta.get("filing") or {}).get("submission_id") == sub.id or meta.get("submission_id") == sub.id:
-            return text
-    return next((t.comment for t in sub.technologies if t.comment), None)
-
-
-def _why(db: Session, sub: AcceptanceSubmission) -> dict | None:
-    """A rejection's reason and owner: as decided, else as the contractor filed."""
-    decided = db.execute(
-        select(AcceptanceCaseEvent, AcceptanceRejectionCategory)
-        .join(AcceptanceCase, AcceptanceCaseEvent.case_id == AcceptanceCase.id)
-        .join(AcceptanceRejectionCategory, AcceptanceCaseEvent.category_id == AcceptanceRejectionCategory.id)
-        .where(AcceptanceCase.village_id == sub.village_id, AcceptanceCase.authority == sub.authority,
-               AcceptanceCaseEvent.kind == EVENT_REJECTED)
-    ).all()
-    for event, category in decided:
-        meta = event.meta or {}
-        if meta.get("submission_id") == sub.id:
-            return {"reason": category.label,
-                    "owner": meta.get("basket_owner") or owner_name(meta.get("owner_role"))}
-    filed = proposals(db, [(sub.id, sub.village_id)]).get(sub.id)
-    return {"reason": filed.category.label, "owner": owner_name(filed.owner_role)} if filed else None
-
-
-def filing_detail(db: Session, user: User, submission_id: int) -> dict | None:
-    """One round the user may read, with files, comment and chain; None if not."""
-    found = db.execute(
-        select(AcceptanceSubmission, Village, Site.site_code, Province.name)
-        .join(Village, AcceptanceSubmission.village_id == Village.id)
-        .join(WorkItem, Village.work_item_id == WorkItem.id)
-        .join(Site, WorkItem.site_id == Site.id)
-        .outerjoin(Province, Site.province_id == Province.id)
-        .where(AcceptanceSubmission.id == submission_id,
-               AcceptanceSubmission.review_status != REVIEW_WITHDRAWN,
-               AcceptanceSubmission.village_id.in_(_readable_villages(db, user)))
-    ).first()
-    if found is None:
+def filing_detail(db: Session, user: User, filing_id: int) -> dict | None:
+    """One result the user may read, with files, comment and story; None if not."""
+    filed = F.readable(db, user, filing_id)
+    if filed is None:
         return None
-    sub, village, site, province = found
-    chain = list(db.execute(
-        select(AcceptanceSubmission)
-        .where(AcceptanceSubmission.village_id == sub.village_id,
-               AcceptanceSubmission.authority == sub.authority,
-               AcceptanceSubmission.review_status != REVIEW_WITHDRAWN)
-        .order_by(AcceptanceSubmission.round_no, AcceptanceSubmission.submitted_at, AcceptanceSubmission.id)
-    ).scalars())
-    names = _people(db, chain)
-    files = db.execute(
-        select(AcceptanceEvidence).where(AcceptanceEvidence.submission_id == sub.id)
-        .order_by(AcceptanceEvidence.id)
-    ).scalars().all()
+    book = F.read_notes(db, filed.authority, [filed])
+    ((_filed, row),) = _rows(db, [filed], book)
+    why = book.why(filed)
     return {
-        **row_out(sub, village, site, province, names),
-        "comment": _comment(db, sub),
-        "why": _why(db, sub),
-        "evidence": [evidence_file(f) for f in files],
-        "chain": chain_steps(chain, names),
+        **row,
+        "comment": book.comment(filed),
+        "why": why.out() if why else None,
+        "category": why.category.code if why else None,
+        "owner_role": why.owner_role if why else None,
+        "evidence": [] if filed.is_cpm else _files(db, filed.id),
+        "can_correct": correction.may_correct(db, user, filed, book),
+        "chain": village_story.build(db, filed.authority, filed.village_id),
     }

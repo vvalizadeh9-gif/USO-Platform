@@ -10,6 +10,7 @@ const TILES = {
   returned: { tone: 'danger', icon: 'undo' },
   dt_sent_back: { tone: 'danger', icon: 'undo' },
   recovery_returned: { tone: 'danger', icon: 'undo' },
+  corrected: { tone: 'waiting', icon: 'undo' },
   rejected: { tone: 'danger', icon: 'close' },
   approved: { tone: 'success', icon: 'checkmark' },
   dt_confirmed: { tone: 'success', icon: 'checkmark' },

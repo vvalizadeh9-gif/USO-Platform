@@ -760,22 +760,27 @@ def withdraw(db: Session, *, submission: AcceptanceSubmission) -> AcceptanceSubm
 def _project(db: Session, submission: AcceptanceSubmission) -> None:
     """Write a validated submission through to the ``acceptances`` table.
 
-    This is the only path by which a verdict reaches the table the Acceptance
-    dashboard counts.
+    This is the path by which a filed verdict reaches the table the Acceptance
+    dashboard counts; a correction (UEP-104) writes through the same function.
     """
-    village = submission.village
-    authority = submission.authority.lower()
-    by_tech = {a.technology: a for a in village.acceptances}
+    project_results(submission.village, submission.authority,
+                    {t.technology: t.claimed_status for t in submission.technologies}, submission.letter_date)
 
-    for claim in submission.technologies:
-        row = by_tech.get(claim.technology)
+
+def project_results(village: Village, authority: str, results: dict[str, str], letter_date: date | None) -> None:
+    """Write a letter's results, technology by technology, to the village's
+    ``acceptances``: decided in the app, dated by the letter. Caller commits."""
+    side = authority.lower()
+    by_tech = {a.technology: a for a in village.acceptances}
+    for tech, result in results.items():
+        row = by_tech.get(tech)
         if row is None:
-            row = Acceptance(technology=claim.technology)
+            row = Acceptance(technology=tech)
             village.acceptances.append(row)
-            by_tech[claim.technology] = row
-        setattr(row, f"{authority}_status", claim.claimed_status)
-        setattr(row, f"{authority}_date", submission.letter_date)
-        setattr(row, f"{authority}_source", SOURCE_APP)
+            by_tech[tech] = row
+        setattr(row, f"{side}_status", result)
+        setattr(row, f"{side}_date", letter_date)
+        setattr(row, f"{side}_source", SOURCE_APP)
 
 
 def review(

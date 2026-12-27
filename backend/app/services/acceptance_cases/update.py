@@ -9,12 +9,14 @@ The three choices, for one village or many in one transaction:
   coordinator's lands at once, a contractor's goes to ICT/CRA validation and
   the case moves when a coordinator confirms it (``validation_link``).
 
-A comment is required on every save. A save carrying a ``request_id`` that
+A comment is required on every save but an approval, where it is optional
+(UEP-104): an approved village needs no explanation. A save carrying a ``request_id`` that
 was already applied is answered as applied and not repeated.
 
 UEP-32 ``items``: one letter, a result per technology per village. Any
 rejected technology rejects the village; all approved approves it. UEP-82:
-every rejected village has its own reason, owner and comment (``reasons``). UEP-35: a letter may answer only some open technologies
+every rejected village has its own reason, owner and comment (``reasons``);
+UEP-104: an approved one may have a comment too, and the letter needs none. UEP-35: a letter may answer only some open technologies
 (the others stay waiting), and scan and attachments are optional. Items
 with the same outcome, reason, owner and comment are filed together; still
 all or nothing.
@@ -105,12 +107,12 @@ def _authority(raw: str) -> str:
 
 
 def field_errors(req: UpdateRequest) -> list[dict]:
-    """The required fields per choice (§3.1): comment always; category on a
-    rejection; letter number and date on approved or rejected."""
+    """The required fields per choice (§3.1): comment on all but an approval;
+    category on a rejection; letter number and date on approved or rejected."""
     errors = []
     if req.choice not in CHOICES:
         return [{"field": "choice", "code": "invalid"}]
-    if not (req.comment or "").strip():
+    if req.choice != CHOICE_APPROVED and not (req.comment or "").strip():
         errors.append({"field": "comment", "code": "missing"})
     if req.choice == CHOICE_REJECTED and not req.category:
         errors.append({"field": "category", "code": "missing"})
@@ -196,7 +198,7 @@ def save(db: Session, user: User, req: UpdateRequest) -> UpdateOutcome:
                if req.choice == CHOICE_REJECTED else None)
     rows = _rows(db, user, kind, req, authority)
     transitions.lock(db, [r.case_id for r in rows])
-    text = req.comment.strip()
+    text = (req.comment or "").strip()
     if req.choice in NO_LETTER:
         _save_waiting(db, user, rows, req, text, outcome)
     else:
@@ -250,7 +252,7 @@ def _save_letter(db: Session, user: User, rows: list[CaseRow], req: UpdateReques
         items=tuple(letters.LetterItem(r.village_id, claims[r.village_id]) for r in rows),
         partial=partial,
     )
-    ctx = CaseContext(choice=choice, comment=text,
+    ctx = CaseContext(choice=choice, comment=text or None,
                       category_id=verdict.category.id if verdict else None,
                       owner_role=verdict.owner_role if verdict else None, request_id=req.request_id)
     try:
@@ -273,11 +275,9 @@ def item_choice(item: ItemInput) -> str | None:
 
 
 def item_errors(req: UpdateRequest) -> list[dict]:
-    """Comment, letter number and date always; per item a valid result on
-    every tech it names and, when rejected, a category; no village twice."""
+    """Letter number and date always; per item a valid result on every tech it
+    names and, when rejected, a category and a comment; no village twice."""
     errors = []
-    if not (req.comment or "").strip():
-        errors.append({"field": "comment", "code": "missing"})
     if not (req.letter_no or "").strip():
         errors.append({"field": "letter_no", "code": "missing"})
     if not (req.letter_date or "").strip():
@@ -292,9 +292,17 @@ def item_errors(req: UpdateRequest) -> list[dict]:
         seen.add(item.village_id)
         if choice is None:
             errors.append({"field": "techs", "code": "invalid", "village_id": item.village_id})
-        elif choice == CHOICE_REJECTED and not item.category:
-            errors.append({"field": "category", "code": "missing", "village_id": item.village_id})
+        elif choice == CHOICE_REJECTED:
+            errors += _rejection_errors(req, item)
     return errors
+
+
+def _rejection_errors(req: UpdateRequest, item: ItemInput) -> list[dict]:
+    """A rejected village needs its reason and why, in its own words or, on a
+    letter, in the letter's."""
+    given = {"category": item.category, "comment": _item_text(req, item)}
+    return [{"field": name, "code": "missing", "village_id": item.village_id}
+            for name, value in given.items() if not value]
 
 
 def scan_errors(user: User, scan_ids: tuple[str, ...]) -> list[dict]:
@@ -341,7 +349,7 @@ def _item_rows(db: Session, user: User, kind: str, req: UpdateRequest, authority
 
 def _item_text(req: UpdateRequest, item: ItemInput) -> str:
     """The village's own words, else the letter's."""
-    return (item.comment or "").strip() or req.comment.strip()
+    return (item.comment or "").strip() or (req.comment or "").strip()
 
 
 def _item_verdicts(db: Session, user: User, authority: str, req: UpdateRequest) -> dict[int, Verdict]:

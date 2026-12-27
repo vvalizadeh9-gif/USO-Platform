@@ -53,7 +53,7 @@ export function useVillageForm({ row, acts, book }) {
     groupByRule(list).forEach((some, rule) => files.add(rule, some))
   }, [form.act, files]))
 
-  const problems = formProblems(form, row, book, today)
+  const problems = formProblems(form, row, today)
   return {
     form, today, files, drop, put, setPicks, setReason, setAct, problems,
     shown: tried ? { ...problems, ...refused } : refused,
@@ -64,7 +64,7 @@ export function useVillageForm({ row, acts, book }) {
   }
 }
 
-const WRONG = '[aria-invalid="true"], .wk-pick.is-wrong, .av-reasons.is-wrong [tabindex="0"]'
+const WRONG = '[aria-invalid="true"], .wk-pick.is-wrong, .av-reasons.is-wrong [tabindex="0"], .av-say-one.is-wrong'
 /** After a try that failed, the keyboard goes to the first field to fix. */
 export function useFirstWrong(formRef, tries) {
   useEffect(() => { if (tries) formRef.current?.querySelector(WRONG)?.focus() }, [formRef, tries])

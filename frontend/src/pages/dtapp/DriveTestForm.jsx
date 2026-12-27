@@ -8,6 +8,8 @@ import { dtDateError, formatDtDate, parseDtDate, tehranDayOf, tehranTodayIso } f
 import { CardBody, CardButtons, Note, SiteHead } from './CardParts'
 import { DueChip } from './DueChip'
 import { rowsSent, rowsToSend } from './reportRows'
+import { ANSWERS, answerOf } from './sentAnswer'
+import { useSaveFile } from './useSaveFile'
 import { plural } from './words'
 import WhichVillage from './WhichVillage'
 
@@ -120,13 +122,29 @@ export default function DriveTestForm({ row, form, reports, busy, onChange, onAd
   )
 }
 
-/** A drive test that waits for approval: what was sent, with its result. */
+const FOOT_WORDS = { waiting: 'Waiting for approval. The reviewer can send it back.', approved: 'Approved. Nothing left to do here.', sent_back: 'Sent back. The site went back to To do.' }
+
+/** The reviewer's answer and words, over the reports. */
+function Answer({ row }) {
+  const answer = answerOf(row)
+  if (answer === 'waiting') return null
+  const title = [`${ANSWERS[answer].name} by ${row.reviewed_by || 'MTN'}`, formatDtDate(tehranDayOf(row.reviewed_at))].join(', ')
+  return <Note icon={answer === 'approved' ? 'tick' : 'back'} title={title}>{row.review_comment && <span dir="auto">{row.review_comment}</span>}</Note>
+}
+
+/** A drive test that was sent: its reports, and the answer once there is one. */
 export function SentTest({ row }) {
   const rows = useMemo(() => rowsSent(row.villages ?? NO_VILLAGES, row.reports), [row])
+  const save = useSaveFile()
+  const openReport = (villageId) => {
+    const report = row.reports.find((r) => r.village_id === villageId)
+    save(`/drive-tests/evidence/${report.id}/download`, report.name)
+  }
   return (
-    <WorkCard label="Sent drive test" className="dta-drive-card" foot={<p>Waiting for approval. The reviewer can send it back.</p>}
+    <WorkCard label="Sent drive test" className="dta-drive-card" foot={<p>{FOOT_WORDS[answerOf(row)]}</p>}
       head={<SiteHead site={row} history><span className="dta-quiet">Tested {formatDtDate(row.execution_date)}, sent {formatDtDate(tehranDayOf(row.submitted_at))}</span></SiteHead>}>
-      <ReportRoute rows={rows} technologies={technologiesOf(row)} />
+      <Answer row={row} />
+      <ReportRoute rows={rows} technologies={technologiesOf(row)} onOpen={openReport} />
     </WorkCard>
   )
 }

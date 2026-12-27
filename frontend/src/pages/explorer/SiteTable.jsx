@@ -45,6 +45,8 @@ function VillageCount({ row, open, onToggle }) {
 
 const isAddTech = (row) => typeLabel(row.type) === 'Add tech'
 
+const Company = ({ name }) => (name ? <FullText text={name}><Fa>{name}</Fa></FullText> : <span className="xp-none">Not assigned</span>)
+
 /** What stands in each column. */
 const CELLS = {
   site: ({ row, term }) => (
@@ -56,7 +58,8 @@ const CELLS = {
   province: ({ row, term }) => (row.province ? <Marked text={provinceName(row.province)} term={term} /> : <None />),
   villages: (props) => <VillageCount {...props} />,
   tech: ({ row }) => (row.requested_technology.length ? row.requested_technology.join(', ') : <None />),
-  dt_contractor: ({ row }) => (row.dt_contractor ? <FullText text={row.dt_contractor.name}><Fa>{row.dt_contractor.name}</Fa></FullText> : <span className="xp-none">Not assigned</span>),
+  site_contractor: ({ row }) => <Company name={row.site_contractor} />,
+  dt_contractor: ({ row }) => <Company name={row.dt_contractor?.name} />,
   stage: ({ row }) => <StageCell row={row} />,
 }
 

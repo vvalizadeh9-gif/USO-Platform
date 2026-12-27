@@ -20,6 +20,7 @@ import { useChecks, useReasonBook } from './useAcceptanceData'
 import { useArrowKeys } from './useArrowKeys'
 import { useChecking } from './useChecking'
 import { useDebounced } from './useDebounced'
+import { useVillageExport } from './useVillageExport'
 import { HOLD_MS } from './useDeferredSend'
 import '../../styles/acceptance.css'
 
@@ -82,6 +83,7 @@ export default function ValidationPage({ authority }) {
   const { say, message } = useSay()
   const load = useChecks(authority, { ...filters, q: useDebounced(query) })
   const book = useReasonBook(authority)
+  const file = useVillageExport('validation', { authority, part, contractor_id: filters.contractor, region_id: filters.region, q: query })
   const checking = useChecking({ authority, load, say })
   const { rows, ticks, setTicks, form, setForm, entry } = checking
   const { data, error, reload } = load
@@ -119,7 +121,7 @@ export default function ValidationPage({ authority }) {
     askBack: (some) => { choose(some[0]); setForm({ kind: 'back', rows: some }) },
   }
   return (
-    <InsightsPage title={title} className="av-page" find={{ hint: 'Village, code, site or letter', value: query, onChange: setQuery }} filters={data && (
+    <InsightsPage title={title} className="av-page" {...file} find={{ hint: 'Village, code, site or letter', value: query, onChange: setQuery }} filters={data && (
       <>
         {hasFilter && <ClearButton onClear={() => setFilters(NO_FILTERS)} />}
         <AllOrOne label="Contractor" all="All contractors" options={data.contractors} value={filters.contractor} onChange={setFilter('contractor')} />

@@ -419,6 +419,9 @@ def _site_params(
     owner_role_id: int | None = Query(
         None, description="Sites with an open fix owned by this role"
     ),
+    q: str | None = Query(
+        None, max_length=120, description="Site ID, province, village name or village ID"
+    ),
     sort: str | None = Query(
         None, description="A sortable column, '-' prefixed for descending"
     ),
@@ -434,6 +437,7 @@ def _site_params(
         "month": month,
         "overdue": overdue,
         "owner_role_id": owner_role_id,
+        "q": q,
         "sort": sort,
     }
 

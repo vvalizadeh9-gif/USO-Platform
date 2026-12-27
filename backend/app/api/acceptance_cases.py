@@ -11,23 +11,28 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.api.exports import recorded
 from app.core.access import (
     RESULTS_TAB,
     VALIDATION_TAB,
     Area,
     Feature,
     allows_any,
+    check,
     check_any,
     require_access,
     require_any,
     results_tabs,
 )
 from app.core.database import get_db
+from app.core.deps import PM
 from app.models.acceptance_case import AcceptanceCase, STATE_APPROVED, STATE_REJECTED
 from app.models.reference import User
 from app.services import evidence_store
 from app.services.acceptance_cases import (
+    correction,
     counts,
+    filed,
     filings,
     history,
     inbox,
@@ -39,8 +44,11 @@ from app.services.acceptance_cases import (
     scope,
     update,
 )
+from app.services import village_export
+from app.services import acceptance_validation as validation
 from app.services.acceptance_cases.scope import CaseRow
 from app.services.evidence_files import file_headers
+from app.services.home_export import XLSX_MEDIA_TYPE
 
 
 router = APIRouter(tags=["acceptance-cases"])
@@ -178,14 +186,15 @@ def _box(row: CaseRow, latest: dict | None, approved_on) -> dict:
 @router.get("/acceptance/filings")
 def get_filings(
     authority: str = Query(..., description="ICT|CRA"),
-    month: str | None = Query(None, max_length=7, description="YYYY-MM, Gregorian"),
+    month: str | None = Query(None, max_length=7, description="YYYY-MM, Gregorian, or all"),
     status: str = Query("all", max_length=12),
     q: str | None = Query(None, max_length=200),
     cursor: str | None = Query(None, max_length=80),
     db: Session = Depends(get_db),
     user: User = Depends(require_filing),
 ) -> dict:
-    """UEP-41: Filing's History tab, one month of filing rounds, newest first."""
+    """UEP-41: Filing's History tab, newest first. UEP-104: filed in UEP or
+    given by a CPM file (``source``; its ``submission_id`` is negative)."""
     try:
         qy = filings.Query(_authority(user, authority), filings.parse_month(month, counts.clock(db).today),
                            status, q, cursor)
@@ -198,7 +207,7 @@ def get_filings(
 
 @router.get("/acceptance/filings/{submission_id}")
 def get_filing(submission_id: int, db: Session = Depends(get_db), user: User = Depends(require_story)) -> dict:
-    """One filing round, read-only: files, comment and its chain of rounds."""
+    """One result with its files and comment, and the village's whole story."""
     try:
         out = filings.filing_detail(db, user, submission_id)
     except scope.ScopeError as exc:
@@ -207,6 +216,83 @@ def get_filing(submission_id: int, db: Session = Depends(get_db), user: User = D
         raise _error(404, "not_found", "Filing not found")
     _story_authority(user, out["authority"])
     return out
+
+
+class CorrectionIn(BaseModel):
+    """UEP-104: what a recorded result should have been, and why."""
+
+    techs: dict[str, str] = Field(..., max_length=5)
+    letter_no: str | None = Field(None, max_length=120)
+    letter_date: str | None = Field(None, max_length=20)
+    reason: str | None = Field(None, max_length=2000)
+    category: str | None = Field(None, max_length=40)
+    owner: str | None = Field(None, max_length=40)
+    comment: str | None = Field(None, max_length=4000)
+    request_id: str | None = Field(None, max_length=64)
+
+
+@router.post("/acceptance/filings/{submission_id}/correct")
+def post_correction(submission_id: int, payload: CorrectionIn, db: Session = Depends(get_db),
+                    user: User = Depends(require_filing_edit)) -> dict:
+    """A PM or coordinator corrects the result that counts; it applies at once."""
+    try:
+        found = filed.readable(db, user, submission_id)
+        if found is None:
+            raise _error(404, "not_found", "Filing not found")
+        _authority(user, found.authority, "edit")
+        correction.correct(db, user, found, correction.CorrectionRequest(**payload.model_dump()))
+    except scope.ScopeError as exc:
+        raise _error(403, "forbidden", str(exc)) from None
+    except update.UpdateError as exc:
+        raise _refused(db, exc) from None
+    db.commit()
+    return {"submission_id": submission_id}
+
+
+# --------------------------------------------------------------------------
+# Export: one row per village (UEP-104)
+# --------------------------------------------------------------------------
+def _export_authority(user: User, view: str, raw: str) -> str:
+    """The authority asked for, when the caller has the page that is exported."""
+    if view != village_export.VIEW_VALIDATION:
+        return _authority(user, raw)
+    value = (raw or "").upper().strip()
+    if value not in VALIDATION_TAB:
+        raise _error(400, "invalid_authority", "authority must be ICT or CRA")
+    check(user, VALIDATION_TAB[value])
+    return value
+
+
+@router.get("/acceptance/village-list/export.xlsx",
+            dependencies=[Depends(require_access(Feature.EXPORTS)), recorded("Acceptance villages", "Acceptance")])
+def export_villages(
+    authority: str = Query(..., description="ICT|CRA"),
+    view: str = Query(..., max_length=12, description="todo|history|validation|basket"),
+    bucket: str | None = Query(None, max_length=20),
+    part: str | None = Query(None, max_length=20),
+    month: str | None = Query(None, max_length=7),
+    status: str = Query("all", max_length=12),
+    contractor_id: int | None = None,
+    region_id: int | None = None,
+    q: str | None = Query(None, max_length=4000),
+    db: Session = Depends(get_db),
+    user: User = Depends(require_story),
+) -> Response:
+    """The villages an Acceptance page shows now, with its own filters."""
+    if region_id is not None and user.role.name != PM:
+        raise _error(403, "forbidden_filter", "The region filter is the PM's")
+    ask = village_export.Ask(_export_authority(user, view, authority), view, bucket, part, month, status,
+                             contractor_id, region_id, q)
+    try:
+        content = village_export.build(db, user, ask)
+    except scope.ScopeError as exc:
+        raise _error(403, "forbidden", str(exc)) from None
+    except (filings.FilingsError, village_export.ExportError) as exc:
+        raise _error(400, "invalid_filter", str(exc)) from None
+    except validation.ValidationError as exc:
+        raise _error(exc.status, exc.code, str(exc)) from None
+    return Response(content, media_type=XLSX_MEDIA_TYPE,
+                    headers=file_headers(village_export.filename(ask), inline=False))
 
 
 @router.get("/acceptance/cases/{village_id}")

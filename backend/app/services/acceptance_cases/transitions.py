@@ -8,6 +8,7 @@ Three states, and the moves between them (§4.2):
              --fixed------>  waiting  (approved: back to the contractor)
              --recovery_returned--> rejected (same owner, days go on)
     rejected --approved/rejected / reason or owner change--> as above
+    any      --corrected-->  what the corrected result says (UEP-104)
 
 Entering a state or a new owner's basket restarts ``state_since``; a comment,
 a recovery and a new reason with the same owner do not. Callers check who may
@@ -26,6 +27,7 @@ from app.models.acceptance_case import (
     EVENT_APPROVED,
     EVENT_BASKET_CHANGED,
     EVENT_COMMENT,
+    EVENT_CORRECTED,
     EVENT_FIXED,
     EVENT_RECOVERED,
     EVENT_RECOVERY_RETURNED,
@@ -119,7 +121,7 @@ def _enter(case: AcceptanceCase, state: str, basket_role: str | None,
     case.recovery_since = None
 
 
-def comment(db: Session, case: AcceptanceCase, actor: User, text: str, *,
+def comment(db: Session, case: AcceptanceCase, actor: User, text: str | None, *,
             request_id: str | None = None, meta: dict | None = None,
             letter: Letter | None = None) -> AcceptanceCaseEvent:
     return _event(db, case, EVENT_COMMENT, actor, comment=text, request_id=request_id,
@@ -206,3 +208,24 @@ def apply_verdict(db: Session, case: AcceptanceCase, actor: User, side_status: s
                basket_owner=basket_owner, request_id=request_id, meta=meta)
         return True
     return False
+
+
+_STATE_OF = {"Approved": STATE_APPROVED, "Rejected": STATE_REJECTED}
+
+
+def correct(db: Session, case: AcceptanceCase, actor: User, verdict: str, *, category_id: int | None,
+            owner_role: str | None, letter: Letter, reason: str, meta: dict,
+            request_id: str | None = None) -> None:
+    """A recorded result was wrong: the case is where the right one puts it.
+    The days restart only when the state or the owner changes."""
+    state = _STATE_OF.get(verdict, STATE_WAITING)
+    owner = {STATE_WAITING: BASKET_CONTRACTOR, STATE_REJECTED: owner_role}.get(state)
+    category = category_id if state == STATE_REJECTED else None
+    if (state, owner) != (case.state, case.basket_role):
+        _enter(case, state, owner, category)
+    case.category_id = category
+    event = _event(db, case, EVENT_CORRECTED, actor, comment=reason, letter=letter, category_id=category_id,
+                   request_id=request_id, meta={**meta, "owner_role": owner_role})
+    # The column's default is cut to the second, so a correction made at once
+    # would stand before the result it corrects.
+    event.created_at = _now()

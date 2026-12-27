@@ -10,9 +10,10 @@ import {
 import {
   blankForm, footLine, formProblems, isChanged, isCommentOnly, letterBody, partOfResult, problemLine, saveLabel, serverProblems,
 } from './formModel'
+import { blankCorrection, correctionBody, correctionLine, correctionProblems, isTouched } from './correctModel'
 import { appendPage, monthOptions } from './historyModel'
 import { fileTabs, filesOf } from './letterFileModel'
-import { blankMany, manyProblems, pastedLines, suggestionsFor, withFound, withoutRow } from './letterModel'
+import { blankMany, manyProblems, onlyComment, pastedLines, suggestionsFor, withFound, withoutRow } from './letterModel'
 import { ownerOn, reasonBook } from './reasonModel'
 import {
   CONTRACTOR, MTN, READER, TEAM, actsOf, canFill, outcomeOf, recoveryStep, rowAfter, rowsInPart, statusOf, togglePick, viewerOf,
@@ -106,7 +107,7 @@ describe('reasons and owners', () => {
 })
 
 describe('the form of one village', () => {
-  const problems = (form, row = rejected) => formProblems(form, row, book, TODAY)
+  const problems = (form, row = rejected) => formProblems(form, row, TODAY)
 
   it('asks for the letter, the reason and the comment of a rejection', () => {
     const form = { ...blankForm(rejected, 'letter'), picks: { '4G': 'rejected' } }
@@ -118,7 +119,7 @@ describe('the form of one village', () => {
   })
   it('needs words for “Other” and for a recovery', () => {
     const other = { ...blankForm(rejected, 'owner'), category: 'ict_other', owner: 'NwgPlanning' }
-    expect(problems(other)).toEqual({ comment: 'Write the reason.' })
+    expect(problems(other)).toEqual({ comment: 'Add a comment.' })
     expect(problems(blankForm(rejected, 'recover'))).toEqual({ comment: 'Write what was fixed.' })
   })
   it('waits for the files', () => {
@@ -177,13 +178,18 @@ describe('Fill by letter', () => {
     expect(letter.picks[1]).toEqual({ '3G': 'approved', '4G': 'approved' })
     expect(withoutRow(letter, 1)).toMatchObject({ rows: [], picks: {} })
   })
-  it('wants a full reason for each rejected village', () => {
+  it('wants a reason and a comment for each rejected village, none for an approved one', () => {
     const letter = { ...withFound({ ...blankMany(), ...LETTER }, { villages: [rejected], refused: [] }), picks: { 1: { '4G': 'rejected' } } }
-    expect(manyProblems(letter, book, TODAY)).toEqual({ whys: '1 rejected village needs a full reason.' })
+    expect(manyProblems(letter, TODAY)).toEqual({ whys: '1 rejected village needs a reason and a comment.' })
     const why = { category: 'ict_other', owner: 'NwgPlanning', comment: '' }
-    expect(manyProblems({ ...letter, whys: { 1: why } }, book, TODAY)).toHaveProperty('whys')
-    expect(manyProblems({ ...letter, whys: { 1: { ...why, comment: 'Mast' } } }, book, TODAY)).toEqual({})
-    expect(Object.keys(manyProblems(blankMany(), book, TODAY))).toEqual(['no', 'date', 'rows', 'comment'])
+    expect(manyProblems({ ...letter, whys: { 1: why } }, TODAY)).toHaveProperty('whys')
+    expect(manyProblems({ ...letter, whys: { 1: { ...why, comment: 'Mast' } } }, TODAY)).toEqual({})
+    expect(Object.keys(manyProblems(blankMany(), TODAY))).toEqual(['no', 'date', 'rows'])
+  })
+  it('keeps the comment of a village that becomes approved, not its reason', () => {
+    const whys = { 1: { category: 'ict_other', owner: 'NwgPlanning', comment: 'Mast' }, 2: { category: 'ict_other', owner: 'NwgPlanning', comment: ' ' } }
+    expect(onlyComment(whys, 1)[1]).toEqual({ category: '', owner: '', comment: 'Mast' })
+    expect(onlyComment(whys, 2)).toEqual({ 1: whys[1] })
   })
   it('suggests sites with all their villages, and none that cannot be filled', () => {
     const rows = [rejected, { ...rejected, village_id: 2, village_code: '2316001' }, { ...rejected, village_id: 3, village_code: '2316002', in_validation: true }]
@@ -254,5 +260,34 @@ describe('history and letter files', () => {
     expect(fileTabs(files).map((t) => t.label)).toEqual(['Scan 1', 'Scan 2', 'Excel'])
     expect(rowOfVillage({ rows: [['Village'], ['2316000 ']] }, '2316000')).toBe(1)
     expect(rowOfVillage(null, '1')).toBe(-1)
+  })
+})
+
+describe('correcting a confirmed result', () => {
+  const filing = {
+    techs: [{ tech: '3G', result: 'approved' }, { tech: '4G', result: 'approved' }], category: null, owner_role: null,
+    letter_no: '9871', letter_date: '2026-12-01', comment: null,
+  }
+  const was = blankCorrection(filing)
+  const toRejected = { ...was, picks: { '3G': 'approved', '4G': 'rejected' } }
+
+  it('starts with the filing as it stands, and has nothing to save', () => {
+    expect(was).toMatchObject({ picks: { '3G': 'approved', '4G': 'approved' }, no: '9871', date: '1405/09/10', comment: '' })
+    expect(isTouched(was, was)).toBe(false)
+    expect(correctionProblems({ ...was, reason: 'Typing mistake' }, was, TODAY)).toEqual({ nothing: 'Nothing is changed yet' })
+  })
+  it('always wants to know why, and a full reason for a rejection', () => {
+    expect(correctionProblems({ ...was, no: '9872' }, was, TODAY)).toEqual({ reason: 'Write why it is corrected.' })
+    expect(Object.keys(correctionProblems(toRejected, was, TODAY))).toEqual(['category', 'comment', 'reason'])
+  })
+  it('says what the correction does, and sends only what the letter says', () => {
+    expect(correctionLine({ ...was, no: '9872' }, was).text).toBe('Takes effect at once')
+    expect(correctionLine(toRejected, was).tone).toBe('bad')
+    expect(correctionLine(was, toRejected).tone).toBe('good')
+    const form = { ...toRejected, category: 'ict_coverage', owner: 'NwgPlanning', comment: ' far ', reason: ' Wrong letter ' }
+    expect(correctionProblems(form, was, TODAY)).toEqual({})
+    expect(correctionBody(form, 'r1')).toEqual({
+      techs: form.picks, letter_no: '9871', letter_date: '2026-12-01', category: 'ict_coverage', owner: 'NwgPlanning', comment: 'far', reason: 'Wrong letter', request_id: 'r1',
+    })
   })
 })

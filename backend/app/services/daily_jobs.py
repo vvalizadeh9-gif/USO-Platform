@@ -9,6 +9,8 @@ no quota for one).
   bypassed the listener that normally keeps it current.
 * Email Rollout today to its subscribers on Monday from 08:00 Tehran (UEP-55),
   once a week each.
+* Read the CPM workbooks imported before UEP-104 into the CPM history of ICT
+  and CRA, each once (services/cpm_acceptance_history.py).
 * Email the admins about a new problem on System health, and when it is over
   (services/system_alerts.py).
 
@@ -85,12 +87,29 @@ def run_once(db: Session, now: datetime | None = None) -> dict | None:
             "expired_previews": expired_previews, "rollout_emails": rollout_emails, "alerts": alerts}
 
 
+def read_kept_cpm_files(db: Session) -> int:
+    """Every kept CPM workbook that is not in the ICT and CRA history yet, one
+    transaction each. After the first round there is nothing left to read."""
+    from app.services import cpm_acceptance_history
+
+    read = 0
+    while _take_lock(db) and (batch := cpm_acceptance_history.next_unread(db)) is not None:
+        changed = cpm_acceptance_history.read_kept_file(db, batch)
+        db.commit()
+        read += 1
+        log.info("a kept CPM file was read into the history",
+                 extra={"batch_id": batch.id, "count": changed})
+    db.rollback()
+    return read
+
+
 def _run_in_thread() -> None:
     from app.core.database import SessionLocal
 
     db = SessionLocal()
     try:
         run_once(db)
+        read_kept_cpm_files(db)
     except Exception:  # noqa: BLE001 - one bad round must not stop the loop
         db.rollback()
         log.exception("daily jobs failed; will retry next round")

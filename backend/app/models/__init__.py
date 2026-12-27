@@ -42,6 +42,7 @@ from app.models.health_check import (
     HcTaskVillage,
 )
 from app.models.budget import BudgetFile
+from app.models.cpm_acceptance import CpmAcceptanceRecord
 from app.models.data_import import ImportBatch, ImportChange, ImportRow
 from app.models.kpi import ProvinceMapping
 from app.models.mojri import MojriImportRun, MojriTrackerStatus
@@ -124,6 +125,7 @@ __all__ = [
     "AcceptanceSubmission",
     "AcceptanceSubmissionTech",
     "AuditLog",
+    "CpmAcceptanceRecord",
     "CpmChangeRequest",
     "CpmImportBatch",
     "Letter",

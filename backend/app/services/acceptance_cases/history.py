@@ -22,6 +22,7 @@ from app.models.acceptance_case import (
     EVENT_APPROVED,
     EVENT_BASKET_CHANGED,
     EVENT_COMMENT,
+    EVENT_CORRECTED,
     EVENT_CREATED,
     EVENT_FIXED,
     EVENT_RECOVERED,
@@ -205,6 +206,11 @@ def _event_step(e: AcceptanceCaseEvent, row: CaseRow, names: dict, labels: dict,
         return _filed_step(e, day, actor, letter, rounds or {})
     if e.kind == EVENT_COMMENT and meta.get("returned_submission"):
         return _returned_step(e, day, actor, (roles or {}).get(e.actor_user_id), rounds or {})
+    if e.kind == EVENT_CORRECTED:
+        return Step(e.kind, f"Corrected by {actor or 'MTN'}", day, status=meta["was"] != meta["result"],
+                    actor=actor, note=e.comment, meta={"changes": meta["changes"]})
+    if e.kind == EVENT_COMMENT and e.comment is None:
+        return Step(e.kind, "Letter recorded", day, status=False, actor=actor, letter=letter)
     if e.kind == EVENT_COMMENT:
         title = f"Comment · {actor}" if actor else "Comment"
         return Step(e.kind, title, day, status=False, actor=actor, note=e.comment)
@@ -289,15 +295,23 @@ def latest_comment(db: Session, case_ids: list[int]) -> dict[int, dict]:
 
 
 def latest_rejection(db: Session, case_ids: list[int]) -> dict[int, dict]:
-    """Each rejected case's latest rejection: when, and the words with it."""
+    """Each rejected case's latest rejection, as corrected since: when, and
+    the words with it."""
     if not case_ids:
         return {}
-    rows = db.execute(
-        select(AcceptanceCaseEvent.case_id, AcceptanceCaseEvent.comment, AcceptanceCaseEvent.created_at)
-        .where(AcceptanceCaseEvent.case_id.in_(case_ids), AcceptanceCaseEvent.kind == EVENT_REJECTED)
+    out: dict[int, dict] = {}
+    for event in db.scalars(
+        select(AcceptanceCaseEvent)
+        .where(AcceptanceCaseEvent.case_id.in_(case_ids),
+               AcceptanceCaseEvent.kind.in_((EVENT_REJECTED, EVENT_CORRECTED)))
         .order_by(AcceptanceCaseEvent.id)
-    ).all()
-    return {case_id: {"comment": text, "at": _iso(at)} for case_id, text, at in rows}
+    ):
+        corrected = event.meta if event.kind == EVENT_CORRECTED else None
+        if corrected and corrected["result"] != "rejected":
+            continue
+        out[event.case_id] = {"comment": corrected["comment"] if corrected else event.comment,
+                              "at": _iso(event.created_at)}
+    return out
 
 
 def _iso(at: datetime | None) -> str | None:

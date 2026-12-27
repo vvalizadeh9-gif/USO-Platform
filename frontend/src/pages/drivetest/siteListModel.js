@@ -42,7 +42,7 @@ export const filtersFor = (bucket) => FILTERS_FOR_BUCKET[bucket] ?? []
 export const FIGURE_FILTERS = ['category', 'age_band', 'stage', 'overdue']
 
 /** Everything the page keeps in the address. */
-export const FILTER_PARAMS = ['bucket', 'category', 'age_band', 'stage', 'contractor_id', 'province_id', 'year', 'month', 'overdue', 'owner_role_id', 'sort']
+export const FILTER_PARAMS = ['bucket', 'q', 'category', 'age_band', 'stage', 'contractor_id', 'province_id', 'year', 'month', 'overdue', 'owner_role_id', 'sort']
 
 /** One parameter, two clocks: an ongoing site waits, a problematic one is stuck. */
 export const ageName = (bucket) => ({ problematic: 'Stuck for', assigned_done: 'Time to test' })[bucket] ?? 'Waiting'

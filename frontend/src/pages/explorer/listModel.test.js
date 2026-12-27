@@ -76,8 +76,8 @@ describe('the list’s words', () => {
     expect(province.choices({ provinces: [{ id: 3, name: 'کرمان' }] })).toEqual([{ value: '3', label: 'Kerman' }])
     expect(type.choices(null)).toEqual([])
     expect(filterFieldsFor(true).map((f) => f.key)).toEqual(['stage', 'province', 'type', 'tech'])
-    expect(columnsFor(true).map((c) => c.label)).toEqual(['Site', 'Province', 'Villages', 'Technology', 'Stage'])
-    expect(columnsFor(false)).toHaveLength(6)
+    expect(columnsFor(true).map((c) => c.label)).toEqual(['Site', 'Province', 'Villages', 'Technology', 'Site contractor', 'Stage'])
+    expect(columnsFor(false)).toHaveLength(7)
   })
 })
 
