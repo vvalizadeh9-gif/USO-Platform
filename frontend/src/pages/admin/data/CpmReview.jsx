@@ -7,10 +7,10 @@ import { ChangeList, Go, Quiet } from '../kit/parts'
 import { plural } from '../kit/words'
 import Review from './Review'
 import { changeRow, decisionOf, keyOf, takeWords } from './changes'
-import { sendFile } from './files'
+import { sendHeld } from './files'
 
 /** The monthly CPM file. The sites that differ are decided here, with the import. */
-export default function CpmReview({ file, preview, onDone, onCancel }) {
+export default function CpmReview({ file, upload, preview, onSaving = () => {}, onDone, onCancel }) {
   const { user } = useAuth()
   const { say, fail } = useAdmin()
   const [rows, setRows] = useState(() => preview.changes.map((c) => changeRow(c)))
@@ -18,8 +18,9 @@ export default function CpmReview({ file, preview, onDone, onCancel }) {
   const canDecide = can(user, F.CPM_CHANGE_REQUESTS, 'edit')
   const bring = async () => {
     setBusy(true)
+    onSaving(true)
     try {
-      const done = await sendFile('/admin/cpm/import', file)
+      const done = await sendHeld('/admin/cpm/import', file, upload)
       if (rows.length && canDecide) {
         // The import leaves the differences waiting; the answers given here close them.
         const { data: waiting } = await api.get('/admin/cpm/change-requests')
@@ -28,8 +29,8 @@ export default function CpmReview({ file, preview, onDone, onCancel }) {
         if (decisions.length) await api.post('/admin/cpm/change-requests/decide', { decisions })
       }
       say(`The CPM file is in: ${plural(done.new_count, 'new site')}`)
-      onDone()
-    } catch (err) { fail(err); setBusy(false) }
+      onDone({ title: 'The CPM file is in', facts: [[done.new_count, 'new sites'], [done.new_villages_count, 'new villages']] })
+    } catch (err) { fail(err); setBusy(false); onSaving(false) }
   }
   const warnings = [...preview.header_warnings, ...(preview.skipped_satellite ? [`${plural(preview.skipped_satellite, 'satellite row')} left out, as always.`] : [])]
   return (

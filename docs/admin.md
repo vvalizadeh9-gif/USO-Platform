@@ -78,7 +78,11 @@ Drop any file. UEP recognises which one it is (`POST /admin/files/recognise`), r
 | Mojri | PM | |
 | Allocated budget, price book, extra costs, ICT depreciated list | PM | takes the place of the last one; taken out again from Budget > Sources |
 
-**Brought in** lists every file, with the file itself and what it changed. The templates are on the same page.
+**Bring in** has four steps across the top (Upload, Read, Compare, Bring in), the upload card and the templates beside it. The card shows how much of the file has gone, then what the server is doing, then what the file changes; nothing is saved until **Bring it in**.
+
+**History** (`/admin/data?view=history`) lists every file that was brought in, newest first, with its size, what came with it, who and when, and a button for the file itself. It can be narrowed to CPM, drive tests, ICT letters, CRA letters or budget files; each person sees the kinds they may see. Drive tests and letters are taken out here.
+
+A CPM file travels to the server once: recognising it holds it (`upload` in the answer), and the check and the import name it. A held file that no import keeps is removed by the cleanup job after its grace period.
 
 **Erase** (Admin only) needs the exact words, typed. *Erase CPM data* removes the sites, the villages, the work on them, the letters and the imports; *Erase all data* also removes files, notifications, snapshots and the audit log. Users, roles, provinces, contractors and settings stay. Neither can be undone.
 

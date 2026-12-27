@@ -230,10 +230,12 @@ def listing(db: Session) -> list[dict]:
     """Every source, with its files from the newest down; the first is in use."""
     files = db.execute(select(BudgetFile, User).outerjoin(User, User.id == BudgetFile.uploaded_by)
                        .order_by(BudgetFile.id.desc())).all()
+    sizes = evidence_store.sizes(db, [f.file_sha256 for f, _user in files])
     out = []
     for source in S.SOURCES.values():
         own = [{"id": f.id, "filename": f.filename, "summary": f.summary, "rows": f.row_count, "by": _name(u),
-                "at": f.uploaded_at, "taken_out": f.taken_out_at is not None} for f, u in files if f.source == source.key]
+                "at": f.uploaded_at, "taken_out": f.taken_out_at is not None,
+                "size_bytes": sizes.get(f.file_sha256)} for f, u in files if f.source == source.key]
         out.append({"source": source.key, "name": source.name, "template": source.template,
                     "current": next((f for f in own if not f["taken_out"]), None), "files": own})
     return out

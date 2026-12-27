@@ -26,17 +26,18 @@ function warningsOf(data) {
 }
 
 /** Mojri's list of the villages it has. */
-export default function MojriReview({ file, preview, onDone, onCancel }) {
+export default function MojriReview({ file, preview, onSaving = () => {}, onDone, onCancel }) {
   const { say, fail } = useAdmin()
   const [day, setDay] = useState('')
   const [busy, setBusy] = useState(false)
   const bring = async () => {
     setBusy(true)
+    onSaving(true)
     try {
       const done = await sendFile('/mojri/import/commit', file, { digest: preview.digest, ...(day && { file_date: day }) })
       say(`The Mojri list is in: ${plural(done.villages_matched ?? done.matched_rows, 'village')}`)
       onDone()
-    } catch (err) { fail(err); setBusy(false) }
+    } catch (err) { fail(err); setBusy(false); onSaving(false) }
   }
   return (
     <Review title="This is a Mojri list" file={file} warnings={warningsOf(preview)}

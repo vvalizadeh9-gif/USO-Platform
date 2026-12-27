@@ -29,17 +29,18 @@ function warningsOf(p) {
 }
 
 /** A file of the Budget page: what it changes, or the rows to correct first. */
-export default function BudgetReview({ file, preview: p, onDone, onCancel }) {
+export default function BudgetReview({ file, preview: p, onSaving = () => {}, onDone, onCancel }) {
   const { say, fail } = useAdmin()
   const [busy, setBusy] = useState(false)
   const wrong = p.error_count > 0
   const bring = async () => {
     setBusy(true)
+    onSaving(true)
     try {
       await sendFile('/budget/sources/commit', file, { digest: p.digest })
       say(`${p.name}: ${p.after}`)
       onDone()
-    } catch (err) { fail(err); setBusy(false) }
+    } catch (err) { fail(err); setBusy(false); onSaving(false) }
   }
   return (
     <Review title={p.name} file={file} warnings={wrong ? [] : warningsOf(p)}
