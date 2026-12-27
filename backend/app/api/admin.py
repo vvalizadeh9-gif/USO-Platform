@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Literal
 
 from alembic.script import ScriptDirectory
-from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy import and_, case, func, not_, or_, select, text
 from sqlalchemy.orm import Session
@@ -93,7 +93,20 @@ def read_cpm_upload(file: UploadFile) -> bytes:
     return content
 
 
-def refuse_cpm_file(db: Session, file: UploadFile, exc: Exception) -> HTTPException:
+def cpm_upload(db: Session, file: UploadFile | None, upload: str | None, filename: str | None) -> tuple[bytes, str]:
+    """The workbook and its name: sent with this request, or already held from
+    the step that recognised it (``upload``), so a large file travels once."""
+    if file is not None:
+        return read_cpm_upload(file), file.filename
+    if not upload or not (filename or "").lower().endswith((".xlsx", ".xls")):
+        raise HTTPException(400, "No file was sent")
+    try:
+        return evidence_store.read_upload(db, upload, ("xlsx", "xls")), evidence_store.safe_filename(filename)
+    except evidence_store.FileMissing:
+        raise HTTPException(409, "UEP no longer has this file. Choose it again.") from None
+
+
+def refuse_cpm_file(db: Session, filename: str, exc: Exception) -> HTTPException:
     """A file that is not the workbook it claims to be reached pandas and came
     back as an unhandled 500 with a stack trace -- BadZipFile for anything that
     is not really an .xlsx, or a KeyError for a real workbook without the
@@ -104,7 +117,7 @@ def refuse_cpm_file(db: Session, file: UploadFile, exc: Exception) -> HTTPExcept
     # the logger itself, turning a handled 400 back into an unhandled 500.
     logger.warning(
         "CPM import rejected",
-        extra={"upload_filename": file.filename, "error": str(exc)},
+        extra={"upload_filename": filename, "error": str(exc)},
     )
     return HTTPException(
         400,
@@ -115,20 +128,22 @@ def refuse_cpm_file(db: Session, file: UploadFile, exc: Exception) -> HTTPExcept
 
 @router.post("/cpm/import", response_model=CpmImportSummary)
 def import_cpm(
-    file: UploadFile = File(...),
+    file: UploadFile | None = File(None),
+    upload: str | None = Form(None, max_length=64),
+    filename: str | None = Form(None, max_length=255),
     db: Session = Depends(get_db),
     user: User = Depends(require_access(F.CPM_IMPORT, "edit")),
 ):
     """Upload and process a monthly CPM Excel file."""
-    content = read_cpm_upload(file)
+    content, name = cpm_upload(db, file, upload, filename)
     # Parsed from memory: nothing touches the disk, so the application keeps no
     # state of its own (UEP-20). The original bytes are kept in stored_files,
     # forever, in the import's own transaction.
     service = CpmImportService(db, user_id=user.id)
     try:
-        batch = service.import_file(io.BytesIO(content), file.filename, keep=content)
+        batch = service.import_file(io.BytesIO(content), name, keep=content)
     except Exception as exc:  # noqa: BLE001 -- said in refuse_cpm_file
-        raise refuse_cpm_file(db, file, exc) from None
+        raise refuse_cpm_file(db, name, exc) from None
     return batch
 
 
@@ -145,8 +160,12 @@ def cpm_import_history(
         .order_by(CpmImportBatch.created_at.desc())
         .limit(limit)
     ).all()
+    sizes = evidence_store.sizes(db, [batch.source_sha256 for batch, _who in rows])
     return [
-        CpmImportSummary.model_validate(batch).model_copy(update={"imported_by_name": who.full_name if who else None})
+        CpmImportSummary.model_validate(batch).model_copy(update={
+            "imported_by_name": who.full_name if who else None,
+            "size_bytes": sizes.get(batch.source_sha256),
+        })
         for batch, who in rows
     ]
 

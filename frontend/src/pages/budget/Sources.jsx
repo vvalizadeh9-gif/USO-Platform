@@ -7,6 +7,7 @@ import { FEATURE, can } from '../../lib/access'
 import DropCard from '../admin/data/DropCard'
 import { BUDGET_FILES } from '../admin/data/budgetFiles'
 import { getFile } from '../admin/data/files'
+import useIntake from '../admin/data/useIntake'
 import AdminMessages from '../admin/kit/AdminMessages'
 import { useAdmin } from '../admin/kit/adminContext'
 import { Go, Link, Quiet, Sheet } from '../admin/kit/parts'
@@ -102,6 +103,7 @@ export default function Sources({ toCheck, onChanged }) {
   const [open, setOpen] = useState(null)
   const edits = can(user, FEATURE.BUDGET_SOURCES, 'edit')
   const changed = () => { reload(); onChanged() }
+  const drop = useIntake({ only: 'budget', onDone: changed })
   if (error) return <InsightsFailed onRetry={reload} what="The list of files" />
   if (!data) return <p className="sr-only" role="status">Loading the files</p>
   const source = open && data.find((s) => s.source === open.source), close = () => setOpen(null)
@@ -114,7 +116,7 @@ export default function Sources({ toCheck, onChanged }) {
           <ToCheck items={toCheck} />
           <p className="bu-own"><Glyph name="tick" size={18} />Sites, on-air dates, drive tests and approvals come from UEP itself.</p>
         </section>
-        {edits && <DropCard only="budget" title="Drop a budget file here" onDone={changed}>Allocated budget, price book, extra costs or the sites ICT has depreciated. UEP sees which one it is, and shows you what changes before anything does.</DropCard>}
+        {edits && <DropCard intake={drop} title="Drop a budget file here">Allocated budget, price book, extra costs or the sites ICT has depreciated. UEP sees which one it is, and shows you what changes before anything does.</DropCard>}
       </div>
       {source && (open.what === 'template'
         ? <TemplateSheet source={source} onClose={close} />

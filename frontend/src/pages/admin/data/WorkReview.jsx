@@ -58,7 +58,7 @@ function Errors({ batch }) {
 }
 
 /** Drive tests and ICT or CRA letters, from UEP's own template. */
-export default function WorkReview({ file, preview, onDone, onCancel }) {
+export default function WorkReview({ file, preview, onSaving = () => {}, onDone, onChanged, onCancel }) {
   const { say, fail } = useAdmin()
   const [batch, setBatch] = useState(preview)
   const [busy, setBusy] = useState(false)
@@ -66,11 +66,14 @@ export default function WorkReview({ file, preview, onDone, onCancel }) {
   const what = kindsText(counts)
   const bring = async () => {
     setBusy(true)
+    onSaving(true)
     try {
       await api.post(`/data-import/batches/${batch.id}/apply`)
-      say(`${plural(decisions.to_apply, 'change')} brought in`, async () => { await api.post(`/data-import/batches/${batch.id}/undo`); onDone() })
-      onDone()
-    } catch (err) { fail(err); setBusy(false) }
+      const result = { title: 'The file is in', facts: [[decisions.to_apply, 'changes']] }
+      // Taking it back leaves the card as it is; only the lists are read again.
+      say(`${plural(decisions.to_apply, 'change')} brought in`, async () => { await api.post(`/data-import/batches/${batch.id}/undo`); onChanged?.() })
+      onDone(result)
+    } catch (err) { fail(err); setBusy(false); onSaving(false) }
   }
   const press = () => {
     if (busy) return 'Bringing it in'

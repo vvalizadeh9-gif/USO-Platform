@@ -3,13 +3,13 @@ from __future__ import annotations
 
 import io
 
-from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
 from openpyxl import load_workbook
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.api.admin import apply_status, read_cpm_upload, refuse_cpm_file
+from app.api.admin import apply_status, cpm_upload, refuse_cpm_file
 from app.core import access, user_status
 from app.core.access import Feature as F, require_access, require_any
 from app.core.database import get_db
@@ -113,7 +113,8 @@ def _kind(content: bytes) -> str | None:
 @router.post("/files/recognise")
 def recognise_file(
     file: UploadFile = File(...),
-    _: User = Depends(require_any((F.CPM_IMPORT, F.DATA_IMPORT, F.MOJRI_UPLOAD, F.BUDGET_SOURCES), "edit")),
+    db: Session = Depends(get_db),
+    user: User = Depends(require_any((F.CPM_IMPORT, F.DATA_IMPORT, F.MOJRI_UPLOAD, F.BUDGET_SOURCES), "edit")),
 ) -> dict:
     """Which file this is. Each kind has its own preview and its own access."""
     if (file.filename or "").lower().endswith(".xls"):
@@ -130,7 +131,12 @@ def recognise_file(
             400,
             "UEP does not know this file. It reads the monthly CPM file, and the templates on this page.",
         )
-    return {"kind": kind}
+    if kind != "cpm" or not access.has(user, F.CPM_IMPORT, "edit"):
+        return {"kind": kind}
+    # Held for the check and the import that follow, so the file is sent once.
+    upload = evidence_store.keep_upload(db, "xlsx", content)
+    db.commit()
+    return {"kind": kind, "upload": upload}
 
 
 @router.get("/cpm/template.xlsx")
@@ -145,13 +151,15 @@ def cpm_template_file(_: User = Depends(require_access(F.CPM_IMPORT, "edit"))) -
 
 @router.post("/cpm/preview")
 def preview_cpm(
-    file: UploadFile = File(...),
+    file: UploadFile | None = File(None),
+    upload: str | None = Form(None, max_length=64),
+    filename: str | None = Form(None, max_length=255),
     db: Session = Depends(get_db),
     user: User = Depends(require_access(F.CPM_IMPORT, "edit")),
 ) -> dict:
     """What importing this CPM file would do. Nothing is written."""
-    content = read_cpm_upload(file)
+    content, name = cpm_upload(db, file, upload, filename)
     try:
-        return CpmImportService(db, user_id=user.id).preview_file(io.BytesIO(content), file.filename)
+        return CpmImportService(db, user_id=user.id).preview_file(io.BytesIO(content), name)
     except Exception as exc:  # noqa: BLE001 -- see import_cpm
-        raise refuse_cpm_file(db, file, exc) from None
+        raise refuse_cpm_file(db, name, exc) from None

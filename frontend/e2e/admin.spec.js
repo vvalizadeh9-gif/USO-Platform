@@ -5,7 +5,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 import { PM } from './fixtures.js'
-import { ADMIN, VIEWER, openAdmin } from './adminServer.js'
+import { ADMIN, AdminServer, VIEWER, openAdmin } from './adminServer.js'
 
 const COORDINATOR = { ...PM, id: 2, username: 'coordinator', role: { name: 'Coordinator' } }
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
@@ -150,12 +150,42 @@ test('a file: UEP recognises it, asks about the difference, brings it in and tak
   await button(page, 'Take all').click()
   await button(page, 'Bring it in').click()
   await expect(said(page)).toContainText('4 changes brought in')
-  const list = page.getByRole('region', { name: 'Brought in' })
-  await expect(list).toContainText('9 records brought in')
-  await list.getByRole('button', { name: 'Take out' }).click()
+  await expect(page.getByRole('heading', { name: 'The file is in' })).toBeVisible()
+  await button(page, 'See history').click()
+  await expect(page).toHaveURL(/view=history/)
+  const list = page.getByRole('region', { name: 'History' })
+  await expect(list).toContainText('9 records')
+  await list.getByRole('button', { name: 'Take out filled.xlsx' }).click()
   await page.getByRole('dialog', { name: 'Take it out?' }).getByRole('button', { name: 'Take it out' }).click()
   await expect(list).toContainText('Taken back out')
   expect(server.batch.status).toBe('undone')
+})
+
+test('the CPM file is sent once, brought in, and then stands in History', async ({ page }) => {
+  const server = new AdminServer()
+  server.kind = 'cpm'
+  await openAdmin(page, '/admin/data', { server })
+  const steps = page.getByRole('list', { name: 'Steps' })
+  await expect(steps.getByRole('listitem')).toHaveCount(4)
+  await page.locator('input[type=file]').setInputFiles({ name: 'CPM 1405-10.xlsx', mimeType: XLSX, buffer: Buffer.from('PK') })
+  await expect(page.getByRole('heading', { name: 'This is the CPM file' })).toBeVisible()
+  await expect(steps).toContainText('Waiting for you')
+  await button(page, 'Bring it in').click()
+  await expect(page.getByRole('heading', { name: 'The CPM file is in' })).toBeVisible()
+  await expect(steps).toContainText('In UEP')
+  await button(page, 'Done').click()
+  await expect(steps).toContainText('Choose a file')
+
+  await button(page, 'History').click()
+  const list = page.getByRole('region', { name: 'History' })
+  await expect(list.getByRole('row')).toHaveCount(3)
+  await expect(list).toContainText('CPM · 4.0 MB')
+  // The Admin brings in CPM files, so CPM is the one kind to choose.
+  await expect(list.getByRole('group', { name: 'Kind of file' }).getByRole('button')).toHaveText(['All files', 'CPM'])
+  await list.getByRole('button', { name: 'CPM', exact: true }).click()
+  await expect(list.getByRole('row')).toHaveCount(3)
+  const found = await new AxeBuilder({ page }).include('main').analyze()
+  expect(found.violations).toEqual([])
 })
 
 test('erasing needs the typed words', async ({ page }) => {

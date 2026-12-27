@@ -20,7 +20,6 @@ import argparse
 import io
 from datetime import datetime, timezone
 
-import pandas as pd
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -29,6 +28,7 @@ from app.models.acceptance import CpmImportBatch
 from app.services import cpm_columns as C
 from app.services import evidence_store
 from app.services.submissions import sightings
+from app.services import cpm_workbook
 
 
 def stored_workbooks(db: Session) -> list[tuple[datetime, str, str]]:
@@ -50,7 +50,7 @@ def _cell(raw: list, name: str) -> object:
 
 
 def non_target_rows(source) -> list[tuple]:
-    df = pd.read_excel(source, sheet_name=C.SHEET_NAME, header=C.HEADER_ROW)
+    df = cpm_workbook.read_sheet(source)
     out = []
     for raw in df.values.tolist():
         site_code, site_type = C.clean(_cell(raw, "site_code")), C.clean(_cell(raw, "site_type"))

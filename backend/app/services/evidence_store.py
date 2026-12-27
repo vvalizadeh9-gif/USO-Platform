@@ -273,6 +273,35 @@ def put(db: Session, digest: str, ext: str, content: bytes, *, retain: bool) -> 
     )
 
 
+def keep_upload(db: Session, ext: str, content: bytes) -> str:
+    """Hold an upload for the next step of the same job, so it is sent once.
+    Returns its digest. Nothing refers to it yet, so the cleanup job removes it
+    unless an import keeps it. Caller commits."""
+    digest = hashlib.sha256(content).hexdigest()
+    put(db, digest, ext, content, retain=False)
+    return digest
+
+
+def read_upload(db: Session, digest: str, extensions: tuple[str, ...]) -> bytes:
+    """A held upload of one of these types; ``FileMissing`` if it is gone."""
+    content = db.execute(
+        select(StoredFile.content).where(StoredFile.sha256 == digest, StoredFile.extension.in_(extensions))
+    ).scalar_one_or_none()
+    if content is None:
+        raise FileMissing(digest)
+    return bytes(content)
+
+
+def sizes(db: Session, digests) -> dict[str, int]:
+    """Size in bytes of each of these files, without loading any of them."""
+    wanted = [digest for digest in set(digests) if digest]
+    if not wanted:
+        return {}
+    return dict(db.execute(
+        select(StoredFile.sha256, StoredFile.size_bytes).where(StoredFile.sha256.in_(wanted))
+    ).all())
+
+
 def stored_path_for(digest: str, ext: str) -> str:
     """The path written to referencing rows: ``acceptance/aa/bb/<digest>.<ext>``.
 
