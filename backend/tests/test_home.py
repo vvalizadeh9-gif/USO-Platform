@@ -683,3 +683,85 @@ def test_pip_by_contractor_is_for_pm_and_viewer(client, username, code):
         body = r.json()
         assert body["days_left"] >= 0
         assert all(row["delivered"] >= 0 for row in body["rows"])
+
+
+# --------------------------------------------------------------------------
+# Unfinished work: what stays on Home until it reaches the end
+# --------------------------------------------------------------------------
+def _parts(breakdown):
+    return {p["key"]: p["count"] for p in breakdown["parts"]}
+
+
+@pytest.mark.parametrize(
+    ("facts", "step"),
+    [
+        ({}, "hc_assign"),
+        ({"hc_open": True}, "hc_check"),
+        ({"hc_to_review": True}, "hc_review"),
+        ({"fix_open": True, "hc_open": True}, "fix"),
+        ({"hc_passed": True}, "dt_assign"),
+        ({"assigned": True, "fix_open": True}, "dt_test"),
+        ({"assigned": True, "test_status": "Rejected"}, "dt_test"),
+        ({"assigned": True, "test_status": "Submitted"}, "dt_review"),
+    ],
+)
+def test_an_unfinished_site_is_in_exactly_one_step(facts, step):
+    from app.services.home_progress import SiteFacts, staff_dt_step
+
+    base = dict(test_status=None, assigned=False, fix_open=False, hc_open=False,
+                hc_to_review=False, hc_passed=False)
+    assert staff_dt_step(SiteFacts(**{**base, **facts})) == step
+
+
+@pytest.mark.parametrize("username", ["h_pm", "h_coord"])
+def test_staff_see_villages_until_both_sides_approve(client, username):
+    acceptance = _home(client, username)["progress"]["acceptance"]
+    assert _parts(acceptance) == {"both": 2, "ict_only": 0, "cra_only": 1}
+    assert acceptance["total"] == 3
+
+
+def test_a_contractor_sees_their_own_unfinished_villages(client):
+    acceptance = _home(client, "h_sc")["progress"]["acceptance"]
+    assert _parts(acceptance) == {"yours": 0, "elsewhere": 0, "waiting": 2}
+
+
+@pytest.mark.parametrize("username", ["h_power", "h_rm"])
+def test_other_homes_have_no_unfinished_cards(client, username):
+    assert _home(client, username)["progress"] is None
+
+
+def test_a_site_stays_until_its_drive_test_is_done_whoever_holds_it(client):
+    from app.models.health_check import HcAssignment, HcTask
+    from app.models.reference import Contractor, Province
+    from app.models.workitem import Site, WorkItem
+
+    db = SessionLocal()
+    contractor = db.query(Contractor).filter_by(name="Home Co").one()
+    province = db.query(Province).order_by(Province.id).first()
+    sites = [Site(site_code=f"OPEN-{n}", province_id=province.id) for n in (1, 2)]
+    db.add_all(sites)
+    db.flush()
+    items = [
+        WorkItem(site_id=s.id, site_type="Greenfield", requested_technology="4G",
+                 last_stage=C.STAGE_PERM_ONAIR)
+        for s in sites
+    ]
+    batch = HcAssignment(code="HC-HOME-OPEN", contractor_id=contractor.id,
+                         assigned_at=datetime.now(timezone.utc))
+    db.add_all([*items, batch])
+    db.flush()
+    task = HcTask(hc_assignment_id=batch.id, work_item_id=items[1].id)
+    db.add(task)
+    db.commit()
+    try:
+        drive_test = _home(client, "h_pm")["progress"]["drive_test"]
+        assert drive_test["total"] == 2
+        assert (_parts(drive_test)["hc_assign"], _parts(drive_test)["hc_check"]) == (1, 1)
+        own = _home(client, "h_sc")["progress"]["drive_test"]
+        assert (own["total"], _parts(own)["hc_submit"]) == (1, 1)
+    finally:
+        for row in (task, batch, *items, *sites):
+            db.delete(row)
+            db.flush()
+        db.commit()
+        db.close()
