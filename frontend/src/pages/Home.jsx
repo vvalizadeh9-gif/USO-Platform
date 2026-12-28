@@ -57,7 +57,7 @@ function MessageCard({ icon, title, children, bad = false }) {
 function LoadError({ title, onRetry }) {
   return (
     <MessageCard icon="warning--alt" title={title} bad>
-      <span>Check your connection, then try again.</span>
+      <span>UEP is not responding. Try again.</span>
       <button type="button" className="uh-second-btn" onClick={onRetry}>Retry</button>
     </MessageCard>
   )
@@ -108,7 +108,6 @@ function WorkCards({ groups, progress, contractor, quiet, filter, onOpenQueue })
   if (cards.length === 0) {
     return (
       <MessageCard icon="checkmark--outline" title="You're all caught up">
-        <span>New work will appear here.</span>
       </MessageCard>
     )
   }

@@ -1,4 +1,5 @@
 import { detailMessage } from '../../lib/apiError'
+import { failureText } from '../../lib/apiError'
 import Glyph from './Glyph'
 
 /** Grey shapes in the page's own layout, while the first figures load. */
@@ -21,7 +22,7 @@ export function InsightsFailed({ onRetry, what = 'The dashboard', error = null }
     <div className="ik-card ik-failed" role="alert">
       <Glyph name="warning" size={22} />
       <b>{refused ? `${what} is not open for you yet` : `${what} did not load`}</b>
-      <span>{refused ? detailMessage(error, 'Ask an admin for access.') : 'Check your connection, then try again.'}</span>
+      <span>{refused ? detailMessage(error, 'Ask an admin for access.') : failureText(error)}</span>
       {!refused && <button type="button" className="ik-main-button" onClick={onRetry}>Try again</button>}
     </div>
   )

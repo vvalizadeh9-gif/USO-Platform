@@ -7,7 +7,7 @@ const HC_READY = new Set(['New', 'Ready for re-check'])
 
 export const PROCESS = {
   hc: {
-    title: 'Assign health checks',
+    title: 'Health check assignment',
     list: () => api.get('/hc/basket').then((r) => r.data.filter((row) => HC_READY.has(row.hc_state))),
     loads: () => api.get('/hc/contractors/load').then((r) => r.data),
     waits: 'hcAssign',
@@ -20,7 +20,7 @@ export const PROCESS = {
     },
   },
   dt: {
-    title: 'Assign drive tests',
+    title: 'Drive test assignment',
     list: () => api.get('/hc/queues/dt-assignment').then((r) => r.data),
     loads: () => api.get('/drive-test/contractors/load').then((r) => r.data),
     waits: 'dtAssign',

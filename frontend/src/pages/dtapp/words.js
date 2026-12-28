@@ -7,11 +7,8 @@ import { provinceWords } from '../../lib/provinceNames'
 /** "1 site", "1,200 sites". */
 export const plural = (n, one, many = `${one}s`) => `${formatNumber(n)} ${n === 1 ? one : many}`
 
-/** "5 Oct 2026", or "5 Oct" in the present year. */
-export function shortDay(value, now = new Date()) {
-  const text = gregorianText(value) ?? ''
-  return text.replace(new RegExp(` ${now.getFullYear()}$`), '')
-}
+/** "5 Oct 2026". */
+export const shortDay = (value) => gregorianText(value) ?? ''
 
 const HOUR = 3600000
 

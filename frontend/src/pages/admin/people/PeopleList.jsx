@@ -7,7 +7,7 @@ import { seenText } from '../kit/words'
 import { SPECIALITIES, choiceName, choiceOf } from './roles'
 import { placesOf } from './usePeople'
 
-const STATE = { Suspended: 'Paused', Inactive: 'Switched off' }
+const STATE = { Suspended: 'Suspended', Inactive: 'Deactivated' }
 export const SWITCHED_OFF = 'switched-off'
 
 /** Everyone in UEP; a press opens the person. */
@@ -22,7 +22,7 @@ export default function PeopleList({ people, firms, role, find, canAdd }) {
   })
   return (
     <section className="adm-card adm-plist" aria-label="People">
-      <div className="adm-plist-head" aria-hidden="true"><span>Name</span><span>Role</span><span>Works in</span><span>Last here</span></div>
+      <div className="adm-plist-head" aria-hidden="true"><span>Name</span><span>Role</span><span>Provinces</span><span>Last sign-in</span></div>
       <ul>
         {rows.map((p) => (
           <li key={p.id}>
@@ -35,7 +35,7 @@ export default function PeopleList({ people, firms, role, find, canAdd }) {
           </li>
         ))}
       </ul>
-      {!rows.length && <div className="adm-none"><h2>Nobody fits</h2>{canAdd && <Go onClick={() => navigate('/admin/people/new')}>Add a person</Go>}</div>}
+      {!rows.length && <div className="adm-none"><h2>No matches</h2>{canAdd && <Go onClick={() => navigate('/admin/people/new')}>Add a person</Go>}</div>}
     </section>
   )
 }

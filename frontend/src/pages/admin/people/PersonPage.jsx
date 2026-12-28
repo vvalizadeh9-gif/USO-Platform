@@ -145,11 +145,11 @@ function Person({ saved, people, roles, firms, provinces, catalogue, grants, acc
 
   const name = `${p.first} ${p.last}`.trim()
   const states = {
-    Active: [['Suspended', 'Pause', `${p.first} is paused`], ['Inactive', 'Switch off', `${p.first}’s account is off`]],
-    Suspended: [['Inactive', 'Switch off', `${p.first}’s account is off`], ['Active', `Let ${p.first} back in`, `${p.first} is back`]],
-    Inactive: [['Active', `Let ${p.first} back in`, `${p.first} is back`]],
+    Active: [['Suspended', 'Suspend', `${p.first} is suspended`], ['Inactive', 'Deactivate', `${p.first}’s account is deactivated`]],
+    Suspended: [['Inactive', 'Deactivate', `${p.first}’s account is deactivated`], ['Active', 'Reactivate', `${p.first}’s account is active`]],
+    Inactive: [['Active', 'Reactivate', `${p.first}’s account is active`]],
   }
-  const seen = { Active: seenText(saved?.last_login_at), Suspended: 'Paused', Inactive: 'Switched off' }[saved?.status]
+  const seen = { Active: seenText(saved?.last_login_at), Suspended: 'Suspended', Inactive: 'Deactivated' }[saved?.status]
   const head = (
     <header className="adm-one-head">
       <button type="button" className="adm-back" aria-label="Back to People" onClick={back}><Glyph name="left" size={22} /></button>
@@ -179,10 +179,10 @@ function Person({ saved, people, roles, firms, provinces, catalogue, grants, acc
             <dl>
               <div><dt>Role</dt><dd>{p.choice ? roleName(p, role, firms) : 'Not chosen'}</dd></div>
               <div><dt>Phone number</dt><dd>{p.phone || 'None'}</dd></div>
-              <div><dt>Works in</dt><dd>{placesText(places)}</dd></div>
+              <div><dt>Provinces</dt><dd>{placesText(places)}</dd></div>
             </dl>
             <MiniMap places={places} />
-            {!isNew && <p className="adm-links"><Link onClick={() => setSheet('history')}>History</Link>{canGive && <Link onClick={() => setSheet('seen')}>See as {p.first}</Link>}</p>}
+            {!isNew && <p className="adm-links"><Link onClick={() => setSheet('history')}>History</Link>{canGive && <Link onClick={() => setSheet('seen')}>View as {p.first}</Link>}</p>}
           </aside>
           <div className="adm-one-main">
             <fieldset className="adm-one-tab" key={tab} disabled={!canEdit || busy}>

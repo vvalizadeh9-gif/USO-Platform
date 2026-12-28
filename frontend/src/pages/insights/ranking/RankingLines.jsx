@@ -79,7 +79,7 @@ function Titles({ data, onHelp }) {
           </div>
         ))}
       </div>
-      {before ? <p className="rank-change">Place by grade, compared <span>with {before}</span></p> : <span />}
+      {before ? <p className="rank-change">Change since {before.replace(/^.*end of /, '')}</p> : <span />}
     </div>
   )
 }

@@ -66,7 +66,6 @@ function CoordinatorsView({ switcher }) {
           <li key={p.user_id}><button type="button" aria-pressed={me === p} onClick={() => setWho(p.user_id)}><Face name={p.name} /><span><b>{p.name}</b><small>{plural(p.provinces, 'province')}</small></span></button></li>
         ))}</ul>
         {team.length === 0 && <p className="adm-hint">No coordinator yet. Add one in People first.</p>}
-        {canEdit && team.length > 0 && <p className="adm-hint">Pick a person, then press provinces on the map. A province has one coordinator.</p>}
         {free.length > 0 && <p className="adm-warn"><Glyph name="warning" size={20} />Nobody has {free.length > 2 ? `${free.length} provinces` : free.join(' and ')}</p>}
         <p className="adm-links">
           {me && can(user, F.USERS) && <Link onClick={() => navigate(`/admin/people/${me.user_id}`)}>Open {me.name}</Link>}

@@ -1,3 +1,4 @@
+import { shortProvince } from '../../../lib/provinceNames'
 import InsightsCard, { Legend } from '../../../components/insights-kit/InsightsCard'
 import SelectField from '../../../components/insights-kit/SelectField'
 import { fmtCount } from '../../../components/insights-kit/format'
@@ -76,7 +77,7 @@ function RankRow({ row, goal, at, own, onOpen }) {
   ].filter(Boolean).join(', ')
   const drawing = (
     <>
-      <span>{row.name}</span>
+      <span>{shortProvince(row.name)}</span>
       <u>
         {behind && <i className="is-missed" style={{ width: at(goal) }} />}
         <i className={row.few ? 'is-notFiled' : 'is-accepted'} style={{ width: at(row.value) }} />

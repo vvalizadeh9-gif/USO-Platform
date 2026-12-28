@@ -86,3 +86,10 @@
 }
 @media (min-width: 1700px) and (min-height: 850px) { .gaps-number { font-size: 30px; line-height: 45px; } }
 @media (max-width: 1180px) { .gaps-cards { grid-template: none / minmax(0, 1fr); } }
+
+.gaps-bar { display: flex; gap: 2px; height: 14px; }
+.gaps-bar i { min-width: 3px; border-radius: var(--uep-hm-r-label); transition: opacity var(--uep-hm-fast); }
+.gaps-bar .is-rejected { background: var(--uep-ik-bad); }
+.gaps-bar .is-waiting { background: var(--uep-ik-wait); }
+.gaps-bar .is-rest { background: var(--uep-ik-rest); }
+.gaps-bar .is-dim { opacity: .3; }

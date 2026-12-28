@@ -148,7 +148,7 @@ export function ContractorPage() {
           )
         })}
       </div>
-      <Foot words={editing ? 'The PM sees your three numbers, then sets your PIP.' : isSet ? 'Set by the PM' : 'The PM now sets your PIP'}>
+      <Foot words={editing ? '' : isSet ? 'Set by the PM' : 'The PM now sets your PIP'}>
         {editing && <button type="button" className="ik-main-button" disabled={busy || KEYS.some((k) => parseCount(textOf(k)) == null)} onClick={share}>Share my target</button>}
       </Foot>
     </InsightsPage>

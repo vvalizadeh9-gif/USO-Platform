@@ -12,7 +12,7 @@ const JOBS = [
   { name: 'Change an SLA', also: 'sla policies days limits', to: '/admin/sla', need: F.SLA_POLICIES },
   { name: 'Problem categories', also: 'problems repair fix', to: '/admin/problem-categories', need: F.PROBLEM_CATEGORIES },
   { name: 'Reasons', also: 'rejection return send back', to: '/admin/reasons', need: F.REASONS },
-  { name: 'Bring in a file', also: 'cpm import data import mojri upload', to: '/admin/data', need: { any: [[F.CPM_IMPORT, 'edit'], [F.DATA_IMPORT, 'edit'], [F.MOJRI_UPLOAD, 'edit']] } },
+  { name: 'Import a file', also: 'cpm import data import mojri upload', to: '/admin/data', need: { any: [[F.CPM_IMPORT, 'edit'], [F.DATA_IMPORT, 'edit'], [F.MOJRI_UPLOAD, 'edit']] } },
   { name: 'Get a template', also: 'templates empty excel mojri', to: '/admin/data', need: { any: [[F.DATA_IMPORT, 'edit'], F.MOJRI_TEMPLATE] } },
   { name: 'Erase CPM data', also: 'delete wipe', to: '/admin/system?erase=cpm', need: [F.CPM_IMPORT, 'edit'] },
   { name: 'Erase all data', also: 'delete wipe everything', to: '/admin/system?erase=all', need: [F.CPM_IMPORT, 'edit'] },

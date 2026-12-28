@@ -127,9 +127,9 @@
 .dta-c-con { width: 108px; }
 .dta-c-team { width: 138px; }
 .dta-c-open { width: 115px; }
-.dta-c-day { width: 82px; }
+.dta-c-day { width: 96px; }
 /* A batch: the result and its reason get the room. */
-.dta-page .dta-wide .wk-rows { & .dta-c-site { width: 138px; } & .dta-c-villages { width: 86px; } & .dta-c-province { width: 126px; } & .dta-c-day { width: 71px; } }
+.dta-page .dta-wide .wk-rows { & .dta-c-site { width: 138px; } & .dta-c-villages { width: 86px; } & .dta-c-province { width: 126px; } & .dta-c-day { width: 96px; } }
 .dta-c-date { width: 115px; }
 .dta-c-times { width: 93px; }
 .dta-c-batch { width: 119px; }

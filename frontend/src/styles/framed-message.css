@@ -1,0 +1,8 @@
+/* A single message in the page's frame (FramedMessage.jsx). */
+.ik-page .fm-card { align-items: center; justify-content: center; gap: 10px; min-height: 320px; padding: 40px 24px; text-align: center; }
+.fm-card p { color: var(--uep-hm-sub); }
+.fm-tile { display: grid; place-items: center; width: 44px; height: 44px; border-radius: var(--uep-hm-r-tile); background: var(--uep-hm-soft); color: var(--uep-hm-ink); }
+.fm-acts { display: flex; gap: 10px; margin-top: 6px; }
+.fm-acts a { display: inline-flex; align-items: center; text-decoration: none; }
+.fm-card .uep-error-id { color: var(--uep-hm-sub); }
+.fm-card .uep-error-copy { color: var(--uep-hm-ink); font-weight: var(--uep-weight-semibold); }

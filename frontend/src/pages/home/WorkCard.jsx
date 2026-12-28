@@ -130,7 +130,6 @@ export default function WorkCard({ group, filter, index = 0, onOpenQueue }) {
         <p className="uh-sub" data-testid={`waiting-${group.key}`}>Waiting on others</p>
       )}
       {theirs.map(row)}
-      {rows === 1 && !filter && <p className="uh-end">Nothing else is waiting</p>}
       {rows === 0 && (
         <p className="uh-end is-clear"><Icon name="checkmark--outline" size={20} />{nothingText(filter)}</p>
       )}

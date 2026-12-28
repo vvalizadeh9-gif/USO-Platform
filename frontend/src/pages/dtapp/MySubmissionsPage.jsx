@@ -57,7 +57,7 @@ function SubmissionCard({ site, nextIn }) {
   if (batch) facts.push(['Batch', `#${batch.batch_number}`], ['Letter date', shamsiDay(batch.letter_date)])
   return (
     <WorkCard label={`Submission of ${site.site_code}`} className="dta-act is-tall" head={<SiteHead site={site} history />}
-      foot={<p>{isWhole(site) ? 'Sent to ICT. Nothing for you to do.' : `${nextIn == null ? '' : `The next batch is ${dueWords(nextIn)}. `}Nothing for you to do.`}</p>}>
+      foot={<p>{isWhole(site) ? 'Sent to ICT' : nextIn == null ? '' : `Next batch ${dueWords(nextIn)}`}</p>}>
       <CardBody label="Villages">
         <Facts facts={facts} />
         <ul className="dta-reports">

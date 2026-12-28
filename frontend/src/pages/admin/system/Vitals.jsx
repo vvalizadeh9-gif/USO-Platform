@@ -29,7 +29,7 @@ function Up({ health, onDetails }) {
   const up = health.app?.last_start ? daysAgo(health.app.last_start) : null
   return (
     <section className="adm-card is-wide" aria-label="Status">
-      <header><h2>{health.summary.status === 'normal' ? 'UEP is up' : health.summary.headline}</h2>{health.app?.version && <small>Version {health.app.version}</small>}</header>
+      <header><h2>{health.summary.status === 'normal' ? 'System status: Normal' : health.summary.headline}</h2>{health.app?.version && <small>Version {health.app.version}</small>}</header>
       {up !== null && <p className="adm-up"><b>{up === 0 ? 'Started today' : plural(up, 'day')}</b>{up > 0 && ' without a restart'}</p>}
       <ul>
         {partsOf(health).map((p) => <li key={p.name} className={p.ok ? '' : 'is-bad'}><Glyph name={p.ok ? 'tick' : 'warning'} size={18} />{p.name}{!p.ok && ' has a problem'}</li>)}
@@ -106,7 +106,7 @@ function Backup({ backups, canEdit, reload }) {
       <Nights days={days ?? 14} />
       {late && canEdit && !backups.automatic && <Quiet onClick={() => confirm(serverToday())}>Confirm today&rsquo;s backup</Quiet>}
       <small>{backups.automatic ? automaticText(backups) : backups.confirmed_on ? `Confirmed by ${backups.entered_by ?? 'someone'}${backups.note ? `: ${backups.note}` : ''}` : 'Nobody confirmed a backup yet'}</small>
-      {canEdit && !backups.automatic && <Link onClick={() => setAsking(true)}>Another day, or a note</Link>}
+      {canEdit && !backups.automatic && <Link onClick={() => setAsking(true)}>Edit backup record</Link>}
       {asking && <BackupSheet onConfirm={confirm} onClose={() => setAsking(false)} />}
     </section>
   )
@@ -115,8 +115,8 @@ function Backup({ backups, canEdit, reload }) {
 function HereToday({ usage }) {
   const most = Math.max(1, ...usage.series_14d.map((d) => d.active_users))
   return (
-    <section className="adm-card is-wide" aria-label="Here today">
-      <header><h2>Here today</h2><strong><CountUp value={usage.active_today} /></strong></header>
+    <section className="adm-card is-wide" aria-label="Active users today">
+      <header><h2>Active users today</h2><strong><CountUp value={usage.active_today} /></strong></header>
       <div className="adm-fortnight" role="img" aria-label={`People each day: ${usage.series_14d.map((d) => d.active_users).join(', ')}`}>
         {usage.series_14d.map((d, i) => <i key={d.day} title={`${d.day}: ${d.active_users}`} style={{ '--i': i, height: `${(d.active_users / most) * 100}%` }} />)}
       </div>

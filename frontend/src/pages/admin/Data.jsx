@@ -12,7 +12,7 @@ import AdminPage from './kit/AdminPage'
 import '../../styles/admin-upload.css'
 
 const UPLOADS = { any: [[F.CPM_IMPORT, 'edit'], [F.DATA_IMPORT, 'edit'], [F.MOJRI_UPLOAD, 'edit'], [F.BUDGET_SOURCES, 'edit']] }
-const VIEWS = [{ value: 'in', label: 'Bring in' }, { value: 'history', label: 'History' }]
+const VIEWS = [{ value: 'in', label: 'Import' }, { value: 'history', label: 'History' }]
 
 /** The three lists of files that came in, those this person may see. */
 function useFilesIn(user) {

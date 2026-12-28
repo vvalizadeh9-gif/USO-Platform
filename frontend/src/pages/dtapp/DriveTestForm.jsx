@@ -41,7 +41,7 @@ function CannotTest({ row, value, busy, onChange, onBack, onGiveBack }) {
     <WorkCard label="Return this site" className="dta-act is-tall" head={<SiteHead site={row} history />}
       foot={<CardButtons back={{ label: 'Back', onClick: onBack }} main={{ label: 'Return the site', busy, disabled: value.trim().length < LEAST_REASON, onClick: () => onGiveBack(value.trim()) }} />}>
       <CardBody label="Reason">
-        <TextArea label="Why can't you test this site?" rows={4} maxLength={1000} placeholder="Road blocked, site down, no access" value={value} onChange={onChange} />
+        <TextArea label="Problem" rows={4} maxLength={1000} placeholder="Road blocked, site down, no access" value={value} onChange={onChange} />
         <p className="dta-quiet">The site leaves your list and goes back to the coordinator.</p>
       </CardBody>
     </WorkCard>
@@ -71,7 +71,7 @@ export default function DriveTestForm({ row, form, pack, packs, busy, onChange, 
         head={(
           <SiteHead site={row} history>
             <DueChip row={row} />
-            <button type="button" className="wk-link dta-cannot" onClick={() => setCannot(true)}>Can&apos;t test this site?</button>
+            <button type="button" className="wk-link dta-cannot" onClick={() => setCannot(true)}>Report a problem</button>
             <span className="sp-head-help">
               <button type="button" onClick={() => setHelp('steps')}><Glyph name="info" size={16} />Help</button>
             </span>

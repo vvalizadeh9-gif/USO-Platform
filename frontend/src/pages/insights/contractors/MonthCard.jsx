@@ -17,7 +17,7 @@ export default function MonthCard({ data, step, chosen, name }) {
     return `${path}${rows[i - 1]?.plan == null ? `M${x} ${y}` : `L${x} ${y}`}`
   }, '')
   return (
-    <StepCard title={step.title} sub={`Green done, pink missed, line plan.${step.key === 'dt' ? '' : ' From Mehr 1405.'}`} beside={<p className="cp-who" title={name}>{name}</p>}>
+    <StepCard title={step.title} sub={<span className="cp-legend"><span><i className="is-done" />Done</span><span><i className="is-miss" />Missed</span><span><i className="is-plan" />Plan</span></span>} beside={<p className="cp-who" title={name}>{name}</p>}>
       <div className="cp-months">
         <svg viewBox="0 0 1200 100" preserveAspectRatio="none" aria-hidden="true"><path vectorEffect="non-scaling-stroke" d={line} /></svg>
         {rows.map((row) => (

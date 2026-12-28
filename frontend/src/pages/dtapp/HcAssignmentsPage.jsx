@@ -81,7 +81,7 @@ export default function HcAssignmentsPage({ views, find, late }) {
   const [openId, setOpenId] = useState(null)
   const batch = useMemo(() => table.shown.find((row) => row.id === openId) ?? table.shown[0], [table.shown, openId])
   return (
-    <DtAppPage title="Assign health checks" views={views} filters={table.filters} load={list}
+    <DtAppPage title="Health check assignment" views={views} filters={table.filters} load={list}
       flag={{ count: table.lateCount, on: table.late, onToggle: table.toggleLate }}>
       {rows.length === 0 ? <NothingHere title="No assignments yet">Every health check you assign appears here, with its sites and results.</NothingHere> : (
         <div className="wk-work">

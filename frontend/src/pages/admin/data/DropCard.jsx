@@ -28,7 +28,7 @@ function Empty({ title, children, refused, onFile }) {
 
 /** One place for every file: drop it, see what it brings, take it in. The state
  * is `intake` (useIntake), owned by the page. */
-export default function DropCard({ intake, onSeeHistory, title = 'Drop any file here', children = 'CPM, Mojri, drive tests, ICT or CRA letters, budget files. UEP sees which one it is, and shows you what changes before anything does.' }) {
+export default function DropCard({ intake, onSeeHistory, title = 'Drop any file here', children = 'CPM, Mojri, drive test, letter or budget file' }) {
   const [over, setOver] = useState(false)
   const { phase, file, kind, preview } = intake
   const idle = phase === 'idle'
@@ -40,7 +40,7 @@ export default function DropCard({ intake, onSeeHistory, title = 'Drop any file 
     intake.take(e.dataTransfer.files[0])
   }
   return (
-    <section className={`adm-card adm-drop up-drop-card${over ? ' is-over' : ''}${idle ? '' : ' is-full'} is-${phase}`} aria-label="Bring in a file"
+    <section className={`adm-card adm-drop up-drop-card${over ? ' is-over' : ''}${idle ? '' : ' is-full'} is-${phase}`} aria-label="Import a file"
       onDragOver={(e) => { if (!idle) return; e.preventDefault(); setOver(true) }} onDragLeave={() => setOver(false)} onDrop={drop}>
       {idle && <Empty title={title} refused={intake.refused} onFile={intake.take}>{children}</Empty>}
       {isBusy(phase) && <Waiting intake={intake} />}

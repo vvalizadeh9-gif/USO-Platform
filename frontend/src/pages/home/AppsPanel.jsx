@@ -51,7 +51,6 @@ export default function AppsPanel({ user, late = {}, expand }) {
                   <b className="uh-app-name">{entry.name}</b>
                   {late[entry.key] > 0 && <em className="uh-late">{formatNumber(late[entry.key])} late</em>}
                 </span>
-                <small>{entry.about}</small>
               </span>
             </Link>
           </li>

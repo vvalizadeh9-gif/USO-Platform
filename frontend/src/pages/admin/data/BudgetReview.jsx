@@ -47,7 +47,7 @@ export default function BudgetReview({ file, preview: p, onSaving = () => {}, on
       facts={wrong ? [[p.error_count, p.error_count === 1 ? 'thing to correct' : 'things to correct'], [p.rows, 'rows are right']] : [[p.new, 'new'], [p.changed, 'changed'], [p.removed, 'removed']]}
       acts={wrong
         ? <><Go onClick={onCancel}>Choose another file</Go><Quiet onClick={() => saveErrors(file).catch(fail)}>Download the list</Quiet></>
-        : <><Go disabled={busy || !p.rows || p.same_file} onClick={bring}>{busy ? 'Bringing it in' : 'Bring it in'}</Go><Quiet disabled={busy} onClick={onCancel}>Not now</Quiet></>}>
+        : <><Go disabled={busy || !p.rows || p.same_file} onClick={bring}>{busy ? 'Importing' : 'Import'}</Go><Quiet disabled={busy} onClick={onCancel}>Not now</Quiet></>}>
       {wrong ? (
         <>
           <p>Nothing is saved until every row is right.</p>

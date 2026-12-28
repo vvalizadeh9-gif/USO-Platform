@@ -488,6 +488,7 @@ button.ik-field {
 .ik-stack { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; min-height: 0; }
 .ik-stack b { line-height: 19px; font-variant-numeric: tabular-nums; }
 .ik-pile { display: flex; flex-direction: column; gap: 3px; width: min(30px, 70%); max-height: calc(100% - 18px); }
+.ik-ages .ik-pile i { min-height: 1px; }
 .ik-pile i { min-height: 4px; flex-basis: 0; border-radius: var(--uep-ik-r-bar); }
 .is-wait .ik-quiet.is-count { display: none; }
 /* A line under the title stays one line: it runs on below the "Now" beside it. */

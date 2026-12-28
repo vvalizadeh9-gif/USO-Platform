@@ -152,7 +152,7 @@ export default function ResultsPage({ view, onView, find: firstFind = '', late: 
   const { onExport, exporting } = useExport(() => ({ url: `/hc/assignments/${batch.id}/export`, name: `${batch.code}.xlsx` }))
 
   return (
-    <DtAppPage title="Health check results" views={{ value: view, onChange: onView, options: VIEWS }} load={list} message={decisions.message}
+    <DtAppPage title="Health check review" views={{ value: view, onChange: onView, options: VIEWS }} load={list} message={decisions.message}
       filters={{ find, onFind: setFind, changed: Boolean(find || late), onClear: () => { setFind(''); setLate(false) } }}
       flag={{ count: lateCount, on: late, onToggle: () => setLate(!late) }} onExport={onExport} exporting={exporting} exportOff={!batch}>
       {!batch ? <NothingHere title="No batches here">{EMPTY[view]}</NothingHere> : (

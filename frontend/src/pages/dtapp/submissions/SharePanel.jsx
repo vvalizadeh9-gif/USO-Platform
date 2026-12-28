@@ -5,6 +5,7 @@ import Reveal from '../../../components/work-kit/Reveal'
 import { detailMessage } from '../../../lib/apiError'
 import { copyText } from '../../../lib/copyText'
 import { formatBytes } from '../../../lib/numbers'
+import { provinceName } from '../../../lib/provinceNames'
 import { shamsiDay } from '../../../lib/shamsi'
 import { Fa } from '../cells'
 import { HistoryState } from '../SiteHistory'
@@ -142,7 +143,7 @@ export default function SharePanel({ villageIds, batch, from, onClose }) {
                 </FileRow>
                 {canAct && data.parts.map((part, i) => (
                   <FileRow key={part.part} icon="file" name={data.parts.length > 1 ? `SSV files, part ${part.part} of ${data.parts.length}` : 'SSV files'}
-                    note={i ? part.provinces?.join(', ') : `ZIP, ${reportWords(data)} and the Excel, ${formatBytes(data.size_bytes)}`}>
+                    note={i ? part.provinces?.map(provinceName).join(', ') : `ZIP, ${reportWords(data)} and the Excel, ${formatBytes(data.size_bytes)}`}>
                     <button type="button" className="ik-second-button" aria-label={`Download ${part.name}`} disabled={!data.reports || busy}
                       onClick={() => run(() => api.saveShareZip(chosen, part.part, part.name), { before: 'Preparing the ZIP', done: `${part.name} saved` })}>Download</button>
                   </FileRow>
@@ -155,7 +156,7 @@ export default function SharePanel({ villageIds, batch, from, onClose }) {
                 {rows.map((r, i) => (
                   <li key={`${r.village_code}-${i}`}>
                     <span className="dta-two"><b><Fa>{r.village_name}</Fa></b><small>Village {r.village_code}</small></span>
-                    <span className="dta-where"><b>{r.site_code}</b><small><Fa>{r.province}</Fa></small></span>
+                    <span className="dta-where"><b>{r.site_code}</b><small>{provinceName(r.province)}</small></span>
                   </li>
                 ))}
               </ul>

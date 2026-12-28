@@ -42,7 +42,7 @@ export default function MojriReview({ file, preview, onSaving = () => {}, onDone
   return (
     <Review title="This is a Mojri list" file={file} warnings={warningsOf(preview)}
       facts={[[preview.villages_matched ?? preview.matched_rows, 'villages matched'], [preview.unmatched, 'rows left out'], ...(preview.submissions ? [[preview.submissions.follow_ups_closed, 'follow-ups closed']] : [])]}
-      acts={<><Go disabled={busy || !preview.matched_rows} onClick={bring}>{busy ? 'Bringing it in' : 'Bring it in'}</Go><Quiet disabled={busy} onClick={onCancel}>Not now</Quiet></>}>
+      acts={<><Go disabled={busy || !preview.matched_rows} onClick={bring}>{busy ? 'Importing' : 'Import'}</Go><Quiet disabled={busy} onClick={onCancel}>Not now</Quiet></>}>
       <table className="adm-counts">
         <thead><tr><th scope="col">Villages</th>{COLUMNS.map(([key, name]) => <th key={key} scope="col">{name}</th>)}</tr></thead>
         <tbody>{['ict', 'cra'].map((authority) => <tr key={authority}><th scope="row">{authority.toUpperCase()}</th>{COLUMNS.map(([key]) => <td key={key}>{preview.authorities[authority][key].toLocaleString('en-US')}</td>)}</tr>)}</tbody>

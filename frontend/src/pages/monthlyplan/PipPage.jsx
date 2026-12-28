@@ -33,7 +33,8 @@ function Month({ period, canDecide }) {
   const { say, message } = useSay()
   const [typed, setTyped] = useState({}) // key -> the text of a number that is not saved yet
   const data = boards?.[0]
-  const title = `${monthEn(period.month)} PIP`
+  const title = 'Next month'
+  const when = <b className="pb-when">{monthEn(period.month)} {period.year}</b>
   if (!data) return <InsightsPage title={title} className="pb-page pl-page"><BoardState error={error} onRetry={reload} /></InsightsPage>
 
   const { assigned } = data
@@ -41,7 +42,7 @@ function Month({ period, canDecide }) {
   const waiting = withStatus(data, 'Assigned')
   const silent = [...new Set(waiting.map((w) => w.row.name))]
   const approved = assigned && !comments.length && !waiting.length
-  const groups = groupsOf(data, { coordinator: 'One for each coordinator', contractor: 'One for each contractor' })
+  const groups = groupsOf(data, {})
 
   const savedOf = (r, k) => (assigned || !canDecide ? r.streams[k].pip : r.streams[k].start)
   const textOf = (side, r, k) => typed[keyOf(side, r.id, k)] ?? String(savedOf(r, k) ?? '')
@@ -126,7 +127,7 @@ function Month({ period, canDecide }) {
     foot = <p>{[comments.length && `${comments.length} comment${comments.length === 1 ? '' : 's'} for ${canDecide ? 'you' : 'the PM'}`, silent.length && `waiting for ${names}`].filter(Boolean).join(', ')}</p>
   }
   return (
-    <InsightsPage title={title} className="pb-page pl-page" aside={<span className="pb-steps"><StepPath steps={['Assign', 'Coordinators', 'Approved']} at={approved ? 2 : assigned ? 1 : 0} /></span>}>
+    <InsightsPage title={title} switcher={when} className="pb-page pl-page" aside={<span className="pb-steps"><StepPath steps={['Assign', 'Coordinators', 'Approved']} at={approved ? 2 : assigned ? 1 : 0} /></span>}>
       {message}
       <Board groups={groups} of={(side, r, k) => countOf(side, r, k) ?? 0} cell={cell} under={under} aside={aside} foot={foot} />
     </InsightsPage>
@@ -134,5 +135,5 @@ function Month({ period, canDecide }) {
 }
 
 function Legend() {
-  return <p className="pb-legend"><span className="is-bar"><i /></span>Work they hold<span className="is-mark" />Usual month<em>Drag a bar or type a number</em></p>
+  return <p className="pb-legend"><span className="is-bar"><i /></span>Work they hold<span className="is-mark" />Usual month</p>
 }

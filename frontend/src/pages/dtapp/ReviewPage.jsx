@@ -89,7 +89,7 @@ export default function ReviewPage({ view, onView, find, late }) {
   const [title, words] = EMPTY[view]
 
   return (
-    <DtAppPage title="Review drive tests" views={{ value: view, onChange: onView, options: OPTIONS }} filters={table.filters} load={list} message={decisions.message}
+    <DtAppPage title="Drive test review" views={{ value: view, onChange: onView, options: OPTIONS }} filters={table.filters} load={list} message={decisions.message}
       flag={{ count: table.lateCount, on: table.late, onToggle: table.toggleLate }} onExport={onExport} exporting={exporting} exportOff={!table.shown.length}>
       {rows.length === 0 ? <NothingHere title={title}>{words}</NothingHere> : (
         <div className={`wk-work ${view === 'with' ? 'dta-one' : 'dta-drive'}`}>

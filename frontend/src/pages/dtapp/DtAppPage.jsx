@@ -5,7 +5,6 @@ import DrawnTick from '../../components/work-kit/DrawnTick'
 import WorkBones from '../../components/work-kit/WorkBones'
 import ListHead, { ListHeadContext } from './ListHead'
 import { SitePanelProvider } from './SitePanel'
-import StepBar from './StepBar'
 import { ViewReadyContext } from './viewReady'
 import '../../styles/work-kit.css'
 import '../../styles/dt-app.css'
@@ -31,14 +30,13 @@ function useFollows() {
 
 /** Nothing waits here: the good news, in place of the list. The tabs to the
  * other views stay above it. */
-export function NothingHere({ title, children }) {
+export function NothingHere({ title }) {
   return (
     <section className="ik-card wk-card">
       <ListHead />
       <div className="dta-nothing">
         <span><DrawnTick size={28} /></span>
         <b>{title}</b>
-        <p>{children}</p>
       </div>
     </section>
   )
@@ -75,8 +73,7 @@ export default function DtAppPage({ title, views, filters, flag, onExport, expor
     <SitePanelProvider>
       <ListHeadContext.Provider value={listHead}>
       <InsightsPage title={title} className={`dta-page is-full${follows ? ' is-next' : ''}${isWaiting ? ' is-waiting' : ''}`} still={follows} onExport={onExport} exporting={exporting} exportOff={exportOff || !ready} back={back}
-        find={filters?.onFind && { hint: 'Find a site or village in this list', value: filters.find, onChange: filters.onFind }}
-        switcher={<StepBar />}>
+        find={filters?.onFind && { hint: 'Find a site or village in this list', value: filters.find, onChange: filters.onFind }}>
         {ready ? children : load.error ? <InsightsFailed onRetry={load.reload} what={what} /> : held.current ?? <WorkBones head={<ListHead ready={false} />} />}
       </InsightsPage>
       </ListHeadContext.Provider>

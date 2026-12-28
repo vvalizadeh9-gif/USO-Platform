@@ -10,7 +10,7 @@ import { canSeeMojri } from '../../../lib/roles'
 import { useFetch } from '../../drivetest/dashboard/hooks'
 import GapCard from './GapCard'
 import GapPanel from './GapPanel'
-import { cardsFor, lensOf, squareSize, villages } from './model'
+import { cardsFor, lensOf, squareSize } from './model'
 import '../../../styles/gaps.css'
 
 /** The map left this page (UEP-13); its old link still finds it. */
@@ -42,7 +42,7 @@ function Gaps({ asked }) {
   return (
     <InsightsPage
       title="Lifecycle gaps"
-      aside={data && <><i className="ik-key is-rejected" />1 square is {villages(size)}<span className="gaps-total-of"><b>{fmtCount(data.totals.eligible)}</b> drive-tested villages</span></>}
+      aside={data && <><span className="gaps-total-of"><b>{fmtCount(data.totals.eligible)}</b> drive-tested villages</span></>}
       onExport={mayExport ? () => page.save('/gaps/export.xlsx', {}, 'UEP-Lifecycle-gaps.xlsx') : undefined}
       exporting={page.busy}
       exportOff={!data}

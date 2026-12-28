@@ -109,7 +109,7 @@
   .ik-card.is-stop { padding: 6px 13px 8px; }
   .ik-card.is-stop > .ik-lines { margin-top: 0; }
   .is-stop > h3 { margin-top: 4px; padding-top: 2px; }
-  .is-stop > .ik-ages { height: 62px; }
+  .is-stop > .ik-ages { height: 78px; }
   .is-stop > .ik-legend, .is-stop .ik-chip { height: 19px; }
 }
 
@@ -117,7 +117,7 @@
   .ik-totals.st-totals { height: 74px; }
   .st-totals .ik-total-top { height: 30px; }
   .is-stop > h3 { padding-top: 0; }
-  .is-stop > .ik-ages { height: 54px; }
+  .is-stop > .ik-ages { height: 68px; }
 }
 
 /* ---- Tablet and phone: the page scrolls and the cards stack ---- */

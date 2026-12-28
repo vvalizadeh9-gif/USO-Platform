@@ -3,9 +3,9 @@
 /** The steps of the header, in order: `[icon, name, what it says before]`. */
 export const STEPS = [
   ['upload', 'Upload', 'Choose a file'],
-  ['search', 'Read', 'UEP finds its kind'],
-  ['compare', 'Compare', 'See what changes'],
-  ['database', 'Bring in', 'You decide'],
+  ['search', 'Read', ''],
+  ['compare', 'Compare', ''],
+  ['database', 'Import', ''],
 ]
 
 const STEP_AT = { idle: -1, send: 0, read: 1, compare: 2, review: 3, save: 3, done: 4 }
@@ -40,5 +40,5 @@ export function stepText(index, { phase, file, sent, left, waited, kind }) {
   if (index < at) return [`${sizeText(file.size)} arrived`, KIND_NAMES[kind] ?? 'Read', 'Compared', 'In UEP'][index]
   if (phase === 'send') return `${percentOf(sent)}%${left ? ` · ${left} s left` : ''}`
   if (phase === 'review') return 'Waiting for you'
-  return `${{ read: 'Reading', compare: 'Comparing', save: 'Bringing in' }[phase]}, ${clockText(waited)}`
+  return `${{ read: 'Reading', compare: 'Comparing', save: 'Importing' }[phase]}, ${clockText(waited)}`
 }
