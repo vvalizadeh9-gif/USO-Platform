@@ -139,3 +139,8 @@ export const mySubmissions = {
   }),
   submitted: 13, next_batch_in: 3,
 }
+
+/** The server's answer to a contractor's site ZIP: every village passed. */
+export const siteZipOf = (workItemId) => ({
+  villages: (TODO.find((row) => row.work_item_id === workItemId)?.villages ?? []).map((v) => ({ village_id: v.id, check: checkOf(), error: null })),
+})

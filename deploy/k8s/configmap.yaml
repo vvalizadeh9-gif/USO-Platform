@@ -40,6 +40,8 @@ data:
   MAX_UPLOAD_MB: "20"
   # One village's drive test report, the regulator's Excel form or its ZIP.
   MAX_REPORT_MB: "50"
+  # One site's ZIP with its Log, KML and Report folders, sent in parts.
+  MAX_SITE_ZIP_MB: "250"
   # What each worker does at the same time; the rest wait their turn. Together
   # at most 14 (the database pool has 15). Raising uploads needs a larger /tmp.
   MAX_REQUESTS_AT_ONCE: "6"

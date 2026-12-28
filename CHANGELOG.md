@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **UEP-109: one ZIP per site for drive tests.** User note: "contractor should share the zip file instead of ssv report", "approved, go ahead to create PR and merge it"
+  - **The contractor uploads one ZIP for the site** (`Site ID/ICT/<village ID_name>/{Log file, KML, Report}`, up to 250 MB) instead of one report per village. An `MTN` folder in it is left out. Every village is checked against Resolution 283; if one fails, nothing is kept and the whole ZIP is uploaded again.
+  - **Sent in 8 MB parts.** After a lost connection, Continue upload goes on from where it stopped. No Ingress change.
+  - **New Drive tests page:** four steps, one box per KPI with its limit and result (green passed, red failed), and the date and Send in a bar at the bottom. A Help button shows how to make the ZIP and how to fix each error.
+  - **ICT package** keeps the contractor's village folder names and their Log file, KML and Report folders.
+  - **Staff and reports already in UEP** work as before.
+  - **Deploy:** backend and frontend images together; no migration. New setting `MAX_SITE_ZIP_MB` (250, the default). Files are kept in PostgreSQL, 25 to 200 MB for each site: plan disk space and backup time.
+
 - **UEP-108: seven fixes in Drive test, Acceptance, Explorer and the bell.** User note: "try to show site id list, then province", "i filled ICT, but UEP shows CRA is approved as well", "notification icon is half hidden", "explorer should be in attached template", "right side bar is busy and scrollable"
   - **Drive test dashboard.** The panel behind a number names the site IDs first (the 100 that wait longest, or were tested last), then the provinces. For every role, and on the phone.
   - **Approval journey.** An approved drive test is a grey car, no longer the green tick of an ICT or CRA approval. An authority that has not approved ends with what it waits for. A contractor keeps the journey of a village after both have approved it; before, it said "Village not found".

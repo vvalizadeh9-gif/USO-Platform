@@ -229,6 +229,13 @@ export async function signIn(page, user = F.PM, { acceptance = new AcceptanceSer
     if (/^\/work-items\/\d+\/villages\/\d+\/report$/.test(path)) {
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(DTA.checkOf()) })
     }
+    if (/^\/work-items\/\d+\/site-zip\/parts$/.test(path)) {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ part: 'a'.repeat(64) }) })
+    }
+    const zipped = /^\/work-items\/(\d+)\/site-zip$/.exec(path)
+    if (zipped) {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(DTA.siteZipOf(Number(zipped[1]))) })
+    }
     const entry = path in ROUTES ? ROUTES[path] : []
     const body = typeof entry === 'function' ? entry(route.request().url(), user) : entry
     if (LATE[path]) await new Promise((r) => setTimeout(r, LATE[path]))

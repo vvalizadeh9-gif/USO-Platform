@@ -228,6 +228,8 @@ class Settings(DatabaseSettings):
     # One village's drive test report (UEP-85): the regulator's form carries
     # twenty maps and is about 27 MB. nginx and the Ingress allow 5 MB more.
     max_report_mb: int = 50
+    # One site's ZIP, sent in parts (dt_site_zip). It is put together on /tmp.
+    max_site_zip_mb: int = 250
 
     # What one worker process does at the same time (app/core/load_gate.py).
     # Together they must stay under the database pool's 15 connections. Each

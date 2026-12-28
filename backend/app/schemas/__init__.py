@@ -657,6 +657,25 @@ class ReportCheckOut(BaseModel):
     audit: ReportAuditOut
 
 
+
+class SiteZipPartOut(BaseModel):
+    part: str
+
+
+class SiteZipIn(BaseModel):
+    parts: list[Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]] = Field(min_length=1, max_length=256)
+
+
+class SiteVillageOut(BaseModel):
+    village_id: int
+    check: ReportCheckOut | None = None
+    error: str | None = None
+
+
+class SiteZipOut(BaseModel):
+    villages: list[SiteVillageOut]
+
+
 class EvidenceOut(ORMModel):
     id: int
     original_filename: str

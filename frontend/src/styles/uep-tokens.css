@@ -918,3 +918,14 @@ body.dark {
   --uep-pn-open: repeating-linear-gradient(90deg, #c4c4bc 0 4px, transparent 4px 7px);
 }
 
+
+/* ---------- The contractor's site ZIP page: the tones of a passed and a failed KPI. */
+:root {
+  --uep-sz-good-soft: #e2f3eb;
+  --uep-sz-good-line: #b4dacb;
+  --uep-sz-late-deep: #8f1a20;
+  --uep-sz-on-late-line: rgba(255, 255, 255, .35);
+  --uep-sz-sheen: rgba(255, 255, 255, .6);
+  --uep-sz-pop-shadow: rgba(26, 26, 26, .28);
+  --uep-sz-pop-shadow-near: rgba(26, 26, 26, .08);
+}

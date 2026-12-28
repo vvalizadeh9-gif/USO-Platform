@@ -1,6 +1,5 @@
 import { useCallback, useMemo, useState } from 'react'
 import api from '../../api/client'
-import { useReportUploads } from '../../components/report-check/useReportUploads'
 import SortList from '../../components/work-kit/SortList'
 import WorkCard from '../../components/work-kit/WorkCard'
 import { useLeaveGuard } from '../../components/work-kit/useLeaveGuard'
@@ -16,6 +15,7 @@ import { BY_PROVINCE, useListView } from './useListView'
 import { ANSWERS, answerOf } from './sentAnswer'
 import { useLoad } from './useLoad'
 import { DueChip } from './DueChip'
+import { reportsOf, useSitePackages } from './package/useSitePackages'
 import { daysLeft } from './driveTestDue'
 
 const OPTIONS = [{ value: 'todo', label: 'To do' }, { value: 'sent', label: 'Sent' }]
@@ -41,7 +41,8 @@ const isTyped = (form) => Boolean(form.date || form.comment || form.cannot)
 function PassedCell({ row, reports }) {
   const villages = row.villages ?? []
   const passed = villages.length - missingReports(villages, reports, row.ssv_kept).length
-  return <span className={passed && passed === villages.length ? 'dta-all' : undefined}>{passed} of {villages.length}</span>
+  const share = villages.length ? passed / villages.length : 0
+  return <span className={`sp-passed${share === 1 ? ' dta-all' : ''}`} style={{ '--share': share }}>{passed} of {villages.length}</span>
 }
 
 const AnswerCell = ({ row }) => <span className="wk-state"><i className={`wk-key is-${ANSWERS[answerOf(row)].tone}`} />{ANSWERS[answerOf(row)].name}</span>
@@ -66,11 +67,11 @@ export default function MyDriveTestsPage({ view, onView, itemId, status, late, f
   const table = useListView(rows, { selects: SELECTS[view], values: VALUES, sort: FIRST_SORT[view], isLate: view === 'todo' ? isLate : undefined, find, late, picked })
   const [openId, setOpenId] = useState(itemId ?? null)
   const [forms, setForms] = useState({})
-  const uploads = useReportUploads()
+  const uploads = useSitePackages()
   const decisions = useDecisions(list.reload)
   const idOf = keyOf[view]
   const row = table.shown.find((x) => idOf(x) === openId) ?? table.shown[0] ?? null
-  const columns = columnsOf(view, (x) => uploads.of(x.work_item_id, x.ssv_ready))
+  const columns = columnsOf(view, (x) => reportsOf(x, uploads.of(x.work_item_id)))
   const isDirty = useCallback(() => uploads.busy || Object.values(forms).some(isTyped), [forms, uploads.busy])
   const { leave, dialog } = useLeaveGuard(isDirty, { title: 'Leave this drive test?' })
 
@@ -107,8 +108,7 @@ export default function MyDriveTestsPage({ view, onView, itemId, status, late, f
               leaving={decisions.leaving} empty="No sites match these filters." chosen={row ? idOf(row) : null} onChoose={(x) => setOpenId(idOf(x))} />
           </WorkCard>
           {row && (view === 'todo' ? (
-            <DriveTestForm key={row.work_item_id} row={row} form={forms[row.work_item_id] ?? EMPTY_FORM} reports={uploads.of(row.work_item_id, row.ssv_ready)} busy={decisions.busy}
-              onAddReport={(villageId, file) => uploads.add(row.work_item_id, villageId, file)} onRetryReport={(villageId) => uploads.retry(row.work_item_id, villageId)} onRemoveReport={(villageId, report) => uploads.remove(row.work_item_id, villageId, report)}
+            <DriveTestForm key={row.work_item_id} row={row} form={forms[row.work_item_id] ?? EMPTY_FORM} pack={uploads.of(row.work_item_id)} packs={uploads} busy={decisions.busy}
               onChange={(patch) => change(row.work_item_id, patch)} onSend={send} onGiveBack={giveBack} />
           ) : <SentTest key={row.drive_test_id} row={row} />)}
         </div>
