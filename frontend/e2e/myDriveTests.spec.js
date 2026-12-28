@@ -17,7 +17,7 @@ checkPages([
 test.describe('at the smallest screen', () => {
   test.use({ viewport: { width: 1280, height: 585 } })
 
-  test('a drive test: the calendar, a file with no village, then all of them', async ({ page }) => {
+  test('a drive test: the calendar, then the site ZIP', async ({ page }) => {
     await open(page, TESTS)
     const send = page.getByRole('button', { name: 'Send for approval' })
     await expect(send).toBeDisabled()
@@ -26,15 +26,11 @@ test.describe('at the smallest screen', () => {
     await expect(calendar).toBeInViewport({ ratio: 1 })
     expect(await axe(page)).toEqual([])
     await calendar.getByRole('button', { name: /^Today/ }).click()
-    const files = page.getByLabel('SSV report files')
-    const zip = (name) => ({ name, mimeType: 'application/zip', buffer: Buffer.from('x') })
-    await files.setInputFiles([zip('report.zip')])
-    const ask = page.getByRole('dialog', { name: 'Which village is this report for?' })
-    await expect(ask).toBeInViewport({ ratio: 1 })
+    await page.getByRole('button', { name: 'Help' }).click()
     expect(await axe(page)).toEqual([])
-    await ask.getByRole('button', { name: 'Skip this file' }).click()
-    await files.setInputFiles(Array.from({ length: 8 }, (_, n) => zip(`SSV_${31010 + n}.zip`)))
-    await expect(page.getByRole('heading', { name: 'All 96 items passed' })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await page.getByLabel('Site ZIP file').setInputFiles({ name: 'site.zip', mimeType: 'application/zip', buffer: Buffer.from('x') })
+    await expect(page.getByText('All 8 villages passed')).toBeVisible()
     await expect(page.getByText('8 of 8', { exact: true })).toBeVisible()
     await page.getByLabel('What did you change?').fill('Drove the village centre')
     await expect(send).toBeEnabled()

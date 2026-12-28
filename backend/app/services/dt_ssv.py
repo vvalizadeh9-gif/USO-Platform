@@ -34,7 +34,7 @@ SSV_REQUIRED = True
 REPORT_EXTENSIONS = ("xlsx", "zip")
 #: An ICT batch is built from the ICT folder of the SSV ZIP (submissions/package).
 NO_LOGS = "An Excel file alone has no ICT folder, so this village cannot go into an ICT batch. Upload its SSV ZIP for that."
-_SLOT = threading.Lock()
+upload_slot = threading.Lock()
 
 
 def site_villages(db: Session, wi: WorkItem) -> dict[int, Village]:
@@ -68,7 +68,7 @@ def receive(db: Session, wi: WorkItem, village: Village, file: UploadFile, user:
         raise HTTPException(422, "Upload the regulator's Excel form, or the ZIP that has it.")
     # A report is held in memory while it is checked and stored, so each worker
     # takes one at a time; the next waits its turn.
-    with _SLOT:
+    with upload_slot:
         try:
             content = evidence_store.read_capped(file.file, limit_mb)
             extension = evidence_store.validate(name, content, limit_mb)

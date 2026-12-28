@@ -26,6 +26,7 @@ from app.core import user_status  # noqa: E402
 from app.core.database import SessionLocal  # noqa: E402
 from app.core.deps import ADMIN, CONTRACTOR, COORDINATOR, PM as PM_ROLE  # noqa: E402
 from app.core.security import hash_password  # noqa: E402
+from app.models.workitem import DriveTestReport  # noqa: E402
 from app.services import cpm_columns as C  # noqa: E402
 from tests.conftest import create_schema, login_form  # noqa: E402
 from tests.report_fixture import report, ssv_zip  # noqa: E402
@@ -362,3 +363,114 @@ def test_a_site_without_a_target_village_still_needs_its_reports(client, world):
     assert _send(client, wi).status_code == 422
     assert _put(client, wi, village).status_code == 200
     assert _send(client, wi).status_code == 200
+
+
+# -- one ZIP for the whole site --------------------------------------------
+
+GOOD, FAILS = report(), report(averages={"LTE-FTP-DL": 100})
+
+
+def _site_zip(codes, *, reports=None, leave_out=(), ict="ICT", named=lambda c: f"{c}_Gel") -> bytes:
+    """``leave_out``: (village code, folder) pairs that the ZIP does not have."""
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w") as archive:
+        archive.writestr("E1/MTN/secret.txt", b"mtn only")
+        for code in codes:
+            for folder, name, content in (("Log file", "drive.nmf", b"log"), ("KML", "route.kml", b"kml"),
+                                          ("Report", f"{named(code)}.xlsx", (reports or {}).get(code, GOOD))):
+                if (code, folder) not in leave_out:
+                    archive.writestr(f"E1/{ict}/{named(code)}/{folder}/{name}", content)
+    return out.getvalue()
+
+
+def _send_zip(client, wi, content, user="my_alpha", size=4096):
+    who, base = _login(client, user), f"/api/v1/work-items/{wi}/site-zip"
+    parts = []
+    for at in range(0, len(content), size):
+        r = client.post(f"{base}/parts", files={"file": ("part", content[at:at + size])}, headers=who)
+        if r.status_code != 200:
+            return r, parts
+        parts.append(r.json()["part"])
+    return client.post(base, json={"parts": parts}, headers=who), parts
+
+
+def _results(response):
+    assert response.status_code == 200, response.text
+    return {v["village_id"]: v["error"] or v["check"]["status"] for v in response.json()["villages"]}
+
+
+def test_a_site_zip_checks_every_village_and_waits_to_be_sent(client, world):
+    from app.models.stored_file import StoredFile
+    from app.services import evidence_store
+
+    wi, (a, b) = _ready_for_dt(client, world)
+    r, parts = _send_zip(client, wi, _site_zip(["252416", "252417"]))
+    assert _results(r) == {a: "green", b: "green"}
+    with SessionLocal() as db:
+        assert not db.query(StoredFile).filter(StoredFile.sha256.in_(parts)).count()
+        rows = evidence_store.sizes(db, [x.sha256 for x in db.query(DriveTestReport).filter_by(work_item_id=wi)])
+        assert len(rows) == 2
+    assert [x["name"] for x in _todo(client, wi)["ssv_ready"]] == ["252416_Gel.zip", "252417_Gel.zip"]
+    assert _send(client, wi).status_code == 200
+
+
+def test_each_village_keeps_its_own_files_and_no_mtn_folder(client, world):
+    from app.services import evidence_store
+    from app.services.submissions import package
+
+    wi, (a, _b) = _ready_for_dt(client, world)
+    assert _send_zip(client, wi, _site_zip(["252416", "252417"]))[0].status_code == 200
+    with SessionLocal() as db:
+        kept = db.query(DriveTestReport).filter_by(village_id=a).one()
+        with zipfile.ZipFile(io.BytesIO(evidence_store.read(db, kept.stored_path))) as archive:
+            assert sorted(archive.namelist()) == [
+                "ict/252416_Gel/KML/route.kml", "ict/252416_Gel/Log file/drive.nmf", "ict/252416_Gel/Report/252416_Gel.xlsx"]
+            assert sorted(rel for rel, _ in package.ict_files(archive))[0] == "252416_Gel/KML/route.kml"
+        assert package._own_folder(kept) == "252416_Gel"
+
+
+@pytest.mark.parametrize("made, expected", [
+    ({"leave_out": [("252417", "KML")]}, "KML folder missing"),
+    ({"leave_out": [("252417", "Log file")]}, "Log file folder missing"),
+    ({"leave_out": [("252417", "Report")]}, "Report folder missing"),
+    ({"reports": {"252417": FAILS}}, "red"),
+    ({"reports": {"252417": b"not a workbook"}}, "No drive test report found in this file. Upload the regulator's Excel form, or the ZIP that has it."),
+])
+def test_one_bad_village_keeps_nothing(client, world, made, expected):
+    wi, (a, b) = _ready_for_dt(client, world)
+    assert _results(_send_zip(client, wi, _site_zip(["252416", "252417"], **made))[0]) == {a: "green", b: expected}
+    assert _todo(client, wi)["ssv_ready"] == []
+    assert _send(client, wi).status_code == 422
+
+
+def test_a_village_folder_must_start_with_the_village_id(client, world):
+    wi, (a, b) = _ready_for_dt(client, world)
+    content = _site_zip(["252416", "252417"], named=lambda c: f"Gel_{c}" if c == "252417" else c)
+    assert _results(_send_zip(client, wi, content)[0]) == {a: "green", b: "Wrong folder name"}
+
+
+@pytest.mark.parametrize("content, said", [
+    (b"PK not really", "ZIP cannot be opened"),
+    (_site_zip(["252416"], ict="other"), "ICT folder missing"),
+])
+def test_a_zip_that_cannot_be_used(client, world, content, said):
+    wi, _ = _ready_for_dt(client, world)
+    r, _parts = _send_zip(client, wi, content)
+    assert r.status_code == 422 and r.json()["detail"] == said
+
+
+def test_limits_and_unknown_parts(client, world, monkeypatch):
+    from app.core.config import get_settings
+
+    wi, _ = _ready_for_dt(client, world)
+    r = client.post(f"/api/v1/work-items/{wi}/site-zip", json={"parts": ["0" * 64]}, headers=_login(client, "my_alpha"))
+    assert r.status_code == 409
+    monkeypatch.setattr(get_settings(), "max_site_zip_mb", 1)
+    r, _parts = _send_zip(client, wi, b"x" * (2 * 1024 * 1024), size=1024 * 1024)
+    assert r.status_code == 422 and r.json()["detail"] == "ZIP larger than 1 MB"
+
+
+def test_another_contractor_cannot_upload_a_zip(client, world):
+    wi, _ = _ready_for_dt(client, world)
+    r, parts = _send_zip(client, wi, _site_zip(["252416", "252417"]), user="my_beta")
+    assert r.status_code in (403, 404) and parts == []

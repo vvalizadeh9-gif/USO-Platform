@@ -3,7 +3,7 @@ UEP-83: the same package for any chosen villages.
 
     MTN_Irancell_Drive_Test_{n}.xlsx      the 18-column list; Comment = folder
     README.txt
-    <Province>/<Site ID>/ICT/<Village code>/<files>
+    <Province>/<Site ID>/ICT/<Village folder>/<files>
 
 The files are the ``ict`` folder of each village's SSV ZIP (the contractor's
 report on the approved drive test); ``cra`` and the rest stay out. A village
@@ -130,11 +130,17 @@ class Entry:
         return f"{self.province}/{self.site}/ICT/{self.village}/"
 
 
+def _own_folder(report: DriveTestEvidence | None) -> str | None:
+    """The contractor's name for the village folder, when the report came in a site ZIP."""
+    return ((report and report.report_check) or {}).get("folder")
+
+
 def entries(db: Session, village_ids: list[int]) -> list[Entry]:
     rows = db.execute(scope.village_select().where(Village.id.in_(village_ids or [-1]))).all()
     reports = ssv_reports(db, village_ids)
-    out = [Entry(r.village_id, folder(r.province), folder(r.site_code), folder(r.village_code),
-                 reports.get(r.village_id)) for r in rows]
+    out = [Entry(r.village_id, folder(r.province), folder(r.site_code),
+                 folder(_own_folder(reports.get(r.village_id)) or r.village_code), reports.get(r.village_id))
+           for r in rows]
     return sorted(out, key=lambda e: e.path)
 
 
@@ -174,7 +180,7 @@ def readme(label: Label, part: int, total: int, without: list[str] | None = None
     missing = "".join(f"- {path}\n" for path in without or [])
     return (
         label.title + (f", part {part} of {total}" if total > 1 else "")
-        + "\nFolders: Province / Site ID / ICT / Village code / files (the ICT folder of each"
+        + "\nFolders: Province / Site ID / ICT / Village folder / files (the ICT folder of each"
         " village's SSV report).\nThe Comment column of " + label.excel
         + " names each village's folder.\n"
         + (f"\nNo ICT files in UEP for these villages:\n{missing}" if missing else "")
@@ -249,7 +255,9 @@ def stream(label: Label, part: int, total: int, sheet: bytes, items: list[Entry]
             files = ict_files(src) if src else []
             if not files:
                 without.append(e.path)
+            own = _own_folder(e.report)
             for rel, info in files:
+                rel = rel.removeprefix(f"{own}/") if own else rel
                 for _ in _copy(src, info, out, e.path + rel):
                     yield sink.drain()
         out.writestr("README.txt", readme(label, part, total, without))

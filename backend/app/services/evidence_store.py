@@ -26,7 +26,7 @@ import re
 from email.parser import BytesHeaderParser
 from pathlib import Path, PurePosixPath
 
-from sqlalchemy import func, or_, select, update
+from sqlalchemy import delete, exists, func, or_, select, update
 from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.orm import Session
 
@@ -280,6 +280,17 @@ def keep_upload(db: Session, ext: str, content: bytes) -> str:
     digest = hashlib.sha256(content).hexdigest()
     put(db, digest, ext, content, retain=False)
     return digest
+
+
+def discard(db: Session, digests: list[str]) -> None:
+    """Delete held uploads that are done with, unless a row refers to them.
+    Caller commits."""
+    db.execute(
+        delete(StoredFile)
+        .where(StoredFile.sha256.in_(digests), StoredFile.retain.is_(False),
+               *(~exists().where(column == StoredFile.sha256) for column in FILE_REFERENCES))
+        .execution_options(synchronize_session=False)
+    )
 
 
 def read_upload(db: Session, digest: str, extensions: tuple[str, ...]) -> bytes:

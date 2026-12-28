@@ -82,11 +82,11 @@ test('a site goes the whole way, and its history tells it', async ({ browser }) 
     await contractor.getByRole('dialog').getByRole('button', { name: /^Today/ }).click()
   }
 
-  await test.step('it is tested, with one report per village', async () => {
+  await test.step('it is tested, with one ZIP for the site', async () => {
     await assign('/drive-test')
     await sendTest()
-    await contractor.getByLabel('SSV report files').setInputFiles(['252901', '252902'].map((code) => ({ name: `SSV_${code}.zip`, mimeType: 'application/zip', buffer: Buffer.from('x') })))
-    await expect(contractor.getByRole('heading', { name: 'All 14 items passed' })).toBeVisible()
+    await contractor.getByLabel('Site ZIP file').setInputFiles({ name: 'site.zip', mimeType: 'application/zip', buffer: Buffer.from('x') })
+    await expect(contractor.getByText('All 2 villages passed')).toBeVisible()
     await press(contractor, 'Send for approval')
     await said(contractor, 'sent for approval')
   })

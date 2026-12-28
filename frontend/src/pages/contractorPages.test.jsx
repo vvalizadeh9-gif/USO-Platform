@@ -20,15 +20,24 @@ const draw = (address, own) => {
 }
 const button = (name) => screen.getByRole('button', { name })
 const zip = (name) => new File(['PK'], name, { type: 'application/zip' })
-/** Chooses files and lets the server answer: each with `answers` in turn, or with one that passed. */
-async function giveReports(files, ...answers) {
-  api.put.mockResolvedValue({ data: D.checkOf() })
-  answers.forEach((a) => (a instanceof Error ? api.put.mockRejectedValueOnce(a) : api.put.mockResolvedValueOnce({ data: a })))
-  await act(async () => { fireEvent.change(screen.getByLabelText('SSV report files'), { target: { files } }) })
-  await act(() => new Promise((done) => { setTimeout(done, 60) }))
+/** What the server answers for each village of the ZIP: a check, or what is wrong with it. */
+const answered = (answers) => answers.map(([village_id, found]) => (typeof found === 'string' ? { village_id, error: found, check: null } : { village_id, error: null, check: found }))
+/** Lets every part, and the check of them, be answered. */
+function serveZip(...answers) {
+  api.post.mockImplementation((path) => {
+    if (path.endsWith('/parts')) return Promise.resolve({ data: { part: 'a'.repeat(64) } })
+    if (!path.endsWith('/site-zip')) return Promise.resolve({ data: {} })
+    const next = answers.length > 1 ? answers.shift() : answers[0]
+    return next instanceof Error ? Promise.reject(next) : Promise.resolve({ data: { villages: answered(next) } })
+  })
 }
-/** What the web component shows, inside its shadow. */
-const route = () => within(document.querySelector('uep-report-route').shadowRoot)
+const settle = () => act(() => new Promise((done) => { setTimeout(done, 60) }))
+async function giveZip(file = zip('site.zip')) {
+  await act(async () => { fireEvent.change(screen.getByLabelText('Site ZIP file'), { target: { files: [file] } }) })
+  await settle()
+}
+const upload = () => within(screen.getByRole('region', { name: 'Upload' }))
+const sends = () => posts(api).filter(([path]) => !path.includes('site-zip'))
 
 beforeEach(() => {
   vi.resetAllMocks()
@@ -64,39 +73,83 @@ describe('My drive tests', () => {
       expect(rows()).toHaveLength(count)
     })
 
-  it('says what is still needed, then sends the date and one report per village', async () => {
+  it('sends the ZIP in parts, then the date once every village passed', async () => {
     await draw('/my-drive-tests?item=3', own)
-    expect(screen.getByText('Still needed: date and 2 passed reports')).toBeInTheDocument()
+    expect(upload().getByText('Upload site ZIP')).toBeInTheDocument()
     expect(button('Send for approval')).toBeDisabled()
+    serveZip([[30, D.checkOf(['3G', '4G'])], [31, D.checkOf(['3G', '4G'])]])
+    await giveZip()
+    expect(posts(api).map(([path]) => path)).toEqual(['/work-items/3/site-zip/parts', '/work-items/3/site-zip'])
+    expect(upload().getByText('All 2 villages passed')).toBeInTheDocument()
     type('Drive test date', '28/11/2026')
-    await giveReports([zip('SSV_3703.zip'), zip('SSV_3704.zip')])
-    expect(api.put.mock.calls.map(([path]) => path)).toEqual(['/work-items/3/villages/30/report', '/work-items/3/villages/31/report'])
-    expect(route().getByRole('heading', { name: 'All 20 items passed' })).toBeInTheDocument()
-    expect(screen.getByText('You cannot change it after sending')).toBeInTheDocument()
     await press('Send for approval')
-    expect(posts(api)).toEqual([['/work-items/3/drive-test', { execution_date: '2026-11-28' }]])
+    expect(sends()).toEqual([['/work-items/3/drive-test', { execution_date: '2026-11-28' }]])
     expect(said()).toContain('SITE-3 is sent for approval. You can see it in Sent.')
   })
 
-  it('keeps Send locked while a report failed, and says the value and its limit', async () => {
+  it('keeps Send locked while a KPI failed, and shows its value beside the limit', async () => {
     await draw('/my-drive-tests?item=1', own)
     type('Drive test date', '28 Nov 2026')
-    await giveReports([zip('3701.zip')], D.checkOf(['3G', '4G'], { '4G download, average': 3410 }))
-    expect(route().getByRole('heading', { name: '1 item failed' })).toBeInTheDocument()
-    expect(route().getAllByText(/4G average download is 3.41 Mbps, needs 5 Mbps/)[0]).toBeInTheDocument()
-    expect(screen.getByText('Still needed: 1 passed report')).toBeInTheDocument()
+    serveZip([[10, D.checkOf(['3G', '4G'], { '4G download, average': 3410 })]], [[10, D.checkOf(['3G', '4G'])]])
+    await giveZip()
+    expect(upload().getByText('4G download failed')).toBeInTheDocument()
+    const result = within(screen.getByRole('region', { name: 'KPI result' }))
+    expect(result.getByText('3.41')).toBeInTheDocument()
     expect(button('Send for approval')).toBeDisabled()
-    await giveReports([zip('3701.zip')])
+    await giveZip()
     expect(button('Send for approval')).toBeEnabled()
   })
 
-  it('refuses the report of another village', async () => {
+  it('says what is wrong with a village, and how to fix it', async () => {
     await draw('/my-drive-tests?item=1', own)
-    type('Drive test date', '28 Nov 2026')
-    await giveReports([zip('3701.zip')], refusal(422, 'This report is for village 9999, not 3701.'))
-    expect(route().getByRole('heading', { name: 'Report not accepted' })).toBeInTheDocument()
-    expect(route().getAllByText(/This report is for village 9999, not 3701\./)[0]).toBeInTheDocument()
+    serveZip([[10, 'KML folder missing']])
+    await giveZip()
+    expect(upload().getByText('KML folder missing')).toBeInTheDocument()
+    await press('How to fix')
+    expect(screen.getByText(/Add the folder with its files/)).toBeInTheDocument()
+  })
+
+  it('shows why a ZIP was refused', async () => {
+    await draw('/my-drive-tests?item=1', own)
+    serveZip(refusal(422, 'ICT folder missing'))
+    await giveZip()
+    expect(upload().getByText('ICT folder missing')).toBeInTheDocument()
     expect(button('Send for approval')).toBeDisabled()
+  })
+
+  it('takes no file but a ZIP', async () => {
+    await draw('/my-drive-tests?item=1', own)
+    await giveZip(new File(['x'], 'report.xlsx'))
+    expect(upload().getByText('Not a ZIP file')).toBeInTheDocument()
+    expect(api.post).not.toHaveBeenCalled()
+  })
+
+  it('goes on from where the connection was lost', async () => {
+    await draw('/my-drive-tests?item=1', own)
+    serveZip(new Error('Network Error'), [[10, D.checkOf(['3G', '4G'])]])
+    await giveZip()
+    expect(upload().getByText('Connection lost')).toBeInTheDocument()
+    await press('Continue upload')
+    await settle()
+    expect(posts(api).filter(([path]) => path.endsWith('/parts'))).toHaveLength(1)
+    expect(upload().getByText('The village passed')).toBeInTheDocument()
+  })
+
+  it('shows the reports the server already holds', async () => {
+    const ready = [{ village_id: 10, name: 'Gel.zip', size: 100, check: D.checkOf(['3G', '4G']) }]
+    await draw('/my-drive-tests?item=1', { '/drive-tests/my/queue': [{ ...QUEUE[0], ssv_ready: ready }] })
+    expect(upload().getByText('The village passed')).toBeInTheDocument()
+  })
+
+  it('asks what changed when a test was sent back, and keeps the earlier report', async () => {
+    await draw('/my-drive-tests?item=2', { '/drive-tests/my/queue': [{ ...QUEUE[1], ssv_kept: [20] }] })
+    type('Drive test date', '28 Nov 2026')
+    await press('Send for approval')
+    expect(screen.getByText('Write a comment')).toBeInTheDocument()
+    expect(api.post).not.toHaveBeenCalled()
+    type('What did you change?', 'Drove the north road')
+    await press('Send for approval')
+    expect(sends()).toEqual([['/work-items/2/drive-test', { execution_date: '2026-11-28', comment: 'Drove the north road' }]])
   })
 
   it.each([['2 Dec 2026', /future/i], ['4 Oct 2026', /on air/i], ['next week', /date/i]])('refuses the date %s', async (text, why) => {
@@ -104,37 +157,6 @@ describe('My drive tests', () => {
     type('Drive test date', text)
     expect(screen.getByRole('textbox', { name: 'Drive test date' })).toHaveAccessibleDescription(why)
     expect(button('Send for approval')).toBeDisabled()
-  })
-
-  it('takes a report with any name when the site has one village', async () => {
-    await draw('/my-drive-tests?item=1', own)
-    await giveReports([zip('H5318.xlsx')])
-    expect(api.put.mock.calls[0][0]).toBe('/work-items/1/villages/10/report')
-    expect(route().getByRole('button', { name: 'Remove: گلزار' })).toBeInTheDocument()
-  })
-
-  it('asks which village a report is for when its name does not say, one file after another', async () => {
-    await draw('/my-drive-tests?item=3', own)
-    await giveReports([zip('H5318.xlsx'), zip('report.zip')])
-    expect(api.put).not.toHaveBeenCalled()
-    const ask = () => within(screen.getByRole('dialog', { name: 'Which village is this report for?' }))
-    expect(ask().getByText(/has no village ID/)).toHaveTextContent('H5318.xlsx')
-    fireEvent.click(ask().getByRole('button', { name: /رابر/ }))
-    await act(() => new Promise((done) => { setTimeout(done, 60) }))
-    expect(api.put.mock.calls.map(([path]) => path)).toEqual(['/work-items/3/villages/31/report'])
-    expect(ask().getByText(/has no village ID/)).toHaveTextContent('report.zip')
-    fireEvent.click(ask().getByRole('button', { name: 'Skip this file' }))
-    expect(screen.queryByRole('dialog')).toBeNull()
-    expect(api.put).toHaveBeenCalledTimes(1)
-  })
-
-  it('asks what changed when a test was sent back, and keeps the earlier report', async () => {
-    await draw('/my-drive-tests?item=2', { '/drive-tests/my/queue': [{ ...QUEUE[1], ssv_kept: [20] }] })
-    type('Drive test date', '28 Nov 2026')
-    expect(screen.getByText('Still needed: comment')).toBeInTheDocument()
-    type('What did you change?', 'Drove the north road')
-    await press('Send for approval')
-    expect(posts(api)).toEqual([['/work-items/2/drive-test', { execution_date: '2026-11-28', comment: 'Drove the north road' }]])
   })
 
   it('returns a site that cannot be tested, with the reason', async () => {
@@ -161,7 +183,8 @@ describe('My drive tests', () => {
   it('shows the server’s reason and keeps the form', async () => {
     await draw('/my-drive-tests?item=1', own)
     type('Drive test date', '28 Nov 2026')
-    await giveReports([zip('3701.zip')])
+    serveZip([[10, D.checkOf(['3G', '4G'])]])
+    await giveZip()
     api.post.mockRejectedValue(refusal(422, 'The date is before on air'))
     await press('Send for approval')
     expect(screen.getByRole('alert')).toHaveTextContent('The date is before on air')

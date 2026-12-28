@@ -339,8 +339,24 @@ drive-test date (typed or picked, Gregorian; not in the future in
 Asia/Tehran, not before on air), what changed when the site was sent back, and
 one passed report for each village.
 
-**Every report passes Resolution 283 first** (UEP-85). Reports are about 27 MB
-each, so they come one by one, before the drive test is sent:
+**A contractor uploads one ZIP per site** (UEP-109, `services/dt_site_zip`):
+`Site ID/ICT/<village ID_name>/{Log file, KML, Report}`, up to
+`MAX_SITE_ZIP_MB`; an `MTN` folder is left out.
+
+* The browser sends it in parts of 8 MB
+  (`POST /work-items/{id}/site-zip/parts`), held as unreferenced files, so a
+  lost connection costs one part and no body is near the Ingress limit.
+  `POST /work-items/{id}/site-zip` puts them together on `/tmp`, one ZIP at a
+  time in each worker.
+* Each village's folder is checked and becomes its own ZIP (`ict/<folder>/…`).
+  All villages pass, or nothing is kept. From there on it is the same
+  `drive_test_reports` row as a single village's report.
+* Each village ZIP is read whole when stored and when packed for ICT. A site
+  of one village can be 250 MB in one row: moving files out of PostgreSQL is
+  the next step if sites grow.
+
+**Every report passes Resolution 283 first** (UEP-85). A single village's
+report can still be sent on its own (staff forms):
 
 * `PUT /work-items/{id}/villages/{village_id}/report` reads one file (Excel, or
   the SSV ZIP that has it, up to `MAX_REPORT_MB`), and

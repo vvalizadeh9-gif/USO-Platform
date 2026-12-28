@@ -30,7 +30,7 @@ const ITEMS = [...signal('2G', 97), ...signal('3G', 90), ...speed('3G', 1500, 98
 
 /** The items of the technologies asked for. When none of them is known, those a
  * report was checked for, or all: the page is never without its result. */
-function itemsOf({ rows, technologies }) {
+export function itemsOf({ rows, technologies }) {
   const checked = new Set(rows.flatMap((row) => row.check?.criteria.map((c) => c.label) ?? []))
   return [ITEMS.filter((i) => technologies.includes(i.tech)), ITEMS.filter((i) => checked.has(i.label)), ITEMS].find((items) => items.length)
 }
@@ -38,7 +38,7 @@ function itemsOf({ rows, technologies }) {
 const clamp = (v) => Math.min(1, Math.max(0, v))
 /** Never rounded up: 96.996% must not read as the 97% it missed. */
 const cut = (value) => (Math.floor(value * 100 + 1e-6) / 100).toLocaleString('en-US', { maximumFractionDigits: 2 })
-const shown = (value, unit) => (unit === '%' ? `${cut(value)}%` : `${value < 1000 ? (Math.floor(value + 1e-6) / 1000).toFixed(3) : cut(value / 1000)} Mbps`)
+export const shown = (value, unit) => (unit === '%' ? `${cut(value)}%` : `${value < 1000 ? (Math.floor(value + 1e-6) / 1000).toFixed(3) : cut(value / 1000)} Mbps`)
 /** Beside a label that says the unit already. */
 const withoutUnit = (text) => text.replace(' Mbps', '')
 /** A name in Persian stays in one piece in an English line. */

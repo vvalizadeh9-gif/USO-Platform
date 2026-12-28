@@ -106,7 +106,8 @@ export class DtRoundServer {
     [/^\/hc\/fixes\/71\/close$/, (body) => { this.log('fixed', 'health_check', { subject: this.fix.category, detail: body.note }); this.step = 'hc_assign'; this.round += 1; return {} }],
     [/^\/hc\/results\/confirm$/, () => { this.step = 'dt_assign'; this.log('confirmed', 'health_check'); return { batch_id: 1 } }],
     [/^\/work-items\/assign$/, () => { this.step = 'dt_test'; this.log('dt_assigned', 'drive_test', { subject: CONTRACTOR.name }); return { batch_id: 2 } }],
-    [/^\/work-items\/1\/villages\/\d+\/report$/, () => checkOf(SITE.requested_technologies)],
+    [/^\/work-items\/1\/site-zip\/parts$/, () => ({ part: 'a'.repeat(64) })],
+    [/^\/work-items\/1\/site-zip$/, () => ({ villages: VILLAGES.map((v) => ({ village_id: v.id, check: checkOf(SITE.requested_technologies), error: null })) })],
     [/^\/work-items\/1\/drive-test$/, (body) => {
       this.test = { execution_date: day(), contractor_comment: body?.comment ?? null }
       this.step = 'dt_review'

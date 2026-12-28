@@ -41,6 +41,9 @@ from app.schemas import (
     DriveTestCreate,
     MyDtCounts,
     ReportCheckOut,
+    SiteZipIn,
+    SiteZipOut,
+    SiteZipPartOut,
     ReturnToCoordinatorRequest,
     ReviewRequest,
 )
@@ -48,7 +51,7 @@ from app.services import acceptance_workflow as acceptance_flow
 from app.services import evidence_store
 from app.services import hc_queues
 from app.services import health_check as hc
-from app.services import drive_test_completion, dt_result_sheet, dt_ssv, dt_workflow, undo, workflow_reasons
+from app.services import drive_test_completion, dt_result_sheet, dt_site_zip, dt_ssv, dt_workflow, undo, workflow_reasons
 from app.models.workflow_reason import DT_SEND_BACK
 from app.services.audit import notify_roles, record_audit
 from app.services.visibility import apply_work_item_scope, visible_work_item_ids
@@ -444,6 +447,45 @@ def remove_village_report(
 
 DT_ALREADY_WAITING = "A drive test for this site is already waiting for review."
 DT_COMMENT_REQUIRED = "Say what you changed before sending it again."
+
+
+def _upload_site(db: Session, user: User, work_item_id: int) -> tuple[WorkItem, dict[int, Village]]:
+    """The site a ZIP is being uploaded for, and its villages that need a report."""
+    if user.role.name == CONTRACTOR:
+        check(user, F.MY_DRIVE_TESTS, "edit")
+    wi = _load_work_item(work_item_id, db, user)
+    _require_active_assignment(wi, user)
+    villages = dt_ssv.report_villages(db, [wi.id]).get(wi.id, {})
+    if not villages:
+        raise HTTPException(404, "This site needs no report.")
+    if any(d.status == "Submitted" for d in wi.drive_tests):
+        raise HTTPException(409, DT_ALREADY_WAITING)
+    return wi, villages
+
+
+@router.post("/work-items/{work_item_id}/site-zip/parts", response_model=SiteZipPartOut)
+def upload_site_zip_part(
+    work_item_id: int,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    user: User = Depends(require_access(F.FIELD_RESULTS, "edit")),
+):
+    """One piece of a site's ZIP. Answers with its digest, named again at the end."""
+    _upload_site(db, user, work_item_id)
+    return {"part": dt_site_zip.receive_part(db, file)}
+
+
+@router.post("/work-items/{work_item_id}/site-zip", response_model=SiteZipOut)
+def check_site_zip(
+    work_item_id: int,
+    payload: SiteZipIn,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_access(F.FIELD_RESULTS, "edit")),
+):
+    """Put the parts together and check every village. All pass: the reports are
+    kept until the drive test is sent. 422: the ZIP cannot be used at all."""
+    wi, villages = _upload_site(db, user, work_item_id)
+    return dt_site_zip.finish(db, wi, villages, payload.parts, user)
 
 
 def _check_drive_test_submission(wi: WorkItem, execution_date, comment: str | None = None) -> None:

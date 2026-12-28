@@ -38,7 +38,8 @@ function usePlacement(popRef, anchorRef) {
     const top = below + origin.height <= window.innerHeight
       ? below
       : Math.max(GAP, anchor.top - GAP - origin.height)
-    const left = Math.max(GAP, anchor.right - origin.width)
+    const start = origin.width > anchor.width ? anchor.left : anchor.right - origin.width
+    const left = Math.max(GAP, Math.min(start, window.innerWidth - GAP - origin.width))
     pop.style.top = `${top - origin.top}px`
     pop.style.left = `${left - origin.left}px`
   })
