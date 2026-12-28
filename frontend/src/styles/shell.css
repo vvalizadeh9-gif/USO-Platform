@@ -580,19 +580,19 @@ html[data-uep-motion='reduce'] .uep-select-menu { animation: none; }
 .uep-select-empty { padding: var(--uep-space-8); font-size: var(--uep-fs-small); color: var(--uep-text-3); }
 
 /* UEP-41: the notification center (replaces UEP-37's Updates bell). */
-.uep-bell { position: relative; }
+.uep-bell { position: relative; margin-right: 8px; }
 .uep-bell-dot {
-  position: absolute; top: 0; right: -2px; min-width: 14px; height: 14px; padding: 0 4px; border-radius: var(--uep-radius-pill);
-  border: 2px solid var(--uep-surface); box-sizing: border-box;
-  background: var(--uep-accent); color: var(--uep-surface); font-size: 11px; line-height: 14px; font-weight: var(--uep-weight-semibold); text-align: center;
+  position: absolute; top: -2px; left: 21px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: var(--uep-radius-pill); box-sizing: border-box;
+  background: var(--uep-hm-late); color: var(--uep-hm-card); font-size: 11px; line-height: 16px; font-weight: var(--uep-weight-semibold); text-align: center;
 }
 .uep-notes {
   right: var(--uep-space-12); width: 336px; max-height: calc(100vh - var(--uep-header-height) - var(--uep-space-24));
   padding: 0; display: flex; flex-direction: column; overflow: hidden; transform-origin: top right;
   animation-duration: 120ms;
 }
-.uep-notes-head { display: flex; align-items: center; justify-content: space-between; padding: 11px var(--uep-space-16) var(--uep-space-8); }
-.uep-notes-head h2 { margin: 0; font-size: var(--uep-fs-card-title); font-weight: var(--uep-weight-semibold); }
+.uep-notes-head { display: flex; align-items: center; gap: 8px; padding: 11px var(--uep-space-16) var(--uep-space-8); }
+.uep-notes-mark { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: var(--uep-radius-control); background: var(--uep-hm-yellow); color: var(--uep-hm-ink); }
+.uep-notes-head h2 { flex: 1; margin: 0; font-size: var(--uep-fs-card-title); font-weight: var(--uep-weight-semibold); }
 .uep-notes-readall { border: 0; background: none; padding: 4px; font: inherit; font-size: var(--uep-fs-small); font-weight: var(--uep-weight-semibold); color: var(--uep-accent); cursor: pointer; border-radius: var(--uep-radius-control); }
 .uep-notes-readall:hover:not(:disabled) { color: var(--uep-accent-hover); }
 .uep-notes-readall:disabled { color: var(--uep-text-3); cursor: default; }

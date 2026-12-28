@@ -29,12 +29,12 @@ function Section({ section: { title, rows, onOpen } }) {
 /**
  * What is behind one number: its size, the ways to cut it, the way to its list
  * and its file. The same selection as the panel of the computer.
- * @param {{ path: string[], parent: string, read: object, sizeOf: (data: any) => string, noteOf?: (data: any) => string,
+ * @param {{ path: string[], parent: string, read: object, sizeOf: (data: any) => string, noteOf?: (data: any) => string, topOf?: (data: any) => React.ReactNode,
  *   sectionsOf: (data: any) => { key: string, title: string, rows: { key: string, name: string, n: number }[], onOpen?: (row: object) => void }[],
  *   onList?: () => void, file?: import('../shell/ExportSheet').ExportFile }} props
- *   path: the steps to here, the last one is the title.
+ *   path: the steps to here, the last one is the title. topOf: what stands above the sections.
  */
-export default function Details({ path, parent, read, sizeOf, noteOf, sectionsOf, onList, file }) {
+export default function Details({ path, parent, read, sizeOf, noteOf, topOf, sectionsOf, onList, file }) {
   const { user } = useAuth(), back = useGoBack(parent), scroll = useKeptScroll('details')
   const title = path.at(-1), way = path.slice(0, -1).join(', ')
   const shown = read.fresh ? read : { ...read, data: null }
@@ -54,6 +54,7 @@ export default function Details({ path, parent, read, sizeOf, noteOf, sectionsOf
             <div className="pn-body pn-details" {...scroll} tabIndex={0} role="group" aria-label={title}>
               <p className="pn-lead">{way && <>{way}<br /></>}<b>{sizeOf(data)}</b></p>
               {note && <p className="pn-hint">{note}</p>}
+              {topOf?.(data)}
               {sections.map((section) => <Section key={section.key} section={section} />)}
               {!sections.length && <p className="pn-hint">Nothing more to break down.</p>}
             </div>

@@ -2,11 +2,18 @@
 // The server sends the steps of both authorities, oldest first; this names and
 // joins them. Plain functions.
 const TONES = {
-  dt_sent: ['ink', 'car'], dt_approved: ['good', 'tick'], submitted: ['ink', 'send'], filed: ['wait', 'letter'], returned: ['bad', 'undo'],
+  dt_sent: ['ink', 'car'], dt_approved: ['ink', 'car'], submitted: ['ink', 'send'], filed: ['wait', 'letter'], returned: ['bad', 'undo'],
   rejected: ['bad', 'close'], approved: ['good', 'tick'], partial: ['wait', 'tick'], owner: ['ink', 'assign'], recovered: ['wait', 'tools'], recovery_approved: ['good', 'tick'],
   recovery_returned: ['bad', 'undo'], corrected: ['ink', 'edit'], comment: ['ink', 'comment'], cpm: ['ink', 'database'],
 }
 export const markOf = (kind) => { const [tone, icon] = TONES[kind] ?? TONES.comment; return { tone, icon } }
+
+/** What an authority that has not approved yet waits for, by where it stands. */
+const WAITS = { check: 'Waiting for the check by MTN', bad: 'Waiting to be recovered' }
+/** The end of the journey for every authority that is still open: what comes next, and who has it. */
+export const openEnds = (sides, authority) => sides
+  .filter((side) => side.tone !== 'good' && (!authority || side.authority === authority))
+  .map((side) => ({ authority: side.authority, title: WAITS[side.tone] ?? `Waiting for the ${side.authority} result`, holder: side.holder, days: side.days }))
 
 const DAY = 86400000
 /** The steps of one authority, or of both; each with the whole days since the one before. */

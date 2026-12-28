@@ -154,7 +154,6 @@
 :is(.ik-top, .ik-head) :is(.ik-icon-button, .uep-icon-btn):is(:hover, .is-open) { background: var(--uep-hm-pale); }
 .ik-icon-button:is([aria-busy='true'], :disabled) { opacity: .5; }
 .ik-page .ik-icon-button:disabled { background: none; cursor: default; }
-.ik-top .uep-bell-dot { top: 2px; right: 2px; border-color: var(--uep-ik-band); background: var(--uep-hm-ink); color: var(--uep-hm-card); }
 .ik-top .ik-avatar { background: var(--uep-hm-ink); color: var(--uep-hm-card); font-weight: var(--uep-weight-semibold); }
 .ik-top .ik-avatar:hover { background: var(--uep-hm-ink-over); }
 .ik-top .uep-pop { top: calc(100% - 4px); right: var(--sides); }
@@ -568,6 +567,15 @@ button.ik-chip { display: flex; align-items: center; gap: 5px; min-width: 0; hei
 .ik-breakdown small { color: var(--uep-hm-sub); }
 .ik-breakdown u { display: block; height: 6px; border-radius: var(--uep-ik-r-slim); background: var(--uep-ik-off); }
 .ik-breakdown u i { display: block; height: 100%; border-radius: var(--uep-ik-r-slim); background: var(--uep-hm-sub); }
+.ik-site-ids ul { list-style: none; }
+.ik-site-ids li > * { display: grid; grid-template-columns: minmax(0, 88px) minmax(0, 1fr) auto; align-items: center; gap: 10px; height: 32px; padding: 0 10px; border-radius: var(--uep-hm-r-tile); color: inherit; text-decoration: none; }
+.ik-site-ids a:hover { background: var(--uep-hm-soft); }
+.ik-drawer-root .ik-site-ids a:focus-visible { outline: 3px solid var(--uep-hm-ink); outline-offset: -3px; }
+.ik-site-ids :is(b, span) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ik-site-ids :is(span, p) { color: var(--uep-hm-sub); }
+.ik-site-ids p { padding: 4px 10px; }
+.ik-site-ids small { font-size: 13px; font-variant-numeric: tabular-nums; }
+.ik-drawer .ik-site-ids .ik-second-button { margin: 5px 10px 0; }
 .ik-drawer > footer { display: flex; justify-content: flex-end; gap: 8px; padding: 11px 19px; background: var(--uep-hm-fill); }
 .ik-villages { list-style: none; }
 .ik-villages li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 10px; padding: 8px 10px; border-bottom: 1px solid var(--uep-hm-line); }

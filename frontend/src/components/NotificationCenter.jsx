@@ -91,6 +91,7 @@ function Panel({ feed, isContractor, onOpen, onReadAll, onClose, openerRef }) {
       <div className="uep-backdrop uep-backdrop--clear" onClick={onClose} aria-hidden="true" />
       <section ref={ref} className="uep-pop uep-notes" role="dialog" aria-label="Notifications">
         <div className="uep-notes-head">
+          <span className="uep-notes-mark" aria-hidden="true"><Icon name="notification--new" size={16} /></span>
           <h2>Notifications</h2>
           <button type="button" className="uep-notes-readall" onClick={onReadAll} disabled={feed.unread_count === 0}>
             Mark all as read
@@ -127,7 +128,8 @@ function Panel({ feed, isContractor, onOpen, onReadAll, onClose, openerRef }) {
 }
 
 /** `variant="rail"` (UEP-47) draws a labelled rail row with the unread
- * count as a red pill; the default is a plain bell. */
+ * count as a red pill; the default is a bell. It is solid while something is
+ * unread, with the count beside its top corner, never over it. */
 export default function NotificationCenter({ user, variant = 'icon' }) {
   const [feed, setFeed] = useFeed(user?.id)
   const [open, setOpen] = useState(false)
@@ -143,19 +145,20 @@ export default function NotificationCenter({ user, variant = 'icon' }) {
 
   if (!feed.enabled) return null
   const unread = feed.unread_count
+  const bell = unread > 0 ? 'notification--new' : 'notification'
   return (
     <>
       {variant === 'rail' ? (
         <button ref={buttonRef} type="button" className={`uep-rail-row${open ? ' is-open' : ''}`} data-tip="Notifications"
           aria-expanded={open} aria-haspopup="dialog" aria-label={bellLabel(unread)} onClick={() => setOpen(!open)}>
-          <Icon name="notification" size={16} />
+          <Icon name={bell} size={16} />
           <span className="uep-rail-row-label">Notifications</span>
           {unread > 0 && <span className="uep-rail-pill" aria-hidden="true">{badgeText(unread)}</span>}
         </button>
       ) : (
         <button ref={buttonRef} type="button" className={`uep-icon-btn uep-bell${open ? ' is-open' : ''}`}
           aria-expanded={open} aria-haspopup="dialog" aria-label={bellLabel(unread)} onClick={() => setOpen(!open)}>
-          <Icon name="notification" size={20} />
+          <Icon name={bell} size={22} />
           {unread > 0 && <span className="uep-bell-dot" aria-hidden="true">{badgeText(unread)}</span>}
         </button>
       )}

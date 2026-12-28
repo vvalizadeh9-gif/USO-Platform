@@ -1,11 +1,12 @@
 import DetailsDrawer, { BreakdownSection, DrawerButtons } from '../../../components/insights-kit/DetailsDrawer'
 import { fmtCount, unitWord } from '../../../components/insights-kit/format'
 import { useFetch } from './hooks'
-import { deeper, drillParams, rootName, sectionsOf, siteListFor } from './model'
+import { deeper, drillParams, namedNote, rootName, sectionsOf, siteListFor, sitesOf } from './model'
+import SiteIds from './SiteIds'
 
 /**
- * The sites behind one figure, broken down by the next questions. A row opens
- * that part, the path steps back, and the Excel file holds exactly the sites
+ * The sites behind one figure: their IDs first, then the figure broken down by
+ * the next questions. A row of a breakdown opens that part, the path steps back, and the Excel file holds exactly the sites
  * counted at the top. `drill` is a selection of model.js;
  * `summary` is the dashboard's answer it was opened from.
  */
@@ -27,6 +28,7 @@ export default function DetailsPanel({ drill, setDrill, scope, summary, unit, on
       summary={shown ? <Size {...shown.count} /> : error ? '' : 'Loading…'} footer={footer}>
       {error && <p role="alert">Could not load the details. <button type="button" className="ik-second-button" onClick={reload}>Try again</button></p>}
       {shown?.status_today_only && <p className="ik-quiet">The status is today&apos;s: past status cannot be rebuilt.</p>}
+      {shown && <SiteIds key={path.map((step) => step.key).join('/')} sites={sitesOf(shown)} note={namedNote(shown, drill.root)} />}
       {shown && <Breakdown sections={shown.sections} unit={unit} onInto={into} />}
     </DetailsDrawer>
   )

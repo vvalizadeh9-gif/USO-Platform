@@ -53,12 +53,17 @@ export const dtxDashboard = {
   contractor_id: null,
 }
 
+/** The server names the first hundred sites, the longest wait first. */
+const drillSites = Array.from({ length: 100 }, (_, i) => ({
+  id: 700 + i, site_code: `KR${1040 + i * 7}`, province: ['Kerman', 'Sistan & Baluchestan', 'Gilan'][i % 3], state: ['pr', 'og', 'ns'][i % 3], days: 214 - i * 2, tested_on: null,
+}))
+
 export const dtxDrill = {
-  root: 'pending', status_today_only: false, count: c(793), parent: c(6579),
+  root: 'pending', status_today_only: false, count: c(793), parent: c(6579), sites: drillSites,
   sections: [
+    { key: 'province', title: 'By province', drillable: true, rows: Array.from({ length: 14 }, (_, i) => ({ key: String(i + 1), label: `Province ${i + 1}`, ...c(120 - i * 8) })) },
     { key: 'state', title: 'By status', drillable: true, rows: [['ns', 'Not started', 210], ['og', 'Ongoing', 389], ['pr', 'Problematic', 194]].map(([key, label, n]) => ({ key, label, ...c(n) })) },
     { key: 'age', title: 'How long it has waited', drillable: false, rows: BANDS.slice(0, 6).map(([key, label], i) => ({ key, label, ...c(AGE[i][0] + AGE[i][1] + AGE[i][2]) })) },
-    { key: 'province', title: 'By province', drillable: true, rows: Array.from({ length: 14 }, (_, i) => ({ key: String(i + 1), label: `Province ${i + 1}`, ...c(120 - i * 8) })) },
   ],
 }
 

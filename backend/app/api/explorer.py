@@ -30,6 +30,7 @@ from app.schemas.explorer import (
     VillageRefOut,
 )
 from app.services import evidence_files as files
+from app.services import explorer_export
 from app.services import explorer_list as L
 from app.services.explorer import SiteForbidden, SiteNotFound, site_record
 from app.services.explorer_letters import opened_file
@@ -50,37 +51,6 @@ _XLSX_MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.
 
 #: As GET /work-items/export: beyond this the answer is a query, not a download.
 MAX_EXPORT_ROWS = 20000
-
-_EXPORT_COLUMNS = [
-    ("Site ID", "site_code"),
-    ("Province", "province"),
-    ("Type", "type"),
-    ("Technology", "technology"),
-    ("Hadaf villages", "hadaf_villages"),
-    ("Site contractor", "site_contractor"),
-    ("DT contractor", "dt_contractor"),
-    ("Stage", "stage"),
-    ("Days in stage", "stage_days"),
-    ("Days late", "stage_late_days"),
-]
-_EXPORT_WIDTHS = [14, 18, 14, 14, 14, 28, 28, 16, 14, 10]
-
-#: One row per village: its own columns, its site's, then ICT and CRA.
-_VILLAGE_COLUMNS = [
-    ("Village ID", "village_code"),
-    ("Village name", "village_name"),
-    *(c for c in _EXPORT_COLUMNS if c[1] != "hadaf_villages"),
-    ("ICT", "ict"),
-    ("CRA", "cra"),
-]
-_VILLAGE_WIDTHS = [14, 28, 14, 18, 14, 14, 28, 28, 16, 14, 10, 12, 12]
-
-#: The list's short stage names (UEP-28), as the Stage column shows them.
-STAGE_LABELS = {
-    "on_air": "Not on air", "health_check": "Health check", "assigned": "Assignment",
-    "dt_done": "Drive test", "sent_to_ict": "Not sent to ICT", "acceptance": "Acceptance",
-    "done": "Accepted",
-}
 
 _HISTORY_SHEETS = (
     ("Current villages", [("Village ID", "code"), ("Village", "name")], [14, 32]),
@@ -137,20 +107,6 @@ def get_filter_options(
     return L.filter_options(db, user)
 
 
-def _export_row(row: dict) -> dict:
-    return {
-        **row,
-        "technology": " ".join(row["requested_technology"]),
-        "dt_contractor": row["dt_contractor"]["name"] if row["dt_contractor"] else None,
-        "stage": STAGE_LABELS.get(row["stage"]),
-        "stage_late_days": row["stage_late_days"] or None,
-    }
-
-
-def _side_label(status: str | None) -> str | None:
-    return status.capitalize() if status else None
-
-
 @router.get("/sites/export", dependencies=[EXPORTER, recorded("Sites", module="Explorer")])
 def export_sites(
     query: L.ListQuery = Depends(list_query),
@@ -158,20 +114,13 @@ def export_sites(
     db: Session = Depends(get_db),
     user: User = Depends(EXPLORER_READER),
 ) -> Response:
-    """The list as a spreadsheet: the same rows, scope, search, filters and sort.
+    """The list as a spreadsheet, on a Drive test and an Acceptance sheet: the
+    same sites, scope, search, filters and sort (``explorer_export``).
 
     ``ids`` narrows it to a selection; it can only narrow, never widen.
     """
     query = replace(query, ids=tuple(ids))
-    rows = [_export_row(r) for r in L.export_rows(db, user, query, limit=MAX_EXPORT_ROWS)]
-    villages = [
-        {**v, "ict": _side_label(v["ict"]), "cra": _side_label(v["cra"])}
-        for v in L.export_villages(db, user, query, rows)
-    ]
-    content = build_workbook([
-        ("Sites", _EXPORT_COLUMNS, _EXPORT_WIDTHS, rows),
-        ("Villages", _VILLAGE_COLUMNS, _VILLAGE_WIDTHS, villages),
-    ])
+    content = explorer_export.workbook(db, user, query, limit=MAX_EXPORT_ROWS)
     return Response(
         content=content,
         media_type=_XLSX_MEDIA_TYPE,

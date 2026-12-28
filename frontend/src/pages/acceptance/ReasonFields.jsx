@@ -50,3 +50,22 @@ export function OwnerChoice({ book, category, value, onChange, error }) {
     </div>
   )
 }
+
+/** The reason and its owner side by side, two short lists for a form that has other fields too. */
+export function ReasonPair({ book, category, owner, errors, onReason, onOwner }) {
+  return (
+    <div className="wk-pair wk-enter">
+      <div data-field="reason">
+        <PickField label="Why rejected" value={category} onChange={onReason} placeholder="Pick a reason" error={errors.category}
+          options={book.reasons.map(({ code, label }) => ({ value: code, label }))} />
+      </div>
+      {category && (
+        <div data-field="owner">
+          {book.mayChooseOwner(category)
+            ? <PickField label="Owner" value={owner} onChange={onOwner} options={ownerOptions(book)} placeholder="Pick an owner" error={errors.owner} />
+            : <div className="wk-field"><span className="wk-label">Owner</span><b className="av-owner">{book.ownerName(owner)}</b></div>}
+        </div>
+      )}
+    </div>
+  )
+}

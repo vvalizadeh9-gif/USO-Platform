@@ -12,6 +12,7 @@ export const ICONS = Object.freeze({
   'certificate--check': GLYPHS.seal,
   'data--base': GLYPHS.database,
   notification: GLYPHS.bell,
+  'notification--new': GLYPHS.bellFill,
   'chevron--right': GLYPHS.chevron,
   'arrow--left': GLYPHS.back,
   password: GLYPHS.key,

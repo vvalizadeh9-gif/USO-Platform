@@ -3,6 +3,8 @@
 // the selection behind the details panel. No React here.
 import { amount, fmtCount, fmtSigned, otherUnit, unitWord } from '../../../components/insights-kit/format'
 import { periodKey } from '../../../components/insights-kit/periods'
+import { formatDtDate } from '../../../lib/dtDate'
+import { provinceName } from '../../../lib/provinceNames'
 import { siteListLink } from '../links'
 
 /** The parts of pending, bottom of a waiting column first; always as of today.
@@ -252,6 +254,21 @@ export const sectionsOf = (data, unit) => data.sections
     ...section, rows: section.rows.filter((row) => row.sites > 0 || row[unit] > 0).map((row) => ({ key: row.key, name: rowName(section.key, row), n: row[unit] })),
   }))
   .filter((section) => section.rows.length > 0)
+
+const daysOf = (days) => (days == null ? '' : `${fmtCount(days)} ${days === 1 ? 'day' : 'days'}`)
+
+/** The sites the panel names: how long a pending one has waited, or the day of its drive test. */
+export const sitesOf = ({ sites }) => sites.map((site) => ({
+  key: site.id, code: site.site_code || 'No site ID', place: provinceName(site.province),
+  aside: site.tested_on ? formatDtDate(site.tested_on) : daysOf(site.days),
+}))
+
+/** Which sites are named, when the figure has more of them; '' when all are. */
+export function namedNote({ sites, count }, root) {
+  if (count.sites <= sites.length) return ''
+  const which = root === 'dtdone' ? 'latest' : 'longest waiting'
+  return `The ${fmtCount(sites.length)} ${which} of ${fmtCount(count.sites)} sites.`
+}
 
 /** The selection one part deeper. */
 export const deeper = (drill, section, row) => ({ ...drill, filters: [...drill.filters, { key: section.key, value: row.key, label: row.name }] })

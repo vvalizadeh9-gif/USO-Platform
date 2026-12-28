@@ -3,7 +3,6 @@
 import { fileIds } from '../../lib/letterFiles'
 import { letterNumberError } from '../../lib/letterRules'
 import { openTechs, outcomeOf } from './villageModel'
-import { isCommentOptional } from './formModel'
 
 export const RESULT = 0
 export const LETTER = 1
@@ -28,7 +27,7 @@ export function letterSteps(edit, row) {
   const next = missing({ form: edit.form, row, problems: edit.problems })
   const at = next?.step ?? ALL_DONE
   const hasExtras = Boolean(edit.form.comment.trim() || fileIds(edit.form).length)
-  return { at, next, done: [at > RESULT, at > LETTER, at === ALL_DONE && hasExtras], isOptional: isCommentOptional(edit.form, row) }
+  return { at, next, done: [at > RESULT, at > LETTER, at === ALL_DONE && hasExtras] }
 }
 
 /** How far the running uploads are together, or null when none runs. */

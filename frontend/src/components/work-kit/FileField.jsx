@@ -22,6 +22,8 @@ function FileCard({ file, onRemove, onRetry }) {
 /**
  * Files of a form: a box to press or drop on, and the files under it.
  *
+ * With a `hint` it is a solid button; the hint, which files it takes, is its tooltip.
+ *
  * @param {{ label: string, note?: string, button: string, hint?: string, rule: { exts: string[] },
  *   files: { key: string, name: string, status: 'uploading' | 'ready' | 'error', url?: string, error?: string }[],
  *   onAdd: (files: File[]) => void, onRemove: (key: string) => void, onRetry?: (key: string) => void }} props
@@ -32,8 +34,8 @@ export default function FileField({ label, note = 'optional', button, hint, rule
     <div className="wk-field wk-files">
       <span className="wk-label" id={id}>{label} <small>{note}</small></span>
       {files.length > 0 && <ul>{files.map((file) => <FileCard key={file.key} file={file} onRemove={onRemove} onRetry={onRetry} />)}</ul>}
-      <label className={`wk-drop${hint ? ' is-tile' : ''}`}>
-        {hint ? <><span className="wk-drop-mark"><Glyph name="upload" size={16} /></span><span><b>{button}</b><small>{hint}</small></span></> : <><Glyph name="upload" size={14} />{button}</>}
+      <label className={`wk-drop${hint ? ' is-tile' : ''}`} title={hint}>
+        {hint ? <><span className="wk-drop-mark"><Glyph name="upload" size={14} /></span><b>{button}</b></> : <><Glyph name="upload" size={14} />{button}</>}
         <input type="file" multiple accept={acceptAttr(rule)} aria-label={`${label}: ${button}`}
           onChange={(e) => { onAdd(Array.from(e.target.files)); e.target.value = '' }} />
       </label>

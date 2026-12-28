@@ -7,7 +7,7 @@ import ShamsiDateField from '../../components/work-kit/ShamsiDateField'
 import Glyph from '../../components/insights-kit/Glyph'
 import { ATTACHMENT_RULE, SCAN_RULE } from '../../lib/letterFiles'
 import { toLatinDigits } from '../../lib/persianDigits'
-import { OwnerChoice, ReasonChoice } from './ReasonFields'
+import { ReasonPair } from './ReasonFields'
 import { EXTRAS, LETTER, RESULT, letterSteps } from './stepModel'
 import ResultSwitch from './ResultSwitch'
 import { ApprovedBefore } from './TechPick'
@@ -15,21 +15,25 @@ import { APPROVED, REJECTED, allApproved, openTechs, outcomeOf, togglePick } fro
 
 /** The result of every technology, as the letter gives it. */
 function Results({ row, picks, onPicks }) {
-  return row.techs.map(({ tech, state }, at) => (
-    <div key={tech} className="av-result" data-field={`pick-${tech}`}>
-      <b>{tech}</b>
-      {state === APPROVED
-        ? <ApprovedBefore>Approved before</ApprovedBefore>
-        : <ResultSwitch tech={tech} at={at} value={picks[tech]} onPick={(result) => onPicks((old) => togglePick(old, tech, result))} />}
+  return (
+    <div className="av-results">
+      {row.techs.map(({ tech, state }, at) => (
+        <div key={tech} className="av-result" data-field={`pick-${tech}`}>
+          <b>{tech}</b>
+          {state === APPROVED
+            ? <ApprovedBefore><span>Approved before</span></ApprovedBefore>
+            : <ResultSwitch tech={tech} at={at} value={picks[tech]} onPick={(result) => onPicks((old) => togglePick(old, tech, result))} />}
+        </div>
+      ))}
     </div>
-  ))
+  )
 }
 
 /** A letter for one village in three steps: its result, the letter, and what goes with it. */
 export default function LetterForm({ row, book, edit }) {
   const { form, shown, files } = edit
   const ref = useRef(null)
-  const { at, done, isOptional } = letterSteps(edit, row)
+  const { at, done } = letterSteps(edit, row)
   const isRejected = outcomeOf(form.picks, openTechs(row)) === REJECTED
   const stateOf = (step) => (done[step] ? 'done' : step === at ? 'now' : step > at ? 'later' : 'open')
   const isAll = outcomeOf(form.picks, openTechs(row)) === APPROVED
@@ -46,10 +50,7 @@ export default function LetterForm({ row, book, edit }) {
         side={<button type="button" className="av-all" aria-pressed={isAll} onClick={approveAll}>{isAll ? <DrawnTick size={14} /> : <Glyph name="tick" size={14} />}All approved</button>}>
         <Results row={row} picks={form.picks} onPicks={(next) => { setRunning(false); edit.setPicks(next) }} />
         {isRejected && (
-          <>
-            <div data-field="reason"><ReasonChoice reasons={book.reasons} value={form.category} onChange={edit.setReason} error={shown.category} /></div>
-            <div data-field="owner"><OwnerChoice book={book} category={form.category} value={form.owner} onChange={(owner) => edit.put({ owner })} error={shown.owner} /></div>
-          </>
+          <ReasonPair book={book} category={form.category} owner={form.owner} errors={shown} onReason={edit.setReason} onOwner={(owner) => edit.put({ owner })} />
         )}
       </FormStep>
       <FormStep number={2} title="The letter" state={stateOf(LETTER)}>
@@ -67,7 +68,7 @@ export default function LetterForm({ row, book, edit }) {
         </div>
         <FieldError>{shown.files}</FieldError>
         <div data-field="comment">
-          <TextArea label="Comment" note={isOptional ? 'optional' : undefined} rows={2} placeholder={isRejected ? 'Why did they reject it?' : 'Anything the others should know'}
+          <TextArea className="is-bare" label="Comment" rows={1} placeholder={isRejected ? 'Comment: why did they reject it?' : 'Comment'}
             value={form.comment} error={shown.comment} onChange={(comment) => edit.put({ comment })} />
         </div>
       </FormStep>

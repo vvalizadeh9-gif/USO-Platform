@@ -4,8 +4,8 @@ import { amount } from '../../../components/insights-kit/format'
 import { monthIndex, periodKey, resolveFocus } from '../../../components/insights-kit/periods'
 import { useAuth } from '../../../context/AuthContext'
 import {
-  OTHERS, WAITING_LEGEND, allYearsMonth, cameName, deeper, doneInMonth, drillParams, monthFacts, monthModel, problematic, reasonsOf, rootName, scopeParams,
-  sectionsOf, siteListFor, stepsOf, totalSelection, totalsOf, waitingOf,
+  OTHERS, WAITING_LEGEND, allYearsMonth, cameName, deeper, doneInMonth, drillParams, monthFacts, monthModel, namedNote, problematic, reasonsOf, rootName, scopeParams,
+  sectionsOf, siteListFor, sitesOf, stepsOf, totalSelection, totalsOf, waitingOf,
 } from '../../../pages/drivetest/dashboard/model'
 import Details from '../../lists/Details'
 import { changed, useLayers } from '../../shell/history'
@@ -14,6 +14,7 @@ import { useRead } from '../../shell/useRead'
 import { CausesPage, MonthPage, MonthsPage, TotalsPage, WaitingPage } from '../shared/FlowPages'
 import Report from '../shared/Report'
 import { scopeFields, useScope, withScope } from '../shared/useScope'
+import SiteIds from './SiteIds'
 
 const UNITS = ['sites', 'villages'], PATH = '/reports/drive-test'
 
@@ -26,6 +27,7 @@ function DriveTestDetails({ drill, scope, unit, summary }) {
     <Details path={[rootName(drill.root, summary), ...drill.filters.map(({ label }) => label)]} parent={PATH} read={read}
       sizeOf={({ count }) => `${amount(count, 'sites')}, ${amount(count, 'villages')}`}
       noteOf={(data) => data.status_today_only && "The status is today's: past status cannot be rebuilt."}
+      topOf={(data) => <SiteIds sites={sitesOf(data)} note={namedNote(data, drill.root)} />}
       sectionsOf={(data) => sectionsOf(data, unit).map((section) => ({
         ...section, onOpen: section.drillable ? (row) => openView({ name: 'details', drill: deeper(drill, section, row) }) : undefined }))}
       onList={list ? () => navigate(list) : undefined} file={{ name: 'dt-sites.xlsx', path: '/drive-test/dashboard/drill/export', params }} />

@@ -176,7 +176,25 @@ def test_drill_sections_add_up(client, world):
     r = client.get(f"{URL}/drill", headers=world["admin"],
                    params={"root": "pending", "f": ["state:pr"]})
     assert r.json()["count"] == {"sites": 1, "villages": 2}
-    assert r.json()["sections"][0]["key"] == "category"
+    assert [s["key"] for s in r.json()["sections"]][:2] == ["province", "category"]
+
+
+@pytest.mark.parametrize("who", ["admin", "alfa_user"])
+def test_drill_names_the_sites_longest_wait_first(client, world, who):
+    """Whoever opens a figure sees its site IDs, pending ones by their wait."""
+    r = client.get(f"{URL}/drill", headers=world[who], params={"root": "pending"})
+    body = r.json()
+    assert len(body["sites"]) == body["count"]["sites"] > 0
+    assert all(site["site_code"] and site["state"] != "dn" for site in body["sites"])
+    days = [site["days"] for site in body["sites"] if site["days"] is not None]
+    assert days == sorted(days, reverse=True)
+
+
+def test_drill_names_drive_tested_sites_latest_first(client, world):
+    sites = client.get(f"{URL}/drill", headers=world["admin"], params={"root": "dtdone"}).json()["sites"]
+    tested = [site["tested_on"] for site in sites if site["tested_on"]]
+    assert tested and tested == sorted(tested, reverse=True)
+    assert all(site["days"] is None for site in sites)
 
 
 def test_drill_on_air_and_ongoing_sections(client, world):

@@ -5,6 +5,7 @@ so the page's Sites/Villages toggle never needs a second request.
 """
 from __future__ import annotations
 
+from datetime import date
 from typing import Literal
 
 from pydantic import BaseModel
@@ -119,9 +120,22 @@ class DrillSection(BaseModel):
     rows: list[DrillRow]
 
 
+class DrillSite(BaseModel):
+    """A site named in the panel. ``days``: how long a pending one has waited."""
+
+    id: int
+    site_code: str | None
+    province: str | None
+    state: str
+    days: int | None
+    tested_on: date | None
+
+
 class DriveTestDrill(BaseModel):
     root: str
     status_today_only: bool
     count: Count
     parent: Count
+    #: The first of them only; ``count`` has how many there are.
+    sites: list[DrillSite]
     sections: list[DrillSection]

@@ -379,8 +379,12 @@ def _mark_reopened(db: Session, rows: list[CaseRow]) -> None:
 
 def may_read_village(db: Session, user: User, village_id: int) -> bool:
     """A village's two status boxes and history are readable when the user may
-    see either of its cases (a contractor reads the other box too)."""
-    stmt = case_select(db, user, AcceptanceCase.id).where(AcceptanceCase.village_id == village_id)
+    see either of its cases. A contractor reads every village of theirs, also
+    once both authorities have approved it: the History tab still lists it."""
+    kind = require_kind(user)
+    if kind == KIND_CONTRACTOR:
+        kind = KIND_CONTRACTOR_READ
+    stmt = case_select(db, user, AcceptanceCase.id, kind=kind).where(AcceptanceCase.village_id == village_id)
     return db.execute(stmt.limit(1)).first() is not None
 
 
