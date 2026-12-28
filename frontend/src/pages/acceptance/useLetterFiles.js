@@ -15,14 +15,14 @@ function cardFor(file, rule) {
     ? URL.createObjectURL(file) : null
   return {
     key, name: file.name, status: error ? 'error' : 'uploading', error,
-    url, id: null,
+    url, id: null, percent: 0, file,
   }
 }
 
 const release = (card) => { if (card?.url && typeof URL.revokeObjectURL === 'function') URL.revokeObjectURL(card.url) }
 
 /** `letter` holds `scans` and `attachments`; `setLetter` takes an updater.
- * @returns {{ add: (rule: object, files: File[]) => void, remove: (rule: object, key: string) => void }} */
+ * @returns {{ add: (rule: object, files: File[]) => void, remove: (rule: object, key: string) => void, retry: (rule: object, key: string) => void }} */
 export default function useLetterFiles(letter, setLetter) {
   const latest = useRef(letter)
   latest.current = letter
@@ -35,6 +35,21 @@ export default function useLetterFiles(letter, setLetter) {
   const patch = useCallback((ruleKey, key, change) => {
     setLetter((l) => ({ ...l, [ruleKey]: l[ruleKey].map((c) => (c.key === key ? { ...c, ...change } : c)) }))
   }, [setLetter])
+
+  const send = useCallback((rule, key, file) => {
+    uploadScan(file, (percent) => patch(rule.key, key, { percent }))
+      .then((out) => patch(rule.key, key, { status: 'ready', id: out.scan_id, percent: 100 }))
+      .catch((err) => patch(rule.key, key, {
+        status: 'error', canRetry: true,
+        error: err?.response?.data?.detail?.message || 'The upload stopped.',
+      }))
+  }, [patch])
+
+  const retry = useCallback((rule, key) => {
+    const card = latest.current[rule.key].find((c) => c.key === key)
+    patch(rule.key, key, { status: 'uploading', error: null, percent: 0 })
+    send(rule, key, card.file)
+  }, [patch, send])
 
   const add = useCallback((rule, files) => {
     const room = MAX_FILES - fileCount(latest.current)
@@ -49,14 +64,9 @@ export default function useLetterFiles(letter, setLetter) {
     setLetter((l) => ({ ...l, [rule.key]: [...(l[rule.key] || []), ...cards] }))
     cards.forEach((card, i) => {
       if (card.status !== 'uploading') return
-      uploadScan(files[i])
-        .then((out) => patch(rule.key, card.key, { status: 'ready', id: out.scan_id }))
-        .catch((err) => patch(rule.key, card.key, {
-          status: 'error',
-          error: err?.response?.data?.detail?.message || 'The file could not be uploaded. Try again.',
-        }))
+      send(rule, card.key, files[i])
     })
-  }, [setLetter, patch])
+  }, [setLetter, send])
 
   const remove = useCallback((rule, key) => {
     setLetter((l) => {
@@ -65,5 +75,5 @@ export default function useLetterFiles(letter, setLetter) {
     })
   }, [setLetter])
 
-  return { add, remove }
+  return { add, remove, retry }
 }

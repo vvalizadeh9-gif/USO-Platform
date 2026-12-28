@@ -34,7 +34,7 @@ async function axe(page) {
 test('a coordinator confirms a letter, returns a village and undoes one', async ({ page }) => {
   await page.clock.install()
   const acceptance = await open(page)
-  await openLetter(page, /^Letter ۹۸۷۰/)
+  await openLetter(page, /^Letter 9870/)
   await page.getByRole('button', { name: 'Confirm 2316004' }).click()
   await page.clock.runFor(500)
   await expect(page.locator('.wk-toast')).toContainText('1 village confirmed')
@@ -62,7 +62,7 @@ test('a coordinator confirms a letter, returns a village and undoes one', async 
 
 test('another reason and owner go with the confirm, and one comment goes to a whole letter', async ({ page }) => {
   const acceptance = await open(page)
-  await openLetter(page, /^Letter ۹۹۴۱/)
+  await openLetter(page, /^Letter 9941/)
   await page.locator('.av-why.is-open-to-change').first().click()
   await page.locator('.av-foot-form .wk-pick').first().click()
   await page.getByRole('option', { name: /Coverage/ }).click()
@@ -79,7 +79,7 @@ test('another reason and owner go with the confirm, and one comment goes to a wh
 
 test('the scan, the Excel file and the email read at the right; the full screen closes on Escape', async ({ page }) => {
   await open(page)
-  await openLetter(page, /^Letter ۹۸۷۰/)
+  await openLetter(page, /^Letter 9870/)
   const viewer = page.getByRole('region', { name: 'Letter 9870' })
   await expect(viewer.locator('iframe')).toHaveAttribute('src', /#navpanes=0&page=1&view=FitH$/)
   await viewer.getByRole('button', { name: 'Excel' }).click()
@@ -93,7 +93,7 @@ test('the scan, the Excel file and the email read at the right; the full screen 
   await expect(dialog).toHaveCount(0)
   await expect(full).toBeFocused()
   await page.goto('/validation/cra')
-  await page.getByRole('button', { name: /^Letter ۷۷/ }).click()
+  await page.getByRole('button', { name: /^Letter 77/ }).click()
   await expect(page.locator('.lf-email')).toContainText('accepted for 3G and 4G')
 })
 
@@ -111,7 +111,7 @@ for (const [width, height] of [[1280, 585], [1366, 768], [1536, 730], [1920, 108
   test(`fits ${width}x${height} without scrolling the page or cutting text`, async ({ page }) => {
     await page.setViewportSize({ width, height })
     await open(page)
-    await openLetter(page, /^Letter ۹۹۴۱/)
+    await openLetter(page, /^Letter 9941/)
     // Not 'networkidle': the browser's PDF reader can keep the frame's request
     // open, and the network is then never idle.
     await expect(page.locator('.av-viewer iframe')).toBeVisible()

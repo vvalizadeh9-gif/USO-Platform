@@ -2,47 +2,29 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import AskDialog from '../../components/work-kit/AskDialog'
 import { FieldError, TextArea } from '../../components/work-kit/Field'
 import FileField from '../../components/work-kit/FileField'
+import GoButton from '../../components/work-kit/GoButton'
 import GlidingTabs from '../../components/work-kit/GlidingTabs'
 import StepPath from '../../components/work-kit/StepPath'
 import { slideIn } from '../../components/work-kit/motion'
+import { reducedMotion } from '../../lib/motionPreference'
 import { detailMessage } from '../../lib/apiError'
 import { PROOF_RULE } from '../../lib/letterFiles'
-import { footLine, isCommentOnly, isCommentOptional, needsResult, partOfResult, problemLine, saveLabel } from './formModel'
+import { footLine, isCommentOnly, needsResult, partOfResult, problemLine, saveLabel } from './formModel'
 import LastEvent from './LastEvent'
-import LetterFields from './LetterFields'
+import LetterForm from './LetterForm'
 import { OwnerChoice, ReasonChoice } from './ReasonFields'
-import { ApprovedBefore, TechPick } from './TechPick'
+import { letterSteps, uploadShare } from './stepModel'
 import { useFirstWrong, useVillageForm } from './useVillageForm'
 import { saveForm } from './saveForm'
-import { ACT_NAMES, APPROVED, MTN, RECOVERY_STEPS, REJECTED, allApproved, outcomeOf, openTechs, recoveryStep, togglePick } from './villageModel'
+import { ACT_NAMES, MTN, RECOVERY_STEPS, REJECTED, outcomeOf, openTechs, recoveryStep } from './villageModel'
+
+/** How long the button shows its tick before the next village comes. */
+const DONE_MS = 550
 
 const HINTS = {
   owner: 'Comment, or why it changes',
   recover: 'What was fixed?',
-  letter: 'What did the letter say, or what happens next?',
   comment: 'Write a comment for everyone on this village',
-}
-
-/** The result of every technology, as the letter gives it. */
-function ResultFields({ row, picks, onPicks }) {
-  return (
-    <div className="wk-field">
-      <div className="wk-split">
-        <span className="wk-label">Result in the letter</span>
-        <button type="button" className="wk-link" onClick={() => onPicks(allApproved(row))}>All approved</button>
-      </div>
-      <div className="av-picks">
-        {row.techs.map(({ tech, state }) => (
-          <div key={tech}>
-            <b>{tech}</b>
-            {state === APPROVED
-              ? <ApprovedBefore><span>Approved</span></ApprovedBefore>
-              : <TechPick tech={tech} label={`${tech} result`} value={picks[tech]} onPick={(result) => onPicks((old) => togglePick(old, tech, result))} />}
-          </div>
-        ))}
-      </div>
-    </div>
-  )
 }
 
 /** Why it is rejected and who recovers it. */
@@ -57,26 +39,19 @@ function WhyFields({ book, edit }) {
 }
 
 /** The fields of what the person does now. */
-function ActFields({ row, book, edit }) {
+function ActFields({ book, edit }) {
   const { form, shown, files } = edit
   if (form.act === 'owner') return <WhyFields book={book} edit={edit} />
   if (form.act === 'recover') {
     return (
       <>
         <FileField label="File" button="Add a file" rule={PROOF_RULE} files={form.scans}
-          onAdd={(list) => files.add(PROOF_RULE, list)} onRemove={(key) => files.remove(PROOF_RULE, key)} />
+          onAdd={(list) => files.add(PROOF_RULE, list)} onRemove={(key) => files.remove(PROOF_RULE, key)} onRetry={(key) => files.retry(PROOF_RULE, key)} />
         <FieldError>{shown.files}</FieldError>
       </>
     )
   }
-  if (form.act !== 'letter') return null
-  return (
-    <>
-      <ResultFields row={row} picks={form.picks} onPicks={edit.setPicks} />
-      {outcomeOf(form.picks, openTechs(row)) === REJECTED && <WhyFields book={book} edit={edit} />}
-      <LetterFields letter={form} errors={shown} onChange={edit.put} files={files} />
-    </>
-  )
+  return null
 }
 
 /** The question before a letter that leaves a technology open. */
@@ -88,6 +63,15 @@ function PartDialog({ part, authority, onYes, onNo }) {
     <AskDialog title="Submit a part of the result?" text={`${left} ${has} no result in this letter and ${stays} waiting for ${authority}.`}
       yes={`Submit ${part.set.join(', ')}`} onYes={onYes} onNo={onNo} />
   )
+}
+
+/** What stops the save, else the next thing to do, else what the save will do.
+ * Pressing the next thing brings the person to it. */
+function FootLine({ wrong, share, next, foot, formRef }) {
+  const text = wrong || (share !== null && `Uploading ${share}%`)
+  if (text || !next) return <p role="status" className={wrong ? 'is-bad' : !text && foot.tone ? `is-${foot.tone}` : undefined}>{text || foot.text}</p>
+  const go = () => formRef.current?.querySelector(`[data-field="${next.field}"] :is(input, textarea, button)`)?.focus()
+  return <p role="status"><button type="button" key={next.field} className="wk-next" onClick={go}><small>Next</small>{next.text}</button></p>
 }
 
 /** The form slides sideways when the person goes to another act. */
@@ -112,7 +96,8 @@ function useActSlide(ref, acts, act) {
 export default function VillageForm({ authority, row, viewer, acts, book, onDirty, onSaved, onFailed, onHistory, historyRef }) {
   const edit = useVillageForm({ row, acts, book })
   const { form, shown, problems, changed } = edit
-  const [busy, setBusy] = useState(false)
+  const [state, setState] = useState('idle')
+  const busy = state !== 'idle'
   const [asking, setAsking] = useState(false)
   const [tries, setTries] = useState(0)
   const formRef = useRef(null)
@@ -121,20 +106,23 @@ export default function VillageForm({ authority, row, viewer, acts, book, onDirt
   useEffect(() => { onDirty(changed) }, [changed, onDirty])
   useEffect(() => () => onDirty(false), [onDirty])
 
+  const isLetter = form.act === 'letter'
   const part = partOfResult(form, row)
-  const outcome = form.act === 'letter' ? outcomeOf(form.picks, openTechs(row)) : 'none'
+  const outcome = isLetter ? outcomeOf(form.picks, openTechs(row)) : 'none'
 
   const send = async (comment) => {
-    setBusy(true)
+    setState('busy')
     try {
       await saveForm({ authority, row, form, comment, requestId: edit.requestId() })
+      setState('done')
+      if (!reducedMotion()) await new Promise((resolve) => { setTimeout(resolve, DONE_MS) })
       await onSaved({ act: form.act, outcome, comment, form })
     } catch (err) {
       edit.refuse(err)
       edit.tryNow()
       setTries((n) => n + 1)
       onFailed(detailMessage(err, 'Nothing was saved. Check your connection, then try again.'))
-      setBusy(false)
+      setState('idle')
     }
   }
   const save = (onlyComment = false) => {
@@ -160,24 +148,31 @@ export default function VillageForm({ authority, row, viewer, acts, book, onDirt
   const step = recoveryStep(row)
   const foot = footLine(form, row, book, { landsDirectly: viewer === MTN })
   const wrong = problemLine(shown)
+  const next = isLetter ? letterSteps(edit, row).next : null
+  const share = uploadShare(form)
   return (
     <>
       <form ref={formRef} className={`wk-body${edit.drop.isOver ? ' is-over' : ''}`} noValidate {...edit.drop.bind}
         onSubmit={(e) => { e.preventDefault(); save() }}>
         <LastEvent row={row} short={outcome === REJECTED} onHistory={onHistory} historyRef={historyRef} />
-        {step >= 0 && !(form.act === 'letter' && step === 1) && <StepPath steps={RECOVERY_STEPS} at={step} />}
+        {step >= 0 && !(isLetter && step === 1) && <StepPath steps={RECOVERY_STEPS} at={step} />}
         {acts.length > 1 && (
           <GlidingTabs look="tray" label="What to do" value={form.act} onChange={edit.setAct}
             options={acts.map((act) => ({ value: act, label: ACT_NAMES[act] }))} />
         )}
-        <ActFields row={row} book={book} edit={edit} />
-        <TextArea label="Comment" note={isCommentOptional(form, row) ? 'optional' : undefined} rows={2} placeholder={HINTS[form.act]} value={form.comment} error={shown.comment}
-          onChange={(comment) => edit.put({ comment })} />
+        {isLetter ? <LetterForm row={row} book={book} edit={edit} /> : (
+          <>
+            <ActFields book={book} edit={edit} />
+            <TextArea label="Comment" rows={2} placeholder={HINTS[form.act]} value={form.comment} error={shown.comment}
+              onChange={(comment) => edit.put({ comment })} />
+          </>
+        )}
       </form>
       <footer className="wk-foot">
-        <p role="status" className={wrong ? 'is-bad' : foot.tone && `is-${foot.tone}`}>{wrong || foot.text}</p>
+        <FootLine wrong={wrong} share={share} next={next} foot={foot} formRef={formRef} />
         {(form.act === 'recover' || (needsResult(form, row) && form.comment.trim())) && <button type="button" className="ik-second-button" disabled={busy} onClick={() => save(true)}>Save comment</button>}
-        <button type="button" className="ik-main-button" title="Ctrl Enter" disabled={busy || needsResult(form, row)} onClick={() => save()}>{busy ? 'Saving' : saveLabel(form, row)}</button>
+        <GoButton label={saveLabel(form, row)} doneLabel={isLetter ? 'Submitted' : 'Saved'} state={state} filled={share !== null ? Math.min(.95, share / 100) : next?.filled ?? 1}
+          disabled={share !== null || needsResult(form, row)} onClick={() => save()} />
       </footer>
       {asking && <PartDialog part={part} authority={authority} onNo={() => setAsking(false)} onYes={() => { setAsking(false); send(false) }} />}
     </>

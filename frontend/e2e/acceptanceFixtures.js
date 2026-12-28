@@ -86,6 +86,11 @@ function seedFiling(authority, c, place) {
 const techList = (techs) => TECHS.filter((tech) => techs[tech]).map((tech) => ({ tech, state: techs[tech] }))
 const isTeam = (role) => role !== 'Contractor' && OWNERS.some((o) => o.role === role) && role !== 'PM'
 
+const journeyStep = (id, authority, kind, title, at, rest = {}) => ({
+  id, authority, kind, title, at: new Date(at).toISOString(), day_only: false,
+  who: null, role: null, result: null, note: null, letter: null, changes: [], ...rest,
+})
+
 export class AcceptanceServer {
   constructor(count = 48) {
     this.cases = Object.fromEntries(['ICT', 'CRA'].map((authority) => [authority, Array.from({ length: count }, (_, i) => seedCase(authority, i))]))
@@ -113,6 +118,9 @@ export class AcceptanceServer {
       [/^\/acceptance\/filings$/, () => this.filings(authority, ask)],
       [/^\/acceptance\/filings\/(\d+)$/, (id) => this.filing(id, user)],
       [/^\/acceptance\/cases\/(\d+)\/history$/, (id) => this.history(authority, id)],
+      [/^\/acceptance\/villages\/(\d+)\/journey$/, (id) => this.journey(id)],
+      [/^\/acceptance\/people$/, () => this.people()],
+      [/^\/acceptance\/actions$/, () => this.actions(authority, ask)],
       [/^\/acceptance\/my-work\/validation\/villages$/, () => this.checks(authority, ask)],
       [/^\/acceptance\/my-work\/evidence\/\d+\/sheet$/, () => this.sheet()],
       [/^\/acceptance\/my-work\/evidence\/\d+\/email$/, () => EMAIL],
@@ -177,6 +185,34 @@ export class AcceptanceServer {
     const c = this.cases[authority].find((x) => x.village_id === villageId)
     const steps = c.steps.map((s, i) => ({ ...s, delta_days: i ? Math.round((new Date(s.date) - new Date(c.steps[i - 1].date)) / DAY) : null }))
     return { authority, steps: [...steps, step('now', c.state === 'rejected' ? `Now · with ${ownerName(c.owner)}` : `Now · waiting for ${authority}`, daysAgo(0), { delta_days: 2 })] }
+  }
+
+  /** The approval journey of one village with ICT and CRA, oldest first. */
+  journey(villageId) {
+    const found = ['ICT', 'CRA'].map((a) => [a, this.cases[a].find((c) => c.village_id === villageId)]).filter(([, c]) => c)
+    const cpm = journeyStep(`cpm-${villageId}`, 'ICT', 'cpm', 'Pending in the CPM file', daysAgo(120))
+    const steps = found.flatMap(([authority, c]) => [
+      ...c.steps.map((s, i) => journeyStep(`${authority}-${i}`, authority, s.kind, s.title, s.date, { who: 'Sara Karimi', role: 'Coordinator', note: s.note ?? null })),
+      ...(c.past ?? []).flatMap((f) => [
+        journeyStep(`f${f.submission_id}`, authority, 'filed', 'Result filed', f.filed_at, { who: f.filed_by, role: 'Huawei', note: f.comment || null, letter: { no: this.letterOf(authority, f.letter_id).number } }),
+        ...(f.corrected ?? []).map((line, i) => journeyStep(`c${f.submission_id}-${i}`, authority, 'corrected', 'Result corrected', daysAgo(0), { who: line.by, role: 'PM', note: line.note, changes: line.changes })),
+      ]),
+    ])
+    const sides = found.map(([authority, c]) => ({
+      authority, name: c.state === 'approved' ? 'Approved' : 'Waiting', tone: c.state === 'approved' ? 'good' : 'wait',
+      holder: c.state === 'approved' ? null : `With ${c.contractor.name}`, days: c.days, since: dayAgo(c.days),
+    }))
+    return { steps: [cpm, ...steps].sort((a, b) => a.at.localeCompare(b.at)), sides }
+  }
+
+  people() { return { people: [{ id: 1, name: 'Sara Karimi' }] } }
+
+  actions(authority, ask) {
+    const rows = this.cases[authority].slice(0, 3).map((c, i) => ({
+      ...journeyStep(`a${i}`, authority, 'comment', 'Comment', daysAgo(i + 1), { who: 'Sara Karimi', role: 'Coordinator', note: 'Called the office' }),
+      village_id: c.village_id, village_code: c.village_code, village_name: c.village_name, site_code: c.site_code, province: c.province,
+    }))
+    return { name: 'Sara Karimi', role: 'Coordinator', rows: rows.filter((r) => !ask.q || r.village_code.includes(ask.q)), more: false }
   }
 
   letterOf(authority, id) {
@@ -263,7 +299,7 @@ export class AcceptanceServer {
   correct(id, body, user) {
     const [c, f] = this.all().flatMap((x) => (x.past ?? []).map((p) => [x, p])).find(([, p]) => p.submission_id === id)
     const changes = TECHS.filter((t) => f.techs[t] !== body.techs[t]).map((t) => ({ name: t, from: f.techs[t], to: body.techs[t] }))
-    const line = { title: `Corrected by ${user.full_name}`, date: dayAgo(0), sub: 'UEP', note: body.reason, changes, dot: 'corrected' }
+    const line = { by: user.full_name, title: `Corrected by ${user.full_name}`, date: dayAgo(0), sub: 'UEP', note: body.reason, changes, dot: 'corrected' }
     Object.assign(f, { techs: body.techs, category: body.category, owner: body.owner, comment: body.comment, corrected: [...(f.corrected ?? []), line] })
     c.techs = { ...c.techs, ...body.techs }
     c.state = Object.values(c.techs).includes('rejected') ? 'rejected' : 'approved'

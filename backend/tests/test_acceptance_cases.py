@@ -1219,3 +1219,82 @@ def test_uep41_drive_test_results_reach_the_contractor_and_submissions_the_check
     assert f"dt:{new_id}:submitted" not in {i["key"] for i in _feed_body(client, who["coord"])["items"]}
     # The PM confirmed the first: it is not news to them.
     assert f"dt:{ok_id}:confirmed" not in {i["key"] for i in _feed_body(client, who["pm"])["items"]}
+
+
+# ---------------------------------------------------------------------------
+# The approval journey
+# ---------------------------------------------------------------------------
+def _journey(client, h, village) -> dict:
+    r = client.get(f"{API}/villages/{village}/journey", headers=h)
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def _actions(client, h, person, authority="ICT", **params) -> dict:
+    r = client.get(f"{API}/actions", headers=h, params={"authority": authority, "person": person, **params})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def _people(client, h, authority="ICT") -> dict[str, int]:
+    r = client.get(f"{API}/people", headers=h, params={"authority": authority})
+    assert r.status_code == 200, r.text
+    return {p["name"]: p["id"] for p in r.json()["people"]}
+
+
+def test_journey_tells_who_filed_and_who_confirmed(client, who):
+    village = _add_village("jr1", "2G")
+    _villages(client, who["pm"])
+    assert _items(client, who["co_a"], [{"village_id": village, "techs": {"2G": "approved"}}]).status_code == 200
+    filed = _journey(client, who["pm"], village)
+    step = next(s for s in filed["steps"] if s["kind"] == "filed")
+    assert (step["who"], step["role"], step["result"]) == ("Caseco_A Contractor", "Contractor A", "2G approved")
+    assert step["letter"]["no"] == "9941"
+    ict = filed["sides"][0]
+    assert (ict["authority"], ict["name"], ict["holder"]) == ("ICT", "In validation", "With MTN")
+    assert [s["authority"] for s in filed["sides"]] == ["ICT", "CRA"]
+
+
+def test_journey_of_a_direct_approval(client, who):
+    village = _add_village("jr2", "2G")
+    _villages(client, who["pm"])
+    assert _items(client, who["coord"], [{"village_id": village, "techs": {"2G": "approved"}}]).status_code == 200
+    seen = _journey(client, who["co_a"], village)
+    step = seen["steps"][-1]
+    assert (step["kind"], step["title"], step["role"]) == ("approved", "Approved by ICT", "Coordinator")
+    assert seen["sides"][0]["name"] == "Approved"
+
+
+def test_journey_reads_the_drive_test_and_the_send_to_hq(client, who):
+    _villages(client, who["pm"])
+    app_steps = _journey(client, who["pm"], V["app"])["steps"]
+    assert app_steps[0]["kind"] == "dt_approved"
+    sent = [s for s in _journey(client, who["pm"], V["sent"])["steps"] if s["kind"] == "submitted"]
+    assert [(s["authority"], s["day_only"]) for s in sent] == [("ICT", True), ("CRA", True)]
+
+
+def test_journey_follows_the_village_scope(client, who):
+    for h in (who["co_b"], who["power"]):
+        assert client.get(f"{API}/villages/{V['a1']}/journey", headers=h).status_code == 404
+    assert client.get(f"{API}/villages/{V['b1']}/journey", headers=who["coord"]).status_code == 404
+
+
+def test_people_and_their_steps(client, who):
+    village = _add_village("jr3", "2G")
+    _villages(client, who["pm"])
+    assert _save(client, who["coord"], [village], "waiting", "Called the office").status_code == 200
+    person = _people(client, who["pm"])["Casecoord Coordinator"]
+    body = _actions(client, who["pm"], person, q="C-jr3")
+    assert (body["name"], body["role"], body["more"]) == ("Casecoord Coordinator", "Coordinator", False)
+    assert [(r["title"], r["note"], r["village_code"], r["site_code"]) for r in body["rows"]] == [
+        ("Comment", "Called the office", "C-jr3", "CS-jr3")]
+    assert _actions(client, who["pm"], person, q="C-jr3", month="2001-01")["rows"] == []
+    assert _actions(client, who["pm"], person, q="nowhere")["rows"] == []
+    # Another contractor sees none of it.
+    assert _actions(client, who["co_b"], person)["rows"] == []
+
+
+def test_actions_refuse_a_bad_month_and_a_team(client, who):
+    params = {"authority": "ICT", "person": 1, "month": "soon"}
+    assert client.get(f"{API}/actions", headers=who["pm"], params=params).status_code == 400
+    assert client.get(f"{API}/people", headers=who["power"], params={"authority": "ICT"}).status_code == 403

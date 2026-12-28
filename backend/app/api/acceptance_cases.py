@@ -36,6 +36,7 @@ from app.services.acceptance_cases import (
     filings,
     history,
     inbox,
+    journey,
     owners,
     pairs,
     reasons,
@@ -340,6 +341,47 @@ def get_history(
     if row is None:
         raise _error(404, "not_found", "Village not found")
     return history.build(db, row, c.today)
+
+
+@router.get("/acceptance/villages/{village_id}/journey")
+def get_journey(village_id: int, db: Session = Depends(get_db), user: User = Depends(require_story)) -> dict:
+    """A village's approval journey with ICT and CRA: who did what, and when."""
+    _kind(user)
+    c = counts.clock(db)
+    rows = scope.all_cases_of_village(db, user, c, village_id)
+    if not rows:
+        raise _error(404, "not_found", "Village not found")
+    return journey.of_village(db, rows, c)
+
+
+@router.get("/acceptance/people")
+def get_people(authority: str = Query(..., description="ICT|CRA"), db: Session = Depends(get_db),
+               user: User = Depends(require_filing)) -> dict:
+    """The History tab's "Done by" list."""
+    try:
+        return {"people": journey.people(db, user, _authority(user, authority))}
+    except scope.ScopeError as exc:
+        raise _error(403, "forbidden", str(exc)) from None
+
+
+@router.get("/acceptance/actions")
+def get_actions(
+    authority: str = Query(..., description="ICT|CRA"),
+    person: int = Query(..., ge=1),
+    month: str | None = Query(None, description="YYYY-MM or all"),
+    q: str | None = Query(None, max_length=120),
+    db: Session = Depends(get_db),
+    user: User = Depends(require_filing),
+) -> dict:
+    """What one person did on this authority's villages, newest first."""
+    wanted = _authority(user, authority)
+    try:
+        ask = journey.Ask(wanted, person, filings.parse_month(month, counts.clock(db).today), q)
+        return journey.of_person(db, user, ask)
+    except filings.FilingsError as exc:
+        raise _error(400, "invalid_filter", str(exc)) from None
+    except scope.ScopeError as exc:
+        raise _error(403, "forbidden", str(exc)) from None
 
 
 class UpdateItemIn(BaseModel):

@@ -95,7 +95,7 @@ test('a village goes the whole way: rejected, recovered, sent back, recovered, a
     await contractor.goto('/filing/ict?village=100')
     const form = card(contractor)
     await expect(form).toContainText(code)
-    await expect(form.getByText('Approved', { exact: true })).toHaveCount(2)
+    await expect(form.getByText('Approved before', { exact: true })).toHaveCount(2)
     await form.getByRole('button', { name: '4G approved' }).click()
     await fillLetter(form, '6622')
     await form.getByRole('button', { name: 'Submit and next' }).click()
@@ -104,7 +104,7 @@ test('a village goes the whole way: rejected, recovered, sent back, recovered, a
 
   await test.step('the PM confirms the letter and the village is done', async () => {
     await pm.goto('/validation/ict')
-    await pm.getByRole('button', { name: /Letter ۶۶۲۲/ }).click()
+    await pm.getByRole('button', { name: /Letter 6622/ }).click()
     await pm.getByRole('button', { name: `Confirm ${code}` }).click()
     await expect.poll(() => acceptance.cases.ICT[0].state, { timeout: 12000 }).toBe('approved')
     await pm.goto('/filing/ict')
@@ -239,8 +239,8 @@ test.describe('axe', () => {
 
   test('the history of a village, a filing and its letter', async ({ page }) => {
     await settled(page, '/filing/ict?village=101')
-    await card(page).getByRole('button', { name: 'History' }).click()
-    await expect(page.locator('.av-story')).toBeVisible()
+    await card(page).getByRole('button', { name: 'Approval journey' }).click()
+    await expect(page.locator('.av-journey')).toBeVisible()
     expect(await axe(page)).toEqual([])
     await page.goto('/filing/ict?view=history')
     await page.getByRole('button', { name: 'Open the letter' }).click()

@@ -9,14 +9,14 @@ import { pressSort, sortedBy } from '../../components/work-kit/listSort'
 import { fetchFiling } from './api'
 import { Fact, LetterNo, NameCell, SiteCell, StatusCell, TechCells, TwoLines, VillageHead } from './AcceptanceBits'
 import LetterViewer from './LetterViewer'
-import Story from './Story'
-import { FILING_SORTS, FILING_STATUS, FROM_CPM, SOURCES, chainSteps, filedTechs, filingParts, letterOfFiling, monthName, monthOptions } from './historyModel'
+import Journey from './Journey'
+import { ALL_MONTHS, FILING_SORTS, FILING_STATUS, FROM_CPM, SOURCES, filedTechs, filingParts, letterOfFiling, monthName } from './historyModel'
 import { useArrowKeys } from './useArrowKeys'
 import { useDebounced } from './useDebounced'
 import { useFilings } from './useFilings'
 import { useLoad } from '../../components/useLoad'
 import { shamsiDay } from '../../lib/shamsi'
-import { nameOf, shortDay } from './words'
+import { longDay, nameOf } from './words'
 import { useAuth } from '../../context/AuthContext'
 import CorrectForm from './CorrectForm'
 import { CONTRACTOR_ROLE } from './reasonModel'
@@ -27,10 +27,10 @@ const statusNote = (row) => (row.status === 'returned' ? row.review_comment : (r
 
 const columnsFor = (onOpen) => [
   { key: 'name', label: 'Village', cell: (row, chosen) => <NameCell row={row} chosen={chosen} onOpen={() => onOpen(row)} /> },
-  { key: 'site', label: 'Site', className: 'av-c-site', cell: (row) => <SiteCell row={row} /> },
+  { key: 'site', label: 'Site ID', className: 'av-c-site', cell: (row) => <SiteCell row={row} /> },
   { key: 'techs', label: 'Result', className: 'av-c-tech', sortable: false, cell: (row) => <TechCells techs={filedTechs(row.techs)} /> },
   { key: 'letter', label: 'Letter', className: 'av-c-letter', cell: (row) => <TwoLines small={shamsiDay(row.letter_date)}><LetterNo no={row.letter_no} /></TwoLines> },
-  { key: 'filed', label: 'Filed', className: 'av-c-filed', cell: (row) => <TwoLines small={row.filed_by}>{shortDay(row.filed_at)}</TwoLines> },
+  { key: 'filed', label: 'Filed by', className: 'av-c-filed', cell: (row) => <TwoLines small={longDay(row.filed_at)}>{row.filed_by}</TwoLines> },
   { key: 'status', label: 'Status', className: 'av-c-round', cell: (row) => <StatusCell {...FILING_STATUS[row.status]} note={statusNote(row)} /> },
 ]
 
@@ -92,7 +92,8 @@ function FilingCard({ row, book, correcting, onCorrect, onLetter, letterRef, ...
           {filing.can_correct && <button type="button" ref={form.correctRef} className="ik-second-button av-open-letter" onClick={() => onCorrect(true)}><Glyph name="edit" size={18} />Correct this result</button>}
         </div>}
         {isContractor && row.status === 'confirmed' && <p className="av-quiet">Only MTN can change this result. If it is wrong, email your PM.</p>}
-        {filing && <><h3>CPM and UEP history</h3><Story steps={chainSteps(filing.chain)} /></>}
+        <h3>Approval journey</h3>
+        <Journey villageId={row.village_id} />
       </div>
     </WorkCard>
   )
@@ -102,7 +103,7 @@ function FilingCard({ row, book, correcting, onCorrect, onLetter, letterRef, ...
  * opens over the list. */
 export default function HistoryView({ authority, url, title, query, onQuery, onDirty, leave, say }) {
   const book = useReasonBook(authority)
-  const month = url.get('month') || monthOptions(new Date(), 1)[0].value
+  const month = url.get('month') || ALL_MONTHS
   const status = url.get('status')
   const list = useFilings({ authority, month, status, q: useDebounced(query) })
   const [sort, setSort] = useState({ key: '', dir: 1 })

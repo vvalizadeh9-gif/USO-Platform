@@ -15,7 +15,11 @@ numbers above the list filter it:
 - **In validation**: a letter or a recovery that waits for your check.
 
 **History** shows every result of a month, or of all months, from the CPM files
-and from UEP. The village's whole story opens on the right.
+and from UEP. The village's **approval journey** opens on the right: who did
+what with ICT and CRA, and when.
+
+To see one person's work, choose them under **Done by**. Their steps are listed
+newest first, and each opens that village's journey.
 
 **Export** gives an Excel file with one row per village, the ones on the page.
 

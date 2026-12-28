@@ -35,13 +35,20 @@ export async function resolveLines(authority, lines) {
 }
 
 /** A file of a letter or a recovery, through the evidence store. */
-export function uploadScan(file) {
+export function uploadScan(file, onPercent) {
   const form = new FormData()
   form.append('file', file)
-  return post(`${BASE}/scans`, form)
+  return api.post(`${BASE}/scans`, form, {
+    onUploadProgress: ({ loaded, total }) => { if (total) onPercent?.(Math.round((loaded / total) * 100)) },
+  }).then((r) => r.data)
 }
 
 // ---- History ----
+/** Who did what on a village, with both authorities, oldest first. */
+export const fetchJourney = (villageId) => get(`${BASE}/villages/${villageId}/journey`)
+/** What one person did, newest first; and everybody who did something. */
+export const fetchActions = (params) => get(`${BASE}/actions`, params)
+export const fetchPeople = (authority) => get(`${BASE}/people`, { authority })
 export const fetchFilings = (params) => get(`${BASE}/filings`, params)
 /** Another result, letter, reason or comment for a confirmed filing. */
 export const sendCorrection = (submissionId, body) => post(`${BASE}/filings/${submissionId}/correct`, body)
