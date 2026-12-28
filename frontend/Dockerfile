@@ -36,7 +36,7 @@ RUN npm run build
 # entirely as an unprivileged user (uid 101) and listens on 8080 instead;
 # docker-compose.yml maps the host's port 80 to it.
 #   nginxinc/nginx-unprivileged:stable  (fetched 2026-12-24)
-FROM nginxinc/nginx-unprivileged@sha256:ec0f7ecb1fbd84959ac114e65fb36074ffc97d4d51db0f18ee925162d889dcef
+FROM nginxinc/nginx-unprivileged@sha256:09b0d3eda2aa592d2487f284519419015cab010d7df16cd0fe224b585fc60eb6
 COPY --from=build /app/dist /usr/share/nginx/html
 
 # Both server configurations ship in the image; the entrypoint picks one at
