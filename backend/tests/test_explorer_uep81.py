@@ -252,33 +252,84 @@ def _sheets(response):
     return {name: [[c.value for c in row] for row in book[name].iter_rows()] for name in book.sheetnames}
 
 
-def test_export_has_the_sites_and_one_row_per_village(world):
-    sheets = _sheets(_get(world, "/export", q="L-", sort="site"))
-    assert list(sheets) == ["Sites", "Villages"]
-    head, *sites = sheets["Sites"]
-    assert head == ["Site ID", "Province", "Type", "Technology", "Hadaf villages", "Site contractor",
-                    "DT contractor", "Stage", "Days in stage", "Days late"]
-    by_code = {r[0]: dict(zip(head, r, strict=True)) for r in sites}
-    assert by_code["L-OFF"]["Stage"] == "Not on air" and by_code["L-OFF"]["Days late"] is None
-    sent = by_code["L-SEND-LATE"]
-    assert (sent["Stage"], sent["Site contractor"]) == ("Not sent to ICT", "Builder Co")
-    assert sent["Days late"] > 0
+def _records(response, sheet):
+    head, *rows = _sheets(response)[sheet]
+    return [dict(zip(head, r, strict=True)) for r in rows]
 
-    head, *villages = sheets["Villages"]
-    rows = [dict(zip(head, r, strict=True)) for r in villages]
-    assert [(r["Village ID"], r["Site ID"], r["ICT"], r["CRA"]) for r in rows] == [
-        ("LV1", "L-SEND-LATE", "Approved", "Rejected"),
-        ("LV2", "L-SEND-LATE", "Pending", "Pending"),   # asked for again after the rejection
-        ("LV3", "L-WAIT", None, None),                  # its drive test is not done
+
+def test_export_drive_test_sheet_follows_the_template(world):
+    response = _get(world, "/export", q="L-", sort="site")
+    sheets = _sheets(response)
+    assert list(sheets) == ["Drive test", "Acceptance"]
+    assert sheets["Drive test"][0] == [
+        "Site ID", "Type", "Requested Technology", "QTY of Hadaf Villages", "Village ID", "Province",
+        "Village Name", "Site Contractor", "DT Contractor", "Stage", "Health Check Assignment",
+        "Health Check Feedback", "DT Assignment", "DT Done Date", "Aging of Health Check (days)",
+        "Aging of DT Done (days)"]
+    rows = _records(response, "Drive test")
+    # One row per village, and one for a site without a village.
+    assert [(r["Site ID"], r["Village ID"], r["Stage"]) for r in rows] == [
+        ("L-CHECK-LATE", None, "Health check"), ("L-CHECK-OK", None, "Health check"),
+        ("L-OFF", None, "Not on air"), ("L-SEND-LATE", "LV1", "Done"), ("L-SEND-LATE", "LV2", "Done"),
+        ("L-WAIT", "LV3", "Health check")]
+    done = rows[3]
+    assert (done["Site Contractor"], done["DT Contractor"], done["QTY of Hadaf Villages"]) == ("Builder Co", "Drive Co", 2)
+    assert done["DT Done Date"].date() == jalali.tehran_today() - timedelta(days=400)
+
+
+def test_export_sheets_are_excel_tables(world):
+    book = load_workbook(io.BytesIO(_get(world, "/export", q="L-").content))
+    assert {name: list(book[name].tables) for name in book.sheetnames} == {
+        "Drive test": ["DriveTest"], "Acceptance": ["Acceptance"]}
+    assert book["Drive test"].tables["DriveTest"].ref == "A1:P7"
+    # Nothing found: the headers alone, and still a file Excel opens.
+    empty = load_workbook(io.BytesIO(_get(world, "/export", q="no such site").content))
+    assert empty["Drive test"].max_row == 1 and not empty["Drive test"].tables
+
+
+def test_export_acceptance_sheet_has_the_tested_villages(world):
+    rows = _records(_get(world, "/export", q="L-", sort="site"), "Acceptance")
+    assert [(r["Village ID"], r["ICT Status"], r["CRA Status"], r["Acceptance"]) for r in rows] == [
+        ("LV1", "Approved", "Rejected", "Rejected by CRA"),
+        ("LV2", "Pending", "Pending", "Waiting for ICT and CRA"),  # asked for again after the rejection
     ]
+    assert rows[0]["ICT Days Waiting"] is None and rows[1]["ICT Days Waiting"] >= 0
 
 
-def test_the_villages_sheet_agrees_with_the_record_page(world):
+def test_the_acceptance_sheet_agrees_with_the_record_page(world):
     record = _get(world, f"/{world['list']['tested']}").json()
     shown = [(v["code"], v["ict"]["status"], v["cra"]["status"]) for v in record["villages"]]
-    head, *villages = _sheets(_get(world, "/export", ids=world["list"]["tested"]))["Villages"]
-    at = [head.index(h) for h in ("Village ID", "ICT", "CRA")]
-    assert [(r[at[0]], r[at[1]].lower(), r[at[2]].lower()) for r in villages] == shown
+    rows = _records(_get(world, "/export", ids=world["list"]["tested"]), "Acceptance")
+    assert [(r["Village ID"], r["ICT Status"].lower(), r["CRA Status"].lower()) for r in rows] == shown
+
+
+def test_the_acceptance_sheet_names_the_confirmed_letter(world):
+    rows = {r["Village ID"]: r for r in _records(_get(world, "/export", q="T-MAIN"), "Acceptance")}
+    assert (rows["TV1"]["ICT Letter Number"], rows["TV1"]["CRA Letter Number"]) == ("ICT-1", "CRA-1")
+    assert rows["TV1"]["CRA Letter Date"] == jalali.format_shamsi(date(2026, 10, 9))
+
+
+def test_drive_test_facts_count_an_open_step_up_to_today():
+    from types import SimpleNamespace as Row
+
+    from app.services.explorer_export import drive_test_facts
+
+    today = date(2026, 12, 28)
+    task = Row(id=1, assignment=Row(assigned_at=_at(date(2026, 12, 1))), completed_at=_at(date(2026, 12, 5)),
+               overall_result="Ready", problem_category=None)
+    site = Row(hc_tasks=[task], health_checks=[], dt_status=None, dt_date_gregorian=None, dt_problem_category=None,
+               current_stage="Assigned",
+               assignments=[Row(id=1, is_active=True, assigned_at=_at(date(2026, 12, 8)))])
+    facts = drive_test_facts(site, today)
+    assert (facts["hc_feedback"], facts["hc_days"], facts["dt_days"], facts["dt_done"]) == ("Ready", 4, 20, None)
+
+    task.completed_at, task.overall_result = None, None
+    facts = drive_test_facts(site, today)
+    assert (facts["hc_feedback"], facts["hc_days"]) == ("Waiting for the result", 27)
+
+    site.dt_status, site.dt_date_gregorian = "Done", date(2026, 12, 18)
+    facts = drive_test_facts(site, today)
+    assert (facts["dt_done"], facts["dt_days"], facts["hc_days"]) == (date(2026, 12, 18), 10, None)
 
 
 # --------------------------------------------------------------------------

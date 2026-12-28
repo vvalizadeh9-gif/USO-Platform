@@ -12,6 +12,7 @@ import {
 } from './formModel'
 import { blankCorrection, correctionBody, correctionLine, correctionProblems, isTouched } from './correctModel'
 import { appendPage, monthOptions } from './historyModel'
+import { markOf, openEnds } from './journeyModel'
 import { fileTabs, filesOf } from './letterFileModel'
 import { blankMany, manyProblems, onlyComment, pastedLines, suggestionsFor, withFound, withoutRow } from './letterModel'
 import { ownerOn, reasonBook } from './reasonModel'
@@ -289,5 +290,19 @@ describe('correcting a confirmed result', () => {
     expect(correctionBody(form, 'r1')).toEqual({
       techs: form.picks, letter_no: '9871', letter_date: '2026-12-01', category: 'ict_coverage', owner: 'NwgPlanning', comment: 'far', reason: 'Wrong letter', request_id: 'r1',
     })
+  })
+})
+
+describe('the approval journey', () => {
+  const ict = { authority: 'ICT', tone: 'good', holder: null, days: 0 }
+  const cra = { authority: 'CRA', tone: 'none', holder: 'With Huawei', days: 3 }
+  it('shows an approved drive test as a drive test, not as an approval of ICT or CRA', () => {
+    expect(markOf('dt_approved')).toEqual({ tone: 'ink', icon: 'car' })
+    expect(markOf('approved').tone).toBe('good')
+  })
+  it('ends with what each open authority still waits for', () => {
+    expect(openEnds([ict, cra], '')).toEqual([{ authority: 'CRA', title: 'Waiting for the CRA result', holder: 'With Huawei', days: 3 }])
+    expect(openEnds([ict, cra], 'ICT')).toEqual([])
+    expect(openEnds([{ ...cra, tone: 'check' }, { ...ict, tone: 'bad' }], '').map((end) => end.title)).toEqual(['Waiting for the check by MTN', 'Waiting to be recovered'])
   })
 })

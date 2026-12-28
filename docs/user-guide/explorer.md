@@ -21,7 +21,9 @@ search or filter it reads **97 of 4,201 sites**.
   **Late only**. The cross clears the search and all filters.
 - **Sort** by a column head; click again to reverse.
 - Search, filters and sort are in the page address, so you can share a view by
-  its link. **Export** downloads what the list shows.
+  its link. **Export** downloads what the list shows, one row per
+  village: a **Drive test** sheet, and an **Acceptance** sheet with the ICT and CRA
+  results of the drive-tested villages.
 
 The **Stage** column has six marks and a word: *Not on air*, *Health check*,
 *Assignment*, *Drive test*, *Not sent to ICT*, *Acceptance* or **Accepted**. Black

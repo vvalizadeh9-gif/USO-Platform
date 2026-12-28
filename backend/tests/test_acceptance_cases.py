@@ -1298,3 +1298,20 @@ def test_actions_refuse_a_bad_month_and_a_team(client, who):
     params = {"authority": "ICT", "person": 1, "month": "soon"}
     assert client.get(f"{API}/actions", headers=who["pm"], params=params).status_code == 400
     assert client.get(f"{API}/people", headers=who["power"], params={"authority": "ICT"}).status_code == 403
+
+
+def test_ict_approval_leaves_cra_open_and_the_contractor_keeps_the_journey(client, who):
+    """An ICT letter never answers CRA, and once both have approved the village
+    its contractor still opens the journey from the History tab."""
+    village = _add_village("jr4", "2G")
+    _villages(client, who["pm"])
+    approved = [{"village_id": village, "techs": {"2G": "approved"}}]
+    assert _items(client, who["coord"], approved).status_code == 200
+    seen = _journey(client, who["co_a"], village)
+    assert [(s["authority"], s["name"]) for s in seen["sides"]] == [("ICT", "Approved"), ("CRA", "No result yet")]
+    assert not [s for s in seen["steps"] if s["authority"] == "CRA"]
+
+    assert _items(client, who["coord"], approved, authority="CRA").status_code == 200
+    seen = _journey(client, who["co_a"], village)
+    assert [s["name"] for s in seen["sides"]] == ["Approved", "Approved"]
+    assert client.get(f"{API}/villages/{village}/journey", headers=who["co_b"]).status_code == 404

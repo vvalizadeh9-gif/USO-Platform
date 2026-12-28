@@ -4,7 +4,7 @@ import GlidingTabs from '../../components/work-kit/GlidingTabs'
 import { useLoad } from '../../components/useLoad'
 import { LetterNo } from './AcceptanceBits'
 import { fetchJourney } from './api'
-import { markOf, stepsFor, whenOf } from './journeyModel'
+import { markOf, openEnds, stepsFor, whenOf } from './journeyModel'
 import { Change } from './Story'
 import { countOf, longDay } from './words'
 
@@ -41,6 +41,19 @@ function JourneyStep({ step, at, isTheirs, showAuthority }) {
   )
 }
 
+/** Not done yet: a hollow mark, so it is never read as an approval. */
+function OpenEnd({ end, at, showAuthority }) {
+  return (
+    <li style={{ '--i': Math.min(at, 12) }}>
+      <span className="av-mark is-next"><Glyph name="clock" size={14} /></span>
+      <div>
+        <p className="av-what"><b>{end.title}</b>{showAuthority && <span className="av-side">{end.authority}</span>}</p>
+        <p className="av-who">{end.holder}, {countOf(end.days, 'day')}</p>
+      </div>
+    </li>
+  )
+}
+
 /**
  * The approval journey of one village with ICT and CRA: who did what, and when.
  * @param {{ villageId: number, edition?: number, person?: string, start?: string }} props
@@ -52,14 +65,16 @@ export default function Journey({ villageId, person, start = BOTH }) {
   const { data, error, reload } = useLoad(read)
   if (error && !data) return <div className="av-problem" role="alert"><span>{error}</span><button type="button" className="wk-link" onClick={reload}>Try again</button></div>
   if (!data) return <div className="av-story-bones" role="status" aria-label="Loading the journey"><i /><i /><i /></div>
+  const steps = stepsFor(data.steps, side)
   return (
     <>
       <div className="av-sides">{data.sides.map((s) => <Side key={s.authority} {...s} />)}</div>
       <GlidingTabs look="tray" label="Whose steps" value={side} onChange={setSide} options={TABS} />
       <ol key={side} className="av-journey">
-        {stepsFor(data.steps, side).map((step, i) => (
+        {steps.map((step, i) => (
           <JourneyStep key={step.id} step={step} at={i} isTheirs={Boolean(person) && step.who === person} showAuthority={side === BOTH} />
         ))}
+        {openEnds(data.sides, side).map((end, i) => <OpenEnd key={end.authority} end={end} at={steps.length + i} showAuthority={side === BOTH} />)}
       </ol>
     </>
   )

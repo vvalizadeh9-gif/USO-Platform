@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { allYears, dtxContractor, dtxDashboard, pastYear } from '../../../../e2e/dtxFixtures.js'
 import { spoken } from '../../../components/insights-kit/periods'
 import {
+  namedNote, sitesOf,
   OTHERS, allYearsMonth, doneInMonth, drillParams, inState, monthFacts, monthModel, problematic, reasonsOf, rowName,
   siteListFor, stepsOf, totalSelection, totalsOf, waitingOf,
 } from './model'
@@ -147,6 +148,18 @@ describe('the details panel', () => {
   it('says Drive-tested, not DT done', () => {
     expect(rowName('state', { key: 'dn', label: 'DT done' })).toBe('Drive-tested')
     expect(rowName('province', { key: '1', label: 'Kerman' })).toBe('Kerman')
+  })
+})
+
+describe('the site IDs of the panel', () => {
+  const site = { id: 7, site_code: 'E1000', province: 'کرمان', days: 1, tested_on: null }
+  it('says how long a site has waited, or when it was tested', () => {
+    const lines = sitesOf({ sites: [site, { ...site, id: 8, site_code: null, days: null, tested_on: '2026-12-04' }, { ...site, id: 9, days: null }] })
+    expect(lines.map(({ code, place, aside }) => [code, place, aside])).toEqual([['E1000', 'Kerman', '1 day'], ['No site ID', 'Kerman', '4 Dec 2026'], ['E1000', 'Kerman', '']])
+  })
+  it('says which ones they are only when there are more', () => {
+    expect(namedNote({ sites: [site], count: { sites: 1 } }, 'pending')).toBe('')
+    expect(namedNote({ sites: [site], count: { sites: 1200 } }, 'dtdone')).toBe('The 1 latest of 1,200 sites.')
   })
 })
 

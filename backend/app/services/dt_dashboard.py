@@ -93,6 +93,8 @@ DRILL_KEYS = (
 #: The drill keys that only make sense on drive-tested sites.
 DONE_KEYS = frozenset({"year_tested", "dt_month"})
 ROOTS = ("onair", "dtdone", "pending")
+#: The most sites the details panel names; the site list and the file hold all.
+PANEL_SITES = 100
 
 #: The date a site enters the counts by: on air for staff, its assignment for
 #: a contractor account.
@@ -497,7 +499,31 @@ class DriveTestDashboard:
             "status_today_only": not as_of.is_today,
             "count": self._tally(subset).as_dict(),
             "parent": self._tally(parent).as_dict(),
+            "sites": self._panel_sites(subset),
             "sections": self._sections(subset, {k for k, _ in filters}, root),
+        }
+
+    def _panel_sites(self, items: list[WorkItem]) -> list[dict]:
+        """The first :data:`PANEL_SITES` sites of a selection: pending ones by
+        the longest wait, then drive-tested ones by the latest test. A site
+        without its date comes last in its part."""
+        rows = [self._panel_site(wi) for wi in items]
+        rows.sort(key=lambda r: r["site_code"] or "")
+        rows.sort(key=_panel_order)
+        rows = rows[:PANEL_SITES]
+        names = self._names(Province, [r["province_id"] for r in rows])
+        return [{**r, "province": names.get(r.pop("province_id"))} for r in rows]
+
+    def _panel_site(self, wi: WorkItem) -> dict:
+        state = state_of(wi)
+        since = wi.dt_date_gregorian if state == STATE_DONE else wait_start(wi, state)
+        return {
+            "id": wi.id,
+            "site_code": wi.site.site_code if wi.site else None,
+            "province_id": wi.site.province_id if wi.site else None,
+            "state": state,
+            "tested_on": since if state == STATE_DONE else None,
+            "days": max((self._today - since).days, 0) if since and state != STATE_DONE else None,
         }
 
     def drill_items(
@@ -559,6 +585,8 @@ class DriveTestDashboard:
         states = {state_of(wi) for wi in items}
         on_air = root == "onair"  # UEP-51: On air is only broken down by province
         specs: list[tuple[str, str, bool]] = []  # (key, title, drillable)
+        if "province" not in used:
+            specs.append(("province", "By province", True))
         if on_air:
             pass
         elif "state" not in used and len(states) > 1:
@@ -570,8 +598,6 @@ class DriveTestDashboard:
             ]
         if items and STATE_DONE not in states:
             specs.append(("age", "How long it has waited", False))
-        if "province" not in used:
-            specs.append(("province", "By province", True))
         if not on_air and "contractor" not in used and self._own_id is None:
             specs.append(("contractor", "By contractor", True))
         return [self._section(items, *spec) for spec in specs]
@@ -616,6 +642,12 @@ class DriveTestDashboard:
     # ---- filter options
     def contractor_options(self) -> list[dict]:
         return contractor_options(self._db, self._user)
+
+
+def _panel_order(row: dict) -> tuple:
+    is_done = row["state"] == STATE_DONE
+    rank = row["tested_on"].toordinal() if row["tested_on"] else row["days"]
+    return is_done, rank is None, -(rank or 0)
 
 
 def contractor_options(db: Session, user, *, dt_only: bool = True) -> list[dict]:

@@ -91,6 +91,27 @@ describe('DtDashboard', () => {
     await waitFor(() => expect(total).toHaveFocus())
   })
 
+  it('names the sites first, then the provinces, and opens one for whoever may use Explorer', async () => {
+    authUser.current = { ...PM, role: { name: 'Contractor' }, access: { features: { explorer: 'view' } } }
+    await renderPage()
+    fireEvent.click(screen.getByTestId('total-pending'))
+    const panel = within(await screen.findByRole('dialog', { name: 'Pending' }))
+    expect(await panel.findByRole('link', { name: 'KR1040 Kerman 214 days' })).toHaveAttribute('href', '/explorer/sites/700')
+    expect(panel.getAllByRole('heading', { level: 3 }).slice(0, 2).map((h) => h.textContent)).toEqual(['Site IDs', 'By province'])
+    expect(panel.getAllByRole('listitem')).toHaveLength(8)
+    fireEvent.click(panel.getByRole('button', { name: 'Show 92 more' }))
+    expect(panel.getAllByRole('listitem')).toHaveLength(100)
+    expect(panel.getByText('The 100 longest waiting of 793 sites.')).toBeInTheDocument()
+  })
+
+  it('names the sites without a link for a person who has no Explorer', async () => {
+    await renderPage()
+    fireEvent.click(screen.getByTestId('total-pending'))
+    const list = within(await screen.findByRole('list', { name: 'Site IDs' }))
+    expect(list.getByText('KR1040')).toBeInTheDocument()
+    expect(list.queryByRole('link')).toBeNull()
+  })
+
   it('steps the months with the arrow keys and opens the sites tested in one', async () => {
     await renderPage()
     expect(await heading('Azar 1405')).toBeInTheDocument()

@@ -205,7 +205,6 @@
   transition: background-color var(--uep-hm-fast);
 }
 .uh-top :is(.uh-icon-btn, .uep-icon-btn):is(:hover, .is-open) { background: var(--uep-hm-pale); }
-.uh-top .uep-bell-dot { top: 2px; right: 2px; border-color: var(--uep-hm-yellow); background: var(--uep-hm-ink); color: var(--uep-hm-card); }
 .uh-top .uh-avatar { background: var(--uep-hm-ink); color: var(--uep-hm-card); font: var(--uep-weight-semibold) var(--uep-hm-t-text) / 16px var(--uep-font-text); }
 .uh-top .uh-avatar:hover { background: var(--uep-hm-ink-over); }
 .uh-top .uep-pop { top: calc(100% - 4px); right: 0; }

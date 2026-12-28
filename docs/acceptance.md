@@ -68,8 +68,11 @@ steps with the person who did each. Nothing new is stored.
 | `GET /acceptance/people?authority=` | the History tab's "Done by" list |
 | `GET /acceptance/actions?authority=&person=&month=&q=` | one person's steps, newest first, at most 500 |
 
-All three follow the History tab's scope. A step from a CPM file has no person.
-Drive tests record no sender, so only their approval is a step.
+All three follow the History tab's scope. A contractor keeps a village's journey
+after ICT and CRA have both approved it. A step from a CPM file has no person.
+Drive tests record no sender, so only their approval is a step, never in
+the green of an ICT or CRA approval. The page adds a last line for an authority that
+is still open, from `sides`.
 
 ## Status buckets (the numbers over the list)
 

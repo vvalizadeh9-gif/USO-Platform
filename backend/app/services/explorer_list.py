@@ -410,16 +410,22 @@ def _export_side(stored: str | None, asked: bool) -> str:
     return SIDE_REJECTED if display == S.REJECTED and not asked else SIDE_PENDING
 
 
+#: The village columns of a site that has no هدف village.
+NO_VILLAGE = {"village_id": None, "village_code": None, "village_name": None,
+              "is_tested": False, "ict": None, "cra": None}
+
+
 def export_villages(db: Session, user: User, query: ListQuery, rows: list[dict]) -> list[dict]:
     """One row per هدف village of the exported ``rows``, in their order, with
-    its site's columns. One query, whatever the number of sites. ICT and CRA
-    stay empty until the site's drive test is done, as on the record page."""
+    its site's columns; a site without one has a row of its own. One query,
+    whatever the number of sites. ICT and CRA stay empty until the site's drive
+    test is done, as on the record page."""
     hadaf = _hadaf(db)
     stmt, _cols = _base(db, user, hadaf)
     sites = _narrow(stmt, query, hadaf, LS.stage_limits(db), jalali.tehran_today())
     villages: dict[int, list[dict]] = defaultdict(list)
     for v in db.execute(
-        select(Village.work_item_id, Village.village_code, Village.village_name,
+        select(Village.id, Village.work_item_id, Village.village_code, Village.village_name,
                Village.ict_status, Village.cra_status, WorkItem.dt_status,
                open_request_clause(Village.id, ("ICT",)).label("ict_asked"),
                open_request_clause(Village.id, ("CRA",)).label("cra_asked"))
@@ -429,11 +435,12 @@ def export_villages(db: Session, user: User, query: ListQuery, rows: list[dict])
     ):
         tested = v.dt_status == DT_STATUS_DONE
         villages[v.work_item_id].append({
-            "village_code": v.village_code, "village_name": v.village_name,
+            "village_id": v.id, "village_code": v.village_code, "village_name": v.village_name,
+            "is_tested": tested,
             "ict": _export_side(v.ict_status, v.ict_asked) if tested else None,
             "cra": _export_side(v.cra_status, v.cra_asked) if tested else None,
         })
-    return [{**row, **village} for row in rows for village in villages[row["id"]]]
+    return [{**row, **village} for row in rows for village in villages[row["id"]] or [NO_VILLAGE]]
 
 
 # --------------------------------------------------------------------------

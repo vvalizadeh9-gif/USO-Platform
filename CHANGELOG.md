@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **UEP-108: seven fixes in Drive test, Acceptance, Explorer and the bell.** User note: "try to show site id list, then province", "i filled ICT, but UEP shows CRA is approved as well", "notification icon is half hidden", "explorer should be in attached template", "right side bar is busy and scrollable"
+  - **Drive test dashboard.** The panel behind a number names the site IDs first (the 100 that wait longest, or were tested last), then the provinces. For every role, and on the phone.
+  - **Approval journey.** An approved drive test is a grey car, no longer the green tick of an ICT or CRA approval. An authority that has not approved ends with what it waits for. A contractor keeps the journey of a village after both have approved it; before, it said "Village not found".
+  - **Bell.** The count stands beside the bell, not over it, and the bell is solid while something is unread.
+  - **Explorer's Excel file** has two sheets with one row per village: Drive test (type, technology, contractors, stage, health check and drive test dates, aging) and Acceptance (ICT and CRA status, letter, days waiting, reject reason; drive-tested villages only). "Days in stage" and "Days late" are gone.
+  - **ICT and CRA result form** fits a laptop screen without scrolling: shorter rows, small file buttons, and the reason and its owner as two lists.
+  - **Deploy:** backend and frontend images together; no migration, no environment change.
+
 - **UEP-106: Admin > Data, a new page for bringing files in.** User note: "make the upload smaller, and upload read compare bring in bigger and like premium apps, also change layout of templates"
   - **Four large steps** across the top show where the file is and what each step found. The upload card grows from the progress of the file, with the time left, into the review, and ends on what came in.
   - **Templates** are tiles beside the card.

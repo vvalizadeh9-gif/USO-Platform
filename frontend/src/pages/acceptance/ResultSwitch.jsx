@@ -11,7 +11,7 @@ export default function ResultSwitch({ tech, value, at, onPick }) {
       <i className="av-key" aria-hidden="true" />
       {choices.map(([result, word, icon]) => (
         <button key={result} type="button" aria-pressed={value === result} aria-label={`${tech} ${result}`} onClick={() => onPick(result)}>
-          {value === result && result === APPROVED ? <DrawnTick size={16} /> : <Glyph name={icon} size={14} />}{word}
+          {value === result && result === APPROVED ? <DrawnTick size={16} /> : <Glyph name={icon} size={14} />}<span>{word}</span>
         </button>
       ))}
     </span>

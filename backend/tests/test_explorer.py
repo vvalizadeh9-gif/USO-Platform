@@ -727,7 +727,7 @@ def test_export_holds_the_listed_rows(world):
         response = world["client"].get(LIST + "/export", params=params, headers=world["coord"])
         assert response.status_code == 200
         rows = list(load_workbook(BytesIO(response.content)).active.values)
-        return rows[0], [r[0] for r in rows[1:]]
+        return rows[0], list(dict.fromkeys(r[0] for r in rows[1:]))  # one row per village
 
     header, codes = sheet(sort="site", dir="desc")
     assert header[0] == "Site ID" and codes == list(reversed(_codes(_list(world))))

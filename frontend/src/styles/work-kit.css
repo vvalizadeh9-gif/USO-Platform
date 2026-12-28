@@ -134,6 +134,7 @@
 .wk-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
 .wk-field label:not(.wk-drop), .wk-label { font-weight: var(--uep-weight-semibold); line-height: 18px; }
 .wk-field small { color: var(--uep-hm-sub); font-size: 13px; font-weight: var(--uep-weight-regular); }
+.wk-field.is-bare > label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .wk-split { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 16px; }
 .wk-split .wk-link { margin: -4px -6px -4px 0; }
 :is(.ik-page, .wk-pop) :is(.wk-field, .wk-line) input[type='text'], .ik-page .wk-field textarea, .ik-page .wk-pick {
@@ -288,12 +289,10 @@ tr.is-leaving-back td { transform: translateX(-22px); }
 .ik-page .wk-next:hover { background: var(--uep-hm-soft); }
 @keyframes wk-ring { from { box-shadow: 0 0 0 0 var(--uep-hm-yellow); } to { box-shadow: 0 0 0 10px transparent; } }
 
-/* A file box that says what it takes. */
-.wk-drop.is-tile { justify-content: flex-start; gap: 9px; height: 46px; padding: 0 9px; border: 0; border-radius: var(--uep-hm-r-box); background: var(--uep-hm-fill); box-shadow: inset 0 0 0 1px var(--uep-hm-line); text-align: start; transition: background-color var(--uep-hm-fast), box-shadow var(--uep-hm-fast); }
-.wk-drop.is-tile > span:not(.wk-drop-mark) { min-width: 0; line-height: 16px; }
-.wk-drop.is-tile :is(b, small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.wk-drop.is-tile small { font-size: 12px; }
-.wk-drop-mark { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--uep-hm-r-chip); background: var(--uep-hm-yellow); overflow: hidden; }
+/* A file button that says what it takes. */
+.wk-drop.is-tile { justify-content: flex-start; gap: 8px; padding: 0 6px; border: 0; background: var(--uep-hm-fill); box-shadow: inset 0 0 0 1px var(--uep-hm-line); transition: background-color var(--uep-hm-fast), box-shadow var(--uep-hm-fast); }
+.wk-drop.is-tile b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wk-drop-mark { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: var(--uep-hm-r-chip); background: var(--uep-hm-yellow); overflow: hidden; }
 .wk-drop.is-tile:hover, .is-over .wk-drop.is-tile { background: var(--uep-hm-soft); box-shadow: inset 0 0 0 1.5px var(--uep-hm-ink); }
 .wk-drop.is-tile:hover .wk-drop-mark svg, .is-over .wk-drop-mark svg { animation: wk-through 420ms var(--uep-ease-calm); }
 @keyframes wk-through { 45% { transform: translateY(-24px); } 46% { transform: translateY(24px); } }
