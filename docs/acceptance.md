@@ -56,6 +56,21 @@ reason.
 A PM's or coordinator's own recovery needs no approval; a contractor's does. A
 contractor can only comment on a village in another team's basket.
 
+## Approval journey
+
+`services/acceptance_cases/journey_steps.py` turns what UEP already keeps (the
+drive test's approval, sends to ICT HQ, CPM file records and case events) into
+steps with the person who did each. Nothing new is stored.
+
+| Read | For |
+|---|---|
+| `GET /acceptance/villages/{id}/journey` | one village, ICT and CRA, and where each stands |
+| `GET /acceptance/people?authority=` | the History tab's "Done by" list |
+| `GET /acceptance/actions?authority=&person=&month=&q=` | one person's steps, newest first, at most 500 |
+
+All three follow the History tab's scope. A step from a CPM file has no person.
+Drive tests record no sender, so only their approval is a step.
+
 ## Status buckets (the numbers over the list)
 
 Per village, for the page's authority (`services/acceptance_cases/filing_view.py`):

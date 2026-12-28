@@ -2,7 +2,7 @@ import Glyph from '../../components/insights-kit/Glyph'
 import StepPath from '../../components/work-kit/StepPath'
 import WorkCard from '../../components/work-kit/WorkCard'
 import { Fact, VillageHead } from './AcceptanceBits'
-import VillageStory from './VillageStory'
+import Journey from './Journey'
 import { downloadRecoveryFile } from './api'
 import { RECOVERY_STEPS } from './villageModel'
 import { shortDay } from './words'
@@ -28,8 +28,8 @@ export default function RecoveryCard({ row, authority, onFailed }) {
           {rejected?.comment && <Fact name={authority + ' said'}><span dir="auto">{rejected.comment}</span></Fact>}
           <Fact name="Technologies">{row.tech}</Fact>
         </dl>
-        <h3>Village history</h3>
-        <VillageStory villageId={row.village_id} authority={authority} />
+        <h3>Approval journey</h3>
+        <Journey villageId={row.village_id} />
       </div>
     </WorkCard>
   )

@@ -53,3 +53,6 @@ confirmed result is wrong, email your PM; only MTN can change it.
 **Export** gives an Excel file with one row per village, the ones on the page.
 
 **Ctrl Enter** saves the form. The arrow keys move through the list.
+
+The village's **approval journey** shows who did what with ICT and CRA, and when.
+Choose a person under **Done by** to see their steps.

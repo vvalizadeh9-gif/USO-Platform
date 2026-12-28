@@ -12,7 +12,7 @@ const isUrgent = (row, viewer) => viewer !== MTN && row.over_sla && !row.with_ot
 
 const COLUMNS = {
   name: { key: 'name', label: 'Village', cell: (row, chosen, { onOpen }) => <NameCell row={row} chosen={chosen} onOpen={() => onOpen(row)} /> },
-  site: { key: 'site', label: 'Site', className: 'av-c-site', cell: (row) => <SiteCell row={row} /> },
+  site: { key: 'site', label: 'Site ID', className: 'av-c-site', cell: (row) => <SiteCell row={row} /> },
   contractor: { key: 'contractor', label: 'Contractor', className: 'av-c-who', cell: (row) => <bdi>{row.contractor}</bdi> },
   techs: { key: 'techs', label: 'Technology', className: 'av-c-tech', sortable: false, cell: (row) => <TechCells techs={row.techs} /> },
   status: { key: 'status', label: 'Status', className: 'av-c-status', cell: (row, _chosen, { authority, viewer }) => <StatusCell {...statusOf(row, authority, viewer)} /> },

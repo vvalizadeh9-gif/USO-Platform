@@ -4,7 +4,7 @@ import WorkCard from '../../components/work-kit/WorkCard'
 import { slideIn } from '../../components/work-kit/motion'
 import { VillageHead } from './AcceptanceBits'
 import VillageForm from './VillageForm'
-import VillageStory from './VillageStory'
+import Journey from './Journey'
 import { MTN, actsOf } from './villageModel'
 import { fmtCount } from '../../components/insights-kit/format'
 
@@ -36,7 +36,7 @@ function PlaceButtons({ at, total, onStep }) {
 }
 
 /**
- * The chosen village: its form, or its history.
+ * The chosen village: its form, or its approval journey.
  * @param {{ authority: string, row: object | null, at: number, total: number, viewer: string, book: object, edition: number,
  *   onStep: (way: number) => void, onDirty: Function, onSaved: Function, onFailed: Function, headingRef: React.RefObject<HTMLElement> }} props
  *   edition: counts the saves, so the form starts clean after each one.
@@ -66,11 +66,11 @@ export default function VillageCard({ authority, row, at, total, viewer, book, e
       </VillageHead>
     )}>
       {story && (
-        <div className="wk-body" tabIndex={0} role="region" aria-label="Village history">
+        <div className="wk-body" tabIndex={0} role="region" aria-label="Approval journey">
           {acts.length > 0 && (
             <button type="button" ref={backRef} className="wk-link av-back" onClick={hideStory}><Glyph name="back" size={18} />Back to the form</button>
           )}
-          <VillageStory key={edition} villageId={row.village_id} authority={authority} />
+          <Journey key={`${row.village_id}:${edition}`} villageId={row.village_id} />
         </div>
       )}
       <div className="av-form" hidden={story}>

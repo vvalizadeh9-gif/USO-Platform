@@ -135,7 +135,8 @@ describe('ICT history', () => {
     await flush()
     await flush()
     expect(state.server.sent.at(-1)).toMatchObject({ path: `/acceptance/filings/${id}/correct`, body: { letter_no: '4712', reason: 'Typing mistake' } })
-    expect(form().getByText('Corrected by Sina Karimi')).toBeInTheDocument()
+    expect(form().getByText('Result corrected')).toBeInTheDocument()
+    expect(form().getAllByText('Sina Karimi').length).toBeGreaterThan(0)
   })
 
   it('sends a contractor to the PM instead', async () => {
@@ -144,6 +145,16 @@ describe('ICT history', () => {
     await open(<ResultsPage authority="ICT" />, `/?view=history&month=all&filing=${id}`)
     expect(form().queryByRole('button', { name: 'Correct this result' })).toBeNull()
     expect(form().getByText(/email your PM/)).toBeInTheDocument()
+  })
+})
+
+describe('what one person did', () => {
+  it('names the person, lists the steps and opens the journey of the village', async () => {
+    await open(<ResultsPage authority="ICT" />, '/?view=history&month=all&by=1')
+    await flush()
+    expect(screen.getByRole('heading', { name: 'Sara Karimi' })).toBeInTheDocument()
+    expect(screen.getByText('Coordinator, 3 steps')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Approval journey' })).toBeInTheDocument()
   })
 })
 

@@ -1,13 +1,14 @@
 import Glyph from '../../components/insights-kit/Glyph'
-import { toPersianDigits } from '../../lib/persianDigits'
+import { toLatinDigits } from '../../lib/persianDigits'
+import LetterRef from '../../components/LetterRef'
 import ProvinceCell from '../../components/ProvinceCell'
 import { provinceName } from '../../lib/provinceNames'
 import { nameOf } from './words'
 
 /** A Persian name inside an English line. */
 export const Fa = ({ children }) => <bdi lang="fa" dir="rtl">{children}</bdi>
-/** A letter's number, as it stands on the letter. */
-export const LetterNo = ({ no }) => <Fa>{toPersianDigits(no)}</Fa>
+/** A letter's number in English digits, in the order it was typed. */
+export const LetterNo = ({ no }) => <LetterRef value={toLatinDigits(no ?? '')} />
 
 /** The village and its ID; the button that opens the row. */
 export function NameCell({ row, chosen, onOpen }) {

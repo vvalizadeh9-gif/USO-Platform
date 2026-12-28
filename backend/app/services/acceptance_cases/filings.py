@@ -80,7 +80,7 @@ def parse_month(raw: str | None, today: date) -> tuple[int, int] | None:
     return year, month
 
 
-def _month_bounds(month: tuple[int, int]) -> tuple[datetime, datetime]:
+def month_bounds(month: tuple[int, int]) -> tuple[datetime, datetime]:
     """The month's first and next month's first instant, Tehran time."""
     year, m = month
     start = datetime(year, m, 1, tzinfo=jalali.TEHRAN)
@@ -108,7 +108,7 @@ def _narrowed(stmt: Select, table, at, qy: Query, readable: Select) -> Select:
         .where(table.authority == qy.authority, table.village_id.in_(readable))
     )
     if qy.month:
-        start, end = _month_bounds(qy.month)
+        start, end = month_bounds(qy.month)
         stmt = stmt.where(at >= start, at < end)
     return _search(stmt, qy.q, table.letter_number)
 

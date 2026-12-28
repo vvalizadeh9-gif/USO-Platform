@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react'
-import { fetchChecks, fetchReasons, fetchVillages } from './api'
+import { fetchChecks, fetchPeople, fetchReasons, fetchVillages } from './api'
 import { reasonBook } from './reasonModel'
 import { useLoad } from '../../components/useLoad'
 
@@ -27,3 +27,11 @@ export function useChecks(authority, { q = '', contractor = '', region = '' }) {
   )
   return useLoad(read, `acceptance:checks:${authority}:${q}:${contractor}:${region}`)
 }
+
+/** Everybody who did something on this authority's villages, for the "Done by" filter. */
+export function usePeople(authority, isOn) {
+  const read = useCallback(() => fetchPeople(authority), [authority])
+  const { data } = useLoad(isOn ? read : null)
+  return data?.people ?? NOBODY
+}
+const NOBODY = []

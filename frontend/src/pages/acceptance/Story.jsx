@@ -23,7 +23,7 @@ function StepLetter({ letter }) {
 }
 
 /** A value that was corrected: the old one struck out, then the new one. */
-const Change = ({ name, from, to }) => (
+export const Change = ({ name, from, to }) => (
   <p className="av-change">
     {name}: {from && <><s dir="auto"><span className="sr-only">was </span>{from}</s>{' '}</>}<b dir="auto"><span className="sr-only">now </span>{to || 'removed'}</b>
   </p>
