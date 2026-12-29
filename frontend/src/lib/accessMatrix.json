@@ -460,6 +460,11 @@
       ],
       "hidden": []
     },
+    "cpm_changes": {
+      "view": ["Admin", "PM", "Coordinator"],
+      "edit": [],
+      "hidden": []
+    },
     "cpm_change_requests": {
       "view": [
         "Coordinator"

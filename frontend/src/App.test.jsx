@@ -232,13 +232,14 @@ describe('guarded routes', () => {
   })
 
   // UEP-84: the Mojri list is brought in on the Data page. The page opens for
-  // whoever reads data; the server decides who may bring a file in.
-  it.each(['PM', 'Admin'])('sends %s from the old Mojri address to Data', async (role) => {
+  // whoever reads data; the server decides who may bring a file in. UEP-113: a
+  // coordinator reads What changed there.
+  it.each(['PM', 'Admin', 'Coordinator'])('sends %s from the old Mojri address to Data', async (role) => {
     signedInAs(role)
     expect(await landOn('/mojri-tracker')).toBe('data')
   })
 
-  it.each(['Coordinator', 'Contractor', 'RegionalManager'])('keeps %s off Data', async (role) => {
+  it.each(['Contractor', 'RegionalManager'])('keeps %s off Data', async (role) => {
     signedInAs(role)
     expect(await landOn('/mojri-tracker')).toBe('no-access')
   })

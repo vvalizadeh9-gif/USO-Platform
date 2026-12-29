@@ -11,6 +11,8 @@ no quota for one).
   once a week each.
 * Read the CPM workbooks imported before UEP-104 into the CPM history of ICT
   and CRA, each once (services/cpm_acceptance_history.py).
+* Compare the CPM workbooks imported before UEP-113 with the one before each,
+  once (services/cpm_comparison/store.py).
 * Email the admins about a new problem on System health, and when it is over
   (services/system_alerts.py).
 
@@ -103,6 +105,25 @@ def read_kept_cpm_files(db: Session) -> int:
     return read
 
 
+def compare_kept_cpm_files(db: Session) -> int:
+    """Every kept CPM workbook that was never compared with the one before it,
+    one transaction each. One that fails is logged and tried again next round."""
+    from app.services.cpm_comparison import store
+
+    done = 0
+    for batch_id in store.not_compared(db):
+        if not _take_lock(db):
+            break
+        try:
+            done += store.compare_kept(db, batch_id) is not None
+            db.commit()
+        except Exception:  # noqa: BLE001 -- one bad old file must not stop the rest
+            db.rollback()
+            log.exception("a kept CPM file could not be compared", extra={"batch_id": batch_id})
+    db.rollback()
+    return done
+
+
 def _run_in_thread() -> None:
     from app.core.database import SessionLocal
 
@@ -110,6 +131,7 @@ def _run_in_thread() -> None:
     try:
         run_once(db)
         read_kept_cpm_files(db)
+        compare_kept_cpm_files(db)
     except Exception:  # noqa: BLE001 - one bad round must not stop the loop
         db.rollback()
         log.exception("daily jobs failed; will retry next round")

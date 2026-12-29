@@ -67,7 +67,7 @@ class Statement:
         return {tech: said[tech] for tech in (requested or TECHNOLOGIES) if tech in said}
 
 
-def _text(value: object) -> str | None:
+def cell_text(value: object) -> str | None:
     """A cell as one line of text; CPM's 0 is a blank, and a whole number that
     Excel gave as 512.0 is 512."""
     if isinstance(value, float) and value.is_integer():
@@ -79,14 +79,14 @@ def _text(value: object) -> str | None:
 def read_row(get: Callable[[str], object], authority: str, letter_day: Callable[[object], date | None]) -> Statement:
     """What a row says of ``authority``; ``get`` gives a history column by name."""
     name = authority.lower()
-    status = _text(get(f"{name}_status"))
-    number = _text(get(f"{name}_letter_number"))
+    status = cell_text(get(f"{name}_status"))
+    number = cell_text(get(f"{name}_letter_number"))
     return Statement(
         status=status[:60] if status else None,
-        cells={tech: _text(get(f"{name}_{tech.lower()}")) for tech in TECHNOLOGIES},
+        cells={tech: cell_text(get(f"{name}_{tech.lower()}")) for tech in TECHNOLOGIES},
         letter_number=number[:120] if number else None,
         letter_date=letter_day(get(f"{name}_letter_date")),
-        comment=_text(get(f"{name}_comment")),
+        comment=cell_text(get(f"{name}_comment")),
     )
 
 

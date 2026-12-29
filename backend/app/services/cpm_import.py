@@ -53,6 +53,8 @@ from app.services import cpm_acceptance_history
 from app.services import evidence_store
 from app.services import cpm_columns as C
 from app.services import cpm_workbook
+from app.services.cpm_comparison import report as cpm_comparison_report
+from app.services.cpm_comparison import store as cpm_comparison
 from app.services.cpm_kept import IMPORTED_COLUMNS, KeptValues
 from app.services.audit import record_audit
 from app.services.explorer_village_history import removed_code
@@ -176,7 +178,8 @@ class CpmImportService:
         ``stored_files`` and linked as ``batch.source_sha256`` (UEP-20) -- in
         the same transaction, so a rejected import keeps nothing.
         """
-        batch, mismatches = self._apply_file(source, filename)
+        frame = cpm_workbook.read_sheet(source)
+        batch, mismatches = self._apply_file(frame, filename)
         # The ICT and CRA case of every village the file brings, opened here
         # and in groups. Left to the next page, whoever opened Home first
         # after an import waited for all of them.
@@ -187,6 +190,7 @@ class CpmImportService:
         if keep is not None:
             ext = evidence_store.extension_of(filename) or "xlsx"
             batch.source_sha256 = evidence_store.store_retained(self._db, ext, keep)
+            self._compare(batch, frame)
 
         record_audit(
             self._db,
@@ -205,6 +209,23 @@ class CpmImportService:
         batch.header_warnings = mismatches
         return batch
 
+    def _compare(self, batch: CpmImportBatch, frame: pd.DataFrame) -> None:
+        """Keep what this file changed against the one before it (UEP-113).
+        It never stops an import: the hourly job tries again what failed."""
+        try:
+            with self._db.begin_nested():
+                cpm_comparison.save(self._db, batch, frame)
+        except Exception:  # noqa: BLE001 -- see above
+            logger.exception("CPM import: the file could not be compared", extra={"batch_id": batch.id})
+
+    def _preview_comparison(self, frame: pd.DataFrame, filename: str) -> dict | None:
+        """The same for a file that is only looked at; None when it fails."""
+        try:
+            return cpm_comparison_report.of_preview(filename, *cpm_comparison.with_previous(self._db, frame))
+        except Exception:  # noqa: BLE001 -- the rest of the preview still holds
+            logger.exception("CPM preview: the file could not be compared")
+            return None
+
     def _refresh_statistics(self) -> None:
         """A first import fills empty tables, and PostgreSQL still plans for
         empty ones until it is told: the queries that follow could take minutes."""
@@ -215,9 +236,11 @@ class CpmImportService:
         """What importing this workbook would do (UEP-84): the import itself,
         read and then rolled back, so the two can never disagree."""
         try:
-            batch, mismatches = self._apply_file(source, filename)
+            frame = cpm_workbook.read_sheet(source)
+            batch, mismatches = self._apply_file(frame, filename)
             self._db.flush()
             return {
+                "comparison": self._preview_comparison(frame, filename),
                 "total_rows": batch.total_rows,
                 "new_count": batch.new_count,
                 "new_villages_count": batch.new_villages_count,
@@ -240,9 +263,8 @@ class CpmImportService:
         finally:
             self._db.rollback()
 
-    def _apply_file(self, source, filename: str) -> tuple[CpmImportBatch, list[str]]:
+    def _apply_file(self, df: pd.DataFrame, filename: str) -> tuple[CpmImportBatch, list[str]]:
         """Write everything one workbook brings, without committing it."""
-        df = cpm_workbook.read_sheet(source)
         rows = df.values.tolist()
 
         mismatches = C.find_header_mismatches(list(df.columns))

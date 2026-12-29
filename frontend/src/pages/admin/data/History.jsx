@@ -24,7 +24,7 @@ function Filter({ kinds, value, onChange }) {
   )
 }
 
-function Row({ row, latest, onTakeOut }) {
+function Row({ row, latest, comparedId, onTakeOut, onWhatChanged }) {
   const { fail } = useAdmin()
   const { icon, name } = LOOKS[row.kinds[0]]
   const get = (url, filename) => getFile(url, filename).catch(fail)
@@ -44,6 +44,7 @@ function Row({ row, latest, onTakeOut }) {
       <td className="up-when"><time dateTime={row.at}><b>{dayText(row.at)}</b><small>{timeText(row.at)}</small></time></td>
       <td className="up-acts">
         {onTakeOut && <Quiet aria-label={`Take out ${row.filename}`} onClick={onTakeOut}><Glyph name="undo" size={18} />Take out</Quiet>}
+        {comparedId && <Quiet aria-label={`What changed by ${row.filename}`} onClick={() => onWhatChanged(comparedId)}><Glyph name="compare" size={18} />What changed</Quiet>}
         {row.changesUrl && <Quiet aria-label={`What changed by ${row.filename}`} onClick={() => get(row.changesUrl, `UEP_import_${row.batch.number}_changes.xlsx`)}><Glyph name="compare" size={18} />What changed</Quiet>}
         <Quiet aria-label={`Download ${row.filename}`} onClick={() => get(row.url, row.filename)}><Glyph name="download" size={18} />Download</Quiet>
       </td>
@@ -74,7 +75,7 @@ function TakeOut({ row, onClose, onOut }) {
 
 /** Every file that came in, what it did, and the file itself. Drive tests and
  * letters can be taken out again. */
-export default function History({ cpm, work, budget, kinds, ready, error, reload }) {
+export default function History({ cpm, work, budget, kinds, ready, error, reload, comparedOf, onWhatChanged }) {
   const { user } = useAuth()
   const [kind, setKind] = useState('all')
   const [out, setOut] = useState(null)
@@ -91,7 +92,7 @@ export default function History({ cpm, work, budget, kinds, ready, error, reload
           <table>
             <thead><tr><th scope="col">File</th><th scope="col">What came in</th><th scope="col" className="up-by">By</th><th scope="col">When</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
             <tbody key={kind}>
-              {shown.map((row) => <Row key={row.key} row={row} latest={row.key === rows[0].key} onTakeOut={mayTakeOut(row) ? () => setOut(row) : null} />)}
+              {shown.map((row) => <Row key={row.key} row={row} latest={row.key === rows[0].key} comparedId={row.cpmId && comparedOf(row.cpmId)} onWhatChanged={onWhatChanged} onTakeOut={mayTakeOut(row) ? () => setOut(row) : null} />)}
             </tbody>
           </table>
         </div>
