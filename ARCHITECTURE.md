@@ -342,6 +342,14 @@ one passed report for each village.
 **A contractor uploads one ZIP per site** (UEP-109, `services/dt_site_zip`):
 `Site ID/ICT/<village ID_name>/{Log file, KML, Report}`, up to
 `MAX_SITE_ZIP_MB`; an `MTN` folder is left out.
+A RAR with the same folders is accepted too (UEP-111).
+
+* A RAR is known by its first bytes, read with libarchive straight from the
+  held parts, and only its `ICT` entries are rewritten as a ZIP
+  (`services/dt_rar`). That ZIP may be 1.2 times the limit, so two workers fit
+  on `/tmp`. libarchive was chosen over `unrar` (not free software) and `unar`
+  (a much larger image, one process per call). Password-protected and split
+  RARs are refused.
 
 * The browser sends it in parts of 8 MB
   (`POST /work-items/{id}/site-zip/parts`), held as unreferenced files, so a

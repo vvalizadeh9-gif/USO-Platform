@@ -19,7 +19,7 @@ function viewOf({ villages, pack, passed, problems, onChoose, onContinue, onStop
   const stop = { label: 'Stop', onClick: onStop }
   const done = { tone: 'good', icon: 'tick', title: villages.length === 1 ? 'The village passed' : `All ${villages.length} villages passed`, second: { ...again, label: 'Change ZIP' } }
   switch (pack?.state) {
-    case undefined: return passed ? done : { tone: 'empty', icon: 'upload', title: 'Upload site ZIP', line: countOf(villages), main: { label: 'Choose ZIP', onClick: onChoose } }
+    case undefined: return passed ? done : { tone: 'empty', icon: 'upload', title: 'Upload site ZIP or RAR', line: countOf(villages), main: { label: 'Choose ZIP', onClick: onChoose } }
     case 'sending': return { tone: 'moving', icon: 'upload', title: `${Math.floor(pack.at * 100)}%`, line: `${inMb(pack.at * pack.size)} of ${inMb(pack.size)} MB`, second: stop }
     case 'stopped': return { tone: 'moving', icon: 'warning', title: 'Connection lost', line: `Stopped at ${Math.floor(pack.at * 100)}%`, main: { label: 'Continue upload', onClick: onContinue }, second: again }
     case 'refused': return { tone: 'bad', icon: 'warning', title: pack.error, main: again, second: help }

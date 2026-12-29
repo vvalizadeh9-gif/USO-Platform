@@ -24,7 +24,7 @@ function Steps({ site }) {
         <li>Inside ICT, make one folder for each target village: <b>village ID_village name</b>.</li>
         <li>Inside each village folder put <b>Log file</b>, <b>KML</b> and <b>Report</b>.</li>
         <li>Put the Excel report in Report, named <b>villageID_villageName</b> or <b>siteID_villageID_villageName</b>.</li>
-        <li>Right-click the site folder, then Send to, then Compressed (zipped) folder. No password. Up to {SITE_ZIP_MAX_MB} MB.</li>
+        <li>Right-click the site folder, then Send to, then Compressed (zipped) folder. A RAR file is accepted too, as one file. No password. Up to {SITE_ZIP_MAX_MB} MB.</li>
       </ol>
       <h3>Folders for {site.site_code}</h3>
       <ul className="sp-tree">
