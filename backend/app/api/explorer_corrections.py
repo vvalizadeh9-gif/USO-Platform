@@ -44,7 +44,7 @@ def _answered(db: Session) -> Iterator[None]:
 # --------------------------------------------------------------------------
 def _known(key: str, known) -> str:
     if key not in known:
-        raise CorrectionError("This value cannot be corrected.")
+        raise CorrectionError("This value cannot be modified.")
     return key
 
 

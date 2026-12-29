@@ -232,7 +232,7 @@ def _category(db: Session, user: User, side: Side, target: AnswerValues) -> Acce
 def _checked(db: Session, user: User, side: Side, asked: AnswerValues, files: FileEdits) -> _Plan | None:
     """The plan, or None when nothing would change."""
     if not side.now.techs:
-        raise _stop(side, "the site has no technology. Correct it in the Site tab first.")
+        raise _stop(side, "the site has no technology. Set it in the Site tab first.")
     target = _wanted(side, asked)
     if target == side.now and not files:
         return None

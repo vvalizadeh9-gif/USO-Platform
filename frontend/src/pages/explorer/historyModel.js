@@ -1,7 +1,7 @@
 /** The site history (GET /explorer/sites/{id}/history) in words: which user
  * did what, one block per round, oldest first (UEP-81). */
 
-const BLOCKS = { correction: 'Corrections', start: 'Start', health_check: 'Health check', drive_test: 'Drive test', acceptance: 'ICT and CRA' }
+const BLOCKS = { correction: 'Changes', start: 'Start', health_check: 'Health check', drive_test: 'Drive test', acceptance: 'ICT and CRA' }
 
 const withDetail = (text) => (e) => `${text}${e.detail ? `: ${e.detail}` : ''}`
 const toDetail = (text, before) => (e) => (e.detail ? `${text} ${before} ${e.detail}` : text)
@@ -9,7 +9,7 @@ const always = (text) => () => text
 
 /** Every event: its icon, its words, and `good` or `bad` where it is an answer. */
 const EVENTS = {
-  record_corrected: { icon: 'edit', text: () => 'Record corrected' },
+  record_corrected: { icon: 'edit', text: () => 'Record modified' },
   referral: { icon: 'arrow', text: always('Referral received') },
   imported: { icon: 'arrow', text: always('Added to UEP') },
   on_air: { icon: 'tick', tone: 'good', text: always('On air') },

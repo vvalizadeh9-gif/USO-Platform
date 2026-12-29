@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **UEP-111: Modify record.** User note: "correct should be modify", "a menu appear in the left of our screen not in that right side bar"
+  - **Correct record is now Modify record**, in the site page, the list, the panel, Site history and the messages.
+  - **Lists stay inside the side panel.** Some site contractors in CPM have names of more than 100 letters, which made the list wider than the panel and moved it over the page. A long name now takes a second line. The same for every list in a side panel.
+  - **Deploy:** backend and frontend images together; no migration, no environment change.
+
 - **UEP-110: Correct record.** User note: "coordinator and pm needs to modify drive test contractor, status of cra and ict and everything", "even i want to access to modify the uploaded by cpm items as well", "attachments should be included to be modified, removed, added"
   - **One place to correct a site.** *Correct record* on Explorer's site page, and *Correct* for sites ticked in the list (up to 100). PM: every site; coordinator: own provinces; nobody else sees it. On a computer, not on a phone.
   - **What can be corrected:** the DT contractor, its date, the drive test result; ICT and CRA of each village and technology, also back to Waiting, with letter, reason, owner and comment; and every value of the site and its villages that came from CPM. Site ID, site type and village ID stay locked, because UEP finds the CPM rows by them.
