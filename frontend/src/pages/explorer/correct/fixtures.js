@@ -26,8 +26,11 @@ export const siteOf = (more = {}) => ({
   ...more,
 })
 
+/** Some CPM cells name every company that worked on the site. */
+const MANY_COMPANIES = 'NORTH_TOWER_BUILDERS,EASTERN_MODERN_NETWORK,EASTERN_MODERN_NETWORK,SOUTH_POWER_AND_CIVIL,CENTRAL_ENERGY_WORKS_GROUP'
+
 export const LISTS = {
-  provinces: [option('آذربایجان شرقی'), option('تهران')], dt_contractors: [option('Raad'), option('Infinitel')], site_contractors: [option('Builder')],
+  provinces: [option('آذربایجان شرقی'), option('تهران')], dt_contractors: [option('Raad'), option('Infinitel')], site_contractors: [option('Builder'), option(MANY_COMPANIES)],
   problems: [option('Road blocked')], stages: [option('On air')], power: [option('Permanent'), option('Temporary')],
   owners: [{ value: 'Contractor', label: 'DT contractor' }, { value: 'RAN', label: 'RAN team' }],
   reasons: { ict: [{ label: 'Weak signal', owner: 'RAN' }], cra: [{ label: 'Missing report', owner: 'Contractor' }] },

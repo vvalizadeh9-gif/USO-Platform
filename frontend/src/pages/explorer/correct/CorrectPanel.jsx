@@ -88,7 +88,7 @@ export default function CorrectPanel({ ids, village, onClose, onSaved }) {
     setBusy(true)
     try {
       await saveCorrection({ changes: wireOf(changes), reason: draft.reason.trim() })
-      toast.success(many ? `${plural(new Set(changes.map((c) => c.site)).size, 'site')} corrected` : `${one.code} corrected`)
+      toast.success(many ? `${plural(new Set(changes.map((c) => c.site)).size, 'site')} modified` : `${one.code} modified`)
       onSaved()
     } catch (e) {
       setBusy(false)
@@ -102,18 +102,18 @@ export default function CorrectPanel({ ids, village, onClose, onSaved }) {
   const props = { sites, one, draft, put, lists, errors, files, onGone }
   return (
     <>
-      <DetailsDrawer onClose={onClose} mayClose={mayClose} className="xp-panel is-correct" path={[{ key: 'correct', name: 'Correct record' }]}
+      <DetailsDrawer onClose={onClose} mayClose={mayClose} className="xp-panel is-correct" path={[{ key: 'correct', name: 'Modify record' }]}
         summary={many ? `${ids.length} sites. What you leave empty stays as it is.` : one ? `${one.code}, ${plural(one.villages.length, 'village')}` : ''}
         top={sites && <div className="ik-page cr-part cr-tabs"><GlidingTabs look="tray" label="Part of the record" value={part} onChange={setPart} options={tabs} /></div>}
         bottom={sites && (
           <div className="ik-page cr-part cr-end">
             {changes.length > 0 && <Changes changes={changes} />}
-            <TextField label="Why is it corrected?" value={draft.reason} dir="auto" placeholder="Stays in the history with your name" maxLength={500}
-              error={noReason ? 'Write why it is corrected.' : ''} onChange={(reason) => put({ reason })} />
+            <TextField label="Why is it modified?" value={draft.reason} dir="auto" placeholder="Stays in the history with your name" maxLength={500}
+              error={noReason ? 'Write why it is modified.' : ''} onChange={(reason) => put({ reason })} />
             <div className="cr-foot">
               <p role="status" className={line ? 'is-bad' : ''}>{line ?? (changes.length ? 'Counts at once' : 'Nothing is changed yet')}</p>
               <button type="button" className="ik-second-button" disabled={busy} onClick={() => mayClose() && onClose()}>Cancel</button>
-              <button type="button" className="ik-main-button" disabled={busy} onClick={save}>{busy ? 'Saving' : 'Save correction'}</button>
+              <button type="button" className="ik-main-button" disabled={busy} onClick={save}>{busy ? 'Saving' : 'Save changes'}</button>
             </div>
           </div>
         )}>
@@ -128,7 +128,7 @@ export default function CorrectPanel({ ids, village, onClose, onSaved }) {
           </div>
         )}
       </DetailsDrawer>
-      {asking && <AskDialog title="Leave without saving?" text="Your corrections are lost." yes="Leave" no="Stay" onYes={onClose} onNo={() => setAsking(false)} />}
+      {asking && <AskDialog title="Leave without saving?" text="Your changes are lost." yes="Leave" no="Stay" onYes={onClose} onNo={() => setAsking(false)} />}
     </>
   )
 }

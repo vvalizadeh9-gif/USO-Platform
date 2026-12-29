@@ -18,7 +18,7 @@ function Origin({ now, name, changed, onTake }) {
   if (changed) return <p className="cr-from is-new">Was {shown(now.value, name)}</p>
   if (now.source !== 'corrected') return <p className="cr-from">{now.source === 'cpm' ? 'From CPM' : 'From UEP'}</p>
   return (
-    <p className="cr-from is-kept"><Glyph name="lock" size={12} /><span title="Corrected in UEP. A CPM file does not change it.">CPM says <bdi>{shown(now.cpm, name)}</bdi></span>
+    <p className="cr-from is-kept"><Glyph name="lock" size={12} /><span title="Modified in UEP. A CPM file does not change it.">CPM says <bdi>{shown(now.cpm, name)}</bdi></span>
       <button type="button" onClick={() => onTake(now.cpm)}>Use CPM</button></p>
   )
 }
@@ -92,7 +92,7 @@ function VillageTicks({ villages, many, part, ids, onTick, error }) {
   const all = villages.length > 0 && ids.length === villages.length
   return (
     <div className="cr-value is-wide">
-      <div className={`cr-ticks${many ? ' is-many' : ''}`} role="group" aria-label="Villages to correct">
+      <div className={`cr-ticks${many ? ' is-many' : ''}`} role="group" aria-label="Villages to modify">
         <label className="is-all"><TickBox label="All villages" checked={all} some={ids.length > 0 && !all} onChange={() => onTick(all ? [] : villages.map((v) => v.id))} /><b>All villages</b><small>{ids.length} of {villages.length} ticked</small></label>
         <div className="cr-list">
           {villages.map((v) => (
@@ -133,7 +133,7 @@ export function AnswerPart({ part, sites, draft, put, lists, errors, files, onGo
       {chosen.length > 0 && (
         <>
           <div className="cr-value is-wide wk-enter">
-            <div className="wk-field"><span className="wk-label">Right {name} result</span>
+            <div className="wk-field"><span className="wk-label">New {name} result</span>
               <div className="cr-results">
                 {techs.length > 1 && <div><b>All</b><WordSwitch small label="All technologies" options={words(RESULTS)} value={new Set(answers).size === 1 ? answers[0] : ''} onChange={pickAll} /></div>}
                 {techs.map((t) => <div key={t}><b>{t}</b><WordSwitch small label={`${t} result`} options={words(RESULTS)} value={result(t)} onChange={(r) => set({ picks: { ...d.picks, [t]: r } })} /></div>)}

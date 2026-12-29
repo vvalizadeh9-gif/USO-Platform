@@ -42,7 +42,7 @@ function Actions({ onHistory, onCorrect, onTakeAction }) {
   return (
     <div className="xp-actions">
       <button type="button" className="ik-second-button" onClick={onHistory}><Glyph name="history" />Site history</button>
-      {onCorrect && <button type="button" className="ik-second-button" onClick={onCorrect}><Glyph name="edit" />Correct record</button>}
+      {onCorrect && <button type="button" className="ik-second-button" onClick={onCorrect}><Glyph name="edit" />Modify record</button>}
       {onTakeAction && <button type="button" className="ik-main-button" onClick={onTakeAction}><Glyph name="tools" />Take action</button>}
     </div>
   )

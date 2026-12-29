@@ -2857,7 +2857,9 @@ History is one list of two sources, in one form (`acceptance_cases/filed.py`,
 
 A comment is required for a rejected village only (`acceptance_cases/update.py`).
 
-### Correct record (UEP-110)
+### Modify record (UEP-110)
+
+On screen the feature is *Modify record*; in the code it is a correction.
 
 A PM (all sites) or a coordinator (own provinces, `visible_work_item_ids`)
 corrects any value of a site. Code: `services/record_corrections/`, routes in

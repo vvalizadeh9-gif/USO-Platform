@@ -153,7 +153,7 @@ def save(db: Session, user: User, edits: dict[int, SiteEdits], reason: str) -> i
     Caller commits, or rolls back on a ``CorrectionError``."""
     reason = reason.strip()
     if not reason:
-        raise CorrectionError("Write why it is corrected.")
+        raise CorrectionError("Write why it is modified.")
     ids = scope.require(db, user, edits)
     dt_workflow.lock_sites(db, ids)
     sites = scope.load(db, ids)
