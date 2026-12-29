@@ -20,7 +20,7 @@ import { TODAY_NEED } from './adminToday'
  * the routes with the same. */
 export const PEOPLE_NEED = { any: [F.USERS, F.PROVINCE_ASSIGNMENTS, F.ACCESS] }
 export const DATA_NEED = {
-  any: [[F.CPM_IMPORT, 'edit'], [F.MOJRI_UPLOAD, 'edit'], [F.BUDGET_SOURCES, 'edit'], F.DATA_IMPORT, F.IMPORT_HISTORY, F.MOJRI_TEMPLATE],
+  any: [[F.CPM_IMPORT, 'edit'], [F.MOJRI_UPLOAD, 'edit'], [F.BUDGET_SOURCES, 'edit'], F.DATA_IMPORT, F.IMPORT_HISTORY, F.MOJRI_TEMPLATE, F.CPM_CHANGES],
 }
 export const SYSTEM_NEED = { any: [F.SYSTEM_HEALTH, F.AUDIT_LOG] }
 

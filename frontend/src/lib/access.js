@@ -83,6 +83,8 @@ export const FEATURE = Object.freeze({
   CPM_IMPORT: 'cpm_import',
   IMPORT_HISTORY: 'import_history',
   CPM_CHANGE_REQUESTS: 'cpm_change_requests',
+  /** Admin › Data › What changed: one CPM file against the one before it. */
+  CPM_CHANGES: 'cpm_changes',
   /** Admin › Data import (UEP-29). */
   DATA_IMPORT: 'data_import',
   MOJRI_UPLOAD: 'mojri_upload',

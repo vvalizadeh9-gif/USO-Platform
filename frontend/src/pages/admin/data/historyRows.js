@@ -20,7 +20,7 @@ export function workKinds(counts) {
 }
 
 const cpmRow = (h) => ({
-  key: `cpm${h.id}`, kinds: ['cpm'], filename: h.filename, size: h.size_bytes, at: h.created_at, by: h.imported_by_name,
+  key: `cpm${h.id}`, cpmId: h.id, kinds: ['cpm'], filename: h.filename, size: h.size_bytes, at: h.created_at, by: h.imported_by_name,
   facts: [[h.new_count, 'new sites'], [h.new_villages_count, 'new villages'], [h.changed_count, 'changed']],
   url: `/admin/cpm/imports/${h.id}/workbook`,
 })

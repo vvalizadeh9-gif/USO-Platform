@@ -20,7 +20,7 @@ const LIST = [
     [['insights_drive_test', 'Drive test'], ['insights_acceptance', 'Acceptance'], ['insights_status', 'Status'], ['insights_map', 'Map'], ['insights_activity', 'Activity'], ['insights_ranking', 'Ranking'], ['insights_contractors', 'Contractors'], ['insights_budget', 'Budget'], ['lifecycle_gaps', 'Lifecycle gaps'], ['exports', 'Excel exports']],
     [['mojri_section', 'Mojri figures'], ['acceptance_target', 'Acceptance target'], ['acceptance_baskets', 'Acceptance baskets (retired)']]] },
   { id: 'data', name: 'Data', icon: 'database', does: 'Imports and checks', tabs: [
-    [['cpm_import', 'CPM import'], ['cpm_change_requests', 'CPM changes'], ['mojri_upload', 'Mojri tracker'], ['import_history', 'Import history'], ['data_import', 'Data import'], ['budget_sources', 'Budget files'], ['kpi_mapping', 'Province owners']]] },
+    [['cpm_import', 'CPM import'], ['cpm_change_requests', 'CPM changes'], ['cpm_changes', 'What the CPM changed'], ['mojri_upload', 'Mojri tracker'], ['import_history', 'Import history'], ['data_import', 'Data import'], ['budget_sources', 'Budget files'], ['kpi_mapping', 'Province owners']]] },
   { id: 'admin', name: 'Admin', icon: 'shield', does: 'People, settings and health', tabs: [
     [['admin_overview', 'Today'], ['users', 'People'], ['access', 'Access'], ['province_assignments', 'Provinces'], ['contractors', 'Contractors'], ['user_activity', 'User activity'], ['sla_policies', 'SLA'], ['problem_categories', 'Problem categories'], ['reasons', 'Reasons'], ['mojri_template', 'Mojri template'], ['signin_settings', 'Sign-in page'], ['system_health', 'System health'], ['audit_log', 'History']],
     [['provinces', 'Province names'], ['action_sla', 'Old action limits']]] },

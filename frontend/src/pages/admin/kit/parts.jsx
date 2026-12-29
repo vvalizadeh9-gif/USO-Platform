@@ -145,15 +145,24 @@ export const SaveBar = ({ children, onSave, onDiscard, disabled, busy }) => (
   </div>
 )
 
+/** The villages a file brings to a site and takes from it, one on each line. */
+const Villages = ({ came, gone, kept }) => (
+  <ul className={`adm-villages${kept ? ' is-kept' : ''}`}>
+    {came.map((v) => <li key={v} className="is-new"><b aria-label="New">+</b>{v}</li>)}
+    {gone.map((v) => <li key={v} className="is-gone"><b aria-label="Gone">−</b>{v}</li>)}
+  </ul>
+)
+
 /** The sites where a file and UEP differ, each with an answer:
- * `[{ id, site, what, note, from, to, take }]`. */
+ * `[{ id, site, what, note, from, to, came, gone, take }]`. */
 export function ChangeList({ rows, onTake }) {
   return (
     <ul className="adm-changes">
-      {rows.map((c) => ({ ...c, side: (wins) => (c.take === null ? '' : wins ? 'is-in' : 'is-out') })).map(({ side, ...c }) => (
+      {rows.map((c) => ({ ...c, hasVillages: Boolean(c.came?.length || c.gone?.length), side: (wins) => (c.take === null ? '' : wins ? 'is-in' : 'is-out') })).map(({ side, hasVillages, ...c }) => (
         <li key={c.id}>
-          <b>{c.site}</b><span>{c.what}{c.note && <small>{c.note}</small>}</span>
-          <span className="adm-swap"><em className={side(c.take === false)}>{c.from}</em><Glyph name="arrow" size={16} /><em className={side(c.take === true)}>{c.to}</em></span>
+          <b>{c.site}</b><span>{c.what}{c.note && !hasVillages && <small>{c.note}</small>}</span>
+          {hasVillages ? <Villages came={c.came} gone={c.gone} kept={c.take === false} />
+            : <span className="adm-swap"><em className={side(c.take === false)}>{c.from}</em><Glyph name="arrow" size={16} /><em className={side(c.take === true)}>{c.to}</em></span>}
           <Either label={`${c.site}, ${c.what}`} value={c.take} yes="Take" no="Keep ours" onChange={(take) => onTake(c.id, take)} />
         </li>
       ))}
