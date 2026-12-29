@@ -1,10 +1,11 @@
-"""One ZIP for a whole site, as the contractor makes it:
+"""One ZIP or RAR for a whole site, as the contractor makes it:
 
     <Site ID>/ICT/<village ID_village name>/{Log file, KML, Report}/...
     <Site ID>/MTN/...                                   (left out)
 
 It is sent in small parts, so a lost connection costs one part and no request
-is near the server's body limit. UEP then cuts it into one ZIP per village,
+is near the server's body limit. A RAR is first rewritten
+as a ZIP (``dt_rar``). UEP then cuts it into one ZIP per village,
 checks each village's Excel report against Resolution 283, and keeps the
 reports exactly as ``dt_ssv`` keeps a single village's. They are kept only when
 every village passes: the contractor uploads one ZIP again, never a village.
@@ -13,9 +14,11 @@ from __future__ import annotations
 
 import hashlib
 import io
+import itertools
 import re
 import tempfile
 import zipfile
+from collections.abc import Iterator
 from datetime import datetime, timezone
 from typing import IO
 
@@ -25,7 +28,7 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.models.reference import User
 from app.models.workitem import DriveTestReport, Village, WorkItem
-from app.services import dt_report_check, dt_ssv, evidence_store
+from app.services import dt_rar, dt_report_check, dt_ssv, evidence_store
 from app.services.tech_parser import parse_technologies
 
 #: The largest piece of a ZIP one request may carry.
@@ -36,6 +39,9 @@ PART_TYPES = ("part", "zip")
 REQUIRED_FOLDERS = {"logfile": "Log file", "kml": "KML", "report": "Report"}
 #: A ZIP may unpack to this many times the upload limit, and no more.
 MAX_UNPACKED_TIMES = 4
+#: The ZIP made from a RAR may be this much of the upload limit: it is on /tmp,
+#: which one upload per worker has to share.
+MAX_REZIPPED = 1.2
 CHUNK = 1024 * 1024
 NOT_A_ZIP = "ZIP cannot be opened"
 EXPIRED = "Upload the ZIP again"
@@ -55,9 +61,8 @@ def receive_part(db: Session, file: UploadFile) -> str:
     return digest
 
 
-def _assemble(db: Session, parts: list[str], target: IO[bytes]) -> str:
-    """The ZIP's parts in order, into ``target``; answers with its fingerprint."""
-    digest_of_zip = hashlib.sha256()
+def _pieces(db: Session, parts: list[str], digest_of_file) -> Iterator[bytes]:
+    """The upload's parts in order, adding each to its fingerprint."""
     limit_mb = get_settings().max_site_zip_mb
     size = 0
     for digest in parts:
@@ -68,10 +73,29 @@ def _assemble(db: Session, parts: list[str], target: IO[bytes]) -> str:
         size += len(content)
         if size > limit_mb * 1024 * 1024:
             raise HTTPException(422, f"ZIP larger than {limit_mb} MB")
-        digest_of_zip.update(content)
-        target.write(content)
+        digest_of_file.update(content)
+        yield content
+
+
+def _under_ict(name: str) -> bool:
+    return "ict" in (p.strip().lower() for p in name.replace("\\", "/").split("/"))
+
+
+def _assemble(db: Session, parts: list[str], target: IO[bytes]) -> str:
+    """The upload, as a ZIP, into ``target``; answers with its fingerprint."""
+    digest_of_file = hashlib.sha256()
+    pieces = _pieces(db, parts, digest_of_file)
+    first = next(pieces, b"")
+    whole = itertools.chain([first], pieces)
+    if first.startswith(dt_rar.MAGIC):
+        limit = get_settings().max_site_zip_mb * 1024 * 1024
+        dt_rar.to_zip(whole, target, wanted=_under_ict,
+                      unpacked_limit=MAX_UNPACKED_TIMES * limit, zip_limit=int(MAX_REZIPPED * limit))
+    else:
+        for piece in whole:
+            target.write(piece)
     target.seek(0)
-    return digest_of_zip.hexdigest()
+    return digest_of_file.hexdigest()
 
 
 def _path(info: zipfile.ZipInfo) -> list[str]:
@@ -199,7 +223,10 @@ def finish(db: Session, wi: WorkItem, villages: dict[int, Village], parts: list[
     """Put the parts together, check every village and, when all pass, keep them."""
     # One ZIP at a time in each worker: it is on the memory-backed /tmp.
     with dt_ssv.upload_slot, tempfile.TemporaryFile() as held:
-        fingerprint = _assemble(db, parts, held)
+        try:
+            fingerprint = _assemble(db, parts, held)
+        except dt_rar.RarProblem as exc:
+            raise HTTPException(422, str(exc)) from None
         now = datetime.now(timezone.utc)
         audit = {"sent_by": user.full_name, "checked_at": now.isoformat(), "rules": dt_report_check.RULES,
                  "sha256": fingerprint}

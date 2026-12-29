@@ -2,10 +2,15 @@
 
 ## Unreleased
 
-- **UEP-111: Modify record.** User note: "correct should be modify", "a menu appear in the left of our screen not in that right side bar"
+- **UEP-112: Modify record.** User note: "correct should be modify", "a menu appear in the left of our screen not in that right side bar"
   - **Correct record is now Modify record**, in the site page, the list, the panel, Site history and the messages.
   - **Lists stay inside the side panel.** Some site contractors in CPM have names of more than 100 letters, which made the list wider than the panel and moved it over the page. A long name now takes a second line. The same for every list in a side panel.
   - **Deploy:** backend and frontend images together; no migration, no environment change.
+
+- **UEP-111: RAR accepted for a site upload.** User note: "add rar to the the eligible upload file types".
+  - A contractor may send the site as one RAR instead of a ZIP: same folders, same 250 MB limit. No password, not split into parts.
+  - The server rewrites the RAR's `ICT` folder as a ZIP (`services/dt_rar`), so checks, village files and ICT packages are unchanged.
+  - **Deploy:** backend and frontend images together (the backend image now installs `libarchive`). No migration, no setting.
 
 - **UEP-110: Correct record.** User note: "coordinator and pm needs to modify drive test contractor, status of cra and ict and everything", "even i want to access to modify the uploaded by cpm items as well", "attachments should be included to be modified, removed, added"
   - **One place to correct a site.** *Correct record* on Explorer's site page, and *Correct* for sites ticked in the list (up to 100). PM: every site; coordinator: own provinces; nobody else sees it. On a computer, not on a phone.
