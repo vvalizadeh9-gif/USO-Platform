@@ -68,4 +68,15 @@ export function workflowActions(user, workflow) {
 /** Correct record: a PM, and a coordinator in the own provinces. */
 export const mayCorrect = (user) => ['PM', 'Coordinator'].includes(user?.role?.name)
 
-export const hasAnyAction = (actions) => Object.values(actions).some(Boolean)
+/**
+ * The one next step of a site, named by what it does: `{ label, to }` leads to
+ * the page of that work with the site already found, `{ label }` alone opens
+ * the PM's own upload, which has no page. Null when there is nothing to do.
+ */
+export function nextStep(actions, { id, site_code: code }) {
+  const find = `q=${encodeURIComponent(code)}`
+  if (actions.assign) return { label: 'Assign drive test', to: `/drive-test?tab=assign&${find}` }
+  if (actions.review) return { label: 'Review drive test', to: `/drive-test?tab=tests&${find}` }
+  if (actions.returnToCoordinator) return { label: 'Send drive test', to: `/my-drive-tests?item=${id}` }
+  return actions.submitDt ? { label: 'Send drive test' } : null
+}

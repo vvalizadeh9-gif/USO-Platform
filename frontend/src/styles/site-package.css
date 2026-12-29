@@ -125,3 +125,10 @@
 .sp-record dt { color: var(--uep-hm-sub); }
 .sp-record dd { margin: 0; overflow-wrap: anywhere; }
 @media (max-height: 640px) { .sp-review { gap: 6px; } }
+
+/* The PM sends a drive test from Explorer: the contractor's own form, in a wide panel. */
+.xp-panel.is-send .ik-drawer { width: min(1000px, 100% - 19px); }
+.xp-panel.is-send .ik-drawer-body { display: flex; flex-direction: column; padding: 4px 3px 12px; }
+.ik-page.sp-part { display: block; flex: none; isolation: auto; background: none; }
+.xp-panel.is-send .sp-bar { margin: 0 19px 16px; }
+@media (min-height: 850px) and (min-width: 1500px) { .xp-panel.is-send .ik-drawer { width: min(1240px, 100% - 19px); } }

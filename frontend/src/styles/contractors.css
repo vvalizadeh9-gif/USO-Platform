@@ -85,7 +85,7 @@
 
 .cp-legend { display: flex; gap: 12px; }
 .cp-legend span { display: inline-flex; align-items: center; gap: 5px; }
-.cp-legend i { width: 10px; height: 10px; border-radius: 3px; background: var(--uep-hm-line); }
+.cp-legend i { width: 10px; height: 10px; border-radius: var(--uep-radius-sm); background: var(--uep-hm-line); }
 .cp-legend .is-done { background: var(--uep-hm-good); }
 .cp-legend .is-late { background: var(--uep-hm-late); }
 .cp-legend .is-miss { background: var(--uep-ik-bad-pale); }
