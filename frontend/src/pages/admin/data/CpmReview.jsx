@@ -57,7 +57,7 @@ export default function CpmReview({ file, upload, preview, onSaving = () => {}, 
   return (
     <Review title="This is the CPM file" file={file} warnings={warnings}
       facts={preview.comparison?.previous ? comparedFacts(preview.comparison) : [[preview.new_count, 'new sites'], [preview.new_villages_count, 'new villages'], [preview.unchanged_count, 'the same as before']]}
-      acts={<><Go disabled={busy} onClick={bring}>{busy ? 'Bringing it in' : rows.length && canDecide ? `${takeWords(rows)} and bring it in` : 'Bring it in'}</Go><Quiet disabled={busy} onClick={onCancel}>Not now</Quiet></>}>
+      acts={<><Go disabled={busy} onClick={bring}>{busy ? 'Importing' : rows.length && canDecide ? `${takeWords(rows)} and import` : 'Import'}</Go><Quiet disabled={busy} onClick={onCancel}>Not now</Quiet></>}>
       {preview.comparison?.previous && <ByType comparison={preview.comparison} />}
       {rows.length > 0 && (
         <>

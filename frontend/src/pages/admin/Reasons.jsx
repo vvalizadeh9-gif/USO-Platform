@@ -121,8 +121,8 @@ function ReasonList({ kind }) {
         </Reorder.Group>
         {canEdit && <form className="adm-add" onSubmit={add}><Glyph name="plus" size={20} /><input aria-label="New reason" placeholder="Add a reason" value={text} maxLength={kind.authority ? MAX_LABEL.owned : MAX_LABEL.plain} onChange={(e) => setText(e.target.value)} /><Quiet type="submit" disabled={!text.trim()}>Add</Quiet></form>}
       </section>
-      <aside aria-label="How people see it">
-        <div className="adm-mock"><p className="adm-hint">How people see it</p><h3>{kind.asks}</h3><small>Why?</small><ul>{rows.filter((r) => r.active).map((r) => <motion.li layout key={r.id}><i />{r.label}</motion.li>)}</ul><em>{kind.press}</em></div>
+      <aside aria-label="Preview">
+        <div className="adm-mock"><p className="adm-hint">Preview</p><h3>{kind.asks}</h3><small>Why?</small><ul>{rows.filter((r) => r.active).map((r) => <motion.li layout key={r.id}><i />{r.label}</motion.li>)}</ul><em>{kind.press}</em></div>
       </aside>
       {moving && <MoveSheet {...moving} onClose={() => setMoving(null)} onMove={() => { setMoving(null); run(() => patch(moving.r.id, { basket_role: moving.role, confirm_move: true }), `${moving.name} gets ${moving.r.label}`) }} />}
     </div>

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import InsightsCard from '../../components/insights-kit/InsightsCard'
 import { useTip } from '../../components/insights-kit/tip'
 import { Bars, BudgetMap } from './charts'
-import { INK, SEEN, STEPS, inT, keysOf, says } from './model'
+import { INK, SEEN, STEPS, inT, keysOf } from './model'
 import { Tick } from './parts'
 import { pressable } from './pressable'
 
@@ -56,7 +56,6 @@ export default function YearsCard({ rows, steps, years, allocated, on, onTick, y
       <Checks rows={rows} steps={steps} on={on} onTick={onTick} year={year} />
       <div className="bu-stage" key={name}><Chart {...view} /></div>
       <p className="bu-foot">
-        <b>{says(view)}</b>
         {keysOf(view).map(([look, label, color]) => (
           <span key={label}>{look === 'plus' ? <em>+</em> : <i className={`bu-key is-${look}`} style={color && { '--k': color }} />}{label}</span>
         ))}

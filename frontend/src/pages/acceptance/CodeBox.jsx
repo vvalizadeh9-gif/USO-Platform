@@ -4,7 +4,7 @@ import { FieldError } from '../../components/work-kit/Field'
 import Popover from '../../components/work-kit/Popover'
 import { suggestionsFor } from './letterModel'
 
-const HINT = 'Site ID-village ID. Paste as many as you need, one per line, or two columns from Excel.'
+const HINT = 'Site ID-village ID, one per line'
 
 function RefusedLine({ line, reason, onRemove }) {
   return (

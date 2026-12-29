@@ -19,7 +19,7 @@ it('shows what changes, and brings in the file it showed', async () => {
   const done = show(budgetPreview({ removed: 1 }))
   expect(screen.getByText('11 years, 130.0 T')).toBeInTheDocument()
   expect(screen.getByText(/1 row of the file in use is not in this one/)).toBeInTheDocument()
-  await userEvent.click(screen.getByRole('button', { name: 'Bring it in' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Import' }))
   expect(post.mock.calls[0][0]).toBe('/budget/sources/commit')
   expect(post.mock.calls[0][1].get('digest')).toBe('d1')
   expect(done).toHaveBeenCalled()
@@ -28,7 +28,7 @@ it('shows what changes, and brings in the file it showed', async () => {
 
 it('does not bring in a file with wrong rows', () => {
   show(budgetPreview({ error_count: 8, errors: Array.from({ length: 8 }, (_, i) => ({ row: i + 3, column: 'Year', message: `Wrong ${i}` })) }))
-  expect(screen.queryByRole('button', { name: 'Bring it in' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Import' })).toBeNull()
   expect(screen.getByText('Wrong 5')).toBeInTheDocument()
   expect(screen.queryByText('Wrong 6')).toBeNull()
   expect(screen.getByText(/And 2 more/)).toBeInTheDocument()
@@ -36,5 +36,5 @@ it('does not bring in a file with wrong rows', () => {
 
 it('does not bring in the file that is already in use', () => {
   show(budgetPreview({ same_file: true }))
-  expect(screen.getByRole('button', { name: 'Bring it in' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Import' })).toBeDisabled()
 })

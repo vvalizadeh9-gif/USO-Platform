@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react'
 import { gregorianText } from '../../components/DateText'
 import Glyph from '../../components/insights-kit/Glyph'
-import ReportRoute from '../../components/report-check/ReportRoute'
 import { TextArea } from '../../components/work-kit/Field'
 import WorkCard from '../../components/work-kit/WorkCard'
 import { useReasons } from '../../lib/reasons'
@@ -9,10 +8,11 @@ import { provinceName } from '../../lib/provinceNames'
 import { CardBody, CardButtons, Choices, Note, SiteHead } from './CardParts'
 import { Fa, RoundChip } from './cells'
 import { resultOf, rowsSent } from './reportRows'
+import ReviewResult from './review/ReviewResult'
 import { useSaveFile } from './useSaveFile'
 import { plural } from './words'
 
-/** One test as the contractor sent it: every village, every item. */
+/** One test as the contractor sent it: every village, every KPI. */
 function OneTest({ test, compact }) {
   const save = useSaveFile()
   const rows = useMemo(() => rowsSent(test.villages ?? [], test.reports), [test])
@@ -20,7 +20,7 @@ function OneTest({ test, compact }) {
   return (
     <>
       {test.round > 1 && test.contractor_comment && <Note icon="back" title="What changed"><Fa>{test.contractor_comment}</Fa></Note>}
-      <ReportRoute rows={rows} technologies={test.technologies} compact={compact}
+      <ReviewResult siteCode={test.site_code} rows={rows} technologies={test.technologies} compact={compact}
         onDownload={() => save(`/drive-tests/${test.drive_test_id}/result.xlsx`, `${test.site_code}_resolution-283.xlsx`)}
         onOpen={(id) => save(`/drive-tests/evidence/${reportOf(id).id}/download`, reportOf(id).name)} />
     </>
@@ -35,13 +35,13 @@ function ManyTests({ tests, onDrop }) {
     <>
       <p className={`dta-sum ${unchecked || passed < total ? 'is-open' : 'is-good'}`}>
         <Glyph name={unchecked || passed < total ? 'warning' : 'tick'} size={20} />
-        <span><b>{passed === total ? `All ${total}` : `${passed} of ${total}`} items passed</b>{unchecked > 0 && `, ${plural(unchecked, 'report')} not checked`}</span>
+        <span><b>{passed === total ? `All ${total}` : `${passed} of ${total}`} KPIs passed</b>{unchecked > 0 && `, ${plural(unchecked, 'report')} not checked`}</span>
       </p>
       <ul className="dta-reports">
       {tests.map((test, i) => (
         <li key={test.work_item_id}>
           <span className={`dta-doc ${results[i].unchecked || results[i].passed < results[i].total ? 'is-open' : 'is-good'}`}><Glyph name={results[i].unchecked || results[i].passed < results[i].total ? 'warning' : 'tick'} /></span>
-          <span className="dta-two"><b>{test.site_code}</b><small>{results[i].passed} of {results[i].total} items passed, {plural(test.villages.length, 'village')}{results[i].unchecked > 0 && `, ${results[i].unchecked} not checked`}</small></span>
+          <span className="dta-two"><b>{test.site_code}</b><small>{results[i].passed} of {results[i].total} KPIs passed, {plural(test.villages.length, 'village')}{results[i].unchecked > 0 && `, ${results[i].unchecked} not checked`}</small></span>
           <button type="button" className="ik-round" aria-label={`Remove ${test.site_code}`} title="Remove" onClick={() => onDrop(test)}><Glyph name="close" /></button>
         </li>
       ))}

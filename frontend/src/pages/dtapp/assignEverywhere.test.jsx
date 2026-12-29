@@ -46,7 +46,7 @@ describe('who sees what', () => {
     expect(screen.getAllByRole('checkbox').length).toBeGreaterThan(1)
     page.unmount()
     await draw('/drive-test')
-    expect(views()).toEqual(['To assign', 'Paste a list', 'With contractors'])
+    expect(views()).toEqual(['To assign', 'Paste a list', 'With contractors', 'Assignment history'])
   })
 
   it.each([PASTE, MOVE])('another coordinator only sees the progress, at %s too', async (address) => {

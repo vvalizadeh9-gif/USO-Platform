@@ -50,7 +50,7 @@ export default function FixCard({ fix, team, allowed, others, busy, readOnly, on
   const [note, setNote] = useState('')
   const next = others
     ? `${plural(others, 'more fix', 'more fixes')} open on this site. It goes back to a health check when all are done.`
-    : `${fix.site_code} goes back to Assign health checks, as round ${(fix.round_no || 1) + 1}.`
+    : `${fix.site_code} goes back to Health check assignment, as round ${(fix.round_no || 1) + 1}.`
   const buttons = asking
     ? { back: { label: 'Back', onClick: () => setAsking(false) }, main: { label: 'Mark fixed', busy, disabled: note.trim().length < LEAST_NOTE, onClick: () => onFixed(fix, note.trim()) } }
     : { main: { label: `Mark fixed for ${team}`, onClick: () => setAsking(true) } }

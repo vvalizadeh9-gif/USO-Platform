@@ -55,11 +55,11 @@ it('a number opens its rows, and its chip closes them', async () => {
 it('an older file has no answers to give, and the first one nothing to compare', async () => {
   await show('PM', { fileId: 11 })
   expect(screen.queryByRole('region', { name: 'To decide' })).toBeNull()
-  expect(screen.getByText(/first CPM file, so there is nothing to compare/)).toBeInTheDocument()
+  expect(screen.getByText(/Nothing to compare it with yet/)).toBeInTheDocument()
 })
 
 it('says so when no file came in yet', () => {
   auth.user = { id: 1, role: { name: 'PM' } }
   render(<MemoryRouter><AdminContext.Provider value={messages}><WhatChanged files={[]} province="" /></AdminContext.Provider></MemoryRouter>)
-  expect(screen.getByText(/No CPM file came in yet/)).toBeInTheDocument()
+  expect(screen.getByText(/No CPM file yet/)).toBeInTheDocument()
 })

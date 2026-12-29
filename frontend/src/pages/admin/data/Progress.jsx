@@ -5,7 +5,7 @@ import { clockText, percentOf, sizeText } from './intake'
 const TITLES = {
   read: ['Reading the file', 'Finding out what kind it is'],
   compare: ['Comparing it with UEP', 'Every row against what UEP has'],
-  save: ['Bringing it in', 'Keep this page open'],
+  save: ['Importing', 'Keep this page open'],
 }
 
 const WAVE = 'M0 16C100 0 200 0 300 16S500 32 600 16 800 0 900 16s200 16 300 0V44H0Z'

@@ -161,9 +161,9 @@ describe('My drive tests', () => {
 
   it('returns a site that cannot be tested, with the reason', async () => {
     await draw('/my-drive-tests?item=1', own)
-    await press("Can't test this site?")
+    await press('Report a problem')
     expect(button('Return the site')).toBeDisabled()
-    type("Why can't you test this site?", 'Road blocked')
+    type('Problem', 'Road blocked')
     await press('Return the site')
     expect(posts(api)).toEqual([['/work-items/1/return-to-coordinator', { reason: 'Road blocked' }]])
   })
@@ -280,7 +280,7 @@ describe('My submissions', () => {
     const details = card(`Submission of ${part.site_code}`)
     expect(details.getAllByText('Submitted')).toHaveLength(part.submitted)
     expect(details.getAllByText('Not submitted')).toHaveLength(part.total - part.submitted)
-    expect(details.getByText('The next batch is due in 3 days. Nothing for you to do.')).toBeInTheDocument()
+    expect(details.getByText('Next batch due in 3 days')).toBeInTheDocument()
     expect(details.getAllByRole('button')).toHaveLength(1) // its history
   })
 })

@@ -26,7 +26,7 @@ describe('a file on its way in', () => {
     expect(stepText(0, at('compare'))).toBe('8.0 MB arrived')
     expect(stepText(1, at('compare'))).toBe('CPM file')
     expect(stepText(2, at('compare', { waited: 4 }))).toBe('Comparing, 0:04')
-    expect(stepText(3, at('compare'))).toBe('You decide')
+    expect(stepText(3, at('compare'))).toBe('')
     expect(stepText(3, at('review'))).toBe('Waiting for you')
     expect(stepText(3, at('done'))).toBe('In UEP')
   })
@@ -51,7 +51,7 @@ describe('History', () => {
       budget: [{ name: 'Price book', files: [{ id: 4, filename: 'p.xlsx', at: '2026-12-02T08:00:00Z', summary: '12 prices' }] }],
     })
     expect(rows.map((r) => r.filename)).toEqual(['ict.xlsx', 'p.xlsx', 'cpm.xlsx'])
-    expect(rows.map((r) => r.note ?? null)).toEqual(['Taken back out', 'Price book: 12 prices', null])
+    expect(rows.map((r) => r.note ?? null)).toEqual(['Reverted', 'Price book: 12 prices', null])
   })
 
   it('says what taking a file out takes back', () => {

@@ -27,7 +27,7 @@ function Chip({ filter, onClear }) {
 }
 
 const emptyWords = (file, province) => {
-  if (!file.previous) return 'This is the first CPM file, so there is nothing to compare it with.'
+  if (!file.previous) return 'The first CPM file. Nothing to compare it with yet.'
   return province ? 'Nothing changed in this province.' : 'This file is the same as the one before it.'
 }
 
@@ -87,7 +87,7 @@ export default function WhatChanged({ files, fileId, province, error, onRetry })
   const { data, error: refused, reload } = useReads(file ? [{ url: `/admin/cpm/comparisons/${file.id}/changes`, params: province ? { province } : {} }] : [])
   const { waiting, reload: askAgain } = useWaiting(Boolean(file) && file === files[0], province, data?.[0])
   if (!files) return <PageWait error={error} onRetry={onRetry} />
-  if (!file) return <section className="adm-card wc-empty"><p>No CPM file came in yet. The first one is what the next is compared with.</p></section>
+  if (!file) return <section className="adm-card wc-empty"><p>No CPM file yet</p></section>
   if (!data) return <PageWait error={refused} onRetry={reload} />
   return <OneFile key={file.id} file={file} province={province} changes={data[0]} waiting={waiting} onDecided={() => { reload(); askAgain() }} />
 }

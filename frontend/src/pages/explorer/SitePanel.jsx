@@ -5,11 +5,11 @@ import { useAuth } from '../../context/AuthContext'
 import { useToast } from '../../context/ToastContext'
 import { FEATURE, can } from '../../lib/access'
 import { describeBlobError } from '../../lib/download'
-import ActionForms from './ActionForms'
 import { letterFiles } from './api'
 import { plural, stageName, stageOf } from './explorerModel'
 import { letterFacts, letterTitle } from './letterModel'
 import LetterView, { LetterCovers, LetterTabs } from './LetterView'
+import SendDriveTest from './SendDriveTest'
 import SiteHistory from './SiteHistory'
 import useSiteHistory from './useSiteHistory'
 import VillageTag from './VillageTag'
@@ -90,27 +90,19 @@ function villagesProps({ record, canExport }) {
   }
 }
 
-function actionProps({ record, actions, onDone }) {
-  return {
-    className: 'xp-panel is-action',
-    path: [{ key: 'action', name: 'Take action' }],
-    summary: record.site_code,
-    children: <ActionForms record={record} actions={actions} onDone={onDone} />,
-  }
-}
-
-const PANELS = { letter: letterProps, history: historyProps, villages: villagesProps, action: actionProps }
+const PANELS = { letter: letterProps, history: historyProps, villages: villagesProps }
 
 /**
  * The one side panel of a site page. `panel` says what is in it: a letter, the
- * history (of the site, or of one village), all villages, or the open step's
- * forms. Going from the history to a letter changes what is in it; the sheet
+ * history (of the site, or of one village), all villages, or the
+ * PM's drive test upload. Going from the history to a letter changes what is in it; the sheet
  * itself does not move again.
  */
-export default function SitePanel({ record, panel, actions, onChange, onDone }) {
+export default function SitePanel({ record, panel, onChange, onDone }) {
   const { user } = useAuth()
   const history = useSiteHistory(record, panel?.kind === 'history')
   if (!panel) return null
-  const props = PANELS[panel.kind]({ record, panel, actions, onChange, onDone, history, canExport: can(user, FEATURE.EXPORTS) })
+  if (panel.kind === 'send') return <SendDriveTest record={record} onClose={() => onChange(null)} onDone={onDone} />
+  const props = PANELS[panel.kind]({ record, panel, onChange, history, canExport: can(user, FEATURE.EXPORTS) })
   return <DetailsDrawer onClose={() => onChange(null)} {...props} />
 }

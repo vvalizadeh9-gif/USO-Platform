@@ -112,3 +112,23 @@
 @media (max-width: 1340px) { .kp-tech { grid-template-columns: 48px minmax(0, 1fr); } .kp-box { padding-inline: 9px; font-size: 12px; } .kp-box b { font-size: 18px; line-height: 24px; } .kp-picture { right: 8px; bottom: 7px; width: 38px; height: 30px; } .sp-bar .wk-date { width: 164px; } }
 @media (max-width: 760px) { .kp ul { grid-template-columns: repeat(2, minmax(0, 1fr)); } .kp { flex: none; } .kp-box { min-height: 72px; } .sp-panel { flex-wrap: wrap; height: auto; padding-block: 12px; } }
 @media (prefers-reduced-motion: reduce) { .sp-zip, .sp-tile, .kp-box, .kp-arc, .dtc, .wk-date, .sp-level::after { animation: none !important; } }
+
+/* The reviewer's view of the same result: the answer in one line, then the KPIs. */
+.sp-review { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
+.sp-review.is-compact { flex: none; }
+.sp-review > .sp-panel { margin: 2px 16px 0; }
+.sp-review .sp-panel .ik-second-button { display: inline-flex; align-items: center; gap: 6px; }
+.sp-review .sp-panel.is-open .sp-tile { background: var(--uep-hm-line); }
+.sp-record + .sp-record { margin-top: 20px; padding-top: 4px; border-top: 1px solid var(--uep-hm-line); }
+.sp-record p { margin: 0 0 8px; color: var(--uep-hm-sub); }
+.sp-record dl { display: grid; gap: 8px; margin: 0; }
+.sp-record dt { color: var(--uep-hm-sub); }
+.sp-record dd { margin: 0; overflow-wrap: anywhere; }
+@media (max-height: 640px) { .sp-review { gap: 6px; } }
+
+/* The PM sends a drive test from Explorer: the contractor's own form, in a wide panel. */
+.xp-panel.is-send .ik-drawer { width: min(1000px, 100% - 19px); }
+.xp-panel.is-send .ik-drawer-body { display: flex; flex-direction: column; padding: 4px 3px 12px; }
+.ik-page.sp-part { display: block; flex: none; isolation: auto; background: none; }
+.xp-panel.is-send .sp-bar { margin: 0 19px 16px; }
+@media (min-height: 850px) and (min-width: 1500px) { .xp-panel.is-send .ik-drawer { width: min(1240px, 100% - 19px); } }

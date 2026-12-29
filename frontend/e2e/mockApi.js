@@ -91,6 +91,7 @@ const ROUTES = {
   '/hc/queues/reroutes': W.reroutes,
   '/hc/batches': W.hcBatches,
   '/hc/assignments': W.hcAssignments,
+  '/assignments/drive-tests': ASG.driveTestBatches,
   '/admin/contractors': W.adminContractors,
   '/hc/my/assignments': W.myAssignments,
   '/drive-test/tests': DTA.driveTests,

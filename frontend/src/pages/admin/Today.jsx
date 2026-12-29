@@ -33,7 +33,7 @@ function RunningWell({ user }) {
   if (!well.length) return null
   return (
     <section className="adm-well">
-      <h3>Running well</h3>
+      <h3>System checks</h3>
       <ul>{well.map(([words, to]) => <li key={words}><button type="button" onClick={() => navigate(to)}><Glyph name="tick" size={18} />{words}</button></li>)}</ul>
     </section>
   )
@@ -52,7 +52,7 @@ export default function Today() {
       <div className="adm-place">
         {waiting.length > 0
           ? <ul className="adm-card adm-todos" aria-label="Waiting for you">{waiting.map((kind) => { const Item = ITEMS[kind]; return <Item key={kind} data={data} reload={reload} open={chosen === kind || waiting.length === 1} onOpen={() => setChosen(kind)} /> })}</ul>
-          : <section className="adm-card adm-calm"><span className="adm-tile is-good"><Glyph name="tick" size={28} /></span><h2>Nothing needs you</h2><p>UEP will put the next thing here.</p></section>}
+          : <section className="adm-card adm-calm"><span className="adm-tile is-good"><Glyph name="tick" size={28} /></span><h2>No open items</h2></section>}
         <RunningWell user={user} />
       </div>
     </AdminPage>

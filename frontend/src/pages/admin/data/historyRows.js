@@ -28,14 +28,14 @@ const cpmRow = (h) => ({
 const workRow = (b) => ({
   key: `work${b.id}`, batch: b, kinds: workKinds(b.counts), filename: b.filename, size: b.size_bytes, at: b.applied_at, by: b.uploaded_by,
   facts: [[b.counts.records ?? 0, b.counts.records === 1 ? 'record' : 'records']],
-  note: b.status === 'undone' ? 'Taken back out' : null,
+  note: b.status === 'undone' ? 'Reverted' : null,
   url: `/data-import/batches/${b.id}/file`,
   changesUrl: `/data-import/batches/${b.id}/changes.xlsx`,
 })
 
 const budgetRow = (source) => (f) => ({
   key: `budget${f.id}`, kinds: ['budget'], filename: f.filename, size: f.size_bytes, at: f.at, by: f.by,
-  facts: [], note: f.taken_out ? 'Taken back out' : `${source.name}: ${f.summary}`,
+  facts: [], note: f.taken_out ? 'Reverted' : `${source.name}: ${f.summary}`,
   url: `/budget/files/${f.id}`,
 })
 

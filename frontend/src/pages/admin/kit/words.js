@@ -10,8 +10,7 @@ export function dayText(at, now = Date.now()) {
   const days = daysAgo(at, now)
   if (days === 0) return 'Today'
   if (days === 1) return 'Yesterday'
-  const year = new Date(at).getFullYear() === new Date(now).getFullYear() ? undefined : 'numeric'
-  return new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year })
+  return new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
 export const timeText = (at) => new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
@@ -21,7 +20,7 @@ export const momentText = (at) => `${dayText(at).replace(/^(Today|Yesterday)$/, 
 
 /** When a person last signed in. */
 export function seenText(at) {
-  if (!at) return 'Never here'
+  if (!at) return 'Never signed in'
   const days = daysAgo(at)
   if (days <= 0) return 'Today'
   return days === 1 ? 'Yesterday' : `${days} days ago`

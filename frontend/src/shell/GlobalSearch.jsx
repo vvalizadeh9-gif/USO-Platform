@@ -40,10 +40,10 @@ export function matchPages(apps, term) {
   for (const app of apps) {
     const appHit = fold(app.name).includes(t) || fold(app.description).includes(t)
     for (const page of app.pages) {
-      if (appHit || fold(page.label).includes(t)) {
+      if (appHit || fold(page.title ?? page.label).includes(t)) {
         hits.push({
           key: `page:${app.id}:${page.id}`,
-          label: page.label,
+          label: page.title ?? page.label,
           meta: app.name,
           to: page.route,
           state: appState(app),

@@ -19,8 +19,7 @@ describe('the Drive test rail', () => {
     const app = appsFor(userWithAccess({ role: { name: 'PM' } })).find((a) => a.id === 'drive-test')
     render(<MemoryRouter><AppRail app={app} activePage={app.pages[1]} counts={COUNTS} /></MemoryRouter>)
     expect(screen.getAllByRole('link', { name: /Assign/ }).map((link) => link.textContent)).toEqual([expect.stringContaining('48'), expect.stringContaining('38')])
-    expect(screen.getByRole('link', { name: /Results/ })).toHaveTextContent('12')
-    expect(screen.getByRole('link', { name: /Review/ })).toHaveTextContent('7')
+    expect(screen.getAllByRole('link', { name: /Review/ }).map((link) => link.textContent)).toEqual([expect.stringContaining('12'), expect.stringContaining('7')])
     expect(screen.getByRole('link', { name: /Problematic/ })).toHaveTextContent('3')
     expect(screen.getByRole('link', { name: /Submissions/ })).toHaveTextContent('9')
     // Home still adds every queue up.
@@ -127,6 +126,6 @@ describe('the Design C rail', () => {
     expect(localStorage.getItem('uep-rail')).toBe('collapsed')
     for (const link of within(rail).getAllByRole('link')) expect(link).toHaveAttribute('data-tip')
     // The labels stay for screen readers.
-    expect(screen.getByRole('link', { name: /Problematic/ })).toHaveAttribute('data-tip', 'Problematic')
+    expect(screen.getByRole('link', { name: /Problematic/ })).toHaveAttribute('data-tip', 'Problematic sites')
   })
 })

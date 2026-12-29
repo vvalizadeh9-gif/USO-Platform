@@ -17,7 +17,7 @@ import '../../styles/admin-upload.css'
 
 const UPLOADS = { any: [[F.CPM_IMPORT, 'edit'], [F.DATA_IMPORT, 'edit'], [F.MOJRI_UPLOAD, 'edit'], [F.BUDGET_SOURCES, 'edit']] }
 const TEMPLATES = { any: [F.DATA_IMPORT, F.MOJRI_TEMPLATE] }
-const NAMES = { in: 'Bring in', history: 'History', changed: 'What changed' }
+const NAMES = { in: 'Import', history: 'History', changed: 'What changed' }
 
 /** The views of the page this person may open, in order. */
 function viewsOf(user, hasHistory) {

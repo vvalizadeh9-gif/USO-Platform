@@ -83,7 +83,7 @@ function Journey({ saved, canEdit, reload }) {
   const step = (r, children) => <Step key={r.id} row={r} was={wasOf(r.id)} hot={hot === r.id} onHot={setHot} disabled={!canEdit || busy} onChange={(days) => setDraft({ ...draft, [r.id]: days })}>{children}</Step>
   return (
     <section className="adm-card adm-sla" aria-label="The journey">
-      <header><p><b><CountUp value={total} /></b> days from on air to accepted{total === plain ? ', if every step takes all of its time' : `, ${total - plain} of them for what went wrong`}</p></header>
+      <header><p><b><CountUp value={total} /></b> days, on air to accepted{total === plain ? '' : `, ${total - plain} of them for what went wrong`}</p></header>
       <Line steps={steps} hot={hot} onHot={setHot} wasOf={wasOf} />
       <div className="adm-sla-stages">
         {STAGES.map((g) => {

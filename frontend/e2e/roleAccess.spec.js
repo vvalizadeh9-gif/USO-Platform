@@ -86,10 +86,8 @@ test.describe('Regional manager', () => {
     test(`a direct URL to ${path} shows the no-access screen`, async ({ page }) => {
       await signInAsRm(page)
       await page.goto(path)
-      await expect(page.getByRole('heading', { name: "You don't have access to this page" }).or(
-        page.getByText("You don't have access to this page"),
-      )).toBeVisible()
-      await expect(page.getByRole('link', { name: 'Go to your start page' })).toHaveAttribute('href', '/home')
+      await expect(page.getByRole('heading', { name: "You don't have access to this page" })).toBeVisible()
+      await expect(page.getByRole('link', { name: 'Go to Home' })).toHaveAttribute('href', '/home')
     })
   }
 })
@@ -134,11 +132,11 @@ test.describe('problem-category owners', () => {
     })
   }
 
-  test('Explorer opens any site read-only: no Take action, no Open in My Work', async ({ page }) => {
+  test('Explorer opens any site read-only: no next step, no Open in My Work', async ({ page }) => {
     await signInAsOwner(page, PROBLEM_OWNERS[3][1])
     await page.goto('/explorer/sites/7')
     await expect(page.locator('.xp-head h1')).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Take action' })).toHaveCount(0)
+    await expect(page.locator('.xp-head').getByText(/^(Assign|Review|Send) drive test$/)).toHaveCount(0)
     await expect(page.getByRole('link', { name: 'Open in My Work' })).toHaveCount(0)
     await expect(page.getByRole('link', { name: 'File letter' })).toHaveCount(0)
   })

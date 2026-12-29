@@ -59,7 +59,7 @@ export default function NoSsvView({ list, find }) {
   }, [decide, canAct])
   return (
     <SubmissionsView filters={table.filters} load={list}>
-      {rows.length === 0 ? <NothingHere title="Nothing here">Every village with a done drive test has its SSV report.</NothingHere> : (
+      {rows.length === 0 ? <NothingHere title="Nothing here" /> : (
         <div className="wk-work dta-one">
           <WorkCard label="Drive-tested in CPM, no SSV" head={<ListHead />}>
             <SortList label="Drive-tested in CPM, no SSV" rows={table.shown} rowKey={keyOf} columns={columns} sort={table.sort} onSort={table.onSort} empty="No villages match these filters." />

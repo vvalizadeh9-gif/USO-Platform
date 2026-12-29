@@ -10,6 +10,10 @@
 // a machine-readable `code`, so the interface can route rather than only
 // display. Its `message` is what to show if it is displayed anyway.
 
+/** Why a request failed, when the server gave no reason: no answer at all is the
+ * connection; an answer that is an error is UEP. */
+export const failureText = (err) => (err?.response || navigator.onLine ? 'UEP is not responding. Try again.' : 'Check your connection, then try again.')
+
 export function detailMessage(err, fallback = 'Please check the fields and try again.') {
   const detail = err?.response?.data?.detail
   if (typeof detail === 'string') return detail

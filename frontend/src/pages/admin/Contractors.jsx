@@ -24,7 +24,7 @@ const isShown = (firm) => JOBS.some(([job]) => firm.jobs[job])
 function FirmTable({ firms, at, onPick, onOver, onTurn, canEdit }) {
   return (
     <section className="adm-card adm-firmlist" aria-label="Contractors">
-      <header><h2>Shown when you assign</h2><p>Off means the name is not in the list. Open work and history stay.</p></header>
+      <header><h2>Available for assignment</h2></header>
       <div className="adm-scrollx">
         <table>
           <thead><tr><th scope="col">Contractor</th>{JOBS.map(([job, name, icon]) => <th key={job} scope="col"><Glyph name={icon} size={20} />{name}</th>)}<th scope="col">All</th></tr></thead>
@@ -62,15 +62,14 @@ function FirmMap({ firms, firm, over, onAll }) {
   const total = Object.values(sites).reduce((a, b) => a + b, 0)
   const people = firm ? everyone.filter((p) => p.contractor_id === firm.id && p.status !== 'Inactive') : []
   return (
-    <section className="adm-card adm-firmmap" aria-label="Where they work">
-      <header><div><h2>{firm ? firm.name : 'Where they work'}</h2><p>{firm?.source === 'manual' ? 'Added by hand' : 'Read from CPM'}</p></div><strong><CountUp value={total} /><small>{total === 1 ? 'site' : 'sites'}</small></strong></header>
+    <section className="adm-card adm-firmmap" aria-label="Provinces">
+      <header><div><h2>{firm ? firm.name : 'Provinces'}</h2><p>{firm?.source === 'manual' ? 'Added by hand' : 'Read from CPM'}</p></div><strong><CountUp value={total} /><small>{total === 1 ? 'site' : 'sites'}</small></strong></header>
       <svg viewBox={MAP_BOX} role="img" aria-label={known.map(([name, n]) => `${name} ${n}`).join(', ') || 'No sites yet'}>
         {PROVINCES.map((p) => <path key={p.name} d={p.path} className={sites[p.name] ? 'is-on' : ''} style={sites[p.name] ? { fillOpacity: .35 + .65 * (sites[p.name] / most) } : undefined}><title>{`${p.name}: ${plural(sites[p.name] ?? 0, 'site')}`}</title></path>)}
         {!firm && over?.sites.map((s) => provinceOf(s.province) && <path key={s.province} d={provinceOf(s.province).path} className="is-edge" />)}
         {known.map(([name, n]) => <text key={name} x={provinceOf(name).at[0]} y={provinceOf(name).at[1] + 12}>{n}</text>)}
       </svg>
       <footer>
-        {!firm && <p className="adm-hint">Press a contractor to see only its provinces.</p>}
         {people.map((p) => <button key={p.id} type="button" className="adm-person" onClick={() => navigate(`/admin/people/${p.id}`)}><Face name={p.full_name} size="is-small" />{p.full_name}</button>)}
         {firm && can(user, F.USERS, 'edit') && <Quiet onClick={() => navigate(`/admin/people/new?firm=${firm.id}`)}><Glyph name="plus" size={18} />Add a person here</Quiet>}
         {firm && <Quiet onClick={onAll}>Show all</Quiet>}

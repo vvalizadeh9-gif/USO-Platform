@@ -15,8 +15,8 @@ import { timeLeft } from './words'
 
 const OPTIONS = [{ value: 'todo', label: 'To do' }, { value: 'sent', label: 'Sent' }]
 const EMPTY = {
-  todo: ['No health checks to do', 'New sites appear here when they are assigned to you.'],
-  sent: ['No results sent', 'Results you send appear here.'],
+  todo: 'No health checks to do',
+  sent: 'No results sent',
 }
 const SELECTS = [BY_PROVINCE]
 const NO_ROWS = []
@@ -82,12 +82,11 @@ export default function MyHealthCheckPage({ view, onView, taskId, batchId, find 
     })
     if (sent) forget(task.id)
   }
-  const [title, words] = EMPTY[view]
 
   return (
     <DtAppPage title="Health check" views={{ value: view, onChange: (next) => leave(() => onView(next)), options: OPTIONS }} filters={table.filters} load={list} message={decisions.message}
       flag={{ count: table.lateCount, on: table.late, onToggle: table.toggleLate }}>
-      {rows.length === 0 ? <NothingHere title={title}>{words}</NothingHere> : (
+      {rows.length === 0 ? <NothingHere title={EMPTY[view]} /> : (
         <div className="wk-work">
           <WorkCard label={view === 'todo' ? 'Health checks to do' : 'Results sent'} head={<ListHead />}
             foot={view === 'todo' && task && <BatchTools batch={task.batch} decisions={decisions} />}>

@@ -112,10 +112,10 @@ def _acceptance_queues(authority: str) -> list[QueueDefinition]:
 
 QUEUES: tuple[QueueDefinition, ...] = (
     # --- Health Check ----------------------------------------------------
-    _q("hc_assign", Stage.HC, "Assign sites", "HC assignment",
+    _q("hc_assign", Stage.HC, "Health check assignment", "Health check assignment",
        "/health-check?tab=assign", _STAFF, lifecycle.sites_to_assign,
        holder=SELF, entity="work_item"),
-    _q("hc_review", Stage.HC, "Review HC results", "HC review",
+    _q("hc_review", Stage.HC, "Health check review", "Health check review",
        "/health-check?tab=checks&filter=to_decide", _STAFF, lifecycle.hc_results_to_review,
        holder=SELF, entity="hc_task"),
     _q("hc_reroutes", Stage.HC, "Decide re-routes", "Re-routes",
@@ -128,10 +128,10 @@ QUEUES: tuple[QueueDefinition, ...] = (
        "/my-fix-queue", {PROBLEM_OWNER}, lifecycle.fixes, sla=SlaKind.CATEGORY,
        holder=SELF, entity="remediation", unit="fixes"),
     # --- Drive Test ------------------------------------------------------
-    _q("dt_assign", Stage.DT, "Assign drive tests", "DT assignment",
+    _q("dt_assign", Stage.DT, "Drive test assignment", "Drive test assignment",
        "/drive-test?tab=assign", _STAFF, lifecycle.dt_to_assign,
        holder=SELF, entity="work_item"),
-    _q("dt_review", Stage.DT, "Review DT results", "DT review",
+    _q("dt_review", Stage.DT, "Drive test review", "Drive test review",
        "/drive-test?tab=tests&view=review", _STAFF, lifecycle.dt_results_to_review,
        holder=SELF, entity="drive_test"),
     _q("dt_todo", Stage.DT, "Drive-test sites", "Drive tests",

@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { detailMessage } from '../lib/apiError'
+import { detailMessage, failureText } from '../lib/apiError'
 import { forget, keeper, peek } from '../lib/readMemory'
-
-const FAILED = 'Check your connection, then try again.'
 
 /**
  * Data that a page reads and reads again. The last request wins, and what is
@@ -28,7 +26,7 @@ export function useLoad(read, memo) {
       next = () => ({ data, error: null, loading: false, memo })
     } catch (err) {
       if (memo) forget(memo)
-      next = (s) => ({ ...s, error: detailMessage(err, FAILED), loading: false, memo })
+      next = (s) => ({ ...s, error: detailMessage(err, failureText(err)), loading: false, memo })
     }
     if (mine === turn.current) setState(next)
   }, [read, memo])

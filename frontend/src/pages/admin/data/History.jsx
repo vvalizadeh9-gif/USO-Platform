@@ -43,7 +43,7 @@ function Row({ row, latest, comparedId, onTakeOut, onWhatChanged }) {
       <td className="up-by">{row.by}</td>
       <td className="up-when"><time dateTime={row.at}><b>{dayText(row.at)}</b><small>{timeText(row.at)}</small></time></td>
       <td className="up-acts">
-        {onTakeOut && <Quiet aria-label={`Take out ${row.filename}`} onClick={onTakeOut}><Glyph name="undo" size={18} />Take out</Quiet>}
+        {onTakeOut && <Quiet aria-label={`Revert ${row.filename}`} onClick={onTakeOut}><Glyph name="undo" size={18} />Revert</Quiet>}
         {comparedId && <Quiet aria-label={`What changed by ${row.filename}`} onClick={() => onWhatChanged(comparedId)}><Glyph name="compare" size={18} />What changed</Quiet>}
         {row.changesUrl && <Quiet aria-label={`What changed by ${row.filename}`} onClick={() => get(row.changesUrl, `UEP_import_${row.batch.number}_changes.xlsx`)}><Glyph name="compare" size={18} />What changed</Quiet>}
         <Quiet aria-label={`Download ${row.filename}`} onClick={() => get(row.url, row.filename)}><Glyph name="download" size={18} />Download</Quiet>
@@ -60,14 +60,14 @@ function TakeOut({ row, onClose, onOut }) {
     try {
       const { data } = await api.post(`/data-import/batches/${row.batch.id}/undo`)
       const kept = data.result?.kept_rows ?? 0
-      say(kept ? `Taken out. ${plural(kept, 'row')} changed after it and stayed.` : `${row.filename} taken back out`)
+      say(kept ? `Import reverted. ${plural(kept, 'row')} changed after it and stayed.` : `${row.filename} reverted`)
       await onOut()
       onClose()
     } catch (err) { fail(err); setBusy(false) }
   }
   return (
-    <Sheet label="Take it out?" onClose={onClose} foot={<><Go disabled={busy} onClick={takeOut}>Take it out</Go><Quiet onClick={onClose}>Cancel</Quiet></>}>
-      <h2 className="adm-huge">Take {row.filename} back out?</h2>
+    <Sheet label="Revert this import?" onClose={onClose} foot={<><Go disabled={busy} onClick={takeOut}>Revert import</Go><Quiet onClick={onClose}>Cancel</Quiet></>}>
+      <h2 className="adm-huge">Revert {row.filename}?</h2>
       <p className="adm-say">{takeBackText(row.batch.counts)}</p>
     </Sheet>
   )

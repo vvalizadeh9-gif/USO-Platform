@@ -31,6 +31,7 @@ export const SYSTEM_NEED = { any: [F.SYSTEM_HEALTH, F.AUDIT_LOG] }
  * @typedef {object} AppPage
  * @property {string} id
  * @property {string} label
+ * @property {string} [title]   Its full name where its caption is not beside it: the page's title, the search, the browser tab.
  * @property {string} route      Path, optionally with the query that selects a tab.
  * @property {*} [need]         What it needs (lib/access.js meets); absent: everyone who sees the app.
  * @property {boolean} [exact]   Its route is not also the page of the addresses under it.
@@ -110,22 +111,22 @@ export const APPS = Object.freeze([
     pages: [
       { id: 'hc-check', section: 'Your work', label: 'Health check', route: '/my-health-check', need: F.MY_HEALTH_CHECK, queues: ['hc_submit'], icon: 'check-list', tile: '--uep-accent' },
       {
-        id: 'hc-assign', section: 'Health check', label: 'Assign', route: '/health-check?tab=assign', need: F.HC_ASSIGN, queues: ['hc_assign'],
+        id: 'hc-assign', section: 'Health check', label: 'Assignment', title: 'Health check assignment', route: '/health-check?tab=assign', need: F.HC_ASSIGN, queues: ['hc_assign'],
         icon: 'assign', tile: '--uep-accent',
         also: ['/health-check', '/health-check?tab=pool', '/health-check?tab=basket'],
       },
       {
-        id: 'hc-checks', section: 'Health check', label: 'Results', route: '/health-check?tab=checks', need: F.HC_RESULTS, queues: ['hc_review'],
+        id: 'hc-checks', section: 'Health check', label: 'Review', title: 'Health check review', route: '/health-check?tab=checks', need: F.HC_RESULTS, queues: ['hc_review'],
         icon: 'check-list', tile: '--uep-accent',
         also: ['/health-check?tab=running', '/health-check?tab=review', '/health-check?tab=results'],
       },
       {
-        id: 'dt-assign', section: 'Drive test', label: 'Assign', route: '/drive-test?tab=assign', need: F.DT_ASSIGNMENT, queues: ['dt_assign'],
+        id: 'dt-assign', section: 'Drive test', label: 'Assignment', title: 'Drive test assignment', route: '/drive-test?tab=assign', need: F.DT_ASSIGNMENT, queues: ['dt_assign'],
         icon: 'assign', tile: '--uep-app-drive-test',
         also: ['/drive-test', '/drive-test?tab=assignment'],
       },
       {
-        id: 'dt-tests', section: 'Drive test', label: 'Review', route: '/drive-test?tab=tests', need: F.DT_REVIEW, queues: ['dt_review'],
+        id: 'dt-tests', section: 'Drive test', label: 'Review', title: 'Drive test review', route: '/drive-test?tab=tests', need: F.DT_REVIEW, queues: ['dt_review'],
         icon: 'tests', tile: '--uep-app-drive-test',
         also: ['/drive-test?tab=in-progress', '/drive-test?tab=review', '/drive-test?tab=sent-back'],
       },
@@ -137,7 +138,7 @@ export const APPS = Object.freeze([
         icon: 'submit', tile: '--uep-app-drive-test',
       },
       {
-        id: 'remediation', section: 'Exceptions', label: 'Problematic', route: '/health-check?tab=remediation', need: F.HC_PROBLEMATIC, queues: ['hc_reroutes'],
+        id: 'remediation', section: 'Exceptions', label: 'Problematic sites', route: '/health-check?tab=remediation', need: F.HC_PROBLEMATIC, queues: ['hc_reroutes'],
         icon: 'basket', tile: '--uep-app-monthly-plan',
         also: ['/health-check?tab=reroutes'],
       },

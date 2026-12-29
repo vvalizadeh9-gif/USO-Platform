@@ -19,8 +19,8 @@ import { plural } from './words'
 
 const OPTIONS = [{ value: 'review', label: 'To review' }, { value: 'with', label: 'With contractors' }]
 const EMPTY = {
-  review: ['Nothing to review', 'Contractors have sent no new drive tests.'],
-  with: ['No drive tests are out', 'Every drive test has come back.'],
+  review: 'Nothing to review',
+  with: 'No drive tests are out',
 }
 const SELECTS = [{ key: 'contractor', label: 'Contractor', all: 'All contractors', of: (row) => row.contractor }, BY_PROVINCE]
 const DESC = ['villages', 'waiting']
@@ -86,12 +86,11 @@ export default function ReviewPage({ view, onView, find, late }) {
     },
   })
   const names = tests.length === 1 ? tests[0].site_code : plural(tests.length, 'site')
-  const [title, words] = EMPTY[view]
 
   return (
-    <DtAppPage title="Review drive tests" views={{ value: view, onChange: onView, options: OPTIONS }} filters={table.filters} load={list} message={decisions.message}
+    <DtAppPage title="Drive test review" views={{ value: view, onChange: onView, options: OPTIONS }} filters={table.filters} load={list} message={decisions.message}
       flag={{ count: table.lateCount, on: table.late, onToggle: table.toggleLate }} onExport={onExport} exporting={exporting} exportOff={!table.shown.length}>
-      {rows.length === 0 ? <NothingHere title={title}>{words}</NothingHere> : (
+      {rows.length === 0 ? <NothingHere title={EMPTY[view]} /> : (
         <div className={`wk-work ${view === 'with' ? 'dta-one' : 'dta-drive'}`}>
           <WorkCard label={view === 'review' ? 'Drive tests to review' : 'Drive tests with contractors'} head={<ListHead />}>
             <SortList label={view === 'review' ? 'Drive tests to review' : 'Drive tests with contractors'} rows={table.shown} rowKey={keyOf} columns={columns}

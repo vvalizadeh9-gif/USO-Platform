@@ -52,24 +52,24 @@ function CannotSignIn({ reload }) {
   const name = person?.full_name ?? request.submitted_identifier
   const first = person?.first_name ?? name
   const dismiss = () => run(() => api.post(`/admin/password-reset-requests/${request.id}/dismiss`, { reason: 'Closed on Admin Today' }), 'Request closed')
-  if (!person) return <Row icon="key" title={`“${name}” can’t sign in`} note={`They asked for a new password ${momentText(request.requested_at)}, but nobody in UEP has this name.`}
-    acts={<><Quiet onClick={() => navigate('/admin/people/new')}>Add a person</Quiet><Go disabled={busy} onClick={dismiss}>Close it</Go></>} />
+  if (!person) return <Row icon="key" title={`“${name}” requested a password reset`} note={`Password reset requested ${momentText(request.requested_at)}. Unknown username.`}
+    acts={<><Quiet onClick={() => navigate('/admin/people/new')}>Add a person</Quiet><Go disabled={busy} onClick={dismiss}>Dismiss</Go></>} />
   if (password !== null) return (
     <Row icon="key" title={`Read this to ${first}`} note={`Generated, or type your own. ${first} chooses a new one after signing in.`}
       acts={<><Quiet onClick={() => setPassword(null)}>Back</Quiet><Go disabled={busy || password.length < MIN_PASSWORD} onClick={() => run(() => api.post(`/admin/users/${person.id}/reset-password`, { password }), `${first} can sign in again`)}>{first} has it</Go></>}>
       <div className="adm-narrow"><PasswordField value={password} onChange={setPassword} /></div>
     </Row>
   )
-  return <Row icon="key" title={`${name} can’t sign in`} note={<>{roleText(person.role.name)}, asked {momentText(request.requested_at)}. Last here: {seenText(person.last_login_at).toLowerCase()}. Check that it is really {first}. <Link onClick={() => navigate(`/admin/people/${person.id}`)}>Open</Link></>}
-    acts={<><Quiet disabled={busy} onClick={dismiss}>It isn’t {first}</Quiet><Go onClick={() => setPassword(newPassword())}>Give a new password</Go></>} />
+  return <Row icon="key" title={`${name} requested a password reset`} note={<>{roleText(person.role.name)}, asked {momentText(request.requested_at)}. Last sign-in: {seenText(person.last_login_at).toLowerCase()}. Confirm the identity first. <Link onClick={() => navigate(`/admin/people/${person.id}`)}>Open</Link></>}
+    acts={<><Quiet disabled={busy} onClick={dismiss}>Reject</Quiet><Go onClick={() => setPassword(newPassword())}>Reset password</Go></>} />
 }
 
 function Unknown({ data, reload }) {
   const navigate = useNavigate()
   const [busy, run] = useDone(reload)
   const { username, tries, last_at: at } = data.unknown_names[0]
-  return <Row icon="user" title={`Someone tried “${username}”`} note={`Nobody in UEP has this name. ${plural(tries, 'try', 'tries')}, the last one ${momentText(at)}.`}
-    acts={<><Quiet onClick={() => navigate('/admin/people/new')}>Add a person</Quiet><Go disabled={busy} onClick={() => run(() => api.post('/admin/today/unknown-names/close', { username }), 'Closed')}>Close it</Go></>} />
+  return <Row icon="user" title={`Unknown username: ${username}`} note={`${plural(tries, 'attempt')}, last ${momentText(at)}`}
+    acts={<><Quiet onClick={() => navigate('/admin/people/new')}>Add a person</Quiet><Go disabled={busy} onClick={() => run(() => api.post('/admin/today/unknown-names/close', { username }), 'Dismissed')}>Dismiss</Go></>} />
 }
 
 function Differences({ reload, open, onOpen }) {
@@ -81,7 +81,7 @@ function Differences({ reload, open, onOpen }) {
   if (!rows.length) return null
   const sites = new Set(rows.map((r) => r.site)).size
   return (
-    <Row icon="compare" title={`${plural(sites, 'site')} changed in the CPM file`} note="UEP keeps its own value until you choose."
+    <Row icon="compare" title={`${plural(sites, 'site')} changed in the CPM file`} note="UEP keeps the current values until you decide"
       acts={open ? <Go disabled={busy} onClick={() => run(() => api.post('/admin/cpm/change-requests/decide', { decisions: rows.map((r) => ({ id: r.id, decision: decisionOf(r) })) }), 'The sites are up to date')}>{takeWords(rows)}</Go> : <Go onClick={onOpen}>Choose</Go>}>
       {open && <ChangeList rows={rows} onTake={(id, take) => setKept(take ? kept.filter((k) => k !== id) : [...kept, id])} />}
     </Row>
@@ -97,8 +97,8 @@ function Backup({ data, reload }) {
   // It runs by itself: pressing a button would hide that it stopped.
   if (automatic) return <Row icon="database" title={`No backup for ${plural(days, 'day')}`} note="The nightly backup stopped. The reason is in backups/backup.log on the server."
     acts={<span className="adm-todo-nights"><Nights days={days} /></span>} />
-  return <Row icon="database" title={days === null ? 'No backup was ever confirmed' : `No backup confirmed for ${plural(days, 'day')}`} note="Ask the database team if last night’s backup ran. Then tell UEP."
-    acts={<><span className="adm-todo-nights"><Nights days={days ?? Infinity} /></span><Go disabled={busy} onClick={() => run(() => api.put('/admin/system-health/backup-confirmation', { date: serverDay(), note: null }), 'Backup confirmed')}>It ran last night</Go></>} />
+  return <Row icon="database" title={days === null ? 'No backup was ever confirmed' : `No backup confirmed for ${plural(days, 'day')}`} note="Confirm with the database team"
+    acts={<><span className="adm-todo-nights"><Nights days={days ?? Infinity} /></span><Go disabled={busy} onClick={() => run(() => api.put('/admin/system-health/backup-confirmation', { date: serverDay(), note: null }), 'Backup confirmed')}>Confirm backup</Go></>} />
 }
 
 function QuietPeople({ data, reload, open, onOpen }) {
@@ -109,15 +109,15 @@ function QuietPeople({ data, reload, open, onOpen }) {
   const holds = (p) => p.role === 'Coordinator' && p.province_count > 0
   const stays = (p) => holds(p) || kept.includes(p.id)
   const off = rows.filter((p) => !stays(p)).map((p) => p.id)
-  const decide = () => run(() => api.post('/admin/today/quiet-accounts', { switch_off: off, keep: rows.filter(stays).map((p) => p.id) }), off.length ? `${plural(off.length, 'account')} switched off` : 'Everyone stays')
+  const decide = () => run(() => api.post('/admin/today/quiet-accounts', { switch_off: off, keep: rows.filter(stays).map((p) => p.id) }), off.length ? `${plural(off.length, 'account')} deactivated` : 'Everyone stays')
   return (
-    <Row icon="clock" title={`${plural(rows.length, 'person', 'people')} did not use UEP for a month`} note="Accounts nobody uses are a risk. Their past work stays when you switch them off."
-      acts={open ? <Go disabled={busy} onClick={decide}>{off.length ? `Switch off ${off.length}` : 'Keep everyone'}</Go> : <Go onClick={onOpen}>Choose</Go>}>
+    <Row icon="clock" title={`${plural(rows.length, 'inactive account')}`} note="No sign-in for 30 days or more"
+      acts={open ? <Go disabled={busy} onClick={decide}>{off.length ? `Deactivate ${off.length}` : 'Keep everyone'}</Go> : <Go onClick={onOpen}>Choose</Go>}>
       {open && <ul className="adm-names">
         {rows.map((p) => (
           <li key={p.id}>
             <Face name={p.full_name} /><span><b>{p.full_name}</b><small>{p.days === null ? 'Never signed in' : plural(p.days, 'day')}{holds(p) && `, has ${plural(p.province_count, 'province')}`}</small></span>
-            {holds(p) ? <small>Give the provinces to someone else first</small> : <Either label={p.full_name} value={!stays(p)} yes="Switch off" no="Keep" onChange={(stop) => setKept(stop ? kept.filter((id) => id !== p.id) : [...kept, p.id])} />}
+            {holds(p) ? <small>Give the provinces to someone else first</small> : <Either label={p.full_name} value={!stays(p)} yes="Deactivate" no="Keep" onChange={(stop) => setKept(stop ? kept.filter((id) => id !== p.id) : [...kept, p.id])} />}
           </li>
         ))}
       </ul>}

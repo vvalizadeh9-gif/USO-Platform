@@ -3,6 +3,7 @@ import api from '../api/client'
 import { isChunkLoadError } from '../lib/lazyPage'
 import Icon from './Icon'
 import BrandMark from './BrandMark'
+import FramedMessage from './insights-kit/FramedMessage'
 
 /**
  * Error screens at three levels (UEP-13 §3.1): a card, a routed page, the
@@ -102,24 +103,11 @@ function reload() {
 /** `newVersion`: the page file is gone and the one automatic reload was used. */
 function PageError({ errorId, newVersion }) {
   return (
-    <div className="uep-error-page" role="alert">
-      <span className="uep-error-tile" aria-hidden="true">
-        <Icon name="warning" size={20} />
-      </span>
-      <h1 className="uep-error-title">
-        {newVersion ? 'A new version of UEP is ready' : <>This page couldn&rsquo;t load</>}
-      </h1>
-      <p className="uep-error-line">Your data is safe. Reload to try again.</p>
-      <div className="uep-error-actions">
-        <button type="button" className="btn btn-primary" onClick={reload}>
-          <Icon name="renew" size={16} /> Reload page
-        </button>
-        <a className="btn" href="/home">
-          Go to Home
-        </a>
-      </div>
-      <ErrorIdCaption errorId={errorId} />
-    </div>
+    <FramedMessage title={newVersion ? 'New version' : 'Page error'} icon={newVersion ? 'renew' : 'warning'}
+      heading={newVersion ? 'A new version of UEP is ready' : 'This page could not be loaded'} foot={<ErrorIdCaption errorId={errorId} />}>
+      <button type="button" className="ik-main-button" onClick={reload}>Reload page</button>
+      <a className="ik-second-button" href="/home">Go to Home</a>
+    </FramedMessage>
   )
 }
 

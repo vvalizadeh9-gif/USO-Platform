@@ -67,7 +67,7 @@ export default function MovePage({ process, views, find, late }) {
   return (
     <DtAppPage title={config.title} views={views} filters={view.filters} load={list} message={message}
       flag={{ count: view.lateCount, on: view.late, onToggle: view.toggleLate }}>
-      {rows.length === 0 ? <NothingHere title="Nothing to move">No contractor holds a site now.</NothingHere> : (
+      {rows.length === 0 ? <NothingHere title="Nothing to move" /> : (
         <div className="wk-work">
           <WorkCard label="With contractors" head={<ListHead />}>
             <SortList label="With contractors" rows={view.shown} rowKey={keyOf} columns={columns} sort={view.sort} onSort={view.onSort} leaving={leaving}

@@ -72,7 +72,7 @@ export default function AssignPage({ process, views, find, late }) {
   return (
     <DtAppPage title={config.title} views={views} filters={view.filters} load={list} message={message} onExport={onExport} exporting={exporting} exportOff={!view.shown.length}
       flag={{ count: view.lateCount, on: view.late, onToggle: view.toggleLate }}>
-      {rows.length === 0 ? <NothingHere title="Nothing to assign">{config.empty}</NothingHere> : (
+      {rows.length === 0 ? <NothingHere title="Nothing to assign" /> : (
         <div className="wk-work">
           <WorkCard label={config.title} head={<ListHead />}>
             <SortList label={config.title} rows={view.shown} rowKey={keyOf} columns={columns} sort={view.sort} onSort={view.onSort} leaving={leaving}

@@ -134,7 +134,7 @@ export default function ReadyView({ find }) {
   return (
     <SubmissionsView filters={filters} load={list} onExport={onExport} exporting={exporting} exportOff={!table.shown.length}>
       {rows.length === 0 && !isAsked ? (
-        <NothingHere title="Nothing to submit">{summary.cycle.due_in == null ? 'Villages appear here when their drive test is confirmed.' : `The next batch is ${cycleOf(summary.cycle).due}.`}</NothingHere>
+        <NothingHere title="Nothing to submit" />
       ) : (
         <div className="wk-work">
           <WorkCard label="Ready to submit" head={<ListHead><NewSince on={sinceOn} value={since} onToggle={() => setSinceOn(!sinceOn)} onChange={setSince} /></ListHead>}>

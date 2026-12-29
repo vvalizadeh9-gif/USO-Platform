@@ -416,8 +416,8 @@ Same access rule as the board: `NotOnBoard` → **403** for Regional Manager, Vi
   "groups": [{
     "key": "drive_test", "label": "Drive test",
     "tickets": [{
-      "queue_key": "dt_review", "label": "Review DT results",
-      "short_label": "DT review", "count": 9,
+      "queue_key": "dt_review", "label": "Drive test review",
+      "short_label": "Drive test review", "count": 9,
       "on_time": 6, "due_soon": 0, "late": 3,
       "oldest_started_at": "...", "earliest_due_at": null,
       "date_kind": "since", "url": "/drive-test?tab=review",

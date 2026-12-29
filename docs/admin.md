@@ -86,7 +86,7 @@ Drop any file. UEP recognises which one it is (`POST /admin/files/recognise`), r
 | Mojri | PM | |
 | Allocated budget, price book, extra costs, ICT depreciated list | PM | takes the place of the last one; taken out again from Budget > Sources |
 
-**Bring in** has four steps across the top (Upload, Read, Compare, Bring in), the upload card and the templates beside it. The card shows how much of the file has gone, then what the server is doing, then what the file changes; nothing is saved until **Bring it in**.
+**Import** has four steps across the top (Upload, Read, Compare, Import), the upload card and the templates beside it. The card shows how much of the file has gone, then what the server is doing, then what the file changes; nothing is saved until **Import**.
 
 **History** (`/admin/data?view=history`) lists every file that was brought in, newest first, with its size, what came with it, who and when, and a button for the file itself. It can be narrowed to CPM, drive tests, ICT letters, CRA letters or budget files; each person sees the kinds they may see. Drive tests and letters are taken out here.
 

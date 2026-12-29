@@ -3,7 +3,7 @@
 import { shamsiDay } from '../../../lib/shamsi'
 import { plural } from '../words'
 
-export const REASONS = Object.freeze({ new_dt: 'New DT site', missed: 'Missed', became_target: 'Became هدف', resend: 'Send again' })
+export const REASONS = Object.freeze({ new_dt: 'New DT site', missed: 'Missed', became_target: 'New target village', resend: 'Send again' })
 
 /** The three letters of a batch, in the order they are written. */
 export const LETTERS = Object.freeze([

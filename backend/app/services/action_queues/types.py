@@ -179,10 +179,10 @@ class PendingItem:
 class QueueDefinition:
     key: str
     stage: Stage
-    #: The action, verb first ("Review DT results"): the board's card and
+    #: The page's name, or the action ("Drive test review"): the board's card and
     #: Home's buttons.
     label: str
-    #: The queue as a noun ("DT review"): a row on Home, where the card
+    #: The queue in short ("DT with contractors"): a row on Home, where the card
     #: already says which part of the lifecycle it is.
     short_label: str
     url: str

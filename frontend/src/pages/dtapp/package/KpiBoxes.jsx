@@ -1,5 +1,5 @@
 import Glyph from '../../../components/insights-kit/Glyph'
-import { shown } from '../../../components/report-check/reportRoute'
+import { shown } from '../../../components/report-check/reportItems'
 import KpiPicture from './KpiPicture'
 import { NAMES } from './kpis'
 

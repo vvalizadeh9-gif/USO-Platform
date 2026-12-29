@@ -83,9 +83,9 @@ describe('Ready', () => {
     expect(said()).toContain('Zohreh is the owner of Submissions')
   })
 
-  it('says when the next batch is due if nothing waits', async () => {
+  it('says when nothing waits', async () => {
     await draw('/submissions', { '/submissions/ready': { sites: [] } })
-    expect(screen.getByText('The next batch is due in 3 days.')).toBeInTheDocument()
+    expect(screen.getByText('Nothing to submit')).toBeInTheDocument()
   })
 })
 

@@ -55,7 +55,7 @@ describe('the lines', () => {
     expect(right).toEqual(['Novin Rasa', 'Zagros Netco', 'Pishro Fan', 'Arvand Tel', 'Kavir Towers', 'Damavand Link'])
     expect(document.querySelectorAll('.rank-name.is-lit')).toHaveLength(2)
     expect(document.querySelector('.rank-name.is-lit')).toHaveTextContent('Novin Rasa')
-    expect(screen.getByText('with the end of Aban 1405')).toBeVisible()
+    expect(screen.getByText('Change since Aban 1405')).toBeVisible()
     expect(calls(GRADE)).toEqual([{ work: 'dt', span: 'all' }])
   })
 

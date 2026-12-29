@@ -2,6 +2,7 @@
 // results, review drive tests, the problematic basket, and history.
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { driveTestBatches } from '../../../e2e/assignFixtures.js'
 import * as D from '../../../e2e/dtAppFixtures.js'
 import * as W from '../../../e2e/workFixtures.js'
 import { logAction } from '../../lib/actionLog'
@@ -200,12 +201,12 @@ describe('Review drive tests', () => {
     const test = D.driveTests('http://x/?tab=review').rows.find((row) => row.site_code === code)
     const details = card('Drive test')
     expect(details.getByRole('heading', { name: code })).toBeInTheDocument()
-    const result = within(document.querySelector('uep-report-route').shadowRoot)
-    expect(result.getByRole('heading', { name: `All ${test.reports.length * 7} items passed` })).toBeInTheDocument()
-    expect(result.getByRole('button', { name: 'Download result' })).toBeInTheDocument()
-    if (test.villages.length > 1) fireEvent.click(result.getByRole('button', { name: new RegExp(`^${test.villages[0].name}`) }))
-    expect(result.getByRole('button', { name: `Open report: ${test.villages[0].name}` })).toBeInTheDocument()
-    expect(result.queryByRole('button', { name: /^Add report|^Replace|^Remove/ })).toBeNull()
+    const { length } = test.villages
+    expect(details.getByText(length === 1 ? 'The village passed' : `All ${length} villages passed`)).toBeInTheDocument()
+    expect(details.getByRole('button', { name: 'Download' })).toBeInTheDocument()
+    expect(details.getByRole('button', { name: /^Open report/ })).toBeInTheDocument()
+    fireEvent.click(details.getByRole('button', { name: 'Check details' }))
+    expect(screen.getByRole('dialog', { name: 'Check details' })).toHaveTextContent('Resolution 283')
   })
 
   it('confirms it as drive-tested', async () => {
@@ -247,6 +248,35 @@ describe('Review drive tests', () => {
   })
 })
 
+describe('Drive test assignment history', () => {
+  const batches = () => within(screen.getByRole('table', { name: 'Drive test assignments' })).getAllByRole('row').slice(1)
+
+  it('keeps every assignment, and says what became of each site', async () => {
+    await draw('/drive-test')
+    await press('Assignment history')
+    expect(place()).toBe('/drive-test?tab=assign&view=history')
+    expect(batches()).toHaveLength(18)
+    expect(batches()[0]).toHaveTextContent('Sara Karimi')
+    expect(batches()[0]).toHaveTextContent('2 of 3')
+    fireEvent.click(batches()[3])
+    const sites = within(await screen.findByRole('table', { name: 'Sites of DT-897' }))
+    for (const words of ['Waiting', 'Tested', 'Sent back', 'Moved', 'Returned']) expect(sites.getAllByText(words).length).toBeGreaterThan(0)
+    expect(await accessibilityProblems()).toBe('')
+  })
+
+  it('finds the assignments of a site', async () => {
+    await draw('/drive-test?tab=assign&view=history')
+    fireEvent.change(screen.getByRole('combobox', { name: 'Find a site or village in this list' }), { target: { value: driveTestBatches[4].sites[0].site_code } })
+    await waitFor(() => expect(batches().length).toBeLessThan(18))
+    expect(batches().map((row) => row.textContent).join()).toContain('DT-896')
+  })
+
+  it('says when nothing is assigned yet', async () => {
+    await draw('/drive-test?tab=assign&view=history', { '/assignments/drive-tests': [] })
+    expect(screen.getByText('No assignments yet')).toBeInTheDocument()
+  })
+})
+
 describe('Problematic basket', () => {
   it('shows the category, and the words of the contractor only in the history', async () => {
     await draw('/health-check?tab=remediation')
@@ -268,7 +298,7 @@ describe('Problematic basket', () => {
     await draw('/health-check?tab=remediation')
     await press(/^Mark fixed for/)
     expect(button('Mark fixed')).toBeDisabled()
-    expect(screen.getByText('SITE-70000 goes back to Assign health checks, as round 2.')).toBeInTheDocument()
+    expect(screen.getByText('SITE-70000 goes back to Health check assignment, as round 2.')).toBeInTheDocument()
     type('What was done?', ' Power is back ')
     await press('Mark fixed')
     expect(posts(api)).toEqual([['/hc/fixes/1/close', { note: 'Power is back' }]])
@@ -339,7 +369,7 @@ describe('every page', () => {
 
   it.each([
     ['/health-check', '/hc/basket', 'Nothing to assign'],
-    ['/health-check?tab=remediation', '/hc/queues/remediations', 'The basket is empty'],
+    ['/health-check?tab=remediation', '/hc/queues/remediations', 'No problematic sites'],
     ['/drive-test', '/hc/queues/dt-assignment', 'Nothing to assign'],
   ])('%s says when nothing waits', async (address, path, title) => {
     await draw(address, { [path]: [], '/hc/queues/reroutes': [] })

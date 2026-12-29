@@ -10,7 +10,7 @@ const HC_READY = new Set(['New', 'Ready for re-check'])
 
 export const PROCESS = {
   hc: {
-    title: 'Assign health checks',
+    title: 'Health check assignment',
     page: F.HC_ASSIGN,
     steps: [['hc1', 'To assign'], ['hc2', 'With contractors'], ['hc3', 'Results to check']],
     list: () => api.get('/hc/basket').then((r) => r.data.filter((row) => HC_READY.has(row.hc_state))),
@@ -18,14 +18,13 @@ export const PROCESS = {
     waits: 'hcAssign',
     dueIn: 'hcCheck',
     exportKey: 'hc-assign',
-    empty: 'No site is waiting for a health check.',
     send: async (ids, contractor) => {
       const { data } = await api.post('/hc/assignments', { contractor_id: contractor.contractor_id, work_item_ids: ids })
       return `/hc/assignments/${data.id}/undo`
     },
   },
   dt: {
-    title: 'Assign drive tests',
+    title: 'Drive test assignment',
     page: F.DT_ASSIGNMENT,
     steps: [['dt4', 'To assign'], ['dt5', 'With contractors'], ['dt6', 'Results to review']],
     list: () => api.get('/hc/queues/dt-assignment').then((r) => r.data),
@@ -33,7 +32,6 @@ export const PROCESS = {
     waits: 'dtAssign',
     dueIn: 'dtTest',
     exportKey: 'dt-assign',
-    empty: 'No site is waiting for a drive test.',
     send: async (ids, contractor) => {
       const { data } = await api.post('/work-items/assign', { work_item_ids: ids, contractor_id: contractor.contractor_id, assignment_type: 'official' })
       return `/work-items/assign/${data.batch_id}/undo`
@@ -61,5 +59,5 @@ export const assignViews = (user, process) => [
   { value: '', label: 'To assign' },
   ...(mayAssign(user, process) ? [{ value: 'paste', label: 'Paste a list' }] : []),
   ...(mayMove(user) ? [{ value: 'move', label: 'With contractors' }] : []),
-  ...(process === 'hc' ? [{ value: 'history', label: 'Assignment history' }] : []),
+  { value: 'history', label: 'Assignment history' },
 ]

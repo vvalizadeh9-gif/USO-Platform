@@ -4,7 +4,7 @@ import { InsightsFailed } from '../../components/insights-kit/PageStates'
 import NoAccess from '../../components/NoAccess'
 import { useAuth } from '../../context/AuthContext'
 import CorrectPanel from './correct/CorrectPanel'
-import { hasAnyAction, workflowActions } from './explorerModel'
+import { nextStep, workflowActions } from './explorerModel'
 import { staleList } from './listModel'
 import SiteHeader from './SiteHeader'
 import SiteJourney from './SiteJourney'
@@ -35,17 +35,17 @@ function SitePage({ siteId, record, reload }) {
   const [lit, setLit] = useState(linked)
   useEffect(() => setLit(linked), [linked])
   const [panel, setPanel] = useState(null)
-  const actions = workflowActions(user, record.workflow)
+  const step = nextStep(workflowActions(user, record.workflow), record)
   const showLetter = (letter) => setPanel({ kind: 'letter', letter })
   return (
     <>
       <SiteHeader siteId={siteId} record={record} onHistory={() => setPanel({ kind: 'history' })}
         onCorrect={record.may_correct ? () => setPanel({ kind: 'correct' }) : undefined}
-        onTakeAction={hasAnyAction(actions) ? () => setPanel({ kind: 'action' }) : undefined} />
+        step={step} onStep={() => setPanel({ kind: 'send' })} />
       <SitePassport record={record} lit={lit} onLight={setLit} onMore={() => setPanel({ kind: 'villages' })} />
       <SiteJourney record={record} lit={lit} onLetter={showLetter} onHistory={(village) => setPanel({ kind: 'history', village })} />
       {panel?.kind === 'correct' && <CorrectPanel ids={[record.id]} village={record.villages.find((v) => v.code === lit)?.id} onClose={() => setPanel(null)} onSaved={() => { staleList(); setPanel(null); reload() }} />}
-      <SitePanel record={record} panel={panel?.kind === 'correct' ? null : panel} actions={actions} onChange={setPanel}
+      <SitePanel record={record} panel={panel?.kind === 'correct' ? null : panel} onChange={setPanel}
         onDone={() => { setPanel(null); reload() }} />
     </>
   )

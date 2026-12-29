@@ -32,3 +32,22 @@ export function checkLines({ lines }) {
     }),
   }
 }
+
+const STATES = ['done', 'done', 'review', 'waiting', 'done', 'sent_back', 'moved', 'returned']
+const DAY = 86400000
+const dtBatch = (i) => {
+  const sites = Array.from({ length: 3 + (i % 6) }, (_, j) => {
+    const { work_item_id, site_code, province, villages } = W.dtAssignment[(i * 3 + j) % W.dtAssignment.length]
+    return { work_item_id, site_code, province, villages: villages ?? [], state: i > 8 ? 'done' : STATES[(i + j) % STATES.length] }
+  })
+  const count = (...states) => sites.filter((site) => states.includes(site.state)).length
+  const { contractor_id, name } = W.contractorLoad[i % W.contractorLoad.length]
+  const at = Date.now() - (2 + i * 3) * DAY
+  return {
+    id: 900 - i, code: `DT-${900 - i}`, contractor_id, contractor: name, assigned_by: i > 12 ? 'CPM' : ['Sara Karimi', 'Sara PM'][i % 2],
+    assigned_at: new Date(at).toISOString(), due_at: new Date(at + 14 * DAY).toISOString(),
+    done: count('done'), review: count('review'), owed: count('waiting', 'sent_back'), sites,
+  }
+}
+/** GET /assignments/drive-tests: the drive test assignment history. */
+export const driveTestBatches = Array.from({ length: 18 }, (_, i) => dtBatch(i))

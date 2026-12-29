@@ -1,4 +1,4 @@
-import { itemsOf } from '../../../components/report-check/reportRoute'
+import { itemsOf } from '../../../components/report-check/reportItems'
 import KpiBoxes from './KpiBoxes'
 import VillageCards from './VillageCards'
 import { answerOf, toneOf } from './kpis'

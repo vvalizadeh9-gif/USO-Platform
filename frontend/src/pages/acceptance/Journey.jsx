@@ -30,7 +30,7 @@ function JourneyStep({ step, at, isTheirs, showAuthority }) {
       <div>
         {step.after > 0 && <small className="av-gap">{countOf(step.after, 'day')} later</small>}
         <p className="av-what"><b>{step.title}</b>{showAuthority && step.authority && <span className="av-side">{step.authority}</span>}</p>
-        <p className="av-who">{step.who ? <><b>{step.who}</b>, {step.role}</> : 'From a file, no name in it'}</p>
+        <p className="av-who">{step.who ? <><b>{step.who}</b>, {step.role}</> : 'CPM file'}</p>
         <time dateTime={step.at}>{whenOf(step.at, step.day_only)}</time>
         {step.result && <p>{step.result}</p>}
         {step.letter && <p>Letter <LetterNo no={step.letter.no} />{step.letter.date && <>, {step.letter.date}</>}</p>}

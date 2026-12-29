@@ -12,7 +12,7 @@ const FEW = 8
 export default function ActivityTable({ data, own, view, onLens, onPick }) {
   const { lens, lenses, period, rows, totals } = data
   return (
-    <InsightsCard area="who" title={own ? 'Your provinces' : 'Who did what'}
+    <InsightsCard area="who" title={own ? 'Your provinces' : 'Work done'}
       beside={lenses.length > 1 && (
         <WordSwitch small label="Group by" options={lenses.map((value) => ({ value, label: LENS_LABELS[value] }))} value={lens} onChange={onLens} />
       )}

@@ -36,7 +36,7 @@ export default function Land({ shade, says, onPress, does }) {
         {over && <path d={provinceOf(over).path} className="adm-edge" />}
         {ROOMY.map((name) => <MapName key={name} name={name} />)}
       </svg>
-      <p className="adm-land-say" aria-live="polite">{over ? <><b>{over}</b><span>{says(over)}</span></> : <span>Hold the pointer over a province</span>}</p>
+      <p className="adm-land-say" aria-live="polite">{over ? <><b>{over}</b><span>{says(over)}</span></> : <span>&nbsp;</span>}</p>
     </div>
   )
 }

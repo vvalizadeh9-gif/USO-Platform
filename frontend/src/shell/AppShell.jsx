@@ -123,17 +123,20 @@ export default function AppShell() {
     () => crumbsFor(location.pathname, app, pageCrumb, pageCrumb ? lastListSearch() : ''),
     [location.pathname, app, pageCrumb],
   )
+  const tab = onHome ? 'Home' : (Array.isArray(pageCrumb) ? pageCrumb.at(-1)?.label : pageCrumb) ?? (rollout ? 'Rollout today' : page?.title ?? (page && page.label !== app.name ? `${page.label}, ${app.name}` : page?.label))
+  useEffect(() => { document.title = tab ? `${tab} | UEP` : 'UEP' }, [tab])
   const shell = useMemo(() => ({ apps, crumbs, registerHeader, adminToday }), [apps, crumbs, registerHeader, adminToday])
 
   return (
     <div className="uep-shell">
+      <a className="uep-skip" href="#content" onClick={(e) => { e.preventDefault(); document.getElementById('content')?.focus() }}>Skip to content</a>
       <ShellContext.Provider value={shell}>
         <div className="uep-shell-body">
           {frame?.sideBar && <InsightsSideBar app={rollout ? apps.find((a) => a.id === 'insights') : app} activePage={page} counts={counts} home={startsOnRollout ? 'Rollout today' : 'Home'} onHome={rollout && startsOnRollout} foot={(rollout || startsOnRollout) && <MondayMail />} />}
           {!onHome && !framed && (
             <AppRail app={app} activePage={page} counts={counts} late={late} apps={apps} user={user} onSignOut={logout} />
           )}
-          <main className={`main main-${pageMode} uep-shell-main ${onHome ? 'is-home' : ''} ${skinned ? 'is-skin' : ''} ${framed ? 'is-framed' : ''}`.trim()}>
+          <main id="content" tabIndex={-1} className={`main main-${pageMode} uep-shell-main ${onHome ? 'is-home' : ''} ${skinned ? 'is-skin' : ''} ${framed ? 'is-framed' : ''}`.trim()}>
             {!onHome && headers === 0 && <PageHeader fallback title={page?.label ?? app?.name ?? 'UEP'} />}
             <PageCrumbContext.Provider value={setPageCrumb}>
             <PageModeContext.Provider value={pageModeValue}>

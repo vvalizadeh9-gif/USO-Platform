@@ -547,9 +547,9 @@ const homeGroups = [
   {
     key: 'drive_test', label: 'Drive test', scope_label: null,
     tickets: [
-      homeTicket('dt_review', 'DT review', 'Review DT results', '/drive-test?tab=review', { on_time: 6, late: 3, age: 21, owners: ['پیشرو فن', 'آرین ارتباط'], more: 7 }),
-      homeTicket('hc_review', 'HC review', 'Review HC results', '/health-check?tab=review', { on_time: 4, late: 2, age: 18 }),
-      homeTicket('dt_assign', 'DT assignment', 'Assign drive tests', '/drive-test?tab=assignment', { on_time: 18, due_soon: 3, late: 1, age: 16 }),
+      homeTicket('dt_review', 'Drive test review', 'Drive test review', '/drive-test?tab=review', { on_time: 6, late: 3, age: 21, owners: ['پیشرو فن', 'آرین ارتباط'], more: 7 }),
+      homeTicket('hc_review', 'Health check review', 'Health check review', '/health-check?tab=review', { on_time: 4, late: 2, age: 18 }),
+      homeTicket('dt_assign', 'Drive test assignment', 'Drive test assignment', '/drive-test?tab=assignment', { on_time: 18, due_soon: 3, late: 1, age: 16 }),
     ],
   },
   {
@@ -568,7 +568,7 @@ const homeGroups = [
 
 // UEP-73: HC assignment is not on Home; the Assign page reads it from here.
 const homeRailTickets = [
-  homeTicket('hc_assign', 'HC assignment', 'Assign sites', '/health-check?tab=pool&state=ready', { late: 224, age: 16 }),
+  homeTicket('hc_assign', 'Health check assignment', 'Health check assignment', '/health-check?tab=pool&state=ready', { late: 224, age: 16 }),
 ]
 
 // The headline and the badges are summed from the tickets, as the server

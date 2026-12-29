@@ -25,7 +25,6 @@ export default function RegionSummary({ data }) {
     <section className="uh-work" aria-labelledby="home-region">
       <div className="uh-title">
         <h2 id="home-region" className="uh-heading">Your region</h2>
-        <span>Villages · today, as Roles performance counts them</span>
       </div>
       <article className="uh-card uh-work-card" aria-labelledby="home-region-card" data-card="region" style={{ '--rows': REGION_MEASURES.length }}>
         <header className="uh-card-head">

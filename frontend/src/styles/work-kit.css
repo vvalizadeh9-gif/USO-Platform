@@ -59,7 +59,7 @@
   &.is-bad { background: var(--uep-ik-bad); }
   &.is-others { background: var(--uep-ik-bad-mid); }
   &.is-wait { background: var(--uep-ik-wait); }
-  &.is-check { background: var(--uep-ik-air); }
+  &.is-check { background: var(--uep-hm-ink); }
   &.is-good { background: var(--uep-ik-done); }
   &.is-ink { background: var(--uep-hm-ink); }
 }

@@ -9,10 +9,10 @@ import { usePartsTip } from './usePartsTip'
  * One gap: its number, its share and its squares. The whole tile opens
  * who holds it; a gap of 0 has nobody to show, so it is no button.
  *
- * @param {{ gapKey: string, figure: { count: number, base: number, needs_look?: number }, untested: number, size: number, rows: number, onOpen: () => void }}  props
- *   size: villages in one square. untested: approved villages without a finished drive test.
+ * @param {{ gapKey: string, figure: { count: number, base: number, needs_look?: number }, untested: number, onOpen: () => void }}  props
+ *   untested: approved villages without a finished drive test.
  */
-export default function GapTile({ gapKey, figure, untested, size, rows, onOpen }) {
+export default function GapTile({ gapKey, figure, untested, onOpen }) {
   const { name, base: baseName, rest, mojri } = GAPS[gapKey]
   const { count, base, needs_look: unclear } = figure
   const parts = partsOf(gapKey, figure)
@@ -30,7 +30,7 @@ export default function GapTile({ gapKey, figure, untested, size, rows, onOpen }
         <CountUp className="gaps-number" value={count} format={fmtCount} duration={900} />{' '}
         <span><b>{shareText(count, base)}</b> of {mojri && 'all '}{fmtCount(base)} {baseName}</span>
       </span>
-      <span className="gaps-squares" {...squares}><Squares parts={parts} size={size} rows={rows} lit={lit} /></span>
+      <span className="gaps-squares" {...squares}><Squares parts={parts} lit={lit} /></span>
       <span className="gaps-key">
         {mojri && untested > 0 && <span>{fmtCount(untested)} not drive-tested</span>}{' '}
         {unclear > 0 && <span><i className="ik-key is-waiting" /><span>{fmtCount(unclear)} unclear<span className="gaps-where"> in file</span></span></span>}

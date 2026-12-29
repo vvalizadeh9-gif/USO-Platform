@@ -22,7 +22,8 @@
 
 /* ---- 2. Board and cards ---- */
 .pb-page .is-short { color: var(--uep-hm-late); }
-.pb-steps { display: block; width: 240px; }
+.pb-steps { display: block; width: 336px; }
+.pb-when { align-self: center; font-weight: var(--uep-weight-semibold); white-space: nowrap; }
 .ik-page .pb-board { flex: 0 1 auto; min-height: 0; gap: 0; padding: 0; overflow: hidden; animation: ik-rise var(--uep-mo-enter) var(--uep-ease-calm) backwards; }
 .pb-scroll { flex: 1; min-height: 0; overflow: auto; padding: 0 19px 8px; scrollbar-width: thin; }
 .ik-page .pb-board table { width: 100%; min-width: 688px; table-layout: fixed; border-collapse: collapse; }

@@ -66,7 +66,6 @@ export default function LetterVillages({ letter, ...rest }) {
   if (!letter.rows.length) {
     return (
       <EmptyNote icon={<Glyph name="site" size={28} />} title="No villages yet">
-        <span>Paste site ID-village ID. All start as approved, and you mark only the rejected ones.</span>
       </EmptyNote>
     )
   }

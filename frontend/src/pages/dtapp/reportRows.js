@@ -1,4 +1,4 @@
-/** Rows of <uep-report-route> from what the pages know of a site. */
+/** The report of every village, from what the pages know of a site. */
 const rowOf = (village) => ({ id: village.id, name: village.name || `Village ${village.code}`, note: village.code ? String(village.code) : undefined })
 
 /** The contractor's: what is uploaded now, passed already or kept from the last round. */

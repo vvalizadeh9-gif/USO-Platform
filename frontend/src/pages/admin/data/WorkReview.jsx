@@ -71,17 +71,17 @@ export default function WorkReview({ file, preview, onSaving = () => {}, onDone,
       await api.post(`/data-import/batches/${batch.id}/apply`)
       const result = { title: 'The file is in', facts: [[decisions.to_apply, 'changes']] }
       // Taking it back leaves the card as it is; only the lists are read again.
-      say(`${plural(decisions.to_apply, 'change')} brought in`, async () => { await api.post(`/data-import/batches/${batch.id}/undo`); onChanged?.() })
+      say(`${plural(decisions.to_apply, 'change')} imported`, async () => { await api.post(`/data-import/batches/${batch.id}/undo`); onChanged?.() })
       onDone(result)
     } catch (err) { fail(err); setBusy(false); onSaving(false) }
   }
   const press = () => {
-    if (busy) return 'Bringing it in'
+    if (busy) return 'Importing'
     if (decisions.undecided) return `${plural(decisions.undecided, 'value needs', 'values need')} an answer`
-    return decisions.to_apply ? 'Bring it in' : 'Nothing new in this file'
+    return decisions.to_apply ? 'Import' : 'Nothing new in this file'
   }
   const warnings = [
-    ...(counts.already_imported_as ? [`This file was brought in before, as number ${counts.already_imported_as}.`] : []),
+    ...(counts.already_imported_as ? [`This file was imported before, as number ${counts.already_imported_as}.`] : []),
     ...(counts.warnings ?? []).slice(0, WARNINGS_SHOWN),
   ]
   return (

@@ -92,7 +92,7 @@ export default function FollowUpView({ find }) {
 
   return (
     <SubmissionsView filters={table.filters} load={list} onExport={onExport} exporting={exporting} exportOff={!rows.length}>
-      {rows.length === 0 ? <NothingHere title="Nothing to follow up">Every batch older than {mojri.follow_up_days} days is in Mojri.</NothingHere> : (
+      {rows.length === 0 ? <NothingHere title="Nothing to follow up" /> : (
         <div className="wk-work">
           <WorkCard label="To follow up" head={<ListHead />}>
             <SortList label={`Sent, not in Mojri after ${mojri.follow_up_days} days`} rows={table.shown} rowKey={keyOf} columns={COLUMNS} sort={table.sort} onSort={table.onSort}

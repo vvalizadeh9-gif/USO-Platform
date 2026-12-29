@@ -1,9 +1,10 @@
 """Assigning many sites at once: checking a pasted list, and moving sites that
-are already with a contractor (UEP-114). Assigning itself stays where it was,
+are already with a contractor (UEP-114); and what was assigned (UEP-115). Assigning itself stays where it was,
 ``POST /hc/assignments`` and ``POST /work-items/assign``.
 """
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -14,7 +15,7 @@ from app.core.access import FORBIDDEN, Feature as F, may_assign, require_assign
 from app.core.database import get_db
 from app.models.reference import Contractor, User
 from app.schemas import MAX_BULK_IDS, SiteVillage
-from app.services import assign_check, assignment_move
+from app.services import assign_check, assignment_move, dt_assignment_history
 
 router = APIRouter(prefix="/assignments", tags=["assignments"])
 
@@ -59,6 +60,30 @@ class HeldSite(ListedSite):
     contractor: str
 
 
+class AssignedSite(BaseModel):
+    work_item_id: int
+    site_code: str | None = None
+    province: str | None = None
+    villages: list[SiteVillage] = []
+    state: Literal["done", "review", "sent_back", "waiting", "returned", "moved"]
+
+
+class DriveTestBatch(BaseModel):
+    """The sites one contractor got in one go, and what became of them."""
+
+    id: int
+    code: str
+    contractor_id: int
+    contractor: str | None = None
+    assigned_by: str
+    assigned_at: datetime
+    due_at: datetime | None = None
+    done: int
+    review: int
+    owed: int
+    sites: list[AssignedSite]
+
+
 class MoveIn(BaseModel):
     process: Process
     work_item_ids: list[int] = Field(min_length=1, max_length=MAX_BULK_IDS)
@@ -84,6 +109,15 @@ def sites_with_contractors(
 ) -> list[dict]:
     """The sites a contractor holds now, that can go to another one."""
     return assignment_move.with_contractors(db, user, process)
+
+
+@router.get("/drive-tests", response_model=list[DriveTestBatch])
+def drive_test_batches(
+    db: Session = Depends(get_db), user: User = Depends(require_assign(F.DT_ASSIGNMENT)),
+) -> list[dict]:
+    """The drive test assignment history: to whom, by whom, which sites, and
+    what became of each. Health checks have ``GET /hc/assignments``."""
+    return dt_assignment_history.history(db, user)
 
 
 @router.post("/move")

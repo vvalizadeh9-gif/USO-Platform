@@ -8,10 +8,10 @@ export const VIEWS = [
 ]
 
 export const STEPS = [
-  { key: 'dt', title: 'Drive test', unit: 'sites', done: 'Done (black) inside assigned (grey)', days: 'Assigned to tested' },
-  { key: 'ict', title: 'ICT approval', unit: 'villages', done: 'Green approved, red rejected, grey waiting', days: 'Tested to ICT approval' },
-  { key: 'cra', title: 'CRA approval', unit: 'villages', done: 'Of drive-tested villages. Line: all contractors', days: 'Tested to CRA approval' },
-  { key: 'both', title: 'ICT and CRA approval', unit: 'villages', done: 'Both approved, of drive-tested villages', days: 'Tested to both approvals' },
+  { key: 'dt', title: 'Drive test', unit: 'sites', legend: [['is-done', 'Done'], ['', 'Assigned']], days: 'Assigned to tested' },
+  { key: 'ict', title: 'ICT approval', unit: 'villages', legend: [['is-done', 'Approved'], ['is-late', 'Rejected'], ['', 'Waiting']], days: 'Tested to ICT approval' },
+  { key: 'cra', title: 'CRA approval', unit: 'villages', legend: [['is-done', 'Approved'], ['', 'Waiting']], days: 'Tested to CRA approval' },
+  { key: 'both', title: 'ICT and CRA approval', unit: 'villages', legend: [['is-done', 'Approved'], ['', 'Waiting']], days: 'Tested to both approvals' },
 ]
 
 const MONTHS = ['Far', 'Ord', 'Kho', 'Tir', 'Mor', 'Sha', 'Meh', 'Aba', 'Aza', 'Dey', 'Bah', 'Esf']

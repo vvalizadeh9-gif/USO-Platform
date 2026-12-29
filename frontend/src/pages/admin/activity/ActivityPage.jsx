@@ -94,7 +94,7 @@ function Totals({ tiles }) {
     ['Active users', tiles.active_users, `of ${formatNumber(tiles.accounts)}`],
     ['Actions', tiles.actions, `${formatNumber(tiles.actions_per_day)} a day`],
     ['Sign-ins', tiles.signins],
-    ['Quiet users', tiles.quiet_users, 'no sign-in for 7 days'],
+    ['Inactive users', tiles.quiet_users, 'no sign-in for 7 days'],
   ]
   return (
     <dl className="ik-card ua-totals">
@@ -127,9 +127,9 @@ function Feed({ picked }) {
 
 function Quiet({ quiet }) {
   return (
-    <InsightsCard area="side" title="Quiet users" sub="No sign-in for 7 days or more">
+    <InsightsCard area="side" title="Inactive users" sub="No sign-in for 7 days or more">
       {quiet.length === 0 ? <p className="ik-quiet">Everyone has signed in this week.</p> : (
-        <ul className="ua-list" tabIndex={0} aria-label="Quiet users">
+        <ul className="ua-list" tabIndex={0} aria-label="Inactive users">
           {quiet.map((person) => <li key={person.user_id}><span><b><bdi>{person.name}</bdi></b><small>{roleLabel(person.role)}</small><small>{sinceText(person.last_signin_days)}</small></span></li>)}
         </ul>
       )}

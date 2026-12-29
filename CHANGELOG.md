@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **UEP-115: a clean, professional UEP, and the drive test assignment history.** User note: "i need sth clean and focus on subject", "assignment needs assignment history as well as hc history"
+  - **Assignment history for drive tests.** Beside *With contractors* on Drive test assignment, as health checks have: every batch, to whom, by whom, when, and what became of each site (drive-tested, to review, sent back, waiting, returned, moved). Assignments from before UEP and from the CPM are in it.
+  - **One name for each page**, in the side bar, the title, the search and the browser tab: Health check assignment, Health check review, Drive test assignment, Drive test review, Problematic sites. The step bar at the top of the Drive test pages is gone; the side bar shows the same pages.
+  - **Less text.** Advice, repeated words and explanations of the screen are removed. Admin says Import and Revert.
+  - **Drive test review shows the result as boxes**, the same as the contractor sees.
+  - **Explorer names the next step** in place of *Take action*: Assign, Review or Send drive test. The PM sends a drive test for a contractor with the same site ZIP.
+  - No access and page errors use the design of the other pages.
+  - **Deploy:** backend and frontend images together; no migration, no environment change.
+
 - **UEP-114: one assignment owner, and assigning from a pasted list.** User note: "i want to choose one coordinator as owner of assignment, so that he/she could have access to all provinces", "there should be a box to assign as bulk, list of sites as site id-site type"
   - **Assignment owner.** Admin, People, *Assignment owner*: the PM (or an Admin) chooses one coordinator. That person assigns health checks and drive tests in all provinces, for the two Assign pages only; everything else stays in their own provinces. A new owner replaces the old one, and *Undo* gives it back. When the owner gets another role or is switched off, there is no owner until a new one is chosen.
   - **The other coordinators only see the progress** of their own provinces on both Assign pages: how many sites wait, who holds them, and who assigns. Reviewing results and drive tests is unchanged.
