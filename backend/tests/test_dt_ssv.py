@@ -474,3 +474,44 @@ def test_another_contractor_cannot_upload_a_zip(client, world):
     wi, _ = _ready_for_dt(client, world)
     r, parts = _send_zip(client, wi, _site_zip(["252416", "252417"]), user="my_beta")
     assert r.status_code in (403, 404) and parts == []
+
+
+def _rar(name: str) -> bytes:
+    """``site.rar`` is ``_site_zip(["252416", "252417"])`` with folders named ``<code>_ده``,
+    packed by WinRAR (RAR5, solid); ``site-password.rar`` is the same with a password."""
+    with open(os.path.join(os.path.dirname(__file__), "fixtures", name), "rb") as held:
+        return held.read()
+
+
+def test_a_site_rar_is_kept_as_each_village_zip(client, world):
+    from app.services import evidence_store
+
+    wi, (a, b) = _ready_for_dt(client, world)
+    assert _results(_send_zip(client, wi, _rar("site.rar"))[0]) == {a: "green", b: "green"}
+    with SessionLocal() as db:
+        kept = db.query(DriveTestReport).filter_by(village_id=a).one()
+        assert kept.original_filename == "252416_ده.zip"
+        with zipfile.ZipFile(io.BytesIO(evidence_store.read(db, kept.stored_path))) as archive:
+            assert sorted(archive.namelist()) == [
+                "ict/252416_ده/KML/route.kml", "ict/252416_ده/Log file/drive.nmf", "ict/252416_ده/Report/252416_ده.xlsx"]
+    assert _send(client, wi).status_code == 200
+
+
+@pytest.mark.parametrize("content", [_rar("site-password.rar"), _rar("site.rar")[:2000], b"Rar!\x1a\x07\x01\x00" + b"junk" * 100])
+def test_a_rar_that_cannot_be_opened(client, world, content):
+    wi, _ = _ready_for_dt(client, world)
+    r, _parts = _send_zip(client, wi, content)
+    assert r.status_code == 422 and r.json()["detail"] == "RAR cannot be opened"
+
+
+def test_rar_limits(client, world, monkeypatch):
+    from app.core.config import get_settings
+    from app.services import dt_site_zip
+
+    wi, _ = _ready_for_dt(client, world)
+    monkeypatch.setattr(dt_site_zip, "MAX_REZIPPED", 0)
+    r, _parts = _send_zip(client, wi, _rar("site.rar"))
+    assert r.status_code == 422 and r.json()["detail"] == "RAR is too large when opened"
+    monkeypatch.setattr(get_settings(), "max_site_zip_mb", 1)
+    r, _parts = _send_zip(client, wi, _rar("site.rar")[:8] + b"x" * (2 * 1024 * 1024), size=1024 * 1024)
+    assert r.status_code == 422 and r.json()["detail"] == "ZIP larger than 1 MB"

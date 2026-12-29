@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **UEP-111: RAR accepted for a site upload.** User note: "add rar to the the eligible upload file types".
+  - A contractor may send the site as one RAR instead of a ZIP: same folders, same 250 MB limit. No password, not split into parts.
+  - The server rewrites the RAR's `ICT` folder as a ZIP (`services/dt_rar`), so checks, village files and ICT packages are unchanged.
+  - **Deploy:** backend and frontend images together (the backend image now installs `libarchive`). No migration, no setting.
+
 - **UEP-110: Correct record.** User note: "coordinator and pm needs to modify drive test contractor, status of cra and ict and everything", "even i want to access to modify the uploaded by cpm items as well", "attachments should be included to be modified, removed, added"
   - **One place to correct a site.** *Correct record* on Explorer's site page, and *Correct* for sites ticked in the list (up to 100). PM: every site; coordinator: own provinces; nobody else sees it. On a computer, not on a phone.
   - **What can be corrected:** the DT contractor, its date, the drive test result; ICT and CRA of each village and technology, also back to Waiting, with letter, reason, owner and comment; and every value of the site and its villages that came from CPM. Site ID, site type and village ID stay locked, because UEP finds the CPM rows by them.
