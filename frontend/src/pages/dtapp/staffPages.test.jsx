@@ -200,12 +200,12 @@ describe('Review drive tests', () => {
     const test = D.driveTests('http://x/?tab=review').rows.find((row) => row.site_code === code)
     const details = card('Drive test')
     expect(details.getByRole('heading', { name: code })).toBeInTheDocument()
-    const result = within(document.querySelector('uep-report-route').shadowRoot)
-    expect(result.getByRole('heading', { name: `All ${test.reports.length * 7} items passed` })).toBeInTheDocument()
-    expect(result.getByRole('button', { name: 'Download result' })).toBeInTheDocument()
-    if (test.villages.length > 1) fireEvent.click(result.getByRole('button', { name: new RegExp(`^${test.villages[0].name}`) }))
-    expect(result.getByRole('button', { name: `Open report: ${test.villages[0].name}` })).toBeInTheDocument()
-    expect(result.queryByRole('button', { name: /^Add report|^Replace|^Remove/ })).toBeNull()
+    const { length } = test.villages
+    expect(details.getByText(length === 1 ? 'The village passed' : `All ${length} villages passed`)).toBeInTheDocument()
+    expect(details.getByRole('button', { name: 'Download' })).toBeInTheDocument()
+    expect(details.getByRole('button', { name: /^Open report/ })).toBeInTheDocument()
+    fireEvent.click(details.getByRole('button', { name: 'Check details' }))
+    expect(screen.getByRole('dialog', { name: 'Check details' })).toHaveTextContent('Resolution 283')
   })
 
   it('confirms it as drive-tested', async () => {
