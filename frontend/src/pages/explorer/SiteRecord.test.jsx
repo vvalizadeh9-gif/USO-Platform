@@ -259,6 +259,7 @@ describe('Take action', () => {
 
   it('assigns a site awaiting assignment', async () => {
     const user = userEvent.setup()
+    auth.role = 'PM'
     serve(record({ workflow: { current_stage: 'Ready for Assignment', active_drive_test_id: null, dt_submission_date: null } }))
     api.post.mockResolvedValue({ data: {} })
     await draw()

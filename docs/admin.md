@@ -34,6 +34,14 @@ Asks one thing at a time: a person who cannot sign in, a name nobody has, sites 
 
 **Access.** Seven apps, each with its tabs: **Off**, **See** or **Change**. Set it for a role, or for one person, who then differs from the role; a reason and an end date are optional. The API checks the same levels. Administrators always keep People and Access. "Sites outside their provinces" cannot be given to a role that is held to its own provinces or company. Small links: new role, settings of a role, see as this role, history. The names of the tabs are in `access/apps.js`; a permission it does not know is listed last in its app.
 
+### Assignment owner (UEP-114)
+
+One coordinator who assigns health checks and drive tests in all provinces.
+*Make owner* chooses that person and replaces the one before; *Remove* leaves
+nobody, and then only the PM assigns. The PM can always assign. For the PM and
+Admin. When the owner gets another role or is switched off, choose a new one.
+Access does not list this permission, because only one person can have it.
+
 ## Contractors (UEP-31)
 
 ### How visibility works

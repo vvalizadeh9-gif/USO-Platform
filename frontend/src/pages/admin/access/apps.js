@@ -22,10 +22,14 @@ const LIST = [
   { id: 'data', name: 'Data', icon: 'database', does: 'Imports and checks', tabs: [
     [['cpm_import', 'CPM import'], ['cpm_change_requests', 'CPM changes'], ['cpm_changes', 'What the CPM changed'], ['mojri_upload', 'Mojri tracker'], ['import_history', 'Import history'], ['data_import', 'Data import'], ['budget_sources', 'Budget files'], ['kpi_mapping', 'Province owners']]] },
   { id: 'admin', name: 'Admin', icon: 'shield', does: 'People, settings and health', tabs: [
-    [['admin_overview', 'Today'], ['users', 'People'], ['access', 'Access'], ['province_assignments', 'Provinces'], ['contractors', 'Contractors'], ['user_activity', 'User activity'], ['sla_policies', 'SLA'], ['problem_categories', 'Problem categories'], ['reasons', 'Reasons'], ['mojri_template', 'Mojri template'], ['signin_settings', 'Sign-in page'], ['system_health', 'System health'], ['audit_log', 'History']],
+    [['admin_overview', 'Today'], ['users', 'People'], ['access', 'Access'], ['province_assignments', 'Provinces'], ['assignment_owner', 'Assignment owner'], ['contractors', 'Contractors'], ['user_activity', 'User activity'], ['sla_policies', 'SLA'], ['problem_categories', 'Problem categories'], ['reasons', 'Reasons'], ['mojri_template', 'Mojri template'], ['signin_settings', 'Sign-in page'], ['system_health', 'System health'], ['audit_log', 'History']],
     [['provinces', 'Province names'], ['action_sla', 'Old action limits']]] },
 ]
 const APP_OF = { Explorer: 'explorer', 'Drive test': 'drive', Acceptance: 'acceptance', Planning: 'plan', Insights: 'insights', Admin: 'admin' }
+
+/** Given on a page of its own (Assignment owner), to one person, so Access
+ * neither lists nor changes it. */
+export const GIVEN_ELSEWHERE = new Set(['assign_all_provinces'])
 
 export const LEVELS = ['none', 'view', 'edit']
 export const LEVEL_NAME = { none: 'Off', view: 'See', edit: 'Change' }
@@ -36,7 +40,7 @@ export function appsOf(catalogue) {
   const known = new Set(LIST.flatMap((app) => app.tabs.flat().map(([key]) => key)))
   const tab = (feature, name) => ({ key: feature.key, name, levels: feature.levels, about: feature.description })
   return LIST.map(({ tabs, ...app }) => {
-    const others = catalogue.filter((f) => !known.has(f.key) && (APP_OF[f.app] ?? 'admin') === app.id)
+    const others = catalogue.filter((f) => !known.has(f.key) && !GIVEN_ELSEWHERE.has(f.key) && (APP_OF[f.app] ?? 'admin') === app.id)
     const groups = [...tabs.map((g) => g.filter(([key]) => byKey.has(key)).map(([key, name]) => tab(byKey.get(key), name))), others.map((f) => tab(f, f.label))]
       .filter((g) => g.length)
     return { ...app, groups, tabs: groups.flat() }

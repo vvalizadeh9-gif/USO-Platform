@@ -16,7 +16,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core import audit_actions
-from app.core.access import VALIDATION_TAB, Feature as F, check, require_access, require_any
+from app.core.access import VALIDATION_TAB, Feature as F, check, require_access, require_any, require_assign
 from app.core.database import get_db
 from app.core.deps import (
     COORDINATOR,
@@ -48,12 +48,12 @@ from app.schemas import (
     ReviewRequest,
 )
 from app.services import acceptance_workflow as acceptance_flow
-from app.services import evidence_store
+from app.services import assignment_owner, evidence_store
 from app.services import hc_queues
 from app.services import health_check as hc
 from app.services import drive_test_completion, dt_result_sheet, dt_site_zip, dt_ssv, dt_workflow, undo, workflow_reasons
 from app.models.workflow_reason import DT_SEND_BACK
-from app.services.audit import notify_roles, record_audit
+from app.services.audit import notify, notify_roles, record_audit
 from app.services.visibility import apply_work_item_scope, visible_work_item_ids
 from app.services.workflow import refresh_stage, was_sent_back
 
@@ -192,7 +192,7 @@ def create_assignment(
     work_item_id: int,
     payload: AssignmentCreate,
     db: Session = Depends(get_db),
-    user: User = Depends(require_access(F.DT_ASSIGNMENT, "edit")),
+    user: User = Depends(require_assign(F.DT_ASSIGNMENT, level="edit")),
 ):
     """PM or Coordinator assigns the work item. A returned assignment is closed."""
     _assert_contractor(db, payload.contractor_id)
@@ -260,13 +260,21 @@ def return_to_coordinator(
         module="Assignment", entity_type="WorkItem",
         entity_id=wi.id, new_value={"returned": True, "reason": payload.reason},
     )
-    notify_roles(
-        db, role_names=[PM, COORDINATOR], type="AssignmentReturned",
-        message=f"Contractor returned work item {wi.id}: {payload.reason}",
-        entity_type="WorkItem", entity_id=wi.id,
-    )
+    _tell_who_assigns(db, wi, payload.reason)
     db.commit()
     return {"status": "ok", "stage": wi.current_stage}
+
+
+def _tell_who_assigns(db: Session, wi: WorkItem, reason: str) -> None:
+    """A returned site is assigned again by the PM or the assignment owner."""
+    notice = {
+        "type": "AssignmentReturned", "message": f"Contractor returned work item {wi.id}: {reason}",
+        "entity_type": "WorkItem", "entity_id": wi.id,
+    }
+    notify_roles(db, role_names=[PM], **notice)
+    owner = assignment_owner.owner(db)
+    if owner is not None and owner.active:
+        notify(db, user_id=owner.id, **notice)
 
 
 def _mark_ongoing(wi: WorkItem, before: dict[str, str | None] | None = None) -> None:
@@ -286,7 +294,7 @@ def _mark_ongoing(wi: WorkItem, before: dict[str, str | None] | None = None) -> 
 def bulk_assign(
     payload: BulkAssignmentCreate,
     db: Session = Depends(get_db),
-    user: User = Depends(require_access(F.DT_ASSIGNMENT, "edit")),
+    user: User = Depends(require_assign(F.DT_ASSIGNMENT, level="edit")),
 ):
     """PM or Coordinator assigns many work items to one contractor at once.
 
@@ -358,7 +366,7 @@ def bulk_assign(
 def undo_bulk_assign(
     batch_id: int,
     db: Session = Depends(get_db),
-    user: User = Depends(require_access(F.DT_ASSIGNMENT, "edit")),
+    user: User = Depends(require_assign(F.DT_ASSIGNMENT, level="edit")),
 ):
     """Take back a bulk assignment: same user, within two minutes, nothing
     filed since. Restores each site's previous assignment and stage."""

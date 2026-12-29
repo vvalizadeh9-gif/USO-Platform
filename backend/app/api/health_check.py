@@ -19,7 +19,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.core import audit_actions
-from app.core.access import Feature as F, check, require_access, require_any
+from app.core.access import Feature as F, check, is_assignment_owner, require_access, require_any, require_assign
 from app.core.database import get_db
 from app.core.deps import (
     CONTRACTOR,
@@ -142,7 +142,7 @@ def _lock_tasks(db: Session, tasks: list[HcTask]) -> None:
 @router.get("/basket", response_model=list[HcBasketItem])
 def hc_basket(
     db: Session = Depends(get_db),
-    user: User = Depends(require_access(F.HC_ASSIGN, "view")),
+    user: User = Depends(require_assign(F.HC_ASSIGN)),
 ):
     """On-air sites still needing a health check, in the user's provinces."""
     return hc_queues.with_villages(db, hc.get_basket(db, user))
@@ -152,7 +152,7 @@ def hc_basket(
 def create_hc_assignment(
     payload: HcAssignmentCreate,
     db: Session = Depends(get_db),
-    user: User = Depends(require_access(F.HC_ASSIGN, "edit")),
+    user: User = Depends(require_assign(F.HC_ASSIGN, level="edit")),
 ):
     """Assign one or many sites to a subcontractor for health check."""
     try:
@@ -183,7 +183,7 @@ def create_hc_assignment(
 def undo_hc_assignment(
     assignment_id: int,
     db: Session = Depends(get_db),
-    user: User = Depends(require_access(F.HC_ASSIGN, "edit")),
+    user: User = Depends(require_assign(F.HC_ASSIGN, level="edit")),
 ):
     """Withdraw an assignment you made in the last two minutes, before any of
     its sites reported back. The sites return to the pool."""
@@ -202,7 +202,7 @@ def undo_hc_assignment(
 @router.get("/contractors/load", response_model=list[ContractorLoadRow])
 def hc_contractor_load(
     db: Session = Depends(get_db),
-    user: User = Depends(require_access(F.HC_ASSIGN, "view")),
+    user: User = Depends(require_assign(F.HC_ASSIGN)),
 ):
     """Each contractor's health-check workload, for the assign panel."""
     return contractor_load.contractor_load(QueueContext(db, user), "hc")
@@ -215,7 +215,7 @@ MAX_ASSIGNMENTS = 1000
 @router.get("/assignments", response_model=list[HcAssignmentListItem])
 def list_hc_assignments(
     db: Session = Depends(get_db),
-    user: User = Depends(require_any((F.HC_ASSIGN, F.HC_RESULTS, F.DT_HISTORY), "view")),
+    user: User = Depends(require_assign(F.HC_ASSIGN, F.HC_RESULTS, F.DT_HISTORY)),
 ):
     # ``HcAssignment.tasks`` uses lazy="selectin", so reading a.tasks over the
     # assignments issues a single extra IN-query for all their tasks (not
@@ -273,7 +273,7 @@ def list_hc_assignments(
 def get_hc_assignment(
     assignment_id: int,
     db: Session = Depends(get_db),
-    user: User = Depends(require_any(_BATCH_TABS)),
+    user: User = Depends(require_assign(*_BATCH_TABS)),
 ):
     return hc.build_assignment_out(_load_assignment(db, user, assignment_id))
 
@@ -466,7 +466,7 @@ def queue_reroutes(
 @router.get("/queues/dt-assignment", response_model=list[DtAssignmentRow])
 def queue_dt_assignment(
     db: Session = Depends(get_db),
-    user: User = Depends(require_access(F.DT_ASSIGNMENT, "view")),
+    user: User = Depends(require_assign(F.DT_ASSIGNMENT)),
 ):
     """Confirmed-Ready sites awaiting an official drive-test assignment."""
     return hc_queues.with_villages(db, hc_queues.dt_assignment(db, user))
@@ -819,7 +819,9 @@ def site_history_list(
 
 
 def _assert_site_in_scope(db: Session, user: User, work_item_id: int) -> None:
-    """Same answer for absent and out-of-scope, as everywhere else here."""
+    """Same answer for absent and out-of-scope, as everywhere else here. The
+    assignment owner opens any site they may assign (UEP-114)."""
+    user.assigns_everywhere = is_assignment_owner(user, db)
     if work_item_id not in set(db.execute(visible_work_item_ids(user, db)).scalars()):
         raise HTTPException(404, "Site not found")
 

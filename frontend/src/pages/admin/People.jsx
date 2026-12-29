@@ -7,6 +7,7 @@ import { FEATURE as F, can } from '../../lib/access'
 import RoleAccess from './access/RoleAccess'
 import AdminPage, { PageWait } from './kit/AdminPage'
 import { Go, Pick } from './kit/parts'
+import AssignmentOwnerView from './people/AssignmentOwnerView'
 import PeopleList, { SWITCHED_OFF } from './people/PeopleList'
 import ProvincesView from './people/ProvincesView'
 import { roleChoices } from './people/roles'
@@ -15,8 +16,11 @@ import { usePeople } from './people/usePeople'
 const VIEWS = [
   { value: 'all', label: 'People', need: F.USERS },
   { value: 'provinces', label: 'Provinces', need: F.PROVINCE_ASSIGNMENTS },
+  { value: 'owner', label: 'Assignment owner', need: F.ASSIGNMENT_OWNER },
   { value: 'access', label: 'Access', need: F.ACCESS },
 ]
+
+const VIEW_OF = { provinces: <ProvincesView />, owner: <AssignmentOwnerView />, access: <RoleAccess /> }
 
 function Everyone({ switcher }) {
   const { user } = useAuth()
@@ -52,7 +56,7 @@ export default function People() {
   if (view === 'all') return <Everyone switcher={switcher} />
   return (
     <AdminPage title="People" switcher={switcher}>
-      <div className="adm-place" key={view}>{view === 'provinces' ? <ProvincesView /> : <RoleAccess />}</div>
+      <div className="adm-place" key={view}>{VIEW_OF[view]}</div>
     </AdminPage>
   )
 }

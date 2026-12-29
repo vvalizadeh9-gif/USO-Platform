@@ -15,10 +15,10 @@ export const MONTH = 'mp'
 const REPAIR = 'remediation:'
 
 const STEPS = [
-  ['hc_assign', 'hc', 'main', 'Assign the health check', 'PM or coordinator'],
+  ['hc_assign', 'hc', 'main', 'Assign the health check', 'PM or assignment owner'],
   ['hc_check', 'hc', 'main', 'Do the health check', 'Contractor'],
   ['hc_decide', 'hc', 'main', 'Decide the result', 'PM or coordinator'],
-  ['dt_assign', 'dt', 'main', 'Assign the drive test', 'PM'],
+  ['dt_assign', 'dt', 'main', 'Assign the drive test', 'PM or assignment owner'],
   ['dt_test', 'dt', 'main', 'Do the drive test', 'Contractor'],
   ['dt_review', 'dt', 'main', 'Review the drive test', 'PM or coordinator'],
   ['submit_cycle', 'dt', 'watch', 'Send the next batch to ICT', 'Owner'],

@@ -50,6 +50,10 @@ export const FEATURE = Object.freeze({
   SUBMISSIONS: 'submissions',
   /** Drive test: one per page (UEP-84). */
   HC_ASSIGN: 'hc_assign',
+  /** Assign in all provinces: held only by the assignment owner, a coordinator the PM chooses. */
+  ASSIGN_ALL_PROVINCES: 'assign_all_provinces',
+  /** Admin › People › Assignment owner: choose that coordinator. */
+  ASSIGNMENT_OWNER: 'assignment_owner',
   HC_RESULTS: 'hc_results',
   HC_PROBLEMATIC: 'hc_problematic',
   DT_HISTORY: 'dt_history',

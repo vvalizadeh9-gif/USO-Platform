@@ -33,11 +33,14 @@ function ContractorRow({ contractor: c, added, most, why, on, first, onPick }) {
   )
 }
 
+const ASSIGN_WORDS = { title: 'Assign to', does: 'Assign', idle: 'Tick sites in the list' }
+
 /**
  * The card beside an Assign list: what each contractor holds now, what the
  * ticked sites would add, and the one button that assigns (UEP-83).
+ * `children` are fields above the button; `blocked` while one still waits.
  */
-export default function ContractorCard({ sites, contractors, dueDays, busy, onAssign, onClear }) {
+export default function ContractorCard({ sites, contractors, dueDays, busy, onAssign, onClear, words = ASSIGN_WORDS, blocked = false, children }) {
   const [picked, setPicked] = useState(null)
   const rows = useMemo(() => [...contractors].sort(byLoad), [contractors])
   const suggestion = useMemo(() => suggestionFor(sites, contractors), [sites, contractors])
@@ -45,14 +48,14 @@ export default function ContractorCard({ sites, contractors, dueDays, busy, onAs
   const most = Math.max(1, ...rows.map((c) => c.open)) + Math.max(sites.length, 6)
   const villages = sites.reduce((n, site) => n + villagesToAssign(site), 0)
   const onKeyDown = useRadioKeys()
-  const ready = sites.length > 0 && chosen && !busy
+  const ready = sites.length > 0 && chosen && !busy && !blocked
   const assign = async () => { if (await onAssign(chosen)) setPicked(null) }
 
   return (
-    <WorkCard label="Assign to" className="dta-act"
+    <WorkCard label={words.title} className="dta-act"
       head={(
         <header className="dta-head">
-          <h2>Assign to</h2>
+          <h2>{words.title}</h2>
           <span className="dta-legend"><span><i className="is-basket" />Holds now</span>{sites.length > 0 && <span><i className="is-ink" />New</span>}</span>
         </header>
       )}
@@ -61,11 +64,12 @@ export default function ContractorCard({ sites, contractors, dueDays, busy, onAs
           <p className="dta-foot-line">
             {sites.length
               ? <><span><b>{plural(sites.length, 'site')}</b>, {plural(villages, 'village')}</span><button type="button" className="wk-link" onClick={onClear}>Clear</button></>
-              : 'Tick sites in the list'}
+              : words.idle}
             {sites.length > 0 && dueDays && <span className="is-end">Due {shortDay(new Date(Date.now() + dueDays * DAY_MS))}</span>}
           </p>
+          {children}
           <button type="button" className="ik-main-button" disabled={!ready} aria-busy={busy || undefined} onClick={assign}>
-            {sites.length && chosen ? <>Assign {sites.length} to <Fa>{chosen.name}</Fa></> : 'Assign'}
+            {sites.length && chosen ? <>{words.does} {sites.length} to <Fa>{chosen.name}</Fa></> : words.does}
           </button>
         </>
       )}>

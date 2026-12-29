@@ -162,11 +162,11 @@
   "features": {
     "hc_assign": {
       "view": [
-        "Admin"
+        "Admin",
+        "Coordinator"
       ],
       "edit": [
-        "PM",
-        "Coordinator"
+        "PM"
       ],
       "hidden": [
         "Admin"
@@ -299,11 +299,17 @@
       "hidden": []
     },
     "dt_assignment": {
-      "view": [],
-      "edit": [
-        "PM",
+      "view": [
         "Coordinator"
       ],
+      "edit": [
+        "PM"
+      ],
+      "hidden": []
+    },
+    "assign_all_provinces": {
+      "view": [],
+      "edit": [],
       "hidden": []
     },
     "dt_review": {
@@ -429,6 +435,14 @@
     "signin_settings": {
       "view": [],
       "edit": [
+        "Admin"
+      ],
+      "hidden": []
+    },
+    "assignment_owner": {
+      "view": [],
+      "edit": [
+        "PM",
         "Admin"
       ],
       "hidden": []

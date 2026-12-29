@@ -96,6 +96,16 @@ def coordinator(client):
     return login_as_role(client, _admin(client), "Coordinator")
 
 
+@pytest.fixture
+def assignment_owner(client, pm, coordinator):
+    """The coordinator is the assignment owner for one test (UEP-114)."""
+    uid = client.get(f"{API}/auth/me", headers=coordinator).json()["id"]
+    r = client.put(f"{API}/assignment-owner", headers=pm, json={"user_id": uid})
+    assert r.status_code == 200, r.text
+    yield uid
+    client.put(f"{API}/assignment-owner", headers=pm, json={"user_id": None})
+
+
 def _contractors():
     from app.models.reference import Contractor
 
@@ -204,6 +214,9 @@ def test_each_step_with_a_home_row_shows_homes_number(client, role, request, pm)
     summary = client.get(f"{API}/drive-test/pipeline/summary", headers=h).json()
     home = _home_counts(client, h)
     for step, queue in HOME_ROWS.items():
+        if role == "coordinator" and queue in ("hc_assign", "dt_assign"):
+            assert queue not in home, "only for a person who assigns (UEP-114)"
+            continue
         ticket = home.get(queue, {"count": 0, "late": 0})
         assert summary[step]["count"] == ticket["count"], step
         assert summary[step]["late"] == ticket["late"], step
@@ -390,7 +403,7 @@ def test_hc_assignment_undo_is_refused_once_a_result_is_in(client, pm):
     assert r.json()["detail"] == "Too late to undo; reassign the sites instead."
 
 
-def test_hc_assignment_undo_is_for_the_user_who_made_it(client, pm, coordinator):
+def test_hc_assignment_undo_is_for_the_user_who_made_it(client, pm, coordinator, assignment_owner):
     site = _ready_to_assign(client, pm)[0]
     assignment = _assign_hc(client, pm, [site])
     assert client.post(f"{API}/hc/assignments/{assignment['id']}/undo", headers=coordinator).status_code == 404
@@ -524,7 +537,7 @@ def test_dt_undo_is_refused_once_a_drive_test_is_filed(client, pm):
     assert client.post(f"{API}/work-items/assign/{batch}/undo", headers=pm).status_code == 409
 
 
-def test_dt_undo_is_refused_for_another_user_and_after_two_minutes(client, pm, coordinator):
+def test_dt_undo_is_refused_for_another_user_and_after_two_minutes(client, pm, coordinator, assignment_owner):
     site, _ = _confirmed_site(client, pm)
     batch = _dt_assign(client, pm, site["work_item_id"])["batch_id"]
     assert client.post(f"{API}/work-items/assign/{batch}/undo", headers=coordinator).status_code == 404

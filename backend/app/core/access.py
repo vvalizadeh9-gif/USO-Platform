@@ -40,6 +40,7 @@ from sqlalchemy.orm import Session, object_session
 from app.core.database import get_db
 from app.core.deps import get_current_user
 from app.models.access import (
+    ASSIGN_EVERYWHERE,
     LEVEL_EDIT,
     LEVEL_NONE,
     LEVEL_RANK,
@@ -99,6 +100,9 @@ class Feature(StrEnum):
     HC_PROBLEMATIC = "hc_problematic"
     DT_HISTORY = "dt_history"
     DT_ASSIGNMENT = "dt_assignment"
+    #: UEP-114: the assignment owner, one coordinator who assigns in every
+    #: province. Never a role's; see services/assignment_owner.py.
+    ASSIGN_ALL_PROVINCES = ASSIGN_EVERYWHERE
     DT_REVIEW = "dt_review"
     DT_EVIDENCE = "dt_evidence"
     FIELD_RESULTS = "field_results"
@@ -126,6 +130,8 @@ class Feature(StrEnum):
     USERS = "users"
     ACCESS = "access"
     PROVINCE_ASSIGNMENTS = "province_assignments"
+    #: Admin > Assignment owner (UEP-114): choose that coordinator.
+    ASSIGNMENT_OWNER = "assignment_owner"
     #: Admin > Contractors (UEP-31): who appears in Drive test; add by hand.
     CONTRACTORS = "contractors"
     SLA_POLICIES = "sla_policies"
@@ -380,4 +386,32 @@ def require_any(features: Iterable[str], level: str = LEVEL_VIEW) -> Callable[..
     guard.features = features  # type: ignore[attr-defined]
     guard.level = level  # type: ignore[attr-defined]
     guard.__name__ = f"require_access_{'_or_'.join(f.value for f in features)}_{level}"
+    return guard
+
+
+# --------------------------------------------------------------------------
+# Assigning (UEP-114)
+# --------------------------------------------------------------------------
+def is_assignment_owner(user: User, db: Session | None = None) -> bool:
+    return has(user, Feature.ASSIGN_ALL_PROVINCES, LEVEL_EDIT, db)
+
+
+def may_assign(user: User, page: str, db: Session | None = None) -> bool:
+    """Whether ``user`` assigns on this page: at Edit there, or the owner."""
+    return has(user, page, LEVEL_EDIT, db) or is_assignment_owner(user, db)
+
+
+def require_assign(*pages: str, level: str = LEVEL_VIEW) -> Callable[..., User]:
+    """``require_any`` for the routes that assign and that read what to assign.
+
+    The assignment owner passes too, and sees every province *in this request
+    only* (``User.assigns_everywhere``, read by services/visibility.py). Every
+    other route keeps the owner inside their own provinces.
+    """
+    allowed = require_any((*pages, Feature.ASSIGN_ALL_PROVINCES), level)
+
+    def guard(current_user: User = Depends(allowed), db: Session = Depends(get_db)) -> User:
+        current_user.assigns_everywhere = is_assignment_owner(current_user, db)
+        return current_user
+
     return guard

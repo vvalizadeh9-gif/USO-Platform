@@ -84,6 +84,11 @@ export class AdminServer {
     this.sent = []
   }
 
+  assigning() {
+    const coordinators = this.people.filter((p) => p.role.name === 'Coordinator').map((p) => ({ id: p.id, full_name: p.full_name, provinces: p.provinces.map((q) => q.name) }))
+    return { owner_id: this.ownerId ?? null, coordinators }
+  }
+
   keeperOf(id) { return this.people.find((p) => p.role.name === 'Coordinator' && p.provinces.some((q) => q.id === id)) }
 
   provinceMap(changeId) {
@@ -158,6 +163,8 @@ export class AdminServer {
       case 'GET /reference/roles': return ROLES
       case 'GET /reference/provinces': return PROVINCES.map(({ id: key, name }) => ({ id: key, name }))
       case 'GET /admin/today': return { password_requests: 0, unknown_names: [{ username: 'm.rahimy', tries: 2, last_at: ago(1) }], quiet_accounts: [], cpm_changes: 0, backup: { age_days: 1, waiting: false } }
+      case 'GET /assignment-owner': return this.assigning()
+      case 'PUT /assignment-owner': this.ownerId = body.user_id; return this.assigning()
       case 'GET /admin/users': return this.people
       case 'POST /admin/users': {
         const made = { ...person(this.people.length + 1, 'New', 'Person', 'Viewer', { last_login_at: null }), ...this.fields(body) }
@@ -220,7 +227,7 @@ export class AdminServer {
 /** Signs `user` in and answers the Admin pages from `server`. */
 export async function openAdmin(page, path, { user = ADMIN, server = new AdminServer() } = {}) {
   await signIn(page, user)
-  await page.route(/\/api\/v1\/(admin|data-import|reference\/(roles|provinces))/, (route) => {
+  await page.route(/\/api\/v1\/(admin|assignment-owner|data-import|reference\/(roles|provinces))/, (route) => {
     const request = route.request()
     const url = new URL(request.url())
     if (url.pathname.includes('/admin/activity')) return route.fallback()

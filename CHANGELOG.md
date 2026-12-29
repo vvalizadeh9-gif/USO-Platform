@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **UEP-114: one assignment owner, and assigning from a pasted list.** User note: "i want to choose one coordinator as owner of assignment, so that he/she could have access to all provinces", "there should be a box to assign as bulk, list of sites as site id-site type"
+  - **Assignment owner.** Admin, People, *Assignment owner*: the PM (or an Admin) chooses one coordinator. That person assigns health checks and drive tests in all provinces, for the two Assign pages only; everything else stays in their own provinces. A new owner replaces the old one, and *Undo* gives it back. When the owner gets another role or is switched off, there is no owner until a new one is chosen.
+  - **The other coordinators only see the progress** of their own provinces on both Assign pages: how many sites wait, who holds them, and who assigns. Reviewing results and drive tests is unchanged.
+  - **Paste a list.** Up to 500 lines of `Site ID-Site type`, or two columns from Excel. Each line says at once whether it can be assigned, or why not. The good ones go to one contractor with one press; the rest stay in the box.
+  - **With contractors.** The PM and the owner can move sites that a contractor holds to another one, with a reason. All of them move or none. The round and the villages stay, and the new contractor's days start again.
+  - Two people who assign the same site for a health check at the same moment can no longer both succeed.
+  - **Deploy:** backend and frontend images together; one migration (`d6a9f3c1e8b4`), no environment change. **Choose the owner right after the deployment:** until then only the PM can assign.
+
 - **UEP-113: what the CPM changed.** User note: "change from last CPM as summary", "per site change, per village change", "keep the history as well"
   - **Admin > Data > What changed.** Every CPM file is compared with the CPM file before it. The totals per site type and per village type (before, added, removed, new type, now) and how many other values changed. A number opens its sites or villages, a site opens its own story through every file, and Excel saves the list.
   - **Decide first.** The PM takes the CPM value or keeps ours on this page too. Bring in shows the same totals behind *See it by type*.

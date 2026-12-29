@@ -2161,14 +2161,39 @@ already decided (409), and is all or nothing.
   `All`, with the list's `q` and `province_id`. This was chosen over adding a
   counts field because the list answers a bare array.
 
-### Reassign: not built
+### Assignment owner, pasted list, move (UEP-114)
 
-No reassign endpoint exists, so the Reassign button on late rows in steps 2
-and 5 is not shown. A `POST /hc/tasks/{id}/reassign` (and a drive-test
-equivalent) would need to: refuse a task with a result; close the task on the
-old assignment and open one on a new assignment for the chosen contractor,
-keeping the round; recompute the stage; write an audit entry; and decide
-whether the SLA clock restarts. That last point is a product decision.
+**Who assigns.** `hc_assign` and `dt_assignment` at edit: the PM. Coordinators
+have them at view. One coordinator more assigns, in every province: the holder
+of `assign_all_provinces`. No role can hold that feature. It is one row in
+`user_feature_overrides`, and the partial unique index
+`uq_one_assignment_owner` allows one row for it in the whole table. It is
+written only by `services/assignment_owner.py` (`PUT /assignment-owner`, for
+`assignment_owner` at edit); the Access pages neither list it nor accept it.
+A change of role or status releases it.
+
+**The scope is of the request, not of the person.** An assign route depends on
+`core.access.require_assign(page)`, which lets in who has the page at edit, or
+the owner; for the owner it sets `User.assigns_everywhere` on that request's
+user, and `visibility.visible_province_ids` then gives every province. No other
+route sets it, so the owner's results, reviews, Explorer and reports stay in
+their own provinces. Home counts the owner's assign queues inside
+`visibility.assigning_everywhere(user)`.
+
+**Pasted list.** `POST /assignments/check` `{process, lines}` (at most 500)
+answers per line `ready`, `blocked` with a reason, or `repeated`, and saves
+nothing. Ready means the site is in the Assign list itself (`assign_check` asks
+the same queue), so the two cannot disagree. Assigning uses the endpoints that
+were there. `POST /hc/assignments` now locks the sites as the drive-test one
+does, so the second of two people gets a 409.
+
+**Move.** `GET /assignments/with-contractors?process=hc|dt` and
+`POST /assignments/move` `{process, work_item_ids, contractor_id, reason}`, for
+`reassign_work` at edit or the owner. All or nothing: a site whose result came
+in the meantime refuses the move (409). Moved health checks make one new batch,
+and an old batch left empty is deleted. The round and the villages are kept,
+the contractor's clock starts again, and the reason is in the audit entry.
+There is no Undo; move the sites back.
 
 ### Not changed
 
@@ -3130,7 +3155,8 @@ distinct models and they are never mixed:
    contractor is defined by what is assigned to them. They keep seeing sites
    they have *ever* held, so their history does not silently empty out.
 3. **Staff roles** see sites in the provinces they have been granted, unless
-   they are marked as seeing all provinces (typically Admin and PM).
+   they are marked as seeing all provinces (typically Admin and PM). The
+   assignment owner sees every province on the assign routes only (UEP-114).
 
 **One read-only exception:** Explorer and the header search use
 `explorer_work_item_ids`, which is this same scope except for the roles in the

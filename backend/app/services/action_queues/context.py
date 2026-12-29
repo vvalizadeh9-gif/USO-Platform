@@ -14,6 +14,7 @@ from functools import cached_property
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.access import is_assignment_owner
 from app.models.reference import Contractor, Province, User
 from app.models.workitem import Site, WorkItem
 from app.services.action_queues.types import (
@@ -26,6 +27,7 @@ from app.services.action_queues.types import (
 )
 from app.core.deps import TEAM_BASKET_ROLES
 from app.services.health_check import scoped_work_items
+from app.services.visibility import assigning_everywhere
 
 
 def board_role(user: User) -> str | None:
@@ -74,6 +76,15 @@ class QueueContext:
     def work_items(self) -> list[WorkItem]:
         """This user's scoped work items, with the graph the HC/DT queues read."""
         return scoped_work_items(self.db, self.user)
+
+    @cached_property
+    def assignable_work_items(self) -> list[WorkItem]:
+        """The same for the queues of sites to assign: every province for the
+        assignment owner (UEP-114)."""
+        if self.user.sees_all_provinces or not is_assignment_owner(self.user, self.db):
+            return self.work_items
+        with assigning_everywhere(self.user):
+            return scoped_work_items(self.db, self.user)
 
     @cached_property
     def ready_villages(self) -> list:

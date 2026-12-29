@@ -155,6 +155,10 @@ class User(Base):
 
     __tablename__ = "users"
 
+    #: Not a column. Set for one request by ``core.access.require_assign``: the
+    #: assignment owner reads every province there, and nowhere else (UEP-114).
+    assigns_everywhere = False
+
     id: Mapped[int] = mapped_column(primary_key=True)
     username: Mapped[str] = mapped_column(String(80), unique=True, nullable=False)
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)

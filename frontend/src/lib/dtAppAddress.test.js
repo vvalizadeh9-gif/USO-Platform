@@ -9,6 +9,8 @@ const open = (url) => {
 describe('the addresses of the Drive test app', () => {
   it.each([
     ['/health-check', { tab: 'assign', view: '' }],
+    ['/health-check?tab=assign&view=paste', { tab: 'assign', view: 'paste' }],
+    ['/drive-test?tab=assign&view=move', { tab: 'assign', view: 'move' }],
     ['/health-check?tab=checks', { tab: 'checks', view: 'decide' }],
     ['/health-check?tab=checks&view=open&late=1', { tab: 'checks', view: 'open', late: true }],
     ['/health-check?tab=checks&batch=12', { tab: 'checks', batch: 12 }],

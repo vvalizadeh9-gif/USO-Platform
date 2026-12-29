@@ -6,12 +6,15 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { forgetReasons } from '../lib/reasons'
 import { ToastProvider } from '../context/ToastContext'
 import * as D from '../../e2e/dtAppFixtures.js'
+import * as ASG from '../../e2e/assignFixtures.js'
 import * as W from '../../e2e/workFixtures.js'
 
 const LISTS = {
   '/drive-test/pipeline/summary': W.pipelineSummary,
   '/hc/contractors/load': W.contractorLoad,
   '/drive-test/contractors/load': W.contractorLoad,
+  '/assignment-owner/name': ASG.ownerName,
+  '/assignments/with-contractors': (url) => ASG.heldSites(new URL(url).searchParams.get('process')),
   '/hc/basket': W.hcBasket.slice(0, 40),
   '/hc/queues/dt-assignment': W.dtAssignment,
   '/hc/queues/remediations': W.remediations,

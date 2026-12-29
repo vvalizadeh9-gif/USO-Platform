@@ -21,7 +21,9 @@ The safety rules, enforced here and tested in tests/test_feature_access.py:
    UEP-24 F10.
 4. **Expired exceptions** stop working at once (core/access.py ignores them)
    and the daily job deletes them, logging each.
-5. **Explicit grants only.** Nothing is granted implicitly -- the Admin role
+5. **One assignment owner** (UEP-114). "Assign in all provinces" is given only
+   by services/assignment_owner.py, never by a role or a tick here.
+6. **Explicit grants only.** Nothing is granted implicitly -- the Admin role
    gets workflow edit features only by a tick like any other role.
 """
 from __future__ import annotations
@@ -118,6 +120,10 @@ def _check_level(info: FeatureInfo | None, key: str, level: str) -> None:
 
 def _check_scope_rules(label_of: dict[str, FeatureInfo], scope: str, key: str, level: str,
                        who: str) -> None:
+    if key == Feature.ASSIGN_ALL_PROVINCES and level != LEVEL_NONE:
+        raise AccessRuleError(
+            "One coordinator assigns in all provinces. Choose that person in Admin, Assignment owner."
+        )
     if key in OUTCOME_FEATURES and level == LEVEL_EDIT and scope not in OUTCOME_SCOPES:
         raise AccessRuleError(
             f"{who} has data area '{scope}', so it can't get Edit on "
@@ -366,6 +372,13 @@ def set_override(db: Session, user: User, key: str, *, level: str, reason: str,
         if expires_at <= datetime.now(timezone.utc):
             raise AccessRuleError("The expiry date must be in the future.")
     validate_override(db, user, key, level)
+    return write_override(db, user, key, level=level, reason=reason, actor=actor, expires_at=expires_at)
+
+
+def write_override(db: Session, user: User, key: str, *, level: str, reason: str,
+                   actor: User, expires_at: datetime | None = None) -> UserFeatureOverride:
+    """Save and record an exception that is already checked: here, or by
+    services/assignment_owner.py, which has its own rules."""
     before_level = access.effective_level(user, key, db)
     row = overrides_for(db, user.id).get(key)
     old = _override_value(row)
@@ -399,6 +412,8 @@ def set_levels(db: Session, user: User, levels: dict[str, str], *, actor: User,
         level = levels.get(row["key"])
         if level is None:
             continue
+        if row["key"] == Feature.ASSIGN_ALL_PROVINCES and level == row["effective"]:
+            continue  # Theirs already, and not this page's to give again.
         if level == row["role_level"]:
             remove_override(db, user, row["key"], actor=actor, reason=reason)
         elif row["effective"] != level or reason or expires_at:

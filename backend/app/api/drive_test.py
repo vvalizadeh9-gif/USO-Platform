@@ -33,7 +33,7 @@ from sqlalchemy.orm import Session
 
 from app.api.exports import recorded
 from app.api.work_items import MAX_EXPORT_ROWS
-from app.core.access import Area, Feature as F, require_access
+from app.core.access import Area, Feature as F, require_access, require_assign
 from app.core import jalali
 from app.core.database import get_db
 from app.core import audit_actions
@@ -713,7 +713,7 @@ def _points(rows: list[dict]) -> list[ChartPoint]:
 @router.get("/pipeline/summary", response_model=PipelineSummary)
 def pipeline_summary(
     db: Session = Depends(get_db),
-    user: User = Depends(require_access(F.DT_ASSIGNMENT, "view")),
+    user: User = Depends(require_assign(F.DT_ASSIGNMENT)),
 ):
     """The Health check → Drive test strip: each step's count, late count,
     oldest wait and SLA. Counted by the queue service Home and the rail read,
@@ -724,7 +724,7 @@ def pipeline_summary(
 @router.get("/contractors/load", response_model=list[ContractorLoadRow])
 def dt_contractor_load(
     db: Session = Depends(get_db),
-    user: User = Depends(require_access(F.DT_ASSIGNMENT, "view")),
+    user: User = Depends(require_assign(F.DT_ASSIGNMENT)),
 ):
     """Each contractor's drive-test workload, for the assign panel."""
     return contractor_load.contractor_load(QueueContext(db, user), "dt")

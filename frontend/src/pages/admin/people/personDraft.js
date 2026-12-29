@@ -1,3 +1,4 @@
+import { GIVEN_ELSEWHERE } from '../access/apps'
 import { ALL, englishName, idsOf } from '../kit/provinces'
 import { MIN_PASSWORD } from './newPassword'
 import { HAS_COMPANY, firmPlaces, isHeld, picksPlaces } from './usePeople'
@@ -15,7 +16,7 @@ export const newPerson = (firm, contractorRole) => (firm && contractorRole
   ? { ...EMPTY, choice: contractorRole.name, roleId: contractorRole.id, firm } : EMPTY)
 
 /** The tabs where someone differs from the role: `{ tab: level }`. */
-export const ownOf = (access) => Object.fromEntries((access?.features ?? []).filter((f) => f.effective !== f.role_level).map((f) => [f.key, f.effective]))
+export const ownOf = (access) => Object.fromEntries((access?.features ?? []).filter((f) => f.effective !== f.role_level && !GIVEN_ELSEWHERE.has(f.key)).map((f) => [f.key, f.effective]))
 
 const isHeldIn = (p, role) => Boolean(p.held) && role.data_scope_type === 'all'
 /** Where they work, as it follows from the role. */
