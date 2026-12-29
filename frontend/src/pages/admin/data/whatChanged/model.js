@@ -18,7 +18,8 @@ export const cpmWord = (type) => (VILLAGE_TYPES[type] ? type : null)
 /** The name of every value that is compared. */
 export const FIELDS = {
   stage: 'Stage', on_air: 'On air date', technology: 'Technology', power: 'Power', site_contractor: 'Site contractor',
-  plan: 'Monthly plan', ict: 'ICT result', cra: 'CRA result', households: 'Households',
+  plan: 'Monthly plan', project: 'Project', equipment: 'Equipment', referral: 'Referral letter', province: 'Province',
+  ict: 'ICT result', ict_letter: 'ICT letter', cra: 'CRA result', cra_letter: 'CRA letter', households: 'Households', population: 'Population',
 }
 
 /** What the page counts, and where a comparison holds it. */
@@ -38,6 +39,8 @@ export const STATES = {
   kept: 'UEP keeps its own value',
   stays: 'Still in UEP, not in the CPM',
   outside: 'Not used in UEP',
+  later: 'Asked with the next CPM file',
+  unanswered: 'Not answered before the erase',
 }
 
 const sumOf = (rows, key) => rows.reduce((sum, row) => sum + row[key], 0)

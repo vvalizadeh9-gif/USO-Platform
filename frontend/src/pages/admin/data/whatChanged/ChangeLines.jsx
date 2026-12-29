@@ -6,7 +6,7 @@ const TONES = { added: 'is-added', removed: 'is-removed' }
 function fromTo(change) {
   if (change.kind === 'added') return [null, typeName(change.type)]
   if (change.kind === 'removed') return [typeName(change.type), null]
-  if (change.kind === 'moved') return ['Another site', change.site_code]
+  if (change.kind === 'moved') return [change.old, change.new]
   return valuesOf(change)
 }
 

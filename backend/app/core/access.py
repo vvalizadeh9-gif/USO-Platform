@@ -140,6 +140,8 @@ class Feature(StrEnum):
     CPM_IMPORT = "cpm_import"
     IMPORT_HISTORY = "import_history"
     CPM_CHANGE_REQUESTS = "cpm_change_requests"
+    #: Admin > Data > What changed (UEP-113): one CPM file against the last.
+    CPM_CHANGES = "cpm_changes"
     #: Admin > Data import (UEP-29): drive test and acceptance from Excel.
     DATA_IMPORT = "data_import"
     MOJRI_UPLOAD = "mojri_upload"

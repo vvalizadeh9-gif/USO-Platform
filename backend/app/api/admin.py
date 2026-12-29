@@ -54,6 +54,7 @@ from app.schemas import (
 )
 from app.services.action_queues.sla import category_sla_days
 from app.services.audit import record_audit
+from app.services.cpm_comparison import store as cpm_comparison
 from app.services.cpm_import import CpmImportService
 from app.services import (
     evidence_store,
@@ -317,6 +318,7 @@ def _decide_change(db: Session, cr_id: int, decision: str, user: User) -> None:
     cr.status = decision
     cr.decided_by = user.id
     cr.decided_at = datetime.now(timezone.utc)
+    cpm_comparison.answered(db, cr, decision)
     record_audit(
         db, user_id=user.id,
         action=(

@@ -73,19 +73,19 @@ function OneFile({ file, province, changes, waiting, onDecided }) {
   )
 }
 
-/** The answers the newest file still waits for, on the sites that are shown. */
-function useWaiting(isNewest, changes) {
+/** The answers the newest file still waits for; with a province, those of its sites. */
+function useWaiting(isNewest, province, changes) {
   const { user } = useAuth()
   const { data, reload } = useReads(isNewest && can(user, F.CPM_CHANGE_REQUESTS, 'edit') ? [{ url: '/admin/cpm/change-requests' }] : [])
   const sites = new Set((changes ?? []).map((c) => c.site_code))
-  return { waiting: (data?.[0] ?? []).filter((c) => sites.has(c.site_code)), reload }
+  return { waiting: (data?.[0] ?? []).filter((c) => !province || sites.has(c.site_code)), reload }
 }
 
 /** Admin > Data > What changed: a CPM file against the CPM file before it. */
 export default function WhatChanged({ files, fileId, province, error, onRetry }) {
   const file = files?.find((f) => f.id === fileId) ?? files?.[0]
   const { data, error: refused, reload } = useReads(file ? [{ url: `/admin/cpm/comparisons/${file.id}/changes`, params: province ? { province } : {} }] : [])
-  const { waiting, reload: askAgain } = useWaiting(Boolean(file) && file === files[0], data?.[0])
+  const { waiting, reload: askAgain } = useWaiting(Boolean(file) && file === files[0], province, data?.[0])
   if (!files) return <PageWait error={error} onRetry={onRetry} />
   if (!file) return <section className="adm-card wc-empty"><p>No CPM file came in yet. The first one is what the next is compared with.</p></section>
   if (!data) return <PageWait error={refused} onRetry={reload} />

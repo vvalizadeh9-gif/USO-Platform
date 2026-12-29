@@ -68,11 +68,13 @@ export default function Data() {
   const showChanged = (more) => show('changed', { file: params.get('file'), province, ...more })
   const cpmFiles = compared.data?.[0]
   const uploads = meets(user, UPLOADS)
+  // An import is compared a moment after an upgrade, so it may not be there yet.
+  const comparedOf = (importId) => cpmFiles?.find((f) => f.import_id === importId)?.id
   return (
     <AdminPage title="Data" switcher={views.length > 1 && <WordSwitch label="Show" options={views} value={view} onChange={(next) => show(next)} />}
       filters={view === 'changed' && cpmFiles?.length > 0 && <ChangedFilters files={cpmFiles} fileId={params.get('file')} province={province} onChange={showChanged} />}>
       <div className="adm-place is-fit">
-        {view === 'history' && <History {...files} onWhatChanged={can(user, F.CPM_CHANGES) ? (id) => show('changed', { file: id }) : null} />}
+        {view === 'history' && <History {...files} comparedOf={comparedOf} onWhatChanged={(id) => show('changed', { file: id })} />}
         {view === 'changed' && <WhatChanged files={cpmFiles} fileId={Number(params.get('file'))} province={province} error={compared.error} onRetry={compared.reload} />}
         {view === 'in' && (
           <div className={`up-page${uploads ? '' : ' is-templates'}`}>

@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **UEP-113: what the CPM changed.** User note: "change from last CPM as summary", "per site change, per village change", "keep the history as well"
+  - **Admin > Data > What changed.** Every CPM file is compared with the CPM file before it. The totals per site type and per village type (before, added, removed, new type, now) and how many other values changed. A number opens its sites or villages, a site opens its own story through every file, and Excel saves the list.
+  - **Decide first.** The PM takes the CPM value or keeps ours on this page too. Bring in shows the same totals behind *See it by type*.
+  - **Read by meaning.** A date, a space or a letter typed another way is not a change. A site that got its ID, or a village that moved to another site, is one line and not one removed and one added.
+  - **What UEP did** is said where it is not simply taken over: waits for an answer, PM kept the old value, UEP keeps its own value, still in UEP but not in the CPM.
+  - **The history stays.** The CPM files that are already kept are compared too, by the backend's hourly job. *Erase CPM data* keeps the history; *Erase all data* removes it.
+  - **Who:** Admin and PM see everything, a coordinator their own provinces. New access "What the CPM changed".
+  - **Deploy:** backend and frontend images together; one migration (`c8f3d1a6e5b9`), no environment change. The older files appear a few minutes after the start.
+
 - **UEP-112: Modify record.** User note: "correct should be modify", "a menu appear in the left of our screen not in that right side bar"
   - **Correct record is now Modify record**, in the site page, the list, the panel, Site history and the messages.
   - **Lists stay inside the side panel.** Some site contractors in CPM have names of more than 100 letters, which made the list wider than the panel and moved it over the page. A long name now takes a second line. The same for every list in a side panel.

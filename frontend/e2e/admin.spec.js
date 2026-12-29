@@ -190,6 +190,42 @@ test('the CPM file is sent once, brought in, and then stands in History', async 
   expect(found.violations).toEqual([])
 })
 
+test('What changed: decide first, then every number opens its list', async ({ page }) => {
+  const server = new AdminServer().compareCpm()
+  await openAdmin(page, '/admin/data?view=changed', { user: PM, server })
+  await page.getByRole('region', { name: 'To decide' }).getByRole('button', { name: /^Keep/ }).first().click()
+  await button(page, 'Keep all 1').click()
+  await expect(said(page)).toContainText('The sites are up to date')
+  expect(sentTo(server, 'POST /admin/cpm/change-requests/decide')).toEqual([{ decisions: [{ id: 71, decision: 'Ignored' }] }])
+
+  const list = page.getByRole('region', { name: 'All changes' })
+  await button(page, 'Added, New Site: +2').click()
+  await expect(list.getByRole('row')).toHaveCount(3)
+  await button(page, 'Villages').click()
+  await expect(list).toContainText('Satellite')
+  await list.getByRole('button', { name: 'چاه مسافر' }).click()
+  await expect(page.getByRole('dialog', { name: 'Changes of چاه مسافر' })).toContainText('Approved')
+  await page.keyboard.press('Escape')
+  const found = await new AxeBuilder({ page }).include('main').analyze()
+  expect(found.violations).toEqual([])
+})
+
+for (const viewport of [{ width: 1280, height: 720 }, { width: 1440, height: 900 }, { width: 1920, height: 1080 }]) {
+  test(`What changed fits ${viewport.width}×${viewport.height}`, async ({ page }) => {
+    await page.setViewportSize(viewport)
+    await openAdmin(page, '/admin/data?view=changed', { server: new AdminServer().compareCpm() })
+    for (const name of ['Sites', 'Villages']) {
+      await button(page, name).click()
+      await expect(page.getByRole('region', { name: 'All changes' })).toBeVisible()
+      const over = await page.evaluate(() => {
+        const wide = (el) => el.scrollWidth - el.clientWidth
+        return [wide(document.scrollingElement), document.scrollingElement.scrollHeight - window.innerHeight, ...[...document.querySelectorAll('.wc-scroll, .wc-totals')].map(wide)]
+      })
+      expect(Math.max(...over)).toBeLessThanOrEqual(0)
+    }
+  })
+}
+
 test('erasing needs the typed words', async ({ page }) => {
   const server = await openAdmin(page, '/admin/system?view=erase')
   await button(page, 'Erase all data').click()
@@ -220,11 +256,15 @@ test('a Viewer reads Access and Contractors and can change nothing', async ({ pa
   await expect(button(page, 'Add a contractor')).toHaveCount(0)
 })
 
-test('a coordinator is turned away from every Admin page', async ({ page }) => {
-  for (const [, path] of [PAGES[0], PAGES[1], PAGES[6], PAGES[10]]) {
+test('a coordinator is turned away from the Admin pages, but What changed', async ({ page }) => {
+  for (const [, path] of [PAGES[0], PAGES[1], PAGES[6]]) {
     await openAdmin(page, path, { user: COORDINATOR })
     await expect(page.getByText("You don't have access to this page")).toBeVisible()
   }
+  await openAdmin(page, '/admin/data', { user: COORDINATOR, server: new AdminServer().compareCpm() })
+  await expect(page.getByRole('region', { name: 'All changes' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'To decide' })).toHaveCount(0)
+  await expect(page.locator('input[type=file]')).toHaveCount(0)
 })
 
 for (const [width, height] of [[1440, 900], [1366, 768]]) {
