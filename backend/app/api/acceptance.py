@@ -19,6 +19,7 @@ from app.core import audit_actions, jalali
 from app.core.access import RESULTS_TAB, VALIDATION_TAB, Area, Feature as F, check, require_access, require_any
 from app.core.database import get_db
 from app.core.deps import PM, get_current_user
+from app.core.streaming import disposition
 from app.models.reference import Province, User
 from app.schemas import (
     AcceptanceAnalysis,
@@ -1518,12 +1519,7 @@ def download_evidence(
         # removes the need to rely on them.
         media_type=evidence_store.media_type_for(record.stored_path),
         headers={
-            # Quotes escaped so a filename containing one cannot break out of
-            # the header value.
-            "Content-Disposition":
-                'attachment; filename="'
-                + record.original_filename.replace('"', "'")
-                + '"'
+            "Content-Disposition": disposition(record.original_filename),
         },
     )
 

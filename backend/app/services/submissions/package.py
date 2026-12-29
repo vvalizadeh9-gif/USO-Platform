@@ -13,7 +13,6 @@ about 2 GB the package is split into parts by province.
 """
 from __future__ import annotations
 
-import io
 import zipfile
 from collections import defaultdict
 from collections.abc import Iterator
@@ -100,7 +99,7 @@ def _problem(db: Session, report: DriveTestEvidence | None) -> str | None:
     if report is None:
         return NO_SSV
     try:
-        with zipfile.ZipFile(io.BytesIO(evidence_store.read(db, report.stored_path))) as archive:
+        with evidence_store.open_file(db, report.stored_path) as file, zipfile.ZipFile(file) as archive:
             return None if ict_files(archive) else NO_ICT
     except (zipfile.BadZipFile, evidence_store.FileMissing):
         return NO_ICT
@@ -228,7 +227,7 @@ def _open_report(db: Session, report: DriveTestEvidence | None) -> zipfile.ZipFi
     if report is None:
         return None
     try:
-        return zipfile.ZipFile(io.BytesIO(evidence_store.read(db, report.stored_path)))
+        return zipfile.ZipFile(evidence_store.open_file(db, report.stored_path, release=True))
     except (zipfile.BadZipFile, evidence_store.FileMissing):
         return None
 

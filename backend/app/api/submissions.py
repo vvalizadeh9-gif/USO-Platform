@@ -26,6 +26,7 @@ from app.core.access import Feature as F
 from app.core.access import require_access
 from app.core.deps import COORDINATOR, get_current_user
 from app.core.jalali import parse_day, tehran_today
+from app.core.streaming import disposition, send_file
 from app.models.reference import Province, Role, User
 from app.models.submission import SubmissionSettings
 from app.services import evidence_store, kpi
@@ -172,8 +173,7 @@ def letter_file(file_id: int, db: Session = Depends(get_db), _: User = Depends(r
         content=content,
         media_type=evidence_store.media_type_for(record.stored_path),
         headers={
-            "Content-Disposition":
-                'attachment; filename="' + record.original_filename.replace('"', "'") + '"',
+            "Content-Disposition": disposition(record.original_filename),
             "X-Content-Type-Options": "nosniff",
         },
     )
@@ -244,10 +244,7 @@ def _send_package(db: Session, user: User, chosen: share.Selection, number: int,
     _audit(db, user, audit_actions.EVIDENCE_DOWNLOADED, entity_id,
            {"package": part.name, "link_id": link_id, **villages_in})
     db.commit()
-    return StreamingResponse(
-        part.stream(), media_type="application/zip",
-        headers={"Content-Disposition": f'attachment; filename="{part.name}"'},
-    )
+    return send_file(part.stream(), part.name)
 
 
 @router.post("/share")

@@ -237,6 +237,12 @@ class Settings(DatabaseSettings):
     max_requests_at_once: int = 6
     max_uploads_at_once: int = 6
     request_wait_seconds: int = 60
+    # Large files being sent to people. Each holds one piece in memory and a
+    # database connection only while it reads the next, so they are not in the 14.
+    max_downloads_at_once: int = 6
+    # Site ZIPs are checked one at a time in each worker. The ones behind wait
+    # this long: less than nginx's 600 seconds.
+    check_wait_seconds: int = 540
 
     # First admin bootstrapped on startup.
     #

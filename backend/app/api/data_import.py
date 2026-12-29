@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.core import jalali
+from app.core.streaming import disposition
 from app.core.access import Feature as F
 from app.core.access import require_access
 from app.core.database import get_db
@@ -30,11 +31,10 @@ MAX_MB = 20
 
 
 def _download(content: bytes, filename: str, media_type: str = XLSX) -> Response:
-    safe = filename.replace('"', "'")
     return Response(
         content=content, media_type=media_type,
         headers={
-            "Content-Disposition": f'attachment; filename="{safe}"',
+            "Content-Disposition": disposition(filename),
             "X-Content-Type-Options": "nosniff",
             "Cache-Control": "private, no-store",
         },

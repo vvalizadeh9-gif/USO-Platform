@@ -3533,6 +3533,14 @@ connections), so a request that got in never waits for a connection. `/tmp`
 must hold the uploads of every worker at once (6 x 2 x 50 MB). Health checks
 do not wait.
 
+Two more lines (UEP-116), so that long work never takes a page's place: the
+check of a site ZIP, one at a time in each worker, and `MAX_DOWNLOADS_AT_ONCE`
+large files being sent. Large files are never whole in memory:
+`evidence_store.store_pieces` writes 8 MB pieces that PostgreSQL joins, and
+`evidence_store.open_file` fetches what is read, giving its connection back in
+between. `core/streaming.send_file` sends them with `X-Accel-Buffering: no`;
+without it nginx spools the answer to its 64 MB `/tmp` and cuts it off there.
+
 **Who holds a site.** Whoever changes a site's assignment calls
 `dt_workflow.lock_sites` first and reads the site after it, and closes the old
 assignment with `hand_over` before adding the next:
