@@ -19,6 +19,7 @@ from app.core import audit_actions
 from app.models.acceptance import CpmChangeRequest
 from app.models.cpm_acceptance import CpmAcceptanceRecord
 from app.models.workitem import Village, WorkItem
+from app.services import cpm_kept
 from app.services.audit import record_audit
 from app.services.cpm_columns import is_pure_target, is_unnumbered
 from app.services.drive_test_analytics import is_dt_done
@@ -50,6 +51,7 @@ def _apply_requested_tech(db: Session, cr: CpmChangeRequest) -> None:
     wi = db.get(WorkItem, cr.work_item_id)
     if wi is not None:
         wi.requested_technology = cr.new_value
+        cpm_kept.forget_technology(db, wi.id)
 
 
 def _apply_site_type(db: Session, cr: CpmChangeRequest) -> None:
@@ -116,6 +118,7 @@ def _apply_village_qty(db: Session, cr: CpmChangeRequest, user_id: int | None = 
             for acc in list(village.acceptances):
                 db.delete(acc)
             db.execute(delete(CpmAcceptanceRecord).where(CpmAcceptanceRecord.village_id == village.id))
+            cpm_kept.forget_village(db, village.id)
             db.delete(village)
 
     db.flush()

@@ -35,6 +35,7 @@ from app.services import explorer_list as L
 from app.services.explorer import SiteForbidden, SiteNotFound, site_record
 from app.services.explorer_letters import opened_file
 from app.services.explorer_village_history import village_history
+from app.services.record_corrections.scope import may_correct
 from app.services.site_events import site_events
 from app.services.work_item_export import build_workbook
 
@@ -184,7 +185,7 @@ def get_site_record(
 ) -> dict:
     """One site's record: passport, journey, acceptance and village history."""
     try:
-        return site_record(db, user, work_item_id)
+        return {**site_record(db, user, work_item_id), "may_correct": may_correct(db, user, work_item_id)}
     except SiteNotFound:
         raise HTTPException(status_code=404, detail="Site not found") from None
     except SiteForbidden:

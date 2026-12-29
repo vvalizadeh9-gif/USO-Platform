@@ -2,11 +2,13 @@ import { useEffect, useRef } from 'react'
 import Glyph from '../../components/insights-kit/Glyph'
 import { InsightsFailed } from '../../components/insights-kit/PageStates'
 import { formatGregorian } from '../../lib/dates'
+import { provinceName } from '../../lib/provinceNames'
 import { plural } from './explorerModel'
 import { blocksOf, describe, ofVillage } from './historyModel'
 import LetterButton from './LetterButton'
 
 const LAST_IN_TURN = 16
+const told = (change, value) => (change.name === 'Province' ? provinceName(value) : value)
 
 function EventLine({ event, index, inVillage, letter, onLetter }) {
   const { icon, tone, text, by } = describe(event)
@@ -22,6 +24,12 @@ function EventLine({ event, index, inVillage, letter, onLetter }) {
         {where && <small>{where}</small>}
         {letter ? <LetterButton letter={letter} onOpen={onLetter} /> : event.letter && <small dir="ltr">{event.letter.number}</small>}
       </p>
+      {event.changes?.length > 0 && (
+        <div className="xp-corrected">
+          <ul>{event.changes.map((c) => <li key={c.name}><b>{c.name}</b> <s dir="auto">{told(c, c.from)}</s> to <em dir="auto">{told(c, c.to)}</em></li>)}</ul>
+          <q dir="auto">{event.reason}</q>
+        </div>
+      )}
     </li>
   )
 }

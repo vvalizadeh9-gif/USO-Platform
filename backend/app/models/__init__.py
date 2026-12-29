@@ -84,8 +84,11 @@ from app.models.workitem import (
 )
 from app.models.workflow_reason import WorkflowReason
 from app.models.notification_read import NotificationRead
+from app.models.record_correction import CpmKeptValue, RecordCorrection
 
 __all__ = [
+    "CpmKeptValue",
+    "RecordCorrection",
     "BudgetFile",
     "WorkflowReason",
     "NotificationRead",

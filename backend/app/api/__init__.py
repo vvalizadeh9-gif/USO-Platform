@@ -17,6 +17,7 @@ from app.api import (
     drive_test,
     dt_app,
     explorer,
+    explorer_corrections,
     gaps,
     health_check,
     home,
@@ -44,6 +45,7 @@ api_router.include_router(auth.router)
 api_router.include_router(access.router)
 api_router.include_router(work_items.router)
 api_router.include_router(explorer.router)
+api_router.include_router(explorer_corrections.router)
 api_router.include_router(workflow.router)
 api_router.include_router(health_check.router)
 api_router.include_router(drive_test.router)

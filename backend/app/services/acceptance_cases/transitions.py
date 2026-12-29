@@ -229,3 +229,14 @@ def correct(db: Session, case: AcceptanceCase, actor: User, verdict: str, *, cat
     # The column's default is cut to the second, so a correction made at once
     # would stand before the result it corrects.
     event.created_at = _now()
+
+
+def realign(db: Session, case: AcceptanceCase, actor: User, verdict: str, reason: str) -> None:
+    """The site is asked for other technologies now, so its letters answer
+    more or less than before (UEP-110). Nothing happens where they do not."""
+    state = _STATE_OF.get(verdict, STATE_WAITING)
+    if state == case.state:
+        return
+    owner = {STATE_WAITING: BASKET_CONTRACTOR, STATE_REJECTED: case.basket_role}.get(state)
+    _enter(case, state, owner, case.category_id if state == STATE_REJECTED else None)
+    comment(db, case, actor, reason, meta={"record_correction": True})

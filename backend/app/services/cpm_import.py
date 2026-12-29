@@ -44,6 +44,7 @@ from app.services import acceptance_workflow
 from app.services.acceptance_workflow import SOURCE_APP as _APP_SOURCE
 from app.models.reference import Contractor, Province, Region
 from app.models.data_import import SOURCE_IMPORT
+from app.models.record_correction import ENTITY_SITE, ENTITY_VILLAGE, ENTITY_WORK_ITEM
 from app.models.workitem import Assignment, Site, Village, WorkItem
 from app.services.acceptance_cases import sync as acceptance_sync
 from app.services.acceptance_cases.sync import at_noon
@@ -52,12 +53,15 @@ from app.services import cpm_acceptance_history
 from app.services import evidence_store
 from app.services import cpm_columns as C
 from app.services import cpm_workbook
+from app.services.cpm_kept import IMPORTED_COLUMNS, KeptValues
 from app.services.audit import record_audit
 from app.services.explorer_village_history import removed_code
 from app.services import lifecycle_stage  # noqa: F401 -- keeps the UEP-28 stage current
 from app.services.workflow import STAGE_DT_DONE, STAGE_NEW
 from app.services.performance import onair_history
+from app.services.record_corrections.fields import day_text, number_text, stage_text
 from app.services.submissions import sightings
+from app.services.tech_parser import parse_technologies
 
 logger = logging.getLogger(__name__)
 
@@ -143,6 +147,9 @@ class CpmImportService:
         self._pending_tech: set[int] = set()          # work_item_id
         self._pending_village: set[int] = set()        # work_item_id
         self._pending_site_type: set[tuple[str, str]] = set()  # (site_code, new_type)
+
+        # UEP-110: values corrected in UEP, which the file does not overwrite.
+        self._kept = KeptValues(())
 
         # Running counters.
         self._skipped = 0        # rows skipped for not being exactly هدف
@@ -338,6 +345,7 @@ class CpmImportService:
 
     def _load_domain_caches(self) -> None:
         """Bulk-load existing sites, work items and villages for re-imports."""
+        self._kept = KeptValues.every(self._db)
         sites = self._db.query(Site).all()
         for site in sites:
             self._sites[site.site_code] = site
@@ -418,6 +426,7 @@ class CpmImportService:
     def _get_or_create_site(self, raw: list, site_code: str) -> Site:
         site = self._sites.get(site_code)
         if site is not None:
+            self._note_site(site, raw)
             return site
         site = Site(
             site_code=site_code,
@@ -448,6 +457,7 @@ class CpmImportService:
                 self._stated_wi_keys.add(wi_key)
                 self._detect_requested_tech_change(wi, wi_key, incoming)
                 self._apply_non_tracked_fields(wi, incoming)
+                self._note_drive_test(wi, raw)
             self._fill_dt_sc(wi, raw)
             self._seed_assignment(wi, raw)  # UEP-57: fills a missing date, never replaces
             self._apply_site_sc(wi, raw)
@@ -501,9 +511,7 @@ class CpmImportService:
             )
             # The village's own county / district / rural district (UEP-21):
             # not tracked changes, so refreshed silently like any master field.
-            village.county, village.district, village.rural_district = (
-                self._place(raw)
-            )
+            self._refresh_place(village, raw)
             # ICT/CRA approval columns are re-applied on every import (not just
             # first seed) so coordinators can update approvals via the CPM file.
             self._apply_acceptance(raw, village)
@@ -552,8 +560,12 @@ class CpmImportService:
     ) -> None:
         old = wi.requested_technology
         new = incoming.get("requested_technology")
+        says = "".join(parse_technologies(new))
         if (old or None) == (new or None):
+            self._kept.note(ENTITY_WORK_ITEM, wi.id, "technology", says)
             return
+        if self._kept.note(ENTITY_WORK_ITEM, wi.id, "technology", says):
+            return  # corrected in UEP, so the difference is known
         if wi.id in self._pending_tech or wi_key in self._tech_changes:
             self._changed_wi_keys.add(wi_key)
             return
@@ -719,9 +731,68 @@ class CpmImportService:
     )
 
     def _apply_non_tracked_fields(self, wi: WorkItem, incoming: dict) -> None:
+        kept = {field for field, says in self._says(incoming).items()
+                if self._kept.note(ENTITY_WORK_ITEM, wi.id, field, says)}
         for attr in self._NON_TRACKED_FIELDS:
-            if attr in incoming:
+            if attr in incoming and IMPORTED_COLUMNS.get(attr) not in kept:
                 setattr(wi, attr, incoming.get(attr))
+
+    # ---- values corrected in UEP (UEP-110): noted, not written ----
+    @staticmethod
+    def _says(incoming: dict) -> dict[str, str | None]:
+        """The file's site values as the page shows them, by field."""
+        return {
+            "project": incoming["project_name"], "equipment": incoming["equipment_type"],
+            "power": incoming["power_status"], "stage": stage_text(incoming["last_stage"]),
+            "letter_no": incoming["referral_letter_number"],
+            "letter_date": day_text(None, incoming["referral_date_shamsi"]),
+            "on_air": day_text(incoming["launch_date_gregorian"], incoming["launch_date_shamsi"]),
+        }
+
+    def _note_site(self, site: Site, raw: list) -> None:
+        if not self._kept.any_of(ENTITY_SITE, site.id):
+            return
+        province = self._province_cache.get(C.normalize_persian(self._get(raw, C.COL["province"])) or "")
+        for field, says in {
+            "province": province.name if province else None,
+            "county": C.clean(self._get(raw, C.COL["county"])),
+            "lat": number_text(self._num(self._get(raw, C.COL["site_lat"]))),
+            "lng": number_text(self._num(self._get(raw, C.COL["site_lng"]))),
+        }.items():
+            self._kept.note(ENTITY_SITE, site.id, field, says)
+
+    def _note_drive_test(self, wi: WorkItem, raw: list) -> None:
+        if not self._kept.any_of(ENTITY_WORK_ITEM, wi.id):
+            return
+
+        def cell(name: str) -> object:
+            return self._get(raw, self._history[name])
+
+        for field, says in {
+            "dt_contractor": self._company(raw, self._history["dt_sc"]),
+            "dt_result": C.normalize_dt_status(cell("dt_status")) or "Not started",
+            "dt_category": C.clean(cell("dt_problem_category")),
+            "dt_date": day_text(self._date(cell("dt_date"))),
+            "dt_assigned": day_text(self._date(cell("dt_assignment"))),
+        }.items():
+            self._kept.note(ENTITY_WORK_ITEM, wi.id, field, says)
+
+    def _refresh_place(self, village: Village, raw: list) -> None:
+        """The village's county, district and rural district from the file, but
+        where UEP keeps a corrected one."""
+        if not self._kept.any_of(ENTITY_VILLAGE, village.id):
+            village.county, village.district, village.rural_district = self._place(raw)
+            return
+        says = self._village_data(raw, village.village_code)
+        for field, column in (("county", "county"), ("district", "district"), ("rural", "rural_district")):
+            if not self._kept.note(ENTITY_VILLAGE, village.id, field, says[column]):
+                setattr(village, column, says[column])
+        for field, text_ in (
+            ("name", says["village_name"]), ("households", number_text(says["households"])),
+            ("population", number_text(says["population"])), ("lat", number_text(says["latitude"])),
+            ("lng", number_text(says["longitude"])),
+        ):
+            self._kept.note(ENTITY_VILLAGE, village.id, field, text_)
 
     def _apply_dt_seed(self, wi: WorkItem, raw: list) -> None:
         """Populate app-owned Drive Test fields from CPM cols AV..AZ (once).
@@ -802,7 +873,7 @@ class CpmImportService:
         village, and one blank row must not clear what another row set.
         """
         name = self._company(raw, C.COL["site_contractor"])
-        if name is not None:
+        if name is not None and not self._kept.note(ENTITY_WORK_ITEM, wi.id, "site_contractor", name):
             wi.site_contractor = self._contractor(name, kind="site")
 
     def _place(self, raw: list) -> tuple[str | None, str | None, str | None]:

@@ -3,7 +3,8 @@ import { acceptAttr } from '../../lib/letterFiles'
 import DrawnTick from './DrawnTick'
 import Glyph from '../insights-kit/Glyph'
 
-function FileCard({ file, onRemove, onRetry }) {
+/** One file of a form: uploading, ready, or why not. */
+export function FileCard({ file, onRemove, onRetry }) {
   const isUploading = file.status === 'uploading'
   return (
     <li className={`wk-file is-${file.status}`} style={{ '--share': (file.percent ?? 0) / 100 }} aria-busy={file.status === 'uploading' || undefined}>

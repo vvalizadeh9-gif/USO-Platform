@@ -22,7 +22,7 @@ export function explorerSite(url) {
     : id === 7 ? record({ workflow: { current_stage: 'Assigned', active_drive_test_id: null, dt_submission_date: null } })
     : id === 98 ? record({ villages: manyVillages(25).map((v, i) => ({ ...v, name: `${LONG} ${i + 1}` })) })
       : record({ villages: id === 3 ? VILLAGES : manyVillages(id) })
-  return { ...base, id, site_code: `W43${String(id).padStart(2, '0')}` }
+  return { ...base, id, may_correct: true, site_code: `W43${String(id).padStart(2, '0')}` }
 }
 
 /** GET /explorer/sites: 4,201 sites, fifty a page, as the real list. */

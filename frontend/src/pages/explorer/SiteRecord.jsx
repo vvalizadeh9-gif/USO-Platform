@@ -3,7 +3,9 @@ import { useParams, useSearchParams } from 'react-router-dom'
 import { InsightsFailed } from '../../components/insights-kit/PageStates'
 import NoAccess from '../../components/NoAccess'
 import { useAuth } from '../../context/AuthContext'
+import CorrectPanel from './correct/CorrectPanel'
 import { hasAnyAction, workflowActions } from './explorerModel'
+import { staleList } from './listModel'
 import SiteHeader from './SiteHeader'
 import SiteJourney from './SiteJourney'
 import SitePanel from './SitePanel'
@@ -38,10 +40,12 @@ function SitePage({ siteId, record, reload }) {
   return (
     <>
       <SiteHeader siteId={siteId} record={record} onHistory={() => setPanel({ kind: 'history' })}
+        onCorrect={record.may_correct ? () => setPanel({ kind: 'correct' }) : undefined}
         onTakeAction={hasAnyAction(actions) ? () => setPanel({ kind: 'action' }) : undefined} />
       <SitePassport record={record} lit={lit} onLight={setLit} onMore={() => setPanel({ kind: 'villages' })} />
       <SiteJourney record={record} lit={lit} onLetter={showLetter} onHistory={(village) => setPanel({ kind: 'history', village })} />
-      <SitePanel record={record} panel={panel} actions={actions} onChange={setPanel}
+      {panel?.kind === 'correct' && <CorrectPanel ids={[record.id]} village={record.villages.find((v) => v.code === lit)?.id} onClose={() => setPanel(null)} onSaved={() => { staleList(); setPanel(null); reload() }} />}
+      <SitePanel record={record} panel={panel?.kind === 'correct' ? null : panel} actions={actions} onChange={setPanel}
         onDone={() => { setPanel(null); reload() }} />
     </>
   )
