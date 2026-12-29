@@ -431,6 +431,19 @@ def _in_play() -> ColumnElement[bool]:
     )
 
 
+#: What the health-check and drive-test queues read of each site.
+QUEUE_GRAPH = (
+    selectinload(WorkItem.site).selectinload(Site.province),
+    selectinload(WorkItem.hc_tasks).options(*_TASK_ALONE),
+    selectinload(WorkItem.assignments),
+)
+
+
+def in_play_ids(db: Session, work_item_ids: list[int]) -> set[int]:
+    """Those of these sites that a queue could hold (:func:`_in_play`)."""
+    return set(db.execute(select(WorkItem.id).where(WorkItem.id.in_(work_item_ids), _in_play())).scalars())
+
+
 def scoped_work_items(db: Session, user) -> list[WorkItem]:
     """Every work item this user may see that a queue could hold
     (:func:`_in_play`), with the graph the queues need.
@@ -443,11 +456,7 @@ def scoped_work_items(db: Session, user) -> list[WorkItem]:
     """
     stmt = select(WorkItem).where(WorkItem.deleted_at.is_(None), _in_play())
     stmt = apply_work_item_scope(stmt, user, db)
-    stmt = stmt.options(
-        selectinload(WorkItem.site).selectinload(Site.province),
-        selectinload(WorkItem.hc_tasks).options(*_TASK_ALONE),
-        selectinload(WorkItem.assignments),
-    )
+    stmt = stmt.options(*QUEUE_GRAPH)
     return list(db.execute(stmt).scalars().all())
 
 
@@ -666,7 +675,14 @@ def create_assignment(
     coordinator granted one province could assign health checks for sites
     anywhere in the country simply by putting their ids in the list — and the
     resulting tasks would then be real work for a real subcontractor.
+
+    The sites are held first, as a drive-test assignment holds them, so of two
+    people assigning one site at the same moment the second is told.
     """
+    from app.services.dt_workflow import lock_sites
+
+    work_item_ids = list(dict.fromkeys(work_item_ids))
+    lock_sites(db, work_item_ids)
     reachable = set(
         db.execute(
             select(WorkItem.id).where(

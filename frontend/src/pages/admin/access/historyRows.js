@@ -6,7 +6,8 @@ const word = (level) => LEVEL_NAME[level ?? 'none'].toLowerCase()
 /** GET /admin/access/history as HistorySheet's rows. */
 export const accessHistory = (catalogue) => {
   const names = Object.fromEntries(appsOf(catalogue).flatMap((app) => app.tabs.map((tab) => [tab.key, `${app.name}: ${tab.name}`])))
-  const name = (key) => names[key] ?? key
+  const labels = Object.fromEntries(catalogue.map((f) => [f.key, f.label]))
+  const name = (key) => names[key] ?? labels[key] ?? key
   const did = ({ action, before, after, reason }) => {
     const b = before ?? {}
     const a = after ?? {}

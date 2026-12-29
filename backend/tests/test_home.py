@@ -252,12 +252,14 @@ def test_queues_home_does_not_show_are_not_in_its_totals(client):
     assert home["totals"]["pending"] == sum(t["count"] for t in _tickets(home))
 
 
-@pytest.mark.parametrize("username", ["h_pm", "h_coord"])
-def test_hc_assignment_is_off_home_but_still_counted_for_its_page(client, username):
-    """UEP-73: no card and no total has it; the Assign page reads its count."""
+@pytest.mark.parametrize("username, assigns", [("h_pm", True), ("h_coord", False)])
+def test_hc_assignment_is_off_home_but_still_counted_for_its_page(client, username, assigns):
+    """UEP-73: no card and no total has it; the Assign page reads its count.
+    UEP-114: only for a person who assigns."""
     body = _home(client, username)
     assert "hc_assign" not in {t["queue_key"] for t in _tickets(body)}
-    assert "hc_assign" in {t["queue_key"] for t in body["rail_tickets"]}
+    assert ("hc_assign" in {t["queue_key"] for t in body["rail_tickets"]}) == assigns
+    assert assigns or "dt_assign" not in {t["queue_key"] for t in _tickets(body)}
     totals = body["totals"]
     mine = [t for t in _tickets(body) if t["holder"] == "self"]
     assert totals["todo"] == sum(t["count"] for t in mine)
@@ -416,10 +418,11 @@ def test_trends_are_fourteen_days_ending_today_with_gaps(client):
 
 def _home_keys(role):
     """Every queue this role's Home reads -- what the snapshot job writes,
-    zero counts included."""
+    zero counts included. A coordinator who is not the assignment owner has no
+    drive tests to assign (UEP-114)."""
     from app.services.action_queues.registry import home_queues_for
 
-    return [q.key for q in home_queues_for(role)]
+    return [q.key for q in home_queues_for(role) if role == "PM" or q.key != "dt_assign"]
 
 
 def test_the_week_change_reads_the_snapshot_of_every_queue_home_shows(client):

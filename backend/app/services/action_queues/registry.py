@@ -11,7 +11,11 @@ Order matters: within a stage, tickets appear in the order listed.
 """
 from __future__ import annotations
 
+from sqlalchemy.orm import Session
+
+from app.core.access import Feature, may_assign
 from app.models.acceptance_workflow import AUTHORITIES
+from app.models.reference import User
 from app.services import my_work_status as S
 from app.services.action_queues.sources import (
     acceptance,
@@ -203,6 +207,10 @@ QUEUES: tuple[QueueDefinition, ...] = (
        sla=SlaKind.DEADLINE, date_kind="due", holder=SELF, entity="plan", unit="plans"),
 )
 
+#: The queues that are only work for a person who assigns (UEP-114): the PM and
+#: the assignment owner. Another coordinator sees them on the Assign pages.
+ASSIGN_PAGE: dict[str, Feature] = {"hc_assign": Feature.HC_ASSIGN, "dt_assign": Feature.DT_ASSIGNMENT}
+
 QUEUES_BY_KEY: dict[str, QueueDefinition] = {q.key: q for q in QUEUES}
 
 assert len(QUEUES_BY_KEY) == len(QUEUES), "queue keys must be unique"
@@ -215,6 +223,11 @@ def queues_for(role: str, *, home_only: bool = False) -> list[QueueDefinition]:
         q for q in QUEUES
         if role in q.roles and (q.on_board or home_only) and q.key not in RAIL_QUEUES
     ]
+
+
+def owned_by(user: User, queues: list[QueueDefinition], db: Session) -> list[QueueDefinition]:
+    """Without the assign queues, for a person who does not assign."""
+    return [q for q in queues if q.key not in ASSIGN_PAGE or may_assign(user, ASSIGN_PAGE[q.key], db)]
 
 
 def rail_queues_for(role: str) -> list[QueueDefinition]:

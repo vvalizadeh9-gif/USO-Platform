@@ -6,6 +6,8 @@ from app.api import (
     acceptance_cases,
     acceptance,
     admin,
+    assignment_owner,
+    assignments,
     auth,
     budget,
     contractor_progress,
@@ -49,6 +51,8 @@ api_router.include_router(explorer.router)
 api_router.include_router(explorer_corrections.router)
 api_router.include_router(workflow.router)
 api_router.include_router(health_check.router)
+api_router.include_router(assignments.router)
+api_router.include_router(assignment_owner.router)
 api_router.include_router(drive_test.router)
 api_router.include_router(dt_app.router)
 api_router.include_router(acceptance.router)

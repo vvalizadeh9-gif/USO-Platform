@@ -7,11 +7,11 @@ const feature = (key, app = 'Admin', levels = ['view', 'edit']) => ({ key, app, 
 const CATALOGUE = [...Object.keys(matrix.areas), ...Object.keys(matrix.features)].map((key) => feature(key))
 
 describe('the apps', () => {
-  it('are the seven of UEP, with every permission in one of them and under a name', () => {
+  it('are the seven of UEP, with every permission in one of them and under a name, but the one its own page gives', () => {
     const apps = appsOf(CATALOGUE)
     expect(apps.map((a) => a.name)).toEqual(['Explorer', 'Drive test', 'Acceptance', 'Monthly plan', 'Insights', 'Data', 'Admin'])
     const tabs = apps.flatMap((a) => a.tabs)
-    expect(tabs.map((t) => t.key).sort()).toEqual(CATALOGUE.map((f) => f.key).sort())
+    expect(tabs.map((t) => t.key).sort()).toEqual(CATALOGUE.map((f) => f.key).filter((key) => key !== 'assign_all_provinces').sort())
     expect(tabs.filter((t) => t.name === t.key)).toEqual([])
   })
 
@@ -31,6 +31,12 @@ it('only levels that differ are changes', () => {
 })
 
 describe('the history of access', () => {
+  it('names a permission that is given on its own page', () => {
+    const entry = { action: 'access.user_override_changed', after: { user: 'Sara', feature: 'assign_all_provinces', effective: 'edit' } }
+    expect(accessHistory([{ ...feature('assign_all_provinces', 'Drive test'), label: 'Assign in all provinces' }])({ items: [{ id: 1, ...entry }] })[0].did)
+      .toBe('changed Sara: Assign in all provinces from off to change')
+  })
+
   const said = (entry) => accessHistory(CATALOGUE)({ items: [{ id: 1, who: 'Mina', created_at: '2026-12-01T08:00:00Z', ...entry }] })[0].did
 
   it('says which tab changed, from what to what', () => {

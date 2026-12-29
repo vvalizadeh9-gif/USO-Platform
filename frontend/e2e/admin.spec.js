@@ -10,7 +10,7 @@ import { ADMIN, AdminServer, VIEWER, openAdmin } from './adminServer.js'
 const COORDINATOR = { ...PM, id: 2, username: 'coordinator', role: { name: 'Coordinator' } }
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 const PAGES = [
-  ['Today', '/admin'], ['People', '/admin/people'], ['Provinces', '/admin/people?view=provinces'], ['Access by role', '/admin/people?view=access'],
+  ['Today', '/admin'], ['People', '/admin/people'], ['Provinces', '/admin/people?view=provinces'], ['Assignment owner', '/admin/people?view=owner'], ['Access by role', '/admin/people?view=access'],
   ['A person', '/admin/people/2'], ['Add a person', '/admin/people/new'], ['Contractors', '/admin/contractors'], ['SLA', '/admin/sla'],
   ['Problem categories', '/admin/problem-categories'], ['Reasons', '/admin/reasons'], ['Data', '/admin/data'], ['Sign-in page', '/admin/sign-in-page'], ['System', '/admin/system'],
 ]
@@ -121,6 +121,21 @@ test('a province moves with one press, and back with Undo', async ({ page }) => 
   await said(page).getByRole('button', { name: 'Undo' }).click()
   await expect(keepers.getByRole('button', { name: /^Hossein Karimi/ })).toContainText('19 provinces')
   expect(server.keeperOf(hers).first_name).toBe('Zohreh')
+})
+
+test('one coordinator is the assignment owner, and Undo gives it back', async ({ page }) => {
+  const server = await openAdmin(page, '/admin/people?view=owner')
+  const owner = page.locator('.adm-own li.is-owner')
+  await expect(owner).toHaveCount(0)
+  const [first, second] = server.assigning().coordinators
+  await button(page, `Make ${first.full_name} the owner`).click()
+  await expect(owner).toContainText(first.full_name)
+  await button(page, `Make ${second.full_name} the owner`).click()
+  await expect(owner).toHaveCount(1)
+  await expect(owner).toContainText(second.full_name)
+  await button(page, 'Undo').click()
+  await expect(owner).toContainText(first.full_name)
+  expect(sentTo(server, 'PUT /assignment-owner')).toEqual([{ user_id: first.id }, { user_id: second.id }, { user_id: first.id }])
 })
 
 test('a contractor is hidden from one job only', async ({ page }) => {
@@ -257,7 +272,7 @@ test('a Viewer reads Access and Contractors and can change nothing', async ({ pa
 })
 
 test('a coordinator is turned away from the Admin pages, but What changed', async ({ page }) => {
-  for (const [, path] of [PAGES[0], PAGES[1], PAGES[6]]) {
+  for (const [, path] of PAGES.filter(([name]) => ['Today', 'People', 'Contractors'].includes(name))) {
     await openAdmin(page, path, { user: COORDINATOR })
     await expect(page.getByText("You don't have access to this page")).toBeVisible()
   }

@@ -419,6 +419,7 @@ class _SystemScope:
     """A pseudo-user that sees all provinces (for global snapshot/analytics)."""
 
     sees_all_provinces = True
+    assigns_everywhere = False
     contractor_id = None
 
     class role:  # noqa: N801 - mimic ORM attribute access
@@ -433,6 +434,7 @@ class _SingleProvinceScope:
     """A pseudo-user scoped to exactly one province (for per-province KPIs)."""
 
     sees_all_provinces = False
+    assigns_everywhere = False
     contractor_id = None
 
     class role:  # noqa: N801

@@ -63,7 +63,7 @@ export default function ReturnToCoordinatorForm({ onSubmit }) {
       <ConfirmDialog
         open={confirming}
         title="Return this site to the coordinator?"
-        message="The coordinator and PM will be notified with your reason, and this site leaves your queue until it's reassigned."
+        message="The PM and the assignment owner will be notified with your reason, and this site leaves your queue until it's reassigned."
         confirmLabel="Yes, return it"
         busy={busy}
         onConfirm={confirm}

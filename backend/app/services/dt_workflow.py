@@ -531,25 +531,32 @@ def reopen_for_new_villages(db: Session, wi: WorkItem) -> dict:
 # --------------------------------------------------------------------------
 # Reassign (PM only)
 # --------------------------------------------------------------------------
-def reassign_hc_task(db: Session, task: HcTask, contractor_id: int, user: User) -> HcAssignment:
-    """Move one pending site out of its batch into a one-site batch for
-    another contractor. Its result must still be pending."""
+def _new_batch(db: Session, contractor_id: int, user: User) -> HcAssignment:
     from app.services.health_check import generate_assignment_code
 
-    if task.completed_at is not None:
-        raise ValueError("Only a site still pending in its batch can be reassigned.")
-    old_villages = list(
-        db.execute(select(HcTaskVillage.village_id).where(HcTaskVillage.hc_task_id == task.id)).scalars()
-    )
-    target = HcAssignment(
+    batch = HcAssignment(
         code=generate_assignment_code(db),
         contractor_id=contractor_id,
         assigned_by=user.id,
         assigned_at=_now(),
         status="Open",
     )
-    db.add(target)
+    db.add(batch)
     db.flush()
+    return batch
+
+
+def reassign_hc_task(db: Session, task: HcTask, contractor_id: int, user: User,
+                     batch: HcAssignment | None = None) -> HcAssignment:
+    """Move one pending site out of its batch into a new batch for another
+    contractor, or into ``batch`` when several move together. Its result must
+    still be pending."""
+    if task.completed_at is not None:
+        raise ValueError("Only a site still pending in its batch can be reassigned.")
+    old_villages = list(
+        db.execute(select(HcTaskVillage.village_id).where(HcTaskVillage.hc_task_id == task.id)).scalars()
+    )
+    target = batch or _new_batch(db, contractor_id, user)
     for vid in old_villages:
         db.execute(HcTaskVillage.__table__.delete().where(HcTaskVillage.hc_task_id == task.id, HcTaskVillage.village_id == vid))
     task.hc_assignment_id = target.id

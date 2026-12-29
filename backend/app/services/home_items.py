@@ -19,14 +19,16 @@ from __future__ import annotations
 from collections import Counter
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
+from urllib.parse import quote
 
 from sqlalchemy.orm import Session
 
 from app.core import count_cache, jalali
+from app.core.access import is_assignment_owner
 from app.models.reference import User
 from app.services.action_queues import details, done, sla
 from app.services.action_queues.context import QueueContext
-from app.services.action_queues.registry import home_queues_for
+from app.services.action_queues.registry import ASSIGN_PAGE, home_queues_for, owned_by
 from app.services.action_queues.types import PM, PendingItem, QueueDefinition, SlaKind
 from app.services.home import NO_DONE_ROLES, require_home_role
 
@@ -65,10 +67,10 @@ class Selected:
 # --------------------------------------------------------------------------
 # One queue
 # --------------------------------------------------------------------------
-def home_queue(user: User, queue_key: str) -> QueueDefinition:
+def home_queue(db: Session, user: User, queue_key: str) -> QueueDefinition:
     """The queue, if it is one of this user's Home queues."""
     role = require_home_role(user)
-    for queue in home_queues_for(role):
+    for queue in owned_by(user, home_queues_for(role), db):
         if queue.key == queue_key:
             return queue
     raise UnknownQueue(queue_key)
@@ -98,8 +100,18 @@ def _holder(item: PendingItem) -> str | None:
     return owner.name if owner and owner.type not in _UNNAMED else None
 
 
+def _url(queue: QueueDefinition, detail: details.ItemDetail, anywhere: bool) -> str:
+    """The site's page; for a site that may be outside the person's provinces
+    (``anywhere``), the queue's own page with that site found (UEP-114)."""
+    if not detail.work_item_id:
+        return queue.url
+    if anywhere:
+        return f"{queue.url}&q={quote(detail.site_id or '')}"
+    return f"/explorer/sites/{detail.work_item_id}"
+
+
 def _row(item: PendingItem, queue: QueueDefinition, detail: details.ItemDetail,
-         configured: int, now: datetime, window: timedelta) -> dict:
+         configured: int, now: datetime, window: timedelta, anywhere: bool = False) -> dict:
     status = sla.home_status(item, queue.sla, configured, now, window)
     owner = item.owner
     return {
@@ -117,7 +129,7 @@ def _row(item: PendingItem, queue: QueueDefinition, detail: details.ItemDetail,
         "age_days": _age(item, queue, now),
         "sla_days": _sla_days(item, queue, configured),
         "due_at": None if status == sla.NO_DATE else sla.due_at_for(item, queue.sla, configured),
-        "url": f"/explorer/sites/{detail.work_item_id}" if detail.work_item_id else queue.url,
+        "url": _url(queue, detail, anywhere),
     }
 
 
@@ -127,7 +139,8 @@ def _build_rows(db: Session, user: User, queue: QueueDefinition) -> list[dict]:
     configured = sla.sla_days_by_queue(db, [queue.key])[queue.key]
     described = details.describe(db, queue.entity, [i.entity_id for i in items])
     window = sla.window_for(sla.due_soon_window(), queue.sla, configured, user.role.name)
-    return [_row(i, queue, described[i.entity_id], configured, ctx.now, window) for i in items]
+    anywhere = queue.key in ASSIGN_PAGE and is_assignment_owner(user, db)
+    return [_row(i, queue, described[i.entity_id], configured, ctx.now, window, anywhere) for i in items]
 
 
 def due_soon_days(db: Session, user: User, queue: QueueDefinition) -> int:

@@ -317,7 +317,9 @@ def test_out_of_province_coordinator_cannot_assign_a_health_check(client, world)
             "work_item_ids": [world["other_work_item_id"]],
         },
     )
-    assert r.status_code == 404, r.text
+    # UEP-114: a coordinator only reads the Assign pages; the owner and the
+    # province rule are in tests/test_uep114_assignment_owner.py.
+    assert r.status_code == 403, r.text
 
 
 # ---------------------------------------------------------------------------
