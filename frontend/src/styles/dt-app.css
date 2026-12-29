@@ -471,3 +471,28 @@ html[data-uep-motion='reduce'] :is(.dta-split i, .dta-grow, .dta-act, .dta-wide,
 /* KeepViews: the wrapper takes no room of its own. */
 .dta-keep:not([hidden]) { display: contents; }
 .dta-keep.is-old .wk-work :is(button, a, input, label):not(.dta-views *) { pointer-events: none; }
+
+/* ---- Paste a list, and progress for who does not assign (UEP-114) ---- */
+.dta-page .wk-work:has(> .dta-paste-card) { align-items: stretch; }
+.dta-paste-card + .dta-act { align-self: start; }
+.dta-paste { flex: 1; min-height: 0; display: grid; grid-template-columns: 224px minmax(0, 1fr); gap: 16px; padding: 4px 0 13px 16px; }
+.dta-paste-box { min-height: 0; }
+.ik-page .dta-paste-box.wk-field textarea { flex: 1; height: auto; min-height: 120px; line-height: 22px; white-space: pre; overflow: auto; }
+.dta-paste-box p { color: var(--uep-hm-sub); line-height: 18px; }
+.dta-paste-box p.is-bad { color: var(--uep-hm-late); }
+.dta-page .dta-paste .wk-rows { min-height: 0; padding-right: 10px; }
+.dta-page .dta-paste .wk-rows table { min-width: 0; }
+.dta-paste-none { place-self: center; display: grid; gap: 4px; padding: 16px; color: var(--uep-hm-sub); text-align: center; }
+.dta-paste-none b { color: var(--uep-hm-ink); font-size: 14px; }
+.dta-prog { min-height: 0; padding: 0 16px 13px; overflow: auto; scrollbar-width: thin; }
+.ik-page .dta-prog h3 { margin: 13px 0 4px; font-size: 13px; font-weight: var(--uep-weight-semibold); }
+.dta-bars { display: grid; margin: 0; padding: 0; list-style: none; }
+.dta-bars li { display: grid; grid-template-columns: 116px minmax(0, 1fr) 32px; align-items: center; gap: 10px; min-height: 32px; }
+.dta-bars li > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dta-bars b { text-align: right; font-variant-numeric: tabular-nums; }
+.dta-who-assigns { display: grid; gap: 2px; }
+.dta-who-assigns span { color: var(--uep-hm-sub); }
+.dta-act .dta-foot-line { flex-wrap: wrap; }
+.dta-foot-line > * { white-space: nowrap; }
+.dta-outcome > .dta-why { color: inherit; }
+@media (max-width: 1340px) { .dta-paste { grid-template-columns: 172px minmax(0, 1fr); gap: 10px; } }

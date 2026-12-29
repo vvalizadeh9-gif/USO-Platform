@@ -3,6 +3,8 @@
 // What the pages do is in src/pages/dtapp/staffPages.test.jsx; the whole way of
 // one site is in dtRound.spec.js.
 import { expect, test } from '@playwright/test'
+import { checkLines } from './assignFixtures.js'
+import { PM } from './fixtures.js'
 import { axe, checkPages, expectOneScreen, open } from './dtAppChecks.js'
 
 const ASSIGN = { name: 'Assign health checks', path: '/health-check', title: 'Assign health checks' }
@@ -13,8 +15,16 @@ const DT_ASSIGN = { name: 'Assign drive tests', path: '/drive-test', title: 'Ass
 const REVIEW = { name: 'Review drive tests', path: '/drive-test?tab=tests', title: 'Review drive tests' }
 const HISTORY = { name: 'History of sites', path: '/drive-test?tab=history', title: 'History' }
 
+const COORDINATOR = { ...PM, role: { name: 'Coordinator' } }
+const PASTE = { name: 'Paste a list', path: '/health-check?tab=assign&view=paste', title: 'Assign health checks', setUp: (page) => page.route('**/api/v1/assignments/check', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(checkLines(route.request().postDataJSON())) })) }
+const MOVE = { name: 'Move to another contractor', path: '/health-check?tab=assign&view=move', title: 'Assign health checks' }
+const LIST = [...Array.from({ length: 60 }, (_, i) => `SITE-${10000 + i}-Macro`), 'SITE-20001-Macro', 'S9999-New site'].join('\n')
+
 checkPages([
   ASSIGN, ASSIGNED, RESULTS, PROBLEMS, DT_ASSIGN, REVIEW, HISTORY,
+  PASTE, MOVE,
+  { name: 'Move drive tests', path: '/drive-test?tab=assign&view=move', title: 'Assign drive tests' },
+  { name: 'Progress of a coordinator', path: '/health-check', title: 'Assign health checks', user: COORDINATOR },
   { name: 'Asked to move', path: '/health-check?tab=remediation&view=moves', title: 'Problematic basket' },
   { name: 'With contractors', path: '/drive-test?tab=tests&view=with', title: 'Review drive tests' },
   { name: 'Past drive tests', path: '/drive-test?tab=history&view=tests', title: 'History' },
@@ -29,6 +39,27 @@ test.describe('the forms at the smallest screen', () => {
     await open(page, DT_ASSIGN)
     await page.getByRole('checkbox', { name: 'Select all' }).check()
     await expect(page.getByRole('button', { name: /^Assign 38 to/ })).toBeInViewport({ ratio: 1 })
+    await expectOneScreen(page)
+    expect(await axe(page)).toEqual([])
+  })
+
+  test('a pasted list, with lines that cannot be assigned', async ({ page }) => {
+    await open(page, PASTE)
+    await page.getByLabel(/^Site ID-Site type/).fill(LIST)
+    await expect(page.getByRole('button', { name: /^Assign 60 to/ })).toBeInViewport({ ratio: 1 })
+    await expect(page.getByText('Site not found')).toBeVisible()
+    if (process.env.SCREENSHOTS) await page.screenshot({ path: `${process.env.SCREENSHOTS}/pasted.png` })
+    await expectOneScreen(page)
+    expect(await axe(page)).toEqual([])
+  })
+
+  test('sites that move to another contractor', async ({ page }) => {
+    await open(page, MOVE)
+    await page.getByRole('checkbox', { name: /^Select SITE/ }).first().check()
+    await page.getByRole('radio').first().click()
+    await page.getByLabel(/^Why/).fill('No team there')
+    if (process.env.SCREENSHOTS) await page.screenshot({ path: `${process.env.SCREENSHOTS}/moving.png` })
+    await expect(page.getByRole('button', { name: /^Move 1 to/ })).toBeInViewport({ ratio: 1 })
     await expectOneScreen(page)
     expect(await axe(page)).toEqual([])
   })

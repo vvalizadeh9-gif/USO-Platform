@@ -42,7 +42,7 @@ from app.models.reference import User
 from app.services.action_queues import board as boards
 from app.services.action_queues import sla
 from app.services.action_queues.context import QueueContext, board_role, home_role
-from app.services.action_queues.registry import queues_for
+from app.services.action_queues.registry import owned_by, queues_for
 from app.services.action_queues.sla import TEHRAN
 from app.services.action_queues.types import STAGE_LABELS
 from app.services.mailer import Mailer, Message
@@ -264,7 +264,7 @@ def run(db: Session, mailer: Mailer, *, day: date | None = None,
         try:
             ctx = QueueContext(db, user, now)
             summaries = boards.queue_summaries(
-                ctx, queues_for(home_role(user), home_only=True),
+                ctx, owned_by(user, queues_for(home_role(user), home_only=True), db),
                 due_soon_window=sla.due_soon_window(),
             )
             write_snapshot(db, user, day, summaries)

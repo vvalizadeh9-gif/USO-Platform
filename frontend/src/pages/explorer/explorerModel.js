@@ -4,6 +4,7 @@
  * Day counts, statuses and step states are the server's; nothing here counts.
  */
 import { FEATURE, can } from '../../lib/access'
+import { mayAssign } from '../dtapp/assignProcess'
 
 /** The stages in lifecycle order: the name, and the sentence on the site page. */
 const STAGES = Object.freeze({
@@ -58,7 +59,7 @@ export function workflowActions(user, workflow) {
   const role = user?.role?.name
   const stage = workflow?.current_stage
   return {
-    assign: can(user, FEATURE.DT_ASSIGNMENT, 'edit') && ASSIGNABLE_STAGES.has(stage),
+    assign: mayAssign(user, 'dt') && ASSIGNABLE_STAGES.has(stage),
     submitDt: ['PM', 'Contractor'].includes(role) && stage === 'Assigned',
     returnToCoordinator: role === 'Contractor' && stage === 'Assigned',
     review: can(user, FEATURE.DT_REVIEW, 'edit') && stage === 'DT Submitted' && Boolean(workflow?.active_drive_test_id),

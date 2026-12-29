@@ -2,7 +2,7 @@ import { useCallback, useMemo } from 'react'
 import SortList from '../../components/work-kit/SortList'
 import WorkCard from '../../components/work-kit/WorkCard'
 import { typeLabel } from '../explorer/listModel'
-import { PROCESS } from './assignProcess'
+import { MAX_ASSIGN, PROCESS, mayAssign } from './assignProcess'
 import { BASE_VALUES, Chip, Fa, PROVINCE_COLUMN, RoundChip, VILLAGES_COLUMN, WaitCell, siteColumn, waitLabel, waitScale } from './cells'
 import ContractorCard from './ContractorCard'
 import DtAppPage, { NothingHere } from './DtAppPage'
@@ -11,14 +11,12 @@ import { useDecisions } from './useDecisions'
 import { listExport, useExport } from './useExport'
 import { BY_PROVINCE, useListView } from './useListView'
 import { useLoad } from './useLoad'
-import { FEATURE } from '../../lib/access'
-import { useReadOnly } from './useReadOnly'
+import { useAuth } from '../../context/AuthContext'
+import ProgressCard from './ProgressCard'
 import { useSla } from './useSla'
 import { useTicks } from './useTicks'
 import { plural } from './words'
 
-/** The server takes at most this many sites in one assignment. */
-const MAX_ASSIGN = 500
 const NO_ROWS = []
 const SELECTS = [BY_PROVINCE]
 const DESC = ['villages', 'waiting']
@@ -42,7 +40,7 @@ const OWN_COLUMNS = {
  * choose who gets them at the right (UEP-83). @param {{ process: 'hc' | 'dt', views?: object, find?: string, late?: boolean }} props */
 export default function AssignPage({ process, views, find, late }) {
   const config = PROCESS[process]
-  const readOnly = useReadOnly(process === 'hc' ? FEATURE.HC_ASSIGN : FEATURE.DT_ASSIGNMENT)
+  const readOnly = !mayAssign(useAuth().user, process)
   const sla = useSla()
   const allowed = sla[config.waits]
   const list = useLoad(config.list, process, { memo: `dt:assign:${process}` })
@@ -75,13 +73,13 @@ export default function AssignPage({ process, views, find, late }) {
     <DtAppPage title={config.title} views={views} filters={view.filters} load={list} message={message} onExport={onExport} exporting={exporting} exportOff={!view.shown.length}
       flag={{ count: view.lateCount, on: view.late, onToggle: view.toggleLate }}>
       {rows.length === 0 ? <NothingHere title="Nothing to assign">{config.empty}</NothingHere> : (
-        <div className={`wk-work${readOnly ? ' dta-one' : ''}`}>
+        <div className="wk-work">
           <WorkCard label={config.title} head={<ListHead />}>
             <SortList label={config.title} rows={view.shown} rowKey={keyOf} columns={columns} sort={view.sort} onSort={view.onSort} leaving={leaving}
               empty="No sites match these filters." onChoose={readOnly ? undefined : toggle} ticks={readOnly ? undefined : ticks}
               onTick={toggle} onTickAll={() => toggleAll(view.shown)} tickName={(row) => row.site_code} />
           </WorkCard>
-          {!readOnly && <ContractorCard sites={ticked} contractors={loads.data ?? NO_ROWS} dueDays={sla[config.dueIn]} busy={busy} onAssign={assign} onClear={clear} />}
+          {readOnly ? <ProgressCard process={process} contractors={loads.data ?? NO_ROWS} /> : <ContractorCard sites={ticked} contractors={loads.data ?? NO_ROWS} dueDays={sla[config.dueIn]} busy={busy} onAssign={assign} onClear={clear} />}
         </div>
       )}
     </DtAppPage>

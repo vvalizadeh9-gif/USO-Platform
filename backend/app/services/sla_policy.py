@@ -52,10 +52,10 @@ class Step:
 
 #: Every fixed step, in display order. Remediation rows come from categories.
 STEPS: tuple[Step, ...] = (
-    Step("hc_assign", "health_check", "Assign health check", "PM, coordinator · on air → assigned", 14),
+    Step("hc_assign", "health_check", "Assign health check", "PM, assignment owner · on air → assigned", 14),
     Step("hc_check", "health_check", "Health check", "Contractor · assigned → result submitted (per batch)", 2),
     Step("hc_decide", "health_check", "Decide result", "PM, coordinator · submitted → Ready/Problematic", 1),
-    Step("dt_assign", "drive_test", "Assign drive test", "PM · health check confirmed → assigned", 14),
+    Step("dt_assign", "drive_test", "Assign drive test", "PM, assignment owner · health check confirmed → assigned", 14),
     Step("dt_test", "drive_test", "Drive test", "Contractor · assigned → DT submitted (per site, per round)", 14),
     Step("dt_review", "drive_test", "Review drive test", "PM, coordinator · submitted → accepted / sent back", 1),
     Step("pip_share", "monthly_plan", "Share target", "Contractor · month start → target shared", 5),

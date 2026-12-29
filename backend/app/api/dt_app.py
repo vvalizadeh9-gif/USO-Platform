@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.core import audit_actions
-from app.core.access import FORBIDDEN, Feature as F, has, require_access
+from app.core.access import FORBIDDEN, Feature as F, has, is_assignment_owner, require_access
 from app.core.database import get_db
 from app.models.reference import User
 from app.services import dt_app_export
@@ -29,6 +29,8 @@ _FEATURES = {
     "hc-assign": F.HC_ASSIGN, "problematic": F.HC_PROBLEMATIC, "dt-assign": F.DT_ASSIGNMENT,
     "dt-review": F.DT_REVIEW, "dt-with": F.DT_REVIEW, "dt-reviewed": F.DT_REVIEW,
 }
+
+_ASSIGN_LISTS = frozenset({"hc-assign", "dt-assign"})
 
 
 class ListExportRequest(BaseModel):
@@ -73,5 +75,7 @@ def export_list(
         raise HTTPException(404, "There is no such list.")
     if not has(user, _FEATURES[key], db=db):
         raise HTTPException(403, FORBIDDEN)
+    # The assignment owner's Assign lists hold every province; the others do not.
+    user.assigns_everywhere = key in _ASSIGN_LISTS and is_assignment_owner(user, db)
     file = dt_app_export.build(db, user, key, set(payload.work_item_ids))
     return _send(db, user, dt_app_export.LISTS[key].title, file, {"list": key})

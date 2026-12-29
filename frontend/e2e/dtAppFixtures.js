@@ -3,7 +3,9 @@
 // own drive tests and submissions. Shapes follow app/schemas/__init__.py and
 // app/services/submissions/mine.py. Names, codes and dates are mock data.
 const DAY = 86400000
-const iso = (daysAgo) => new Date(Date.now() - daysAgo * DAY).toISOString()
+/** One clock for the file: rows of the same day stay equal, so lists keep their order. */
+const NOW = Date.now()
+const iso = (daysAgo) => new Date(NOW - daysAgo * DAY).toISOString()
 const day = (daysAgo) => iso(daysAgo).slice(0, 10)
 
 const PROVINCES = ['تهران', 'فارس', 'کرمان', 'خراسان رضوی', 'سیستان و بلوچستان']

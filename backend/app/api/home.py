@@ -72,9 +72,9 @@ def me_home(db: Session = Depends(get_db), user: User = Depends(get_current_user
 # --------------------------------------------------------------------------
 # UEP-27: the lists behind Home's numbers
 # --------------------------------------------------------------------------
-def _queue(user: User, queue_key: str):
+def _queue(db: Session, user: User, queue_key: str):
     try:
-        return home_items.home_queue(user, queue_key)
+        return home_items.home_queue(db, user, queue_key)
     except NotOnBoard as exc:
         raise _forbidden(exc) from None
     except home_items.UnknownQueue:
@@ -103,7 +103,7 @@ def queue_items(
 ) -> QueueItemsOut:
     """One Home queue's items, as its row counts them, inside the user's own
     scope: late first (oldest first), then due, on time and no date."""
-    queue = _queue(user, queue_key)
+    queue = _queue(db, user, queue_key)
     picked = home_items.select_rows(
         home_items.queue_rows(db, user, queue), _selection(user, status_, q, group)
     )
@@ -164,7 +164,7 @@ def queue_export(
 ) -> Response:
     """Every item of the list with the panel's filter, search and grouping
     (a sheet per group when grouped) -- not just the rows on screen."""
-    queue = _queue(user, queue_key)
+    queue = _queue(db, user, queue_key)
     sel = _selection(user, status_, q, group)
     picked = home_items.select_rows(home_items.queue_rows(db, user, queue), sel)
     rows = [home_export.item_cells(r) for r in picked.rows]

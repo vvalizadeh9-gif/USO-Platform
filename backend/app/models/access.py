@@ -20,6 +20,7 @@ from sqlalchemy import (
     Date,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     String,
     UniqueConstraint,
@@ -34,6 +35,12 @@ LEVEL_NONE = "none"
 LEVEL_VIEW = "view"
 LEVEL_EDIT = "edit"
 LEVEL_RANK = {LEVEL_NONE: 0, LEVEL_VIEW: 1, LEVEL_EDIT: 2}
+
+
+#: Held by one person at a time, the assignment owner (UEP-114). Written only by
+#: services/assignment_owner.py; the index below is the last word on "one".
+ASSIGN_EVERYWHERE = "assign_all_provinces"
+_OWNER_ROW = text(f"feature_key = '{ASSIGN_EVERYWHERE}'")
 
 
 class Feature(Base):
@@ -70,7 +77,11 @@ class RoleFeatureGrant(Base):
 
 class UserFeatureOverride(Base):
     __tablename__ = "user_feature_overrides"
-    __table_args__ = (UniqueConstraint("user_id", "feature_key", name="uq_user_feature_override"),)
+    __table_args__ = (
+        UniqueConstraint("user_id", "feature_key", name="uq_user_feature_override"),
+        Index("uq_one_assignment_owner", "feature_key", unique=True,
+              postgresql_where=_OWNER_ROW, sqlite_where=_OWNER_ROW),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(

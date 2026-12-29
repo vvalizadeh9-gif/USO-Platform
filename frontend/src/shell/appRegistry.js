@@ -18,7 +18,7 @@ import { TODAY_NEED } from './adminToday'
 
 /** Admin's pages that hold more than one feature (UEP-84); App.jsx guards
  * the routes with the same. */
-export const PEOPLE_NEED = { any: [F.USERS, F.PROVINCE_ASSIGNMENTS, F.ACCESS] }
+export const PEOPLE_NEED = { any: [F.USERS, F.PROVINCE_ASSIGNMENTS, F.ASSIGNMENT_OWNER, F.ACCESS] }
 export const DATA_NEED = {
   any: [[F.CPM_IMPORT, 'edit'], [F.MOJRI_UPLOAD, 'edit'], [F.BUDGET_SOURCES, 'edit'], F.DATA_IMPORT, F.IMPORT_HISTORY, F.MOJRI_TEMPLATE, F.CPM_CHANGES],
 }
@@ -243,6 +243,7 @@ export const APPS = Object.freeze([
       { id: 'cpm-validate', label: 'CPM changes', route: '/admin', exact: true, need: TODAY_NEED, queues: ['cpm_changes'], adminDuplicate: true, icon: 'compare' },
       { id: 'sla-policies', label: 'SLA', route: '/admin/sla', need: F.SLA_POLICIES, adminDuplicate: true, icon: 'timer' },
       { id: 'province-assignments', label: 'Provinces', route: '/admin/people?view=provinces', need: F.PROVINCE_ASSIGNMENTS, adminDuplicate: true, icon: 'pin' },
+      { id: 'assignment-owner', label: 'Assignment owner', route: '/admin/people?view=owner', need: F.ASSIGNMENT_OWNER, adminDuplicate: true, icon: 'assign' },
       { id: 'contractors', label: 'Contractors', route: '/admin/contractors', need: F.CONTRACTORS, adminDuplicate: true, icon: 'buildings' },
       { id: 'access', label: 'Access', route: '/admin/people?view=access', need: F.ACCESS, adminDuplicate: true, icon: 'lock' },
       { id: 'reasons', label: 'Reasons', route: '/admin/reasons', need: F.REASONS, adminDuplicate: true, icon: 'comment' },

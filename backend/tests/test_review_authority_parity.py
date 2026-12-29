@@ -87,18 +87,30 @@ def _headers(client, role_name):
 # to the business logic, while a 403 would mean it never got there. That keeps
 # these tests about authority and nothing else.
 LIFECYCLE_WRITES = [
+    ("post", "/api/v1/drive-tests/999999/coordinator-review",
+     {"decision": "Approved", "report_checked_outside": True}),
+    ("post", "/api/v1/hc/fixes/999999/reroute/decide", {"approve": True}),
+    ("post", "/api/v1/hc/tasks/999999/review", {"problem_categories": []}),
+]
+
+# Assigning is the one step they do not share any more (UEP-114): the PM, and
+# the one coordinator who is the assignment owner (tests/test_uep114_*.py).
+ASSIGN_WRITES = [
     ("post", "/api/v1/work-items/assign",
      {"work_item_ids": [999999], "contractor_id": 1,
       "assignment_type": "official"}),
     ("post", "/api/v1/work-items/999999/assignment",
      {"assignment_type": "official", "contractor_id": 1}),
-    ("post", "/api/v1/drive-tests/999999/coordinator-review",
-     {"decision": "Approved", "report_checked_outside": True}),
-    ("post", "/api/v1/hc/fixes/999999/reroute/decide", {"approve": True}),
     ("post", "/api/v1/hc/assignments",
      {"contractor_id": 1, "work_item_ids": [999999]}),
-    ("post", "/api/v1/hc/tasks/999999/review", {"problem_categories": []}),
 ]
+
+
+@pytest.mark.parametrize("method,url,payload", ASSIGN_WRITES)
+def test_only_the_pm_of_the_peers_assigns(client, method, url, payload):
+    codes = {role: getattr(client, method)(url, headers=_headers(client, role), json=payload).status_code
+             for role in (PM_ROLE, COORDINATOR)}
+    assert codes == {PM_ROLE: 404, COORDINATOR: 403}
 
 
 @pytest.mark.parametrize("method,url,payload", LIFECYCLE_WRITES)
@@ -117,7 +129,7 @@ def test_both_peers_reach_every_lifecycle_write(client, method, url, payload):
     )
 
 
-@pytest.mark.parametrize("method,url,payload", LIFECYCLE_WRITES)
+@pytest.mark.parametrize("method,url,payload", [*LIFECYCLE_WRITES, *ASSIGN_WRITES])
 def test_admin_still_cannot_perform_lifecycle_writes(client, method, url, payload):
     """Widening to the Coordinator must not also widen to Admin.
 
@@ -132,7 +144,7 @@ def test_admin_still_cannot_perform_lifecycle_writes(client, method, url, payloa
 
 
 def test_contractor_cannot_decide_anything(client):
-    for method, url, payload in LIFECYCLE_WRITES:
+    for method, url, payload in [*LIFECYCLE_WRITES, *ASSIGN_WRITES]:
         r = getattr(client, method)(
             url, headers=_headers(client, CONTRACTOR), json=payload
         )

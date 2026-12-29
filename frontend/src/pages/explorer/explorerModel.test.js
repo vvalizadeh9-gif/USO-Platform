@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { lateText, orderVillages, sideName, stageMarks, stageName, stageOf, workflowActions } from './explorerModel'
+import { asOwner } from '../../../e2e/assignFixtures.js'
 import { side, village } from './fixtures'
 import { userWithAccess } from '../../test/seededAccess'
 
@@ -37,8 +38,10 @@ describe('the stages in words', () => {
 
 describe('workflowActions', () => {
   it('offers each old form where the old page did', () => {
-    expect(workflowActions(as('Coordinator'), { current_stage: 'Ready for Assignment' }).assign).toBe(true)
-    expect(workflowActions(as('Coordinator'), { current_stage: 'DT Done' }).assign).toBe(false)
+    expect(workflowActions(as('PM'), { current_stage: 'Ready for Assignment' }).assign).toBe(true)
+    expect(workflowActions(as('Coordinator'), { current_stage: 'Ready for Assignment' }).assign).toBe(false)
+    expect(workflowActions({ access: asOwner(as('Coordinator').access) }, { current_stage: 'Ready for Assignment' }).assign).toBe(true)
+    expect(workflowActions(as('PM'), { current_stage: 'DT Done' }).assign).toBe(false)
     expect(workflowActions(as('PM'), { current_stage: 'Assigned' })).toMatchObject({ submitDt: true, returnToCoordinator: false })
     expect(workflowActions(as('Contractor'), { current_stage: 'Assigned' })).toMatchObject({ submitDt: true, returnToCoordinator: true })
     expect(workflowActions(as('PM'), { current_stage: 'DT Submitted', active_drive_test_id: 3 }).review).toBe(true)

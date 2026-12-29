@@ -30,7 +30,7 @@ from app.services.action_queues import board as boards
 from app.services.action_queues import done, sla
 from app.services.action_queues.board import NotOnBoard
 from app.services.action_queues.context import QueueContext, home_role
-from app.services.action_queues.registry import home_queues_for, rail_queues_for
+from app.services.action_queues.registry import home_queues_for, owned_by, rail_queues_for
 from app.services.action_queues.types import (
     CONTRACTOR,
     COORDINATOR,
@@ -224,8 +224,8 @@ def build(db: Session, user: User, now: datetime | None = None) -> dict:
     today = ctx.now.astimezone(sla.TEHRAN).date()
     window = sla.due_soon_window()
 
-    queues = home_queues_for(role)
-    rail_queues = rail_queues_for(role)
+    queues = owned_by(user, home_queues_for(role), db)
+    rail_queues = owned_by(user, rail_queues_for(role), db)
     days = sla.sla_days_by_queue(db, [q.key for q in (*queues, *rail_queues)])
     by_group: dict[HomeGroup, list[_Row]] = defaultdict(list)
     for queue in queues:

@@ -4,6 +4,9 @@ Single source of truth for visibility rules so no screen re-implements
 its own filtering (DRY). Every list/dashboard/report query passes through
 ``apply_work_item_scope``.
 """
+from collections.abc import Iterator
+from contextlib import contextmanager
+
 from sqlalchemy import Select, or_, select
 from sqlalchemy.orm import Session
 
@@ -19,9 +22,21 @@ def visible_province_ids(user: User) -> list[int] | None:
 
     Returns ``None`` when the user may see *all* provinces (no filtering).
     """
-    if user.sees_all_provinces:
+    if user.sees_all_provinces or user.assigns_everywhere:
         return None
     return [p.id for p in user.provinces]
+
+
+@contextmanager
+def assigning_everywhere(user: User) -> Iterator[None]:
+    """Read as the assignment owner for one block: Home's assign counts, which
+    are national for the owner while the rest of Home is not (UEP-114)."""
+    before = user.assigns_everywhere
+    user.assigns_everywhere = True
+    try:
+        yield
+    finally:
+        user.assigns_everywhere = before
 
 
 def selectable_province_ids(user: User, db: Session) -> list[int] | None:

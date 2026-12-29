@@ -57,6 +57,7 @@ from app.services.audit import record_audit
 from app.services.cpm_comparison import store as cpm_comparison
 from app.services.cpm_import import CpmImportService
 from app.services import (
+    assignment_owner,
     evidence_store,
     kpi_mapping,
     province_assignment,
@@ -618,6 +619,7 @@ def apply_status(
         user.status_changed_at = datetime.now(timezone.utc)
         user.status_changed_by = admin.id
         _release_ict_submission_owner(db, user, admin)
+        assignment_owner.release(db, user, admin)
         # Losing the right to sign in should end the sessions already open, not
         # take effect whenever the current token happens to expire. The
         # get_current_user check catches this too, on the next request; bumping
@@ -684,6 +686,7 @@ def update_user(
         _guard_role_change(db, user, payload.role_id)
         if user.role.name == COORDINATOR:
             province_assignment.set_person(db, user, [], admin)
+            assignment_owner.release(db, user, admin)
         user.role_id = payload.role_id
         db.flush()
         db.refresh(user, ["role"])

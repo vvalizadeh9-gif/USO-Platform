@@ -4,6 +4,7 @@
 // a function of the request URL, for an answer that depends on its query.
 import * as F from './fixtures.js'
 import * as W from './workFixtures.js'
+import * as ASG from './assignFixtures.js'
 import * as DTA from './dtAppFixtures.js'
 import { villagesXlsx } from './xlsx.js'
 import { pipBoard } from './pipServer.js'
@@ -57,6 +58,7 @@ const ROUTES = {
   '/pip/overview': F.pipOverview,
   '/pip/board': (url, user) => pipBoard().read(url, user),
   '/pip/scorecard': F.pipScorecard,
+  '/assignment-owner/name': ASG.ownerName,
   '/hc/basket': W.hcBasket,
   '/hc/queues/in-progress': W.hcInProgress,
   '/hc/queues/dt-assignment': W.dtAssignment,
@@ -121,6 +123,7 @@ const LATE = { '/drive-test/overview': 400, '/drive-test/plan-delivery': 250, '/
 // Paths with an id in them, answered by a function of the URL and the
 // signed-in user's view.
 const PATTERNS = [
+  [/^\/assignments\/with-contractors$/, (url) => ASG.heldSites(new URL(url).searchParams.get('process'))],
   [/^\/explorer\/sites\/\d+\/villages$/, () => siteVillages(3)],
   [/^\/explorer\/sites\/\d+$/, explorerSite],
   [/^\/explorer\/sites\/\d+\/history$/, explorerHistory],

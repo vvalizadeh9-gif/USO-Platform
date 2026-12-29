@@ -31,7 +31,7 @@ def _coordinator_owned(ctx: QueueContext, rows: list[dict], id_key: str, since_k
 def sites_to_assign(ctx: QueueContext) -> list[PendingItem]:
     """The HC Pool's assignable sites: never checked, or due a re-check, and
     not in drive test (UEP-24 F1)."""
-    rows = [b for b in hc.get_basket(ctx.db, ctx.user, ctx.work_items) if b["assignable"]]
+    rows = [b for b in hc.get_basket(ctx.db, ctx.user, ctx.assignable_work_items) if b["assignable"]]
     return _coordinator_owned(ctx, rows, "work_item_id", "waiting_since")
 
 
@@ -85,7 +85,7 @@ def dt_to_assign(ctx: QueueContext) -> list[PendingItem]:
 
     A returned site's clock restarts when it came back, not at its HC review.
     """
-    rows = hc_queues.dt_assignment(ctx.db, ctx.user, ctx.work_items)
+    rows = hc_queues.dt_assignment(ctx.db, ctx.user, ctx.assignable_work_items)
     owners = ctx.coordinators_for([r["work_item_id"] for r in rows])
     return [
         PendingItem(

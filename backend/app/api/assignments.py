@@ -1,0 +1,100 @@
+"""Assigning many sites at once: checking a pasted list, and moving sites that
+are already with a contractor (UEP-114). Assigning itself stays where it was,
+``POST /hc/assignments`` and ``POST /work-items/assign``.
+"""
+from __future__ import annotations
+
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field, StringConstraints
+from sqlalchemy.orm import Session
+
+from app.core.access import FORBIDDEN, Feature as F, may_assign, require_assign
+from app.core.database import get_db
+from app.models.reference import Contractor, User
+from app.schemas import MAX_BULK_IDS, SiteVillage
+from app.services import assign_check, assignment_move
+
+router = APIRouter(prefix="/assignments", tags=["assignments"])
+
+Process = Literal["hc", "dt"]
+#: What a person needs to assign in each process.
+PAGE = {"hc": F.HC_ASSIGN, "dt": F.DT_ASSIGNMENT}
+MOVER = require_assign(F.REASSIGN_WORK, level="edit")
+
+
+class CheckIn(BaseModel):
+    process: Process
+    lines: list[Annotated[str, StringConstraints(max_length=200)]] = Field(max_length=MAX_BULK_IDS)
+
+
+class ListedSite(BaseModel):
+    """A site on a list, as every list of the Drive test app shows it."""
+
+    work_item_id: int | None = None
+    site_code: str | None = None
+    site_type: str | None = None
+    province: str | None = None
+    days_waiting: int | None = None
+    village: str | None = None
+    village_count: int = 0
+    villages: list[SiteVillage] = []
+
+
+class CheckedLine(ListedSite):
+    text: str
+    state: Literal["ready", "blocked", "repeated"]
+    reason: str | None = None
+    new_villages: int = 0
+    previous_contractor_id: int | None = None
+
+
+class CheckOut(BaseModel):
+    rows: list[CheckedLine]
+
+
+class HeldSite(ListedSite):
+    contractor_id: int
+    contractor: str
+
+
+class MoveIn(BaseModel):
+    process: Process
+    work_item_ids: list[int] = Field(min_length=1, max_length=MAX_BULK_IDS)
+    contractor_id: int
+    reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
+
+
+@router.post("/check", response_model=CheckOut)
+def check_lines(
+    body: CheckIn, db: Session = Depends(get_db),
+    user: User = Depends(require_assign(F.HC_ASSIGN, F.DT_ASSIGNMENT, level="edit")),
+) -> dict:
+    """Read a pasted list: which lines can be assigned, and why the rest cannot.
+    Nothing is saved."""
+    if not may_assign(user, PAGE[body.process], db):
+        raise HTTPException(403, FORBIDDEN)
+    return {"rows": assign_check.check(db, user, body.process, body.lines)}
+
+
+@router.get("/with-contractors", response_model=list[HeldSite])
+def sites_with_contractors(
+    process: Process = Query(...), db: Session = Depends(get_db), user: User = Depends(MOVER),
+) -> list[dict]:
+    """The sites a contractor holds now, that can go to another one."""
+    return assignment_move.with_contractors(db, user, process)
+
+
+@router.post("/move")
+def move_sites(body: MoveIn, db: Session = Depends(get_db), user: User = Depends(MOVER)) -> dict:
+    """Give sites to another contractor: all of them, or none."""
+    if db.get(Contractor, body.contractor_id) is None:
+        raise HTTPException(404, "Contractor not found")
+    try:
+        moved = assignment_move.move(db, user, body.process, body.work_item_ids, body.contractor_id, body.reason)
+    except assignment_move.MoveRefused as exc:
+        db.rollback()
+        raise HTTPException(409, str(exc)) from None
+    db.commit()
+    return {"moved": moved}
