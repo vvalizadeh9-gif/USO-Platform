@@ -7,7 +7,8 @@ import { useAuth } from '../../context/AuthContext'
 import { useToast } from '../../context/ToastContext'
 import { FEATURE, can } from '../../lib/access'
 import BulkBar from './BulkBar'
-import { plural } from './explorerModel'
+import CorrectPanel from './correct/CorrectPanel'
+import { mayCorrect, plural } from './explorerModel'
 import ListFilters from './ListFilters'
 import { apiParams, countText, isFiltered, listParams, listSearch, nextSort, readListState, recallList, rememberList } from './listModel'
 import SiteTable from './SiteTable'
@@ -180,6 +181,7 @@ export default function ExplorerList() {
     setParams(listParams({ ...state, ...patch }), { replace: true })
   }
   const clearAll = () => change({ q: '', filters: {} })
+  const [correcting, setCorrecting] = useState(false)
   const isEmpty = list.status === 'ready' && list.items.length === 0
 
   return (
@@ -202,10 +204,12 @@ export default function ExplorerList() {
               )}
               <BulkBar count={selected.size} exporting={busy}
                 onExport={can(user, FEATURE.EXPORTS) ? () => save('/explorer/sites/export', { ...apiParams(state), ids: [...selected] }, 'selected_sites.xlsx') : undefined}
+                onCorrect={mayCorrect(user) ? () => setCorrecting(true) : undefined}
                 onCopy={() => copyIds(list.items.filter((r) => selected.has(r.id)).map((r) => r.site_code))}
                 onClear={() => selectAll(false)} />
             </section>
           )}
+      {correcting && <CorrectPanel ids={[...selected]} onClose={() => setCorrecting(false)} onSaved={() => { setCorrecting(false); selectAll(false); list.retry() }} />}
     </>
   )
 }

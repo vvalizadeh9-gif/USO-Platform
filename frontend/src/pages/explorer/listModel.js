@@ -150,6 +150,9 @@ export function recallList(search, now = Date.now()) {
   return remembered
 }
 
+/** After a correction the kept rows are old: the next visit reads them again. */
+export function staleList() { if (remembered) remembered = { ...remembered, at: 0 } }
+
 /** The list as it was left, for the walk to the next site, whatever its age. */
 export const keptList = () => remembered
 

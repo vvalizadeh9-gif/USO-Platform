@@ -2849,6 +2849,35 @@ History is one list of two sources, in one form (`acceptance_cases/filed.py`,
 
 A comment is required for a rejected village only (`acceptance_cases/update.py`).
 
+### Correct record (UEP-110)
+
+A PM (all sites) or a coordinator (own provinces, `visible_work_item_ids`)
+corrects any value of a site. Code: `services/record_corrections/`, routes in
+`api/explorer_corrections.py`, panel in `pages/explorer/correct/`.
+
+- `GET /explorer/corrections?ids=` gives every value with its `source` (`cpm`,
+  `uep` or `corrected`, the last with what CPM says) and the lists of the fields.
+  `POST /explorer/corrections` takes the changes and the reason, in one
+  transaction, under the site and village locks. `POST /explorer/corrections/files`
+  checks and holds one file; its token (`scan_tokens`) is spent by the save.
+- **One truth.** A correction writes through the records the app itself writes:
+  an assignment, an approved drive test, a filing round, `acceptances`, the
+  case. No page reads a correction instead of the record.
+- **`cpm_kept_values`** holds the values that UEP keeps instead of the CPM
+  file's (`services/cpm_kept.py`). The import skips such a value and notes what
+  the file says. Setting a value back to CPM's removes the row. A kept
+  technology raises no change request.
+- **`record_corrections`** has one row per site and save: who, when, why, and
+  every old and new value. Site history reads it (`record_corrected`). The case
+  events of the same save carry `record_correction` in their meta, so the
+  history does not tell it twice.
+- **ICT and CRA** (`answers.py`): the round that counts is corrected in place; a
+  missing answer, or one that only CPM has, gets a round of its own, confirmed;
+  an answer that goes back to Waiting leaves its round, and an empty round is
+  withdrawn. Refused with 409 while something waits in Validation.
+- **Files.** A letter's files change on every round of the site with the same
+  letter. Removed bytes go with the clean-up of files that nothing names.
+
 The filling panel's own history (`GET /acceptance/cases/{id}/history`) now
 has **filed** and **returned** steps of their own: a contractor's filing (who,
 technologies, letter) and a validation return (who, their role, the reason),

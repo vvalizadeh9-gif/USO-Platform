@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **UEP-110: Correct record.** User note: "coordinator and pm needs to modify drive test contractor, status of cra and ict and everything", "even i want to access to modify the uploaded by cpm items as well", "attachments should be included to be modified, removed, added"
+  - **One place to correct a site.** *Correct record* on Explorer's site page, and *Correct* for sites ticked in the list (up to 100). PM: every site; coordinator: own provinces; nobody else sees it. On a computer, not on a phone.
+  - **What can be corrected:** the DT contractor, its date, the drive test result; ICT and CRA of each village and technology, also back to Waiting, with letter, reason, owner and comment; and every value of the site and its villages that came from CPM. Site ID, site type and village ID stay locked, because UEP finds the CPM rows by them.
+  - **Files.** Letter files and the SSV report of each village can be opened, added, replaced and removed. A letter's file changes for every village of that letter on the site. An SSV report has to pass Resolution 283, as a contractor's does.
+  - **A corrected CPM value is kept** when the next CPM file comes. The panel shows what CPM says, and *Use CPM* goes back to it.
+  - **It counts at once.** Why it is corrected must be written; Site history keeps the old and new values with the name and the date. A save is done whole or not at all.
+  - A new DT contractor takes over the open ICT and CRA results. ICT and CRA stop while the drive test is not Done, and their history stays.
+  - **Deploy:** backend and frontend images together; one migration (`b5e2c8f4a7d1`), no environment change.
+
 - **UEP-109: one ZIP per site for drive tests.** User note: "contractor should share the zip file instead of ssv report", "approved, go ahead to create PR and merge it"
   - **The contractor uploads one ZIP for the site** (`Site ID/ICT/<village ID_name>/{Log file, KML, Report}`, up to 250 MB) instead of one report per village. An `MTN` folder in it is left out. Every village is checked against Resolution 283; if one fails, nothing is kept and the whole ZIP is uploaded again.
   - **Sent in 8 MB parts.** After a lost connection, Continue upload goes on from where it stopped. No Ingress change.

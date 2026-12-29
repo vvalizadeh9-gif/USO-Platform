@@ -42,6 +42,7 @@ from app.models.acceptance_workflow import (
 )
 from app.models.data_import import ImportBatch
 from app.models.health_check import HcRemediation, HcTask
+from app.models.record_correction import RecordCorrection
 from app.models.reference import Contractor, User
 from app.models.submission import BATCH_SENT, SubmissionBatch, SubmissionItem
 from app.models.workitem import Assignment, DriveTest, Village, WorkItem
@@ -56,6 +57,7 @@ BLOCK_START = "start"
 BLOCK_CHECK = "health_check"
 BLOCK_TEST = "drive_test"
 BLOCK_ACCEPTANCE = "acceptance"
+BLOCK_CORRECTION = "correction"
 
 CPM_IMPORT = "CPM import"
 
@@ -79,11 +81,15 @@ class Event:
     village_ids: list[int] = field(default_factory=list)
     #: Villages known only by code (removed from the site).
     named: list[dict] = field(default_factory=list)
+    #: A corrected record: its id, old and new values, and why (UEP-110).
+    correction_id: int | None = None
+    changes: list[dict] = field(default_factory=list)
+    reason: str | None = None
 
     def merge_key(self) -> tuple:
         who = self.user_id or self.company
         return (tehran_day(self.at), self.block, self.round_no, self.event, who, self.detail,
-                self.authority, self.letter)
+                self.authority, self.letter, self.correction_id)
 
 
 # --------------------------------------------------------------------------
@@ -350,6 +356,8 @@ def _decision_events(db: Session, f: _Facts, rounds: list[AcceptanceSubmission])
     ).all():
         key = (village_id, authority, event.letter_no)
         told.add(key)
+        if event.kind == EVENT_CORRECTED and (event.meta or {}).get("record_correction"):
+            continue  # the correction's own line tells it
         answer = event.kind in (EVENT_APPROVED, EVENT_REJECTED)
         number = _number(event.letter_no) if answer else None
         yield Event(
@@ -368,6 +376,17 @@ def _decision_events(db: Session, f: _Facts, rounds: list[AcceptanceSubmission])
                     user_id=s.reviewed_by, authority=s.authority, letter=number,
                     letter_id=letter_id(s.authority, number) if number else None,
                     village_ids=[s.village_id])
+
+
+# --------------------------------------------------------------------------
+# Corrected records (UEP-110)
+# --------------------------------------------------------------------------
+def _correction_events(db: Session, f: _Facts) -> Iterator[Event]:
+    live = set(f.village_ids)
+    for row in db.scalars(select(RecordCorrection).where(RecordCorrection.work_item_id == f.wi.id)):
+        yield Event(_aware(row.corrected_at), BLOCK_CORRECTION, "record_corrected", user_id=row.corrected_by,
+                    village_ids=[i for i in row.village_ids or [] if i in live],
+                    correction_id=row.id, changes=row.changes, reason=row.reason)
 
 
 # --------------------------------------------------------------------------
@@ -428,7 +447,8 @@ def _people(db: Session, events: list[Event]) -> dict[int, tuple[str, str | None
 # --------------------------------------------------------------------------
 # Putting it together
 # --------------------------------------------------------------------------
-_BLOCK_ORDER = {BLOCK_START: 0, BLOCK_CHECK: 1, BLOCK_TEST: 2, BLOCK_ACCEPTANCE: 3}
+_BLOCK_ORDER = {BLOCK_START: 0, BLOCK_CHECK: 1, BLOCK_TEST: 2, BLOCK_ACCEPTANCE: 3,
+                BLOCK_CORRECTION: 4}
 #: Where events of one moment fall: a batch and its decision can share a time.
 _EVENT_ORDER = {name: n for n, name in enumerate((
     "referral", "on_air", "imported", "villages_added", "villages_removed",
@@ -438,6 +458,7 @@ _EVENT_ORDER = {name: n for n, name in enumerate((
     "test_sent", "test_approved", "test_handed_back", "test_sent_back", "test_assigned",
     "sent_to_ict", "sent_outside", "request_sent", "letter_filed", "letter_returned",
     "approved", "rejected", "rejection_fixed", "reason_changed", "result_corrected",
+    "record_corrected",
 ))}
 
 
@@ -465,6 +486,8 @@ def _out(event: Event, people: dict, villages: dict[int, dict]) -> dict:
         "company": employer if name else event.company,
         "villages": [*event.named, *(villages[i] for i in event.village_ids)],
         "letter": {"number": event.letter, "id": event.letter_id} if event.letter else None,
+        "changes": event.changes,
+        "reason": event.reason,
     }
 
 
@@ -484,6 +507,7 @@ def site_events(db: Session, user: User, work_item_id: int) -> list[dict]:
         *_start_events(db, facts), *_check_events(facts), *_test_events(facts),
         *_sent_events(items, facts, show_letters=user.contractor_id is None),
         *_request_events(db, ids), *_filing_events(rounds), *_decision_events(db, facts, rounds),
+        *_correction_events(db, facts),
     ])
     refs = {v.id: {"code": v.village_code, "name": v.village_name} for v in villages}
     people = _people(db, events)

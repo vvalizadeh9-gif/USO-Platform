@@ -8,7 +8,7 @@ from __future__ import annotations
 from datetime import date
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.schemas.my_work import Authority
 
@@ -206,11 +206,21 @@ class EventLetterOut(BaseModel):
     id: str | None = None
 
 
+class ChangeOut(BaseModel):
+    """One corrected value, old and new, in words."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    name: str
+    was: str = Field(alias="from")
+    to: str
+
+
 class SiteEventOut(BaseModel):
     """UEP-81: one line of the site's history (``services/site_events.py``)."""
 
     at: date | None
-    block: Literal["start", "health_check", "drive_test", "acceptance"]
+    block: Literal["start", "health_check", "drive_test", "acceptance", "correction"]
     round: int
     event: str
     detail: str | None = None
@@ -220,6 +230,9 @@ class SiteEventOut(BaseModel):
     company: str | None = None
     villages: list[HistoryVillageOut] = []
     letter: EventLetterOut | None = None
+    #: UEP-110: a corrected record's values, and why.
+    changes: list[ChangeOut] = []
+    reason: str | None = None
 
 
 class SiteRecordOut(BaseModel):
@@ -234,6 +247,8 @@ class SiteRecordOut(BaseModel):
     letters: list[AnswerLetterOut] = []
     village_history: list[VillageEventOut] = []
     workflow: WorkflowOut
+    #: UEP-110: this user may correct this site's values.
+    may_correct: bool = False
 
 
 # --------------------------------------------------------------------------

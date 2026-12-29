@@ -17,13 +17,15 @@ import Glyph from './Glyph'
  *   footer: its buttons; left out when there are none.
  *   onBack: an arrow before the title, instead of a path of steps.
  *   top, bottom: what stays in view above and below the part that scrolls.
+ *   mayClose: asked first; false keeps the sheet (a form with changes).
  *   tools: buttons beside Close. className: on the root, for a page's own width.
  */
-export default function DetailsDrawer({ path, onStep, summary, onClose, footer, children, onBack, top, bottom, tools, className = '' }) {
+export default function DetailsDrawer({ path, onStep, summary, onClose, footer, children, onBack, top, bottom, tools, className = '', mayClose }) {
   const id = useId()
   const panelRef = useRef(null)
   const titleRef = useRef(null)
-  const { leaving, close } = useLeave(onClose)
+  const { leaving, close: leave } = useLeave(onClose)
+  const close = () => { if (!mayClose || mayClose()) leave() }
   useDialogFocus(true, panelRef, close)
   // The row that was pressed is gone after a step, so the title takes focus.
   const here = path.map((step) => step.key).join('/')

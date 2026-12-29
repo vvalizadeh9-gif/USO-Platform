@@ -58,37 +58,44 @@ def report_villages(db: Session, work_item_ids: Iterable[int]) -> dict[int, dict
     return out
 
 
+def read_report(wi: WorkItem, village: Village, file: UploadFile, user: User) -> tuple[bytes, dict]:
+    """One village's report and its Resolution 283 result, or a 422 that says
+    what is wrong. Held in memory: call it with :data:`upload_slot`."""
+    name = file.filename or ""
+    limit_mb = get_settings().max_report_mb
+    if name.rsplit(".", 1)[-1].lower() not in REPORT_EXTENSIONS:
+        raise HTTPException(422, "Upload the regulator's Excel form, or the ZIP that has it.")
+    try:
+        content = evidence_store.read_capped(file.file, limit_mb)
+        extension = evidence_store.validate(name, content, limit_mb)
+        result = dt_report_check.check(
+            content, extension, village_code=village.village_code,
+            technologies=parse_technologies(wi.requested_technology), limit=limit_mb * 1024 * 1024)
+    except (evidence_store.EvidenceError, dt_report_check.ReportProblem) as exc:
+        raise HTTPException(422, str(exc)) from None
+    if extension == "xlsx":
+        result["warnings"].append(NO_LOGS)
+    result["audit"] = {"sent_by": user.full_name, "checked_at": datetime.now(timezone.utc).isoformat(),
+                       "rules": dt_report_check.RULES, "sha256": hashlib.sha256(content).hexdigest()}
+    return content, result
+
+
 def receive(db: Session, wi: WorkItem, village: Village, file: UploadFile, user: User) -> dict:
     """Check one village's report and, when it passes Resolution 283, keep it
     until the drive test is sent. Either way the village's earlier upload goes:
     a new file replaces it."""
     name = file.filename or ""
-    limit_mb = get_settings().max_report_mb
-    if name.rsplit(".", 1)[-1].lower() not in REPORT_EXTENSIONS:
-        raise HTTPException(422, "Upload the regulator's Excel form, or the ZIP that has it.")
     # A report is held in memory while it is checked and stored, so each worker
     # takes one at a time; the next waits its turn.
     with upload_slot:
-        try:
-            content = evidence_store.read_capped(file.file, limit_mb)
-            extension = evidence_store.validate(name, content, limit_mb)
-            result = dt_report_check.check(
-                content, extension, village_code=village.village_code,
-                technologies=parse_technologies(wi.requested_technology), limit=limit_mb * 1024 * 1024)
-        except (evidence_store.EvidenceError, dt_report_check.ReportProblem) as exc:
-            raise HTTPException(422, str(exc)) from None
-        if extension == "xlsx":
-            result["warnings"].append(NO_LOGS)
-        now = datetime.now(timezone.utc)
-        result["audit"] = {"sent_by": user.full_name, "checked_at": now.isoformat(), "rules": dt_report_check.RULES,
-                           "sha256": hashlib.sha256(content).hexdigest()}
+        content, result = read_report(wi, village, file, user)
         drop(db, village.id)
         if result["status"] == dt_report_check.GREEN:
-            stored = evidence_store.store(db, name, content, limit_mb)
+            stored = evidence_store.store(db, name, content, get_settings().max_report_mb)
             db.add(DriveTestReport(
                 work_item_id=wi.id, village_id=village.id, sha256=stored["sha256"], stored_path=stored["stored_path"],
                 original_filename=name[:255], content_type=(file.content_type or "")[:100] or None,
-                size_bytes=stored["size_bytes"], uploaded_by=user.id, uploaded_at=now,
+                size_bytes=stored["size_bytes"], uploaded_by=user.id, uploaded_at=datetime.now(timezone.utc),
                 report_check=result,
             ))
         db.commit()

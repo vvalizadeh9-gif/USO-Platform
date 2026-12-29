@@ -56,6 +56,7 @@ from app.models.health_check import (
 )
 from app.models.mojri import MojriImportRun, MojriTrackerStatus
 from app.models.performance import LifecycleStatusHistory
+from app.models.record_correction import CpmKeptValue, RecordCorrection
 from app.models.submission import (
     CpmVillageSighting,
     SubmissionBatch,
@@ -140,6 +141,10 @@ WIPE_ORDER: tuple[tuple[str, Table], ...] = (
     # id with no foreign key, so a surviving row would date whichever new
     # entity reused the id; and it references cpm_import_batches.
     ("lifecycle_status_history", LifecycleStatusHistory.__table__),
+    # UEP-110: what was corrected by hand, and the values kept from CPM. The
+    # second names its rows by id with no foreign key, like the history above.
+    ("record_corrections", RecordCorrection.__table__),
+    ("cpm_kept_values", CpmKeptValue.__table__),
     # The CPM hierarchy itself.
     # What the CPM files said of ICT and CRA; references villages and imports.
     ("cpm_acceptance_records", CpmAcceptanceRecord.__table__),

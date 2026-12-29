@@ -225,7 +225,7 @@ def test_response_shape(world):
 
     assert set(body) == {
         "id", "site_code", "status", "general", "journey", "acceptance_started",
-        "villages", "counts", "letters", "village_history", "workflow",
+        "villages", "counts", "letters", "village_history", "workflow", "may_correct",
     }
     assert body["site_code"] == "W4318"
     assert set(body["general"]) == {
