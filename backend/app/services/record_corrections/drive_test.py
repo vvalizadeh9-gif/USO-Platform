@@ -34,7 +34,7 @@ RESULTS = (NOT_STARTED, C.DT_STATUS_ONGOING, C.DT_STATUS_DONE, C.DT_STATUS_PROBL
 LABELS = {"contractor": "DT contractor", "assigned": "Assigned on", "result": "Drive test",
           "date": "Drive test date", "category": "Problem"}
 #: Written on records that a correction adds.
-REMARK = "Corrected record"
+REMARK = "Modified record"
 SOURCE_APP = "app"
 
 

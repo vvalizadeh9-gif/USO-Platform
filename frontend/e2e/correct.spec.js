@@ -11,8 +11,8 @@ async function openPanel(page) {
   await signIn(page)
   await page.route('**/api/v1/explorer/corrections/files', (route) => route.fulfill({ json: { token: 'held', name: PDF.name, size: 8 } }))
   await page.goto('/explorer/sites/3')
-  await page.getByRole('button', { name: 'Correct record' }).click()
-  const panel = page.getByRole('dialog', { name: 'Correct record' })
+  await page.getByRole('button', { name: 'Modify record' }).click()
+  const panel = page.getByRole('dialog', { name: 'Modify record' })
   await expect(panel.getByText('SSV reports')).toBeVisible()
   return panel
 }
@@ -34,15 +34,33 @@ for (const [name, width, height] of [['laptop', 1280, 720], ['wide screen', 1920
     await page.waitForTimeout(1000) // the entrance of the new file
     expect(await wide(panel)).toBe(0)
     expect(await axe(page)).toEqual([])
-    await panel.getByLabel('Why is it corrected?').fill('The wrong scan')
+    await panel.getByLabel('Why is it modified?').fill('The wrong scan')
     const [request] = await Promise.all([
       page.waitForRequest((r) => r.url().endsWith('/explorer/corrections') && r.method() === 'POST'),
-      panel.getByRole('button', { name: 'Save correction' }).click(),
+      panel.getByRole('button', { name: 'Save changes' }).click(),
     ])
     expect(request.postDataJSON().changes).toMatchObject([
       { part: 'report', village: 1, value: { add: null, remove: true } },
       { part: 'ict', village: 1, value: { files: { remove: [31], add: ['held'] } } },
     ])
     await expect(panel).toBeHidden()
+  })
+}
+
+for (const [width, height] of [[1280, 720], [1536, 730], [1920, 1080]]) {
+  test(`a list with long names stays in the panel at ${width}x${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height })
+    const panel = await openPanel(page)
+    await panel.getByRole('button', { name: /^Site/ }).click()
+    for (const field of ['Site contractor', 'Power']) {
+      await panel.getByRole('button', { name: new RegExp(`^${field}:`) }).click()
+      const list = page.getByRole('listbox', { name: field })
+      await expect(list).toBeVisible()
+      const [inner, outer] = [await list.boundingBox(), await page.locator('.is-correct .ik-drawer').boundingBox()]
+      expect(inner.x).toBeGreaterThanOrEqual(outer.x)
+      expect(inner.x + inner.width).toBeLessThanOrEqual(outer.x + outer.width)
+      expect(await list.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
+      await page.keyboard.press('Escape')
+    }
   })
 }

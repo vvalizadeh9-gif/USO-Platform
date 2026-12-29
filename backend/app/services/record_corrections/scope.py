@@ -16,7 +16,7 @@ from .errors import CorrectionError
 
 #: What one save may touch; the whole of it is one transaction.
 MAX_SITES = 100
-NOT_YOURS = "You can correct only the sites of your own provinces."
+NOT_YOURS = "You can modify only the sites of your own provinces."
 
 
 def _own(db: Session, user: User, ids: Iterable[int]) -> set[int]:
@@ -34,9 +34,9 @@ def require(db: Session, user: User, ids: Iterable[int]) -> list[int]:
     if not ids:
         raise CorrectionError("Pick a site first.")
     if len(ids) > MAX_SITES:
-        raise CorrectionError(f"Correct up to {MAX_SITES} sites at a time.")
+        raise CorrectionError(f"Modify up to {MAX_SITES} sites at a time.")
     if user.role.name not in DECIDING_ROLES:
-        raise CorrectionError("Only a PM or a coordinator can correct a record.", 403)
+        raise CorrectionError("Only a PM or a coordinator can modify a record.", 403)
     if _own(db, user, ids) != set(ids):
         raise CorrectionError(NOT_YOURS, 403)
     return ids

@@ -11,7 +11,7 @@ export default function BulkBar({ count, exporting, onExport, onCorrect, onCopy,
           <Glyph name="download" />{exporting ? 'Preparing' : 'Export'}
         </button>
       )}
-      {onCorrect && <button type="button" onClick={onCorrect}><Glyph name="edit" />Correct</button>}
+      {onCorrect && <button type="button" onClick={onCorrect}><Glyph name="edit" />Modify</button>}
       <button type="button" onClick={onCopy}><Glyph name="copy" />Copy IDs</button>
       <button type="button" aria-label="Clear the selection" title="Clear the selection" onClick={onClear}><Glyph name="close" size={14} /></button>
     </div>

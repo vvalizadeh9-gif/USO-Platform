@@ -26,8 +26,8 @@ async function draw(ids = [7]) {
   await act(async () => {})
 }
 const part = (name) => userEvent.click(screen.getByRole('button', { name: new RegExp(`^${name}`) }))
-const why = () => userEvent.type(screen.getByRole('textbox', { name: /Why is it corrected/ }), 'Wrong file')
-const save = () => userEvent.click(screen.getByRole('button', { name: 'Save correction' }))
+const why = () => userEvent.type(screen.getByRole('textbox', { name: /Why is it modified/ }), 'Wrong file')
+const save = () => userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
 const sent = () => api.post.mock.calls.find(([url]) => url === '/explorer/corrections')?.[1]
 const pdf = (name = 'new.pdf') => new File(['%PDF-1.4'], name, { type: 'application/pdf' })
 const changes = () => within(screen.getByRole('list', { name: 'What changes' })).getAllByRole('listitem').map((l) => l.textContent)
@@ -89,7 +89,7 @@ describe('SSV reports', () => {
 it('needs a change and a reason, and shows what the server says', async () => {
   await draw()
   await save()
-  expect(screen.getByText('Write why it is corrected.')).toBeInTheDocument()
+  expect(screen.getByText('Write why it is modified.')).toBeInTheDocument()
   await part('Site')
   await userEvent.click(screen.getByRole('button', { name: 'Use CPM' }))
   await why()

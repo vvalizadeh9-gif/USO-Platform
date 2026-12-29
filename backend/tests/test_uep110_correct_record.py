@@ -209,9 +209,9 @@ def test_nobody_else_corrects(world, who):
 
 def test_a_reason_and_a_change_are_needed(world):
     site = Site(world)
-    assert site.refused(site_value("county", "Tabriz"), reason="  ") == "Write why it is corrected."
+    assert site.refused(site_value("county", "Tabriz"), reason="  ") == "Write why it is modified."
     assert site.refused(site_value("county", "Ahar")) == "Nothing is changed yet."
-    assert site.refused(site_value("site_code", "X")) == "This value cannot be corrected."
+    assert site.refused(site_value("site_code", "X")) == "This value cannot be modified."
 
 
 # --------------------------------------------------------------------------

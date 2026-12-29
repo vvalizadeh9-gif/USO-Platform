@@ -6,14 +6,22 @@ const GAP = 8
 const EDGE = 12
 const LEAST = 184
 
-/** Beside its field, over or under it, and always inside the window. */
+/** Where a layer may stand: the side panel its field is in, else the window. */
+function roomFor(anchor) {
+  const panel = anchor.closest('.ik-drawer')?.getBoundingClientRect()
+  return { left: (panel?.left ?? 0) + EDGE, right: (panel?.right ?? window.innerWidth) - EDGE }
+}
+
+/** Beside its field, over or under it, and always inside its panel and the window. */
 function placeAt(box, anchor) {
   const at = anchor.getBoundingClientRect()
-  const view = { width: window.innerWidth, height: window.innerHeight }
+  const view = { height: window.innerHeight }
+  const room = roomFor(anchor)
+  box.style.maxWidth = `${room.right - room.left}px`
   box.style.minWidth = `${Math.max(at.width, LEAST)}px`
   const { offsetWidth: width, offsetHeight: height } = box
   const fitsBelow = view.height - at.bottom > height + GAP * 2 || at.top < height + GAP * 2
-  box.style.left = `${Math.max(EDGE, Math.min(at.left, view.width - width - EDGE))}px`
+  box.style.left = `${Math.max(room.left, Math.min(at.left, room.right - width))}px`
   box.style.top = `${fitsBelow ? Math.min(at.bottom + GAP, view.height - height - GAP) : at.top - height - GAP}px`
 }
 
