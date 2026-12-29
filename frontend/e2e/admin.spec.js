@@ -272,6 +272,9 @@ for (const [width, height] of [[1440, 900], [1366, 768]]) {
     await page.setViewportSize({ width, height })
     await page.emulateMedia({ reducedMotion: 'reduce' })
     const server = await openAdmin(page, '/admin')
+    // Leaving while a font still loads cuts its request off, and the network
+    // then never counts as idle again.
+    await page.waitForLoadState('networkidle')
     for (const [name, path] of PAGES) {
       await page.goto(path)
       await expect(page.locator('.adm-page h1').first(), name).toBeVisible()
