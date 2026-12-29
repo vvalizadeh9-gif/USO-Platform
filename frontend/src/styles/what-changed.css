@@ -1,0 +1,98 @@
+/* Admin > Data > What changed: a CPM file against the one before it. The totals
+   on the left, for sites or for villages; the answers and the changes beside. */
+
+.wc-page { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(416px, 460px) minmax(0, 1fr); gap: 13px; }
+.adm-page .ik-filters > .ik-select:first-child .ik-field { max-width: 230px; }
+
+/* The totals */
+.adm-app .wc-totals { overflow: auto; padding: 13px 16px; scrollbar-width: thin; }
+.wc-totals > .ik-words { margin: 1px 0 8px -6px; }
+.wc-types { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.wc-types :is(th, td) { height: 34px; padding: 0 0 0 8px; border: 0; text-align: end; font-weight: var(--uep-weight-regular); white-space: nowrap; }
+.wc-types :is(th, td):first-child { padding-left: 8px; text-align: start; }
+.wc-types tbody tr + tr :is(th, td) { border-top: 1px solid var(--uep-hm-line); }
+.wc-types :is(th, td):last-child { padding-right: 8px; }
+.wc-types thead th { border-bottom: 1px solid var(--uep-hm-line); background: none; color: var(--uep-hm-ink); font-size: 12px; font-weight: var(--uep-weight-semibold); letter-spacing: 0; text-transform: none; }
+.wc-types td:last-child { font-weight: var(--uep-weight-semibold); }
+.wc-types tbody tr:hover { background: var(--uep-hm-fill); }
+.wc-types tbody .is-total :is(th, td) { font-weight: var(--uep-weight-semibold); }
+.adm-app .wc-count { min-width: 26px; height: 24px; margin: 0 -6px 0 0; padding: 0 6px; border-radius: var(--uep-hm-r-label); text-align: end; font-weight: var(--uep-weight-semibold); transition: background-color .16s; }
+.adm-app :is(.wc-count, .wc-other button):hover { background: var(--uep-hm-soft); }
+.adm-app :is(.wc-count, .wc-other button)[aria-pressed='true'] { background: var(--uep-ik-soft-over); }
+.adm-app :is(.wc-totals, .wc-list, .wc-by-type, .wc-story) .is-added { color: var(--uep-ik-air); }
+.adm-app :is(.wc-totals, .wc-list, .wc-by-type, .wc-story) .is-removed { color: var(--uep-hm-late); }
+
+.wc-other { margin-top: 16px; }
+.wc-other h2 { padding: 0 8px 4px; }
+.wc-other li > :is(button, div) { display: grid; grid-template-columns: 104px minmax(0, 1fr) 34px; align-items: center; gap: 8px; width: 100%; height: 28px; padding: 0 8px; border-radius: var(--uep-hm-r-label); text-align: start; transition: background-color .16s; }
+.wc-other li > * > i { height: 8px; }
+.wc-other i > i { display: block; height: 100%; min-width: 3px; border-radius: var(--uep-hm-r-label); background: var(--uep-ik-start); }
+.wc-other li b { text-align: end; font-variant-numeric: tabular-nums; }
+
+/* The answers and the changes */
+.adm-app .wc-list { min-width: 0; min-height: 0; display: flex; flex-direction: column; padding: 13px 16px 0; }
+.wc-head { flex: none; display: flex; align-items: center; gap: 6px; min-height: 32px; }
+.wc-head .ik-words { margin-left: -6px; }
+.wc-gap { flex: 1; }
+.adm-app .wc-chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; margin-left: 6px; padding: 0 10px; border-radius: var(--uep-hm-r-tile); background: var(--uep-hm-soft); font-weight: var(--uep-weight-semibold); white-space: nowrap; }
+.adm-app .wc-chip:hover { background: var(--uep-ik-soft-over); }
+.wc-scroll { flex: 1; min-height: 0; overflow: auto; margin: 6px -8px 0; padding: 0 8px 8px; scrollbar-width: thin; scrollbar-color: var(--uep-ik-scrollbar) transparent; }
+.wc-foot { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 13px; margin: 0 -16px; padding: 10px 16px; border-top: 1px solid var(--uep-hm-line); }
+.wc-empty { display: grid; place-items: center; align-content: center; gap: 8px; min-height: 140px; text-align: center; color: var(--uep-hm-sub); }
+.wc-table { width: 100%; border-collapse: collapse; }
+.wc-table :is(th, td) { padding: 7px 8px; border: 0; text-align: start; vertical-align: top; font-weight: var(--uep-weight-regular); white-space: nowrap; }
+.wc-table thead th { position: sticky; top: 0; z-index: 1; background: var(--uep-hm-card); color: var(--uep-hm-ink); font-size: 12px; font-weight: var(--uep-weight-semibold); letter-spacing: 0; text-transform: none; vertical-align: middle; box-shadow: inset 0 -1px var(--uep-hm-line); }
+.wc-table tbody tr { cursor: pointer; }
+.wc-table tbody tr + tr { border-top: 1px solid var(--uep-hm-line); }
+.wc-table tbody tr:hover { background: var(--uep-hm-fill); }
+.wc-table tbody th > button { font-weight: var(--uep-weight-semibold); border-radius: var(--uep-hm-r-label); }
+.adm-app .wc-table thead button { display: inline-flex; align-items: center; gap: 3px; min-height: 24px; border-radius: var(--uep-hm-r-label); color: inherit; font-size: 12px; }
+.adm-app .wc-table thead button:hover, .wc-table thead [aria-sort$='ending'] { color: var(--uep-hm-ink); }
+.wc-table thead svg { transform: rotate(90deg); transition: transform .16s; }
+.wc-table [aria-sort='ascending'] svg { transform: rotate(-90deg); }
+.wc-table .wc-what { width: 99%; white-space: normal; }
+.wc-table .wc-note { min-width: 116px; white-space: normal; text-align: end; }
+.wc-lines { display: grid; gap: 4px; }
+.wc-lines li, .wc-lines-head { display: grid; grid-template-columns: 92px minmax(0, 1fr) minmax(0, 1.25fr); gap: 0 12px; }
+.wc-lines :is(.is-added, .is-removed), .wc-lines li > span:nth-child(3) { font-weight: var(--uep-weight-semibold); }
+.wc-lines li > span:nth-child(2) { color: var(--uep-hm-sub); }
+.wc-lines small { grid-column: 2 / -1; font-size: 12px; line-height: 16px; }
+.wc-state { display: block; color: var(--uep-hm-sub); }
+
+/* One place in all files */
+.adm-app .wc-story { margin-top: 16px; border-left: 2px solid var(--uep-hm-line); }
+.wc-story li:not(.wc-lines li) { position: relative; padding: 0 0 18px 18px; }
+.wc-story > li::before { content: ''; position: absolute; top: 5px; left: -6px; width: 10px; height: 10px; border-radius: var(--uep-radius-pill); background: var(--uep-ik-basket); }
+.wc-story > li.is-open::before { background: var(--uep-hm-yellow); box-shadow: 0 0 0 3px var(--uep-hm-soft); }
+.adm-sheet .wc-story h3 { margin: 0 0 4px; font: var(--uep-weight-semibold) 13px/20px var(--uep-font-text); }
+
+/* The check before a file comes in */
+.wc-by-type > :first-child { margin-left: -10px; }
+.wc-by-type > .ik-words { margin: 6px 0 6px -6px; }
+.wc-by-type .wc-other { max-width: 460px; }
+/* The answer stays in view under a long list. */
+.wc-by-type ~ .adm-acts { position: sticky; bottom: -16px; margin-bottom: -16px; padding: 10px 0; background: var(--uep-hm-card); }
+
+@media (min-width: 1001px) {
+  .wc-scroll .adm-changes > li { grid-template-columns: 68px 104px minmax(0, 1fr) auto; }
+}
+@media (max-width: 1420px) {
+  .wc-page { grid-template-columns: 432px minmax(0, 1fr); gap: 10px; }
+  .wc-lines li, .wc-lines-head { grid-template-columns: 82px minmax(62px, 1fr) minmax(62px, 1.25fr); gap: 0 6px; }
+  .adm-app .wc-totals { padding-inline: 12px; }
+  .wc-types :is(th, td) { padding-left: 5px; }
+  .wc-types :is(th, td):first-child { padding-left: 4px; }
+  .wc-types :is(th, td):last-child { padding-right: 4px; }
+  .wc-table :is(th, td) { padding-inline: 6px; }
+  .wc-table .wc-note { min-width: 76px; }
+  .wc-other li > :is(button, div), .wc-other h2 { padding-inline: 4px; }
+  .wc-head .adm-find { min-width: 0; flex: 0 1 180px; }
+  .wc-head .adm-find input { min-width: 0; }
+  /* The site code beside it starts with the province. */
+  .wc-table.is-village :is(th, td):nth-child(4) { display: none; }
+}
+@media (max-width: 1000px) {
+  .wc-page { grid-template-columns: minmax(0, 1fr); }
+  .wc-head { flex-wrap: wrap; }
+  .adm-app .wc-list { min-height: 420px; }
+}

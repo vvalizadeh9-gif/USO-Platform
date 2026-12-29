@@ -32,8 +32,15 @@ WORKDIR /app
 #       --output-file=requirements.lock requirements.txt
 # Run it on the same Python version as this image, or the resolved set can
 # differ from what will be installed here.
+# libarchive reads the RAR a contractor may send instead of a ZIP.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libarchive13 \
+    && rm -rf /var/lib/apt/lists/*
+
 COPY requirements.txt requirements.lock ./
 RUN pip install --no-cache-dir --require-hashes -r requirements.lock
+# Fails the build, not a contractor's upload, if the library above is missing.
+RUN python -c "import libarchive"
 
 COPY . .
 

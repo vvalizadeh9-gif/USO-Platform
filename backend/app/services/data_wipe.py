@@ -25,6 +25,7 @@ from sqlalchemy.orm import Session
 from app.models.access import ErrorEvent, SystemAlert, SystemSnapshot
 from app.models.acceptance_case import AcceptanceCase, AcceptanceCaseEvent
 from app.models.cpm_acceptance import CpmAcceptanceRecord
+from app.models.cpm_comparison import CpmChange, CpmComparison, CpmComparisonTotal
 from app.models.action_center import ActionDailySnapshot, DigestLog
 from app.models.notification_read import NotificationRead
 from app.models.stored_file import StoredFile
@@ -56,6 +57,7 @@ from app.models.health_check import (
 )
 from app.models.mojri import MojriImportRun, MojriTrackerStatus
 from app.models.performance import LifecycleStatusHistory
+from app.models.record_correction import CpmKeptValue, RecordCorrection
 from app.models.submission import (
     CpmVillageSighting,
     SubmissionBatch,
@@ -75,6 +77,7 @@ from app.models.workitem import (
     Village,
     WorkItem,
 )
+from app.services.cpm_comparison import store as cpm_comparison
 
 # The exact confirmation phrase the caller must supply. Enforced both here
 # (defense in depth) and in the API layer, so a direct API call without the
@@ -140,6 +143,10 @@ WIPE_ORDER: tuple[tuple[str, Table], ...] = (
     # id with no foreign key, so a surviving row would date whichever new
     # entity reused the id; and it references cpm_import_batches.
     ("lifecycle_status_history", LifecycleStatusHistory.__table__),
+    # UEP-110: what was corrected by hand, and the values kept from CPM. The
+    # second names its rows by id with no foreign key, like the history above.
+    ("record_corrections", RecordCorrection.__table__),
+    ("cpm_kept_values", CpmKeptValue.__table__),
     # The CPM hierarchy itself.
     # What the CPM files said of ICT and CRA; references villages and imports.
     ("cpm_acceptance_records", CpmAcceptanceRecord.__table__),
@@ -158,9 +165,13 @@ WIPE_ORDER: tuple[tuple[str, Table], ...] = (
 def wipe_cpm_data(db: Session) -> dict[str, int]:
     """Delete all CPM-imported data. Returns a dict of deleted row counts.
 
+    What each CPM file changed (``cpm_comparisons``) is history and stays, let
+    go of the imports that are deleted here.
+
     Caller is responsible for checking the confirmation phrase before
     invoking this -- see the API endpoint for that check.
     """
+    cpm_comparison.detach(db)
     return {label: db.execute(table.delete()).rowcount for label, table in WIPE_ORDER}
 
 
@@ -172,6 +183,10 @@ def wipe_cpm_data(db: Session) -> dict[str, int]:
 #: Children before parents; ``stored_files`` and ``audit_logs`` go last because
 #: nothing points at them with a foreign key.
 ALL_DATA_EXTRA_ORDER: tuple[tuple[str, Table], ...] = (
+    # What each CPM file changed: the files it was read from go with stored_files.
+    ("cpm_changes", CpmChange.__table__),
+    ("cpm_comparison_totals", CpmComparisonTotal.__table__),
+    ("cpm_comparisons", CpmComparison.__table__),
     ("notification_reads", NotificationRead.__table__),
     ("notifications", Notification.__table__),
     ("action_daily_snapshot", ActionDailySnapshot.__table__),

@@ -45,6 +45,8 @@ class Scan:
     size_bytes: int
     uploaded_by: int
     expires_at: str  # ISO 8601, UTC
+    #: What was found out about the file at upload (an SSV report's check).
+    note: dict | None = None
 
 
 def _b64(raw: bytes) -> str:
@@ -62,12 +64,13 @@ def _sign(body: str) -> str:
 
 def issue(
     db: Session, filename: str, content: bytes, *, user_id: int, now: datetime | None = None,
+    limit_mb: int | None = None, note: dict | None = None,
 ) -> tuple[str, Scan]:
     """Store an upload and return ``(scan_id, scan)``. Raises EvidenceError.
 
     Writes the file in ``db``'s transaction; the caller commits it, since the
     token is worthless if the bytes it names were never kept."""
-    stored = evidence_store.store(db, filename, content)
+    stored = evidence_store.store(db, filename, content, limit_mb)
     now = now or datetime.now(timezone.utc)
     scan = Scan(
         sha256=stored["sha256"],
@@ -77,6 +80,7 @@ def issue(
         size_bytes=stored["size_bytes"],
         uploaded_by=user_id,
         expires_at=(now + TTL).isoformat(),
+        note=note,
     )
     body = _b64(json.dumps(asdict(scan), separators=(",", ":")).encode())
     return f"{body}.{_sign(body)}", scan

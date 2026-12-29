@@ -50,7 +50,7 @@ class CorrectionRequest:
 
 
 @dataclass(frozen=True)
-class _Values:
+class ResultValues:
     """What a correction can change, before or after it."""
 
     techs: dict[str, str]
@@ -63,7 +63,8 @@ class _Values:
 
     @property
     def result(self) -> str:
-        return "rejected" if "rejected" in self.techs.values() else "approved"
+        said = set(self.techs.values())
+        return next((result for result in ("rejected", "waiting") if result in said), "approved")
 
     def shown(self) -> dict[str, str]:
         """By the name each value has on the page."""
@@ -73,6 +74,11 @@ class _Values:
             "Letter": self.letter_no or "", "Letter date": jalali.format_shamsi(self.letter_date) or "",
             "Comment": self.comment or "",
         }
+
+    def kept(self) -> dict:
+        """As the case event keeps it, for the village's story."""
+        return {"techs": self.techs, "letter_no": self.letter_no, "comment": self.comment,
+                "letter_date": self.letter_date.isoformat() if self.letter_date else None}
 
 
 # --------------------------------------------------------------------------
@@ -123,13 +129,13 @@ def _verdict(db: Session, user: User, authority: str, req: CorrectionRequest) ->
         raise UpdateError(problem.message, [problem.error()]) from None
 
 
-def _new_values(db: Session, user: User, filed: Filed, village: Village, req: CorrectionRequest) -> _Values:
+def _new_values(db: Session, user: User, filed: Filed, village: Village, req: CorrectionRequest) -> ResultValues:
     if set(req.techs) != set(filed.techs) or not set(req.techs.values()) <= set(CLAIMS):
         raise _refuse("techs", "invalid", "Give a result for every technology of the letter.")
     letter_no = letters.normalize_letter_number(req.letter_no)
     if not letter_no:
         raise _refuse("letter_no", "missing", "Letter number is missing.")
-    values = _Values(
+    values = ResultValues(
         techs={tech: req.techs[tech] for tech in filed.techs}, letter_no=letter_no,
         letter_date=_checked_day(village, req.letter_date, filed.letter_date), comment=_text(req.comment),
     )
@@ -140,16 +146,16 @@ def _new_values(db: Session, user: User, filed: Filed, village: Village, req: Co
                    owner_role=verdict.owner_role)
 
 
-def _old_values(filed: Filed, book: Notebook) -> _Values:
+def _old_values(filed: Filed, book: Notebook) -> ResultValues:
     why: Why | None = book.why(filed)
-    return _Values(
+    return ResultValues(
         techs=filed.techs, letter_no=filed.letter_no, letter_date=filed.letter_date, comment=book.comment(filed),
         category_id=why.category.id if why else None, category=why.category.label if why else None,
         owner_role=why.owner_role if why else None,
     )
 
 
-def _changes(old: _Values, new: _Values) -> list[dict]:
+def changes_between(old: ResultValues, new: ResultValues) -> list[dict]:
     before, after = old.shown(), new.shown()
     return [{"name": name, "from": before[name], "to": after[name]} for name in after if before[name] != after[name]]
 
@@ -157,7 +163,7 @@ def _changes(old: _Values, new: _Values) -> list[dict]:
 # --------------------------------------------------------------------------
 # Writing
 # --------------------------------------------------------------------------
-def _write_submission(db: Session, submission_id: int, new: _Values) -> None:
+def _write_submission(db: Session, submission_id: int, new: ResultValues) -> None:
     submission = db.get(AcceptanceSubmission, submission_id)
     submission.letter_number, submission.letter_date = new.letter_no, new.letter_date
     for tech in submission.technologies:
@@ -166,14 +172,14 @@ def _write_submission(db: Session, submission_id: int, new: _Values) -> None:
     flow.bump_version(submission)
 
 
-def _write_record(db: Session, record_id: int, new: _Values) -> None:
+def _write_record(db: Session, record_id: int, new: ResultValues) -> None:
     record = db.get(CpmAcceptanceRecord, record_id)
     record.techs = {**record.techs, **{tech: CLAIMS[result] for tech, result in new.techs.items()}}
     record.letter_number, record.letter_date, record.comment = new.letter_no, new.letter_date, new.comment
 
 
 def _move_case(db: Session, user: User, filed: Filed, case: AcceptanceCase, village: Village,
-               old: _Values, new: _Values, changes: list[dict], req: CorrectionRequest) -> None:
+               old: ResultValues, new: ResultValues, changes: list[dict], req: CorrectionRequest) -> None:
     transitions.correct(
         db, case, user, flow.authority_verdict(village, filed.authority), category_id=new.category_id,
         owner_role=new.owner_role, letter=transitions.Letter(new.letter_no, new.letter_date),
@@ -182,8 +188,7 @@ def _move_case(db: Session, user: User, filed: Filed, case: AcceptanceCase, vill
             "corrected_filing": filed.id, "changes": changes, "comment": new.comment,
             "was": old.result, "result": new.result,
             "basket_owner": basket_owner(db, village.id, new.owner_role) if new.owner_role else None,
-            "before": {"techs": old.techs, "letter_no": old.letter_no, "comment": old.comment,
-                       "letter_date": old.letter_date.isoformat() if old.letter_date else None},
+            "before": old.kept(),
         },
     )
 
@@ -207,7 +212,7 @@ def correct(db: Session, user: User, filed: Filed, req: CorrectionRequest) -> No
         raise UpdateError("This result cannot be corrected now: something newer is on the village", status=409)
     village = db.get(Village, filed.village_id)
     old, new = _old_values(filed, book), _new_values(db, user, filed, village, req)
-    changes = _changes(old, new)
+    changes = changes_between(old, new)
     if not changes:
         raise _refuse("nothing", "unchanged", "Nothing is changed yet")
     if filed.is_cpm:

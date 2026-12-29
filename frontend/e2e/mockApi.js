@@ -15,6 +15,7 @@ import * as SB from './submissionsFixtures.js'
 import { accxDashboard, accxDrill, accxProgress, accxVillages } from './accxFixtures.js'
 import { dtxDrill, dtxFor } from './dtxFixtures.js'
 import { AcceptanceServer } from './acceptanceFixtures.js'
+import { correction } from '../src/pages/explorer/correct/fixtures.js'
 import { FILTER_OPTIONS, siteVillages } from '../src/pages/explorer/fixtures.js'
 import { readFileSync } from 'node:fs'
 
@@ -102,6 +103,7 @@ const ROUTES = {
   '/work-items/counts': W.workItemCounts,
   '/explorer/sites': explorerSites,
   '/explorer/sites/filters': FILTER_OPTIONS,
+  '/explorer/corrections': correction(),
   '/search': F.searchResults,
   '/submissions/summary': SB.summary(),
   '/submissions/ready': SB.ready(),

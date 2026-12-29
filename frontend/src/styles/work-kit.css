@@ -187,6 +187,10 @@
 .wk-pop { position: fixed; z-index: 40; right: auto; }
 .wk-pop.ik-menu ul { max-height: min(266px, 60vh); }
 .wk-pop ul { margin: 0; padding: 0; }
+/* A long name takes a second line instead of a wider list. */
+.wk-pop.ik-menu li { height: auto; min-height: 32px; box-sizing: border-box; padding-block: 5px; white-space: normal; }
+.wk-pop.ik-menu li b { min-width: 0; overflow-wrap: anywhere; }
+.wk-pop.ik-menu li :is(small, svg) { flex: none; }
 .wk-pop.ik-menu ul:focus-visible { outline: 0; }
 .wk-ask-root { position: fixed; z-index: 60; inset: 0; display: grid; place-items: center; }
 .wk-scrim { position: absolute; inset: 0; background: var(--uep-hm-scrim); animation: ik-fade 160ms; }

@@ -1,0 +1,93 @@
+/* Correct record (Explorer): the side panel in which a PM or a coordinator
+   puts a record right. Every class starts with cr-. */
+.xp-panel.is-correct .ik-drawer { width: min(496px, 100% - 19px); }
+.xp-panel.is-correct .ik-drawer-body { padding: 0; scrollbar-width: thin; }
+.xp-panel.is-correct .ik-drawer-body > p { padding: 10px 19px; }
+/* The fields' look belongs to a page; here only that, not its frame. */
+.ik-page.cr-part { display: block; flex: none; isolation: auto; background: none; }
+
+.ik-page.cr-tabs { padding: 0 19px 10px; }
+.ik-page.cr-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: none; grid-auto-rows: auto; align-items: start; gap: 12px; padding: 4px 19px 16px; }
+.cr-fields > .is-wide, .cr-fields > .cr-note { grid-column: 1 / -1; }
+.cr-dot { display: inline-block; width: 6px; height: 6px; margin-left: 5px; border-radius: var(--uep-radius-pill); background: var(--uep-hm-yellow); box-shadow: 0 0 0 1px var(--uep-hm-ink); vertical-align: middle; }
+/* Where a value comes from. */
+.ik-page .cr-from { display: flex; align-items: center; gap: 4px; min-height: 18px; margin-top: 2px; color: var(--uep-hm-sub); font-size: 12px; line-height: 18px; }
+.cr-from span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cr-from svg { flex: none; }
+.ik-page .cr-from button { flex: none; height: 18px; padding: 0 5px; border: 0; border-radius: var(--uep-hm-r-label); background: none; color: var(--uep-hm-ink); font-weight: var(--uep-weight-semibold); white-space: nowrap; }
+.ik-page .cr-from button:hover { background: var(--uep-hm-soft); }
+.cr-value.is-changed .cr-from { color: var(--uep-hm-ink); }
+.ik-page .cr-value.is-changed :is(input[type='text'], .wk-pick) { background: var(--uep-hm-soft); }
+.cr-value .ik-words { gap: 2px; padding: 3px; border-radius: var(--uep-hm-r-tile); background: var(--uep-ik-off); }
+.cr-value .ik-words button { flex: 1; height: 26px; padding: 0 6px; border: 0; border-radius: var(--uep-hm-r-chip); background: none; white-space: nowrap; }
+.cr-value .ik-words button[aria-pressed='false']:hover { background: var(--uep-hm-card); }
+.cr-value .ik-words button[aria-pressed='true'] { background: var(--uep-hm-ink); }
+.cr-techs { display: flex; gap: 5px; }
+.ik-page .cr-techs button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; width: 72px; height: 32px; border: 1px solid var(--uep-hm-edge); border-radius: var(--uep-hm-r-tile); background: var(--uep-hm-fill); font-weight: var(--uep-weight-medium); }
+.ik-page .cr-techs button:hover { background: var(--uep-hm-soft); }
+.ik-page .cr-techs button[aria-pressed='true'] { border-color: var(--uep-hm-ink); background: var(--uep-hm-ink); color: var(--uep-hm-card); }
+.cr-results { display: grid; gap: 5px; }
+.cr-results > div { display: grid; grid-template-columns: 32px minmax(0, 1fr); align-items: center; }
+/* The villages to correct. */
+.cr-ticks { border-radius: var(--uep-hm-r-tile); background: var(--uep-hm-fill); }
+.cr-ticks label { display: grid; grid-template-columns: 16px minmax(0, 1fr) 72px 132px; align-items: center; gap: 8px; min-height: 30px; padding: 0 10px; border-radius: var(--uep-hm-r-chip); cursor: pointer; }
+.cr-ticks.is-many label { grid-template-columns: 16px minmax(0, 1fr) 112px 120px; }
+.cr-ticks.is-many label.is-all, .cr-ticks label.is-all { grid-template-columns: 16px 1fr auto; border-bottom: 1px solid var(--uep-hm-line); border-radius: 0; }
+.cr-ticks label > .uw-fa { overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+.cr-ticks label:has(:checked):not(.is-all) { background: var(--uep-hm-soft); }
+.cr-ticks small { color: var(--uep-hm-sub); font-size: 12px; font-variant-numeric: tabular-nums; }
+.cr-ticks .xp-answer { min-width: 0; }
+.cr-ticks .xp-answer b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--uep-weight-medium); }
+.cr-ticks .xp-answer > i { width: 16px; height: 16px; }
+.cr-list { max-height: 166px; padding: 3px; overflow: auto; scrollbar-width: thin; }
+.cr-note { display: flex; gap: 8px; padding: 9px 11px; border-radius: var(--uep-hm-r-tile); background: var(--uep-hm-soft); }
+.cr-note svg { flex: none; margin-top: 1px; }
+.ik-page .cr-locked { display: flex; align-items: center; gap: 14px; margin: 0; padding: 7px 11px; border-radius: var(--uep-hm-r-tile); background: var(--uep-ik-off); }
+.cr-locked div { display: flex; gap: 6px; }
+.cr-locked dt { color: var(--uep-hm-sub); }
+.cr-locked dd { margin: 0; font-weight: var(--uep-weight-semibold); }
+/* The files: of a letter, and the SSV report of each village. */
+.cr-files { display: grid; gap: 10px; }
+.cr-files ul { display: grid; gap: 5px; list-style: none; }
+.cr-file { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto auto; align-items: center; gap: 0 6px; min-height: 32px; padding: 0 5px 0 10px; border-radius: var(--uep-hm-r-tile); background: var(--uep-hm-fill); }
+.cr-file.is-none { grid-template-columns: minmax(0, 1fr) auto; color: var(--uep-hm-sub); }
+.cr-file :is(a, s) { overflow: hidden; color: inherit; font-weight: var(--uep-weight-medium); text-overflow: ellipsis; white-space: nowrap; text-decoration: none; }
+.cr-file a:hover { text-decoration: underline; }
+.cr-file s { color: var(--uep-hm-sub); text-decoration: line-through; }
+.cr-file small { color: var(--uep-hm-late); font-size: 12px; font-weight: var(--uep-weight-medium); }
+.ik-page .cr-file :is(button, .cr-pick) { position: relative; display: inline-flex; align-items: center; height: 24px; padding: 0 7px; border: 0; border-radius: var(--uep-hm-r-label); background: none; color: var(--uep-hm-ink); font-weight: var(--uep-weight-semibold); line-height: 18px; white-space: nowrap; cursor: pointer; }
+.ik-page .cr-file :is(button, .cr-pick):hover { background: var(--uep-ik-soft-over); }
+.cr-pick input { position: absolute; inset: 0; opacity: 0; font-size: 0; cursor: pointer; }
+.cr-pick:has(:focus-visible) { outline: 3px solid var(--uep-hm-ink); outline-offset: 2px; }
+.cr-reports li { display: grid; grid-template-columns: 132px minmax(0, 1fr); align-items: center; gap: 8px; }
+.cr-whose { display: grid; }
+.cr-whose .uw-fa { overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+.cr-whose small { color: var(--uep-hm-sub); font-size: 12px; font-variant-numeric: tabular-nums; }
+/* What changes, why, and the save. */
+.ik-page.cr-end { padding: 10px 19px 11px; background: var(--uep-hm-fill); }
+.ik-page.cr-end .wk-field input[type='text'] { background: var(--uep-hm-card); }
+.ik-page .cr-changes { display: grid; gap: 2px; max-height: 76px; margin-bottom: 9px; overflow: auto; list-style: none; scrollbar-width: thin; }
+.cr-changes li { display: flex; gap: 8px; animation: wk-in 260ms var(--uep-ease-calm); }
+.cr-changes b { flex: none; }
+.cr-changes span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cr-changes small { flex: none; margin-left: auto; color: var(--uep-hm-sub); font-size: 12px; }
+:is(.cr-changes, .xp-corrected) s { color: var(--uep-hm-sub); text-decoration: line-through; }
+:is(.cr-changes, .xp-corrected) em { font-style: normal; font-weight: var(--uep-weight-semibold); }
+.cr-foot { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+.cr-foot p { flex: 1; color: var(--uep-hm-sub); }
+.ik-page .cr-foot .is-bad { color: var(--uep-hm-late); font-weight: var(--uep-weight-medium); }
+/* Its lists and calendars open over the panel. */
+body:has(.xp-panel.is-correct) .wk-pop { z-index: 70; }
+/* In the site history. */
+.xp-story .xp-corrected { grid-column: 1 / -1; display: grid; gap: 4px; margin-top: 4px; padding: 7px 10px; border-radius: var(--uep-hm-r-tile); background: var(--uep-hm-fill); }
+.xp-story .xp-corrected ul { list-style: none; }
+.xp-story .xp-corrected li { display: block; padding: 0; animation: none; }
+.xp-story .xp-corrected li::after { display: none; }
+.xp-corrected q { color: var(--uep-hm-sub); quotes: none; }
+/* A short laptop screen. */
+@media (max-height: 660px) {
+  .ik-page .cr-changes { max-height: 38px; margin-bottom: 6px; }
+  .ik-page.cr-end { padding-block: 7px 8px; }
+  .cr-foot { margin-top: 7px; }
+  .cr-list { max-height: 104px; }
+}

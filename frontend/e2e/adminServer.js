@@ -4,6 +4,7 @@
 import { readFileSync } from 'node:fs'
 import { signIn } from './mockApi.js'
 import * as F from './fixtures.js'
+import { changes, comparisons, waiting } from './cpmComparisons.js'
 import { adminContractors, reasonsAdmin, rejectionCategoriesAdmin } from './workFixtures.js'
 
 const read = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'))
@@ -77,6 +78,9 @@ export class AdminServer {
     this.batch = { id: 5, number: 5, filename: 'filled.xlsx', status: 'previewed', uploaded_by: 'Programme', uploaded_at: ago(0), applied_at: null, answer: null }
     this.kind = 'work'
     this.cpm = [cpmImport(6, 31, 'CPM 1405-09.xlsx')]
+    // What the CPM files changed: none, until a test compares them (compareCpm).
+    this.comparisons = []
+    this.waiting = []
     this.sent = []
   }
 
@@ -96,6 +100,13 @@ export class AdminServer {
     for (const p of this.people) if (p.role.name === 'Coordinator') p.provinces = p.provinces.filter((q) => q.id !== id)
     this.people.find((p) => p.id === to)?.provinces.push({ id, name })
     return from
+  }
+
+  /** Two CPM files came in, and the second one asks something. */
+  compareCpm() {
+    this.cpm = [cpmImport(2, 1, 'CPM 1405-10.xlsx'), cpmImport(1, 31, 'CPM 1405-09.xlsx')]
+    Object.assign(this, { comparisons, waiting })
+    return this
   }
 
   move(pairs) {
@@ -183,6 +194,12 @@ export class AdminServer {
       case 'POST /admin/cpm/preview': return CPM_CHECK
       case 'POST /admin/cpm/import': this.cpm.unshift(cpmImport(7, 0, 'CPM 1405-10.xlsx')); return this.cpm[0]
       case 'GET /admin/cpm/import-history': return this.cpm
+      case 'GET /admin/cpm/change-requests': return this.waiting
+      case 'POST /admin/cpm/change-requests/decide': this.waiting = []; return {}
+      case 'GET /admin/cpm/comparisons': return this.comparisons
+      case 'GET /admin/cpm/comparisons/provinces': return ['کرمان', 'یزد']
+      case 'GET /admin/cpm/comparisons/:id/changes': return changes.filter(() => id === comparisons[0].id)
+      case 'GET /admin/cpm/changes': return [{ file: comparisons[0], changes: changes.filter((c) => c.site_code === params.get('site_code') && c.village_code === params.get('village_code')) }]
       case 'GET /data-import/batches': return this.batch.applied_at ? [this.file()] : []
       case 'POST /data-import/batches': return this.file()
       case 'GET /data-import/batches/:id/preview': return { tab: params.get('tab'), total: 1, page: 1, page_size: 50, items: params.get('tab') === 'errors'

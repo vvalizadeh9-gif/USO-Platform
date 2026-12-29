@@ -1,13 +1,13 @@
 import api from '../api/client'
 
-/** A contractor's ZIP of one site, sent in parts (services/dt_site_zip). The
+/** A contractor's ZIP or RAR of one site, sent in parts (services/dt_site_zip). The
  * server's limit is MAX_SITE_ZIP_MB; a part is far under its body limit. */
 export const SITE_ZIP_MAX_MB = 250
 export const PART_BYTES = 8 * 1024 * 1024
 
-/** Why a file cannot be a site's ZIP, or '' when it can. */
+/** Why a file cannot be a site's upload, or '' when it can. */
 export function zipProblem(file) {
-  if (!file.name.toLowerCase().endsWith('.zip')) return 'Not a ZIP file'
+  if (!/\.(zip|rar)$/i.test(file.name)) return 'Not a ZIP or RAR file'
   return file.size > SITE_ZIP_MAX_MB * 1048576 ? `ZIP larger than ${SITE_ZIP_MAX_MB} MB` : ''
 }
 

@@ -12,11 +12,13 @@ from app.api import (
     client_errors,
     admin_today,
     contractors_admin,
+    cpm_comparisons,
     data_import,
     daybook,
     drive_test,
     dt_app,
     explorer,
+    explorer_corrections,
     gaps,
     health_check,
     home,
@@ -44,6 +46,7 @@ api_router.include_router(auth.router)
 api_router.include_router(access.router)
 api_router.include_router(work_items.router)
 api_router.include_router(explorer.router)
+api_router.include_router(explorer_corrections.router)
 api_router.include_router(workflow.router)
 api_router.include_router(health_check.router)
 api_router.include_router(drive_test.router)
@@ -62,6 +65,7 @@ api_router.include_router(mojri.router)
 api_router.include_router(monthly_plan.router)
 api_router.include_router(user_activity.router)
 api_router.include_router(admin.router)
+api_router.include_router(cpm_comparisons.router)
 api_router.include_router(data_import.router)
 api_router.include_router(misc.router)
 api_router.include_router(work_queues.router)

@@ -8,6 +8,27 @@ import { plural } from '../kit/words'
 import Review from './Review'
 import { changeRow, decisionOf, keyOf, takeWords } from './changes'
 import { sendHeld } from './files'
+import Totals from './whatChanged/Totals'
+import { totalRow } from './whatChanged/model'
+import '../../../styles/what-changed.css'
+
+/** The new totals by type, for who wants them before saying yes. */
+function ByType({ comparison }) {
+  const [open, setOpen] = useState(false)
+  const [entity, setEntity] = useState('site')
+  return (
+    <div className="wc-by-type">
+      <Quiet aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Hide the types' : 'See it by type'}</Quiet>
+      {open && <Totals file={comparison} entity={entity} onEntity={setEntity} />}
+    </div>
+  )
+}
+
+/** What came and what went against the CPM file before it. */
+const comparedFacts = (comparison) => {
+  const sites = totalRow(comparison.sites), villages = totalRow(comparison.villages)
+  return [[sites.added, 'new sites'], [sites.removed, 'sites removed'], [villages.added, 'new villages'], [villages.removed, 'villages removed']]
+}
 
 /** The monthly CPM file. The sites that differ are decided here, with the import. */
 export default function CpmReview({ file, upload, preview, onSaving = () => {}, onDone, onCancel }) {
@@ -35,8 +56,9 @@ export default function CpmReview({ file, upload, preview, onSaving = () => {}, 
   const warnings = [...preview.header_warnings, ...(preview.skipped_satellite ? [`${plural(preview.skipped_satellite, 'satellite row')} left out, as always.`] : [])]
   return (
     <Review title="This is the CPM file" file={file} warnings={warnings}
-      facts={[[preview.new_count, 'new sites'], [preview.new_villages_count, 'new villages'], [preview.unchanged_count, 'the same as before']]}
+      facts={preview.comparison?.previous ? comparedFacts(preview.comparison) : [[preview.new_count, 'new sites'], [preview.new_villages_count, 'new villages'], [preview.unchanged_count, 'the same as before']]}
       acts={<><Go disabled={busy} onClick={bring}>{busy ? 'Importing' : rows.length && canDecide ? `${takeWords(rows)} and import` : 'Import'}</Go><Quiet disabled={busy} onClick={onCancel}>Not now</Quiet></>}>
+      {preview.comparison?.previous && <ByType comparison={preview.comparison} />}
       {rows.length > 0 && (
         <>
           <h3>{plural(new Set(rows.map((r) => r.site)).size, 'site differs', 'sites differ')} from UEP</h3>

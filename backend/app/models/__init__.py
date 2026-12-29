@@ -43,6 +43,7 @@ from app.models.health_check import (
 )
 from app.models.budget import BudgetFile
 from app.models.cpm_acceptance import CpmAcceptanceRecord
+from app.models.cpm_comparison import CpmChange, CpmComparison, CpmComparisonTotal
 from app.models.data_import import ImportBatch, ImportChange, ImportRow
 from app.models.kpi import ProvinceMapping
 from app.models.mojri import MojriImportRun, MojriTrackerStatus
@@ -84,8 +85,11 @@ from app.models.workitem import (
 )
 from app.models.workflow_reason import WorkflowReason
 from app.models.notification_read import NotificationRead
+from app.models.record_correction import CpmKeptValue, RecordCorrection
 
 __all__ = [
+    "CpmKeptValue",
+    "RecordCorrection",
     "BudgetFile",
     "WorkflowReason",
     "NotificationRead",
@@ -126,6 +130,9 @@ __all__ = [
     "AcceptanceSubmissionTech",
     "AuditLog",
     "CpmAcceptanceRecord",
+    "CpmChange",
+    "CpmComparison",
+    "CpmComparisonTotal",
     "CpmChangeRequest",
     "CpmImportBatch",
     "Letter",

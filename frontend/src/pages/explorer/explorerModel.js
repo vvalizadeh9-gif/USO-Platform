@@ -65,4 +65,7 @@ export function workflowActions(user, workflow) {
   }
 }
 
+/** Correct record: a PM, and a coordinator in the own provinces. */
+export const mayCorrect = (user) => ['PM', 'Coordinator'].includes(user?.role?.name)
+
 export const hasAnyAction = (actions) => Object.values(actions).some(Boolean)

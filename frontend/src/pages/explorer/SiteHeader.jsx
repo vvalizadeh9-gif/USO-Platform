@@ -38,17 +38,18 @@ function Walk({ walk }) {
   )
 }
 
-function Actions({ onHistory, onTakeAction }) {
+function Actions({ onHistory, onCorrect, onTakeAction }) {
   return (
     <div className="xp-actions">
       <button type="button" className="ik-second-button" onClick={onHistory}><Glyph name="history" />Site history</button>
+      {onCorrect && <button type="button" className="ik-second-button" onClick={onCorrect}><Glyph name="edit" />Modify record</button>}
       {onTakeAction && <button type="button" className="ik-main-button" onClick={onTakeAction}><Glyph name="tools" />Take action</button>}
     </div>
   )
 }
 
 /** The title row of a site. Without a `record` yet, only the way back and the name. */
-export default function SiteHeader({ siteId, record, onHistory, onTakeAction }) {
+export default function SiteHeader({ siteId, record, onHistory, onCorrect, onTakeAction }) {
   const { state } = useLocation()
   const walk = useListWalk(siteId)
   const title = record?.site_code || `Site #${siteId}`
@@ -64,7 +65,7 @@ export default function SiteHeader({ siteId, record, onHistory, onTakeAction }) 
       <h1 ref={titleRef} tabIndex={-1}><i>{title}</i></h1>
       {record && <StageBadge status={record.status} />}
       {walk && <Walk walk={walk} />}
-      {record && <Actions onHistory={onHistory} onTakeAction={onTakeAction} />}
+      {record && <Actions onHistory={onHistory} onCorrect={onCorrect} onTakeAction={onTakeAction} />}
     </TitleRow>
   )
 }

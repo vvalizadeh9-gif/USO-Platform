@@ -75,7 +75,7 @@ describe('My drive tests', () => {
 
   it('sends the ZIP in parts, then the date once every village passed', async () => {
     await draw('/my-drive-tests?item=3', own)
-    expect(upload().getByText('Upload site ZIP')).toBeInTheDocument()
+    expect(upload().getByText('Upload site ZIP or RAR')).toBeInTheDocument()
     expect(button('Send for approval')).toBeDisabled()
     serveZip([[30, D.checkOf(['3G', '4G'])], [31, D.checkOf(['3G', '4G'])]])
     await giveZip()
@@ -120,7 +120,7 @@ describe('My drive tests', () => {
   it('takes no file but a ZIP', async () => {
     await draw('/my-drive-tests?item=1', own)
     await giveZip(new File(['x'], 'report.xlsx'))
-    expect(upload().getByText('Not a ZIP file')).toBeInTheDocument()
+    expect(upload().getByText('Not a ZIP or RAR file')).toBeInTheDocument()
     expect(api.post).not.toHaveBeenCalled()
   })
 

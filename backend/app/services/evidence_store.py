@@ -34,6 +34,7 @@ from app.core.config import get_settings
 from app.models.acceptance import CpmImportBatch
 from app.models.acceptance_workflow import AcceptanceEvidence
 from app.models.budget import BudgetFile
+from app.models.cpm_comparison import CpmComparison
 from app.models.data_import import ImportBatch
 from app.models.stored_file import StoredFile
 from app.models.submission import SubmissionLetterFile
@@ -101,6 +102,8 @@ FILE_REFERENCES = (
     ImportBatch.file_sha256,
     # UEP-92: the Excel files behind the Budget page.
     BudgetFile.file_sha256,
+    # UEP-113: the CPM file the next one is compared with, also after an erase.
+    CpmComparison.source_sha256,
 )
 
 

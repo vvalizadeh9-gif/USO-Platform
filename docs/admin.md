@@ -84,7 +84,16 @@ Drop any file. UEP recognises which one it is (`POST /admin/files/recognise`), r
 
 A CPM file travels to the server once: recognising it holds it (`upload` in the answer), and the check and the import name it. A held file that no import keeps is removed by the cleanup job after its grace period.
 
-**Erase** (Admin only) needs the exact words, typed. *Erase CPM data* removes the sites, the villages, the work on them, the letters and the imports; *Erase all data* also removes files, notifications, snapshots and the audit log. Users, roles, provinces, contractors and settings stay. Neither can be undone.
+**What changed** (`/admin/data?view=changed`, UEP-113) shows one CPM file against the CPM file before it. Admin and PM see every province, a coordinator their own (access "What the CPM changed").
+
+- **Totals:** sites or villages by type: before, added, removed, new type, now. Under them, how many other values changed. A number opens its list.
+- **The list:** a line for each change, with the old and the new value, and what UEP did where it did not simply take the value over. Excel saves the list as it is shown.
+- **To decide:** for a PM, on the newest file. The same answers as on Today.
+- **One site or village:** what every CPM file changed on it.
+
+A site counts by its target villages, once for each type. A satellite village is listed, and UEP does not use it. History has a button to the same page for every CPM file.
+
+**Erase** (Admin only) needs the exact words, typed. *Erase CPM data* removes the sites, the villages, the work on them, the letters and the imports, and keeps what each CPM file changed; *Erase all data* also removes files, notifications, snapshots and the audit log. Users, roles, provinces, contractors and settings stay. Neither can be undone.
 
 ## System
 
