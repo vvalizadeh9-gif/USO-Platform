@@ -53,7 +53,7 @@ function ArchivePage({ view, views, find }) {
   const { onExport, exporting } = useExport(() => listExport('dt-reviewed', table.shown))
   return (
     <DtAppPage title="History" views={views} filters={table.filters} load={list} onExport={view === 'tests' ? onExport : undefined} exporting={exporting} exportOff={!table.shown.length}>
-      {rows.length === 0 ? <NothingHere title="No history">Nothing has been reviewed yet.</NothingHere> : (
+      {rows.length === 0 ? <NothingHere title="No history" /> : (
         <div className="wk-work dta-one">
           <WorkCard label={label} head={<ListHead />}>
             <SortList label={label} rows={table.shown} rowKey={key} columns={columns} sort={table.sort} onSort={table.onSort} empty="No sites match these filters." />

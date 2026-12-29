@@ -7,17 +7,17 @@ import { notTested } from './model'
 /**
  * One card with its two gaps, ICT over CRA.
  *
- * @param {{ card: object, data: object, size: number, rows: number, canImport: boolean, onOpen: (key: string) => void }} props
- *   data: the `/gaps/overview` answer; rows: how many rows of squares.
+ * @param {{ card: object, data: object, canImport: boolean, onOpen: (key: string) => void }} props
+ *   data: the `/gaps/overview` answer.
  */
-export default function GapCard({ card, data, size, rows, canImport, onOpen }) {
+export default function GapCard({ card, data, canImport, onOpen }) {
   const imported = data.last_mojri_import
   const stamp = card.mojri && imported && <span className="ik-quiet">Import {shamsiDayLabelEn(imported)}</span>
   return (
     <InsightsCard area="gaps" title={card.title} tools={stamp || undefined}>
       {card.mojri && !imported
         ? <NoImport canImport={canImport} />
-        : card.gaps.map((key) => <GapTile key={key} gapKey={key} figure={data.gaps[key]} untested={notTested(key, data.gaps)} size={size} rows={rows} onOpen={() => onOpen(key)} />)}
+        : card.gaps.map((key) => <GapTile key={key} gapKey={key} figure={data.gaps[key]} untested={notTested(key, data.gaps)} onOpen={() => onOpen(key)} />)}
     </InsightsCard>
   )
 }

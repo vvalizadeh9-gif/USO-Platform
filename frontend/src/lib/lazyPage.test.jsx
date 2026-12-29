@@ -3,6 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../api/client', () => ({ default: { post: vi.fn(() => Promise.resolve()) } }))
+vi.mock('../components/insights-kit/FramedMessage', () => ({ default: ({ heading, foot }) => <main><h2>{heading}</h2>{foot}</main> }))
 
 const GONE = new TypeError('Failed to fetch dynamically imported module: /assets/Old.js')
 const SLOW = { timeout: 10_000 }
@@ -55,7 +56,7 @@ describe('lazyPage', { timeout: 20_000 }, () => {
 
   it('throws any other error unchanged', async () => {
     await openTab(new TypeError('Cannot read properties of undefined'))
-    expect(await screen.findByText('This page couldn\u2019t load', {}, SLOW)).toBeInTheDocument()
+    expect(await screen.findByText('This page could not be loaded', {}, SLOW)).toBeInTheDocument()
     expect(screen.getByText(/UEP-[0-9A-F]{6}/)).toBeInTheDocument()
     expect(reload).not.toHaveBeenCalled()
   })

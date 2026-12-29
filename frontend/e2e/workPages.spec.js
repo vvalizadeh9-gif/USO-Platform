@@ -7,26 +7,27 @@ import { checkLines } from './assignFixtures.js'
 import { PM } from './fixtures.js'
 import { axe, checkPages, expectOneScreen, open } from './dtAppChecks.js'
 
-const ASSIGN = { name: 'Assign health checks', path: '/health-check', title: 'Assign health checks' }
-const ASSIGNED = { name: 'Assignment history', path: '/health-check?tab=assign&view=history', title: 'Assign health checks' }
-const RESULTS = { name: 'Health check results', path: '/health-check?tab=checks', title: 'Health check results' }
-const PROBLEMS = { name: 'Problematic basket', path: '/health-check?tab=remediation', title: 'Problematic basket' }
-const DT_ASSIGN = { name: 'Assign drive tests', path: '/drive-test', title: 'Assign drive tests' }
-const REVIEW = { name: 'Review drive tests', path: '/drive-test?tab=tests', title: 'Review drive tests' }
+const ASSIGN = { name: 'Assign health checks', path: '/health-check', title: 'Health check assignment' }
+const ASSIGNED = { name: 'Assignment history', path: '/health-check?tab=assign&view=history', title: 'Health check assignment' }
+const RESULTS = { name: 'Health check results', path: '/health-check?tab=checks', title: 'Health check review' }
+const PROBLEMS = { name: 'Problematic basket', path: '/health-check?tab=remediation', title: 'Problematic sites' }
+const DT_ASSIGN = { name: 'Assign drive tests', path: '/drive-test', title: 'Drive test assignment' }
+const REVIEW = { name: 'Drive test review', path: '/drive-test?tab=tests', title: 'Drive test review' }
 const HISTORY = { name: 'History of sites', path: '/drive-test?tab=history', title: 'History' }
 
 const COORDINATOR = { ...PM, role: { name: 'Coordinator' } }
-const PASTE = { name: 'Paste a list', path: '/health-check?tab=assign&view=paste', title: 'Assign health checks', setUp: (page) => page.route('**/api/v1/assignments/check', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(checkLines(route.request().postDataJSON())) })) }
-const MOVE = { name: 'Move to another contractor', path: '/health-check?tab=assign&view=move', title: 'Assign health checks' }
+const DT_ASSIGNED = { name: 'Drive test assignment history', path: '/drive-test?tab=assign&view=history', title: 'Drive test assignment' }
+const PASTE = { name: 'Paste a list', path: '/health-check?tab=assign&view=paste', title: 'Health check assignment', setUp: (page) => page.route('**/api/v1/assignments/check', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(checkLines(route.request().postDataJSON())) })) }
+const MOVE = { name: 'Move to another contractor', path: '/health-check?tab=assign&view=move', title: 'Health check assignment' }
 const LIST = [...Array.from({ length: 60 }, (_, i) => `SITE-${10000 + i}-Macro`), 'SITE-20001-Macro', 'S9999-New site'].join('\n')
 
 checkPages([
   ASSIGN, ASSIGNED, RESULTS, PROBLEMS, DT_ASSIGN, REVIEW, HISTORY,
-  PASTE, MOVE,
-  { name: 'Move drive tests', path: '/drive-test?tab=assign&view=move', title: 'Assign drive tests' },
-  { name: 'Progress of a coordinator', path: '/health-check', title: 'Assign health checks', user: COORDINATOR },
-  { name: 'Asked to move', path: '/health-check?tab=remediation&view=moves', title: 'Problematic basket' },
-  { name: 'With contractors', path: '/drive-test?tab=tests&view=with', title: 'Review drive tests' },
+  PASTE, MOVE, DT_ASSIGNED,
+  { name: 'Move drive tests', path: '/drive-test?tab=assign&view=move', title: 'Drive test assignment' },
+  { name: 'Progress of a coordinator', path: '/health-check', title: 'Health check assignment', user: COORDINATOR },
+  { name: 'Asked to move', path: '/health-check?tab=remediation&view=moves', title: 'Problematic sites' },
+  { name: 'With contractors', path: '/drive-test?tab=tests&view=with', title: 'Drive test review' },
   { name: 'Past drive tests', path: '/drive-test?tab=history&view=tests', title: 'History' },
   { name: 'Past health checks', path: '/drive-test?tab=history&view=checks', title: 'History' },
   { name: 'My actions', path: '/drive-test?tab=history&view=mine', title: 'History' },

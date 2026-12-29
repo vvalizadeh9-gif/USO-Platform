@@ -37,9 +37,7 @@ export default function BatchesView({ number, onBatch, find }) {
   return (
     <SubmissionsView filters={table.filters} load={list} onExport={onExport} exporting={exporting} exportOff={!batch}>
       {batches.length === 0 && open == null ? (
-        <NothingHere title="No batches yet">
-          The first batch starts as a draft in Ready.{onImport && <> <button type="button" className="wk-link" onClick={onImport}>Import past batches</button></>}
-        </NothingHere>
+        <NothingHere title="No batches yet" />
       ) : (
         <div className="wk-work is-wide-list dta-inbox">
           <BatchList batches={batches} chosen={open} onOpen={onBatch} onImport={onImport} />

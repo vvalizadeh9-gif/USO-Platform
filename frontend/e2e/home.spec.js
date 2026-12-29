@@ -160,7 +160,7 @@ test.describe('Home', () => {
 
     await queue(page, 'dt_assign').click()
     const panel = page.getByRole('dialog')
-    await expect(panel.getByRole('heading', { level: 2 })).toContainText('DT assignment')
+    await expect(panel.getByRole('heading', { level: 2 })).toContainText('Drive test assignment')
     await expect(panel.getByRole('button', { name: /^Late/, pressed: true })).toBeVisible()
     await expect(panel.locator('.hd-item').first()).toBeVisible()
     const statuses = await panel.locator('.hd-item').evaluateAll((els) => els.map((el) => el.dataset.status))

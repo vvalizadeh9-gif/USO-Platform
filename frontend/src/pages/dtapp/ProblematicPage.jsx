@@ -77,7 +77,7 @@ export default function ProblematicPage({ view, onView, find, late }) {
     <DtAppPage title="Problematic sites" views={{ value: view, onChange: onView, options: OPTIONS }} filters={table.filters} load={list} message={decisions.message}
       flag={{ count: table.lateCount, on: table.late, onToggle: table.toggleLate }} onExport={onExport} exporting={exporting} exportOff={!table.shown.length}>
       {rows.length === 0 ? (
-        view === 'moves' ? <NothingHere title="No requests">No team asked to move a fix.</NothingHere> : <NothingHere title="No problematic sites">No site is waiting for a fix.</NothingHere>
+        view === 'moves' ? <NothingHere title="No requests" /> : <NothingHere title="No problematic sites" />
       ) : (
         <div className="wk-work">
           <WorkCard label="Open fixes" head={<ListHead />}>

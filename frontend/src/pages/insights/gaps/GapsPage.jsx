@@ -10,7 +10,7 @@ import { canSeeMojri } from '../../../lib/roles'
 import { useFetch } from '../../drivetest/dashboard/hooks'
 import GapCard from './GapCard'
 import GapPanel from './GapPanel'
-import { cardsFor, lensOf, squareSize } from './model'
+import { cardsFor, lensOf } from './model'
 import '../../../styles/gaps.css'
 
 /** The map left this page (UEP-13); its old link still finds it. */
@@ -35,9 +35,6 @@ function Gaps({ asked }) {
   const panel = useFileExport()
   const mayExport = can(user, FEATURE.EXPORTS)
   const cards = cardsFor(canSeeMojri(user))
-  // With two cards a square of the usual height would be too wide.
-  const rows = cards.length > 2 ? 5 : 4
-  const size = data ? squareSize(cards.flatMap((card) => card.gaps.map((key) => data.gaps[key]).filter(Boolean))) : 1
 
   return (
     <InsightsPage
@@ -52,7 +49,7 @@ function Gaps({ asked }) {
       {data && (
         <div className="gaps-cards" style={{ '--n': cards.length }}>
           {cards.map((card) => (
-            <GapCard key={card.key} card={card} data={data} size={size} rows={rows} canImport={can(user, FEATURE.MOJRI_UPLOAD, 'edit')} onOpen={setOpened} />
+            <GapCard key={card.key} card={card} data={data} canImport={can(user, FEATURE.MOJRI_UPLOAD, 'edit')} onOpen={setOpened} />
           ))}
         </div>
       )}

@@ -250,13 +250,13 @@ own count, never under the same name (`pool_total` in an API).
 
 | Queue key | Where | Counts |
 |---|---|---|
-| `hc_assign` | HC assignment | Sites on air with no health check assigned, in the user's scope |
-| `hc_review` | HC review | Submitted health-check results nobody has reviewed |
+| `hc_assign` | Health check assignment | Sites on air with no health check assigned, in the user's scope |
+| `hc_review` | Health check review | Submitted health-check results nobody has reviewed |
 | `hc_reroutes` | Re-routes | Fixes whose owner disputes the category |
 | `hc_submit` | HC check (contractor) | Health checks assigned to the contractor and not submitted |
 | `hc_fixes` | Fix queue | Open fixes owned by the user's role |
-| `dt_assign` | DT assignment | Confirmed-Ready sites with no official drive-test assignment |
-| `dt_review` | DT review | Submitted drive tests awaiting the PM/Coordinator's decision |
+| `dt_assign` | Drive test assignment | Confirmed-Ready sites with no official drive-test assignment |
+| `dt_review` | Drive test review | Submitted drive tests awaiting the PM/Coordinator's decision |
 | `dt_todo` / `dt_redo` | In progress (contractor) | Drive tests with the contractor / sent back to them |
 | `ict_*` / `cra_*` | Home, digest | My Work buckets, per authority |
 | `acceptance_filing` | Filing (rail and header only) | Villages in any of Filing's buckets, each once (`my_work_query.filing_predicate`); a rail-only queue (`types.RAIL_QUEUES`), sent as `rail_tickets` in `/me/home` and shown on no Home card |
@@ -290,5 +290,5 @@ own count, never under the same name (`pool_total` in an API).
   rail is the menu and the page title is the rail label.
 - Lifecycle gaps has no map tab; `/reports/gaps?tab=map` goes to Roles
   performance › Map, the only map.
-- **Drive test**: the title of a page is its own name (Assign health checks,
-  Review drive tests), its views stand beside it (UEP-83).
+- **Drive test**: the title of a page is its own name (Health check assignment,
+  Drive test review), its views stand beside it (UEP-83).

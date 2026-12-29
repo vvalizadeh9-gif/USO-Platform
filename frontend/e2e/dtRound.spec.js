@@ -93,7 +93,7 @@ test('a site goes the whole way, and its history tells it', async ({ browser }) 
 
   await test.step('the PM sends it back; the contractor says what changed', async () => {
     await pm.goto('/drive-test?tab=tests')
-    await expect(pm.getByRole('heading', { name: 'All 14 items passed' })).toBeVisible()
+    await expect(pm.getByRole('region', { name: 'Result', exact: true })).toContainText('All 2 villages passed')
     await press(pm, 'Send back')
     await pm.getByRole('radio', { name: 'Route incomplete' }).click()
     await press(pm, 'Send back as round 2')

@@ -5,7 +5,7 @@ import { FEATURE as F, can } from '../lib/access'
 import AssignPage from './dtapp/AssignPage'
 import { assignViews, mayAssign, mayMove } from './dtapp/assignProcess'
 import PasteSitesPage from './dtapp/PasteSitesPage'
-import HcAssignmentsPage from './dtapp/HcAssignmentsPage'
+import AssignmentsPage from './dtapp/AssignmentsPage'
 import KeepViews from './dtapp/KeepViews'
 import MovePage from './dtapp/MovePage'
 import ProblematicPage from './dtapp/ProblematicPage'
@@ -27,7 +27,7 @@ export default function HealthCheck() {
   const views = { value: view, onChange: onView, options: assignViews(user, 'hc') }
   return (
     <KeepViews key={find} id={view}>
-      {view === 'history' ? <HcAssignmentsPage views={views} find={find} late={late} />
+      {view === 'history' ? <AssignmentsPage process="hc" views={views} find={find} late={late} />
         : view === 'paste' && mayAssign(user, 'hc') ? <PasteSitesPage process="hc" views={views} />
           : view === 'move' && mayMove(user) ? <MovePage process="hc" views={views} find={find} late={late} />
             : <AssignPage process="hc" views={views} find={find} late={late} />}

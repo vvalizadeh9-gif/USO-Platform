@@ -24,7 +24,7 @@ test('Admin grants Explorer to a contractor: it appears after a reload', async (
   await expect(page.getByRole('complementary', { name: 'Apps' })).toBeVisible()
   expect(await homeAppNames(page)).not.toContain('Explorer')
   await page.goto('/explorer')
-  await expect(page.getByText("It isn't part of your role in UEP.")).toBeVisible()
+  await expect(page.getByText("You don't have access to this page")).toBeVisible()
 
   // The Admin saves an exception: Explorer (View), with a reason.
   current = { ...base, features: { ...base.features, explorer: 'view' }, exceptions: ['explorer'] }
@@ -32,7 +32,7 @@ test('Admin grants Explorer to a contractor: it appears after a reload', async (
   await page.reload()
   await expect.poll(() => homeAppNames(page)).toContain('Explorer')
   await page.goto('/explorer')
-  await expect(page.getByText("It isn't part of your role in UEP.")).toHaveCount(0)
+  await expect(page.getByText("You don't have access to this page")).toHaveCount(0)
 })
 
 test('a CPO made from Viewer signs in to its landing with exactly its features', async ({ page }) => {
@@ -50,7 +50,7 @@ test('a CPO made from Viewer signs in to its landing with exactly its features',
   await page.goto('/')
   await expect(page).toHaveURL(/\/explorer$/)
   await page.goto('/admin/activity')
-  await expect(page.getByText("It isn't part of your role in UEP.")).toBeVisible()
+  await expect(page.getByText("You don't have access to this page")).toBeVisible()
   await page.goto('/reports/gaps')
   const sideBar = page.getByRole('complementary', { name: 'Side bar' })
   await expect(sideBar.getByRole('link', { name: 'Lifecycle gaps' })).toBeVisible()

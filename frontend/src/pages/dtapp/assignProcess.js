@@ -18,7 +18,6 @@ export const PROCESS = {
     waits: 'hcAssign',
     dueIn: 'hcCheck',
     exportKey: 'hc-assign',
-    empty: 'No site is waiting for a health check.',
     send: async (ids, contractor) => {
       const { data } = await api.post('/hc/assignments', { contractor_id: contractor.contractor_id, work_item_ids: ids })
       return `/hc/assignments/${data.id}/undo`
@@ -33,7 +32,6 @@ export const PROCESS = {
     waits: 'dtAssign',
     dueIn: 'dtTest',
     exportKey: 'dt-assign',
-    empty: 'No site is waiting for a drive test.',
     send: async (ids, contractor) => {
       const { data } = await api.post('/work-items/assign', { work_item_ids: ids, contractor_id: contractor.contractor_id, assignment_type: 'official' })
       return `/work-items/assign/${data.batch_id}/undo`

@@ -6,8 +6,8 @@ import { expect, test } from '@playwright/test'
 import { signIn } from './mockApi.js'
 
 const PAGES = [
-  { name: 'user-activity', path: '/admin/activity', ready: (page) => page.getByText('Quiet users').first() },
-  { name: 'user-activity-30', path: '/admin/activity?range=30', ready: (page) => page.getByText('Quiet users').first() },
+  { name: 'user-activity', path: '/admin/activity', ready: (page) => page.getByText('Inactive users').first() },
+  { name: 'user-activity-30', path: '/admin/activity?range=30', ready: (page) => page.getByText('Inactive users').first() },
 ]
 
 async function open(page, p) {

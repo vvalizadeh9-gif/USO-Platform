@@ -1,4 +1,4 @@
-import { itemsOf } from '../../../components/report-check/reportRoute'
+import { itemsOf } from '../../../components/report-check/reportItems'
 
 /** How high the limit stands in a picture; a result below it stays under this line. */
 export const LIMIT_AT = 0.58

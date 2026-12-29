@@ -85,7 +85,7 @@ export default function MySubmissionsPage({ view, onView, find }) {
   const site = table.shown.find((row) => row.work_item_id === openId) ?? table.shown[0] ?? null
   return (
     <DtAppPage title="Submissions" views={{ value: view, onChange: onView, options: OPTIONS }} filters={table.filters} load={list}>
-      {all.length === 0 ? <NothingHere title="Nothing in the submission list">Your sites appear here when their drive test is confirmed.</NothingHere> : (
+      {all.length === 0 ? <NothingHere title="Nothing in the submission list" /> : (
         <div className="wk-work">
           <WorkCard label="Your sites in the submission list" head={<><ListHead /><Tally sites={all} /></>}>
             <SortList label="Your sites in the submission list" rows={table.shown} rowKey={keyOf} columns={COLUMNS} sort={table.sort} onSort={table.onSort}

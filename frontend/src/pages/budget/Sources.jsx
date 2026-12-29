@@ -51,7 +51,7 @@ function HistorySheet({ source, edits, onClose, onOut }) {
   }
   return (
     <Sheet label={`${source.name}, files`} onClose={onClose}
-      foot={asked && <><Go autoFocus disabled={busy} onClick={takeOut}>Take it out</Go><Quiet onClick={cancel}>Cancel</Quiet></>}>
+      foot={asked && <><Go autoFocus disabled={busy} onClick={takeOut}>Revert</Go><Quiet onClick={cancel}>Cancel</Quiet></>}>
       <h2 className="adm-huge">{source.name}</h2>
       {asked && <p className="adm-warn" role="alert"><Glyph name="warning" size={20} />{next ? `UEP goes back to ${next.filename}: ${next.summary}.` : 'UEP then has no file for this.'}</p>}
       <ol className="bu-history">

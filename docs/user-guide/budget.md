@@ -37,7 +37,7 @@ Two choices at the top change the calculation: the date that sets the price (on 
 1. Open **Sources** and download the template. Take the one with the rows in use, and add to it: a new file replaces the old one.
 2. Drop the file on the page, or on Admin > Data. UEP sees which one it is.
 3. Look at what is new, changed and removed. If a row is wrong, nothing is saved; download the list and correct it.
-4. Press **Bring it in**.
+4. Press **Import**.
 
 | File | One row for | When |
 |---|---|---|

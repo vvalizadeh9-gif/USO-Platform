@@ -33,9 +33,9 @@ class MojriMetaOut(BaseModel):
 
 class HomeTicketOut(BaseModel):
     queue_key: str
-    #: The action, verb first ("Review DT results").
+    #: The page's name, or the action ("Drive test review").
     label: str
-    #: The queue as a noun ("DT review").
+    #: The queue in short ("DT with contractors").
     short_label: str
     #: What one item is: "sites", "villages", "fixes", "plans" or "changes".
     unit: str

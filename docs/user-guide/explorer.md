@@ -38,8 +38,9 @@ is over the time limit of that step (Admin > SLA).
 ## A site
 
 Beside the site ID is its stage, and the arrows to the previous and next site of
-your list. On the right: **Site history**, and **Take action** when you have
-something to do on this site.
+your list. On the right: **Site history**, and the next step of the site when
+it is yours: **Assign drive test** and **Review drive test** open that page with
+the site found, **Send drive test** opens the upload.
 
 The first card shows the province, the target villages, the site type, the
 technology and both contractors. Click a village to mark it in the table below.
@@ -85,13 +86,11 @@ cannot be changed here.
 
 ### The SSV report (contractors)
 
-When a contractor sends a drive test (My drive tests, or **Take action** on
-the site), every village needs its **SSV report**, one file per village (PDF,
-XLSX or ZIP, up to 20 MB). Drop all files in the box together: each goes to
-the village whose code is in its file name; or use a village's own row.
-**Send for approval** stays locked until the date and all reports are in. When
-a site is sent back, only the villages you change need a new file. The
-coordinator downloads all reports of a drive test as one ZIP from the Tests list.
+A contractor sends a drive test on *Drive tests*, and the PM can send it for them
+with **Send drive test** on the site. Both take one ZIP or RAR for the whole
+site, up to 250 MB. The result of every village shows at once, as boxes for each
+technology. **Send for approval** opens when all villages passed and the date is
+in.
 
 ### When something is missing
 

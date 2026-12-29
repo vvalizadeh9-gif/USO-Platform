@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../api/client', () => ({ default: { post: vi.fn(() => Promise.resolve()) } }))
 import api from '../api/client'
+// The frame around the message has its own test; it needs the signed-in shell.
+vi.mock('./insights-kit/FramedMessage', () => ({ default: ({ heading, foot, children }) => <main><h2>{heading}</h2>{children}{foot}</main> }))
 import ErrorBoundary, { CardBoundary, newErrorId } from './ErrorBoundary'
 
 function Boom() {
@@ -25,7 +27,7 @@ describe('ErrorBoundary', () => {
         <Boom />
       </ErrorBoundary>,
     )
-    expect(screen.getByText('This page couldn’t load')).toBeInTheDocument()
+    expect(screen.getByText('This page could not be loaded')).toBeInTheDocument()
     expect(screen.getByText(/UEP-[0-9A-F]{6}/)).toBeInTheDocument()
     expect(api.post).toHaveBeenCalledTimes(1)
     expect(api.post.mock.calls[0][0]).toBe('/client-errors')

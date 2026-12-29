@@ -12,11 +12,6 @@
 .ik-page .dta-late { flex: none; height: 26px; padding: 0 10px; border: 0; border-radius: var(--uep-hm-r-tile); background: var(--uep-hm-late-soft); color: var(--uep-hm-late); font-weight: var(--uep-weight-semibold); white-space: nowrap; transition: background-color var(--uep-hm-fast); }
 .ik-page .dta-late:hover { box-shadow: inset 0 0 0 1px var(--uep-hm-late); }
 /* The steps of a site, on a pale tray in the top bar. */
-.ik-head > .dta-steps { flex: none; gap: 0; margin-inline-start: auto; padding: 3px; border-radius: var(--uep-hm-r-box); background: var(--uep-ik-field); }
-.dta-steps a { position: relative; z-index: 1; display: flex; align-items: center; gap: 5px; height: 27px; padding: 0 10px; border-radius: var(--uep-hm-r-tile); color: inherit; font-weight: var(--uep-weight-semibold); text-decoration: none; transition: background-color var(--uep-hm-fast), color var(--uep-hm-fast); }
-.dta-steps a:not([aria-current]):hover { background: var(--uep-hm-card); }
-.dta-steps a[aria-current] { color: var(--uep-hm-card); }
-.dta-steps > .wk-pill { border-radius: var(--uep-hm-r-tile); }
 .dta-back { display: flex; align-items: center; gap: 10px; font-variant-numeric: tabular-nums; }
 .dta-back > :first-child { flex: 1; max-width: 128px; }
 .ik-page .dta-late[aria-pressed='true'] { background: var(--uep-hm-late); color: var(--uep-hm-card); }
@@ -134,7 +129,7 @@
 .dta-c-times { width: 93px; }
 .dta-c-batch { width: 119px; }
 .dta-b-site { width: 31%; }
-.dta-b-result { width: 30%; }
+.dta-b-result { width: 33%; }
 .dta-c-no { width: 74px; }
 .dta-c-note { width: 171px; }
 .dta-c-vid { width: 97px; }
@@ -177,6 +172,7 @@
 :is(.dta-legend, .dta-split) i.is-good { background: var(--uep-ik-done); }
 :is(.dta-legend, .dta-split) i.is-bad { background: var(--uep-ik-bad); }
 :is(.dta-legend, .dta-split) i.is-start { background: var(--uep-ik-start); }
+.dta-split i.is-work { background: var(--uep-ik-wait); }
 .dta-legend i.is-basket { background: var(--uep-ik-basket); }
 .dta-legend i.is-ink { background: var(--uep-hm-ink); }
 .dta-split { flex: 1; display: flex; gap: 2px; height: 8px; }
@@ -396,11 +392,6 @@ html[data-uep-motion='reduce'] :is(.dta-split i, .dta-grow, .dta-act, .dta-wide,
   .dta-page { --act: 336px; }
   .dta-page .wk-work.dta-inbox { grid-template-columns: 288px minmax(0, 1fr); }
 }
-@media (min-width: 1501px) and (max-width: 1640px) and (max-resolution: 1.19dppx) {
-  /* The longest title still leaves the steps in their place. */
-  .ik-head:has(> .dta-steps) h1 { font-size: 20px; }
-  .dta-page .ik-top:has(.dta-steps) .uep-search-zone.is-compact { flex-basis: 152px; }
-}
 @media (max-width: 1500px) {
   /* Views and two lists beside it: the box opens when it is used. */
   .dta-page table:not(:has(.dta-wait)) .dta-c-site { width: 171px; }
@@ -408,9 +399,6 @@ html[data-uep-motion='reduce'] :is(.dta-split i, .dta-grow, .dta-act, .dta-wide,
   .dta-c-site { width: 141px; }
   .dta-page { --act: 288px; }
   .dta-page .wk-work.dta-inbox { grid-template-columns: 250px minmax(0, 1fr); }
-  /* The step in black says which page this is. */
-  .ik-head:has(> .dta-steps) h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .ik-head > .dta-steps { margin-inline-start: 0; }
   /* The round is beside the batch's name at the right too. */
   .dta-batches .dta-line > .dta-chip:not(.is-bad, .is-soon) { display: none; }
 }

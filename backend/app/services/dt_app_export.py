@@ -63,22 +63,22 @@ _TESTS = (
 _AGING = Column("Waiting days", lambda r: r.get("aging_days"), 14, "0")
 
 LISTS: dict[str, ListExport] = {
-    "hc-assign": ListExport("Assign health checks", _to_check, (
+    "hc-assign": ListExport("Health check assignment", _to_check, (
         *_COMMON, _TYPE, _TECHNOLOGY,
         Column("Round", lambda r: r.get("round_no"), 9),
         Column("Last checked by", lambda r: r.get("previous_contractor"), 20), _WAITING,
     )),
-    "dt-assign": ListExport("Assign drive tests", hc_queues.dt_assignment, (
+    "dt-assign": ListExport("Drive test assignment", hc_queues.dt_assignment, (
         *_COMMON, _TYPE, _TECHNOLOGY,
         Column("Checked by", lambda r: r.get("hc_contractor"), 20),
         Column("Returned because", lambda r: r.get("returned_reason"), 32), _WAITING,
     )),
-    "dt-review": ListExport("Review drive tests", _tests("review"), (*_COMMON, _TECHNOLOGY, *_TESTS, _AGING)),
+    "dt-review": ListExport("Drive test review", _tests("review"), (*_COMMON, _TECHNOLOGY, *_TESTS, _AGING)),
     "dt-with": ListExport("Drive tests with contractors", _tests("with"), (*_COMMON, _TECHNOLOGY, *_TESTS, _AGING)),
     "dt-reviewed": ListExport("Reviewed drive tests", _tests("reviewed"), (
         *_COMMON, _TECHNOLOGY, *_TESTS, Column("Outcome", lambda r: r.get("outcome"), 14),
     )),
-    "problematic": ListExport("Problematic basket", hc_queues.remediations, (
+    "problematic": ListExport("Problematic sites", hc_queues.remediations, (
         *_COMMON,
         Column("Problem", lambda r: r.get("category"), 20),
         Column("Contractor's comment", lambda r: r.get("comments"), 40),

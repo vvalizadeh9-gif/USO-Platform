@@ -35,7 +35,7 @@ function UndoCell({ action, now, busy, onUndo }) {
 export default function MyActions({ busy, onUndo }) {
   const actions = useActionLog()
   const now = useClock(actions.some((action) => canUndo(action)))
-  if (!actions.length) return <NothingHere title="No actions yet">What you assign, confirm or send back appears here, with Undo for 2 minutes.</NothingHere>
+  if (!actions.length) return <NothingHere title="No actions yet" />
   const columns = [
     { key: 'at', label: 'Time', className: 'dta-c-day', sortable: false, cell: (action) => CLOCK.format(action.at) },
     { key: 'what', label: 'Action', sortable: false, cell: (action) => <bdi title={action.label}>{action.label}</bdi> },

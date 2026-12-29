@@ -20,8 +20,8 @@ import { daysLeft } from './driveTestDue'
 
 const OPTIONS = [{ value: 'todo', label: 'To do' }, { value: 'sent', label: 'Sent' }]
 const EMPTY = {
-  todo: ['No drive tests to do', 'New sites appear here when they are assigned to you.'],
-  sent: ['No drive tests sent yet', 'Every drive test you send stays here, with its SSV files and the answer.'],
+  todo: 'No drive tests to do',
+  sent: 'No drive tests sent yet',
 }
 /** View -> the server's name for it. */
 const TAB = { todo: 'todo', sent: 'submitted' }
@@ -96,12 +96,11 @@ export default function MyDriveTestsPage({ view, onView, itemId, status, late, f
       return { text: `${row.site_code} went back to the coordinator` }
     },
   })
-  const [title, words] = EMPTY[view]
 
   return (
     <DtAppPage title="Drive tests" views={{ value: view, onChange: (next) => leave(() => onView(next)), options: OPTIONS }} filters={table.filters} load={list} message={decisions.message}
       flag={{ count: table.lateCount, on: table.late, onToggle: table.toggleLate }}>
-      {rows.length === 0 ? <NothingHere title={title}>{words}</NothingHere> : (
+      {rows.length === 0 ? <NothingHere title={EMPTY[view]} /> : (
         <div className="wk-work dta-drive">
           <WorkCard label={view === 'todo' ? 'Drive tests to do' : 'Drive tests sent'} head={<ListHead />}>
             <SortList label={view === 'todo' ? 'Drive tests to do' : 'Drive tests sent'} rows={table.shown} rowKey={idOf} columns={columns} sort={table.sort} onSort={table.onSort}

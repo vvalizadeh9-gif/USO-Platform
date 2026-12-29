@@ -21,6 +21,7 @@ const LISTS = {
   '/hc/queues/reroutes': [{ ...W.reroutes[0], id: 3 }],
   '/hc/batches': W.hcBatches,
   '/hc/assignments': W.hcAssignments,
+  '/assignments/drive-tests': ASG.driveTestBatches,
   '/hc/results': W.hcResults,
   '/hc/my/assignments': W.myAssignments,
   '/search': () => ({ sites: [], villages: [], provinces: [], contractors: [], people: [] }),

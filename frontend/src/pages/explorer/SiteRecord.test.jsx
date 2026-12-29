@@ -6,7 +6,6 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { EVENTS, VILLAGES, manyVillages, record, siteRow } from './fixtures'
 import { forgetList, rememberList } from './listModel'
-import { pickOption } from '../../test/pickOption'
 import { checkOf } from '../../../e2e/dtAppFixtures.js'
 
 const auth = vi.hoisted(() => ({ role: 'Coordinator' }))
@@ -238,71 +237,57 @@ describe('states', () => {
   })
 })
 
-describe('Take action', () => {
+describe('the next step', () => {
+  const at = (stage, more) => serve(record({ workflow: { current_stage: stage, active_drive_test_id: null, dt_submission_date: null, ...more } }))
+  const step = () => screen.queryByRole('link', { name: /drive test$/ })
+
   it('is not offered when the user has nothing to do on the site', async () => {
     auth.role = 'Viewer'
+    at('Assigned')
     await draw()
-    expect(screen.queryByRole('button', { name: /Take action/ })).toBeNull()
+    expect(step()).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Send drive test' })).toBeNull()
   })
 
-  it('opens the drive-test review form in a drawer, and it still submits', async () => {
-    const user = userEvent.setup()
-    serve(record({ workflow: { current_stage: 'DT Submitted', active_drive_test_id: 3, dt_submission_date: '2026-09-30' } }))
-    api.post.mockResolvedValue({ data: {} })
+  it.each([
+    ['PM', 'Ready for Assignment', {}, 'Assign drive test', '/drive-test?tab=assign&q=W4318'],
+    ['PM', 'DT Submitted', { active_drive_test_id: 3 }, 'Review drive test', '/drive-test?tab=tests&q=W4318'],
+    ['Contractor', 'Assigned', {}, 'Send drive test', '/my-drive-tests?item=7'],
+  ])('takes a %s at %s to the page that does it', async (role, stage, more, name, to) => {
+    auth.role = role
+    at(stage, more)
     await draw()
-    await user.click(screen.getByRole('button', { name: /Take action/ }))
-    const drawer = screen.getByRole('dialog', { name: 'Take action' })
-    await user.click(within(drawer).getByRole('button', { name: /Approve/ }))
-    await user.click(screen.getByRole('button', { name: 'Yes, approve' }))
-    expect(api.post).toHaveBeenCalledWith('/drive-tests/3/coordinator-review', { decision: 'Approved', comment: null })
+    expect(step()).toHaveAccessibleName(name)
+    expect(step()).toHaveAttribute('href', to)
   })
 
-  it('assigns a site awaiting assignment', async () => {
+  it('lets the PM send the drive test of a contractor, with one ZIP and the date', async () => {
     const user = userEvent.setup()
     auth.role = 'PM'
-    serve(record({ workflow: { current_stage: 'Ready for Assignment', active_drive_test_id: null, dt_submission_date: null } }))
-    api.post.mockResolvedValue({ data: {} })
+    at('Assigned')
+    api.put.mockResolvedValue({ data: { id: 'p1' } })
+    api.post.mockImplementation(async (url) => ({ data: /site-zip/.test(url)
+      ? { villages: VILLAGES.map((v) => ({ village_id: v.id, check: checkOf() })) } : { drive_test_id: 9 } }))
     await draw()
-    await user.click(screen.getByRole('button', { name: /Take action/ }))
-    await pickOption(await screen.findByLabelText('Contractor'), '5')
-    await user.click(screen.getByRole('button', { name: 'Assign for drive test' }))
-    expect(api.post).toHaveBeenCalledWith('/work-items/7/assignment', { assignment_type: 'official', contractor_id: 5 })
+    await user.click(button('Send drive test'))
+    const drawer = within(panel())
+    expect(drawer.getByRole('button', { name: 'Send for approval' })).toBeDisabled()
+    await act(async () => { fireEvent.change(screen.getByLabelText('Site ZIP file'), { target: { files: [new File(['x'], 'W4318.zip')] } }) })
+    await waitFor(() => expect(drawer.getByText(`All ${VILLAGES.length} villages passed`)).toBeInTheDocument())
+    fireEvent.change(drawer.getByRole('textbox', { name: 'Drive test date' }), { target: { value: '2026-09-30' } })
+    await user.click(drawer.getByRole('button', { name: 'Send for approval' }))
+    expect(api.post).toHaveBeenCalledWith('/work-items/7/drive-test', { execution_date: '2026-09-30' })
   })
 
-  it('lets a contractor submit the drive test, or return the site', async () => {
+  it('asks before an upload is left', async () => {
     const user = userEvent.setup()
-    auth.role = 'Contractor'
-    serve(record({ workflow: { current_stage: 'Assigned', active_drive_test_id: null, dt_submission_date: null } }))
-    api.post.mockResolvedValue({ data: { drive_test_id: 9 } })
+    auth.role = 'PM'
+    at('Assigned')
     await draw()
-    await user.click(screen.getByRole('button', { name: /Take action/ }))
-    let drawer = screen.getByRole('dialog', { name: 'Take action' })
-    // UEP-34: the date is all it takes; it starts empty and takes no file.
-    const date = within(drawer).getByRole('textbox', { name: 'Drive test date' })
-    expect(date).toHaveValue('')
-    await user.type(date, '2026-09-30')
-    // UEP-85: Send stays locked until the report of every village passed.
-    const sendBtn = within(drawer).getByRole('button', { name: 'Send for approval' })
-    expect(sendBtn).toBeDisabled()
-    const codes = [...drawer.querySelectorAll('.ssv-village small')].map((n) => n.textContent.replace('Village ', ''))
-    expect(codes.length).toBeGreaterThan(0)
-    api.put.mockResolvedValue({ data: checkOf() })
-    fireEvent.change(drawer.querySelector('input[type="file"][multiple]'), {
-      target: { files: codes.map((c) => new File(['x'], `${c}.zip`, { type: 'application/zip' })) },
-    })
-    await waitFor(() => expect(sendBtn).toBeEnabled())
-    expect(api.put).toHaveBeenCalledTimes(codes.length)
-    await user.click(sendBtn)
-    const [url, body] = api.post.mock.calls[0]
-    expect(url).toBe('/work-items/7/drive-test')
-    expect(body).toEqual({ execution_date: '2026-09-30' })
-
-    await user.click(screen.getByRole('button', { name: /Take action/ }))
-    drawer = screen.getByRole('dialog', { name: 'Take action' })
-    await user.click(within(drawer).getByRole('button', { name: /Can't proceed with this site/ }))
-    await user.type(within(drawer).getByPlaceholderText(/can't be drive-tested/), 'Access road is closed')
-    await user.click(within(drawer).getByRole('button', { name: 'Return to coordinator' }))
-    await user.click(screen.getByRole('button', { name: 'Yes, return it' }))
-    expect(api.post).toHaveBeenCalledWith('/work-items/7/return-to-coordinator', { reason: 'Access road is closed' })
+    await user.click(button('Send drive test'))
+    fireEvent.change(within(panel()).getByRole('textbox', { name: 'Drive test date' }), { target: { value: '2026-09-30' } })
+    await user.keyboard('{Escape}')
+    await user.click(button('Stay'))
+    expect(button('Send for approval')).toBeInTheDocument()
   })
 })

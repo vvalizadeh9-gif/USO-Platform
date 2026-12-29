@@ -216,14 +216,13 @@ describe('a work card', () => {
     expect(screen.queryByTestId('waiting-drive_test')).not.toBeInTheDocument()
   })
 
-  it('shows every live queue: six rows share the height, one row says so', () => {
+  it('shows every live queue: six rows share the height', () => {
     const six = Array.from({ length: 6 }, (_, i) => t(`q${i}`, `Queue ${i}`, '/drive-test?tab=review', { count: 9999, on_time: 9999 }))
     as('PM', { data: { ...DATA, groups: [{ key: 'drive_test', label: 'Drive test', tickets: six }, GROUPS[2]] } })
     draw()
     expect(within(card('Drive test')).getAllByRole('button')).toHaveLength(6)
     expect(card('Drive test').style.getPropertyValue('--rows')).toBe('6')
     expect(screen.getByTestId('count-q5')).toHaveTextContent('9,999')
-    expect(card('Monthly plan')).toHaveTextContent('Nothing else is waiting')
   })
 
   it.each([1, 2, 3])('shares the width among %i cards', (n) => {
@@ -244,13 +243,13 @@ describe('a work card', () => {
 describe('the Apps list', () => {
   const entry = (id) => screen.getByRole('complementary', { name: 'Apps' }).querySelector(`[data-app="${id}"]`)
 
-  it('is one flat list of links with a short description each', () => {
+  it('is one flat list of links with nothing under the name', () => {
     as('PM')
     draw()
     const apps = within(screen.getByRole('complementary', { name: 'Apps' }))
     expect(apps.queryAllByRole('button')).toHaveLength(0)
-    expect(entry('drive-test')).toHaveTextContent('Health checks and tests')
-    expect(entry('monthly-plan')).toHaveTextContent('Monthly planInternal and contractor PIP')
+    expect(entry('drive-test')).not.toHaveTextContent('Health checks and tests')
+    expect(entry('monthly-plan')).toHaveTextContent('Monthly plan')
   })
 
   it('says the same late as the card, own work only', () => {

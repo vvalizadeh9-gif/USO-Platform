@@ -94,8 +94,8 @@ test('a month from the contractor’s target to an approved PIP, and then follow
 
   // 5. This month is followed against both PIPs.
   await pm.getByRole('link', { name: 'This month' }).click()
-  await expect(pm.getByRole('heading', { name: `${NOW} PIP` })).toBeVisible()
-  await expect(pm.getByText('Most behind: Reza Moradi')).toBeVisible()
+  await expect(pm.getByRole('heading', { name: 'This month' })).toBeVisible()
+  await expect(pm.locator('.pb-when')).toContainText(NOW)
   await expect(pm.locator('.pb-row', { hasText: 'Reza Moradi' }).locator('.is-late')).toHaveCount(1)
   expect(await problems(pm)).toEqual([])
   await pm.getByRole('link', { name: 'History' }).click()

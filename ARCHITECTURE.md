@@ -2195,6 +2195,16 @@ and an old batch left empty is deleted. The round and the villages are kept,
 the contractor's clock starts again, and the reason is in the audit entry.
 There is no Undo; move the sites back.
 
+**Assignment history (UEP-115).** Health checks have a table of batches
+(`GET /hc/assignments`). Drive tests have only `assignments`, one row for each
+site, so `GET /assignments/drive-tests` (`services/dt_assignment_history.py`)
+reads the batches from them: the rows of one person for one contractor that
+were written within 30 seconds of each other. A send back opens a row for the
+next round with the same contractor; it is not an assignment, and its result
+counts for the one before it. A move is one: the site stands as *Moved* in the
+old batch and with its own state in the new one. The scope is the province,
+and every province for the owner.
+
 ### Not changed
 
 There are no database changes. Every role guard, list scope, validation
@@ -2802,7 +2812,7 @@ its latest drive test is Returned or Rejected (`services/workflow.was_sent_back`
 endpoints (JSON and upload) answer 422 "Say what you changed before sending it
 again." without one. The comment is stored trimmed and written to the audit
 row. Drive test › Tests shows it on round 2 and later, before the batch code.
-Explorer's workflow block carries `dt_sent_back` so the Take action drawer asks
+Explorer's workflow block carries `dt_sent_back` so *Send drive test* asks
 for it too.
 
 The Tests page has no tabs. `view=with` is a read-only filter line (Home's

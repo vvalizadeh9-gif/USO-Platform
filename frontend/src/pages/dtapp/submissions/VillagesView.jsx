@@ -39,7 +39,7 @@ export default function VillagesView({ find }) {
   const { onExport, exporting } = useExport(() => ({ url: '/submissions/share/excel', body: { village_ids: table.shown.map(keyOf) }, name: 'villages.xlsx' }))
   return (
     <SubmissionsView filters={table.filters} load={list} onExport={onExport} exporting={exporting} exportOff={!table.shown.length}>
-      {rows.length === 0 ? <NothingHere title="No villages yet">Villages of your regions appear here when their drive test is confirmed.</NothingHere> : (
+      {rows.length === 0 ? <NothingHere title="No villages yet" /> : (
         <div className="wk-work dta-one">
           <WorkCard label="Your villages" head={<ListHead />}>
             <SortList label="Your villages" rows={table.shown} rowKey={keyOf} columns={COLUMNS} sort={table.sort} onSort={table.onSort} empty="No villages match these filters." />
