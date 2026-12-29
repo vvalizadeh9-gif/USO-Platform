@@ -48,7 +48,7 @@ export default function PlaceList({ changes, entity, onOpen, onClear }) {
   return (
     <>
       <table className={`wc-table is-${entity}`}>
-        <thead><tr>{columns.map(([key, name]) => <SortHead key={key} id={key} name={name} sort={sort} onSort={setSort} />)}<th scope="col" className="wc-what"><span className="wc-lines-head"><span>Change</span><span>Value</span></span></th>{hasNotes && <th scope="col" className="wc-note"><span className="sr-only">Note</span></th>}</tr></thead>
+        <thead><tr>{columns.map(([key, name]) => <SortHead key={key} id={key} name={name} sort={sort} onSort={setSort} />)}<th scope="col" className="wc-what"><span className="wc-lines-head"><span>Change</span><span>From</span><span>To</span></span></th>{hasNotes && <th scope="col" className="wc-note"><span className="sr-only">Note</span></th>}</tr></thead>
         <tbody>{rows.slice(0, shown).map((row) => <Row key={row.key} row={row} columns={columns} hasNotes={hasNotes} onOpen={() => onOpen(row.place)} />)}</tbody>
       </table>
       {rows.length > shown && <Quiet onClick={() => setShown(shown + PAGE)}><Glyph name="plus" size={16} />Show more</Quiet>}

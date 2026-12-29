@@ -31,7 +31,7 @@ export default function TypeTable({ rows, first = false, chosen, onPick }) {
           <td>{said(row.before)}</td>
           <td><Count words={signed(row.added, '+')} tone="is-added" label={`Added, ${name}`} {...count('added', type)} /></td>
           <td><Count words={signed(row.removed, '−')} tone="is-removed" label={`Removed, ${name}`} {...count('removed', type)} /></td>
-          <td>{type && <Count {...moved(row)} label={`Changed type, ${name}`} {...count('type', type)} />}</td>
+          <td>{type && <Count {...moved(row)} label={`New type, ${name}`} {...count('type', type)} />}</td>
         </>
       )}
       <td>{said(row.now)}</td>
@@ -39,7 +39,7 @@ export default function TypeTable({ rows, first = false, chosen, onPick }) {
   )
   return (
     <table className="wc-types">
-      <thead><tr><th scope="col">Type</th>{!first && <><th scope="col">Before</th><th scope="col">Added</th><th scope="col">Removed</th><th scope="col">Type change</th></>}<th scope="col">Now</th></tr></thead>
+      <thead><tr><th scope="col">Type</th>{!first && <><th scope="col">Before</th><th scope="col">Added</th><th scope="col">Removed</th><th scope="col" title="Changed from one type to another">New type</th></>}<th scope="col">Now</th></tr></thead>
       <tbody>
         <tr className="is-total"><th scope="row">All</th>{cells(totalRow(rows), 'all types', null)}</tr>
         {rows.map((row) => <tr key={row.type}><th scope="row" title={cpmWord(row.type) ?? undefined}>{typeName(row.type)}</th>{cells(row, typeName(row.type), row.type)}</tr>)}
