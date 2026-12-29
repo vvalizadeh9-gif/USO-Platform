@@ -128,8 +128,8 @@
 .dta-c-date { width: 115px; }
 .dta-c-times { width: 93px; }
 .dta-c-batch { width: 119px; }
-.dta-b-site { width: 31%; }
-.dta-b-result { width: 33%; }
+.dta-b-site { width: 33%; }
+.dta-b-result { width: 34%; }
 .dta-c-no { width: 74px; }
 .dta-c-note { width: 171px; }
 .dta-c-vid { width: 97px; }
@@ -408,6 +408,8 @@ html[data-uep-motion='reduce'] :is(.dta-split i, .dta-grow, .dta-act, .dta-wide,
 }
 @media (max-width: 1340px) {
   .dta-page { --act: 246px; }
+  /* An assignment's sites have three columns, and its own list has room to give. */
+  .dta-page:has(.dta-back) { --act: 292px; }
   .ik-page .dta-act .dta-do > button { padding-inline: 6px; }
   .dta-page table:has(.dta-wait) .dta-c-site { width: 164px; }
   .dta-page table:has(.dta-wait) .dta-c-villages { width: 86px; }
