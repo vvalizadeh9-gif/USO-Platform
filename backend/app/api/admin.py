@@ -17,6 +17,7 @@ from app.core.access import Feature as F, require_access
 from app.core.database import get_db
 from app.core.deps import ADMIN, COORDINATOR, REGIONAL
 from app.core.passwords import PasswordError, validate_password
+from app.core.streaming import disposition
 from app.core.security import generate_temporary_password, hash_password
 from app.models.access import BackupConfirmation
 from app.models.acceptance import AuditLog, CpmChangeRequest, CpmImportBatch
@@ -191,7 +192,7 @@ def cpm_import_workbook(
         content=content,
         media_type=evidence_store.media_type_for(filename),
         headers={
-            "Content-Disposition": 'attachment; filename="' + filename.replace('"', "'") + '"',
+            "Content-Disposition": disposition(filename),
             "X-Content-Type-Options": "nosniff",
             "Content-Security-Policy": "default-src 'none'; sandbox",
             "Cache-Control": "private, no-store",

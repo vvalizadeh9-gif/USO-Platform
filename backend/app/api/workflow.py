@@ -7,7 +7,6 @@ from fastapi import (
     File,
     Form,
     HTTPException,
-    Response,
     UploadFile,
 )
 from fastapi.responses import StreamingResponse
@@ -18,6 +17,7 @@ from sqlalchemy.orm import Session
 from app.core import audit_actions
 from app.core.access import VALIDATION_TAB, Feature as F, check, require_access, require_any, require_assign
 from app.core.database import get_db
+from app.core.streaming import send_file
 from app.core.deps import (
     COORDINATOR,
     CONTRACTOR,
@@ -799,10 +799,9 @@ def download_drive_test_ssv_zip(
     dt = _visible_drive_test(db, user, drive_test_id)
     files = [(f"{ev.village_id}_{ev.original_filename.replace('/', '_')}", ev.stored_path)
              for ev in sorted(dt.evidence, key=lambda e: e.id) if ev.village_id is not None]
-    return StreamingResponse(
-        dt_ssv.zip_stream(files), media_type="application/zip",
-        headers={"Content-Disposition": f'attachment; filename="ssv_drive_test_{dt.id}.zip"', "X-Content-Type-Options": "nosniff"},
-    )
+    name = f"ssv_drive_test_{dt.id}.zip"
+    db.close()  # a download can last minutes; it reads with its own session
+    return send_file(dt_ssv.zip_stream(files), name)
 
 
 @router.get("/drive-tests/{drive_test_id}/result.xlsx")
@@ -836,25 +835,14 @@ def download_drive_test_evidence(
     ):
         raise HTTPException(404, "Evidence not found")
 
-    try:
-        content = evidence_store.read(db, record.stored_path)
-    except evidence_store.FileMissing:
-        raise HTTPException(404, "The stored file is missing") from None
-
-    return Response(
-        content=content,
-        # From the extension the magic bytes were checked against, never the
-        # Content-Type the uploader sent -- echoing that back is how a
-        # document becomes a script.
-        media_type=evidence_store.media_type_for(record.stored_path),
-        headers={
-            "Content-Disposition":
-                'attachment; filename="'
-                + record.original_filename.replace('"', "'")
-                + '"',
-            "X-Content-Type-Options": "nosniff",
-        },
-    )
+    if not evidence_store.sizes(db, [record.sha256]):
+        raise HTTPException(404, "The stored file is missing")
+    # The type comes from the extension the magic bytes were checked against,
+    # never the Content-Type the uploader sent -- echoing that back is how a
+    # document becomes a script.
+    db.close()
+    return send_file(evidence_store.chunks(record.stored_path), record.original_filename,
+                     evidence_store.media_type_for(record.stored_path), record.size_bytes)
 
 
 @router.patch("/villages/{village_id}/acceptance/{technology}")

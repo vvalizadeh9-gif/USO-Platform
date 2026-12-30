@@ -21,16 +21,19 @@ number is a property of the bytes.
 from __future__ import annotations
 
 import hashlib
+import io
 import os
 import re
+from collections.abc import Iterator
 from email.parser import BytesHeaderParser
 from pathlib import Path, PurePosixPath
 
-from sqlalchemy import delete, exists, func, or_, select, update
+from sqlalchemy import LargeBinary, delete, exists, func, or_, select, text, update
 from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
+from app.core.database import SessionLocal
 from app.models.acceptance import CpmImportBatch
 from app.models.acceptance_workflow import AcceptanceEvidence
 from app.models.budget import BudgetFile
@@ -304,6 +307,97 @@ def read_upload(db: Session, digest: str, extensions: tuple[str, ...]) -> bytes:
     if content is None:
         raise FileMissing(digest)
     return bytes(content)
+
+
+#: A site's ZIP is up to 250 MB. Read and written this much at a time, it never
+#: stands in a worker's memory as a whole.
+PIECE_BYTES = 8 * 1024 * 1024
+PIECE_TYPE = "part"
+
+_JOIN = text("""
+    INSERT INTO stored_files (sha256, extension, size_bytes, content, retain)
+    SELECT :digest, :ext, :size, string_agg(f.content, ''::bytea ORDER BY o.n), false
+    FROM unnest(CAST(:pieces AS text[])) WITH ORDINALITY AS o(sha, n)
+    JOIN stored_files f ON f.sha256 = o.sha
+    ON CONFLICT (sha256) DO UPDATE SET updated_at = now()
+""")
+
+
+def _join(db: Session, digest: str, ext: str, size: int, pieces: list[str]) -> None:
+    """One stored file made of others, put together by the database."""
+    if db.get_bind().dialect.name == "postgresql":
+        db.execute(_JOIN, {"digest": digest, "ext": ext, "size": size, "pieces": pieces})
+    else:
+        put(db, digest, ext, b"".join(read_digest(db, piece) for piece in pieces), retain=False)
+
+
+def store_pieces(db: Session, ext: str, pieces: Iterator[bytes], limit_mb: int) -> dict:
+    """Save a file UEP made itself, given in pieces. As :func:`store`: the row
+    data for the database, in the caller's transaction."""
+    whole, size, held = hashlib.sha256(), 0, []
+    for piece in filter(None, pieces):
+        size += len(piece)
+        if size > limit_mb * 1024 * 1024:
+            raise EvidenceError(f"File is larger than the {limit_mb} MB limit")
+        whole.update(piece)
+        held.append(keep_upload(db, PIECE_TYPE, piece))
+    digest = whole.hexdigest()
+    if held == [digest]:  # one piece: it is the file
+        db.execute(update(StoredFile).where(StoredFile.sha256 == digest).values(extension=ext))
+    else:
+        _join(db, digest, ext, size, held)
+        discard(db, held)
+    return {"sha256": digest, "stored_path": stored_path_for(digest, ext), "size_bytes": size, "extension": ext}
+
+
+class _StoredReader(io.RawIOBase):
+    """A stored file that is fetched where it is read. With ``release`` the
+    session gives its connection back after each piece: for a download, which
+    lasts as long as the other side's connection needs."""
+
+    def __init__(self, db: Session, digest: str, release: bool) -> None:
+        self._db, self._digest, self._release, self._at = db, digest, release, 0
+        size = db.execute(select(StoredFile.size_bytes).where(StoredFile.sha256 == digest)).scalar_one_or_none()
+        if size is None:
+            raise FileMissing(digest)
+        self.size = size
+
+    def readable(self) -> bool:
+        return True
+
+    def seekable(self) -> bool:
+        return True
+
+    def seek(self, offset: int, whence: int = io.SEEK_SET) -> int:
+        start = {io.SEEK_SET: 0, io.SEEK_CUR: self._at, io.SEEK_END: self.size}[whence]
+        self._at = max(0, start + offset)
+        return self._at
+
+    def readinto(self, buffer) -> int:
+        piece = self._db.execute(
+            select(func.substr(StoredFile.content, self._at + 1, len(buffer), type_=LargeBinary))
+            .where(StoredFile.sha256 == self._digest)
+        ).scalar_one_or_none()
+        if self._release:
+            self._db.rollback()
+        if piece is None:
+            raise FileMissing(self._digest)
+        buffer[:len(piece)] = piece
+        self._at += len(piece)
+        return len(piece)
+
+
+def open_file(db: Session, stored_path: str, *, release: bool = False) -> io.BufferedReader:
+    """A stored file to read from, without loading it. Raises :class:`FileMissing`."""
+    return io.BufferedReader(_StoredReader(db, digest_of(stored_path), release), PIECE_BYTES)
+
+
+def chunks(stored_path: str) -> Iterator[bytes]:
+    """A stored file for a download. Has its own session, since it runs after
+    the request's session is closed."""
+    with SessionLocal() as db, open_file(db, stored_path, release=True) as source:
+        while piece := source.read(1024 * 1024):
+            yield piece
 
 
 def sizes(db: Session, digests) -> dict[str, int]:

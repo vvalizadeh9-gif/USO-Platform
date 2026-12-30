@@ -18,6 +18,7 @@ from app.core import audit_actions
 from app.core.access import VALIDATION_TAB, check, require_any
 from app.core.database import get_db
 from app.core.deps import PM
+from app.core.streaming import disposition
 from app.models.reference import User
 from app.services import acceptance_validation as V
 from app.services import evidence_files as files
@@ -216,5 +217,5 @@ def letter_evidence_zip(
     return Response(
         content=buffer.getvalue(),
         media_type="application/zip",
-        headers={"Content-Disposition": files.disposition("attachment", _zip_name(authority, number))},
+        headers={"Content-Disposition": disposition(_zip_name(authority, number))},
     )

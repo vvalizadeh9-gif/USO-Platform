@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **UEP-116: site ZIPs of 150 MB and more, with everybody at work.** User note: "each month 100 drive tests and each one 150 MB", "all working at the same time". Found in a lab with one year of data and 26 users.
+  - **Downloads arrive whole.** nginx kept what the browser had not taken yet in its own `/tmp` (64 MB on Kubernetes) and cut a larger file off when that was full. Large files now go straight through.
+  - **UEP no longer runs out of memory.** A site ZIP was held whole in memory while it was stored, downloaded or put into an ICT package; several at once stopped a backend process. It is now read and written 8 MB at a time.
+  - **Uploads and downloads do not take the places of pages.** Checking a site ZIP and sending a large file wait in their own lines.
+  - **Persian file names.** Opening a letter scan or a drive test file whose name is in Persian gave a server error. It opens now.
+  - **Deploy:** backend image only; no migration. New optional settings: `MAX_DOWNLOADS_AT_ONCE` (6), `CHECK_WAIT_SECONDS` (540).
+
 - **UEP-115: a clean, professional UEP, and the drive test assignment history.** User note: "i need sth clean and focus on subject", "assignment needs assignment history as well as hc history"
   - **Assignment history for drive tests.** Beside *With contractors* on Drive test assignment, as health checks have: every batch, to whom, by whom, when, and what became of each site (drive-tested, to review, sent back, waiting, returned, moved). Assignments from before UEP and from the CPM are in it.
   - **One name for each page**, in the side bar, the title, the search and the browser tab: Health check assignment, Health check review, Drive test assignment, Drive test review, Problematic sites. The step bar at the top of the Drive test pages is gone; the side bar shows the same pages.

@@ -167,15 +167,18 @@ def attach(db: Session, dt: DriveTest, villages: dict[int, Village], new: dict[i
 
 
 def zip_stream(files: list[tuple[str, str]]) -> Iterator[bytes]:
-    """(name, stored path) as one ZIP, a file at a time: a drive test's reports
-    together are far larger than a worker's memory. Has its own session, since
+    """(name, stored path) as one ZIP, a piece at a time: one report can be far
+    larger than a worker's share of the memory. Has its own session, since
     it runs after the request's session is closed."""
     sink = package.Sink()
     with SessionLocal() as db, zipfile.ZipFile(sink, "w", zipfile.ZIP_STORED) as out:
         for name, stored_path in files:
             try:
-                out.writestr(name, evidence_store.read(db, stored_path))
+                source = evidence_store.open_file(db, stored_path, release=True)
             except evidence_store.FileMissing:
                 continue
-            yield sink.drain()
+            with source, out.open(name, "w", force_zip64=True) as target:
+                while piece := source.read(package.CHUNK):
+                    target.write(piece)
+                    yield sink.drain()
     yield sink.drain()

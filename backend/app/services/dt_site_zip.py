@@ -13,7 +13,6 @@ every village passes: the contractor uploads one ZIP again, never a village.
 from __future__ import annotations
 
 import hashlib
-import io
 import itertools
 import re
 import tempfile
@@ -29,6 +28,7 @@ from app.core.config import get_settings
 from app.models.reference import User
 from app.models.workitem import DriveTestReport, Village, WorkItem
 from app.services import dt_rar, dt_report_check, dt_ssv, evidence_store
+from app.services.submissions import package
 from app.services.tech_parser import parse_technologies
 
 #: The largest piece of a ZIP one request may carry.
@@ -176,15 +176,18 @@ def _check(archive: zipfile.ZipFile, workbooks: list[zipfile.ZipInfo], wi: WorkI
     return next((r for r in results if r["status"] == dt_report_check.RED), results[0])
 
 
-def _village_zip(archive: zipfile.ZipFile, folder: str, files: Files) -> bytes:
-    """The village's own ZIP, under ``ict`` so the ICT package finds its files."""
-    out = io.BytesIO()
-    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=1) as village_zip:
+def _village_zip(archive: zipfile.ZipFile, folder: str, files: Files) -> Iterator[bytes]:
+    """The village's own ZIP, under ``ict`` so the ICT package finds its files,
+    in pieces: it can be as large as the upload."""
+    sink = package.Sink()
+    with zipfile.ZipFile(sink, "w", zipfile.ZIP_DEFLATED, compresslevel=1) as village_zip:
         for path, info in files:
-            with archive.open(info) as source, village_zip.open("/".join(["ict", folder, *path]), "w") as target:
+            with archive.open(info) as source, village_zip.open("/".join(["ict", folder, *path]), "w", force_zip64=True) as target:
                 while chunk := source.read(CHUNK):
                     target.write(chunk)
-    return out.getvalue()
+                    if len(sink.buf) >= evidence_store.PIECE_BYTES:
+                        yield sink.drain()
+    yield sink.drain()
 
 
 def _inspect(archive: zipfile.ZipFile, wi: WorkItem, villages: dict[int, Village]) -> list[dict]:
@@ -204,10 +207,10 @@ def _inspect(archive: zipfile.ZipFile, wi: WorkItem, villages: dict[int, Village
     return out
 
 
-def _keep(db: Session, wi: WorkItem, user: User, village_id: int, folder: str, content: bytes, result: dict,
+def _keep(db: Session, wi: WorkItem, user: User, village_id: int, folder: str, content: Iterator[bytes], result: dict,
           now: datetime) -> None:
     result["folder"] = folder
-    stored = evidence_store.store(db, f"{village_id}.zip", content, get_settings().max_site_zip_mb)
+    stored = evidence_store.store_pieces(db, "zip", content, get_settings().max_site_zip_mb)
     db.add(DriveTestReport(
         work_item_id=wi.id, village_id=village_id, sha256=stored["sha256"], stored_path=stored["stored_path"],
         original_filename=f"{folder}.zip"[-255:], content_type="application/zip",

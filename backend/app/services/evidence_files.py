@@ -12,6 +12,7 @@ from fastapi import Response
 from sqlalchemy.orm import Session
 
 from app.core import audit_actions
+from app.core.streaming import disposition
 from app.models.acceptance_workflow import AcceptanceEvidence, AcceptanceSubmission
 from app.models.reference import User
 from app.services import email_evidence, evidence_sheet, evidence_store
@@ -38,18 +39,13 @@ class Opened:
 # --------------------------------------------------------------------------
 # Headers and bytes
 # --------------------------------------------------------------------------
-def disposition(kind: str, filename: str) -> str:
-    safe = filename.replace('"', "'").replace("\r", "").replace("\n", "")
-    return f'{kind}; filename="{safe}"'
-
-
 def file_headers(filename: str, *, inline: bool) -> dict[str, str]:
     """A file's headers. A download is also sandboxed, so even opened by hand it
     can run nothing; an inline PDF is left to the browser's viewer (nginx's
     evidence-frame.conf lets the viewer frame it), its type proven by magic
     bytes and pinned by nosniff."""
     headers = {
-        "Content-Disposition": disposition("inline" if inline else "attachment", filename),
+        "Content-Disposition": disposition(filename, "inline" if inline else "attachment"),
         "X-Content-Type-Options": "nosniff",
         "Cache-Control": "private, no-store",
     }

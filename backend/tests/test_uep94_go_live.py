@@ -24,7 +24,7 @@ from fastapi import HTTPException  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
 from app.core.database import SessionLocal  # noqa: E402
-from app.core.load_gate import BUSY, UPLOADS_BUSY, LoadGateMiddleware  # noqa: E402
+from app.core.load_gate import BUSY, UPLOADS_BUSY, Line, LoadGateMiddleware  # noqa: E402
 from tests.conftest import create_schema, login_as_role, login_form  # noqa: E402
 
 NOW = datetime.now(timezone.utc)
@@ -172,7 +172,8 @@ def _gate(*, wait):
         seen["now"] -= 1
 
     gate = LoadGateMiddleware(app)
-    gate.wait_seconds, gate.requests, gate.uploads = wait, asyncio.Semaphore(1), asyncio.Semaphore(1)
+    for name, busy in (("requests", BUSY), ("uploads", UPLOADS_BUSY), ("downloads", BUSY), ("checks", UPLOADS_BUSY)):
+        setattr(gate, name, Line(asyncio.Semaphore(1), wait, busy))
     return gate, release, seen
 
 
