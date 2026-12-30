@@ -5,10 +5,9 @@ import Glyph from '../../../components/insights-kit/Glyph'
 import { useReads } from '../../../lib/useReads'
 import { PageWait } from '../kit/AdminPage'
 import { useAdmin } from '../kit/adminContext'
-import { ChangeList, Either, Face, Go, Link, Quiet } from '../kit/parts'
+import { Either, Face, Go, Link, Quiet } from '../kit/parts'
 import { Nights } from '../kit/pictures'
 import { momentText, plural, seenText } from '../kit/words'
-import { changeRow, decisionOf, takeWords } from '../data/changes'
 import { MIN_PASSWORD, newPassword } from '../people/newPassword'
 import PasswordField from '../people/PasswordField'
 import { roleText } from '../people/roles'
@@ -72,20 +71,10 @@ function Unknown({ data, reload }) {
     acts={<><Quiet onClick={() => navigate('/admin/people/new')}>Add a person</Quiet><Go disabled={busy} onClick={() => run(() => api.post('/admin/today/unknown-names/close', { username }), 'Dismissed')}>Dismiss</Go></>} />
 }
 
-function Differences({ reload, open, onOpen }) {
-  const { data, error, reload: again } = useReads([{ url: '/admin/cpm/change-requests' }])
-  const [kept, setKept] = useState([])
-  const [busy, run] = useDone(() => Promise.all([again(), reload()]))
-  if (!data) return <PageWait error={error} onRetry={again} />
-  const rows = data[0].map((c) => ({ ...changeRow(c), id: c.id, take: !kept.includes(c.id) }))
-  if (!rows.length) return null
-  const sites = new Set(rows.map((r) => r.site)).size
-  return (
-    <Row icon="compare" title={`${plural(sites, 'site')} changed in the CPM file`} note="UEP keeps the current values until you decide"
-      acts={open ? <Go disabled={busy} onClick={() => run(() => api.post('/admin/cpm/change-requests/decide', { decisions: rows.map((r) => ({ id: r.id, decision: decisionOf(r) })) }), 'The sites are up to date')}>{takeWords(rows)}</Go> : <Go onClick={onOpen}>Choose</Go>}>
-      {open && <ChangeList rows={rows} onTake={(id, take) => setKept(take ? kept.filter((k) => k !== id) : [...kept, id])} />}
-    </Row>
-  )
+function Differences({ data }) {
+  const navigate = useNavigate()
+  return <Row icon="compare" title={`${plural(data.cpm_changes, 'CPM change')} on air ${data.cpm_changes === 1 ? 'needs' : 'need'} your answer`} note="UEP keeps the current values until you decide"
+    acts={<Go onClick={() => navigate('/admin/data?view=changed')}>Open</Go>} />
 }
 
 /** The server's day: it refuses a backup from tomorrow. */

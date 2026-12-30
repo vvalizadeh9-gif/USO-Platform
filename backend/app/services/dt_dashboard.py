@@ -295,7 +295,7 @@ class DriveTestDashboard:
             chunk = ids[start : start + 5000]
             rows = self._db.execute(
                 select(Village.work_item_id, Village.target_classification).where(
-                    Village.work_item_id.in_(chunk)
+                    Village.work_item_id.in_(chunk), Village.deleted_at.is_(None)
                 )
             )
             for work_item_id, classification in rows:

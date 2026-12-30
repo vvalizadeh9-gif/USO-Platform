@@ -25,7 +25,7 @@ from sqlalchemy.orm import Session
 from app.models.access import ErrorEvent, SystemAlert, SystemSnapshot
 from app.models.acceptance_case import AcceptanceCase, AcceptanceCaseEvent
 from app.models.cpm_acceptance import CpmAcceptanceRecord
-from app.models.cpm_comparison import CpmChange, CpmComparison, CpmComparisonTotal
+from app.models.cpm_comparison import CpmChange, CpmComparison, CpmComparisonSite, CpmComparisonTotal
 from app.models.action_center import ActionDailySnapshot, DigestLog
 from app.models.notification_read import NotificationRead
 from app.models.stored_file import StoredFile
@@ -186,6 +186,7 @@ ALL_DATA_EXTRA_ORDER: tuple[tuple[str, Table], ...] = (
     # What each CPM file changed: the files it was read from go with stored_files.
     ("cpm_changes", CpmChange.__table__),
     ("cpm_comparison_totals", CpmComparisonTotal.__table__),
+    ("cpm_comparison_sites", CpmComparisonSite.__table__),
     ("cpm_comparisons", CpmComparison.__table__),
     ("notification_reads", NotificationRead.__table__),
     ("notifications", Notification.__table__),

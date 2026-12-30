@@ -926,7 +926,8 @@ def with_villages(db: Session, rows: list[dict], key: str = "work_item_id") -> l
     if ids:
         for wi_id, name in db.execute(
             select(Village.work_item_id, Village.village_name)
-            .where(Village.work_item_id.in_(ids), Village.village_name.isnot(None))
+            .where(Village.work_item_id.in_(ids), Village.village_name.isnot(None),
+                   Village.deleted_at.is_(None))
             .order_by(Village.village_name.asc(), Village.id.asc())
         ):
             names.setdefault(wi_id, []).append(name)

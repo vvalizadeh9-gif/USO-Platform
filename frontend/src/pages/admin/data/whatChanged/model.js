@@ -39,7 +39,8 @@ export const STATES = {
   kept: 'UEP keeps its own value',
   stays: 'Still in UEP, not in the CPM',
   outside: 'Not used in UEP',
-  later: 'Asked with the next CPM file',
+  later: 'Comes with the next CPM file',
+  asked_again: 'Asked again with a newer file',
   unanswered: 'Not answered before the erase',
 }
 
@@ -49,8 +50,8 @@ export function totalRow(rows) {
   return Object.fromEntries(keys.map((key) => [key, sumOf(rows, key)]))
 }
 
-const count = (n) => n.toLocaleString('en-US')
-export const signed = (n, sign) => (n ? `${sign}${count(n)}` : '')
+export const said = (n) => n.toLocaleString('en-US')
+export const signed = (n, sign) => (n ? `${sign}${said(n)}` : '')
 
 const placeKey = (c) => [c.site_code, c.site_type, c.village_code].join('|')
 
@@ -69,7 +70,7 @@ export function groupPlaces(changes) {
 export const sortPlaces = (places, read, dir) => [...places].sort((a, b) => dir * read(a.place).localeCompare(read(b.place), undefined, { numeric: true }))
 
 const inType = (change, type) => (change.kind === 'type' ? [change.old, change.new] : [change.type]).includes(type)
-const said = (c) => [c.site_code, c.village_code, c.village_name, typeName(c.type)].filter(Boolean).join(' ').toLowerCase()
+const wordsOf = (c) => [c.site_code, c.village_code, c.village_name, typeName(c.type)].filter(Boolean).join(' ').toLowerCase()
 
 /** `filter`: `{ entity, kind, type, field, find }`; an empty one lets all through. */
 export function filterChanges(changes, { entity, kind = 'all', type, field, find }) {
@@ -78,7 +79,7 @@ export function filterChanges(changes, { entity, kind = 'all', type, field, find
     && (kind === 'all' || c.kind === kind)
     && (!type || inType(c, type))
     && (!field || c.field === field)
-    && (!words || said(c).includes(words)))
+    && (!words || wordsOf(c).includes(words)))
 }
 
 /** The old and the new value of one change, as the page shows them. */

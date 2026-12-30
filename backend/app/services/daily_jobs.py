@@ -105,6 +105,18 @@ def read_kept_cpm_files(db: Session) -> int:
     return read
 
 
+def settle_cpm_changes(db: Session) -> int:
+    """CPM changes of sites before on air that a release before UEP-117 left
+    waiting for a PM. After the first round there is nothing left."""
+    from app.services import cpm_auto
+
+    settled = cpm_auto.settle_waiting(db) if _take_lock(db) else 0
+    db.commit()
+    if settled:
+        log.info("CPM changes before on air were taken over", extra={"count": settled})
+    return settled
+
+
 def compare_kept_cpm_files(db: Session) -> int:
     """Every kept CPM workbook that was never compared with the one before it,
     one transaction each. One that fails is logged and tried again next round."""
@@ -132,6 +144,7 @@ def _run_in_thread() -> None:
         run_once(db)
         read_kept_cpm_files(db)
         compare_kept_cpm_files(db)
+        settle_cpm_changes(db)
     except Exception:  # noqa: BLE001 - one bad round must not stop the loop
         db.rollback()
         log.exception("daily jobs failed; will retry next round")

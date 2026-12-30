@@ -26,7 +26,6 @@ from app.models.acceptance_case import AcceptanceCase, AcceptanceCaseEvent  # no
 from app.models.workitem import Site, Village, WorkItem  # noqa: E402
 from app.services import cpm_columns as C  # noqa: E402
 from app.services.cpm_acceptance import verdicts  # noqa: E402
-from app.services.cpm_apply import apply_change_request  # noqa: E402
 from app.services.cpm_import import CpmImportService  # noqa: E402
 
 ON_AIR = "راه_اندازی_دائم"
@@ -156,10 +155,9 @@ def test_a_village_that_gets_its_site_id_leaves_the_placeholder(db):
     _import(db, _row("KR02", "11", KERMAN), _row("KR01", "13"))
     change = db.query(CpmChangeRequest).one()
     assert (change.site_code, change.change_type) == ("No Site ID-11", "village_qty")
-    apply_change_request(db, change)
-    db.commit()
+    assert change.status == "Accepted"  # not on air: UEP takes it over (UEP-117)
     assert set(_sites(db)) == {"KR01", "KR02"}
-    assert db.query(Village).count() == 2
+    assert db.query(Village).filter(Village.deleted_at.is_(None)).count() == 2
 
 
 def test_the_first_row_of_a_site_speaks_for_it_on_every_import(db):

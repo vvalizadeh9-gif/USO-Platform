@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs'
 import { signIn } from './mockApi.js'
 import * as F from './fixtures.js'
-import { changes, comparisons, waiting } from './cpmComparisons.js'
+import { changes, comparisons, sites } from './cpmComparisons.js'
 import { adminContractors, reasonsAdmin, rejectionCategoriesAdmin } from './workFixtures.js'
 
 const read = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'))
@@ -19,7 +19,7 @@ const ago = (days) => new Date(Date.now() - days * DAY).toISOString()
 const OWNERS = ['CpgPower', 'CpgRolloutPM', 'ManagedService', 'NwgPlanning', 'HuaweiCleanup']
 
 const cpmImport = (id, days, filename) => ({ id, filename, created_at: ago(days), imported_by_name: 'Mina Rahimi', size_bytes: 4194304, new_count: 2, new_villages_count: 3, changed_count: 0 })
-const CPM_CHECK = { new_count: 2, new_villages_count: 3, unchanged_count: 4350, skipped_satellite: 0, header_warnings: [], changes: [] }
+const CPM_CHECK = { new_count: 2, new_villages_count: 3, unchanged_count: 4350, skipped_satellite: 0, header_warnings: [], changes: [], sites: [] }
 
 const PROVINCES = Object.entries(IRAN).map(([name, p], i) => ({ id: i + 1, name, en: p.en }))
 const ROLES = Object.entries(MATRIX.data_scope).map(([name, scope], i) => ({
@@ -80,7 +80,7 @@ export class AdminServer {
     this.cpm = [cpmImport(6, 31, 'CPM 1405-09.xlsx')]
     // What the CPM files changed: none, until a test compares them (compareCpm).
     this.comparisons = []
-    this.waiting = []
+    this.sites = []
     this.sent = []
   }
 
@@ -110,7 +110,7 @@ export class AdminServer {
   /** Two CPM files came in, and the second one asks something. */
   compareCpm() {
     this.cpm = [cpmImport(2, 1, 'CPM 1405-10.xlsx'), cpmImport(1, 31, 'CPM 1405-09.xlsx')]
-    Object.assign(this, { comparisons, waiting })
+    Object.assign(this, { comparisons, sites: structuredClone(sites) })
     return this
   }
 
@@ -201,11 +201,14 @@ export class AdminServer {
       case 'POST /admin/cpm/preview': return CPM_CHECK
       case 'POST /admin/cpm/import': this.cpm.unshift(cpmImport(7, 0, 'CPM 1405-10.xlsx')); return this.cpm[0]
       case 'GET /admin/cpm/import-history': return this.cpm
-      case 'GET /admin/cpm/change-requests': return this.waiting
-      case 'POST /admin/cpm/change-requests/decide': this.waiting = []; return {}
       case 'GET /admin/cpm/comparisons': return this.comparisons
       case 'GET /admin/cpm/comparisons/provinces': return ['کرمان', 'یزد']
       case 'GET /admin/cpm/comparisons/:id/changes': return changes.filter(() => id === comparisons[0].id)
+      case 'GET /admin/cpm/comparisons/:id/sites': return this.sites.filter(() => id === comparisons[0].id)
+      case 'POST /admin/cpm/comparisons/answers':
+        for (const a of body.answers) Object.assign(this.sites.find((s) => `${s.requests}` === `${a.requests}`), { answer: a.take ? 'taken' : 'refused', requests: [], can_retest: false })
+        return {}
+      case 'POST /admin/cpm/removed-sites/:id/restore': Object.assign(this.sites.find((s) => s.restore_id === id), { restore_id: null, short: 'Kept in UEP' }); return {}
       case 'GET /admin/cpm/changes': return [{ file: comparisons[0], changes: changes.filter((c) => c.site_code === params.get('site_code') && c.village_code === params.get('village_code')) }]
       case 'GET /data-import/batches': return this.batch.applied_at ? [this.file()] : []
       case 'POST /data-import/batches': return this.file()

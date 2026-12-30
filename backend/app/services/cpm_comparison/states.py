@@ -26,15 +26,19 @@ TAKEN = "taken"
 WAITING = "waiting"
 REFUSED = "refused"
 KEPT = "kept"
-#: Gone from the CPM, and still in UEP: the import never removes a site.
+#: Gone from the CPM, and still in UEP: UEP had no reason to remove it, or a PM
+#: brought it back.
 STAYS = "stays"
 OUTSIDE = "outside"
-#: The site was accepted; the import asks for its villages with the next file.
+#: The site was accepted without its villages (before UEP-117); the import
+#: brings them with the next file.
 LATER = "later"
 #: The CPM data was erased before anyone answered.
 UNANSWERED = "unanswered"
+#: A newer file asked again before anyone answered.
+ASKED_AGAIN = "asked_again"
 
-SITE_TYPE, TECHNOLOGY, VILLAGES = "site_type", "requested_tech", "village_qty"
+SITE_TYPE, TECHNOLOGY, VILLAGES, SITE_REMOVED = "site_type", "requested_tech", "village_qty", "site_removed"
 
 #: A site's value -> what a correction in UEP calls it.
 _KEPT_AS = {
@@ -48,13 +52,19 @@ _FIRST_FILE_ONLY = ("province", "households", "population")
 _BLANK_KEEPS = ("site_contractor", "ict", "cra", "ict_letter", "cra_letter")
 
 
-def state_after(decision: str, entity: str, change_type: str) -> str:
-    """The state of a difference once the PM answered its change request."""
-    if decision == "Pending":
+def is_asked_again(request: CpmChangeRequest) -> bool:
+    """Withdrawn by the import, not closed by a person."""
+    return request.status == "Archived" and request.decided_by is None
+
+
+def state_after(request: CpmChangeRequest, entity: str) -> str:
+    """The state of a difference whose change request stands like this."""
+    if request.status == "Pending":
         return WAITING
-    if decision != "Accepted":
-        return REFUSED
-    return LATER if entity == VILLAGE and change_type == SITE_TYPE else TAKEN
+    if request.status != "Accepted":
+        return ASKED_AGAIN if is_asked_again(request) else REFUSED
+    has_villages = request.work_item_id is not None or "villages" in json.loads(request.payload_json or "{}")
+    return LATER if entity == VILLAGE and request.change_type == SITE_TYPE and not has_villages else TAKEN
 
 
 class _Requests:
@@ -74,8 +84,8 @@ class _Requests:
             yield SITE_TYPE, row.site_code, row.new_value
             return
         site = (row.site_code, types.get(row.work_item_id))
-        if row.change_type == TECHNOLOGY:
-            yield TECHNOLOGY, *site
+        if row.change_type in (TECHNOLOGY, SITE_REMOVED):
+            yield row.change_type, *site
         elif row.change_type == VILLAGES:
             payload = json.loads(row.payload_json or "{}")
             for entry in (*payload.get("added", []), *payload.get("removed", [])):
@@ -83,6 +93,8 @@ class _Requests:
 
     def about(self, change: Change) -> CpmChangeRequest | None:
         places = [p for p in (change.place, change.was) if p is not None]
+        if change.kind == REMOVED and (gone := self._first((SITE_REMOVED, p.site_code, p.site_type) for p in places)):
+            return gone
         if change.entity == SITE:
             if change.kind == VALUE and change.field != "technology":
                 return None
@@ -110,7 +122,8 @@ class _InUep:
         by_id = {wi: key for key, wi in self._work_items.items()}
         self._villages = {
             (*by_id[wi], code): village for village, wi, code
-            in db.execute(select(Village.id, Village.work_item_id, Village.village_code)) if wi in by_id
+            in db.execute(select(Village.id, Village.work_item_id, Village.village_code)
+                          .where(Village.deleted_at.is_(None))) if wi in by_id
         }
         a = Acceptance
         self._decided = {
@@ -155,9 +168,21 @@ class States:
         """The state, and the change request that decides it."""
         request = self._requests.about(change)
         if request is not None:
-            return state_after(request.status, change.entity, request.change_type), request.id
+            return state_after(request, change.entity), request.id
         if _is_outside(change):
             return OUTSIDE, None
         if change.kind == REMOVED:
             return (STAYS if self._uep.has(change) else TAKEN), None
         return (KEPT if change.kind == VALUE and self._uep.keeps(change) else TAKEN), None
+
+    def row(self, comparison_id: int, change: Change) -> dict:
+        """The columns of ``cpm_changes``."""
+        place = change.place
+        state, request_id = self.of(change)
+        return {
+            "comparison_id": comparison_id, "entity": change.entity, "kind": change.kind,
+            "site_code": place.site_code, "site_type": place.site_type, "type": place.type, "province": place.province,
+            "village_code": place.village_code, "village_name": place.village_name,
+            "field": change.field, "old": change.old, "new": change.new, "note": change.note,
+            "state": state, "change_request_id": request_id,
+        }

@@ -18,7 +18,7 @@ Who opens a page follows their access. PM and Viewer keep the pages they had and
 
 ## Today
 
-Asks one thing at a time: a person who cannot sign in, a name nobody has, sites that changed in the CPM file, a backup nobody confirmed, accounts unused for a month. The number in the side bar is how many of them wait. A coordinator who holds provinces is not switched off here: give the provinces to someone else first. PM sees only the CPM changes.
+Asks one thing at a time: a person who cannot sign in, a name nobody has, CPM changes on air that wait for the PM, a backup nobody confirmed, accounts unused for a month. The number in the side bar is how many of them wait. A coordinator who holds provinces is not switched off here: give the provinces to someone else first. PM sees only the CPM changes.
 
 ## People
 
@@ -94,9 +94,18 @@ A CPM file travels to the server once: recognising it holds it (`upload` in the 
 
 **What changed** (`/admin/data?view=changed`, UEP-113) shows one CPM file against the CPM file before it. Admin and PM see every province, a coordinator their own (access "What the CPM changed").
 
+**By stage** (UEP-117) is the first view, a line for each changed site:
+
+- **Before on air** (design, site survey, digging, foundation and curing, tower installation): UEP takes the change over with the file. A site that is not in the CPM any more leaves UEP; *Bring it back* in its panel returns it.
+- **On air:** waits for the PM on the newest file, *Take* or *Keep ours* for all that changed on the site, saved together. A site counts as on air when UEP or the new file says so, or when it has a drive test.
+- **Back to drive test** in the panel is on when a technology or a village came that no drive test covered. Switched off, the drive test stays done.
+- A village that leaves keeps its letters and results in the history. A site with a new type keeps its drive test, ICT and CRA.
+- What nobody answered is asked again by the next file, with the values of that file.
+
+**By type** has the totals and every change:
+
 - **Totals:** sites or villages by type: before, added, removed, new type, now. Under them, how many other values changed. A number opens its list.
 - **The list:** a line for each change, with the old and the new value, and what UEP did where it did not simply take the value over. Excel saves the list as it is shown.
-- **To decide:** for a PM, on the newest file. The same answers as on Today.
 - **One site or village:** what every CPM file changed on it.
 
 A site counts by its target villages, once for each type. A satellite village is listed, and UEP does not use it. History has a button to the same page for every CPM file.

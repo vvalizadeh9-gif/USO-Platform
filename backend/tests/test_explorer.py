@@ -1072,8 +1072,10 @@ def test_applying_a_removal_reads_both_payload_shapes(world):
                               "A1", {"village_code": "A2", "village_name": "x"}]}))
     try:
         apply_change_request(db, cr)
-        left = [v.village_code for v in db.query(Village).filter(Village.work_item_id == wi.id)]
-        assert left == ["A3"]
+        rows = db.query(Village).filter(Village.work_item_id == wi.id).order_by(Village.id).all()
+        assert [v.village_code for v in wi.villages] == ["A3"]
+        # The two that went keep their row, and with it their history (UEP-117).
+        assert [(v.village_code, v.deleted_at is None) for v in rows] == [("A1", False), ("A2", False), ("A3", True)]
     finally:
         db.rollback()
         db.close()

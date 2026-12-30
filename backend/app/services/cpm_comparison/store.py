@@ -12,12 +12,12 @@ from sqlalchemy import insert, select, update
 from sqlalchemy.orm import Session
 
 from app.models.acceptance import CpmChangeRequest, CpmImportBatch
-from app.models.cpm_comparison import SITE, VILLAGE, CpmChange, CpmComparison, CpmComparisonTotal
+from app.models.cpm_comparison import SITE, VILLAGE, CpmChange, CpmComparison, CpmComparisonSite, CpmComparisonTotal
 from app.models.reference import User
 from app.models.stored_file import StoredFile
 from app.services import cpm_workbook, evidence_store
-from app.services.cpm_comparison import states
-from app.services.cpm_comparison.compare import Change, Difference, compare
+from app.services.cpm_comparison import sites, states
+from app.services.cpm_comparison.compare import Difference, compare
 from app.services.cpm_comparison.sheet import CpmSheet, read_sheet
 
 log = logging.getLogger(__name__)
@@ -55,21 +55,9 @@ def with_previous(db: Session, frame: pd.DataFrame, batch: CpmImportBatch | None
 # --------------------------------------------------------------------------
 # Writing
 # --------------------------------------------------------------------------
-def _change_row(comparison_id: int, change: Change, state: str, request_id: int | None) -> dict:
-    place = change.place
-    return {
-        "comparison_id": comparison_id, "entity": change.entity, "kind": change.kind,
-        "site_code": place.site_code, "site_type": place.site_type, "type": place.type, "province": place.province,
-        "village_code": place.village_code, "village_name": place.village_name,
-        "field": change.field, "old": change.old, "new": change.new, "note": change.note,
-        "state": state, "change_request_id": request_id,
-    }
-
-
-def save(db: Session, batch: CpmImportBatch, frame: pd.DataFrame) -> CpmComparison:
-    """Compare an imported file with the one before it. Caller commits."""
+def save(db: Session, batch: CpmImportBatch, previous: str | None, difference: Difference) -> CpmComparison:
+    """Keep what an imported file changed (:func:`with_previous`). Caller commits."""
     db.flush()
-    previous, difference = with_previous(db, frame, batch)
     person = db.get(User, batch.imported_by) if batch.imported_by else None
     row = CpmComparison(
         import_batch_id=batch.id, filename=batch.filename, source_sha256=batch.source_sha256,
@@ -84,19 +72,25 @@ def save(db: Session, batch: CpmImportBatch, frame: pd.DataFrame) -> CpmComparis
         ])
     if difference.changes:
         state = states.States(db, batch)
-        db.execute(insert(CpmChange), [_change_row(row.id, c, *state.of(c)) for c in difference.changes])
+        db.execute(insert(CpmChange), [state.row(row.id, c) for c in difference.changes])
+        db.execute(insert(CpmComparisonSite), sites.stage_rows(db, batch, row.id, difference.changes))
     return row
 
 
-def answered(db: Session, request: CpmChangeRequest, decision: str) -> None:
-    """The PM decided a change request: its lines say so from now on."""
+def answered(db: Session, request: CpmChangeRequest) -> None:
+    """A change request was decided: its lines say so from now on."""
     for entity in (SITE, VILLAGE):
         db.execute(
             update(CpmChange)
             .where(CpmChange.change_request_id == request.id, CpmChange.entity == entity,
                    CpmChange.state == states.WAITING)
-            .values(state=states.state_after(decision, entity, request.change_type))
+            .values(state=states.state_after(request, entity))
         )
+
+
+def brought_back(db: Session, request: CpmChangeRequest) -> None:
+    """The site this request removed is in UEP again."""
+    db.execute(update(CpmChange).where(CpmChange.change_request_id == request.id).values(state=states.STAYS))
 
 
 def detach(db: Session) -> None:
@@ -124,4 +118,5 @@ def compare_kept(db: Session, batch_id: int) -> CpmComparison | None:
     batch = db.get(CpmImportBatch, batch_id)
     if batch is None or db.scalar(select(CpmComparison.id).where(CpmComparison.import_batch_id == batch_id)):
         return None
-    return save(db, batch, cpm_workbook.read_sheet(io.BytesIO(evidence_store.read_digest(db, batch.source_sha256))))
+    frame = cpm_workbook.read_sheet(io.BytesIO(evidence_store.read_digest(db, batch.source_sha256)))
+    return save(db, batch, *with_previous(db, frame, batch))

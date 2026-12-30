@@ -139,14 +139,32 @@ anything with a parenthetical suffix does not.
 
 **The first import seeds.** Everything is created directly.
 
-**Every later import validates.** Changes to significant fields are *not*
-applied. They are recorded as `CpmChangeRequest` rows, and an Admin or PM
-decides on each one. The fields that behave this way are the village count for a
-site, the site type, and the requested technology.
+**Every later import validates.** Changes to significant fields are recorded as
+`CpmChangeRequest` rows: the villages of a site, its type, its requested
+technology, and that it is gone from the file. What happens next depends on how
+far the site has come (`services/cpm_stage.py`, UEP-117):
+
+- **Before on air** nothing was tested or sent, so the import accepts the
+  request itself (`services/cpm_auto.py`): `Accepted`, `decided_by` null.
+- **On air** an Admin or PM decides (`services/cpm_decisions.py`). On air means:
+  UEP's stage or the file's stage says so, or the site has a drive test.
+
+A later file withdraws what an earlier one asked about the sites it has
+(`Archived`, `decided_by` null) and asks again with its own values.
+
+What leaves UEP is marked (`villages.deleted_at`, `work_items.deleted_at`), not
+deleted: letters, results and drive tests are there again when it returns.
+`WorkItem.villages` leaves such villages out; a query on `Village` must filter
+them itself.
+
+A row with a type UEP does not have on that site is settled once the whole file
+was read: when the old type is gone from the file the work item takes the new
+type and keeps all it holds, otherwise the site has a second work item.
 
 This exists because the CPM workbook is edited by many hands, and an accidental
 edit that silently changed a site's technology would invalidate its health check
-and its acceptance. So the file proposes; a person disposes.
+and its acceptance. So the file proposes, and where work exists a person
+disposes.
 
 **One category of data is re-applied on every import without asking:** the
 ICT/CRA acceptance columns. This is intentional — it lets the acceptance record
@@ -180,13 +198,16 @@ never with UEP: a value that was corrected in UEP is not a change of the CPM.
 |---|---|
 | `sheet` | one workbook as sites and villages, values read by meaning (0 is blank, a Shamsi text and an Excel day are one day, letter forms and spaces do not count) |
 | `compare` | two sheets, what differs; no database |
-| `states` | what became of each difference in UEP: `taken`, `waiting`, `refused`, `kept`, `stays`, `outside`, `later`, `unanswered` |
+| `states` | what became of each difference in UEP: `taken`, `waiting`, `refused`, `kept`, `stays`, `outside`, `later`, `asked_again`, `unanswered` |
+| `sites` | the changed sites by stage, put together from change rows and change requests |
+| `meaning` | what taking a change means for the drive test, letters and counts, in words; no database |
 | `store` | writes it, with the import and for the files kept before |
 | `report` | reads it back for `/admin/cpm/comparisons…` and the Excel file |
 
 `cpm_comparisons` has one row per file, `cpm_comparison_totals` its counts per
 type **and province** (so a coordinator's totals are sums, not a second count),
-`cpm_changes` one row per change. All three name places by their CPM codes and
+`cpm_changes` one row per change, `cpm_comparison_sites` the stage of each
+changed site that day and what the answer meant. All four name places by their CPM codes and
 have no foreign key to a site, a village, an import or a change request.
 
 - A "No Site ID" site whose village appears under a new site is that site with
@@ -197,6 +218,8 @@ have no foreign key to a site, a village, an import or a change request.
   (`daily_jobs.compare_kept_cpm_files`) does it again, as it does the files
   imported before this existed.
 - Answering a change request updates its lines (`store.answered`).
+- A site is answered whole: the page sends the ids of its open requests, and
+  the server refuses them all when the list has changed meanwhile.
 - *Erase CPM data* keeps the history (`store.detach`); the next file is then
   compared with the last one before the erase. *Erase all data* removes it.
 

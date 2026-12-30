@@ -144,8 +144,8 @@ def test_only_هدف_villages_are_imported(client):
 
 def test_reimport_downgrade_out_of_هدف_is_a_village_qty_change(client):
     """A village that leaves هدف is dropped from the file, so the re-import
-    raises it as a village-quantity change for PM validation rather than
-    silently mutating the stored row."""
+    raises it as a village-quantity change. This site is not on air, so UEP
+    takes it over at once and keeps the row, marked (UEP-117)."""
     from app.models.acceptance import CpmChangeRequest
     from app.models.workitem import Village
 
@@ -165,9 +165,9 @@ def test_reimport_downgrade_out_of_هدف_is_a_village_qty_change(client):
         .filter(CpmChangeRequest.change_type == "village_qty")
         .one()
     )
-    assert cr.status == "Pending"
+    assert (cr.status, cr.decided_by) == ("Accepted", None)
     assert "V-KEEP-2" in cr.detail
-    # Strict: nothing is applied until a PM accepts.
+    assert [v.village_code for v in db.query(Village).filter(Village.deleted_at.is_(None))] == ["V-KEEP-1"]
     assert db.query(Village).count() == 2
     db.close()
 
@@ -180,6 +180,7 @@ def test_reimport_promotion_into_هدف_refreshes_classification(client):
     db = SessionLocal()
     legacy = db.query(Village).filter(Village.village_code == "V-KEEP-2").one()
     legacy.target_classification = "هدف (Verbally)"  # as a laxer import left it
+    legacy.deleted_at = None
     db.commit()
     db.close()
 

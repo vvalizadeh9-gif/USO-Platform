@@ -338,9 +338,10 @@ class CpmChangeRequest(Base):
     )
     work_item_id: Mapped[int | None] = mapped_column(ForeignKey("work_items.id"))
     site_code: Mapped[str] = mapped_column(String(50), nullable=False)
-    # What kind of change this is: 'site_type' | 'village_qty' | 'requested_tech'.
-    # Only these three are ever flagged for PM validation; everything else on a
-    # monthly re-import is auto-applied silently.
+    # What kind of change this is: 'site_type' | 'village_qty' | 'requested_tech'
+    # | 'site_removed'. Only these are ever flagged; everything else on a
+    # monthly re-import is auto-applied silently. A site before on air takes
+    # them over at once: Accepted, decided by nobody (UEP-117).
     change_type: Mapped[str] = mapped_column(String(30), default="field", nullable=False)
     field_name: Mapped[str] = mapped_column(String(80), nullable=False)
     old_value: Mapped[str | None] = mapped_column(Text)

@@ -28,8 +28,9 @@ STATES = {
     states.KEPT: "UEP keeps its own value",
     states.STAYS: "Still in UEP, not in the CPM",
     states.OUTSIDE: "Not used in UEP",
-    states.LATER: "Asked with the next CPM file",
+    states.LATER: "Comes with the next CPM file",
     states.UNANSWERED: "Not answered before the erase",
+    states.ASKED_AGAIN: "Asked again with a newer file",
 }
 
 

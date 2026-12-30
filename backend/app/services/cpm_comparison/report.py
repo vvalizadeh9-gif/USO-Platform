@@ -80,6 +80,11 @@ def comparisons(db: Session, provinces: Sequence[str] | None) -> list[dict]:
     } for f in files]
 
 
+def newest(db: Session) -> CpmComparison | None:
+    f = CpmComparison
+    return db.scalar(select(f).order_by(f.imported_at.desc(), f.id.desc()).limit(1))
+
+
 def of_preview(filename: str, previous: str | None, difference: Difference) -> dict:
     """The same totals for a file that was only read."""
     sums: dict[tuple[str, str], dict] = {}
