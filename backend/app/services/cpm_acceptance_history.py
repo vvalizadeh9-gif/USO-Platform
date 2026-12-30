@@ -153,6 +153,7 @@ class _Villages:
         for village_id, code, site_type, site_code in db.execute(
             select(Village.id, Village.village_code, WorkItem.site_type, Site.site_code)
             .join(WorkItem, Village.work_item_id == WorkItem.id).join(Site, WorkItem.site_id == Site.id)
+            .order_by(Village.deleted_at.is_(None), Village.id)  # one still on its site wins
         ):
             self._by_key[(site_code, site_type, code)] = village_id
             if code:

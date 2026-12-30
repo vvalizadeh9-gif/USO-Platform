@@ -43,7 +43,7 @@ from app.models.health_check import (
 )
 from app.models.budget import BudgetFile
 from app.models.cpm_acceptance import CpmAcceptanceRecord
-from app.models.cpm_comparison import CpmChange, CpmComparison, CpmComparisonTotal
+from app.models.cpm_comparison import CpmChange, CpmComparison, CpmComparisonSite, CpmComparisonTotal
 from app.models.data_import import ImportBatch, ImportChange, ImportRow
 from app.models.kpi import ProvinceMapping
 from app.models.mojri import MojriImportRun, MojriTrackerStatus
@@ -132,6 +132,7 @@ __all__ = [
     "CpmAcceptanceRecord",
     "CpmChange",
     "CpmComparison",
+    "CpmComparisonSite",
     "CpmComparisonTotal",
     "CpmChangeRequest",
     "CpmImportBatch",

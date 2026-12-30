@@ -205,18 +205,36 @@ test('the CPM file is sent once, brought in, and then stands in History', async 
   expect(found.violations).toEqual([])
 })
 
-test('What changed: decide first, then every number opens its list', async ({ page }) => {
+test('What changed by stage: answer on air, bring back before on air', async ({ page }) => {
   const server = new AdminServer().compareCpm()
   await openAdmin(page, '/admin/data?view=changed', { user: PM, server })
-  await page.getByRole('region', { name: 'To decide' }).getByRole('button', { name: /^Keep/ }).first().click()
-  await button(page, 'Keep all 1').click()
-  await expect(said(page)).toContainText('The sites are up to date')
-  expect(sentTo(server, 'POST /admin/cpm/change-requests/decide')).toEqual([{ decisions: [{ id: 71, decision: 'Ignored' }] }])
+  const list = page.getByRole('region', { name: 'Changed sites', exact: true })
+  await list.getByRole('button', { name: 'KR0101' }).click()
+  const panel = page.getByRole('dialog', { name: 'Changes of KR0101' })
+  await expect(panel).toContainText('2G3G4G')
+  await panel.getByRole('switch', { name: 'Back to drive test' }).click()
+  await panel.getByRole('button', { name: 'Take it' }).click()
+  await page.getByRole('dialog', { name: 'Changes of YZ0303' }).getByRole('button', { name: 'Keep ours' }).click()
+  await button(page, 'Save 2 answers').click()
+  await expect(said(page)).toContainText('2 sites answered')
+  expect(sentTo(server, 'POST /admin/cpm/comparisons/answers')).toEqual([{ answers: [{ requests: [71, 72], take: true, retest: false }, { requests: [73], take: false, retest: false }] }])
 
-  const list = page.getByRole('region', { name: 'All changes' })
-  await button(page, 'Added, New Site: +2').click()
+  await page.getByRole('region', { name: 'Changed sites by stage' }).getByRole('button', { name: /^Tower installation/ }).click()
+  await list.getByRole('button', { name: 'KR0099' }).click()
+  await button(page, 'Bring it back').click()
+  await expect(said(page)).toContainText('KR0099 is back in UEP')
+  const found = await new AxeBuilder({ page }).include('main').analyze()
+  expect(found.violations).toEqual([])
+})
+
+test('What changed by type: every number opens its list', async ({ page }) => {
+  await openAdmin(page, '/admin/data?view=changed', { user: PM, server: new AdminServer().compareCpm() })
+  await button(page, 'By type').click()
+  const totals = page.getByRole('region', { name: 'Changes by type' }), list = page.getByRole('region', { name: 'All changes' })
+  await totals.getByRole('button', { name: /^New Site/ }).click()
+  await page.getByRole('button', { name: /^Added\s?\+2$/ }).click()
   await expect(list.getByRole('row')).toHaveCount(3)
-  await button(page, 'Villages').click()
+  await totals.getByRole('button', { name: /^Villages/ }).click()
   await expect(list).toContainText('Satellite')
   await list.getByRole('button', { name: 'چاه مسافر' }).click()
   await expect(page.getByRole('dialog', { name: 'Changes of چاه مسافر' })).toContainText('Approved')
@@ -229,9 +247,9 @@ for (const viewport of [{ width: 1280, height: 720 }, { width: 1440, height: 900
   test(`What changed fits ${viewport.width}×${viewport.height}`, async ({ page }) => {
     await page.setViewportSize(viewport)
     await openAdmin(page, '/admin/data?view=changed', { server: new AdminServer().compareCpm() })
-    for (const name of ['Sites', 'Villages']) {
+    for (const [name, listed] of [['By stage', 'On air'], ['By type', 'All changes']]) {
       await button(page, name).click()
-      await expect(page.getByRole('region', { name: 'All changes' })).toBeVisible()
+      await expect(page.getByRole('region', { name: listed, exact: true })).toBeVisible()
       const over = await page.evaluate(() => {
         const wide = (el) => el.scrollWidth - el.clientWidth
         return [wide(document.scrollingElement), document.scrollingElement.scrollHeight - window.innerHeight, ...[...document.querySelectorAll('.wc-scroll, .wc-totals')].map(wide)]
@@ -277,8 +295,8 @@ test('a coordinator is turned away from the Admin pages, but What changed', asyn
     await expect(page.getByText("You don't have access to this page")).toBeVisible()
   }
   await openAdmin(page, '/admin/data', { user: COORDINATOR, server: new AdminServer().compareCpm() })
-  await expect(page.getByRole('region', { name: 'All changes' })).toBeVisible()
-  await expect(page.getByRole('region', { name: 'To decide' })).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'On air', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Take/ })).toHaveCount(0)
   await expect(page.locator('input[type=file]')).toHaveCount(0)
 })
 

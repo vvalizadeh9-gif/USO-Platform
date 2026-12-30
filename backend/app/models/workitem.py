@@ -127,7 +127,12 @@ class WorkItem(Base):
     # villages+acceptances graph is expensive and most endpoints (work item
     # list, work item detail, CPM admin, etc.) never touch it. The acceptance
     # screens that DO need it request it explicitly via selectinload().
-    villages: Mapped[list[Village]] = relationship(back_populates="work_item")
+    # A village the CPM took off the site keeps its row, and its history, but is
+    # not one of the site's villages any more (UEP-117).
+    villages: Mapped[list[Village]] = relationship(
+        back_populates="work_item",
+        primaryjoin="and_(WorkItem.id == Village.work_item_id, Village.deleted_at.is_(None))",
+    )
     health_checks: Mapped[list[HealthCheck]] = relationship(back_populates="work_item")
     hc_tasks = relationship(
         "HcTask", back_populates="work_item", viewonly=False

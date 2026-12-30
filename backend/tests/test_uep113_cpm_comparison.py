@@ -24,7 +24,7 @@ from openpyxl import load_workbook  # noqa: E402
 from sqlalchemy import delete, select  # noqa: E402
 
 from app.core.database import SessionLocal  # noqa: E402
-from app.models.cpm_comparison import CpmChange, CpmComparison, CpmComparisonTotal  # noqa: E402
+from app.models.cpm_comparison import CpmChange, CpmComparison, CpmComparisonSite, CpmComparisonTotal  # noqa: E402
 from app.models.reference import Province  # noqa: E402
 from app.services import cpm_columns as C  # noqa: E402
 from app.services import daily_jobs  # noqa: E402
@@ -32,27 +32,12 @@ from app.services.cpm_comparison import store  # noqa: E402
 from app.services.cpm_comparison.compare import compare  # noqa: E402
 from app.services.cpm_comparison.sheet import read_sheet  # noqa: E402
 from tests.conftest import create_schema, login_form  # noqa: E402
+from tests.cpm_book import (  # noqa: E402
+    DESIGN, FARS, HEADER, KERMAN, LAUNCHED, ON_AIR, SATELLITE, TARGET, XLSX, row_of as _row, workbook as _workbook,
+)
 
 API = "/api/v1/admin/cpm"
 PASSWORD = "Test-Fixture-Passphrase"
-XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-KERMAN, FARS = "کرمان", "فارس"
-TARGET, SATELLITE = "هدف", "اقماری"
-DESIGN, ON_AIR = "طراحی", "راه_اندازی_دائم"
-WIDTH = 70
-HEADER = [f"c{i}" for i in range(WIDTH)]
-for _field, _at in {**C.COL, **C.COL_HISTORY}.items():
-    HEADER[_at] = C.HEADERS[_field]
-
-
-def _row(site, village, *, site_type="New Site", province=KERMAN, flag=TARGET, tech="2G3G4G", stage=DESIGN, **more) -> list:
-    row = [None] * WIDTH
-    given = {"site_code": site, "site_type": site_type, "village_code": village, "village_name": f"V{village}",
-             "province": province, "target_flag": flag, "requested_tech": tech, "last_stage": stage, **more}
-    for name, value in given.items():
-        row[{**C.COL, **C.COL_HISTORY}[name]] = value
-    return row
-
 
 # --------------------------------------------------------------------------
 # Two sheets, no database
@@ -161,18 +146,13 @@ def _total_now(found) -> int:
 # --------------------------------------------------------------------------
 # With the import
 # --------------------------------------------------------------------------
-FIRST = [_row("K1", "1"), _row("K1", "2"), _row("K2", "3"), _row("K3", "4", ict_status="Approved", ict_2g="2G"),
-         _row("F1", "5", province=FARS), _row("K5", "6", flag=SATELLITE), _row("No Site ID", "7")]
+# On air, where a PM answers; before on air is in test_uep117_cpm_by_stage.py.
+FIRST = [_row("K1", "1", stage=LAUNCHED), _row("K1", "2"), _row("K2", "3", stage=ON_AIR),
+         _row("K3", "4", ict_status="Approved", ict_2g="2G"), _row("F1", "5", province=FARS, stage=ON_AIR), _row("K5", "6", flag=SATELLITE), _row("No Site ID", "7")]
 SECOND = [_row("K1", "1", stage=ON_AIR), _row("K1", "8"),  # village 2 went, 8 came
-          _row("K2", "3", tech="2G3G"), _row("K2", "3", site_type="Add Tech"),
+          _row("K2", "3", tech="2G3G", stage=ON_AIR), _row("K2", "3", site_type="Add Tech", stage=ON_AIR),
           _row("K3", "4"), _row("K7", "7"),
           _row("F2", "9", province=FARS), _row("K5", "6", flag=SATELLITE, ict_status="Remain")]
-
-
-def _workbook(rows) -> bytes:
-    out = io.BytesIO()
-    pd.DataFrame([HEADER, *rows]).to_excel(out, sheet_name=C.SHEET_NAME, header=False, index=False, startrow=C.HEADER_ROW)
-    return out.getvalue()
 
 
 def _login(client, username="admin", password="Admin@12345") -> dict:
@@ -256,7 +236,7 @@ def test_what_became_of_each_change(client, who, files):
     assert state(entity="site", kind="added", site_type="Add Tech") == "waiting"
     assert state(entity="village", kind="added", site_code="K1") == "waiting"
     assert state(entity="village", kind="removed", site_code="K1") == "waiting"
-    assert state(entity="site", kind="removed", site_code="F1") == "stays"
+    assert state(entity="site", kind="removed", site_code="F1") == "waiting"
     assert state(entity="village", field="ict", village_code="4") == "kept"  # a blank never takes an approval back
     assert state(entity="village", field="ict", village_code="6") == "outside"
 
@@ -269,8 +249,7 @@ def test_an_answer_shows_on_the_changes(client, who, files):
     assert r.status_code == 204, r.text
     assert _state(client, who, files, entity="site", field="technology") == "refused"
     assert _state(client, who, files, entity="site", kind="added", site_type="Add Tech") == "taken"
-    # The import asks for its villages with the next file.
-    assert _state(client, who, files, entity="village", kind="added", site_type="Add Tech") == "later"
+    assert _state(client, who, files, entity="village", kind="added", site_type="Add Tech") == "taken"
     assert _state(client, who, files, entity="village", kind="added", site_code="K1") == "waiting"
 
 
@@ -328,7 +307,7 @@ def test_a_preview_has_the_same_totals_and_writes_nothing(client, who, files):
 def test_files_imported_before_are_compared_later(client, who, files):
     """The files kept before this release, oldest first, each once."""
     with SessionLocal() as db:
-        for model in (CpmChange, CpmComparisonTotal, CpmComparison):
+        for model in (CpmChange, CpmComparisonSite, CpmComparisonTotal, CpmComparison):
             db.execute(delete(model))
         db.commit()
         assert daily_jobs.compare_kept_cpm_files(db) == 2

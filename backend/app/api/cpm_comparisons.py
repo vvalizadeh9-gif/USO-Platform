@@ -1,4 +1,5 @@
-"""Admin > Data > What changed: a CPM file against the one before it (UEP-113)."""
+"""Admin > Data > What changed: a CPM file against the one before it (UEP-113),
+and the answers to it (UEP-117)."""
 from __future__ import annotations
 
 from pathlib import PurePath
@@ -11,11 +12,12 @@ from app.core.access import Feature as F, require_access
 from app.core.database import get_db
 from app.models.cpm_comparison import CpmComparison
 from app.models.reference import User
-from app.schemas.cpm_comparison import CpmChangeOut, CpmComparisonOut, CpmPlaceStoryOut
-from app.services import evidence_store
-from app.services.cpm_comparison import report
+from app.schemas.cpm_comparison import CpmChangeOut, CpmComparisonOut, CpmPlaceStoryOut, CpmSiteAnswersRequest, CpmSiteOut
+from app.services import cpm_decisions, evidence_store
+from app.services.cpm_comparison import report, sites
 
 _READER = require_access(F.CPM_CHANGES, "view")
+_DECIDER = require_access(F.CPM_CHANGE_REQUESTS, "edit")
 router = APIRouter(prefix="/admin/cpm", tags=["admin"], dependencies=[Depends(_READER)])
 _XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
@@ -51,6 +53,31 @@ def comparison_changes(
 ) -> list:
     """Every site and village one file changed."""
     return report.changes(db, file.id, provinces)
+
+
+@router.get("/comparisons/{comparison_id}/sites", response_model=list[CpmSiteOut])
+def comparison_sites(
+    file: CpmComparison = Depends(_file), db: Session = Depends(get_db),
+    provinces: list[str] | None = Depends(_province),
+) -> list[dict]:
+    """The sites one file changed, by how far each has come."""
+    newest = report.newest(db)
+    return sites.of_comparison(db, file, provinces, newest is not None and newest.id == file.id)
+
+
+@router.post("/comparisons/answers", status_code=204)
+def answer_sites(payload: CpmSiteAnswersRequest, db: Session = Depends(get_db), user: User = Depends(_DECIDER)) -> None:
+    """The PM's answers for the sites on air: all of them are kept, or none."""
+    cpm_decisions.answer_sites(db, user, report.scope(db, user, None), [
+        cpm_decisions.Answer(a.requests, a.take, a.retest) for a in payload.answers])
+    db.commit()
+
+
+@router.post("/removed-sites/{request_id}/restore", status_code=204)
+def restore_site(request_id: int, db: Session = Depends(get_db), user: User = Depends(_DECIDER)) -> None:
+    """Bring back a site that left UEP with the CPM."""
+    cpm_decisions.bring_back(db, user, report.scope(db, user, None), request_id)
+    db.commit()
 
 
 @router.get("/comparisons/{comparison_id}/changes.xlsx")

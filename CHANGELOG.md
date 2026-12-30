@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **UEP-117: CPM changes by stage.** User note: "all stages before on air it is ok, and automatically should be changed in UEP, we just needs to be informed but for on air and after on air, we should know what happened", "right now i should check each site id manually"
+  - **Before on air, by itself.** On a site in design, site survey, digging, foundation and curing or tower installation, a new technology, village or site type goes into UEP with the file. A site that is no longer in the CPM leaves UEP, and *Bring it back* returns it with all it held.
+  - **On air, the PM answers.** A site is on air when UEP or the new file says so, or when it has a drive test. All that changed on one site is one answer: Take or Keep ours.
+  - **What changed opens by stage**, with how many sites stand where and who waits for an answer. A line says what changed (3G to 4G, villages 1 to 4) and what taking it means. The site panel has the villages with their ICT and CRA, the stage, and the next and previous site. *By type* has the totals, in the same style.
+  - **Back to drive test** is chosen for a tested site that got a technology or a village no test covered, and can be switched off.
+  - **Nothing is lost.** A village that leaves a site keeps its letters and results, and has them again when it returns. A site with a new type keeps its drive test, ICT and CRA; before, it became a second, empty one. A second type brings its villages at once.
+  - **A newer file asks again** with its own values, so an answer is never about an old file.
+  - The answers moved from Import and Today to What changed. Import says beforehand how many sites are updated and how many will wait.
+  - **Deploy:** backend and frontend images together; one migration (`a9c4e7d2f5b8`), no environment change. Changes of sites before on air that wait from earlier files are taken over by the hourly job, a few minutes after the start. Sites that left the CPM with an earlier file are not touched.
+
 - **UEP-116: site ZIPs of 150 MB and more, with everybody at work.** User note: "each month 100 drive tests and each one 150 MB", "all working at the same time". Found in a lab with one year of data and 26 users.
   - **Downloads arrive whole.** nginx kept what the browser had not taken yet in its own `/tmp` (64 MB on Kubernetes) and cut a larger file off when that was full. Large files now go straight through.
   - **UEP no longer runs out of memory.** A site ZIP was held whole in memory while it was stored, downloaded or put into an ICT package; several at once stopped a backend process. It is now read and written 8 MB at a time.

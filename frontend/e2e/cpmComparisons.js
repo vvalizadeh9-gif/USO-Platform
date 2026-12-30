@@ -29,14 +29,34 @@ export const changes = [
   change({ kind: 'added', site_code: 'YZ0202', province: 'یزد' }),
   change({ kind: 'added', site_code: 'KR0101', site_type: 'Add Tech', type: 'Add Tech', note: 'This site has another type too', state: 'waiting' }),
   change({ kind: 'type', site_code: 'KR0204', old: 'No Site ID', new: 'New Site', note: 'Was No Site ID-1203400900' }),
-  change({ kind: 'removed', site_code: 'KR0099', state: 'stays' }),
+  change({ kind: 'removed', site_code: 'KR0099', state: 'taken' }),
   change({ field: 'stage', old: 'طراحی', new: 'راه اندازی دائم' }),
   village({ kind: 'added', village_code: '1203400138', village_name: 'گلزار', state: 'waiting' }),
   village({ kind: 'type', village_code: '1203400139', village_name: 'باغ شاه', old: S, new: T, state: 'waiting' }),
-  village({ kind: 'removed', site_code: 'KR0099', village_code: '1203400140', village_name: 'قلعه نو', state: 'stays' }),
+  village({ kind: 'removed', site_code: 'KR0099', village_code: '1203400140', village_name: 'قلعه نو', state: 'taken' }),
   village({ field: 'ict', old: 'Pending', new: 'Approved' }),
 ]
 
-export const waiting = [
-  { id: 71, site_code: 'KR0101', change_type: 'site_type', field_name: 'site_type', old_value: 'New Site', new_value: 'Add Tech', detail: null, payload_json: null },
+const line = (what, from, to) => ({ what, from, to })
+const effect = (icon, tone, text) => ({ icon, tone, text })
+const home = (code, name, status, ict = null, cra = null) => ({ code, name, status, ict, cra })
+const site = (code, more) => ({
+  id: `${code}|New Site`, site_code: code, site_type: 'New Site', province: 'کرمان', contractor: null, stage: 'design', since: null, asks: false, answer: null, requests: [], restore_id: null,
+  villages: [], villages_from: 1, villages_to: 1, also: [], short: 'Updated', effects: [effect('tick', 'good', 'UEP has the new values. Nothing was tested yet, so nothing is lost.')], can_retest: false, retest_why: null, ...more,
+})
+
+/** The same file by stage, as `GET /admin/cpm/comparisons/:id/sites` answers. */
+export const sites = [
+  site('KR0101', {
+    contractor: 'Contractor A', stage: 'on_air', since: '1405/07/21', asks: true, requests: [71, 72], lines: [line('Technology', '2G3G', '2G3G4G'), line('Villages', '1', '2')],
+    villages: [home('1203400138', 'گلزار', 'new'), home('1203400137', 'چاه مسافر', 'same', 'Approved', 'Pending')], villages_to: 2, also: [line('Stage', 'طراحی', 'راه اندازی دائم')],
+    short: 'Back to drive test', effects: [effect('letter', 'wait', 'ICT and CRA must approve 4G'), effect('tick', 'good', 'Approvals of the other villages stay')], can_retest: true, retest_why: '4G and 1 new village were not tested yet.',
+  }),
+  site('YZ0303', {
+    province: 'یزد', stage: 'on_air', asks: true, requests: [73], lines: [line('Villages', '2', '1')], villages: [home('1203400141', 'ده بالا', 'gone', 'Approved', 'Approved'), home('1203400142', 'ده پایین', 'same', 'Approved', 'Approved')], villages_from: 2,
+    short: 'Approvals move to history', effects: [effect('minus', 'bad', '1 village leaves the counts'), effect('history', '', 'Letters and results stay in the history')],
+  }),
+  site('KR0201', { lines: [line('New site', null, 'New Site, 1 village')], short: 'Added', effects: [effect('plus', 'good', 'Added to UEP with its villages')] }),
+  site('KR0204', { stage: 'survey', lines: [line('Site ID', 'No site ID', 'KR0204')], short: 'Got its site ID' }),
+  site('KR0099', { stage: 'tower', restore_id: 80, lines: [line('Removed', 'New Site, 1 village', 'Not in the CPM')], villages: [home('1203400140', 'قلعه نو', 'gone')], villages_to: 0, short: 'Removed, can be brought back', effects: [effect('minus', '', 'Removed from UEP. Its history is kept.')] }),
 ]

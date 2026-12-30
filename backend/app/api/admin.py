@@ -55,10 +55,10 @@ from app.schemas import (
 )
 from app.services.action_queues.sla import category_sla_days
 from app.services.audit import record_audit
-from app.services.cpm_comparison import store as cpm_comparison
 from app.services.cpm_import import CpmImportService
 from app.services import (
     assignment_owner,
+    cpm_decisions,
     evidence_store,
     kpi_mapping,
     province_assignment,
@@ -278,7 +278,7 @@ def decide_change_request(
 
     Accept applies the new value to the work item; the others just close it.
     """
-    _decide_change(db, cr_id, payload.decision, user)
+    cpm_decisions.decide(db, cr_id, payload.decision, user)
     db.commit()
     return {"status": "ok"}
 
@@ -291,45 +291,8 @@ def decide_change_requests(
 ) -> None:
     """Several answers at once (UEP-84): all of them are kept, or none."""
     for item in payload.decisions:
-        _decide_change(db, item.id, item.decision, user)
+        cpm_decisions.decide(db, item.id, item.decision, user)
     db.commit()
-
-
-def _decide_change(db: Session, cr_id: int, decision: str, user: User) -> None:
-    # Locked, not just read: the status check and the write that follows it were
-    # a read-then-write with nothing between them, so two admins deciding the
-    # same request at the same time both passed the check and both applied the
-    # change. Harmless for an idempotent field assignment, not for anything
-    # cumulative. SQLite ignores the row lock and does not need it -- one
-    # writer at a time -- so this is a no-op there and real on PostgreSQL.
-    cr = db.execute(
-        select(CpmChangeRequest)
-        .where(CpmChangeRequest.id == cr_id)
-        .with_for_update()
-    ).scalar_one_or_none()
-    if cr is None:
-        raise HTTPException(404, "Change request not found")
-    if cr.status != "Pending":
-        raise HTTPException(400, "Change request already decided")
-
-    if decision == "Accepted":
-        from app.services.cpm_apply import apply_change_request
-
-        apply_change_request(db, cr, user_id=user.id)
-
-    cr.status = decision
-    cr.decided_by = user.id
-    cr.decided_at = datetime.now(timezone.utc)
-    cpm_comparison.answered(db, cr, decision)
-    record_audit(
-        db, user_id=user.id,
-        action=(
-            audit_actions.APPROVED if decision == "Accepted"
-            else audit_actions.REJECTED
-        ),
-        module="CPM", entity_type="CpmChangeRequest",
-        entity_id=cr.id, new_value={"decision": decision},
-    )
 
 
 @router.post("/wipe-all-data", response_model=CpmWipeResult)

@@ -3,6 +3,7 @@
     CpmComparison        one imported file, and the file it is compared with
     CpmComparisonTotal   its sites and villages per type and province
     CpmChange            one site or village that came, went or changed
+    CpmComparisonSite    how far each changed site had come (UEP-117)
 
 Everything is named by its CPM codes and copied words, never by the id of a
 site, a village or a change request: the history outlives an erase of the CPM
@@ -58,6 +59,23 @@ class CpmComparisonTotal(Base):
     moved_in: Mapped[int] = mapped_column(Integer, nullable=False)
     moved_out: Mapped[int] = mapped_column(Integer, nullable=False)
     now: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
+class CpmComparisonSite(Base):
+    """One changed site of one file, as it stood when the file came in."""
+
+    __tablename__ = "cpm_comparison_sites"
+    __table_args__ = (UniqueConstraint("comparison_id", "site_code", "site_type", name="uq_cpm_comparison_site"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    comparison_id: Mapped[int] = mapped_column(ForeignKey("cpm_comparisons.id", ondelete="CASCADE"), nullable=False)
+    site_code: Mapped[str] = mapped_column(String(80), nullable=False)
+    site_type: Mapped[str] = mapped_column(String(80), nullable=False)
+    #: ``cpm_stage``: the stage of a site before on air, or ``on_air``.
+    stage: Mapped[str] = mapped_column(String(12), nullable=False)
+    #: What the PM's answer meant, once it was given: ``sites.Meaning`` as JSON.
+    #: Read later, the site has moved on and would tell something else.
+    meaning: Mapped[str | None] = mapped_column(Text)
 
 
 class CpmChange(Base):

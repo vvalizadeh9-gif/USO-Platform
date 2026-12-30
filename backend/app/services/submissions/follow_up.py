@@ -121,7 +121,7 @@ def item_select(*columns):
 def late_condition(c: MojriClock) -> ColumnElement[bool]:
     if c.cutoff is None:
         return SubmissionItem.id.is_(None)  # no Mojri file yet: nothing is late
-    return is_sent() & ~in_mojri() & (SubmissionItem.sent_at <= c.cutoff)
+    return is_sent() & ~in_mojri() & (SubmissionItem.sent_at <= c.cutoff) & Village.deleted_at.is_(None)
 
 
 def late_rows(db: Session, user: User, c: MojriClock | None = None) -> list[dict]:

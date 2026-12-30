@@ -54,10 +54,13 @@ from app.services import evidence_store
 from app.services import cpm_columns as C
 from app.services import cpm_workbook
 from app.services.cpm_comparison import report as cpm_comparison_report
+from app.services.cpm_comparison import sites as cpm_comparison_sites
 from app.services.cpm_comparison import store as cpm_comparison
 from app.services.cpm_kept import IMPORTED_COLUMNS, KeptValues
 from app.services.audit import record_audit
 from app.services.explorer_village_history import removed_code
+from app.services import cpm_auto
+from app.services.cpm_stage import LiveSites
 from app.services import lifecycle_stage  # noqa: F401 -- keeps the UEP-28 stage current
 from app.services.workflow import STAGE_DT_DONE, STAGE_NEW
 from app.services.performance import onair_history
@@ -140,15 +143,21 @@ class CpmImportService:
         # Accumulated change info, finalised into CpmChangeRequests at the end.
         # requested-tech: wi_key -> (WorkItem, old, new)
         self._tech_changes: dict[tuple[str, str], tuple] = {}
-        # site-type: (site_code, new_type) -> dict(site, new_type, fields, existing_types)
+        # site-type: (site_code, new_type) -> the request's own values
         self._site_type_changes: dict[tuple[str, str], dict] = {}
+        # Rows of a type UEP does not have on a site it has, settled once the
+        # whole file was read (UEP-117).
+        self._other_type_rows: dict[tuple[str, str], list[list]] = {}
+        # The work items that took another type: old key -> new type.
+        self._retyped: dict[tuple[str, str], str] = {}
+        # Work items on air or later, before this file or because of it: a PM
+        # answers for their changes, the others are taken over at once.
+        self._live_ids: set[int] = set()
         # village-qty: wi_key -> {"added":[data...], "removed":[codes...]}
         self._village_changes: dict[tuple[str, str], dict] = {}
 
-        # Pending change requests already in the DB (avoid duplicate flags).
-        self._pending_tech: set[int] = set()          # work_item_id
-        self._pending_village: set[int] = set()        # work_item_id
-        self._pending_site_type: set[tuple[str, str]] = set()  # (site_code, new_type)
+        # Change requests of earlier files that nobody answered yet.
+        self._waiting: list[CpmChangeRequest] = []
 
         # UEP-110: values corrected in UEP, which the file does not overwrite.
         self._kept = KeptValues(())
@@ -214,17 +223,25 @@ class CpmImportService:
         It never stops an import: the hourly job tries again what failed."""
         try:
             with self._db.begin_nested():
-                cpm_comparison.save(self._db, batch, frame)
+                previous, difference = cpm_comparison.with_previous(self._db, frame, batch)
+                cpm_auto.remove_missing_sites(self._db, batch, difference)
+                cpm_comparison.save(self._db, batch, previous, difference)
         except Exception:  # noqa: BLE001 -- see above
             logger.exception("CPM import: the file could not be compared", extra={"batch_id": batch.id})
 
-    def _preview_comparison(self, frame: pd.DataFrame, filename: str) -> dict | None:
-        """The same for a file that is only looked at; None when it fails."""
+    def _preview_comparison(self, batch: CpmImportBatch, frame: pd.DataFrame) -> dict:
+        """The same for a file that is only looked at; empty when it fails."""
         try:
-            return cpm_comparison_report.of_preview(filename, *cpm_comparison.with_previous(self._db, frame))
+            with self._db.begin_nested():
+                previous, difference = cpm_comparison.with_previous(self._db, frame, batch)
+                cpm_auto.remove_missing_sites(self._db, batch, difference)
+                return {
+                    "comparison": cpm_comparison_report.of_preview(batch.filename, previous, difference),
+                    "sites": cpm_comparison_sites.of_preview(self._db, batch, difference),
+                }
         except Exception:  # noqa: BLE001 -- the rest of the preview still holds
             logger.exception("CPM preview: the file could not be compared")
-            return None
+            return {"comparison": None, "sites": []}
 
     def _refresh_statistics(self) -> None:
         """A first import fills empty tables, and PostgreSQL still plans for
@@ -240,7 +257,7 @@ class CpmImportService:
             batch, mismatches = self._apply_file(frame, filename)
             self._db.flush()
             return {
-                "comparison": self._preview_comparison(frame, filename),
+                **self._preview_comparison(batch, frame),
                 "total_rows": batch.total_rows,
                 "new_count": batch.new_count,
                 "new_villages_count": batch.new_villages_count,
@@ -257,7 +274,7 @@ class CpmImportService:
                         "detail": cr.detail,
                         "payload_json": cr.payload_json,
                     }
-                    for cr in batch.change_requests
+                    for cr in batch.change_requests if cr.status == cpm_auto.PENDING
                 ],
             }
         finally:
@@ -289,7 +306,7 @@ class CpmImportService:
         self._load_reference_caches()
         if not is_first_import:
             self._load_domain_caches()
-            self._load_pending_flags()
+            self._waiting = self._db.query(CpmChangeRequest).filter(CpmChangeRequest.status == cpm_auto.PENDING).all()
 
         for raw in rows:
             self._process_row(raw, seed=is_first_import)
@@ -297,7 +314,9 @@ class CpmImportService:
         # Re-import post-processing: detect removed villages, then materialise
         # every accumulated change into CpmChangeRequests.
         if not is_first_import:
+            self._settle_other_types()
             self._detect_removed_villages()
+            self._withdraw_asked_before()
             self._finalize_change_requests(batch)
 
         # ---- counters ----
@@ -388,20 +407,8 @@ class CpmImportService:
             key = (wi.site.site_code, wi.site_type)
             self._work_items[key] = wi
             self._villages[key] = {v.village_code: v for v in wi.villages}
-
-    def _load_pending_flags(self) -> None:
-        pend = (
-            self._db.query(CpmChangeRequest)
-            .filter(CpmChangeRequest.status == "Pending")
-            .all()
-        )
-        for cr in pend:
-            if cr.change_type == "requested_tech" and cr.work_item_id is not None:
-                self._pending_tech.add(cr.work_item_id)
-            elif cr.change_type == "village_qty" and cr.work_item_id is not None:
-                self._pending_village.add(cr.work_item_id)
-            elif cr.change_type == "site_type" and cr.new_value is not None:
-                self._pending_site_type.add((cr.site_code, cr.new_value))
+        live = LiveSites(self._db)
+        self._live_ids = {wi.id for wi in work_items if live.has(wi)}
 
     # ---- row handling ----
     def _process_row(self, raw: list, *, seed: bool) -> None:
@@ -430,10 +437,13 @@ class CpmImportService:
         )
 
         if blocked:
-            # Site-type change on an existing site: nothing persisted for this
-            # (site, type) until an admin accepts. Skip village handling.
+            self._other_type_rows.setdefault(wi_key, []).append(raw)
             return
+        self._take_row(raw, work_item, wi_key, wi_created, seed=seed)
 
+    def _take_row(
+        self, raw: list, work_item: WorkItem, wi_key: tuple[str, str], wi_created: bool, *, seed: bool = False
+    ) -> None:
         self._apply_site_contractor(work_item, raw)
 
         if wi_created:
@@ -474,35 +484,33 @@ class CpmImportService:
         incoming = self._master_fields(raw)
 
         if wi is not None:
-            if not self._seed_mode and wi_key not in self._stated_wi_keys:
-                # The site's first row speaks for it, as on the first import.
-                self._stated_wi_keys.add(wi_key)
-                self._detect_requested_tech_change(wi, wi_key, incoming)
-                self._apply_non_tracked_fields(wi, incoming)
-                self._note_drive_test(wi, raw)
-            self._fill_dt_sc(wi, raw)
-            self._seed_assignment(wi, raw)  # UEP-57: fills a missing date, never replaces
-            self._apply_site_sc(wi, raw)
+            self._update_work_item(raw, wi, wi_key, incoming)
             return wi, False, False
 
-        # No work item for this (site, type). On a re-import, if the SITE
-        # already existed with OTHER types, a new type here is a tracked
-        # site-type change — block it (don't create yet).
-        site_pre_existing = not self._seed_mode and any(
-            k[0] == site_code for k in self._work_items
-        )
-        if site_pre_existing:
-            self._accumulate_site_type_change(site, site_code, site_type, incoming)
-            # Return a transient (uncommitted) work item so callers have a
-            # non-None object; it is NOT added to the session/cache and is
-            # deliberately NOT linked to the site relationship (which would
-            # otherwise emit a cascade warning on commit). Callers treat
-            # blocked=True as "skip", so its fields are never read.
-            transient = WorkItem(site_type=site_type)
-            return transient, False, True
+        # No work item for this (site, type). On a re-import, a new type on a
+        # site UEP has with another one is a tracked site-type change: it waits
+        # until the whole file was read (:meth:`_settle_other_types`). The work
+        # item returned is transient, not linked to the site and never read.
+        if not self._seed_mode and self._types_of(site_code):
+            return WorkItem(site_type=site_type), False, True
+        return self._create_work_item(raw, site, wi_key, incoming), True, False
 
-        # Brand-new work item — create it.
-        wi = WorkItem(site=site, site_type=site_type, **incoming)
+    def _update_work_item(self, raw: list, wi: WorkItem, wi_key: tuple[str, str], incoming: dict) -> None:
+        if not self._seed_mode and wi_key not in self._stated_wi_keys:
+            # The site's first row speaks for it, as on the first import.
+            self._stated_wi_keys.add(wi_key)
+            wi.deleted_at = None  # the CPM has the site again
+            if wi.id is not None and C.is_onair_stage(incoming["last_stage"]):
+                self._live_ids.add(wi.id)
+            self._detect_requested_tech_change(wi, wi_key, incoming)
+            self._apply_non_tracked_fields(wi, incoming)
+            self._note_drive_test(wi, raw)
+        self._fill_dt_sc(wi, raw)
+        self._seed_assignment(wi, raw)  # UEP-57: fills a missing date, never replaces
+        self._apply_site_sc(wi, raw)
+
+    def _create_work_item(self, raw: list, site: Site, wi_key: tuple[str, str], incoming: dict) -> WorkItem:
+        wi = WorkItem(site=site, site_type=wi_key[1], **incoming)
         if self._seed_mode:
             self._apply_dt_seed(wi, raw)
         self._apply_site_sc(wi, raw)
@@ -510,7 +518,55 @@ class CpmImportService:
         self._work_items[wi_key] = wi
         self._stated_wi_keys.add(wi_key)
         self._villages[wi_key] = {}
-        return wi, True, False
+        return wi
+
+    # ---- a site that has another type now (UEP-117) ----
+    def _types_of(self, site_code: str) -> list[str]:
+        """The types UEP has this site under, without the removed ones."""
+        return sorted(k[1] for k, wi in self._work_items.items() if k[0] == site_code and wi.deleted_at is None)
+
+    def _settle_other_types(self) -> None:
+        """Where the type UEP has is gone from the file, the site changed its
+        type and keeps all it holds. Otherwise it has a second one: before on
+        air it is added at once, on air a PM answers."""
+        for wi_key, rows in self._other_type_rows.items():
+            old = self._gone_type(wi_key[0])
+            if old is not None:
+                self._retype(old, wi_key, rows)
+            elif C.is_onair_stage(self._get(rows[0], C.COL["last_stage"])):
+                self._accumulate_second_type(wi_key, rows)
+            else:
+                self._add_second_type(wi_key, rows)
+
+    def _gone_type(self, site_code: str) -> tuple[str, str] | None:
+        keys = ((site_code, site_type) for site_type in self._types_of(site_code))
+        return next((k for k in keys if k not in self._seen_village_codes and k not in self._retyped), None)
+
+    def _retype(self, old: tuple[str, str], new: tuple[str, str], rows: list[list]) -> None:
+        wi = self._work_items[old]
+        self._retyped[old] = new[1]
+        self._changed_wi_keys.add(old)
+        self._site_type_changes[new] = {"wi": wi, "old": old[1], "payload": {"site_id": wi.site_id, "site_type": new[1]}}
+        for raw in rows:
+            self._update_work_item(raw, wi, old, self._master_fields(raw))
+            self._take_row(raw, wi, old, False)
+
+    def _add_second_type(self, wi_key: tuple[str, str], rows: list[list]) -> None:
+        site = self._sites[wi_key[0]]
+        for raw in rows:
+            wi, created = self._work_items.get(wi_key), False
+            if wi is None:
+                wi, created = self._create_work_item(raw, site, wi_key, self._master_fields(raw)), True
+            self._take_row(raw, wi, wi_key, created)
+
+    def _accumulate_second_type(self, wi_key: tuple[str, str], rows: list[list]) -> None:
+        villages = {code: self._village_data(raw, code)
+                    for raw in rows for code in (C.clean(self._get(raw, C.COL["village_code"])),)}
+        self._site_type_changes[wi_key] = {
+            "wi": None, "old": ", ".join(self._types_of(wi_key[0])) or None,
+            "payload": {"site_id": self._sites[wi_key[0]].id, "site_type": wi_key[1],
+                        "fields": self._master_fields(rows[0]), "villages": list(villages.values())},
+        }
 
     def _handle_village(
         self, raw: list, wi: WorkItem, wi_key: tuple[str, str], *, seed: bool
@@ -588,27 +644,8 @@ class CpmImportService:
             return
         if self._kept.note(ENTITY_WORK_ITEM, wi.id, "technology", says):
             return  # corrected in UEP, so the difference is known
-        if wi.id in self._pending_tech or wi_key in self._tech_changes:
-            self._changed_wi_keys.add(wi_key)
-            return
         self._tech_changes[wi_key] = (wi, old, new)
         self._changed_wi_keys.add(wi_key)
-
-    def _accumulate_site_type_change(
-        self, site: Site, site_code: str, site_type: str, incoming: dict
-    ) -> None:
-        key = (site_code, site_type)
-        if key in self._pending_site_type or key in self._site_type_changes:
-            return
-        existing_types = sorted(
-            {k[1] for k in self._work_items if k[0] == site_code}
-        )
-        self._site_type_changes[key] = {
-            "site": site,
-            "new_type": site_type,
-            "fields": incoming,
-            "existing_types": existing_types,
-        }
 
     def _accumulate_village_change(
         self, wi_key: tuple[str, str], *, added: dict | None, removed: dict | None
@@ -647,74 +684,54 @@ class CpmImportService:
                         removed={"village_code": code, "village_name": village.village_name},
                     )
 
-    def _finalize_change_requests(self, batch: CpmImportBatch) -> None:
-        """Materialise accumulated changes into CpmChangeRequest rows."""
-        for wi_key, (wi, old, new) in self._tech_changes.items():
-            batch.change_requests.append(
-                CpmChangeRequest(
-                    import_batch_id=batch.id,
-                    work_item_id=wi.id,
-                    site_code=wi_key[0],
-                    change_type="requested_tech",
-                    field_name="requested_technology",
-                    old_value=str(old) if old is not None else None,
-                    new_value=str(new) if new is not None else None,
-                    detail=f"Requested technology change: {old or '—'} → {new or '—'}",
-                )
-            )
-
-        for (site_code, new_type), data in self._site_type_changes.items():
-            existing_types = data["existing_types"]
-            batch.change_requests.append(
-                CpmChangeRequest(
-                    import_batch_id=batch.id,
-                    work_item_id=None,
-                    site_code=site_code,
-                    change_type="site_type",
-                    field_name="site_type",
-                    old_value=", ".join(existing_types) if existing_types else None,
-                    new_value=new_type,
-                    detail=f"New site type '{new_type}' on existing site {site_code}",
-                    payload_json=json.dumps(
-                        {
-                            "site_id": data["site"].id,
-                            "site_type": new_type,
-                            "fields": data["fields"],
-                        },
-                        default=_json_day,
-                    ),
-                )
-            )
-
-        for wi_key, bucket in self._village_changes.items():
-            wi = self._work_items.get(wi_key)
-            if wi is None:
+    def _withdraw_asked_before(self) -> None:
+        """This file speaks again for the sites it has: what an earlier one
+        asked about them is asked anew below, or has settled itself."""
+        types = {wi.id: key for key, wi in self._work_items.items()}
+        for request in self._waiting:
+            key = types.get(request.work_item_id) or (request.site_code, request.new_value)
+            if key not in self._seen_village_codes and key not in self._other_type_rows:
                 continue
-            added = bucket["added"]
-            removed = bucket["removed"]
-            parts = []
-            if added:
-                parts.append(
-                    "villages added: " + ", ".join(v["village_code"] or "?" for v in added)
-                )
-            if removed:
-                parts.append(
-                    "villages removed: " + ", ".join(removed_code(c) or "?" for c in removed)
-                )
-            detail = "Village quantity change — " + "; ".join(parts)
-            batch.change_requests.append(
-                CpmChangeRequest(
-                    import_batch_id=batch.id,
-                    work_item_id=wi.id,
-                    site_code=wi_key[0],
-                    change_type="village_qty",
-                    field_name="villages",
-                    old_value=str(len(self._villages.get(wi_key, {}))),
-                    new_value=None,
-                    detail=detail,
-                    payload_json=json.dumps({"added": added, "removed": removed}),
-                )
-            )
+            request.status, request.decided_at = cpm_auto.ARCHIVED, _dt.now(timezone.utc)
+            cpm_comparison.answered(self._db, request)
+
+    def _finalize_change_requests(self, batch: CpmImportBatch) -> None:
+        """Raise the accumulated changes. A site before on air takes its own
+        over at once; the others wait for a PM."""
+        for (site_code, new_type), data in self._site_type_changes.items():
+            self._raise(batch, data["wi"], CpmChangeRequest(
+                site_code=site_code, change_type="site_type", field_name="site_type",
+                old_value=data["old"], new_value=new_type,
+                detail=f"New site type '{new_type}' on existing site {site_code}",
+                payload_json=json.dumps(data["payload"], default=_json_day),
+            ))
+        for wi_key, (wi, old, new) in self._tech_changes.items():
+            self._raise(batch, wi, CpmChangeRequest(
+                site_code=wi_key[0], change_type="requested_tech", field_name="requested_technology",
+                old_value=str(old) if old is not None else None, new_value=str(new) if new is not None else None,
+                detail=f"Requested technology change: {old or '—'} → {new or '—'}",
+            ))
+        for wi_key, bucket in self._village_changes.items():
+            self._raise(batch, self._work_items[wi_key], CpmChangeRequest(
+                site_code=wi_key[0], change_type="village_qty", field_name="villages",
+                old_value=str(len(self._villages.get(wi_key, {}))), new_value=None,
+                detail=self._village_detail(bucket), payload_json=json.dumps(bucket),
+            ))
+
+    def _raise(self, batch: CpmImportBatch, wi: WorkItem | None, request: CpmChangeRequest) -> None:
+        request.import_batch_id, request.status = batch.id, cpm_auto.PENDING
+        request.work_item_id = wi.id if wi is not None else None
+        batch.change_requests.append(request)
+        self._db.flush()
+        if wi is not None and wi.id not in self._live_ids:
+            cpm_auto.take_over(self._db, request)
+
+    @staticmethod
+    def _village_detail(bucket: dict) -> str:
+        added = [v["village_code"] or "?" for v in bucket["added"]]
+        removed = [removed_code(v) or "?" for v in bucket["removed"]]
+        parts = [f"villages {word}: {', '.join(codes)}" for word, codes in (("added", added), ("removed", removed)) if codes]
+        return "Village quantity change — " + "; ".join(parts)
 
     # ---- field extraction / helpers ----
     def _master_fields(self, raw: list) -> dict:
