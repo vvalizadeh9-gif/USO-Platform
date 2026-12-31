@@ -1,4 +1,4 @@
-// The Drive test dashboard (UEP-04, redesigned in UEP-45 and UEP-74): every
+// The Drive test dashboard (UEP-04, redesigned in UEP-45, UEP-74 and UEP-122): every
 // view fits one screen from 1280x720 to 2560x1440 with nothing cut off and no
 // console error, also with the largest numbers and longest names; it works by
 // keyboard, is still under reduced motion, gives the theme back, and carries no
@@ -10,7 +10,7 @@ import { dtxContractor, dtxDashboard, dtxFor } from './dtxFixtures.js'
 import { signIn } from './mockApi.js'
 
 const PATH = '/reports/drive-test'
-const SCREENS = [[1280, 720], [1366, 768], [1536, 864], [1920, 1080], [2560, 1440]]
+const SCREENS = [[1280, 720], [1366, 650], [1366, 768], [1536, 864], [1920, 1080], [2560, 1440]]
 const DASHBOARD = /\/api\/v1\/drive-test\/dashboard(\?|$)/
 
 const serve = (page, bodyOf) => page.route(DASHBOARD, (route) => route.fulfill({
@@ -34,10 +34,10 @@ const shot = (page, name) => process.env.SCREENSHOTS && page.screenshot({ path: 
 async function fits(page) {
   const { scrolls, past } = await page.evaluate(() => {
     const over = (el) => el.scrollHeight > el.clientHeight || el.scrollWidth > el.clientWidth
-    const outside = [...document.querySelectorAll('.ik-card, .ik-total, .ik-head')].flatMap((card) => {
+    const outside = [...document.querySelectorAll('.ik-card, .ik-head')].flatMap((card) => {
       const box = card.getBoundingClientRect()
       return [...card.querySelectorAll('button, h1, h2, p, b, span:not(.sr-only)')]
-        .filter((el) => !el.closest('.ik-sign, .ik-share') && el.getClientRects().length)
+        .filter((el) => el.getClientRects().length)
         .filter((el) => { const r = el.getBoundingClientRect(); return r.right > box.right + 1 || r.left < box.left - 1 || r.bottom > box.bottom + 1 })
         .map((el) => el.textContent.trim())
     })
@@ -67,7 +67,7 @@ function largest(base) {
   return {
     ...grow(base),
     totals: { on_air: big, dt_done: { sites: 88888, villages: 888888 }, pending: big, not_started: big, ongoing: big, problematic: big },
-    pending: { ...grow(base.pending), categories: Array.from({ length: 9 }, (_, i) => ({ name: `${long} ${i}`, sites: 99999 - i, villages: 999999 - i })) },
+    pending: { ...grow(base.pending), contractors: Array.from({ length: 9 }, (_, i) => ({ id: i + 1, name: `${long} ${i}`, sites: 99999 - i, villages: 999999 - i })), categories: Array.from({ length: 9 }, (_, i) => ({ name: `${long} ${i}`, sites: 99999 - i, villages: 999999 - i })) },
     provinces: Array.from({ length: 31 }, (_, i) => ({ id: i + 1, name: i ? `Province ${i + 1}` : 'Chaharmahal and Bakhtiari' })),
     contractors: [{ id: 1, name: long }],
   }
@@ -90,13 +90,13 @@ for (const [width, height] of SCREENS) {
         const errors = []
         await open(page, { ...view, errors })
         await fits(page)
-        await shot(page, `${name}-${width}`)
-        const gap = page.getByRole('button', { name: 'Gap, cumulative' })
-        if (await gap.count()) {
-          await gap.click()
+        await shot(page, `${name}-${width}x${height}`)
+        for (const [of, tab] of [['gap', page.getByRole('tab', { name: 'Gap' })], ['ongoing', page.getByRole('tab', { name: /^Ongoing/ })]]) {
+          if (!await tab.count()) continue
+          await tab.click()
           await page.waitForTimeout(100)
           await fits(page)
-          await shot(page, `${name}-gap-${width}`)
+          await shot(page, `${name}-${of}-${width}x${height}`)
         }
         expect(errors).toEqual([])
       })
@@ -110,15 +110,19 @@ test.describe('Drive test dashboard', () => {
   test('every filter set still fits the smallest screen, and the x resets them', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 720 })
     await open(page, { path: `${PATH}?year=1404` })
+    await page.getByRole('button', { name: /^Filters/ }).click()
+    const menu = page.getByRole('dialog', { name: 'Filters' })
     for (const [field, option] of [['Contractor', 'Zagros Netco'], ['Province', 'Sistan & Baluchestan']]) {
-      await page.getByRole('button', { name: new RegExp(`^${field}:`) }).click()
-      await page.getByRole('option', { name: option }).click()
+      await menu.getByRole('button', { name: new RegExp(`^${field}:`) }).click()
+      await menu.getByRole('button', { name: option }).click()
     }
+    await menu.getByRole('button', { name: 'Done' }).click()
+    await expect(page.getByRole('button', { name: 'Filters: 1404, Zagros Netco, Sistan & Baluchestan' })).toBeVisible()
     await fits(page)
     await shot(page, 'filters-1280')
     await page.getByRole('button', { name: 'Reset the filters' }).click()
     await expect(page).toHaveURL(/\/reports\/drive-test$/)
-    await expect(page.getByRole('button', { name: 'Province: All provinces' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Filters: 1405' })).toBeVisible()
   })
 
   test('a total opens the details, the Excel file holds them, and Esc returns', async ({ page }) => {
@@ -141,28 +145,31 @@ test.describe('Drive test dashboard', () => {
 
   test('the filters, the months and the search work by keyboard', async ({ page }) => {
     await open(page)
+    const filters = page.getByRole('button', { name: /^Filters/ })
+    await filters.focus()
+    await page.keyboard.press('Enter')
     const year = page.getByRole('button', { name: /^Year:/ })
     await year.focus()
     await page.keyboard.press('Enter')
-    await page.keyboard.press('End')
-    await page.keyboard.press('Home')
-    await page.keyboard.press('ArrowDown')
+    await page.getByRole('button', { name: '1404', exact: true }).focus()
     await page.keyboard.press('Enter')
     await expect(page).toHaveURL(/year=1404/)
     await expect(year).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(filters).toBeFocused()
     await page.getByRole('button', { name: 'Reset the filters' }).click()
 
     await page.getByRole('button', { name: /^Azar 1405\./ }).focus()
     await page.keyboard.press('ArrowLeft')
     await expect(page.getByRole('button', { name: /^Aban 1405\./ })).toBeFocused()
-    await expect(page.getByRole('heading', { name: 'Aban 1405' })).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Status of Aban 1405' })).toBeVisible()
     await expect(page.locator('.ik-tip')).toContainText('Drive-tested')
 
     const search = page.getByRole('combobox', { name: 'Search sites, villages, provinces and pages' })
     await page.keyboard.press('Control+k')
     await expect(search).toBeFocused()
     await page.keyboard.press('Escape')
-    await page.getByRole('heading', { name: 'Waiting time' }).click()
+    await page.getByText('Reason', { exact: true }).click()
     await page.keyboard.press('/')
     await expect(search).toBeFocused()
   })
@@ -188,11 +195,11 @@ test.describe('Drive test dashboard', () => {
       await open(page, view)
       expect(await violations(page), name).toEqual([])
     }
-    await page.getByRole('button', { name: /^Province:/ }).click()
-    expect(await violations(page), 'a list').toEqual([])
+    await page.getByRole('button', { name: /^Filters/ }).click()
+    expect(await violations(page), 'the filters').toEqual([])
     await page.keyboard.press('Escape')
-    await page.getByRole('button', { name: /^Temp Power/ }).click()
-    expect(await violations(page), 'a chosen reason').toEqual([])
+    await page.getByRole('tab', { name: /^Ongoing/ }).click()
+    expect(await violations(page), 'the other tab').toEqual([])
     await page.getByTestId('total-pending').click()
     await expect(page.getByText('By province')).toBeVisible()
     expect(await violations(page), 'the details').toEqual([])
@@ -219,7 +226,7 @@ test.describe('Drive test dashboard', () => {
     await serve(page, (url) => {
       const data = dtxFor(url)
       return {
-        ...data, totals: zero(data.totals), pending: { ...zero(data.pending), categories: [] },
+        ...data, totals: zero(data.totals), pending: { ...zero(data.pending), categories: [], contractors: [] },
         periods: data.periods.map((p) => ({ ...zero(p), year: p.year, month: p.month, plan: null, basket: null })),
       }
     })

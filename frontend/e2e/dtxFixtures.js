@@ -26,7 +26,9 @@ function periods() {
 }
 
 const CATS = [['Temp Power', 64], ['MS', 51], ['Parked', 38], ['CPG Project', 22], ['NWG R&D', 12], ['Huawei Cleanup', 7]]
+const HOLDERS = [[1, 'Kavir Towers', 120], [2, 'Zagros Netco', 92], [3, 'Alvand Link', 74], [4, 'Arvand Com', 60], [5, 'Sahand Net', 43]]
 const BANDS = [['lte_1w', 'Up to 1 week'], ['w1_2', '1–2 weeks'], ['w2_3', '2–3 weeks'], ['w3_1m', '3 weeks – 1 month'], ['m1_2', '1–2 months'], ['gt_2m', 'More than 2 months'], ['no_date', 'No start date']]
+const OG_AGE = [45, 62, 58, 50, 84, 80, 10]
 const AGE = [[40, 22, 6], [33, 30, 8], [25, 28, 11], [20, 25, 14], [44, 41, 60], [38, 39, 95], [10, 5, 0]]
 
 export const dtxDashboard = {
@@ -38,15 +40,18 @@ export const dtxDashboard = {
   pending: {
     states: { ns: c(210), og: c(389), pr: c(194) },
     categories: CATS.map(([name, n]) => ({ name, ...c(n) })),
+    contractors: HOLDERS.map(([id, name, n]) => ({ id, name, ...c(n) })),
     ages: BANDS.map(([key, label], i) => ({
       key, label,
       counts: {
-        ns: c(AGE[i][0]), og: c(AGE[i][1]), pr: c(AGE[i][2]),
+        ns: c(AGE[i][0]), og: c(OG_AGE[i]), pr: c(AGE[i][2]),
         ...Object.fromEntries(CATS.map(([name, n]) => [`pr:${name}`, c(Math.round((AGE[i][2] * n) / 194))])),
+        ...Object.fromEntries(HOLDERS.map(([id, , n]) => [`og:${id}`, c(Math.round((OG_AGE[i] * n) / 389))])),
       },
     })),
   },
   plan_available: true,
+  data_from: '2026-12-09T04:30:00Z',
   provinces: [{ id: 1, name: 'Kerman' }, { id: 2, name: 'Sistan & Baluchestan' }],
   contractors: [{ id: 1, name: 'Kavir Towers' }, { id: 2, name: 'Zagros Netco' }],
   province_id: null,
@@ -95,6 +100,7 @@ export const dtxContractor = {
   ...dtxDashboard,
   totals: { on_air: c(850 + HELD), dt_done: c(850), pending: c(HELD), not_started: c(20), ongoing: c(HELD - 38), problematic: c(18) },
   periods: own,
+  pending: { ...dtxDashboard.pending, contractors: dtxDashboard.pending.contractors.slice(0, 1) },
   contractors: dtxDashboard.contractors.slice(0, 1),
   contractor_id: 1,
 }

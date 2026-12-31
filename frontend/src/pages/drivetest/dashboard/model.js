@@ -233,6 +233,7 @@ export function totalSelection(key) {
 
 /** The drill filter for "drive-tested in this month", as the server keys it. */
 export const doneInMonth = (period) => ({ key: 'dt_month', value: periodKey(period), label: `Tested in ${period.label}` })
+export const onAirInMonth = (period) => ({ key: 'on_air_month', value: periodKey(period), label: `On air in ${period.label}` })
 
 const scopeOf = (drill, scope) => ({ ...scope, year: drill.today ? undefined : scope.year })
 
@@ -275,7 +276,7 @@ export const deeper = (drill, section, row) => ({ ...drill, filters: [...drill.f
 
 /** Panel filters the site list has no parameter for. A link that dropped
  * one would open a longer list than the panel counts, so there is none. */
-const UNLISTABLE = new Set(['time_on_air', 'year_tested'])
+const UNLISTABLE = new Set(['time_on_air', 'year_tested', 'on_air_month'])
 
 /** The existing site list, filtered the way the panel is, or null when the
  * list cannot show the same selection (a filter it cannot take, or a past

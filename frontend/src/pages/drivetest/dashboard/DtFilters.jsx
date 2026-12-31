@@ -1,5 +1,4 @@
 import WordSwitch from '../../../components/insights-kit/WordSwitch'
-import { amount } from '../../../components/insights-kit/format'
 import { UNIT_NAMES, idOf, named, valueOf, yearOptions } from '../../../components/insights-kit/scopeOptions'
 import { inEnglish } from '../../../lib/provinceNames'
 import ListFilters from '../../explorer/ListFilters'
@@ -27,7 +26,7 @@ export default function DtFilters({ data, isContractor, units, unit, scope, setU
       <WordSwitch label="Count" options={units.map((value) => ({ value, label: UNIT_NAMES[value] }))} value={unit} onChange={setUnit} />
       {isContractor && data?.contractors[0] && <output className="ik-own" aria-label="Contractor">{data.contractors[0].name}</output>}
       <ListFilters fields={fields} filters={filters} hasLate={false} hint={year ? '' : current} isFiltered={Object.values(filters).some(Boolean)}
-        count={data ? amount(data.totals.on_air, 'sites') : ''} onChange={change} onClear={clear} clearLabel="Reset the filters" />
+        count="" onChange={change} onClear={clear} clearLabel="Reset the filters" />
     </>
   )
 }

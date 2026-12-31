@@ -190,12 +190,18 @@ Cards rise 10px in 0.24s and columns grow in 0.32s, once. A filter change moves 
 ### Rejected, do not repeat
 Rings and donuts as main charts, bright tiles, percentages on totals, filter pop-ups, counts in lists, large number cards, grey track behind thick bars, boxes inside cards, more than four data colours.
 
-### Drive test (UEP-74): what differs
-- One top row (`oneRow` on `InsightsPage`, 23 December 2026): title, filters and search share the top bar and the content starts right under it. Page title 28/36, chart title 18px, titles of the cards below 16/24, round buttons 32px, a search field that says only "Search" (16px semibold, icon 20px). The chosen month is a pale yellow label at its name, never a full column.
-- Waiting time has a last column "No date" when some sites have no start date.
-- One contractor: the column is the basket on day 1, filled from the bottom by the tests; no gap tab for a contractor account. A grey step "Moved" stands before the last one only in a month when sites went to another contractor.
-- More than six reasons: the five largest and "Others", which opens the details.
-- A past year: a line under the title says that pending is as of today, and the cards of today carry "Now".
+### Drive test (UEP-122): the newer look
+Confirmed by Vahid on 31 December 2026. **Where it differs from the rules above, it is the newer rule**; a page keeps the older look until it is redrawn. Code: `pages/drivetest/dashboard/`, `styles/dt-board.css`, tokens `--uep-db-*`.
+
+- **Order:** totals, one big chart, one thin strip for the chosen month, one card of what waits. Content 1180px wide (1440 from 1700px), 12px gaps, everything on the same 1/3 and 2/3. It fits one screen from 1366x650; the chart takes the free height, 300px at most. `noPageScroll` and `dtDashboard` check it.
+- **Colour is meaning:** blue `#14536F` on air, yellow `#FFCC00` drive-tested, orange `#DF5426` problematic or behind the plan, slate `#8EA4AF` waiting, pale slate `#D3DCE0` not started. The longer the wait, the darker the shade.
+- **Totals:** colour mark and name, number, percentage at the right, villages below, one bar per card. Drive-tested is a share of on air; Pending and its parts are measured against drive-tested, and the parts add up. The words "of ..." stand once per card. No icons, no lines between tiles, no movement when pointed at. A past year has no share, sum or bar for the parts, which are of now.
+- **Tabs in a card** (`TabCard`): names with a yellow line under the chosen one. A tab changes only its own card. Arrow keys move between tabs.
+- **Chart:** two bars a month and a black mark for the plan (faint in months to come). The distance from the plan is written on the chosen month only, the others say it in the tooltip. Gap: two lines, a pale band and the gap of every month, the chosen one larger. No Gap for a contractor's own account.
+- **Month strip:** Open + On air − DT = Close as small blocks, beside "47 behind", what was planned by today and where the month ends at this pace (from day 5). For one contractor: its basket, with New, and Moved when there is any. Villages have no plan.
+- **What waits:** Problematic by reason, Ongoing by contractor. One bar a line, cut into up to 1 month, 1 to 2 months, over 2 months, and no date when there is any. More than six lines: the five largest and "Others".
+- **Header:** the date of the data beside the title, and one Filters button (`ListFilters`) that says what is chosen, or the year.
+- **Leave out:** a percentage that is always 100, a column that repeats the bar, what Activity already shows.
 
 ### Acceptance (UEP-75): what differs
 - Blue is drive-tested and green is accepted.

@@ -133,6 +133,40 @@ def test_pending_is_not_started_plus_ongoing_plus_problematic(client, world):
         assert aged == t["pending"][unit]
 
 
+def test_ongoing_sites_by_the_contractor_that_has_them(client, world):
+    pending = _get(client, world["admin"])["pending"]
+    assert [(c["id"], c["name"], c["sites"], c["villages"]) for c in pending["contractors"]] == [
+        (world["alfa"], "Alfa DT", 1, 1), (world["beta"], "Beta DT", 1, 1),
+    ]
+    for contractor in pending["contractors"]:
+        waited = sum(row["counts"][f"og:{contractor['id']}"]["sites"] for row in pending["ages"])
+        assert waited == contractor["sites"]
+        panel = client.get(f"{URL}/drill", headers=world["admin"], params={
+            "root": "pending", "f": ["state:og", f"contractor:{contractor['id']}"]}).json()
+        assert panel["count"]["sites"] == contractor["sites"]
+    own = _get(client, world["alfa_user"])["pending"]["contractors"]
+    assert [c["id"] for c in own] == [world["alfa"]]
+
+
+def test_says_when_the_data_came_in(client, world):
+    from app.models.acceptance import CpmImportBatch
+
+    assert "data_from" in _get(client, world["admin"])
+    with SessionLocal() as db:
+        db.add(CpmImportBatch(filename="cpm.xlsx", created_at=datetime(2026, 12, 9, 4, 30, tzinfo=timezone.utc)))
+        db.commit()
+    assert _get(client, world["admin"])["data_from"].startswith("2026-12-09T04:30")
+
+
+def test_the_sites_of_an_on_air_month_match_the_chart(client, world):
+    body = _get(client, world["admin"])
+    period = next(p for p in body["periods"] if p["is_open"])
+    params = {"root": "onair", "f": [f"on_air_month:{period['year']}-{period['month']:02d}"]}
+    panel = client.get(f"{URL}/drill", headers=world["admin"], params=params).json()
+    assert panel["count"] == period["on_air"]
+    assert client.get(f"{URL}/drill/export", headers=world["admin"], params=params).status_code == 200
+
+
 def test_province_and_contractor_filters(client, world):
     kerman = _get(client, world["admin"], province_id=world["kerman"])["totals"]
     assert kerman["on_air"]["sites"] == 3

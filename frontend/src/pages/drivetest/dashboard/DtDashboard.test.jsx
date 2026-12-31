@@ -1,6 +1,6 @@
 // The Drive test dashboard (UEP-74): the interactions that fail quietly. The
 // numbers are tested in model.test.js.
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { dtxDashboard, dtxDrill, dtxFor } from '../../../../e2e/dtxFixtures.js'
@@ -36,12 +36,14 @@ async function renderPage(url = '/reports/drive-test') {
   await screen.findByTestId('dt-dashboard')
 }
 function choose(field, option) {
+  if (!screen.queryByRole('dialog', { name: 'Filters' })) fireEvent.click(screen.getByRole('button', { name: /^Filters/ }))
   fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${field}:`) }))
-  fireEvent.click(screen.getByRole('option', { name: option }))
+  fireEvent.click(screen.getByRole('button', { name: option }))
 }
 const button = (name) => screen.getByRole('button', { name })
 const heading = (name) => screen.findByRole('heading', { name })
-const monthCard = () => document.querySelector('.is-month')
+const strip = () => document.querySelector('.db-strip')
+const tab = (name) => screen.getByRole('tab', { name })
 
 beforeEach(() => {
   change = (data) => data
@@ -55,12 +57,13 @@ beforeEach(() => {
 describe('DtDashboard', () => {
   it('counts sites on the totals whatever the page counts in, and has no plan for villages', async () => {
     await renderPage()
-    expect(screen.getByTestId('plan-line')).toBeInTheDocument()
+    expect(screen.getByText('Data of 18 Azar, 08:00')).toBeInTheDocument()
+    expect(screen.getByText('Plan')).toBeInTheDocument()
+    expect(strip()).toHaveTextContent('Azar 140547 behind82 of 129 planned by todayAt this pace 137 of 215')
     fireEvent.click(button('Villages'))
-    expect(screen.getByTestId('total-pending')).toHaveAccessibleName('Pending: 793 sites, 1,824 villages. Show details')
-    expect(screen.queryByTestId('plan-line')).toBeNull()
-    expect(screen.queryByText('Missed')).toBeNull()
-    expect(monthCard()).toHaveTextContent('Villages pending')
+    expect(screen.getByTestId('total-pending')).toHaveAccessibleName('Pending: 793 sites, 1,824 villages, 14% of tested. Show details')
+    expect(screen.queryByText('Plan')).toBeNull()
+    expect(strip()).toHaveTextContent('189 drive-tested. The plan is counted in sites')
   })
 
   it('opens Not started from its total', async () => {
@@ -112,35 +115,67 @@ describe('DtDashboard', () => {
     expect(list.queryByRole('link')).toBeNull()
   })
 
-  it('steps the months with the arrow keys and opens the sites tested in one', async () => {
+  it('steps the months with the arrow keys and opens the sites of one', async () => {
     await renderPage()
-    expect(await heading('Azar 1405')).toBeInTheDocument()
+    expect(strip()).toHaveAccessibleName('Status of Azar 1405')
     fireEvent.keyDown(document.body, { key: 'ArrowLeft' })
-    expect(await heading('Aban 1405')).toBeInTheDocument()
-    fireEvent.click(screen.getByTitle('Show these sites'))
+    expect(strip()).toHaveAccessibleName('Status of Aban 1405')
+    expect(strip()).toHaveTextContent('190 of 210 planned')
+    fireEvent.click(within(strip()).getByRole('button', { name: /^DT/ }))
     await screen.findByRole('dialog', { name: 'Tested in Aban 1405' })
     expect(lastParams(DRILL)).toEqual({ root: 'dtdone', f: ['dt_month:1405-08'] })
+    fireEvent.keyDown(screen.getByRole('dialog').querySelector('button'), { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    fireEvent.click(within(strip()).getByRole('button', { name: /^On air/ }))
+    const panel = await screen.findByRole('dialog', { name: 'On air in Aban 1405' })
+    expect(lastParams(DRILL)).toEqual({ root: 'onair', f: ['on_air_month:1405-08'] })
+    // The site list cannot cut by that month, so there is no link to a longer one.
+    expect(within(panel).queryByRole('link', { name: 'Open site list' })).toBeNull()
+    // What was pending at the end of a closed month is not what is pending now.
+    expect(within(strip()).queryByRole('button', { name: /^Close/ })).toBeNull()
   })
 
   it('shows the plan of a month that has not started', async () => {
     await renderPage()
     fireEvent.click(button(/^Dey 1405\./))
-    expect(monthCard()).toHaveTextContent('220drive tests plannedThis month has not started yet.')
+    expect(strip()).toHaveTextContent('Dey 1405220 drive tests planned')
+    expect(within(strip()).queryByRole('button')).toBeNull()
   })
 
-  it('filters the waiting time by a reason, and Esc clears it', async () => {
+  it('writes the distance from the plan on the chosen month only', async () => {
     await renderPage()
-    const line = button(/^Temp Power/)
-    fireEvent.click(line)
-    expect(line).toHaveAttribute('aria-pressed', 'true')
-    fireEvent.click(button('See the sites of Temp Power'))
+    expect(document.querySelectorAll('.db-pair b')).toHaveLength(1)
+    expect(button(/^Azar 1405\./)).toHaveTextContent('−47')
+    expect(button(/^Aban 1405\./)).toHaveAccessibleName(/20 missed/)
+  })
+
+  it('changes only the card whose tab is pressed, also by keyboard', async () => {
+    await renderPage()
+    const month = button(/^Azar 1405\./)
+    fireEvent.click(tab('Ongoing 389'))
+    expect(button(/^Azar 1405\./)).toBe(month)
+    const row = button(/^Kavir Towers: 120 sites\. Up to 1 month 66, 1 to 2 months 26, Over 2 months 25/)
+    fireEvent.click(tab('Gap'))
+    expect(tab('Gap')).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByText(/Grew by/)).toHaveTextContent('Grew by 93 this year')
+    expect(button(/^Kavir Towers/)).toBe(row)
+    fireEvent.keyDown(tab('Gap'), { key: 'ArrowLeft' })
+    expect(tab('Progress each month')).toHaveFocus()
+    // The arrow changed the tab, not the month.
+    expect(strip()).toHaveAccessibleName('Status of Azar 1405')
+  })
+
+  it('opens the sites of a reason, and of a contractor', async () => {
+    await renderPage()
+    fireEvent.click(button(/^Temp Power/))
     await screen.findByRole('dialog', { name: 'Temp Power' })
     expect(lastParams(DRILL).f).toEqual(['state:pr', 'category:Temp Power'])
     fireEvent.keyDown(screen.getByRole('dialog').querySelector('button'), { key: 'Escape' })
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    expect(line).toHaveAttribute('aria-pressed', 'true')
-    act(() => { fireEvent.keyDown(document.body, { key: 'Escape' }) })
-    expect(line).toHaveAttribute('aria-pressed', 'false')
+    fireEvent.click(tab(/^Ongoing/))
+    fireEvent.click(button(/^Zagros Netco/))
+    await screen.findByRole('dialog', { name: 'Zagros Netco' })
+    expect(lastParams(DRILL)).toEqual({ root: 'pending', f: ['state:og', 'contractor:2'] })
   })
 
   it('opens Problematic from Others, and says when there is nothing', async () => {
@@ -159,17 +194,18 @@ describe('DtDashboard', () => {
   it('says what is of now beside a past year, and writes no sum', async () => {
     await renderPage()
     expect(screen.queryByText('Pending as of today')).toBeNull()
-    expect(document.querySelectorAll('.ik-sign')).toHaveLength(3)
+    expect(document.querySelectorAll('[data-sign]')).toHaveLength(3)
     choose('Year', '1404')
     expect(await screen.findByText('Pending as of today')).toBeInTheDocument()
-    expect(document.querySelectorAll('.ik-sign')).toHaveLength(0)
-    expect(screen.getAllByText('Now', { selector: '.ik-tag' })).toHaveLength(2)
+    expect(document.querySelectorAll('[data-sign]')).toHaveLength(0)
+    expect(screen.getByTestId('total-og')).toHaveAccessibleName('Ongoing now: 389 sites, 895 villages. Show details')
+    expect(screen.getByText('Now', { selector: '.ik-tag' })).toBeInTheDocument()
   })
 
   it('opens a year from all years', async () => {
     await renderPage('/reports/drive-test?year=all')
     expect(await heading('Year by year')).toBeInTheDocument()
-    expect(monthCard()).toHaveTextContent('All years')
+    expect(strip()).toHaveTextContent('All years')
     fireEvent.click(button(/^1404\./))
     expect(await heading('Month by month')).toBeInTheDocument()
     expect(lastParams(PAGE)).toEqual({ year: '1404' })
@@ -180,8 +216,9 @@ describe('DtDashboard', () => {
     expect(screen.queryByRole('button', { name: 'Reset the filters' })).toBeNull()
     choose('Contractor', 'Kavir Towers')
     expect(await screen.findByText('Basket on day 1')).toBeInTheDocument()
-    expect(monthCard()).toHaveTextContent('Moved')
-    expect(button('Gap, cumulative')).toBeInTheDocument()
+    expect(strip()).toHaveTextContent(/New \+ 18.*Moved − 1/)
+    expect(within(strip()).queryByRole('button', { name: /^New/ })).toBeNull()
+    expect(tab('Gap')).toBeInTheDocument()
     fireEvent.click(button('Reset the filters'))
     await waitFor(() => expect(screen.queryByText('Basket on day 1')).toBeNull())
     expect(lastParams(PAGE)).toEqual({})
@@ -191,8 +228,9 @@ describe('DtDashboard', () => {
     authUser.current = { ...PM, role: { name: 'Contractor' } }
     await renderPage()
     expect(screen.getByRole('status', { name: 'Contractor' })).toHaveTextContent('Kavir Towers')
+    fireEvent.click(button(/^Filters/))
     expect(screen.queryByRole('button', { name: /^Contractor:/ })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Gap, cumulative' })).toBeNull()
+    expect(screen.queryByRole('tab', { name: 'Gap' })).toBeNull()
   })
 
   it('counts a contractor from the assignment', async () => {

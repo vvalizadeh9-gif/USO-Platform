@@ -33,6 +33,7 @@ from app.models.reference import Contractor, Province
 from app.models.workitem import Assignment, Village, WorkItem
 from app.services import cpm_columns as C
 from app.services import dt_basket
+from app.services.data_date import cpm_imported_at
 from app.services.drive_test_analytics import (
     AGE_BAND_KEY_BY_LABEL,
     AGE_BANDS,
@@ -86,9 +87,10 @@ UNDATED = (0, 0)
 #: ``year_tested`` and ``dt_month`` narrow DT done to the year or Shamsi month
 #: its drive test is dated in, so "DT done in Azar 1405" -- the bar a reader
 #: sees on the month chart -- is a selection the panel and its export can hold.
+#: ``on_air_month`` does the same for the month a site entered the counts.
 DRILL_KEYS = (
     "state", "category", "stage", "time_on_air", "province", "contractor",
-    "year_tested", "dt_month",
+    "year_tested", "dt_month", "on_air_month",
 )
 #: The drill keys that only make sense on drive-tested sites.
 DONE_KEYS = frozenset({"year_tested", "dt_month"})
@@ -264,6 +266,10 @@ class DriveTestDashboard:
         """The day a site enters the counts (:attr:`counted_from`)."""
         return onair_date(wi) if self._own_id is None else assigned_on(wi, self._own_id)
 
+    def _came_month(self, wi: WorkItem) -> tuple[int, int] | None:
+        came_on = self._came_on(wi)
+        return None if came_on is None else jalali.to_shamsi(came_on)
+
     # ---- loading
     def _touched_items(self) -> list[WorkItem]:
         """Scoped on-air work items the contractor filter holds or ever held;
@@ -323,6 +329,7 @@ class DriveTestDashboard:
             **self.series(year),
             "pending": self.pending_breakdown(),
             "plan_available": self._province_id is None,
+            "data_from": cpm_imported_at(self._db),
         }
 
     def totals(self, as_of: AsOf) -> dict[str, dict[str, int]]:
@@ -386,8 +393,7 @@ class DriveTestDashboard:
         on_by, done_by, unplaced = _Buckets(), _Buckets(), Tally()
         for wi in self.items():
             v = self.villages(wi)
-            came_on = self._came_on(wi)
-            period = None if came_on is None else jalali.to_shamsi(came_on)
+            period = self._came_month(wi)
             if period is None:
                 unplaced.add(v)
                 if carry_undated:
@@ -455,7 +461,8 @@ class DriveTestDashboard:
     # ---- where the pending is, and how long it has waited (today)
     def pending_breakdown(self) -> dict:
         states, categories = _Buckets(), _Buckets()
-        ages = _Buckets()  # (band, state) and (band, "pr:<category>")
+        holders = _Buckets()  # ongoing sites by who has them, None for nobody
+        ages = _Buckets()  # (band, state), (band, "pr:<category>"), (band, "og:<contractor>")
         for wi in self.items():
             state = state_of(wi)
             if state == STATE_DONE:
@@ -468,15 +475,27 @@ class DriveTestDashboard:
                 category = effective_problem_category(wi)
                 categories.add(category, v)
                 ages.add((band, f"pr:{category}"), v)
+            elif state == STATE_ONGOING:
+                holder = effective_contractor_id(wi)
+                holders.add(holder, v)
+                ages.add((band, f"og:{_key(holder)}"), v)
         return {
             "states": {s: states.get(s).as_dict() for s in PENDING_STATES},
             "categories": _ranked(categories),
-            "ages": self._age_rows(ages, categories),
+            "contractors": self._holder_rows(holders),
+            "ages": self._age_rows(ages, categories, holders),
         }
 
+    def _holder_rows(self, holders: _Buckets) -> list[dict]:
+        """Who has the ongoing sites, most first."""
+        names = self._labels("contractor", list(holders.by))
+        rows = [{"id": k, "name": names.get(k, "—"), **t.as_dict()} for k, t in holders.by.items()]
+        rows.sort(key=lambda r: (-r["sites"], r["name"]))
+        return rows
+
     @staticmethod
-    def _age_rows(ages: _Buckets, categories: _Buckets) -> list[dict]:
-        keys = [*PENDING_STATES, *(f"pr:{c}" for c in categories.by)]
+    def _age_rows(ages: _Buckets, categories: _Buckets, holders: _Buckets) -> list[dict]:
+        keys = [*PENDING_STATES, *(f"pr:{c}" for c in categories.by), *(f"og:{_key(h)}" for h in holders.by)]
         bands = [(AGE_BAND_KEY_BY_LABEL[label], label) for _, label in AGE_BANDS]
         bands.append((NO_DATE, NO_DATE_LABEL))
         return [
@@ -579,6 +598,7 @@ class DriveTestDashboard:
             "age": lambda wi: wait_band(wi, state_of(wi), today),
             "year_tested": lambda wi: (dt_done_month(wi) or (None,))[0],
             "dt_month": lambda wi: _month_key(dt_done_month(wi)),
+            "on_air_month": lambda wi: _month_key(self._came_month(wi)),
         }
 
     def _sections(self, items: list[WorkItem], used: set[str], root: str = "") -> list[dict]:
@@ -630,6 +650,8 @@ class DriveTestDashboard:
             return {v: str(v) if v is not None else "No DT date" for v in values}
         if key == "dt_month":
             return {v: _month_label(v) for v in values}
+        if key == "on_air_month":
+            return {v: _month_label(v, "Assigned" if self._own_id is not None else "On air", "No date") for v in values}
         return {v: str(v) for v in values}
 
     def _names(self, model, ids: list) -> dict:
@@ -681,11 +703,11 @@ def _month_key(period: tuple[int, int] | None) -> str | None:
     return None if period is None else f"{period[0]}-{period[1]:02d}"
 
 
-def _month_label(key: str | None) -> str:
+def _month_label(key: str | None, verb: str = "Done", undated: str = "No DT date") -> str:
     if not key:
-        return "No DT date"
+        return undated
     year, _, month = key.partition("-")
-    return f"Done in {jalali.month_name(int(month))} {year}"
+    return f"{verb} in {jalali.month_name(int(month))} {year}"
 
 
 def _typed(key: str, value: str | None) -> object:

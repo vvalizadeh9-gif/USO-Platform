@@ -9,13 +9,13 @@ import { useAuth } from '../../../context/AuthContext'
 import { FEATURE, can } from '../../../lib/access'
 import DetailsPanel from './DetailsPanel'
 import DtFilters from './DtFilters'
-import MonthStatus from './MonthStatus'
-import ReasonsCard from './ReasonsCard'
+import ChartCard from './ChartCard'
+import MonthStrip from './MonthStrip'
 import Tiles from './Tiles'
-import { GapCard, ProgressCard } from './TrendCards'
-import { reasonTable, tilesOf } from './board'
+import WaitingCard from './WaitingCard'
+import { dataFrom, tilesOf } from './board'
 import { useFetch } from './hooks'
-import { OTHERS, allYearsMonth, doneInMonth, monthModel, problematic, scopeParams, totalSelection } from './model'
+import { allYearsMonth, doneInMonth, monthModel, onAirInMonth, scopeParams, totalSelection } from './model'
 import '../../../styles/explorer-pages.css'
 import '../../../styles/dt-board.css'
 
@@ -31,6 +31,7 @@ export default function DtDashboard() {
   const { unit, scope } = page
   const { data, error, reload } = useFetch('/drive-test/dashboard', scopeParams(scope))
   const [drill, setDrill] = useState(null)
+  const from = data && dataFrom(data)
   const { busy, save } = useFileExport()
   const mayExport = can(user, FEATURE.EXPORTS)
   const close = useCallback(() => setDrill(null), [])
@@ -42,6 +43,7 @@ export default function DtDashboard() {
       title="Drive test"
       className="db-page xp-filters-page"
       into={SITE_LIST}
+      switcher={from && <p className="db-from">Data of {from}</p>}
       note={data?.status_today_only ? 'Pending as of today' : undefined}
       filters={<DtFilters units={UNITS} data={data} isContractor={isContractor} {...page} />}
       onExport={mayExport ? exportAll : undefined}
@@ -58,18 +60,16 @@ export default function DtDashboard() {
   )
 }
 
-/** The totals, the status of one month, the gap and the progress, and why sites
- * are problematic, all on the same 1/3 and 2/3. What is on the page follows
- * `data`, so it stays whole while a new filter loads. */
+/** The totals, one chart, the month chosen in it and what waits, all on the same
+ * 1/3 and 2/3. What is on the page follows `data`, so it stays whole while a new
+ * filter loads. */
 function Board({ data, page, isContractor, onOpen, paused }) {
   const { unit, month, setMonth, setYear } = page
   const { periods } = data
   const allYears = data.year == null
-  const past = data.status_today_only
   const focus = resolveFocus(monthIndex(month, periods), periods)
   const model = useMemo(() => monthModel(data, unit), [data, unit])
   const tiles = useMemo(() => tilesOf(data), [data])
-  const table = useMemo(() => reasonTable(data, unit), [data, unit])
 
   const step = useCallback((by) => {
     setMonth(periodKey(periods[Math.max(0, Math.min(periods.length - 1, focus + by))]))
@@ -78,17 +78,19 @@ function Board({ data, page, isContractor, onOpen, paused }) {
 
   const shown = allYears ? allYearsMonth(data, unit) : model.months[focus]
   const pick = (i) => (allYears ? setYear(String(periods[i].year)) : setMonth(periodKey(periods[i])))
-  const chart = { model, focus: allYears ? -1 : focus, onPick: pick }
+  const opens = {
+    // A contractor's new sites are counted by its basket, which the panel has no filter for.
+    ...(!allYears && !model.basket && { came: () => onOpen({ root: 'onair', filters: [onAirInMonth(shown)] }) }),
+    ...(!allYears && { tested: () => onOpen({ root: 'dtdone', filters: [doneInMonth(shown)] }) }),
+    ...((shown.open || allYears) && { close: () => onOpen(totalSelection('pending')) }),
+  }
   return (
-    <div className={`db-board${isContractor ? ' is-own' : ''}`} data-testid="dt-dashboard">
+    <div className="db-board" data-testid="dt-dashboard">
       <Tiles {...tiles} onOpen={(key) => onOpen(totalSelection(key))} />
-      <MonthStatus month={shown} model={model} unit={unit} canPrev={focus > 0} canNext={focus < periods.length - 1} onStep={step}
-        onTested={allYears ? undefined : () => onOpen({ root: 'dtdone', filters: [doneInMonth(shown)] })}
-        onPending={shown.open || allYears ? () => onOpen(totalSelection('pending')) : undefined} />
       {/* What is on air is not a contractor's own number, so it has no gap. */}
-      {!isContractor && <GapCard {...chart} year={data.year} />}
-      <ProgressCard {...chart} allYears={allYears} />
-      <ReasonsCard table={table} unit={unit} past={past} onOpen={(key) => onOpen(problematic(key === OTHERS ? undefined : key))} />
+      <ChartCard model={model} year={data.year} hasGap={!isContractor} focus={allYears ? -1 : focus} onPick={pick} />
+      <MonthStrip month={shown} model={model} today={data.today} unit={unit} opens={opens} />
+      <WaitingCard data={data} unit={unit} onOpen={onOpen} />
     </div>
   )
 }

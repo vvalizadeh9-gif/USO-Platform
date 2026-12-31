@@ -46,6 +46,7 @@ from app.services.action_queues.types import (
     PendingItem,
     SlaKind,
 )
+from app.services.data_date import cpm_imported_at
 
 #: How many owners a row names before "+N".
 MAX_OWNERS = 2
@@ -306,7 +307,7 @@ def build(db: Session, user: User, now: datetime | None = None) -> dict:
         "plan": _plan(db, user, role, today),
         "app_badges": _badges(tickets),
         "progress": home_progress.build(ctx, role),
-        "cpm_imported_at": _cpm_imported_at(db),
+        "cpm_imported_at": cpm_imported_at(db),
         # Counted like a card's rows, shown on none: a page's own number for
         # its rail badge and header (types.RAIL_QUEUES; UEP-16 Filing), and
         # the queues hidden from Home (types.HOME_HIDDEN; UEP-73 Assign).
@@ -360,15 +361,6 @@ def _done_weeks(done_days: dict[date, int] | None, today: date) -> dict:
         "done_this_week": sum(n for d, n in done_days.items() if start <= d <= today),
         "done_last_week": sum(n for d, n in done_days.items() if last <= d < start),
     }
-
-
-def _cpm_imported_at(db: Session) -> datetime | None:
-    """When the last CPM workbook was imported (the footer's data freshness)."""
-    from sqlalchemy import func, select
-
-    from app.models.acceptance import CpmImportBatch
-
-    return db.execute(select(func.max(CpmImportBatch.created_at))).scalar()
 
 
 def _add_case_meta(ctx: QueueContext, tickets: list[dict]) -> None:
