@@ -9,15 +9,14 @@ import { STOPS, amount, groupedReasons, legendOf, reasonsOf, unitWord, waitingOf
 
 /** Why not done: one card per stop, its reasons and how long they have waited. */
 export default function WhyView({ columns, own, onOpen }) {
-  const [waiting, setWaiting] = useState(false)
   return (
-    <div className={`st-stops${waiting ? '' : ' is-short'}`}>
-      {STOPS.map((stop) => <StopCard key={stop.key} stop={stop} column={columns[stop.key]} own={own} onOpen={onOpen} waiting={waiting} onWaiting={() => setWaiting(!waiting)} />)}
+    <div className="st-stops">
+      {STOPS.map((stop) => <StopCard key={stop.key} stop={stop} column={columns[stop.key]} own={own} onOpen={onOpen} />)}
     </div>
   )
 }
 
-function StopCard({ stop, column, own, onOpen, waiting, onWaiting }) {
+function StopCard({ stop, column, own, onOpen }) {
   const [picked, setPicked] = useState(null)
   const clear = useCallback(() => setPicked(null), [])
   const openRef = useRef(null)
@@ -39,19 +38,19 @@ function StopCard({ stop, column, own, onOpen, waiting, onWaiting }) {
     <InsightsCard area={own && stop.key === 'dt' ? 'stop is-wide-names' : 'stop'} title={stop.title} sub={amount(total, unit)}
       tools={total > 0 && <RoundButton ref={openRef} glyph="arrow" label={`See who holds ${line ? name : `the ${fmtCount(total)} ${unitWord(total, unit)}`}`} onClick={open} />}>
       {total > 0
-        ? <Reasons lines={lines} line={line} words={wordsOf(stop, own)} onPick={(key) => setPicked(key === picked ? null : key)} onUnpick={unpick} waiting={waiting || line != null} onWaiting={onWaiting} />
+        ? <Reasons lines={lines} line={line} words={wordsOf(stop, own)} onPick={(key) => setPicked(key === picked ? null : key)} onUnpick={unpick} />
         : <p className="st-none"><Glyph name="tick" size={28} /><b>Nothing is waiting here</b></p>}
     </InsightsCard>
   )
 }
 
-function Reasons({ lines, line, words, onPick, onUnpick, waiting, onWaiting }) {
+function Reasons({ lines, line, words, onPick, onUnpick }) {
   const bands = waitingOf(line ? [line] : lines, words)
   return (
     <>
       <RankedLines lines={groupedReasons(lines, words)} selected={line?.key ?? null} onSelect={onPick} />
-      {line ? <h3>Waiting time</h3> : <button type="button" className="st-fold" aria-expanded={waiting} onClick={onWaiting}>Waiting time<Glyph name="chevron" size={14} /></button>}
-      {waiting && <AgeColumns bands={bands} />}
+      <h3>Waiting time</h3>
+      <AgeColumns bands={bands} />
       {line ? (
         <p className="ik-legend">
           <button type="button" className="ik-chip" aria-label={`${line.name}, show every reason again`} onClick={onUnpick}>

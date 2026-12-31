@@ -41,7 +41,7 @@ async function open(query = '', role = 'PM') {
     </ToastProvider>,
   )
   await screen.findByTestId('total-dt')
-  if (/type=|contractor=/.test(query)) await waitFor(() => expect(list()).not.toHaveTextContent('Loading'))
+  await waitFor(() => expect(list()).not.toHaveTextContent('Loading'))
 }
 const list = () => screen.getByRole('region', { name: 'Activity list' })
 const button = (name) => screen.getByRole('button', { name })
@@ -76,9 +76,9 @@ describe('the table', () => {
   it('lists everyone, most drive tests first, and sorts by any title', async () => {
     const user = userEvent.setup()
     await open()
-    expect(names()).toEqual(['Kavir Towers', 'Zagros Netco', 'Pishro Fan', 'Arvand Tel', 'No contractor'])
+    expect(names()).toEqual(['Kavir Towers', 'Zagros Netco', 'Pishro Fan', 'Arvand Tel', 'No contractor', 'Total'])
     await user.click(within(screen.getByRole('table')).getByRole('button', { name: 'Contractor' }))
-    expect(names()).toEqual(['Arvand Tel', 'Kavir Towers', 'Pishro Fan', 'Zagros Netco', 'No contractor'])
+    expect(names()).toEqual(['Arvand Tel', 'Kavir Towers', 'Pishro Fan', 'Zagros Netco', 'No contractor', 'Total'])
   })
 
   it('groups again, and drops a filter of the old grouping', async () => {
@@ -91,7 +91,7 @@ describe('the table', () => {
 })
 
 describe('a number', () => {
-  it('opens the list of it; the same one, the chip and Escape clear it', async () => {
+  it('filters the list only; the same one, the chip and Escape clear it', async () => {
     const user = userEvent.setup()
     await open()
     const ict = () => button(/^Kavir Towers, ICT approved/)
@@ -100,11 +100,8 @@ describe('a number', () => {
     await waitFor(() => expect(calls('feed').at(-1)).toEqual({ period: 'day', type: 'ict', contractor: 'Kavir Towers' }))
     expect(calls('summary')).toHaveLength(1)
     expect(ict()).toHaveAttribute('aria-pressed', 'true')
-    await waitFor(() => expect(within(list()).getAllByRole('listitem').length).toBeGreaterThan(0))
     await user.click(ict())
     expect(where()).toBe('')
-    // The list opens with a number, and closes with it.
-    expect(screen.queryByRole('region', { name: 'Activity list' })).toBeNull()
 
     await user.click(screen.getByTestId('total-filed'))
     await user.click(button('Filed. Show everything'))
@@ -118,10 +115,10 @@ describe('a number', () => {
 describe('the list', () => {
   it('counts new work every minute, and brings it in with the cards on a click', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
-    await open('?period=week&type=dt')
+    await open('?period=week')
     expect(screen.queryByText(/new, show/)).toBeNull()
     await act(() => vi.advanceTimersByTimeAsync(60_000))
-    expect(calls('feed/new')).toEqual([{ period: 'week', type: 'dt', since: expect.any(String) }])
+    expect(calls('feed/new')).toEqual([{ period: 'week', since: expect.any(String) }])
     expect(calls('feed')).toHaveLength(1)
     fireEvent.click(await screen.findByRole('button', { name: '2 new, show' }))
     await waitFor(() => expect(calls('feed')).toHaveLength(2))
@@ -131,16 +128,16 @@ describe('the list', () => {
 
   it('does not look for new work in a past period', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
-    await open('?from=2026-11-27&type=dt')
+    await open('?from=2026-11-27')
     await act(() => vi.advanceTimersByTimeAsync(120_000))
     expect(calls('feed/new')).toHaveLength(0)
   })
 
   it('shows more, and opens a filing in place', async () => {
     const user = userEvent.setup()
-    await open('?type=ict')
+    await open()
     await user.click(button('Show more'))
-    await waitFor(() => expect(within(list()).getAllByRole('listitem')).toHaveLength(60))
+    await waitFor(() => expect(within(list()).getAllByRole('listitem')).toHaveLength(48))
     await user.click(within(list()).getAllByRole('button', { name: /18 villages/ })[0])
     expect(within(list()).getByText('Letter 1405/2300')).toBeVisible()
     expect(within(list()).getByRole('link', { name: '2310000' })).toHaveAttribute('href', expect.stringContaining('500'))
@@ -149,7 +146,7 @@ describe('the list', () => {
   it('says when it did not load, and tries again', async () => {
     const user = userEvent.setup()
     api.get.mockImplementation((path, config) => (path.endsWith('/feed') ? Promise.reject(new Error('down')) : answer(path, config)))
-    await open('?type=dt')
+    await open()
     await screen.findByText(/The list did not load/)
     api.get.mockImplementation(answer)
     await user.click(button('Try again'))

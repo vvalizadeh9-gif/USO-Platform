@@ -16,7 +16,7 @@ question. UEP-48 makes it one flat list of eight pages (Vahid, 10–11 Dec 2026)
 | 5 | Activity | `/reports/activity` | Who did what, by day, week or month? (UEP-78) | `insights_activity` |
 | 6 | Ranking | `/reports/ranking` | Who is ahead of their peers, by quantity, percentage and grade? (UEP-79) | `insights_ranking` |
 | 7 | Month book | `/reports/month-book` | What did each month deliver, frozen as it was? | any KPI page, PM and Viewer |
-| 8 | Status › Missing approvals (Lifecycle gaps; its own page on phones and for someone without Status) | `/reports/status?tab=missing`, `/reports/gaps` | Where are villages stuck between the drive test and the two approvals, and who holds them? (UEP-80) | `lifecycle_gaps` |
+| 8 | Lifecycle gaps | `/reports/gaps` | Where are villages stuck between the drive test and the two approvals, and who holds them? (UEP-80) | `lifecycle_gaps` |
 | 9 | Budget | `/reports/budget` | How far did the allocated budget of each year get, what is missing, and what moved to another year? (UEP-92, `pages/budget/`) | `insights_budget`; its Sources tab `budget_sources` |
 
 Admin gets **User activity** (`/admin/activity`, feature `user_activity`, PM and

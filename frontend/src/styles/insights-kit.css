@@ -749,10 +749,3 @@ html[data-uep-motion='reduce'] :is(.ik-side, .ik-page, .ik-drawer-root, .ik-tip)
   .ik-card.is-trend header .ik-legend { order: 1; width: 100%; margin-left: 0; }
   .ik-board { flex: none; grid-template: 272px 208px 224px / minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: 'trend trend' 'month wait' 'why why'; }
 }
-
-/* Totals with one number each; the other unit is on the page's switch. */
-.ik-totals.is-thin { height: calc(var(--tile) + 22px); }
-.is-thin .ik-total { justify-content: center; padding-block: 0; }
-.is-thin .ik-total-value b { color: var(--uep-hm-sub); font-size: 13px; font-weight: var(--uep-weight-medium); }
-/* The month as steps comes with a press on its column. */
-.ik-board:not(:has(> .is-month)) { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: 'trend trend' 'wait why'; }

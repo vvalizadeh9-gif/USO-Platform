@@ -35,8 +35,8 @@ export default function PlaceCard({ layer, layers, place, data, shapes, names, p
           <span /><span>Villages</span><span>Sites</span>
           <span className="im-national">{place && <><i />{names.national}</>}</span>
         </p>
-        {place && <p className="im-step"><span>{names.total}</span><Sizes size={sizeOf(source, 'total')} /></p>}
-        {(place ? layers : layers.filter((step) => step.key === layer.key)).map((step) => (
+        <p className="im-step"><span>{names.total}</span><Sizes size={sizeOf(source, 'total')} /></p>
+        {layers.map((step) => (
           <Step key={step.key} step={step} row={source} national={place ? figuresOf(data.total, step.key).rate : null}
             nationalName={names.national} pressed={step.key === layer.key} onClick={() => onLayer(step.key)} />
         ))}

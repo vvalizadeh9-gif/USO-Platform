@@ -5,11 +5,10 @@ import { fmtCount } from '../../../components/insights-kit/format'
 
 // ----- The page's words ---------------------------------------------------
 
-export const viewsFor = (own, seesGaps = true) => [
+export const viewsFor = (own) => [
   { value: 'why', label: 'Why not done' },
   { value: 'holders', label: 'Who holds it' },
   { value: 'national', label: own ? 'By province' : 'Against national' },
-  ...(seesGaps ? [{ value: 'missing', label: 'Missing approvals' }] : []),
 ]
 /** An old or unknown `?tab=` opens the first view. */
 export const viewOf = (value) => (viewsFor(false).some((v) => v.value === value) ? value : 'why')

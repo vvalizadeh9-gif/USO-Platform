@@ -30,13 +30,13 @@ Weeks run Saturday to Friday. Friday is the weekend. Months are Shamsi.
 ## Who did what
 
 Group by **Contractor**, **Coordinator** or **Province**. Everyone is listed,
-also with 0. Click a title to sort. A coordinator's
+also with 0. Click a title to sort; the Total stays in view. A coordinator's
 row is all the work in their provinces, so the table adds up to the totals. Work
 that belongs to nobody is the last row, for example "No contractor".
 
 ## The activity list
 
-It opens on the right when you click a number. Newest first. A filing or a decision for several villages is one
+Newest first, on the right. A filing or a decision for several villages is one
 line: click it to see the letter number and the village IDs. Click a drive test
 or a village to open its site. **Show more** brings older work. When the
 period holds today and something new happens, **N new, show** appears; the page
@@ -44,8 +44,8 @@ does not change until you click it.
 
 **Every number filters the list.** Click a total, a name or a number in the
 table and the list shows only that. ICT approved and CRA approved show the
-rejected ones too. Click it again, click the x, or press Esc to close the
-list. The totals and the table never change.
+rejected ones too. Click it again, click the x, or press Esc to see everything.
+The totals and the table never change.
 
 ## Excel
 

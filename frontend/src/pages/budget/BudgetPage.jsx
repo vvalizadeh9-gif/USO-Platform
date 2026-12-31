@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import InsightsCard, { RoundButton } from '../../components/insights-kit/InsightsCard'
+import InsightsCard from '../../components/insights-kit/InsightsCard'
 import InsightsPage from '../../components/insights-kit/InsightsPage'
 import { InsightsFailed } from '../../components/insights-kit/PageStates'
 import SelectField from '../../components/insights-kit/SelectField'
@@ -43,20 +43,18 @@ function Figures({ data, view }) {
   const { rows, steps, years } = model
   const [year, setYear] = useState(() => firstYear(data))
   const [on, setOn] = useState(TICKED)
-  // The account of one year opens with a press on that year.
-  const [isOpen, setOpen] = useState(false)
-  const at = Math.max(0, years.indexOf(year)), shared = { year: isOpen ? years[at] : null, onYear: (next) => { setOpen(!(isOpen && next === years[at])); setYear(next) } }
+  const at = Math.max(0, years.indexOf(year)), shared = { year: years[at], onYear: setYear }
   return (
     <>
       <Totals model={model} />
       {view === 'provinces' ? <ProvincesView {...model} /> : (
-        <div className={`bu-board${isOpen ? '' : ' is-whole'}`}>
+        <div className="bu-board">
           {view === 'years'
             ? <YearsCard {...model} {...shared} on={on} onTick={(key) => setOn((now) => ({ ...now, [key]: !now[key] }))} />
             : <MovesCard rows={rows} {...shared} />}
-          {isOpen && <InsightsCard area="held" title={String(years[at])} tools={<RoundButton glyph="close" label="Close the year" onClick={() => setOpen(false)} />}>
+          <InsightsCard area="held" title={String(years[at])}>
             <YearAccount key={at} row={rows[at]} extra={steps.extra.air[at]} assigned={steps.years.asg[at]} />
-          </InsightsCard>}
+          </InsightsCard>
         </div>
       )}
     </>
@@ -89,9 +87,9 @@ export default function BudgetPage() {
   const mayExport = can(user, FEATURE.EXPORTS) && data?.ready && !sources
   const denied = error?.response?.status === FORBIDDEN
   return (
-    <InsightsPage title="Budget" note={sources ? undefined : `Trillion rial (T), ${DATES.find((d) => d.value === date).label.toLowerCase()}`} className="bu-page"
+    <InsightsPage title="Budget" note="Trillion rial (T)" className="bu-page"
       switcher={<WordSwitch label="View" options={seesSources ? [...VIEWS, SOURCES] : VIEWS} value={view} onChange={setView} />}
-      filters={sources && (
+      filters={!sources && (
         <>
           <SelectField label="Price date" options={DATES} value={date} onChange={setDate} changed={date !== 'onair'} />
           <SelectField label="Price of the sites that move to the next year" options={MOVED} value={moved} onChange={setMoved} changed={moved !== 'new'} />

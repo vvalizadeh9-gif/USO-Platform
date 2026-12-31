@@ -211,8 +211,7 @@ export const APPS = Object.freeze([
       { id: 'map', label: 'Map', route: '/reports/map', need: F.INSIGHTS_MAP, icon: 'map', description: 'ICT and CRA approval on the map' },
       { id: 'activity', label: 'Activity', route: '/reports/activity', need: F.INSIGHTS_ACTIVITY, icon: 'activity', description: 'The work done, day by day' },
       { id: 'ranking', label: 'Ranking', route: '/reports/ranking', need: F.INSIGHTS_RANKING, icon: 'ranking', description: 'Quantity, percentage and grade, league by league' },
-      // On the computer a view of Status, Missing approvals; its own page for who has no Status.
-      { id: 'gaps', label: 'Lifecycle gaps', route: '/reports/gaps', need: F.LIFECYCLE_GAPS, icon: 'gaps', inside: F.INSIGHTS_STATUS, description: 'Where approvals are still waiting' },
+      { id: 'gaps', label: 'Lifecycle gaps', route: '/reports/gaps', need: F.LIFECYCLE_GAPS, icon: 'gaps', description: 'Where approvals are still waiting' },
       { id: 'contractors', label: 'Contractors', route: '/reports/contractors', need: F.INSIGHTS_CONTRACTORS, icon: 'contractors', computerOnly: true, description: 'Progress, late work and months of each contractor' },
       { id: 'budget', label: 'Budget', route: '/reports/budget', need: F.INSIGHTS_BUDGET, icon: 'budget', description: 'Allocated budget against assigned, used, accepted and depreciated' },
     ],
@@ -269,7 +268,7 @@ const offered = (need, user) => meets(user, need, { offered: true })
  * the signed-in user (with `access` from GET /me/access). */
 export function appsFor(user) {
   const apps = APPS.filter((app) => offered(app.need, user))
-    .map((app) => ({ ...app, pages: app.pages.filter((p) => offered(p.need, user) && !(p.inside && offered(p.inside, user)) && !p.notFor?.includes(user?.role?.name)) }))
+    .map((app) => ({ ...app, pages: app.pages.filter((p) => offered(p.need, user) && !p.notFor?.includes(user?.role?.name)) }))
     .filter((app) => app.pages.length > 0)
   // A page that is also in the Admin app is listed under Data only for someone who has no Admin app.
   const adminRoutes = new Set((apps.find((x) => x.id === 'admin')?.pages || []).map((p) => splitRoute(p.route).path))

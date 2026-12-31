@@ -12,7 +12,10 @@ Beside the title, choose the step: **On air**, **Drive test**, **ICT**, **CRA**
 or **Both** (ICT and CRA). The CRA step is drawn by CRA region, the others by
 province.
 
-At the right, choose **Done** or **Pending**: what is finished, or what is left.
+At the right, two switches:
+
+* **Done** or **Pending**: what is finished, or what is left.
+* **%** or **Qty**: the share, or the number.
 
 The share is out of the step before: on air of all sites, drive test done of the
 on-air sites, and the approvals of the drive-tested villages. The darker the

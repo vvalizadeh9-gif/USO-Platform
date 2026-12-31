@@ -10,7 +10,6 @@ import { signIn } from './mockApi.js'
 
 const ACTIVITY = '/reports/activity'
 const PROVINCES = `${ACTIVITY}?period=month&lens=province`
-const ICT = `${ACTIVITY}?type=ict`
 const VIEWS = [
   { name: 'day', path: ACTIVITY },
   { name: 'month-provinces', path: PROVINCES },
@@ -33,8 +32,7 @@ async function open(page, path = ACTIVITY, { errors = [], user = PM } = {}) {
   })
   await page.goto(path)
   await expect(page.getByTestId('total-dt')).toBeVisible()
-  // The list is there once a number is picked.
-  if (/[?&](type|contractor)=/.test(path)) await expect(page.getByRole('group', { name: 'Activities, scrolls' })).toHaveAttribute('aria-busy', 'false')
+  await expect(page.getByRole('group', { name: 'Activities, scrolls' })).toHaveAttribute('aria-busy', 'false')
   await expect(page.locator('.ik-page')).not.toHaveClass(/is-entering/)
 }
 
@@ -106,20 +104,21 @@ test.describe('Activity', () => {
     await expect(page).toHaveURL(/\/reports\/activity$/)
   })
 
-  test('the table sorts, and keeps its titles in view', async ({ page }) => {
+  test('the table sorts, and keeps its titles and total in view', async ({ page }) => {
     await open(page, PROVINCES)
     await page.getByRole('columnheader', { name: /^Province/ }).getByRole('button').click()
     await expect(page.getByRole('row').nth(1)).toContainText('Alborz')
     await page.locator('.ik-table').evaluate((el) => { el.scrollTop = el.scrollHeight })
     await expect(page.getByRole('rowheader', { name: 'No province' })).toBeInViewport()
     await expect(page.getByRole('columnheader', { name: /^Drive-tested/ })).toBeInViewport()
+    await expect(page.getByRole('rowheader', { name: 'Total' })).toBeInViewport()
   })
 
   test('the list brings older work, and a filing opens in place', async ({ page }) => {
-    await open(page, ICT)
+    await open(page)
     await expect(list(page).getByRole('listitem')).toHaveCount(30)
     await list(page).getByRole('button', { name: 'Show more' }).click()
-    await expect(list(page).getByRole('listitem')).toHaveCount(60)
+    await expect(list(page).getByRole('listitem')).toHaveCount(48)
     await list(page).getByRole('button', { name: /18 villages/ }).first().click()
     await expect(list(page).getByText(/^Letter 1405\//)).toBeVisible()
     await expect(list(page).getByRole('link', { name: 'No village ID' })).toBeVisible()
@@ -127,7 +126,7 @@ test.describe('Activity', () => {
   })
 
   test('new work is counted, and shown when asked for', async ({ page }) => {
-    await open(page, ICT)
+    await open(page)
     await page.evaluate(() => window.dispatchEvent(new Event('focus')))
     const news = list(page).getByRole('button', { name: '2 new, show' })
     await news.click()
@@ -142,8 +141,6 @@ test.describe('Activity', () => {
       await open(page, path, { user })
       expect(await violations(page)).toEqual([])
     }
-    await page.goto('about:blank')
-    await open(page, ICT)
     await list(page).getByRole('button', { name: /villages/ }).first().click()
     await page.evaluate(() => window.dispatchEvent(new Event('focus')))
     await expect(list(page).getByRole('button', { name: '2 new, show' })).toBeVisible()

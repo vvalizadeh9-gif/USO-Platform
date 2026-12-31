@@ -86,7 +86,6 @@ test('the ticks, the design and the year work by keyboard and stay together', as
 
 test('the price filters ask the server again', async ({ page }) => {
   const { sent } = await open(page)
-  await tab(page, 'Sources')
   await page.getByRole('button', { name: /Price date/ }).click()
   await page.getByRole('option', { name: 'Price by assignment date' }).click()
   await expect.poll(() => sent.at(-1).search).toBe('?price_date=assigned&moved=new')
