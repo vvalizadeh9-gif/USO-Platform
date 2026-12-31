@@ -98,7 +98,6 @@
 /* An app and its pages are one group, laid out as in the framed pages' side bar. */
 .uep-rail-group { display: flex; flex-direction: column; gap: 2px; }
 .uep-rail-group .uep-rail-head { padding: 0 5px; margin: 8px 0 4px; font: var(--uep-weight-semibold) var(--uep-t-16)/20px var(--uep-font-title); }
-.uep-rail-head .uep-app-tile { border-radius: var(--uep-hm-r-label); --glyph-tile: var(--uep-chrome-solid); color: var(--uep-chrome-solid-ink); }
 .uep-rail-items {
   display: flex; flex-direction: column;
 }
@@ -130,7 +129,7 @@
 /* MTN yellow: only here and on the logo. */
 .uep-rail-item.is-active { background: var(--uep-chrome-brand-bg); color: var(--uep-chrome-brand-ink); font-weight: var(--uep-weight-semibold); }
 .uep-rail-row-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.uep-rail-glyph { flex: none; width: 16px; height: 16px; display: grid; place-items: center; }
+.uep-rail-glyph { flex: none; width: 20px; height: 20px; display: grid; place-items: center; }
 .uep-rail-count { flex: none; font-size: var(--uep-t-14); font-weight: var(--uep-weight-semibold); color: var(--uep-chrome-ink); }
 .uep-rail-count.is-muted { color: var(--uep-chrome-mute); font-weight: var(--uep-weight-regular); }
 .uep-rail-count.is-late,

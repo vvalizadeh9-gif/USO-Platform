@@ -142,7 +142,7 @@ describe('Drive test rail without Dashboard', () => {
     for (const role of ['PM', 'Coordinator', 'Contractor', 'RegionalManager', 'Viewer', 'CpgPower']) {
       const apps = appsFor(role)
       const rollout = apps.filter((a) => a.group === 'rollout')
-      expect(rollout[0]).toMatchObject({ id: 'explorer', name: 'Explorer', icon: 'search--locate' })
+      expect(rollout[0]).toMatchObject({ id: 'explorer', name: 'Explorer', icon: 'explorer' })
       expect(rollout[0].pages).toEqual([expect.objectContaining({ label: 'Explorer', route: '/explorer' })])
       expect((apps.find((a) => a.id === 'drive-test')?.pages ?? []).map((p) => p.id)).not.toContain('explorer')
     }
@@ -179,7 +179,7 @@ describe('Acceptance rail', () => {
     const dt = appsFor('PM').find((a) => a.id === 'drive-test')
     const ids = dt.pages.map((p) => p.id)
     expect(ids.indexOf('submissions')).toBe(ids.indexOf('dt-tests') + 1)
-    expect(dt.pages.find((p) => p.id === 'submissions')).toMatchObject({ section: 'Drive test', route: '/submissions', queues: ['submit_to_ict'], icon: 'submit' })
+    expect(dt.pages.find((p) => p.id === 'submissions')).toMatchObject({ section: 'Drive test', route: '/submissions', queues: ['submit_to_ict'], icon: 'submissions' })
     expect(locate(appsFor('PM'), '/submissions/batches/40', '').app.id).toBe('drive-test')
     expect(appsFor('Contractor').find((a) => a.id === 'drive-test').pages.map((p) => p.id)).not.toContain('submissions')
   })

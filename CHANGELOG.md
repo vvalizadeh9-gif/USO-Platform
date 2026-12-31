@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **UEP-118: UEP's own icons.** User note: "it should be telecom base, exactly match with the data inside", "user must understand what is it in one shot"
+  - **The eight apps have icons in full colour**: Home, Explorer, Drive test, Acceptance, Monthly plan, Insights, Data and Admin. The same drawing on Home, in the side bar, in the app launcher and on the phone.
+  - **Every page has its own line icon** in the side bar, in one colour. The object says what the page is about (test car, health check clipboard, ministry, scales), and the badge what is done there (assign, review, send). Before, many pages shared a picture.
+  - The search and Access use the same drawings. Arrows, close, search and other controls are as they were.
+  - **Deploy:** frontend image only; no migration, no environment change.
+
 - **UEP-117: CPM changes by stage.** User note: "all stages before on air it is ok, and automatically should be changed in UEP, we just needs to be informed but for on air and after on air, we should know what happened", "right now i should check each site id manually"
   - **Before on air, by itself.** On a site in design, site survey, digging, foundation and curing or tower installation, a new technology, village or site type goes into UEP with the file. A site that is no longer in the CPM leaves UEP, and *Bring it back* returns it with all it held.
   - **On air, the PM answers.** A site is on air when UEP or the new file says so, or when it has a drive test. All that changed on one site is one answer: Take or Keep ours.

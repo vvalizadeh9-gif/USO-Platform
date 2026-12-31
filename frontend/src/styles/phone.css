@@ -61,7 +61,7 @@
 .pn-tabs { flex: none; position: relative; z-index: 4; display: flex; padding: 8px 8px calc(var(--sb) + 6px); background: var(--uep-hm-card); box-shadow: 0 -1px 0 var(--uep-hm-line); }
 .pn-tabs a { flex: 1; display: grid; justify-items: center; gap: 2px; font-size: 0.875rem; line-height: 1rem; font-weight: 600; color: var(--uep-hm-sub); white-space: nowrap; }
 .pn-tabs svg { width: 24px; height: 24px; }
-.pn-tabs span { --glyph-tile: var(--uep-hm-card); position: relative; display: grid; place-items: center; width: 56px; height: 32px; border-radius: var(--uep-pn-r-16); }
+.pn-tabs span { position: relative; display: grid; place-items: center; width: 56px; height: 32px; border-radius: var(--uep-pn-r-16); }
 .pn-tabs [aria-current] { color: var(--uep-hm-ink); }
 .pn-tabs [aria-current] span { background: var(--uep-hm-yellow); }
 [data-os=ios] .pn-tabs { margin: 0 16px max(12px, var(--sb)); padding: 5px; border-radius: var(--uep-pn-r-34); box-shadow: var(--uep-pn-shadow); }
@@ -102,8 +102,10 @@
 .pn-fit>.pn-grow { flex: 1; display: flex; flex-direction: column; min-height: 150px; }
 .pn-grid { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; gap: 12px; }
 .pn-fit>.pn-grid:not(.is-short) { flex: 1; }
-.pn-glyph { --glyph-tile: var(--tile); --ik-tile: var(--tile); --tone: var(--uep-app-drive-test); --tile: color-mix(in srgb, var(--tone) 13%, var(--uep-hm-card)); flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--uep-pn-r-12); background: var(--tile); color: var(--tone); }
+.pn-glyph { --ik-tile: var(--tile); --tone: var(--uep-app-drive-test); --tile: color-mix(in srgb, var(--tone) 13%, var(--uep-hm-card)); flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--uep-pn-r-12); background: var(--tile); color: var(--tone); }
 .pn-glyph svg { display: block; width: 23px; height: 23px; }
+.pn-glyph.is-app { background: none; }
+.pn-glyph.is-app svg { width: 100%; height: 100%; }
 .pn-glyph .ik-badge { stroke: var(--tile); fill: currentColor; }
 .pn-glyph .ik-badge-mark { stroke: var(--uep-hm-card); }
 .pn-glyph.is-solid .ik-badge-mark { stroke: var(--tone); }
@@ -475,7 +477,7 @@ p.pn-pads { padding: 4px 20px 8px; }
   .pn-fit>.pn-phase { padding-block: 8px 6px; }
   .pn-phase h2 { line-height: 1.375rem; }
   .pn-phase .pn-glyph { width: 28px; height: 28px; }
-  .pn-phase .pn-glyph svg { width: 18px; height: 18px; }
+  .pn-phase .pn-glyph:not(.is-app) svg { width: 18px; height: 18px; }
   .pn-totals .pn-glyph { width: 32px; height: 32px; }
   .pn-totals .pn-glyph svg { width: 20px; height: 20px; }
   .pn-cells b { font-size: 1.3125rem; line-height: 1.5625rem; }

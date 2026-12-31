@@ -1,5 +1,4 @@
 import { Link, useLocation } from 'react-router-dom'
-import { AppDrawing } from '../../components/AppGlyph'
 import { useAuth } from '../../context/AuthContext'
 import Symbol from '../kit/Symbol'
 import { tabsFor } from '../start'
@@ -19,7 +18,7 @@ export default function TabBar() {
     <nav className="pn-tabs" aria-label="Main">
       {tabs.map(({ id, name, to }) => (
         <Link key={id} to={to} aria-current={id === on ? 'page' : undefined}>
-          <span>{id === 'home' ? <Symbol name="home" /> : <AppDrawing id={id} />}</span>{name}
+          <span><Symbol name={id} /></span>{name}
         </Link>
       ))}
     </nav>

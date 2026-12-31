@@ -1,16 +1,17 @@
-// The UEP icon set: Phosphor bold (MIT), one path each on a 256 grid, the same
-// line icons as the Insights, work and Admin pages (insights-kit/glyphs.js),
-// so an icon looks the same on every page. Nothing is fetched at run time.
+// The UEP icon set: the line icons of the Insights, work and Admin pages
+// (insights-kit/glyphs.js), so an icon looks the same on every page. A page or
+// an app has UEP's own drawing; the rest is Phosphor bold (MIT), one path each
+// on a 256 grid. Nothing is fetched at run time.
 import { GLYPHS } from './insights-kit/glyphs'
 
-/** Name → path. Every glyph, plus the purposes the `Icon` component names. */
+/** Name → path, or a drawing of art/pageIcons.js. Every glyph, plus the purposes the `Icon` component names. */
 export const ICONS = Object.freeze({
   ...GLYPHS,
   // Another name for a glyph.
   task: GLYPHS.acceptance,
   'cell-tower': GLYPHS.tests,
   'certificate--check': GLYPHS.seal,
-  'data--base': GLYPHS.database,
+  'data--base': GLYPHS.data,
   notification: GLYPHS.bell,
   'notification--new': GLYPHS.bellFill,
   'chevron--right': GLYPHS.chevron,
@@ -113,10 +114,10 @@ export const ICONS = Object.freeze({
 
 /**
  * @param {IconName} name
- * @returns {string} The icon's path.
+ * @returns {string | object} The icon's path, or its drawing (art/LineArt.jsx).
  */
 export function glyphFor(name) {
-  const path = Object.hasOwn(ICONS, name) ? ICONS[name] : null
-  if (!path) throw new Error(`Unknown icon "${name}"`)
-  return path
+  const glyph = Object.hasOwn(ICONS, name) ? ICONS[name] : null
+  if (!glyph) throw new Error(`Unknown icon "${name}"`)
+  return glyph
 }

@@ -235,10 +235,10 @@ describe('GlobalSearch', () => {
     })
 
     const icon = (name) => screen.getByRole('option', { name }).querySelector('.uep-search-tile svg').dataset.icon
-    expect(icon(/^TEH-001/)).toBe('cell-tower')
-    expect(icon(/Tehran-e Now/)).toBe('home')
-    expect(icon(/^Tehran,/)).toBe('location')
-    expect(icon(/Teh Towers/)).toBe('enterprise')
+    expect(icon(/^TEH-001/)).toBe('site')
+    expect(icon(/Tehran-e Now/)).toBe('village')
+    expect(icon(/^Tehran,/)).toBe('provinces')
+    expect(icon(/Teh Towers/)).toBe('contractors')
     expect(icon(/Search all sites/)).toBe('search')
   })
 })
@@ -249,11 +249,11 @@ describe('GROUP_LOOK', () => {
       find: 'search',
       here: 'location',
       pages: 'document',
-      sites: 'cell-tower',
-      villages: 'home',
-      provinces: 'location',
-      contractors: 'enterprise',
-      people: 'user',
+      sites: 'site',
+      villages: 'village',
+      provinces: 'provinces',
+      contractors: 'contractors',
+      people: 'people',
       all: 'search',
     })
   })

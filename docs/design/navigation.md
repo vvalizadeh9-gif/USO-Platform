@@ -34,7 +34,7 @@ header is the page.**
   `--uep-chrome-*` tokens; pages read the body class (other pages' content is light until their own
   design-system ticket). Home is light only and leaves the pick stored (UEP-73).
 - **Colour (UEP-49).** MTN neutrals (ink `#202020`, greys), soft charcoal in
-  dark. MTN yellow only on the logo and the current rail item; red only for late. App colours only on app icon tiles. Pressed
+  dark. MTN yellow only on the logo and the current rail item; red only for late. App colours only in the app icons. Pressed
   filter pills and the selected tab use neutral ink (`--uep-chrome-solid`);
   the focus ring is ink. Type is Inter at 400 and 600 only. A theme
   switch cross-fades the chrome in 150ms; all motion is off under reduced
@@ -126,7 +126,7 @@ do not stagger, and the loading line stands still at 40%.
 |---|---|
 | `id`, `name`, `description` | Identity and the one-line description |
 | `icon` | An icon name from `components/icons.js` |
-| `color`, `tint` | CSS custom properties for the tile and card-header tint |
+| `tint` | CSS custom property for the card-header tint |
 | `group` | `rollout`, `planning`, `insights` or `platform` |
 | `roles` | Who sees the app (absent: everyone) |
 | `pages[]` | `id`, `label`, `route`, `roles`, `queues`, `divider`, `also` |

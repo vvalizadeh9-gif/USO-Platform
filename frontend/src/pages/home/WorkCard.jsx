@@ -72,7 +72,7 @@ export function CardHeader({ groupKey, headingId, note }) {
   const openable = appsFor(user).find((a) => a.id === app.id)
   return (
     <header className="uh-card-head">
-      <AppGlyph app={app} solid />
+      <AppGlyph app={app} />
       <div>
         <h3 id={headingId}>{app.name}</h3>
         <p>{note}</p>

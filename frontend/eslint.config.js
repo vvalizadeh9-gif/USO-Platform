@@ -85,8 +85,9 @@ export default [
     },
   },
   {
-    // Map data, chart geometry and the token mirror may hold raw values.
-    files: ['src/design/tokens.js', 'src/pages/reports/coverageMap.js', '**/*.test.{js,jsx}', 'e2e/**'],
+    // Map data, chart geometry, the app icons' own colours and the token
+    // mirror may hold raw values.
+    files: ['src/design/tokens.js', 'src/components/art/AppArt.jsx', 'src/pages/reports/coverageMap.js', '**/*.test.{js,jsx}', 'e2e/**'],
     rules: { 'no-restricted-syntax': 'off' },
   },
 ]
