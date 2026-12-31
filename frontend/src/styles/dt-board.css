@@ -1,0 +1,151 @@
+/* ===================================================================
+   The Drive test dashboard (UEP-122), on the Insights frame
+   (insights-kit.css). Every class starts with db-. Light only.
+   One colour, one meaning: blue = on air, yellow = drive-tested, orange =
+   problematic or behind the plan, slate = waiting. Darker = waits longer.
+   Every row stands on the same 1/3 and 2/3.
+   =================================================================== */
+.db-page { --uep-ik-max: 1180px; }
+.ik-page.db-page { --gap: 12px; }
+.db-air { background: var(--uep-db-air); }
+.db-done { background: var(--uep-hm-yellow); }
+.db-pr { background: var(--uep-db-problem); }
+:is(.db-og, .db-wait) { background: var(--uep-db-wait); }
+:is(.db-ns, .db-pr-none, .db-og-none) { background: var(--uep-db-idle); }
+.db-pr-m1 { background: var(--uep-db-problem-1); }
+.db-pr-m2 { background: var(--uep-db-problem-2); }
+.db-pr-m3 { background: var(--uep-db-problem-3); }
+.db-og-m1 { background: var(--uep-db-wait-1); }
+.db-og-m2 { background: var(--uep-db-wait-2); }
+.db-og-m3 { background: var(--uep-db-wait-3); }
+.db-page .is-late { color: var(--uep-db-late); }
+.db-from { color: var(--uep-hm-ink); font-size: 12px; line-height: 18px; }
+
+.db-board { flex: none; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); }
+.db-page .ik-card { padding: 10px 16px 12px; }
+
+/* ---- Totals ---- */
+.db-totals { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: var(--gap); }
+.db-tiles { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); column-gap: 20px; }
+.db-totals-pending .db-tiles { column-gap: 34px; }
+.db-page .db-tile { position: relative; isolation: isolate; display: block; min-width: 0; padding: 0; border: 0; background: none; text-align: left; white-space: nowrap; }
+.db-tile::before { content: ''; position: absolute; z-index: -1; inset: -5px -8px; border-radius: var(--uep-hm-r-tile); transition: background-color var(--uep-hm-fast); }
+@media (hover: hover) { .db-tile:hover::before { background: var(--uep-db-over); } }
+.db-tile[data-sign]::after { content: attr(data-sign); position: absolute; top: 19px; left: -25px; width: 16px; color: var(--uep-hm-sub); font-size: 17px; line-height: 27px; text-align: center; }
+.db-name { display: flex; align-items: center; gap: 7px; line-height: 19px; }
+.db-name b { overflow: hidden; font-weight: var(--uep-weight-semibold); text-overflow: ellipsis; }
+.db-name i { flex: none; width: 10px; height: 10px; border-radius: var(--uep-ik-r-line); }
+.db-figure { display: flex; align-items: baseline; gap: 5px; color: var(--uep-hm-sub); line-height: 28px; }
+.db-figure strong { color: var(--uep-hm-ink); font: var(--uep-weight-semibold) 22px/28px var(--uep-font-title); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.db-figure > span { font-size: 12px; }
+.db-figure b { margin-left: auto; color: var(--uep-hm-ink); font-size: 15px; }
+.db-second { display: flex; justify-content: space-between; gap: 6px; color: var(--uep-hm-sub); font-size: 12px; line-height: 18px; }
+.db-split { display: flex; gap: 2px; height: 12px; margin-top: 9px; border-radius: var(--uep-hm-r-label); background: var(--uep-ik-off); overflow: hidden; }
+.db-split i { flex: 0 1 0; transition: flex-grow var(--uep-mo-chart) var(--uep-ease-calm); }
+
+/* ---- A card with tabs ---- */
+.db-page .ik-card > header { min-height: 30px; margin-bottom: 6px; }
+.db-tabs { display: flex; gap: 20px; }
+.db-page .db-tabs button { position: relative; padding: 0; border: 0; background: none; color: var(--uep-hm-sub); font: var(--uep-weight-semibold) 14px/30px var(--uep-font-title); white-space: nowrap; }
+.db-page .db-tabs button:is(:hover, [aria-selected='true']) { color: var(--uep-hm-ink); }
+.db-tabs button span { margin-left: 3px; font: var(--uep-weight-medium) 13px/1 var(--uep-font-text); }
+.db-tabs button::after { content: ''; position: absolute; inset: auto 0 0; height: 3px; border-radius: var(--uep-ik-r-line); background: var(--uep-hm-yellow); transform: scaleX(0); transition: transform 220ms var(--uep-ease-calm); }
+.db-tabs button[aria-selected='true']::after { transform: none; }
+.db-page .ik-card header .db-only { margin: 0; color: var(--uep-hm-ink); font: var(--uep-weight-semibold) 14px/30px var(--uep-font-title); }
+.db-page .ik-card header :is(.ik-legend, .db-old) { flex: none; margin: 0 0 0 auto; font-size: 12px; }
+.db-page :is(.ik-legend, .db-old) b { color: var(--uep-hm-ink); font-weight: var(--uep-weight-semibold); }
+.db-key { flex: none; width: 10px; height: 10px; border-radius: var(--uep-ik-r-line); }
+.db-key:is(.db-plan, .db-line-air, .db-line-done) { width: 16px; height: 3px; }
+.db-key.db-plan { background: var(--uep-hm-ink); }
+.db-key.db-line-air { background: var(--uep-db-air); }
+.db-key.db-line-done { background: var(--uep-hm-yellow); }
+.ik-key.is-dt-air { background: var(--uep-db-air); }
+.ik-key.is-dt-done { background: var(--uep-hm-yellow); }
+.ik-key.is-dt-gap { background: var(--uep-db-band); }
+
+/* ---- The chart ---- */
+.db-chart .db-view { display: flex; height: clamp(170px, calc(100vh - 618px), 300px); }
+.db-page .ik-plot { margin-top: 0; }
+.db-page .ik-col[aria-pressed='true'], .db-page .ik-col[aria-pressed='true']:hover { background: var(--uep-db-chosen); }
+.db-page .ik-col[aria-pressed='true'] > .ik-mon { padding: 0; background: none; }
+.db-page .is-blocks .ik-marks { border-bottom: 1px solid var(--uep-hm-line); }
+.db-pair { position: relative; width: min(48px, 72%); height: 100%; }
+.db-pair i { position: absolute; bottom: 0; width: 46%; border-radius: var(--uep-hm-r-label) var(--uep-hm-r-label) 0 0; transform-origin: bottom; animation: ik-grow var(--uep-mo-chart) var(--uep-ease-calm) backwards; transition: height var(--uep-mo-chart) var(--uep-ease-calm); }
+.db-pair .db-air { left: 0; }
+.db-pair .db-done { right: 0; }
+.db-pair em { position: absolute; right: -8%; width: 62%; height: 3px; margin-bottom: -1px; border-radius: var(--uep-ik-r-line); background: var(--uep-hm-ink); }
+.db-pair em.is-later { opacity: .22; }
+.db-pair b { position: absolute; right: -8%; width: 62%; display: flex; justify-content: center; margin-bottom: 5px; line-height: 16px; white-space: nowrap; }
+.db-page .ik-draw path { stroke-width: 3.5; }
+.db-page .ik-draw .db-band { fill: var(--uep-db-band); }
+.db-page .ik-draw .db-line-air { stroke: var(--uep-db-air); }
+.db-page .ik-draw .db-line-done { stroke: var(--uep-hm-yellow); }
+.db-page .is-totals .ik-marks > b { color: var(--uep-hm-sub); font-weight: var(--uep-weight-semibold); }
+.db-page .is-totals .ik-col[aria-pressed='true'] .ik-marks > b { color: var(--uep-hm-ink); font-size: 17px; }
+.db-page .ik-marks u { width: 12px; height: 12px; margin: 0 0 -6px -6px; }
+.db-page .ik-marks u.db-point-air { border-color: var(--uep-db-air); }
+.db-page .ik-marks u.db-point-done { border-color: var(--uep-hm-yellow); }
+/* The chosen month lies over the band, under its number. */
+.db-page .is-totals .ik-col[aria-pressed='true'] { background: var(--uep-ik-track); }
+
+/* ---- The month ---- */
+.db-page .ik-card.db-strip { display: grid; grid-template-columns: calc((100% - 2 * var(--gap)) / 3) repeat(var(--n), minmax(0, 1fr)); gap: 0 3px; min-height: 62px; padding-block: 9px 0; overflow: hidden; }
+.db-month { align-self: center; padding: 0 28px 9px 0; }
+.db-month p { display: flex; justify-content: space-between; gap: 8px; margin: 0; line-height: 20px; white-space: nowrap; }
+.db-month p + p { color: var(--uep-hm-sub); font-size: 12px; }
+.db-page .db-strip > :is(button, div:not(.db-month)) { min-width: 0; padding: 0; border: 0; background: none; color: var(--uep-hm-sub); line-height: 20px; text-align: left; white-space: nowrap; }
+.db-strip > :is(button, div) > span:first-child { display: block; }
+.db-strip > :is(button, div) > span b { margin-left: 4px; color: var(--uep-hm-ink); font-size: 15px; font-weight: var(--uep-weight-semibold); font-variant-numeric: tabular-nums; }
+.db-page .db-strip .ik-note { padding-bottom: 9px; }
+.db-level { position: relative; display: block; height: 30px; margin-top: 4px; }
+.db-level i { position: absolute; inset-inline: 0; min-height: 3px; border-radius: var(--uep-ik-r-slim); transition: bottom var(--uep-mo-chart) var(--uep-ease-calm), height var(--uep-mo-chart) var(--uep-ease-calm), filter var(--uep-hm-fast); }
+.db-strip button:hover i { filter: brightness(.94); }
+
+/* ---- What waits ---- */
+.db-lines ul { margin: 0; padding: 0; list-style: none; }
+.db-page .db-line { display: grid; grid-template-columns: calc((100% - 2 * var(--gap)) / 3 - 84px) 56px minmax(0, 1fr); align-items: center; gap: 14px; width: 100%; height: 30px; margin: 0; padding: 0; border: 0; border-top: 1px solid var(--uep-hm-line); border-radius: 0; background: none; text-align: left; transition: background-color var(--uep-hm-fast); }
+.db-page button.db-line:hover { background: var(--uep-db-over); }
+.db-line > :first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.db-line > :nth-child(2) { text-align: right; font-variant-numeric: tabular-nums; }
+.db-page .db-line b { font-weight: var(--uep-weight-semibold); }
+.db-page .db-line.is-head { height: 22px; border: 0; color: var(--uep-hm-sub); font-size: 12px; }
+.db-track > span { display: flex; gap: 2px; height: 18px; border-radius: var(--uep-hm-r-label); overflow: hidden; transition: width var(--uep-mo-chart) var(--uep-ease-calm); animation: db-wide var(--uep-mo-chart) var(--uep-ease-calm) backwards; }
+.db-track i { flex: 0 1 0; display: grid; place-items: center; min-width: 0; font-size: 12px; font-style: normal; font-weight: var(--uep-weight-semibold); line-height: 18px; }
+.db-track :is(.db-pr-m3, .db-og-m3) { color: var(--uep-hm-card); }
+@keyframes db-wide { from { clip-path: inset(0 100% 0 0); } }
+
+/* ---- Filters: the button says the year while nothing is chosen. ---- */
+.xp-filter-button small { color: var(--uep-hm-sub); font-size: 13px; font-weight: var(--uep-weight-regular); }
+.db-page .xp-filter-card { width: 216px; padding: 4px; }
+
+/* ---- Screen sizes ---- */
+@media (min-width: 1700px) { .db-page { --uep-ik-max: 1440px; } }
+@media (max-width: 1400px) {
+  .db-page .ik-card { padding-inline: 14px; }
+  .db-totals-lead .db-tiles { column-gap: 14px; }
+  .db-totals-lead .db-second span + span { display: none; }
+  .db-totals-pending .db-tiles { column-gap: 28px; }
+  .db-tile[data-sign]::after { left: -22px; }
+  .db-figure strong { font-size: 20px; }
+}
+@media (max-height: 780px) {
+  .db-chart .db-view { height: clamp(140px, calc(100vh - 570px), 220px); }
+  .db-page .ik-card { padding-block: 8px 9px; }
+  .db-page .ik-card > header { margin-bottom: 3px; }
+  .db-split { margin-top: 7px; }
+  .db-page .db-line { height: 26px; }
+  .db-page .ik-card.db-strip { min-height: 60px; padding-block: 7px 0; }
+}
+@media (max-height: 700px) {
+  .ik-page.db-page { --gap: 9px; }
+  .db-chart .db-view { height: 133px; }
+  .db-page .db-line { height: 23px; }
+  .db-track > span { height: 16px; }
+  .db-track i { line-height: 16px; }
+}
+@media (max-width: 1000px) {
+  .db-totals { grid-template-columns: minmax(0, 1fr); }
+  .db-page .ik-card.db-strip { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); }
+  .db-page .db-strip :is(.db-month, .ik-note) { grid-column: 1 / -1; }
+  .db-page .ik-card > header { flex-wrap: wrap; }
+}

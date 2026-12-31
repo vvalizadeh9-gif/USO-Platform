@@ -1,9 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import InsightsPage from '../../../components/insights-kit/InsightsPage'
-import MonthCard from '../../../components/insights-kit/MonthCard'
 import { InsightsBones, InsightsFailed } from '../../../components/insights-kit/PageStates'
-import ScopeFilters from '../../../components/insights-kit/ScopeFilters'
-import TotalsRow from '../../../components/insights-kit/TotalsRow'
 import { monthIndex, periodKey, resolveFocus } from '../../../components/insights-kit/periods'
 import { useBoardKeys } from '../../../components/insights-kit/useBoardKeys'
 import { useFileExport } from '../../../components/insights-kit/useFileExport'
@@ -11,17 +8,21 @@ import { usePageScope } from '../../../components/insights-kit/usePageScope'
 import { useAuth } from '../../../context/AuthContext'
 import { FEATURE, can } from '../../../lib/access'
 import DetailsPanel from './DetailsPanel'
-import { ReasonsCard, WaitingCard } from './PendingCards'
-import TrendCard from './TrendCard'
+import DtFilters from './DtFilters'
+import ChartCard from './ChartCard'
+import MonthStrip from './MonthStrip'
+import Tiles from './Tiles'
+import WaitingCard from './WaitingCard'
+import { dataFrom, tilesOf } from './board'
 import { useFetch } from './hooks'
-import {
-  OTHERS, allYearsMonth, doneInMonth, monthModel, problematic, reasonsOf, scopeParams, stepsOf, totalSelection, totalsOf, waitingOf,
-} from './model'
+import { allYearsMonth, doneInMonth, monthModel, onAirInMonth, scopeParams, totalSelection } from './model'
+import '../../../styles/explorer-pages.css'
+import '../../../styles/dt-board.css'
 
 const UNITS = ['sites', 'villages']
 const SITE_LIST = { name: 'the site list', to: (term) => `/drive-test/sites?q=${encodeURIComponent(term)}` }
 
-/** The Drive test dashboard (UEP-45, redesigned in UEP-74): one screen, every
+/** The Drive test dashboard (UEP-45, redesigned in UEP-122): one screen, every
  * figure from `GET /drive-test/dashboard`, details from `/drive-test/dashboard/drill`. */
 export default function DtDashboard() {
   const { user } = useAuth()
@@ -30,6 +31,7 @@ export default function DtDashboard() {
   const { unit, scope } = page
   const { data, error, reload } = useFetch('/drive-test/dashboard', scopeParams(scope))
   const [drill, setDrill] = useState(null)
+  const from = data && dataFrom(data)
   const { busy, save } = useFileExport()
   const mayExport = can(user, FEATURE.EXPORTS)
   const close = useCallback(() => setDrill(null), [])
@@ -39,9 +41,11 @@ export default function DtDashboard() {
   return (
     <InsightsPage
       title="Drive test"
+      className="db-page xp-filters-page"
       into={SITE_LIST}
+      switcher={from && <p className="db-from">Data of {from}</p>}
       note={data?.status_today_only ? 'Pending as of today' : undefined}
-      filters={<ScopeFilters units={UNITS} data={data} isContractor={isContractor} {...page} />}
+      filters={<DtFilters units={UNITS} data={data} isContractor={isContractor} {...page} />}
       onExport={mayExport ? exportAll : undefined}
       exporting={busy}
     >
@@ -56,49 +60,37 @@ export default function DtDashboard() {
   )
 }
 
-/** The totals, then the year, then this month and what is pending. What is on
- * the page follows `data`, so it stays whole while a new filter loads. */
+/** The totals, one chart, the month chosen in it and what waits, all on the same
+ * 1/3 and 2/3. What is on the page follows `data`, so it stays whole while a new
+ * filter loads. */
 function Board({ data, page, isContractor, onOpen, paused }) {
   const { unit, month, setMonth, setYear } = page
-  const [view, setView] = useState('month')
-  const [picked, setPicked] = useState(null)
   const { periods } = data
   const allYears = data.year == null
   const focus = resolveFocus(monthIndex(month, periods), periods)
   const model = useMemo(() => monthModel(data, unit), [data, unit])
-  const totals = useMemo(() => totalsOf(data), [data])
+  const tiles = useMemo(() => tilesOf(data), [data])
 
   const step = useCallback((by) => {
     setMonth(periodKey(periods[Math.max(0, Math.min(periods.length - 1, focus + by))]))
   }, [periods, focus, setMonth])
-  const clearPick = useCallback(() => setPicked(null), [])
-  useBoardKeys({ paused, allYears, step, hasPick: picked != null, clearPick })
-
-  const lines = reasonsOf(data, unit)
-  // A filter can take the chosen reason off the page.
-  const reason = lines.some((line) => line.key === picked) ? picked : null
-  useEffect(() => { if (picked && !reason) setPicked(null) }, [picked, reason])
+  useBoardKeys({ paused, allYears, step })
 
   const shown = allYears ? allYearsMonth(data, unit) : model.months[focus]
-  const past = data.status_today_only
-  const openTested = () => onOpen({ root: 'dtdone', filters: [doneInMonth(shown)] })
-  const steps = shown.future ? [] : stepsOf(shown, model).map((one) => (
-    one.key === 'tested' && !allYears && shown.done > 0 ? { ...one, title: `Show these ${unit}`, onOpen: openTested } : one
-  ))
-  const pickReason = (key) => (key === OTHERS ? onOpen(problematic()) : setPicked(key === reason ? null : key))
-  const openWaiting = () => onOpen(reason ? problematic(reason) : { root: 'pending', filters: [], today: true })
-
+  const pick = (i) => (allYears ? setYear(String(periods[i].year)) : setMonth(periodKey(periods[i])))
+  const opens = {
+    // A contractor's new sites are counted by its basket, which the panel has no filter for.
+    ...(!allYears && !model.basket && { came: () => onOpen({ root: 'onair', filters: [onAirInMonth(shown)] }) }),
+    ...(!allYears && { tested: () => onOpen({ root: 'dtdone', filters: [doneInMonth(shown)] }) }),
+    ...((shown.open || allYears) && { close: () => onOpen(totalSelection('pending')) }),
+  }
   return (
-    <>
-      <TotalsRow {...totals} onOpen={(key) => onOpen(totalSelection(key))} />
-      <div className="ik-board" data-testid="dt-dashboard">
-        <TrendCard model={model} allYears={allYears} canSeeGap={!isContractor} view={view} onView={setView} focus={allYears ? -1 : focus}
-          onPick={(i) => (allYears ? setYear(String(periods[i].year)) : setMonth(periodKey(periods[i])))} />
-        <MonthCard month={shown} steps={steps} planned="drive tests" canPrev={focus > 0} canNext={focus < periods.length - 1} onStep={step}
-          sub={`${unit === 'villages' ? 'Villages' : 'Sites'} ${model.basket && !allYears ? 'in the basket' : 'pending'}`} />
-        <WaitingCard waiting={waitingOf(data, unit, reason)} reason={reason} unit={unit} past={past} onClear={clearPick} onOpen={openWaiting} />
-        <ReasonsCard lines={lines} picked={reason} unit={unit} past={past} onPick={pickReason} onOpen={() => onOpen(problematic())} />
-      </div>
-    </>
+    <div className="db-board" data-testid="dt-dashboard">
+      <Tiles {...tiles} onOpen={(key) => onOpen(totalSelection(key))} />
+      {/* What is on air is not a contractor's own number, so it has no gap. */}
+      <ChartCard model={model} year={data.year} hasGap={!isContractor} focus={allYears ? -1 : focus} onPick={pick} />
+      <MonthStrip month={shown} model={model} today={data.today} unit={unit} opens={opens} />
+      <WaitingCard data={data} unit={unit} onOpen={onOpen} />
+    </div>
   )
 }

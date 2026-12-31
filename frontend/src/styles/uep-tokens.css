@@ -821,6 +821,23 @@ body.dark {
   --uep-ik-over: rgba(26, 26, 26, .03);
   --uep-ik-chosen: rgba(255, 204, 0, .16);
 
+  /* Drive test dashboard (UEP-122): blue = on air, --uep-hm-yellow = drive-tested,
+     orange = problematic and behind the plan, slate = waiting. Darker = waits longer. */
+  --uep-db-air: #14536f;
+  --uep-db-band: #e9f2f6;
+  --uep-db-wait: #8ea4af;
+  --uep-db-problem: #df5426;
+  --uep-db-idle: #d3dce0;        /* not started, no date */
+  --uep-db-late: #b8390f;
+  --uep-db-problem-1: #f9d3c5;
+  --uep-db-problem-2: #f0977a;
+  --uep-db-problem-3: #cc4214;
+  --uep-db-wait-1: #dfe6e9;
+  --uep-db-wait-2: #aebec6;
+  --uep-db-wait-3: #5b717c;
+  --uep-db-over: #f4f4f1;
+  --uep-db-chosen: #f1f1ed;
+
   /* A total and its parts, written as a sum. */
   --uep-ik-sum: #fffaea;
   --uep-ik-sum-over: #fff3cf;

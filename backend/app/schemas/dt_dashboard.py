@@ -5,7 +5,7 @@ so the page's Sites/Villages toggle never needs a second request.
 """
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime
 from typing import Literal
 
 from pydantic import BaseModel
@@ -73,8 +73,16 @@ class Category(BaseModel):
     villages: int
 
 
+class Holder(Count):
+    """A contractor and the ongoing sites it has; ``id`` is None for nobody."""
+
+    id: int | None
+    name: str
+
+
 class AgeRow(BaseModel):
-    """One age band. ``counts`` is keyed ns / og / pr and ``pr:<category>``."""
+    """One age band. ``counts`` is keyed ns / og / pr, ``pr:<category>`` and
+    ``og:<contractor id>`` (``og:`` for the sites nobody has)."""
 
     key: str
     label: str
@@ -84,6 +92,7 @@ class AgeRow(BaseModel):
 class PendingBreakdown(BaseModel):
     states: dict[str, Count]  # ns, og, pr
     categories: list[Category]
+    contractors: list[Holder]
     ages: list[AgeRow]
 
 
@@ -100,6 +109,8 @@ class DriveTestDashboard(BaseModel):
     unplaced: Count  # with no launch (or assignment) date: not in the chart
     pending: PendingBreakdown
     plan_available: bool
+    #: When the last CPM workbook was imported.
+    data_from: datetime | None
     provinces: list[ProvinceOption]
     contractors: list[Option]
     province_id: int | None

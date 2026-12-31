@@ -13,7 +13,7 @@ export function useBoardKeys({ paused, allYears, step, hasPick, clearPick }) {
       e.preventDefault()
       step(by)
       const at = e.target.dataset?.month
-      if (at != null) document.querySelector(`.ik-col[data-month="${Number(at) + by}"]`)?.focus()
+      if (at != null) (e.target.closest('.ik-cols') ?? document).querySelector(`.ik-col[data-month="${Number(at) + by}"]`)?.focus()
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)

@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **UEP-122: the new Drive test dashboard.** User note: "save this design system and rules", "create pr and merge this now"
+  - **Totals**: On air and Drive-tested in one card, Pending = Ongoing + Problematic + Not started in the other. Each has sites, villages and a percentage: drive-tested of what is on air, pending and its parts of what is drive-tested.
+  - **One chart with two tabs**, *Progress each month* and *Gap*. The distance from the plan stands on the chosen month, the others show it when pointed at.
+  - **The month**, small under the chart: Open + On air − DT = Close, how far it is behind its plan, and where it ends at this pace. Press On air, DT or Close to see the sites.
+  - **What waits, and how long**: *Problematic* by reason and, new, *Ongoing* by contractor. A longer wait is a darker part of the bar. A press opens the sites.
+  - **One Filters button** for year, contractor and province, and the date of the data beside the title.
+  - One meaning for each colour: blue on air, yellow drive-tested, orange problematic or behind, grey waiting. The phone page is as it was.
+  - **Deploy:** backend and frontend images together; no migration, no environment change.
+
 - **UEP-121: Insights is back to its previous version.** User note: "roll back all changes of insights and all related tabs to previous version"
   - Drive test, with the site lists it opens, Acceptance, Status, Map, Activity, Ranking, Lifecycle gaps, Contractors and Budget are as they were before UEP-120. *Lifecycle gaps* is a page in the menu again.
   - The side bar, Home and the other apps keep UEP-120.

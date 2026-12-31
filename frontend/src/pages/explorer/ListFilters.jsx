@@ -16,9 +16,9 @@ function Categories({ fields, hasLate, options, filters, onOpen, onChange }) {
         const chosen = value ? field.choices(options).find((c) => c.value === value)?.label ?? 'Chosen' : ''
         return (
           <li key={field.key}>
-            <button type="button" data-key={field.key} aria-label={`${field.label}: ${chosen || 'All'}`} onClick={() => onOpen(field.key)}>
+            <button type="button" data-key={field.key} aria-label={`${field.label}: ${chosen || field.none || 'All'}`} onClick={() => onOpen(field.key)}>
               <span>{field.label}</span>
-              <em>{chosen || 'All'}</em>
+              <em>{chosen || field.none || 'All'}</em>
               <Glyph name="chevron" size={14} />
             </button>
           </li>
@@ -93,8 +93,10 @@ function Panel({ id, options, filters, fields, hasLate, count, canClear, onChang
 }
 
 /** All filters of the list in one menu. The button says what is chosen, so a
- * filter is never on without being seen; a choice works at once. */
-export default function ListFilters({ options, filters, isContractor, isFiltered, count, onChange, onClear, fields = filterFieldsFor(isContractor), hasLate = true }) {
+ * filter is never on without being seen; a choice works at once.
+ * `hint`: what the page shows without a choice (its year), always on the button.
+ * A field's `none` is that value in the menu, where others say "All". */
+export default function ListFilters({ options, filters, isContractor, isFiltered, count, onChange, onClear, fields = filterFieldsFor(isContractor), hasLate = true, hint = '', clearLabel = 'Clear search and filters' }) {
   const [open, setOpen] = useState(false)
   const id = useId()
   const boxRef = useRef(null)
@@ -107,14 +109,15 @@ export default function ListFilters({ options, filters, isContractor, isFiltered
     return () => document.removeEventListener('pointerdown', outside)
   }, [open, close])
   const chosen = chosenFilters(filters, options, fields)
-  const words = chosen.join(', ')
+  const words = [hint, ...chosen].filter(Boolean).join(', ')
   return (
     <div className="ik-filters" role="group" aria-label="Filters">
       <div ref={boxRef} className="xp-filter">
         <button ref={buttonRef} type="button" className={`xp-filter-button${chosen.length ? ' is-set' : ''}`} title={words || undefined}
           aria-label={words ? `Filters: ${words}` : 'Filters'} aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => setOpen(!open)}>
           <Icon name="filter" size={14} />
-          <span>{words || 'Filters'}</span>
+          <span>{chosen.length ? words : 'Filters'}</span>
+          {hint && !chosen.length && <small>{hint}</small>}
           {chosen.length > 1 && <em>{chosen.length}</em>}
           <Glyph name="chevron" size={14} />
         </button>
@@ -122,7 +125,7 @@ export default function ListFilters({ options, filters, isContractor, isFiltered
           onChange={onChange} onClear={onClear} onClose={close} openerRef={buttonRef} />}
       </div>
       {isFiltered && (
-        <button type="button" className="ik-clear" aria-label="Clear search and filters" title="Clear search and filters" onClick={onClear}>
+        <button type="button" className="ik-clear" aria-label={clearLabel} title={clearLabel} onClick={onClear}>
           <Glyph name="close" size={14} />
         </button>
       )}
