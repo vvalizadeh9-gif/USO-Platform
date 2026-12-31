@@ -115,20 +115,29 @@ returned village. Both are held six seconds for Undo, then sent to
 width; an Excel attachment opens as a read-only grid with the focused village's
 row highlighted.
 
-## The dashboard (Insights › Acceptance, UEP-46 and UEP-75)
+## The dashboard (Insights › Acceptance, UEP-46 and UEP-123)
 
 `/reports/acceptance?tab=village|ict|cra`: how many drive-tested villages are
 accepted by both authorities, by ICT or by CRA, and where the rest is.
 
-* **Totals.** Remaining = drive-tested − accepted. With both authorities it is
-  Waiting + Rejected; with one it is In review + Rejected + Not filed. Every
-  percentage is a share of the drive-tested *villages*, also when sites are
-  counted. A site follows its worst village.
+* **Totals**, in villages; the sites are in the details panel. Remaining =
+  drive-tested − accepted = Rejected + No answer yet. *No answer yet* is every
+  village without a verdict, also one whose answer still has to be validated in
+  UEP. Every percentage is a share of the drive-tested villages. A site follows
+  its worst village.
+* **What is left.** Both authorities: what ICT and what CRA still has to approve,
+  each rejected or no answer yet (a village can miss both). One authority:
+  rejected by reason, no answer yet by contractor (`remaining[ict|cra].waiting_by`,
+  ages under `wt:<key>`); for one contractor by province or CRA region.
+* **ICT works by province, CRA by region.** The CRA figures are cut by CRA region
+  (`province_mapping.cra_region`), all others by province. `cra_region` narrows
+  the page to the provinces of a region; it cannot go with `province_id` (422).
+  The filter offers the province for ICT, the region for CRA, both together.
 * **Past years.** Drive-tested, accepted and remaining are rebuilt as of the end
   of the year. Waiting and rejected cannot be: UEP keeps no history of them, so
   they are as of today, named "now", and compared with `totals.dt_done_today`.
 * **Plan.** Internal PIP, or Contractor PIP for one contractor, from
-  `GET /acceptance/progress`. Villages only, and never for one province. It is
+  `GET /acceptance/progress`. Never for one province or CRA region. It is
   left out when the plan's own actual differs from the month's approvals, which
   means that the viewer sees only a part of what the plan covers.
 
@@ -145,6 +154,6 @@ villages:
 | `GET /acceptance/dashboard/export` | the same villages as Excel, one row each (feature `exports`) |
 
 All three take `root` (`dtdone`, `approved`, `remaining`, `waiting`, `rejected`),
-`stream`, `year`, `province_id`, `contractor_id`, `period=YYYY-MM` (only with
-`approved`) and any number of `f=key:value`: `state`, `sub`, `cat`, `age`,
-`province`, `contractor`.
+`stream`, `year`, `province_id` or `cra_region`, `contractor_id`,
+`period=YYYY-MM` (only with `approved` and `dtdone`) and any number of
+`f=key:value`: `state`, `sub`, `cat`, `age`, `province`, `region`, `contractor`.

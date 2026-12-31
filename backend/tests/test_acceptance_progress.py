@@ -345,7 +345,7 @@ def test_contractor_export_has_no_internal_pip_column(client, world):
 # 5. A province scope
 # ---------------------------------------------------------------------------
 def test_province_scope_has_no_plans(world):
-    data = _progress("test_pm", province_id=world["p1"])
+    data = _progress("test_pm", province_ids={world["p1"]})
     assert data["plans_available"] is False
     for month in data["months"]:
         for key in STREAMS:
@@ -506,7 +506,7 @@ def test_a_year_keeps_the_plan_rules(client, world):
     assert all(m[k]["internal_plan"] is None for m in body["months"] for k in STREAMS)
     assert body["months"][6]["village"]["contractor_plan"] == 3  # C1's own, مهر
 
-    data = _progress("test_pm", year=1405, province_id=world["p1"])
+    data = _progress("test_pm", year=1405, province_ids={world["p1"]})
     for m in data["months"]:
         for key in STREAMS:
             assert m[key]["internal_plan"] is None

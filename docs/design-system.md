@@ -108,7 +108,7 @@ Example: https://claude.ai/artifact/QaiPjYrGaGxYVwgRHRn5wG, source `../home-unit
 **Start every next screen from this section.** Copy the frame, then fill it with the new page's own content.
 
 - Live example: https://claude.ai/artifact/U8DDfZqxaJGdsrS5XoQfMR
-- Code: `frontend/src/components/insights-kit/` (the frame, filters, cards, charts and details drawer), `src/shell/InsightsSideBar.jsx`, `src/styles/insights-kit.css`, tokens `--uep-ik-*`. A page joins by adding its route to `FRAMED_PAGES` in `src/shell/framedPages.js` and rendering `InsightsPage`. The month chart, month card and filters are shared too (`TrendCharts`, `MonthCard`, `ScopeFilters`, `usePageScope`). Pages: Drive test (UEP-74), Acceptance (UEP-75), Status (UEP-76), Map (UEP-77), Activity (UEP-78), Ranking (UEP-79), Lifecycle gaps (UEP-80).
+- Code: `frontend/src/components/insights-kit/` (the frame, filters, cards, charts and details drawer), `src/shell/InsightsSideBar.jsx`, `src/styles/insights-kit.css`, tokens `--uep-ik-*`. A page joins by adding its route to `FRAMED_PAGES` in `src/shell/framedPages.js` and rendering `InsightsPage`. The month chart, month card and filters are shared too (`TrendCharts`, `MonthCard`, `ListFilters`, `usePageScope`). Pages: Drive test (UEP-74), Acceptance (UEP-75, UEP-123), Status (UEP-76), Map (UEP-77), Activity (UEP-78), Ranking (UEP-79), Lifecycle gaps (UEP-80).
 
 ### Rules Vahid set
 1. A newcomer understands a card in one look. If it needs a sentence, change the drawing.
@@ -203,10 +203,13 @@ Confirmed by Vahid on 31 December 2026. **Where it differs from the rules above,
 - **Header:** the date of the data beside the title, and one Filters button (`ListFilters`) that says what is chosen, or the year.
 - **Leave out:** a percentage that is always 100, a column that repeats the bar, what Activity already shows.
 
-### Acceptance (UEP-75): what differs
-- Blue is drive-tested and green is accepted.
-- The totals carry percentages, each a share of the drive-tested villages.
-- A switch beside the title (ICT and CRA, ICT, CRA) changes the whole page.
+### Acceptance (UEP-123): the newer look, what differs from Drive test
+Confirmed by Vahid on 31 December 2026. Code: `pages/reports/accDashboard/`, `styles/acc-board.css`; the board, tiles, tabs, strip and `PairPlot` are Drive test's.
+- It counts villages only, with no switch; sites are in the details panel.
+- Blue is drive-tested, yellow accepted, orange rejected ("must be fixed"), slate no answer yet ("to follow up"). Every percentage is of drive-tested; they add up, and what rounds to 0 is written "<1%".
+- A switch beside the title (ICT + CRA, ICT, CRA) changes the whole page. No Gap.
+- Last card: with both, "Approvals missing", four lines, ICT above CRA. With one, the tabs Rejected (by reason) and No answer yet (by contractor). Waiting in up to 1 month, 1 to 3, over 3 months. No date is hatched.
+- ICT by province, CRA by CRA region, in the filters and in the details.
 - Narrow screens: from 1180px down the page scrolls and the cards stack. Under 768px the phone has pages of its own, see Phones.
 
 ### Status (UEP-76): what differs

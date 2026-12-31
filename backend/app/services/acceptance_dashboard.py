@@ -14,8 +14,9 @@ Rules agreed with Vahid on 9 Dec 2026 (UEP-46 §0):
   and ``cra`` (that authority's verdict). Every DT-done village is exactly
   one of approved, waiting or rejected in each stream, so the three always
   add up to DT done (``_remaining_split`` for Fully accepted).
-* **Waiting split.** ICT / CRA: *in review* when the authority status is
-  Pending (filed, with the reviewer), otherwise *not filed yet*. Fully
+* **No answer yet (UEP-123).** ICT / CRA: one state for the reader, whether an
+  answer waits to be validated in UEP (``ir``) or none was entered (``nf``);
+  the two only differ in the date the wait starts from. Fully
   accepted: waiting for both, ICT approved and waiting for CRA, CRA approved
   and waiting for ICT. Rejected: by ICT, by CRA, by both.
 * **Rejection reason.** The category on the authority's case, "Uncategorized"
@@ -24,7 +25,7 @@ Rules agreed with Vahid on 9 Dec 2026 (UEP-46 §0):
   DT-done village on it is; otherwise rejected beats waiting, and inside a
   state the older wait wins. Each site is counted once, through one
   representative village, so site figures add up the way village ones do.
-* **Waiting age.** Not filed: from the DT date. In review: from the date
+* **Waiting age.** No answer entered: from the DT date. To validate: from the date
   the case entered its state. Rejected: from the last rejection (same).
   Fully accepted waiting ages from the DT date (how long it has been
   eligible); its rejected from the latest rejection.
@@ -32,6 +33,8 @@ Rules agreed with Vahid on 9 Dec 2026 (UEP-46 §0):
   are an opening balance, as in ``acceptance_progress``). Waiting and
   rejected cannot be rebuilt (filings have no dated history on the case), so
   the split is today's and the response says so, as on Drive Test (UEP-45).
+* **ICT by province, CRA by region (UEP-123).** What is cut by place in the
+  ``cra`` stream is cut by CRA region, everything else by province.
 * **One selection (UEP-75).** The details panel, its village list and the
   Excel file all read ``select()``, and so do a past year's totals. A past
   year's approved villages are always among those drive-tested by its end, so
@@ -57,6 +60,8 @@ from app.services import acceptance_plan
 from app.services import acceptance_workflow as flow
 from app.services.acceptance_analytics import APPROVED, REJECTED, AcceptanceAnalytics
 from app.services.cpm_columns import cpm_label
+from app.services.cra_regions import region_by_province
+from app.services.data_date import cpm_imported_at
 from app.services.dt_dashboard import FIRST_YEAR, contractor_options, year_end
 
 Period = tuple[int, int]
@@ -64,17 +69,17 @@ Period = tuple[int, int]
 STREAMS: dict[str, str] = {"village": STREAM_ACCEPTANCE, "ict": STREAM_ICT, "cra": STREAM_CRA}
 
 OK, WAITING, REJ = "ok", "wt", "rj"
-STATE_LABELS = {OK: "Approved", WAITING: "Waiting", REJ: "Rejected"}
+STATE_LABELS = {OK: "Approved", WAITING: "No answer yet", REJ: "Rejected"}
 
 #: Sub-states, mildest first inside each state (the order a site's worst
 #: village is picked by, and the order the rows read).
 SUB_LABELS: dict[str, str] = {
     "ok": "Approved",
-    "ir": "In review",
-    "nf": "Not filed yet",
-    "w_cra": "ICT approved, waiting for CRA",
-    "w_ict": "CRA approved, waiting for ICT",
-    "w_both": "Waiting for both",
+    "ir": "No answer yet",
+    "nf": "No answer yet",
+    "w_cra": "No answer from CRA",
+    "w_ict": "No answer from ICT",
+    "w_both": "No answer from either",
     "r_one": "Rejected",
     "r_cra": "Rejected by CRA",
     "r_ict": "Rejected by ICT",
@@ -84,6 +89,7 @@ _SUB_RANK = {key: i for i, key in enumerate(SUB_LABELS)}
 _STATE_RANK = {OK: 0, WAITING: 1, REJ: 2}
 
 UNCATEGORIZED = "Uncategorized"
+NO_REGION = "No region"
 
 #: Age bands: (upper bound in days, key, label).
 AGE_BANDS: tuple[tuple[int | None, str, str], ...] = (
@@ -105,7 +111,7 @@ _FIXED_LABELS: dict[str, dict[str, str]] = {
 ROOTS = ("dtdone", "approved", "remaining", "waiting", "rejected")
 #: The roots a year cut can be rebuilt for (waiting and rejected are today's).
 DATED_ROOTS = ("dtdone", "approved", "remaining")
-DRILL_KEYS = ("state", "sub", "reason", "province", "contractor", "cat", "age")
+DRILL_KEYS = ("state", "sub", "reason", "province", "region", "contractor", "cat", "age")
 
 
 # ------------------------------------------------------------------ counting
@@ -160,8 +166,8 @@ class Status:
 class Selection:
     """Which DT-done villages a figure is about, before the panel's filters.
 
-    ``year`` cuts a past year at its end; ``period`` keeps the approvals of
-    one Shamsi month. Both are optional and ``period`` wins.
+    ``year`` cuts a past year at its end; ``period`` keeps the approvals (or,
+    for ``dtdone``, the drive tests) of one Shamsi month. Both are optional and ``period`` wins.
     """
 
     stream: str
@@ -240,18 +246,21 @@ def village_status(row, cases: dict) -> Status:
 
 # ------------------------------------------------------------------ service
 class AcceptanceDashboard:
-    """The dashboard's figures for one caller, province and contractor."""
+    """The dashboard's figures for one caller, place and contractor.
 
-    def __init__(self, db: Session, user, province_id: int | None = None,
+    ``province_ids``: one province, or the provinces of one CRA region.
+    """
+
+    def __init__(self, db: Session, user, province_ids: set[int] | None = None,
                  contractor_id: int | None = None) -> None:
         self._db = db
         self._user = user
-        self.province_id = province_id
+        self.province_ids = province_ids
         self.is_contractor = user.role.name == CONTRACTOR
         self.contractor_id = None if self.is_contractor else contractor_id
         self._analytics = AcceptanceAnalytics(
             db, user,
-            province_ids={province_id} if province_id is not None else None,
+            province_ids=province_ids,
             contractor_id=self.contractor_id,
         )
         self._today = jalali.tehran_today()
@@ -272,6 +281,7 @@ class AcceptanceDashboard:
             "cra": [authority_status(r, "CRA", cases) for r in self.done],
         }
         self.rep = {k: self._representatives(v) for k, v in self.status.items()}
+        self._regions = region_by_province(self._db)
         self._cpm = self._cpm_status([r.unit.village_id for r in self.done])
         self._loaded = True
 
@@ -335,7 +345,8 @@ class AcceptanceDashboard:
             "totals": self.totals(end),
             "periods": self.series(year),
             "remaining": {k: self.remaining(k) for k in STREAMS},
-            "plans_available": self.province_id is None,
+            "plans_available": self.province_ids is None,
+            "data_from": cpm_imported_at(self._db),
         }
 
     def totals(self, end: date | None) -> dict:
@@ -456,7 +467,9 @@ class AcceptanceDashboard:
 
     # ---- where the remaining is (today)
     def remaining(self, key: str) -> dict:
-        subs, reasons, ages = _Buckets(), _Buckets(), _Buckets()
+        subs, reasons, ages, holders = _Buckets(), _Buckets(), _Buckets(), _Buckets()
+        by = self._holder_key(key)
+        holder_of = self._getters(key)[by] if by else None
         for i, (rep, st) in enumerate(zip(self.rep[key], self.status[key], strict=True)):
             if st.state == OK:
                 continue
@@ -466,6 +479,9 @@ class AcceptanceDashboard:
             # rejected: CPM can use one label for a waiting village as well.
             if st.state == REJ and key != "village":
                 keys.append(f"cat:{self.category(key, i)}")
+            if st.state == WAITING and holder_of:
+                holders.add(holder_of(i), rep)
+                keys.append(f"wt:{_key(holder_of(i))}")
             subs.add(st.state, rep)
             subs.add(st.sub, rep)
             if st.reason:
@@ -475,12 +491,28 @@ class AcceptanceDashboard:
         return {
             "rows": self._rows(key, subs, reasons),
             "by_authority": self._by_authority() if key == "village" else None,
+            "waiting_by": self._ranked(by, holders) if by else None,
             "ages": [
                 {"key": band, "label": label,
                  "counts": {k: t.as_dict() for (b, k), t in ages.by.items() if b == band}}
                 for band, label in AGE_LABELS.items()
             ],
         }
+
+    def _holder_key(self, stream: str) -> str | None:
+        """What an authority's open answers are listed by: the contractor, or
+        the place when the page already shows one contractor."""
+        if stream == "village":
+            return None
+        if self.is_contractor or self.contractor_id is not None:
+            return _place(stream)
+        return "contractor"
+
+    def _ranked(self, key: str, holders: _Buckets) -> dict:
+        labels = self._labels(key, list(holders.by))
+        rows = [{"key": _key(k), "label": labels.get(k, "—"), **t.as_dict()} for k, t in holders.by.items()]
+        rows.sort(key=lambda r: (-r["villages"], r["label"]))
+        return {"key": key, "rows": rows}
 
     def _by_authority(self) -> dict:
         """UEP-70: what is left, once for ICT and once for CRA, by that
@@ -493,12 +525,12 @@ class AcceptanceDashboard:
                 if st.state != OK:
                     groups[st.state].add(self.category(key, i), rep)
             rows = []
-            for state, title in ((WAITING, "Waiting"), (REJ, "Rejected")):
+            for state in (WAITING, REJ):
                 ranked = sorted(groups[state].by.items(), key=lambda kv: (-kv[1].villages, kv[0]))
                 total = Tally()
                 for _, t in ranked:
                     total = total.plus(t)
-                rows.append({"key": state, "label": title, "group": state, "level": "grp", **total.as_dict()})
+                rows.append({"key": state, "label": STATE_LABELS[state], "group": state, "level": "grp", **total.as_dict()})
                 rows += [{"key": f"cat:{label}", "label": label, "group": state, "level": "sub", **t.as_dict()}
                          for label, t in ranked]
             out[key] = rows
@@ -517,7 +549,7 @@ class AcceptanceDashboard:
             ranked = sorted(reasons.by.items(), key=lambda kv: (-kv[1].villages, kv[0]))
             rejected = [row(f"reason:{r}", r, REJ, "sub", t) for r, t in ranked]
         return [
-            row(WAITING, "Waiting", WAITING, "grp", subs.get(WAITING)), *waiting,
+            row(WAITING, STATE_LABELS[WAITING], WAITING, "grp", subs.get(WAITING)), *waiting,
             row(REJ, "Rejected", REJ, "grp", subs.get(REJ)), *rejected,
         ]
 
@@ -531,7 +563,8 @@ class AcceptanceDashboard:
         self._load()
         stream, root = selection.stream, selection.root
         if selection.period is not None:
-            return self._approved_in(stream, selection.period)
+            within = self._tested_in if root == "dtdone" else self._approved_in
+            return within(stream, selection.period)
         end = self._cut(selection.year)
         if end is not None and root in DATED_ROOTS:
             return self._selected_by(stream, root, jalali.to_shamsi(end))
@@ -554,6 +587,12 @@ class AcceptanceDashboard:
             if all(dates[i].approved for i in own) and _latest(dates[i].ok for i in own) == period
         }
         return self._stand_for(stream, rows, sites)
+
+    def _tested_in(self, stream: str, period: Period) -> Selected:
+        """One month's drive tests, a site in the month of its last village."""
+        dates = self._dates(stream)
+        sites = {site for site, own in self._by_site().items() if _latest(dates[i].dt for i in own) == period}
+        return self._stand_for(stream, [i for i, d in enumerate(dates) if d.dt == period], sites)
 
     def _selected_by(self, stream: str, root: str, cut: Period) -> Selected:
         """A root as it stood at the end of *cut*; undated counts as before."""
@@ -626,6 +665,7 @@ class AcceptanceDashboard:
             "cat": lambda i: self.category(stream, i),
             "age": lambda i: age_band(st[i].since, self._today),
             "province": lambda i: self.done[i].province_id,
+            "region": lambda i: self._regions.get(self.done[i].province_id),
             "contractor": lambda i: self.done[i].work_item.dt_sc_contractor_id,
         }
 
@@ -643,18 +683,18 @@ class AcceptanceDashboard:
         left = bool(states) and OK not in states  # nothing here is accepted
         both = stream == "village"
         specs: list[tuple[str, str]] = []
-        # One authority has three states (in review, rejected, not filed), its subs.
-        if "state" not in used and len(states) > 1 and (both or not left):
+        if "state" not in used and len(states) > 1 and not (both and left):
             specs.append(("state", "By status"))
-        if left and "sub" not in used and len(subs) > 1:
-            specs.append(("sub", "Where it is stuck" if both else "By status"))
+        if both and left and "sub" not in used and len(subs) > 1:
+            specs.append(("sub", "Where it is stuck"))
         # The category the "Why rejected" card and the file name it by.
         if states == {REJ} and not both and not used & {"cat", "reason"}:
             specs.append(("cat", "By reason"))
         if left and "age" not in used:
             specs.append(("age", "How long it has waited"))
-        if "province" not in used:
-            specs.append(("province", "By province"))
+        place = _place(stream)
+        if place not in used:
+            specs.append((place, "By CRA region" if place == "region" else "By province"))
         if "contractor" not in used and not self.is_contractor:
             specs.append(("contractor", "By contractor"))
         return [self._section(stream, chosen, k, title) for k, title in specs]
@@ -678,6 +718,8 @@ class AcceptanceDashboard:
             return _FIXED_LABELS[key]
         if key in ("cat", "reason"):
             return {v: v or UNCATEGORIZED for v in values}
+        if key == "region":
+            return {v: v or NO_REGION for v in values}
         model = Province if key == "province" else Contractor
         wanted = [v for v in values if v is not None]
         names = dict(self._db.execute(select(model.id, model.name).where(model.id.in_(wanted))).all()) if wanted else {}
@@ -688,6 +730,11 @@ class AcceptanceDashboard:
 
 
 # ------------------------------------------------------------------ helpers
+def _place(stream: str) -> str:
+    """ICT answers by province, CRA by region (UEP-123)."""
+    return "region" if stream == "cra" else "province"
+
+
 def _site(row) -> tuple:
     return (row.site_id, row.site_code)
 

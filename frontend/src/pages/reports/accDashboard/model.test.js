@@ -25,11 +25,9 @@ describe('percentages', () => {
     expect(sum(parts.map((p) => p.count.villages))).toBe(remaining.count.villages)
   })
 
-  it('names the parts of each view', () => {
+  it('has the same two parts in each view', () => {
     const names = (stream) => totalsOf(accxDashboard, stream).parts.map((p) => p.name)
-    expect(names('village')).toEqual(['Waiting', 'Rejected'])
-    expect(names('ict')).toEqual(['In review', 'Rejected', 'Not filed'])
-    expect(names('cra')).toEqual(['In review', 'Rejected', 'Not filed'])
+    for (const stream of ['village', 'ict', 'cra']) expect(names(stream)).toEqual(['No answer yet', 'Rejected'])
   })
 
   it('of a past year compare its parts with everything drive-tested by today', () => {
@@ -45,7 +43,7 @@ describe('percentages', () => {
     const { past, accepted, remaining, parts } = totalsOf(data, 'village')
     expect(past).toBe(true)
     expect([accepted.percent, remaining.percent]).toEqual([75, 25])
-    expect(parts.map(({ name, percent }) => [name, percent])).toEqual([['Waiting now', 30], ['Rejected now', 10]])
+    expect(parts.map(({ name, percent }) => [name, percent])).toEqual([['No answer yet now', 30], ['Rejected now', 10]])
   })
 })
 
@@ -83,6 +81,11 @@ describe('the plan', () => {
 })
 
 describe('months', () => {
+  it('are judged by nothing without a plan where only a plan counts', () => {
+    const { months: [first] } = months({ plan: null, planOnly: true })
+    expect([first.goal, first.gap]).toEqual([null, null])
+  })
+
   it('start with the basket of day 1 for one contractor', () => {
     const { months: [first], basket } = months({ plan: 'contractor', basket: true })
     expect(basket).toBe(true)
@@ -124,7 +127,7 @@ describe('what is left', () => {
     expect(sum(all.bands.at(-1).parts.map((p) => p.n))).toBe(12)
     const [first] = causesOf(accxDashboard, 'village', 'villages').lines
     const one = waitingOf(accxDashboard, 'village', 'villages', first)
-    expect(one.bands[0].parts).toEqual([{ mark: 'waiting', label: 'Waiting for both', n: Math.round((120 * 260) / 567) }])
+    expect(one.bands[0].parts).toEqual([{ mark: 'waiting', label: 'No answer from either', n: Math.round((120 * 260) / 567) }])
   })
 })
 
@@ -136,6 +139,10 @@ describe('the details', () => {
     expect(drillParams(drill, scope)).toEqual({ year: '1403', province_id: 2, root: 'remaining', stream: 'ict', f: ['province:4'] })
   })
 
+  it('keep to one CRA region', () => {
+    expect(drillParams(drill, { craRegion: 'South East' })).toMatchObject({ cra_region: 'South East' })
+  })
+
   it('leave the year out for what is left now and for one month', () => {
     expect(drillParams({ ...drill, today: true, base: ['sub:nf'] }, scope)).toEqual({ province_id: 2, root: 'remaining', stream: 'ict', f: ['sub:nf', 'province:4'] })
     expect(drillParams({ ...drill, period: '1403-05' }, scope)).toEqual({ province_id: 2, root: 'remaining', stream: 'ict', period: '1403-05', f: ['province:4'] })
@@ -143,8 +150,9 @@ describe('the details', () => {
 
   it('use the names of the page', () => {
     expect(rowName('state', { key: 'ok' }, 'cra')).toBe('CRA approved')
-    expect(rowName('sub', { key: 'nf', label: 'Not filed yet' }, 'cra')).toBe('Not filed')
+    expect(rowName('sub', { key: 'nf', label: 'No answer yet' }, 'cra')).toBe('No answer yet')
     expect(rowName('age', { key: 'no_date', label: 'No start date' }, 'cra')).toBe('No start date')
-    expect(rowName('province', { key: '4', label: 'Kerman' }, 'cra')).toBe('Kerman')
+    expect(rowName('province', { key: '4', label: 'کرمان' }, 'ict')).toBe('Kerman')
+    expect(rowName('region', { key: 'South East', label: 'South East' }, 'cra')).toBe('South East')
   })
 })

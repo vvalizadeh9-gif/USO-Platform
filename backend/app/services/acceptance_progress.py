@@ -33,7 +33,7 @@ dated approval or a plan the caller may see, and the current year -- newest
 first. Without ``year`` the window is the last *months* months, as before.
 
 **Plans are None, never 0**, when there is no plan for that month and stream,
-when the view is narrowed to a province (plans are programme-wide), and --
+when the view is narrowed to a province or a CRA region (plans are programme-wide), and --
 for the Internal PIP -- when the caller may not see it (a contractor, or staff
 narrowed to one contractor).
 
@@ -98,7 +98,7 @@ MAX_MONTHS = 24
 class _Scope:
     """Who is asking, narrowed to what, and which plans that lets them see."""
 
-    province_id: int | None
+    province_ids: set[int] | None
     #: The contractor the villages and the Contractor PIP are narrowed to.
     #: Always the caller's own company for a contractor account.
     contractor_id: int | None
@@ -110,13 +110,13 @@ class _Scope:
     narrowed: bool = False
 
 
-def _resolve_scope(user: User, province_id: int | None, contractor_id: int | None) -> _Scope:
+def _resolve_scope(user: User, province_ids: set[int] | None, contractor_id: int | None) -> _Scope:
     is_contractor = user.role.name == CONTRACTOR
     contractor_id = acceptance_plan.plan_contractor(user, contractor_id)
     return _Scope(
-        province_id=province_id,
+        province_ids=province_ids,
         contractor_id=contractor_id,
-        plans_available=province_id is None,
+        plans_available=province_ids is None,
         internal_visible=not is_contractor and contractor_id is None,
         is_contractor=is_contractor,
         narrowed=not is_contractor and visible_province_ids(user) is not None,
@@ -370,7 +370,7 @@ def progress(
     *,
     months: int = DEFAULT_MONTHS,
     year: int | None = None,
-    province_id: int | None = None,
+    province_ids: set[int] | None = None,
     contractor_id: int | None = None,
     today: date | None = None,
 ) -> dict:
@@ -382,7 +382,7 @@ def progress(
     pin it.
     """
     today = today or jalali.tehran_today()
-    scope = _resolve_scope(user, province_id, contractor_id)
+    scope = _resolve_scope(user, province_ids, contractor_id)
     villages, in_scope = _universe(db, user, scope)
     actuals = _bucket(villages)
     bases = _bases(db, user, scope, actuals, in_scope)
@@ -469,17 +469,17 @@ def _universe(db: Session, user: User, scope: _Scope) -> tuple[list, set[int]]:
     """The villages the page counts and, for staff, the DT contractors with
     work among them (the "M" of "N of M contractors have an approved plan")."""
     if scope.is_contractor:
-        return _villages(db, user, scope.province_id, scope.contractor_id), set()
+        return _villages(db, user, scope.province_ids, scope.contractor_id), set()
     pairs = acceptance_plan.scoped_village_pairs(
         db, user,
-        province_ids={scope.province_id} if scope.province_id is not None else None,
+        province_ids=scope.province_ids,
         contractor_id=scope.contractor_id,
     )
     return [v for _, v in pairs], {wi.dt_sc_contractor_id for wi, _ in pairs if wi.dt_sc_contractor_id}
 
 
 def _villages(
-    db: Session, user: User, province_id: int | None, contractor_id: int | None
+    db: Session, user: User, province_ids: set[int] | None, contractor_id: int | None
 ) -> list:
     """The DT-done villages the page counts. A contractor's are those with a
     case (UEP-38), the same set its KPI tiles count."""
@@ -487,7 +487,7 @@ def _villages(
         return acceptance_plan.load_scoped_villages(
             db,
             user,
-            province_ids={province_id} if province_id is not None else None,
+            province_ids=province_ids,
             contractor_id=contractor_id,
         )
     counts.ensure_synced(db)
@@ -495,7 +495,7 @@ def _villages(
     return [
         village
         for wi in acceptance_universe.load(db, user, ids)
-        if province_id is None or wi.province_id == province_id
+        if province_ids is None or wi.province_id in province_ids
         for village in wi.villages
     ]
 

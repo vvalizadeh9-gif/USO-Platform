@@ -1,9 +1,9 @@
 // The Acceptance dashboard (UEP-46, redesigned in UEP-75): the interactions
 // that fail quietly. The numbers are tested in accDashboard/model.test.js.
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { accxDashboard, accxDrill, accxProgress, accxVillages } from '../../../e2e/accxFixtures.js'
+import { accxDashboard, accxDrillFor, accxProgress, accxVillages } from '../../../e2e/accxFixtures.js'
 
 vi.mock('../../api/client', () => ({ default: { get: vi.fn() } }))
 vi.mock('../../context/ToastContext', () => ({ useToast: () => ({ error: vi.fn() }) }))
@@ -26,7 +26,7 @@ let broken
 function answer(path, { params } = {}) {
   if (broken) return Promise.reject(new Error('down'))
   if (path === PATHS.page) return Promise.resolve({ data: dashboard })
-  if (path === PATHS.drill) return Promise.resolve({ data: accxDrill })
+  if (path === PATHS.drill) return Promise.resolve({ data: accxDrillFor(`/?stream=${params.stream}`) })
   if (path === PATHS.villages) return Promise.resolve({ data: accxVillages(`/?limit=${params.limit}&offset=${params.offset}`) })
   if (path === PATHS.export) return Promise.resolve({ data: new Blob(), headers: {} })
   if (path === '/acceptance/progress') return Promise.resolve({ data: accxProgress })
@@ -41,10 +41,18 @@ async function renderPage(url = '/reports/acceptance') {
   render(<MemoryRouter initialEntries={[url]}><AcceptanceDashboard /><Where /></MemoryRouter>)
   await screen.findByTestId('acc-dashboard')
 }
-async function choose(field, option) {
+function choose(field, option) {
+  if (!screen.queryByRole('dialog', { name: 'Filters' })) fireEvent.click(screen.getByRole('button', { name: /^Filters/ }))
   fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${field}:`) }))
-  fireEvent.click(screen.getByRole('option', { name: option }))
+  fireEvent.click(screen.getByRole('button', { name: option }))
 }
+const fields = () => {
+  if (!screen.queryByRole('dialog', { name: 'Filters' })) fireEvent.click(screen.getByRole('button', { name: /^Filters/ }))
+  const names = [...screen.getByRole('dialog', { name: 'Filters' }).querySelectorAll('[data-key]')].map((el) => el.dataset.key)
+  fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+  return names
+}
+const strip = () => document.querySelector('.db-strip')
 const button = (name) => screen.getByRole('button', { name })
 const heading = (name) => screen.findByRole('heading', { name })
 
@@ -58,38 +66,67 @@ beforeEach(() => {
 })
 
 describe('AcceptanceDashboard', () => {
-  it('switches the whole page between ICT and CRA, ICT, and CRA', async () => {
+  it('switches the whole page between ICT + CRA, ICT, and CRA', async () => {
     await renderPage()
+    expect(screen.getByText('Data of 18 Azar, 08:00')).toBeInTheDocument()
     expect(screen.getByTestId('total-accepted')).toHaveTextContent('Accepted')
-    expect(await heading('Where it is stuck')).toBeInTheDocument()
+    expect(await heading('Approvals missing')).toBeInTheDocument()
+    expect(screen.getByText(/some miss both/)).toHaveTextContent('1,618 approvals for 809 villages, some miss both')
     fireEvent.click(button('CRA'))
     expect(screen.getByTestId('where')).toHaveTextContent('tab=cra')
     expect(screen.getByTestId('total-accepted')).toHaveTextContent('CRA approved')
-    expect(screen.getByTestId('total-notFiled')).toBeInTheDocument()
-    expect(await heading('Why rejected')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('tab', { name: 'No answer yet 567' }))
+    expect(button(/^Kavir Towers: 176 villages/)).toBeInTheDocument()
   })
 
-  it('counts sites but keeps the percentages on villages', async () => {
+  it('counts villages, with no switch to sites and no gap', async () => {
     await renderPage()
-    const total = () => screen.getByTestId('total-accepted').getAttribute('aria-label')
-    expect(total()).toMatch(/^Accepted: 11,227 villages, 5,103 sites, 93% of the drive-tested villages/)
-    fireEvent.click(button('Sites'))
-    expect(total()).toMatch(/^Accepted: 5,103 sites, 11,227 villages, 93% of the drive-tested villages/)
-    expect(screen.queryByTestId('plan-line')).toBeNull()
+    expect(screen.getByTestId('total-accepted')).toHaveAccessibleName('Accepted: 11,227 villages, 93% of drive-tested. Show details')
+    expect(screen.queryByRole('button', { name: 'Sites' })).toBeNull()
+    expect(screen.queryByText(/^Gap/)).toBeNull()
   })
 
-  it('has a plan line for the year, and none for one province', async () => {
+  it('offers the province for ICT, the CRA region for CRA, and both together', async () => {
     await renderPage()
-    expect(await screen.findByTestId('plan-line')).toBeInTheDocument()
-    dashboard = { ...accxDashboard, plans_available: false }
-    await choose('Province', 'Kerman')
-    await waitFor(() => expect(screen.queryByTestId('plan-line')).toBeNull())
+    expect(fields()).toEqual(['year', 'contractor', 'province', 'region'])
+    fireEvent.click(button('ICT'))
+    expect(fields()).toEqual(['year', 'contractor', 'province'])
+    fireEvent.click(button('CRA'))
+    expect(fields()).toEqual(['year', 'contractor', 'region'])
+  })
+
+  it('narrows to a province or a CRA region, never both', async () => {
+    await renderPage()
+    choose('Province', 'Kerman')
     expect(lastParams(PATHS.page)).toEqual({ province_id: 1 })
+    choose('CRA region', 'South East')
+    expect(lastParams(PATHS.page)).toEqual({ cra_region: 'South East' })
+    expect(lastParams('/acceptance/progress')).toEqual({ cra_region: 'South East', year: 1405 })
+    choose('Province', 'Kerman')
+    expect(lastParams(PATHS.page)).toEqual({ province_id: 1 })
+  })
+
+  it('drops a filter that the next view does not offer', async () => {
+    await renderPage('/reports/acceptance?tab=cra')
+    choose('CRA region', 'South East')
+    fireEvent.click(button('ICT'))
+    await waitFor(() => expect(lastParams(PATHS.page)).toEqual({}))
+    expect(screen.queryByRole('button', { name: 'Reset the filters' })).toBeNull()
+  })
+
+  it('has a plan for the year, and none for one province', async () => {
+    await renderPage()
+    expect(await screen.findByTestId('plan-key')).toBeInTheDocument()
+    expect(strip()).toHaveTextContent('Azar 140562 behind118 of 180 planned by todayAt this pace 197 of 300')
+    dashboard = { ...accxDashboard, plans_available: false }
+    choose('Province', 'Kerman')
+    await waitFor(() => expect(screen.queryByTestId('plan-key')).toBeNull())
+    expect(strip()).toHaveTextContent('118 accepted. No plan for one province')
   })
 
   it('resets the filters', async () => {
     await renderPage('/reports/acceptance?tab=ict')
-    await choose('Year', '1403')
+    choose('Year', '1403')
     expect(screen.getByTestId('where')).toHaveTextContent('year=1403')
     fireEvent.click(button('Reset the filters'))
     expect(screen.getByTestId('where')).toHaveTextContent(/^\?tab=ict$/)
@@ -99,42 +136,40 @@ describe('AcceptanceDashboard', () => {
   it('says what is as of now beside a past year', async () => {
     dashboard = { ...accxDashboard, year: 1403, status_today_only: true }
     await renderPage('/reports/acceptance?year=1403')
-    expect(screen.getByTestId('total-waiting')).toHaveTextContent('Waiting now')
-    expect(screen.getAllByText('Now', { selector: '.ik-tag' })).toHaveLength(2)
+    expect(screen.getByText('Remaining as of today')).toBeInTheDocument()
+    expect(screen.getByTestId('total-waiting')).toHaveTextContent('No answer yet567 villagesto follow upnow')
+    expect(screen.getAllByText('Now', { selector: '.ik-tag' })).toHaveLength(1)
     fireEvent.click(screen.getByTestId('total-waiting'))
-    await screen.findByRole('dialog', { name: 'Waiting now' })
+    await screen.findByRole('dialog', { name: 'No answer yet now' })
     expect(lastParams(PATHS.drill).year).toBeUndefined()
   })
 
-  it('steps the months with the arrow keys and opens the accepted villages of one', async () => {
+  it('steps the months with the arrow keys and opens the villages of one', async () => {
     await renderPage()
-    expect(await heading('Azar 1405')).toBeInTheDocument()
+    expect(strip()).toHaveTextContent('Azar 1405')
     fireEvent.keyDown(document.body, { key: 'ArrowLeft' })
-    expect(await heading('Aban 1405')).toBeInTheDocument()
-    fireEvent.click(screen.getByTitle('Show these villages'))
+    expect(strip()).toHaveTextContent('Aban 1405')
+    fireEvent.click(within(strip()).getByRole('button', { name: /^Accepted/ }))
     await screen.findByRole('dialog', { name: 'Accepted, Aban 1405' })
     expect(lastParams(PATHS.drill)).toMatchObject({ root: 'approved', period: '1405-08', f: [] })
-  })
-
-  it('filters the waiting time from a line, and Esc clears it', async () => {
-    await renderPage()
-    const line = button(/^Rejected by ICT/)
-    fireEvent.click(line)
-    expect(line).toHaveAttribute('aria-pressed', 'true')
-    expect(button(/^Rejected by ICT, show everything remaining again/)).toBeInTheDocument()
-    fireEvent.click(button('See 120 villages'))
-    await screen.findByRole('dialog', { name: 'Rejected by ICT' })
-    expect(lastParams(PATHS.drill).f).toEqual(['sub:r_ict'])
     fireEvent.keyDown(screen.getByRole('dialog').querySelector('button'), { key: 'Escape' })
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    expect(line).toHaveAttribute('aria-pressed', 'true')
-    act(() => { fireEvent.keyDown(document.body, { key: 'Escape' }) })
-    expect(line).toHaveAttribute('aria-pressed', 'false')
+    fireEvent.click(within(strip()).getByRole('button', { name: /^DT/ }))
+    await screen.findByRole('dialog', { name: 'Drive-tested, Aban 1405' })
+    expect(lastParams(PATHS.drill)).toMatchObject({ root: 'dtdone', period: '1405-08', f: [] })
   })
 
-  it('gives what has no date a column of its own', async () => {
+  it('opens the CRA lines by CRA region and the ICT lines by province', async () => {
     await renderPage()
-    expect(screen.getAllByText('No date').length).toBeGreaterThan(0)
+    fireEvent.click(button(/^CRA, no answer yet: 567 villages/))
+    const panel = await screen.findByRole('dialog', { name: 'CRA, no answer yet' })
+    expect(await within(panel).findByText('By CRA region')).toBeInTheDocument()
+    expect(within(panel).queryByText('By province')).toBeNull()
+    expect(lastParams(PATHS.drill)).toMatchObject({ root: 'waiting', stream: 'cra' })
+    fireEvent.keyDown(panel.querySelector('button'), { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    fireEvent.click(button(/^ICT, rejected: 242 villages/))
+    expect(await within(await screen.findByRole('dialog', { name: 'ICT, rejected' })).findByText('By province')).toBeInTheDocument()
   })
 
   it('drills, steps back, and lists and exports exactly that selection', async () => {
@@ -156,7 +191,7 @@ describe('AcceptanceDashboard', () => {
 
   it('exports every drive-tested village of the filters from the top bar', async () => {
     await renderPage('/reports/acceptance?tab=ict&year=1403')
-    await choose('Contractor', 'Zagros Netco')
+    choose('Contractor', 'Zagros Netco')
     fireEvent.click(button('Export'))
     await waitFor(() => expect(saveBlob).toHaveBeenCalled())
     expect(lastParams(PATHS.export)).toEqual({ root: 'dtdone', stream: 'ict', year: '1403', contractor_id: 2, f: [] })
@@ -168,14 +203,12 @@ describe('AcceptanceDashboard', () => {
     expect(screen.queryByRole('button', { name: 'Export' })).toBeNull()
   })
 
-  it('shows a contractor its own name, its basket and no gap view', async () => {
+  it('shows a contractor its own name and no contractor filter', async () => {
     authUser.current = { ...PM, role: { name: 'Contractor' } }
     dashboard = { ...accxDashboard, contractors: accxDashboard.contractors.slice(0, 1) }
     await renderPage()
     expect(screen.getByRole('status', { name: 'Contractor' })).toHaveTextContent('Kavir Towers')
-    expect(screen.queryByRole('button', { name: /^Contractor:/ })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Gap, cumulative' })).toBeNull()
-    expect(screen.getByText('Basket on day 1')).toBeInTheDocument()
+    expect(fields()).toEqual(['year', 'province', 'region'])
   })
 
   it('says why a year has no approvals', async () => {

@@ -20,6 +20,7 @@ from app.models.workitem import Village
 from app.services import acceptance_workflow as flow
 from app.services.acceptance_dashboard import (
     AGE_LABELS,
+    NO_REGION,
     REJ,
     STATE_LABELS,
     SUB_LABELS,
@@ -54,7 +55,7 @@ _ROOT_LABELS = {
     "dtdone": "Drive-tested",
     "approved": "Accepted",
     "remaining": "Remaining",
-    "waiting": "Waiting",
+    "waiting": "No answer yet",
     "rejected": "Rejected",
 }
 _CHUNK = 5000
@@ -159,7 +160,7 @@ class DashboardVillageList:
             model = Province if key == "province" else Contractor
             wanted = int(value) if value.isdigit() else None
             return self._names(model, [wanted]).get(wanted, f"No {key}")
-        return value
+        return value or NO_REGION
 
     def workbook(self) -> bytes:
         safe = [{key: formula_safe(value) for key, value in row.items()} for row in self.rows()]

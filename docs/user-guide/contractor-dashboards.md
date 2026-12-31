@@ -37,4 +37,7 @@ line under the chart.
   starts when the drive test is approved and the site is on air. It is the same
   set your ICT and CRA results pages show.
 * **Fully accepted:** approved by both ICT and CRA.
-* **Remaining:** the rest, split into rejected and waiting.
+* **Remaining:** the rest, split into rejected (must be fixed) and no answer yet
+  (to follow up).
+* **Filters:** the year, and a province or a CRA region. ICT works by province,
+  CRA by region.

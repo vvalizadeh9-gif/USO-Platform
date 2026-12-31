@@ -7,8 +7,8 @@ import TabCard from './TabCard'
 import { gapWords, inPageColours, toPlan } from './board'
 import { basketName, monthFacts } from './model'
 
-const columnsOf = (months, model, marksOf, gapView = false) => months.map((month, i) => {
-  const facts = inPageColours(monthFacts(month, model, gapView))
+const columnsOf = (months, factsOf, marksOf) => months.map((month, i) => {
+  const facts = factsOf(month)
   return { key: month.key, short: month.short, future: month.future, label: spoken(month.label, facts), tip: { title: month.label, rows: facts }, marks: marksOf(month, i) }
 })
 
@@ -16,11 +16,10 @@ function Key({ tone, children }) {
   return <span><i className={`db-key db-${tone}`} />{children}</span>
 }
 
-/** What went on air and what was drive-tested in each month, with the plan as a
- * mark. How far the month is from it is written on the chosen month only; the
+/** What came in and what was done in each month as two bars, with the plan as a
+ * mark. Acceptance draws its months with it too. How far the month is from it is written on the chosen month only; the
  * others say it in their tooltip. */
-function Progress({ model, focus, onPick }) {
-  const { months } = model
+export function PairPlot({ months, factsOf, focus, onPick }) {
   const y = scaleOf(months.flatMap((m) => [m.future ? 0 : m.first, m.done, m.plan ?? 0]))
   const marks = (m, i) => {
     // The open month is measured by today; one that is still to come by its plan.
@@ -33,7 +32,7 @@ function Progress({ model, focus, onPick }) {
       </span>
     )
   }
-  return <MonthPlot kind="blocks" columns={columnsOf(months, model, marks)} focus={focus} onPick={onPick} />
+  return <MonthPlot kind="blocks" columns={columnsOf(months, factsOf, marks)} focus={focus} onPick={onPick} />
 }
 
 /** The smallest band, in percent of the height, with room for its number. */
@@ -54,7 +53,7 @@ function Gap({ months, model, focus, onPick }) {
     </>
   )
   return (
-    <MonthPlot kind="totals" columns={columnsOf(months, model, marks, true)} focus={focus} onPick={onPick}>
+    <MonthPlot kind="totals" columns={columnsOf(months, (m) => inPageColours(monthFacts(m, model, true)), marks)} focus={focus} onPick={onPick}>
       <path className="db-band" d={between(air, done)} />
       <path className="db-line-air" d={smooth(air)} />
       <path className="db-line-done" d={smooth(done)} />
@@ -86,7 +85,7 @@ export default function ChartCard({ model, year, hasGap, focus, onPick }) {
   )
   return (
     <TabCard heading={allYears ? 'Year by year' : 'Month by month'} area="chart" tabs={tabs} tab={tab} onTab={setChosen} beside={legend}>
-      {tab === 'gap' ? <Gap months={months} model={model} focus={focus} onPick={onPick} /> : <Progress model={model} focus={focus} onPick={onPick} />}
+      {tab === 'gap' ? <Gap months={months} model={model} focus={focus} onPick={onPick} /> : <PairPlot months={model.months} factsOf={(m) => inPageColours(monthFacts(m, model, false))} focus={focus} onPick={onPick} />}
     </TabCard>
   )
 }

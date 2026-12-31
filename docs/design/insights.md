@@ -10,7 +10,7 @@ question. UEP-48 makes it one flat list of eight pages (Vahid, 10–11 Dec 2026)
 | # | Rail item | Route | The question it answers | Feature |
 |---|---|---|---|---|
 | 1 | Drive test | `/reports/drive-test` | Where is the drive test, month by month? (UEP-45, UEP-122) | `insights_drive_test` |
-| 2 | Acceptance | `/reports/acceptance` | Where are ICT and CRA, month by month? (UEP-46, UEP-75) | `insights_acceptance` |
+| 2 | Acceptance | `/reports/acceptance` | Where are ICT and CRA, month by month? (UEP-46, UEP-123) | `insights_acceptance` |
 | 3 | Status | `/reports/status` | Why is the rest not done, who holds it, and who is behind the country? (UEP-76) | `insights_status` |
 | 4 | Map | `/reports/map` | Which province or CRA region is behind, at which step? (UEP-77) | `insights_map` |
 | 5 | Activity | `/reports/activity` | Who did what, by day, week or month? (UEP-78) | `insights_activity` |
@@ -109,6 +109,10 @@ carries a `basket` (`backend/app/services/dt_basket.py`): start + new − tested
 moved = end, the end is the next month's start, and the open month ends at
 Pending. A site without an assignment date is in the basket from its on-air
 month; a site tested before its first assignment too.
+
+The Acceptance dashboard (UEP-123) is drawn with the same board:
+`pages/reports/accDashboard/board.js` works out what its cards show, `model.js`
+has what the phone's report shares.
 
 Every other page uses the Design C page header (UEP-47). Tabs, grouping, month,
 range and filters live in the query string, so a link or a reload opens the
