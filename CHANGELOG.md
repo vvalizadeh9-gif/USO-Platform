@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **UEP-121: Insights is back to its previous version.** User note: "roll back all changes of insights and all related tabs to previous version"
+  - Drive test, with the site lists it opens, Acceptance, Status, Map, Activity, Ranking, Lifecycle gaps, Contractors and Budget are as they were before UEP-120. *Lifecycle gaps* is a page in the menu again.
+  - The side bar, Home and the other apps keep UEP-120.
+  - **Deploy:** together with UEP-120; no migration, no environment change.
+
 - **UEP-120: simpler pages, one by one.** User note: "make it simple, avoid any busy area, minimal, modern, direct to the point", "history by batches", "contractors must see the submission process"
   - **Home** shows the total first, then what is late or due soon. Acceptance has one total, then ICT and CRA. Apps are an icon and a name.
   - **Side bar**: page names only, with more room. Each page keeps its own history, so *History* is now *Site history*.
@@ -10,7 +15,6 @@
   - **Explorer**: the journey of a site has the SSV letters and the days from step to step. Press a step to see who did what in it, or *Play from A to Z*. The list has a column and a filter *SSV letter*. **Contractors see the letters of their own sites**, with the PDF; their Submissions page is gone.
   - **Modify record** shows the values as lines; a press changes one in place, with *Undo*. The reason is asked after a change.
   - **Acceptance** opens on the list; a village opens beside it. The buttons of the validation stand under the letter.
-  - **Insights**: a month, a year or a waiting time opens when it is pressed. *Lifecycle gaps* is now *Missing approvals* on Status (a page of its own for a role without Status). Activity shows its list when a number is pressed. The Map has no *% / Qty* switch.
   - **Admin**: the templates are one menu, the names of inactive users open on demand. A Viewer no longer sees setting pages in the menu.
   - **Deploy:** backend and frontend images together; no migration, no environment change. The phone pages are as they were.
 

@@ -106,10 +106,8 @@ describe('AcceptanceDashboard', () => {
     expect(lastParams(PATHS.drill).year).toBeUndefined()
   })
 
-  it('opens a month on a press, steps with the arrow keys and opens the accepted villages of one', async () => {
+  it('steps the months with the arrow keys and opens the accepted villages of one', async () => {
     await renderPage()
-    expect(screen.queryByRole('heading', { name: 'Azar 1405' })).toBeNull()
-    fireEvent.click(button(/^Azar 1405/))
     expect(await heading('Azar 1405')).toBeInTheDocument()
     fireEvent.keyDown(document.body, { key: 'ArrowLeft' })
     expect(await heading('Aban 1405')).toBeInTheDocument()

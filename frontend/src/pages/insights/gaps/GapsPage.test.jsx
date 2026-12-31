@@ -1,23 +1,21 @@
-// Status, Missing approvals (Lifecycle gaps, UEP-80), from its old address: six gaps in three cards, who holds one of them in
+// Lifecycle gaps (UEP-80): six gaps in three cards, who holds one of them in
 // the side panel, and the villages of one holder.
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { gapVillages, gapsOverview, gapsOverviewImported } from '../../../../e2e/fixtures'
-import { status } from '../../../../e2e/statusFixtures.js'
 import { ToastProvider } from '../../../context/ToastContext'
 import { seededAccess } from '../../../test/seededAccess'
 
 vi.mock('../../../api/client', () => ({ default: { get: vi.fn() } }))
 const authUser = vi.hoisted(() => ({ current: null }))
 vi.mock('../../../context/AuthContext', () => ({
-  useAuth: () => globalThis.withSeededAccess({ user: authUser.current, logout: vi.fn() }),
+  useAuth: () => globalThis.withSeededAccess({ user: authUser.current }),
 }))
 
 const api = (await import('../../../api/client')).default
 const GapsPage = (await import('./GapsPage')).default
-const StatusPage = (await import('../status/StatusPage')).default
 
 const OVERVIEW = '/gaps/overview'
 const urlOf = (path, params) => `http://uep${path}?${new URLSearchParams(params)}`
@@ -26,8 +24,6 @@ const serve = ({ overview = gapsOverviewImported, change = (data) => data } = {}
   api.get.mockImplementation((path, { params } = {}) => {
     const url = urlOf(path, params)
     if (path === OVERVIEW) return Promise.resolve({ data: change(structuredClone(overview(url))) })
-    if (path === '/kpi/status') return Promise.resolve({ data: status(url, 'staff') })
-    if (path === '/kpi/lenses') return Promise.resolve({ data: { selectable: false, options: {} } })
     if (path === '/gaps/villages') return Promise.resolve({ data: gapVillages(url) })
     return Promise.resolve({ data: new Blob(['x']), headers: {} })
   })
@@ -47,7 +43,6 @@ function show({ user = account('PM'), query = '' } = {}) {
       <MemoryRouter initialEntries={[`/reports/gaps${query}`]}>
         <Routes>
           <Route path="/reports/gaps" element={<GapsPage />} />
-          <Route path="/reports/status" element={<StatusPage />} />
           <Route path="/reports/map" element={<p>The map</p>} />
         </Routes>
       </MemoryRouter>
@@ -67,14 +62,6 @@ beforeEach(() => {
   serve()
 })
 
-describe('the old address', () => {
-  it('is a page of its own for someone without Status', async () => {
-    show({ user: without('PM', 'insights_status') })
-    expect(await screen.findByRole('heading', { level: 1, name: 'Lifecycle gaps' })).toBeInTheDocument()
-    await tile(/^ICT pending/)
-  })
-})
-
 describe('the cards', () => {
   it('say what is waiting and out of what', async () => {
     show()
@@ -85,6 +72,7 @@ describe('the cards', () => {
     const one = await card('One approved, one waiting')
     expect(one).toHaveTextContent('CRA approved, ICT waiting')
     expect(one).toHaveTextContent('ICT approved, CRA waiting')
+    expect(screen.getByText('4,433').parentElement).toHaveTextContent('4,433 drive-tested villages')
   })
 
   it('draw one bar, split into its parts', async () => {

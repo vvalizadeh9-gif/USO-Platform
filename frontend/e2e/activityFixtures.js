@@ -69,7 +69,7 @@ export function feed(url) {
   const friday = isFriday(q)
   const type = q.get('type')
   const before = q.get('before')
-  const all = friday ? [] : Array.from({ length: type ? 160 : 48 }, (_, i) => item(i, q.get('period') === 'day' ? 6e5 : 6e6))
+  const all = friday ? [] : Array.from({ length: 48 }, (_, i) => item(i, q.get('period') === 'day' ? 6e5 : 6e6))
     .filter((e) => !type || (OF_TYPE[type].includes(e.type) && (!['ict', 'cra'].includes(type) || e.authority === type.toUpperCase())))
   const rest = before ? all.slice(all.findIndex((e) => e.key === before) + 1) : all
   const { totals, rows } = summary(url)

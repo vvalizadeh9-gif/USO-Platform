@@ -114,7 +114,7 @@ for (const viewport of [
     test('Lifecycle gaps fills the viewport and does not scroll', async ({ page }) => {
       await signIn(page)
       await page.goto('/reports/gaps')
-      await expect(page.locator('[data-gap]').first()).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'Lifecycle gaps' })).toBeVisible()
       await page.waitForLoadState('networkidle')
       const m = await pageScroll(page)
       expect(m.scrollHeight).toBeLessThanOrEqual(m.innerHeight)

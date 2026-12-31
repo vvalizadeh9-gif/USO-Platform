@@ -44,8 +44,7 @@ says what kind of reason it is:
 When there are more than ten reasons, the smallest are together in **Others**.
 Point at it to read their names.
 
-**Waiting time**, closed at first, shows how long they have waited. Press it to
-open it on all three cards. Villages without a start date
+**Waiting time** shows how long they have waited. Villages without a start date
 are counted beside the title. Press a reason to see the waiting time of that
 reason only; press it again, or Esc, to see all.
 
@@ -77,13 +76,6 @@ manager can do this for a contractor.
 
 A contractor has **By province** instead: its own provinces, with nothing to
 compare with.
-
-## Missing approvals
-
-Where villages are stuck between the drive test and the two approvals (until
-UEP-120 a page of its own, Lifecycle gaps): waiting for ICT or CRA, approved by
-one and not by the other, and approved but not in Mojri. Press a number to see
-who holds it and which villages they are.
 
 ## The details, and Excel
 

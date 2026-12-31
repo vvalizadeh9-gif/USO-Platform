@@ -53,15 +53,13 @@ beforeEach(() => {
 })
 
 describe('DtDashboard', () => {
-  it('counts sites on the totals whatever the page counts in, and the month opens on a press', async () => {
+  it('counts sites on the totals whatever the page counts in, and has no plan for villages', async () => {
     await renderPage()
-    expect(monthCard()).toBeNull()
-    fireEvent.click(button(/^Azar 1405:/))
-    expect(monthCard()).toHaveTextContent('Sites pending')
+    expect(screen.getByTestId('plan-line')).toBeInTheDocument()
     fireEvent.click(button('Villages'))
     expect(screen.getByTestId('total-pending')).toHaveAccessibleName('Pending: 793 sites, 1,824 villages. Show details')
-    // Villages have no plan: a month is held against what came on air.
-    expect(within(screen.getByTestId('dt-dashboard')).queryByText('Missed')).toBeNull()
+    expect(screen.queryByTestId('plan-line')).toBeNull()
+    expect(screen.queryByText('Missed')).toBeNull()
     expect(monthCard()).toHaveTextContent('Villages pending')
   })
 
@@ -116,7 +114,6 @@ describe('DtDashboard', () => {
 
   it('steps the months with the arrow keys and opens the sites tested in one', async () => {
     await renderPage()
-    fireEvent.click(button(/^Azar 1405:/))
     expect(await heading('Azar 1405')).toBeInTheDocument()
     fireEvent.keyDown(document.body, { key: 'ArrowLeft' })
     expect(await heading('Aban 1405')).toBeInTheDocument()
@@ -127,7 +124,7 @@ describe('DtDashboard', () => {
 
   it('shows the plan of a month that has not started', async () => {
     await renderPage()
-    fireEvent.click(button(/^Dey 1405:/))
+    fireEvent.click(button(/^Dey 1405\./))
     expect(monthCard()).toHaveTextContent('220drive tests plannedThis month has not started yet.')
   })
 
@@ -172,7 +169,8 @@ describe('DtDashboard', () => {
   it('opens a year from all years', async () => {
     await renderPage('/reports/drive-test?year=all')
     expect(await heading('Year by year')).toBeInTheDocument()
-    fireEvent.click(button(/^1404:/))
+    expect(monthCard()).toHaveTextContent('All years')
+    fireEvent.click(button(/^1404\./))
     expect(await heading('Month by month')).toBeInTheDocument()
     expect(lastParams(PAGE)).toEqual({ year: '1404' })
   })
@@ -181,12 +179,11 @@ describe('DtDashboard', () => {
     await renderPage()
     expect(screen.queryByRole('button', { name: 'Reset the filters' })).toBeNull()
     choose('Contractor', 'Kavir Towers')
-    await waitFor(() => expect(button('Reset the filters')).toBeInTheDocument())
-    fireEvent.click(button(/^Azar 1405:/))
-    await waitFor(() => expect(monthCard()).toHaveTextContent('Moved'))
+    expect(await screen.findByText('Basket on day 1')).toBeInTheDocument()
+    expect(monthCard()).toHaveTextContent('Moved')
     expect(button('Gap, cumulative')).toBeInTheDocument()
     fireEvent.click(button('Reset the filters'))
-    await waitFor(() => expect(monthCard()).not.toHaveTextContent('Moved'))
+    await waitFor(() => expect(screen.queryByText('Basket on day 1')).toBeNull())
     expect(lastParams(PAGE)).toEqual({})
   })
 

@@ -10,7 +10,6 @@ import WorkBones from '../../components/work-kit/WorkBones'
 import WorkCard, { EmptyNote } from '../../components/work-kit/WorkCard'
 import { useAuth } from '../../context/AuthContext'
 import { siteRecordPath } from '../../lib/explorerLinks'
-import ListFilters from '../explorer/ListFilters'
 import { SiteCell } from '../dtapp/cells'
 import { SitePanelProvider } from '../dtapp/SitePanel'
 import { PAGE_SIZE } from './constants'
@@ -20,7 +19,6 @@ import { chipsOf, selectsOf, useNames } from './siteFilters'
 import { useSiteQuery } from './useSiteQuery'
 import '../../styles/work-kit.css'
 import '../../styles/dt-app.css'
-import '../../styles/explorer-pages.css'
 import '../../styles/site-list.css'
 
 const NONE = []
@@ -76,7 +74,7 @@ export default function SiteList() {
 
   return (
     <SitePanelProvider>
-      <InsightsPage title={data ? `${count(data.total)} ${data.total === 1 ? 'site' : 'sites'}` : 'Sites'} className={`dta-page sl-page xp-filters-page${filtersFor(bucket).length > 3 ? ' is-full' : ''}`} back={DASHBOARD}
+      <InsightsPage title={data ? `${count(data.total)} ${data.total === 1 ? 'site' : 'sites'}` : 'Sites'} className={`dta-page sl-page${filtersFor(bucket).length > 3 ? ' is-full' : ''}`} back={DASHBOARD}
         find={{ hint: 'Find a site or village in this list', value: find, onChange: onFind }}
         onExport={() => file.save('/drive-test/sites/export', query, `drive-test-${bucket}.xlsx`)} exporting={file.busy} exportOff={!rows.length}
         switcher={(
@@ -85,9 +83,13 @@ export default function SiteList() {
         filters={(
           <>
             {chipsOf(applied).map((chip) => <span key={chip.label} className="sl-chip">{chip.label}</span>)}
-            <ListFilters fields={selectsOf({ bucket, isContractor, names, data }).map(([key, label, all, options]) => ({ key, label, all, choices: () => options }))}
-              hasLate={filtersFor(bucket).includes('overdue')} filters={{ ...query, late: query.overdue }} isFiltered={isNarrow}
-              count={data ? `${count(data.total)} sites` : ''} onChange={(name, value) => setFilter(name === 'late' ? 'overdue' : name, value)} onClear={clear} />
+            {filtersFor(bucket).includes('overdue') && (
+              <button type="button" className="dta-late" aria-pressed={query.overdue === 'true'} onClick={() => setFilter('overdue', query.overdue ? '' : 'true')}>Late only</button>
+            )}
+            {selectsOf({ bucket, isContractor, names, data }).map(([name, label, all, options]) => (
+              <SelectField key={name} label={label} grow value={query[name] ?? ''} changed={Boolean(query[name])} options={[{ value: '', label: all }, ...options]} onChange={(value) => setFilter(name, value)} />
+            ))}
+            {isNarrow && <button type="button" className="ik-clear" aria-label="Clear all filters" title="Clear all filters" onClick={clear}><Glyph name="close" /></button>}
           </>
         )}>
         {error && <div className="ik-card ik-failed" role="alert"><Glyph name="warning" size={28} /><b>Could not show these sites</b><span>{error}</span></div>}
@@ -107,7 +109,7 @@ export default function SiteList() {
 function Cell({ column, row }) {
   const text = cellText(column, row)
   if (text === '—') return <span className="dta-quiet" title={column.none}>—</span>
-  return <span className={column.bad || column.badWhen?.(row) ? 'is-bad' : undefined} title={text}>{column.fa ? <bdi lang="fa">{text}</bdi> : text}</span>
+  return <span className={column.bad ? 'is-bad' : undefined} title={text}>{column.fa ? <bdi lang="fa">{text}</bdi> : text}</span>
 }
 
 function Pager({ offset, shown, total, onOffset }) {

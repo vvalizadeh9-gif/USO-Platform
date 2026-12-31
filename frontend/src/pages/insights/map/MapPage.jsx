@@ -12,7 +12,7 @@ import CoverageMap from './CoverageMap'
 import MapDetails from './MapDetails'
 import PlaceCard from './PlaceCard'
 import PlacesList from './PlacesList'
-import { STATES, firstSort, layerWords, nextSort } from './coverageMap'
+import { FORMS, STATES, firstSort, layerWords, nextSort } from './coverageMap'
 import { useMapExport } from './useMapExport'
 import { driftNote, useMapModel } from './useMapModel'
 import { useMapView } from './useMapView'
@@ -50,7 +50,10 @@ export default function MapPage() {
       title="Map"
       switcher={<WordSwitch label="Map of" options={layerWords(view.layers)} value={layer.key} onChange={view.setLayer} />}
       filters={(
-        <WordSwitch label="Show" options={STATES} value={measure.state} onChange={(state) => view.setMeasure({ state })} />
+        <>
+          <WordSwitch label="Show" options={STATES} value={measure.state} onChange={(state) => view.setMeasure({ state })} />
+          <WordSwitch label="Show as" options={FORMS} value={measure.form} onChange={(form) => view.setMeasure({ form })} />
+        </>
       )}
       onExport={mayExport && model ? save : undefined}
       exports={FILES}

@@ -62,8 +62,6 @@ const ALL = {
   sinceAssigned: { key: 'days_since_assignment', label: 'Days assigned', days: true },
   waiting: { key: 'age_band', label: 'Waiting', sortable: false },
   problemDays: { key: 'days_problematic', label: 'Stuck for', days: true },
-  // One clock: how long it is stuck, red once it is late.
-  stuck: { key: 'days_problematic', label: 'Stuck for', days: true, badWhen: (row) => row.max_days_late > 0 },
   problem: { key: 'problem_categories', label: 'Problem', sortable: false },
   owner: { key: 'fix_owners', label: 'Fix owner', sortable: false },
   fixDays: { key: 'oldest_open_fix_days', label: 'Fix open', days: true, hint: FIX_HINT, none: NO_FIX },
@@ -80,7 +78,7 @@ const COLUMNS_FOR_BUCKET = {
   done: TESTED,
   delivered: TESTED,
   assigned_done: TESTED,
-  problematic: [...START, 'problem', 'owner', 'stuck'],
+  problematic: [...START, 'problem', 'owner', 'problemDays', 'fixDays', 'late'],
   ongoing: [...START, 'stage', 'launch', 'sinceLaunch', 'waiting', 'round'],
 }
 
