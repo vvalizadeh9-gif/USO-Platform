@@ -59,7 +59,7 @@ for (const [role, user] of [['MTN', F.PM], ['Contractor', F.CONTRACTOR], ['Viewe
     await signIn(page, user)
     await page.goto('/explorer?sort=stage')
     await expect(page.getByRole('complementary', { name: 'Side bar' })).toHaveCount(0)
-    await expect(sites(page).getByRole('columnheader', { name: 'DT contractor' })).toHaveCount(role === 'Contractor' ? 0 : 1)
+    await expect(sites(page).getByRole('columnheader', { name: 'Drive test contractor' })).toHaveCount(role === 'Contractor' ? 0 : 1)
     const row = sites(page).getByRole('link', { name: 'W4003' })
     await row.click()
     await expect(page).toHaveURL(/\/explorer\/sites\/3$/)

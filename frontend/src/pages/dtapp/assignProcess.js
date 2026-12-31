@@ -54,10 +54,8 @@ export const mayAssign = (user, process) => can(user, PROCESS[process].page, 'ed
 /** Whether this person may move a site from one contractor to another. */
 export const mayMove = (user) => can(user, F.REASSIGN_WORK, 'edit') || can(user, F.ASSIGN_ALL_PROVINCES, 'edit')
 
-/** The views of an Assign page, for what this person may do there. */
-export const assignViews = (user, process) => [
+/** The views of an Assign page. */
+export const assignViews = () => [
   { value: '', label: 'To assign' },
-  ...(mayAssign(user, process) ? [{ value: 'paste', label: 'Paste a list' }] : []),
-  ...(mayMove(user) ? [{ value: 'move', label: 'With contractors' }] : []),
-  { value: 'history', label: 'Assignment history' },
+  { value: 'history', label: 'History' },
 ]

@@ -58,6 +58,9 @@ export function statusParts(totals) {
     .filter((p) => p.key !== 'no_date' || p.count > 0)
 }
 
+/** What Home draws beside To do: only what presses, and only above zero. */
+export const urgentParts = (totals) => statusParts(totals).filter((p) => (p.key === 'late' || p.key === 'due_soon') && p.count > 0)
+
 /** What a row's number says with `filter` on: that part of the row. The
  * status filters are To do's parts, so a row someone else holds has 0;
  * With others shows those rows whole. */
@@ -79,11 +82,6 @@ const ownTickets = (tickets) => tickets.filter((t) => t.holder === 'self')
 
 /** The items in `tickets` where the viewer acts next. */
 export const ownTotal = (tickets) => ownTickets(tickets).reduce((n, t) => n + t.count, 0)
-
-/** The viewer's own late items by app id, from the same tickets the cards show. */
-export function lateByApp(groups = []) {
-  return Object.fromEntries(groups.map((g) => [CARD_APP[g.key], ownTickets(g.tickets).reduce((n, t) => n + (t.late || 0), 0)]))
-}
 
 const SINGULAR = { sites: 'site', villages: 'village', fixes: 'fix', plans: 'plan', changes: 'change', days: 'day', items: 'item', lines: 'line' }
 

@@ -41,11 +41,11 @@ def follow_up_days(db: Session) -> int:
 def latest_file_date(db: Session) -> date | None:
     """The newest Mojri file's date; a run without one is dated on its import day."""
     rows = db.execute(select(MojriImportRun.file_date, MojriImportRun.created_at)).all()
-    dates = [r.file_date or _day(r.created_at) for r in rows]
+    dates = [r.file_date or tehran_day(r.created_at) for r in rows]
     return max(dates) if dates else None
 
 
-def _day(moment: datetime | None) -> date | None:
+def tehran_day(moment: datetime | None) -> date | None:
     if moment is None:
         return None
     if moment.tzinfo is None:
@@ -192,7 +192,7 @@ def send_again(db: Session, item_ids: list[int]) -> int:
 
 
 def mojri_split(db: Session, batch_ids: list[int], c: MojriClock) -> dict[int, dict]:
-    """Per sent batch: in Mojri, waiting, and follow up (late, or sent again)."""
+    """Per sent batch: in Mojri, waiting, follow up (late), and sent again."""
     if not batch_ids:
         return {}
     rows = db.execute(
@@ -202,11 +202,11 @@ def mojri_split(db: Session, batch_ids: list[int], c: MojriClock) -> dict[int, d
             func.coalesce(late_condition(c), False).label("late"),
         ).where(SubmissionItem.batch_id.in_(batch_ids))
     ).all()
-    out: dict[int, dict] = {bid: {"in_mojri": 0, "waiting": 0, "follow_up": 0} for bid in batch_ids}
+    out: dict[int, dict] = {bid: {"in_mojri": 0, "waiting": 0, "follow_up": 0, "resent": 0} for bid in batch_ids}
     for r in rows:
         bucket = out[r.batch_id]
         if r.superseded_at is not None:
-            bucket["follow_up"] += 1
+            bucket["resent"] += 1
         elif r.confirmed:
             bucket["in_mojri"] += 1
         elif r.late:

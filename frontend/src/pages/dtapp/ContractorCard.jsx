@@ -20,15 +20,21 @@ function suggestionFor(sites, contractors) {
   return covers && { contractor: covers, why: 'Suggested' }
 }
 
+/** What helps to choose: how much is late, and how fast they answer. */
+function Record({ contractor: c, why }) {
+  const words = [why, c.late > 0 ? `${c.late} late` : c.open > 0 && 'None late', c.avg_submit_days != null && `answers in ${plural(Math.round(c.avg_submit_days), 'day')}`].filter(Boolean)
+  return <small>{words.join(', ').replace(/^a/, 'A') || 'Free'}</small>
+}
+
 function ContractorRow({ contractor: c, added, most, why, on, first, onPick }) {
   const size = (n) => (n / most) * 100
   return (
     <button type="button" role="radio" aria-checked={on} tabIndex={on || first ? 0 : -1} onClick={() => onPick(c.contractor_id)}
       aria-label={`${c.name}, holds ${plural(c.open, 'site')}${why ? `, ${why.toLowerCase()}` : ''}`}>
       <i className="dta-dot" />
-      <span className="dta-who-name"><Fa>{c.name}</Fa>{why && <small>{why}</small>}</span>
-      <span className="dta-lane"><GrowBar value={size(c.open)} /><GrowBar className="is-new" value={size(added)} /></span>
+      <span className="dta-who-name"><Fa>{c.name}</Fa><Record contractor={c} why={why} /></span>
       <b><CountUp value={c.open + added} /></b>
+      <span className="dta-lane"><GrowBar value={size(c.open)} /><GrowBar className="is-new" value={size(added)} /></span>
     </button>
   )
 }
@@ -52,7 +58,7 @@ export default function ContractorCard({ sites, contractors, dueDays, busy, onAs
   const assign = async () => { if (await onAssign(chosen)) setPicked(null) }
 
   return (
-    <WorkCard label={words.title} className="dta-act"
+    <WorkCard label={words.title} className="dta-act is-choose"
       head={(
         <header className="dta-head">
           <h2>{words.title}</h2>
@@ -61,18 +67,18 @@ export default function ContractorCard({ sites, contractors, dueDays, busy, onAs
       )}
       foot={(
         <>
-          <p className="dta-foot-line">
-            {sites.length
-              ? <><span><b>{plural(sites.length, 'site')}</b>, {plural(villages, 'village')}</span><button type="button" className="wk-link" onClick={onClear}>Clear</button></>
-              : words.idle}
-            {sites.length > 0 && dueDays && <span className="is-end">Due {shortDay(new Date(Date.now() + dueDays * DAY_MS))}</span>}
-          </p>
+          {sites.length > 0 && dueDays && <p className="dta-foot-line">Due <b>{shortDay(new Date(Date.now() + dueDays * DAY_MS))}</b></p>}
           {children}
           <button type="button" className="ik-main-button" disabled={!ready} aria-busy={busy || undefined} onClick={assign}>
             {sites.length && chosen ? <>{words.does} {sites.length} to <Fa>{chosen.name}</Fa></> : words.does}
           </button>
         </>
       )}>
+      <div className="dta-picked">
+        {sites.length
+          ? <><span><b>{plural(sites.length, 'site')}</b>{villages > 0 && <>, {plural(villages, 'village')}</>}</span><button type="button" className="wk-link" onClick={onClear}>Clear</button></>
+          : <span>{words.idle}</span>}
+      </div>
       <div className="dta-who" role="radiogroup" aria-label="Contractor" onKeyDown={onKeyDown}>
         {rows.map((c, i) => {
           const on = c === chosen

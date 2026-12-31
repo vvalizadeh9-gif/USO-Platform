@@ -22,7 +22,7 @@ const OF_ROLE = {
 /** The pages for work, and who has them. */
 const WORK = {
   pm: ['/health-check', '/drive-test', '/submissions', '/filing/ict', '/filing/cra', '/validation/ict', '/monthly-plan'],
-  contractor: ['/my-health-check', '/my-drive-tests', '/my-submissions', '/filing/ict', '/monthly-plan'],
+  contractor: ['/my-health-check', '/my-drive-tests', '/filing/ict', '/monthly-plan'],
   NwgPlanning: ['/my-fix-queue', '/acceptance/basket'],
 }
 

@@ -32,7 +32,6 @@ const FRAMED_PAGES = [
   { path: '/submissions/batches/:number', sideBar: true },
   { path: '/my-health-check', sideBar: true },
   { path: '/my-drive-tests', sideBar: true },
-  { path: '/my-submissions', sideBar: true },
   { path: '/my-fix-queue', sideBar: true },
   // Monthly plan (UEP-84)
   { path: '/monthly-plan', sideBar: true },

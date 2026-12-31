@@ -5,12 +5,15 @@
   Creating a draft is one transaction; a lost race is a 409.
 * **Remove** deletes one draft item. **Cancel** supersedes them all, which
   releases the villages back to Ready.
-* **Mark as sent** records the MTN letter and stamps every item with its date.
-  Idempotent: a second call on a sent batch changes nothing.
-* **Optional letters** (ICT HQ -> provinces + CRA, CRA HQ -> regions) can be
-  added to a sent batch at any time. They never age and never warn.
-* UEP-83: the **file** of any letter, the MTN one too, can be added or replaced
-  once the batch is sent. The MTN number and date never change after that.
+* **Mark as sent** needs no letter (UEP-120): MTN's automation system gives the
+  letter its number and date only once it is signed. Every item is stamped with
+  the letter's date, or with today until that date is known. Idempotent: a
+  second call on a sent batch changes nothing.
+* **Letters** (MTN -> ICT HQ, ICT HQ -> provinces + CRA, CRA HQ -> regions) can
+  be added to a sent batch, or corrected, at any time. They never age and never
+  warn. The MTN letter's date is the day the batch went, so its items follow it.
+* The **file** of any letter can be added or replaced once the batch is sent,
+  also before the letter's number and date are known.
 * The next number is the highest live (not cancelled) number plus one.
 """
 from __future__ import annotations
@@ -19,10 +22,11 @@ from collections import Counter
 from datetime import date, datetime, timezone
 
 from fastapi import HTTPException
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.access import Area, allows
 from app.models.reference import User
 from app.models.submission import (
     BATCH_CANCELLED,
@@ -35,13 +39,15 @@ from app.models.submission import (
     SubmissionItem,
     SubmissionLetterFile,
 )
-from app.models.workitem import WorkItem
+from app.models.workitem import Village, WorkItem
 from app.services import evidence_store
 from app.services.submissions import follow_up, links, package, ready, scope
+from app.services.visibility import explorer_work_item_ids
 
 #: Letter scans: PDF or an image, checked by magic bytes in the evidence store.
 LETTER_TYPES = frozenset({"pdf", "jpg", "jpeg", "png", "webp"})
-OPTIONAL_LETTERS = ("ict", "cra")
+
+MTN_LETTER = "mtn"
 
 STATUS_DRAFT = "draft"
 STATUS_SENT = "sent"
@@ -71,13 +77,17 @@ def get_batch(db: Session, number: int) -> SubmissionBatch:
     return batch
 
 
+def sent_day(batch: SubmissionBatch) -> date | None:
+    """The day a sent batch left MTN: its letter's date, or the day it was marked
+    as sent while the letter has none."""
+    if batch.status != BATCH_SENT:
+        return None
+    return batch.mtn_letter_date or follow_up.tehran_day(batch.sent_at)
+
+
 def last_sent(db: Session) -> SubmissionBatch | None:
-    return db.execute(
-        select(SubmissionBatch)
-        .where(SubmissionBatch.status == BATCH_SENT)
-        .order_by(SubmissionBatch.mtn_letter_date.desc().nullslast(), SubmissionBatch.number.desc())
-        .limit(1)
-    ).scalar_one_or_none()
+    sent = db.execute(select(SubmissionBatch).where(SubmissionBatch.status == BATCH_SENT)).scalars()
+    return max(sent, key=lambda b: (sent_day(b) or date.min, b.number), default=None)
 
 
 # ----- Draft ----------------------------------------------------------------
@@ -191,8 +201,8 @@ def store_letter(db: Session, user: User, filename: str, content: bytes) -> int:
 
 
 def mark_sent(
-    db: Session, user: User, batch: SubmissionBatch,
-    letter_no: str, letter_date: date, file_id: int | None,
+    db: Session, batch: SubmissionBatch,
+    letter_no: str | None = None, letter_date: date | None = None, file_id: int | None = None,
 ) -> bool:
     """Returns False when the batch was already sent (nothing changed)."""
     if batch.status == BATCH_SENT:
@@ -200,40 +210,41 @@ def mark_sent(
     _require_status(batch, BATCH_DRAFT, "Only a draft can be sent")
     if not batch.items:
         raise HTTPException(409, "This draft has no villages")
-    if not (letter_no or "").strip():
-        raise HTTPException(400, "Enter the MTN letter number")
     batch.status = BATCH_SENT
     batch.sent_at = _now()
-    batch.mtn_letter_no = letter_no.strip()[:120]
+    batch.mtn_letter_no = (letter_no or "").strip()[:120] or None
     batch.mtn_letter_date = letter_date
     batch.mtn_letter_file_id = file_id or batch.mtn_letter_file_id
-    for item in batch.items:
-        item.sent_at = letter_date
+    _stamp_items(batch)
     db.flush()
     return True
+
+
+def _stamp_items(batch: SubmissionBatch) -> None:
+    """Every village of the batch went on the batch's day, sent again ones too."""
+    for item in batch.items:
+        item.sent_at = sent_day(batch)
 
 
 def add_letter(
     db: Session, batch: SubmissionBatch, kind: str,
     letter_no: str, letter_date: date, file_id: int | None,
 ) -> None:
-    if kind not in OPTIONAL_LETTERS:
-        raise HTTPException(404, "Unknown letter")
-    _require_status(batch, BATCH_SENT, "Letters are added to a sent batch")
+    require_letter(batch, kind)
     setattr(batch, f"{kind}_letter_no", (letter_no or "").strip()[:120] or None)
     setattr(batch, f"{kind}_letter_date", letter_date)
     if file_id:
         setattr(batch, f"{kind}_letter_file_id", file_id)
+    if kind == MTN_LETTER:
+        _stamp_items(batch)
     db.flush()
 
 
 def require_letter(batch: SubmissionBatch, kind: str) -> None:
-    """A file belongs to a letter that already went: sent batch, dated letter."""
+    """Letters and their files are added to a sent batch."""
     if kind not in LETTERS:
         raise HTTPException(404, "Unknown letter")
     _require_status(batch, BATCH_SENT, "Mark the batch as sent first")
-    if getattr(batch, f"{kind}_letter_date") is None:
-        raise HTTPException(409, "Add this letter's date first")
 
 
 def set_letter_file(db: Session, batch: SubmissionBatch, kind: str, file_id: int) -> int | None:
@@ -246,6 +257,28 @@ def set_letter_file(db: Session, batch: SubmissionBatch, kind: str, file_id: int
     return before
 
 
+def opened_letter_file(db: Session, user: User, file_id: int) -> SubmissionLetterFile:
+    """The file for whoever reads Submissions, or whoever may open a site whose
+    villages went with that letter (UEP-120). Anything else is a 404."""
+    if not allows(user, Area.SUBMISSIONS) and not _on_own_site(db, user, file_id):
+        raise HTTPException(404, "File not found")
+    return letter_file(db, file_id)
+
+
+def _on_own_site(db: Session, user: User, file_id: int) -> bool:
+    b = SubmissionBatch
+    return allows(user, Area.EXPLORER) and db.execute(
+        select(SubmissionItem.id)
+        .join(b, SubmissionItem.batch_id == b.id)
+        .join(Village, SubmissionItem.village_id == Village.id)
+        .where(
+            or_(*(getattr(b, f"{kind}_letter_file_id") == file_id for kind in LETTERS)),
+            follow_up.is_sent(), Village.work_item_id.in_(explorer_work_item_ids(user, db)),
+        )
+        .limit(1)
+    ).first() is not None
+
+
 def letter_file(db: Session, file_id: int) -> SubmissionLetterFile:
     row = db.get(SubmissionLetterFile, file_id)
     if row is None:
@@ -256,7 +289,7 @@ def letter_file(db: Session, file_id: int) -> SubmissionLetterFile:
 # ----- Reads ----------------------------------------------------------------
 
 
-def _letters(batch: SubmissionBatch) -> dict:
+def letters_of(batch: SubmissionBatch) -> dict:
     return {
         kind: {
             "no": getattr(batch, f"{kind}_letter_no"),
@@ -269,13 +302,14 @@ def _letters(batch: SubmissionBatch) -> dict:
 
 def _named_letters(db: Session, batch: SubmissionBatch) -> dict:
     """The letters with their files' names, for one batch's page."""
-    letters = _letters(batch)
+    letters = letters_of(batch)
     ids = [v["file_id"] for v in letters.values() if v["file_id"]]
     names = dict(db.execute(
         select(SubmissionLetterFile.id, SubmissionLetterFile.original_filename)
         .where(SubmissionLetterFile.id.in_(ids))
     ).all()) if ids else {}
-    return {kind: {**v, "file_name": names.get(v["file_id"])} for kind, v in letters.items()}
+    named = {kind: {**v, "file_name": names.get(v["file_id"])} for kind, v in letters.items()}
+    return {**named, "sent_on": sent_day(batch)}
 
 
 def display_status(batch: SubmissionBatch, split: dict | None) -> str:
@@ -317,10 +351,10 @@ def batch_list(db: Session, user: User) -> list[dict]:
     rows = []
     for b in batches:
         split = splits.get(b.id) if b.status == BATCH_SENT else None
-        letters = _letters(b)
+        letters = letters_of(b)
         rows.append({
             "number": b.number, "status": display_status(b, split), "imported": b.imported,
-            "mtn_letter_date": b.mtn_letter_date, "letters": letters,
+            "mtn_letter_date": b.mtn_letter_date, "letters": {**letters, "sent_on": sent_day(b)},
             "letters_recorded": sum(1 for v in letters.values() if v["no"] or v["date"]),
             "mojri": split, **counts.get(b.id, {"villages": 0, "sites": 0}),
         })
@@ -329,6 +363,7 @@ def batch_list(db: Session, user: User) -> list[dict]:
 
 def batch_detail(db: Session, user: User, batch: SubmissionBatch) -> dict:
     c = follow_up.clock(db)
+    sent_on = sent_day(batch)
     stmt = follow_up.item_select(
         SubmissionItem.id, SubmissionItem.reason, SubmissionItem.superseded_at,
         SubmissionItem.mojri_confirmed_at,
@@ -348,7 +383,7 @@ def batch_detail(db: Session, user: User, batch: SubmissionBatch) -> dict:
         "villages_count": len(villages),
         "sites_count": len({v["work_item_id"] for v in villages}),
         "regions": [{"name": k, "count": n} for k, n in regions.most_common()],
-        "days_since_sent": (c.today - batch.mtn_letter_date).days if batch.mtn_letter_date else None,
+        "days_since_sent": (c.today - sent_on).days if sent_on else None,
         "follow_up_days": c.days,
         "excel_filename": package.batch_label(batch.number).excel,
         "villages": villages,

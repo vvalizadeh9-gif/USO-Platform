@@ -29,7 +29,7 @@ for (const [name, use] of SCREENS) {
       await page.goto('/health-check')
       await expect(page.locator('.wk-work')).toBeVisible()
       expect(await page.evaluate(filled)).toEqual({ zoom: 1, height: 0, wider: false })
-      const field = page.getByRole('group', { name: 'Filters' }).getByRole('button').first()
+      const field = page.getByRole('group', { name: 'Filters' }).getByRole('button', { name: /:/ }).first()
       await field.click()
       const at = await field.boundingBox()
       const menu = await page.getByRole('listbox').boundingBox()

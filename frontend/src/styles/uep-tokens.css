@@ -646,8 +646,8 @@ body.dark {
   --uep-chrome-alert-ink: #fff;
   --uep-chrome-tip-bg: #202020;
   --uep-chrome-tip-ink: #f4f4f4;
-  --uep-side-w: 200px;           /* every side bar */
-  --uep-side-row: 29px;
+  --uep-side-w: 224px;           /* every side bar */
+  --uep-side-row: 36px;
   --uep-chrome-rail-w: var(--uep-side-w);
   --uep-chrome-rail-w-collapsed: 45px;
   --uep-chrome-header: 42px;
@@ -767,8 +767,9 @@ body.dark {
   --uep-hm-control: 29px;
   --uep-hm-row: clamp(58px, 8.6vh, 70px);
   --uep-hm-row-min: 43px;
-  --uep-hm-app: clamp(42px, 5.8vh, 48px);
-  --uep-hm-app-many: clamp(35px, 5vh, 43px);
+  --uep-hm-work: clamp(320px, 54vh, 480px); /* the cards and the Apps list */
+  --uep-hm-line-max: 54px;
+  --uep-hm-t-figure: 26px;
 
   --uep-hm-r-band: 0 0 26px 26px;
   --uep-hm-r-sheet: 22px;
@@ -924,4 +925,22 @@ body.dark {
   --uep-sz-sheen: rgba(255, 255, 255, .6);
   --uep-sz-pop-shadow: rgba(26, 26, 26, .28);
   --uep-sz-pop-shadow-near: rgba(26, 26, 26, .08);
+}
+
+/* A big monitor: Home takes one size up and more of the width. */
+@media (min-width: 1700px) and (min-height: 860px) {
+  .uep-home-page {
+    --uep-hm-max: 1680px;
+    --uep-hm-work: clamp(480px, 53vh, 640px);
+    --uep-hm-line-max: 68px;
+    --uep-hm-t-figure: 38px;
+    --uep-hm-tile: 36px;
+    --uep-hm-app-icon: 40px;
+    --uep-hm-t-count: 18px;
+    --uep-hm-t-card: 17px;
+    --uep-hm-t-heading: 15px;
+    --uep-hm-t-name: 16px;
+    --uep-hm-t-sub: 14px;
+    --uep-hm-t-text: 13px;
+  }
 }

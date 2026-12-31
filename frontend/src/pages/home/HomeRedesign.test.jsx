@@ -20,7 +20,7 @@ const api = (await import('../../api/client')).default
 const Home = (await import('../Home')).default
 
 const t = (queue_key, short_label, url, over) => ({
-  queue_key, short_label, url, unit: 'sites', holder: 'self',
+  queue_key, label: short_label, short_label, url, unit: 'sites', holder: 'self',
   count: 0, late: 0, due_soon: 0, on_time: 0, no_date: 0,
   owners: [], owners_more: 0, owners_total: 0, ...over,
 })
@@ -93,21 +93,22 @@ const row = (key) => document.querySelector(`[data-queue="${key}"]`)
 const lateLabel = (el) => el.querySelector('.uh-late')
 
 describe('the key numbers', () => {
-  it('shows To do and its parts, and With others in its own box', async () => {
+  it('shows To do, what is late and due soon, and With others in its own box', async () => {
     as('PM')
     draw()
     expect(within(overview()).getAllByRole('button').map((b) => b.getAttribute('aria-label')))
-      .toEqual(['6 Late', '10 Due soon', '19 On time', '35 To do', '49 With others'])
+      .toEqual(['35 To do', '6 Late', '10 Due soon', '49 With others'])
     expect(number('35 To do')).toHaveAttribute('aria-pressed', 'true')
     // The figures count up once, then rest on the value.
     await waitFor(() => expect(screen.getByTestId('todo-number')).toHaveTextContent('35'), { timeout: 2000 })
     await waitFor(() => expect(screen.getByTestId('waiting-number')).toHaveTextContent('49'), { timeout: 2000 })
   })
 
-  it('adds No date only above zero, so the parts add up to To do', () => {
-    as('PM', { data: { ...DATA, totals: { ...DATA.totals, todo: 38, todo_no_date: 3 } } })
+  it('leaves out a zero, and says in words that nothing is due', () => {
+    as('PM', { data: { ...DATA, totals: { ...DATA.totals, todo: 19, todo_late: 0, todo_due_soon: 0, waiting: 0 } } })
     draw()
-    expect(number('3 No date')).toBeInTheDocument()
+    expect(within(overview()).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['19 To do'])
+    expect(screen.getByTestId('nothing-due')).toHaveTextContent('Nothing due today')
   })
 
   it('shows the figures at once, with no count-up, when motion is reduced', () => {
@@ -171,7 +172,7 @@ describe('filtering the cards', () => {
     expect(card('Monthly plan')).toHaveTextContent('Nothing with others')
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(screen.queryByTestId('filter-chip')).not.toBeInTheDocument()
-    fireEvent.click(number('19 On time'))
+    fireEvent.click(number('10 Due soon'))
     fireEvent.click(screen.getByTestId('filter-chip'))
     expect(screen.queryByTestId('filter-chip')).not.toBeInTheDocument()
   })
@@ -243,7 +244,7 @@ describe('a work card', () => {
 describe('the Apps list', () => {
   const entry = (id) => screen.getByRole('complementary', { name: 'Apps' }).querySelector(`[data-app="${id}"]`)
 
-  it('is one flat list of links with nothing under the name', () => {
+  it('is a list of links in groups with nothing under the name', () => {
     as('PM')
     draw()
     const apps = within(screen.getByRole('complementary', { name: 'Apps' }))
@@ -252,13 +253,11 @@ describe('the Apps list', () => {
     expect(entry('monthly-plan')).toHaveTextContent('Monthly plan')
   })
 
-  it('says the same late as the card, own work only', () => {
+  it('leaves what is late to the cards', () => {
     as('PM')
     draw()
-    const own = GROUPS[0].tickets.filter((x) => x.holder === 'self').reduce((n, x) => n + x.late, 0)
-    expect(lateLabel(entry('drive-test'))).toHaveTextContent(`${own} late`)
-    expect(lateLabel(entry('acceptance'))).toBeNull()
-    expect(lateLabel(entry('monthly-plan'))).toBeNull()
+    expect(lateLabel(entry('drive-test'))).toBeNull()
+    expect(lateLabel(row('dt_assign'))).toHaveTextContent('5 late')
   })
 })
 
@@ -315,7 +314,7 @@ describe('the states', () => {
   it('all caught up', () => {
     as('PM', { data: { ...DATA, groups: [], totals: { todo: 0, waiting: 0 } } })
     draw()
-    expect(number('0 To do')).toBeInTheDocument()
+    expect(screen.getByTestId('nothing-due')).toHaveTextContent('Nothing to do today')
     expect(screen.getByText("You're all caught up")).toBeInTheDocument()
   })
 })

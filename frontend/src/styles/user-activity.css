@@ -43,3 +43,7 @@
   .ua-board { flex: none; grid-template: none / minmax(0, 1fr); }
   .ua-page .ik-card.ua-totals { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+.ua-board.is-whole { grid-template-columns: minmax(0, 1fr); }
+.ik-page .ua-names { padding: 0 6px; border: 0; border-radius: var(--uep-hm-r-chip); background: none; font-weight: var(--uep-weight-semibold); text-decoration: underline; text-underline-offset: 3px; }
+.ik-page .ua-names:hover { background: var(--uep-hm-soft); }

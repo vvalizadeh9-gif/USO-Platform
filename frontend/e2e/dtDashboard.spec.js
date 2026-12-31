@@ -152,9 +152,10 @@ test.describe('Drive test dashboard', () => {
     await expect(year).toBeFocused()
     await page.getByRole('button', { name: 'Reset the filters' }).click()
 
-    await page.getByRole('button', { name: /^Azar 1405\./ }).focus()
+    await page.getByRole('button', { name: /^Azar 1405:/ }).focus()
     await page.keyboard.press('ArrowLeft')
-    await expect(page.getByRole('button', { name: /^Aban 1405\./ })).toBeFocused()
+    await expect(page.getByRole('button', { name: /^Aban 1405:/ })).toBeFocused()
+    await page.keyboard.press('Enter')
     await expect(page.getByRole('heading', { name: 'Aban 1405' })).toBeVisible()
     await expect(page.locator('.ik-tip')).toContainText('Drive-tested')
 
@@ -225,7 +226,7 @@ test.describe('Drive test dashboard', () => {
     })
     await page.getByRole('button', { name: 'Try again' }).click()
     await expect(page.getByText('No problematic sites')).toBeVisible()
-    await expect(page.getByTestId('total-pending')).toContainText('0 sites')
+    await expect(page.getByTestId('total-pending')).toHaveAccessibleName(/^Pending: 0 sites/)
     await fits(page)
     expect(await violations(page), 'empty').toEqual([])
     await shot(page, 'empty')

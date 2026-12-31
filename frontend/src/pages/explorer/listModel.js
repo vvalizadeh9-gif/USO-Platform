@@ -7,7 +7,7 @@
  * server's (GET /explorer/sites); nothing here recounts anything.
  */
 
-import { STAGE_KEYS, stageName } from './explorerModel'
+import { STAGE_KEYS, stageIcon, stageName } from './explorerModel'
 import { inEnglish } from '../../lib/provinceNames'
 
 export const PAGE_SIZE = 50
@@ -16,10 +16,9 @@ const COLUMNS = Object.freeze([
   { key: 'site', label: 'Site', width: 15 },
   { key: 'province', label: 'Province', width: 15 },
   { key: 'villages', label: 'Villages', width: 10 },
-  { key: 'tech', label: 'Technology', width: 12 },
-  { key: 'site_contractor', label: 'Site contractor', width: 16 },
-  { key: 'dt_contractor', label: 'DT contractor', width: 16 },
+  { key: 'dt_contractor', label: 'Drive test contractor', width: 16 },
   { key: 'stage', label: 'Stage', width: 21 },
+  { key: 'ssv', label: 'SSV letter', width: 17 },
 ])
 const SORT_KEYS = new Set(COLUMNS.map((c) => c.key))
 
@@ -31,6 +30,9 @@ export function columnsFor(isContractor) {
   return shown.map((c) => ({ ...c, width: `${((c.width / whole) * 100).toFixed(2)}%` }))
 }
 
+/** Who has the SSV letter of a drive-tested site, the furthest one. */
+export const SSV_PLACES = Object.freeze({ none: 'Not sent', ict_hq: 'With ICT HQ', ict: 'With ICT provinces', cra: 'With CRA regions' })
+
 /** DT contractor's own choice: the sites without one. */
 const NOT_ASSIGNED = 'none'
 const same = (values = []) => values.map((v) => ({ value: v, label: v }))
@@ -39,7 +41,8 @@ const named = (values = []) => values.map((v) => ({ value: String(v.id), label: 
 /** The filters: the URL parameter, the label, what "everything" is called, and
  * the choices (from GET /explorer/sites/filters, or fixed). */
 const FILTER_FIELDS = Object.freeze([
-  { key: 'stage', label: 'Stage', all: 'All stages', choices: () => STAGE_KEYS.map((k) => ({ value: k, label: stageName(k) })) },
+  { key: 'stage', label: 'Stage', all: 'All stages', choices: () => STAGE_KEYS.map((k) => ({ value: k, label: stageName(k), icon: stageIcon(k) })) },
+  { key: 'ssv', label: 'SSV letter', all: 'Any', choices: () => Object.entries(SSV_PLACES).map(([value, label]) => ({ value, label })) },
   { key: 'province', label: 'Province', all: 'All provinces', choices: (o) => named(inEnglish(o?.provinces)) },
   { key: 'type', label: 'Site type', all: 'All types', choices: (o) => (o?.types ?? []).map((t) => ({ value: t, label: typeLabel(t) })) },
   { key: 'tech', label: 'Technology', all: 'All technologies', choices: (o) => same(o?.technologies) },
@@ -49,8 +52,8 @@ export const filterFieldsFor = (isContractor) =>
   FILTER_FIELDS.filter((f) => !(isContractor && f.key === 'dt_contractor'))
 
 /** What is chosen, in words. While the choices load, a filter has its own name. */
-export function chosenFilters(filters, options) {
-  const words = FILTER_FIELDS.filter((f) => filters[f.key])
+export function chosenFilters(filters, options, fields = FILTER_FIELDS) {
+  const words = fields.filter((f) => filters[f.key])
     .map((f) => f.choices(options).find((c) => c.value === filters[f.key])?.label ?? f.label)
   return filters.late ? [...words, 'Late only'] : words
 }

@@ -43,7 +43,6 @@ async function draw(path = '/explorer/sites/7') {
 const button = (name) => screen.getByRole('button', { name })
 const panel = () => screen.getByRole('dialog')
 const answers = () => screen.getByRole('table', { name: 'Answers by village' })
-const lane = (name) => within(screen.getByRole('list', { name: 'ICT and CRA' })).getAllByRole('listitem').find((l) => l.dataset.lane === name)
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -80,7 +79,7 @@ describe('the head', () => {
     expect(screen.getByRole('link', { name: 'Back to the list' })).toHaveAttribute('href', '/explorer?q=W43')
     fireEvent.click(button('Next site'))
     await act(async () => {})
-    expect(api.get.mock.calls.at(-1)[0]).toBe('/explorer/sites/8')
+    expect(api.get.mock.calls.map(([url]) => url)).toContain('/explorer/sites/8')
     expect(button('Next site')).toBeDisabled()
   })
 })
@@ -120,29 +119,42 @@ describe('the site card', () => {
 })
 
 describe('the journey', () => {
-  it('has four steps with their days, then ICT and CRA as two lines', async () => {
+  const step = (key) => document.querySelector(`[data-step="${key}"]`)
+  const stage = (name) => within(screen.getByRole('region', { name: `Actions of ${name}` }))
+
+  it('has every step from on air to the two results, with their days', async () => {
     await draw()
-    const steps = [...document.querySelectorAll('.xp-steps li')].map((li) => li.textContent)
-    expect(steps).toEqual(['On air2 Sept 2026', 'Health check9 Sept 2026', 'Assigned16 Sept 2026', 'Drive test30 Sept 2026'])
-    expect(lane('ict')).toHaveTextContent('ICT1 of 3 approved')
-    expect(lane('cra')).toHaveTextContent('CRA1 of 3 approved')
-    expect(screen.getByRole('region', { name: 'Journey' })).not.toHaveTextContent(/waiting/i)
+    expect([...document.querySelectorAll('.xf-step b')].map((b) => b.textContent)).toEqual([
+      'On air', 'Health check', 'Assigned', 'Drive test', 'ICT HQ', 'ICT provinces', 'ICT result', 'CRA HQ', 'CRA regions', 'CRA result',
+    ])
+    expect(step('on_air')).toHaveTextContent('On air2 Sept 2026')
+    expect(step('dt_done')).toHaveTextContent('30 Sept 2026')
+    expect(step('ict_result')).toHaveTextContent('1 of 3 approved')
+    expect(step('cra_result')).toHaveTextContent('1 of 3 approved')
   })
 
-  it('keeps two lines when both are finished, and before the drive test', async () => {
-    const done = VILLAGES.slice(0, 1)
-    serve(record({ villages: done, status: { step: 'acceptance', state: 'done', late_days: 0 } }))
+  it('says when both offices approved all', async () => {
+    serve(record({ villages: VILLAGES.slice(0, 1), status: { step: 'acceptance', state: 'done', late_days: 0 } }))
     await draw()
-    expect(lane('ict')).toHaveTextContent('All approved')
-    expect(lane('cra')).toHaveTextContent('All approved')
+    expect(step('ict_result')).toHaveTextContent('All approved')
+    expect(step('cra_result')).toHaveTextContent('All approved')
   })
 
   it('shows no answers before the drive test', async () => {
     serve(record({ acceptance_started: false }))
     await draw()
-    expect(lane('ict')).toHaveTextContent('Not yet')
-    expect(lane('cra')).toHaveTextContent('Not yet')
+    expect(step('ict_result')).toHaveTextContent('Not yet')
+    expect(step('cra_result')).toHaveTextContent('Not yet')
     expect(screen.queryByRole('table')).toBeNull()
+  })
+
+  it('shows who did what in the pressed step', async () => {
+    await draw()
+    fireEvent.click(within(step('health_check')).getByRole('button'))
+    expect(within(step('health_check')).getByRole('button')).toHaveAttribute('aria-pressed', 'true')
+    expect(stage('Health check').getByText('Rejected: 4G not normal')).toBeInTheDocument()
+    fireEvent.click(within(step('cra_regions')).getByRole('button'))
+    expect(stage('CRA regions').getByText('No actions yet')).toBeInTheDocument()
   })
 
   it('lists the answers by village, rejected first, with the reason and the letters', async () => {

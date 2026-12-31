@@ -4,9 +4,11 @@ export const TECHS = ['2G', '3G', '4G']
 export const DT_RESULTS = ['Not started', 'Ongoing', 'Done', 'Problematic']
 export const RESULTS = ['Approved', 'Rejected', 'Waiting']
 export const PARTS = [
-  { value: 'dt', label: 'Drive test' }, { value: 'ict', label: 'ICT' }, { value: 'cra', label: 'CRA' },
   { value: 'site', label: 'Site' }, { value: 'village', label: 'Villages' },
+  { value: 'dt', label: 'Drive test' }, { value: 'ict', label: 'ICT' }, { value: 'cra', label: 'CRA' },
 ]
+/** Why records are put right most often, ready to press. */
+export const REASONS = ['Wrong in the CPM file', 'Typing mistake', 'New letter']
 export const AUTHORITIES = ['ict', 'cra']
 
 /** kind: pick | text | date | techs | number. bulk: also for many sites together. */

@@ -65,7 +65,7 @@ for (const viewport of VIEWPORTS) {
         await serveHome(page, summary)
         await page.emulateMedia({ reducedMotion: 'reduce' })
         await openHome(page)
-        const [card, apps] = await Promise.all([box(page, '.uh-work .uh-card'), box(page, '.uh-app-list')])
+        const [card, apps] = await Promise.all([box(page, '.uh-work .uh-card'), box(page, '.uh-app-groups')])
         expect(Math.abs(card.top - apps.top)).toBeLessThanOrEqual(1)
         await expectNoScroll(page)
       })
@@ -95,7 +95,7 @@ test.describe('Home', () => {
     await expect(page.locator('body')).toHaveClass(/light/)
   })
 
-  test('is never scaled or zoomed, at any width', async ({ page }) => {
+  test('is never zoomed: a big monitor takes one size up, and no more', async ({ page }) => {
     await signIn(page)
     const sizes = []
     for (const viewport of [DESKTOP, { width: 2560, height: 1440 }]) {
@@ -103,17 +103,21 @@ test.describe('Home', () => {
       await openHome(page)
       sizes.push(await page.evaluate(() => ['h1', '.uh-row b', '.uh-count', '.uh-number b'].map((sel) => {
         const css = getComputedStyle(document.querySelector(`.uep-home-page ${sel}`))
-        return [css.fontSize, css.zoom]
+        return [parseFloat(css.fontSize), css.zoom]
       })))
     }
-    expect(sizes[1]).toEqual(sizes[0])
+    for (const [i, [size, zoom]] of sizes[1].entries()) {
+      expect(zoom).toBe('1')
+      expect(size).toBeGreaterThanOrEqual(sizes[0][i][0])
+      expect(size).toBeLessThanOrEqual(sizes[0][i][0] + 3)
+    }
   })
 
   test('below 1100px the Apps list drops under the work cards', async ({ page }) => {
     await page.setViewportSize({ width: 1024, height: 900 })
     await signIn(page)
     await openHome(page)
-    const [apps, cards] = await Promise.all([box(page, '.uh-app-list'), box(page, '.uh-cards')])
+    const [apps, cards] = await Promise.all([box(page, '.uh-app-groups'), box(page, '.uh-cards')])
     expect(apps.top).toBeGreaterThan(cards.bottom)
   })
 

@@ -48,26 +48,29 @@ const SMALL = {
  * @param {{ size?: number, yellow?: boolean, animated?: boolean, className?: string }} props
  *   yellow: a dark tower on a yellow tile, for white and dark places. Without
  *     it, the golden tower on a dark tile, for the yellow bands.
+ *   bare: that dark tower without its tile, for the yellow bands, where the
+ *     band itself is the tile.
  *   animated: each wave carries `uep-mark-arc` and its index, for the draw-in.
  */
-export default function UepMark({ size = 30, yellow = false, animated = false, className }) {
+export default function UepMark({ size = 30, yellow = false, bare = false, animated = false, className }) {
   const key = useId().replaceAll(':', '')
   const paint = (name) => `url(#${key}${name})`
+  const onYellow = yellow || bare
   const { signal, steel, legs, light, width } = size <= 28 ? SMALL : FULL
   return (
-    <svg className={className} width={size} height={size} viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+    <svg className={className} width={size} height={size} viewBox={bare ? '3 1 42 42' : '0 0 48 48'} aria-hidden="true" focusable="false">
       <defs>
-        {Object.entries(LOOKS[yellow ? 'yellow' : 'dark']).map(([name, [x1, y1, x2, y2, ...colours]]) => (
+        {Object.entries(LOOKS[onYellow ? 'yellow' : 'dark']).map(([name, [x1, y1, x2, y2, ...colours]]) => (
           <linearGradient key={name} id={key + name} gradientUnits="userSpaceOnUse" {...{ x1, y1, x2, y2 }}>
             {colours.map((c, i) => <stop key={c} offset={i / (colours.length - 1)} stopColor={c} />)}
           </linearGradient>
         ))}
       </defs>
-      <rect width="48" height="48" rx="11.5" fill={paint('tile')} />
+      {!bare && <rect width="48" height="48" rx="11.5" fill={paint('tile')} />}
       <g transform="translate(1.44 .97) scale(.94)" fill="none" strokeLinecap="round" strokeLinejoin="round">
         {signal.map((d, i) => (
           <path key={d} d={d} stroke={paint('signal')} strokeWidth={width.signal}
-            opacity={i === 1 ? (yellow ? 0.45 : 0.6) : undefined}
+            opacity={i === 1 ? (onYellow ? 0.45 : 0.6) : undefined}
             className={animated ? 'uep-mark-arc' : undefined}
             style={animated ? { '--uep-arc': i } : undefined} />
         ))}

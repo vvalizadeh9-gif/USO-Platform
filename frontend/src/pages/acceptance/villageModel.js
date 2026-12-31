@@ -27,9 +27,9 @@ export function statusName(key, authority, viewer) {
   return {
     not_filled: 'No result yet',
     rejected: 'Rejected',
-    waiting: `${isContractor ? 'With' : 'Waiting for'} ${authority}`,
+    waiting: `With ${authority}`,
     rejected_teams: 'With teams',
-    in_validation: isContractor ? 'With MTN' : 'In validation',
+    in_validation: isContractor ? 'With MTN' : 'To validate',
   }[key]
 }
 
@@ -37,8 +37,7 @@ export function statusName(key, authority, viewer) {
 export function statusParts(buckets, authority, viewer) {
   return ORDER.filter((key) => key !== 'rejected_teams' || viewer === CONTRACTOR).map((key) => ({
     key, tone: TONES[key], count: buckets?.[key] ?? 0,
-    // "Waiting" is enough over the list; the rows say for whom.
-    name: key === 'waiting' && viewer !== CONTRACTOR ? 'Waiting' : statusName(key, authority, viewer),
+    name: statusName(key, authority, viewer),
   }))
 }
 

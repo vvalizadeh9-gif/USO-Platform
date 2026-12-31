@@ -14,6 +14,23 @@ const INSIGHTS = APPS.find((a) => a.id === 'insights')
 // eslint-disable-next-line react-refresh/only-export-components -- tested on its own
 export const areaLink = (measure) => `/reports/status?tab=national&measure=${encodeURIComponent(measure)}`
 
+/** How far the region is from the country, in words: whole points. */
+// eslint-disable-next-line react-refresh/only-export-components -- tested on its own
+export function gapText(gap) {
+  const n = Math.abs(gap)
+  if (n === 0) return 'Same as the country'
+  return `${n} ${n === 1 ? 'point' : 'points'} ${gap < 0 ? 'behind' : 'ahead of'} the country`
+}
+
+/** The measures with their gap, the furthest behind first. An approval is
+ * counted out of the drive-tested villages, the others out of all of them. */
+// eslint-disable-next-line react-refresh/only-export-components -- tested on its own
+export const regionRows = ({ totals, national }) => REGION_MEASURES.map((m) => {
+  const { count, rate } = totals[m.key], approval = m.key === 'ict' || m.key === 'cra'
+  return { key: m.key, label: m.label, count, rate, gap: Math.round(rate || 0) - Math.round(national[m.key] || 0),
+    of: approval ? totals.dt.count : totals.villages, what: approval ? 'tested villages' : 'villages' }
+}).sort((a, b) => a.gap - b.gap)
+
 /**
  * The Regional manager's landing (UEP role access §5a): their region today, as
  * Roles Performance › My area counts it -- the same GET /kpi/area, no new
@@ -31,22 +48,19 @@ export default function RegionSummary({ data }) {
           <AppGlyph app={INSIGHTS} />
           <div>
             <h3 id="home-region-card">{data.scope.label}</h3>
-            <p>All villages</p>
+            <p>{formatNumber(data.totals.villages)} villages</p>
           </div>
-          <span className="uh-count" data-testid="region-total">{formatNumber(data.totals.villages)}</span>
         </header>
-        {REGION_MEASURES.map((m) => {
-          const measure = data.totals[m.key]
-          return (
-            <Link key={m.key} className="uh-row" to={areaLink(m.key)} data-measure={m.key}>
-              <span className="uh-row-text">
-                <b>{m.label}</b>
-                <small>{fmtRate(measure.rate)} of villages · national {fmtRate(data.national[m.key])}</small>
-              </span>
-              <span className="uh-count">{fmtCount(measure.count)}</span>
-            </Link>
-          )
-        })}
+        {regionRows(data).map((r) => (
+          <Link key={r.key} className="uh-row uh-gap" to={areaLink(r.key)} data-measure={r.key}>
+            <b className="uh-rate">{fmtRate(r.rate)}</b>
+            <span className="uh-row-text">
+              <b>{r.label}</b>
+              <small className={r.gap < 0 ? 'is-behind' : undefined}>{gapText(r.gap)}</small>
+            </span>
+            <small>{fmtCount(r.count)} of {fmtCount(r.of)} {r.what}</small>
+          </Link>
+        ))}
       </article>
     </section>
   )

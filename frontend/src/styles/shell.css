@@ -620,3 +620,5 @@ html[data-uep-motion='reduce'] .uep-select-menu { animation: none; }
 .uep-skip { position: fixed; z-index: 1000; top: 8px; left: 8px; padding: 8px 14px; border-radius: var(--uep-hm-r-tile); background: var(--uep-hm-ink); color: var(--uep-hm-card); font: 600 13px/18px var(--uep-font-text); transform: translateY(-60px); }
 .uep-skip:focus { transform: none; }
 #content:focus { outline: none; }
+
+.uep-launcher-group { grid-column: 1 / -1; padding: 8px 4px 0; font-weight: var(--uep-weight-semibold); font-size: var(--uep-fs-caption); }

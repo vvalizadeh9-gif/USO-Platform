@@ -181,15 +181,17 @@ test('the CPM file is sent once, brought in, and then stands in History', async 
   server.kind = 'cpm'
   await openAdmin(page, '/admin/data', { server })
   const steps = page.getByRole('list', { name: 'Steps' })
-  await expect(steps.getByRole('listitem')).toHaveCount(4)
+  // The steps come with a file, and go when it is done.
+  await expect(steps).toHaveCount(0)
   await page.locator('input[type=file]').setInputFiles({ name: 'CPM 1405-10.xlsx', mimeType: XLSX, buffer: Buffer.from('PK') })
   await expect(page.getByRole('heading', { name: 'This is the CPM file' })).toBeVisible()
+  await expect(steps.getByRole('listitem')).toHaveCount(4)
   await expect(steps).toContainText('Waiting for you')
   await button(page.getByLabel('Import a file'), 'Import').click()
   await expect(page.getByRole('heading', { name: 'The CPM file is in' })).toBeVisible()
   await expect(steps).toContainText('In UEP')
   await button(page, 'Done').click()
-  await expect(steps).toContainText('Choose a file')
+  await expect(steps).toHaveCount(0)
 
   await button(page, 'History').click()
   const list = page.getByRole('region', { name: 'History' })

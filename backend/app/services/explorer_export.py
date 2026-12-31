@@ -38,6 +38,9 @@ STAGE_DONE, STAGE_PENDING, STAGE_CHECK, STAGE_OFF_AIR = "Done", "Pending", "Heal
 _STAGES = {J.STEP_ON_AIR: STAGE_OFF_AIR, J.STEP_HEALTH_CHECK: STAGE_CHECK}
 SIDE_WORDS = {J.SIDE_APPROVED: "Approved", J.SIDE_REJECTED: "Rejected", J.SIDE_PENDING: "Pending"}
 
+#: The list's words for ``explorer_list.SSV_PLACES``.
+SSV_WORDS = {"none": "Not sent", "ict_hq": "With ICT HQ", "ict": "With ICT provinces", "cra": "With CRA regions"}
+
 _RESULT_MARKS = (("Approved", GOOD), ("Rejected", BAD), ("Pending", WAIT))
 
 DRIVE_TEST_COLUMNS = [
@@ -55,6 +58,7 @@ DRIVE_TEST_COLUMNS = [
     Column("Health Check Feedback", "hc_feedback", 30, marks=(("Ready", GOOD), ("Not ready", BAD), ("Problematic", BAD))),
     Column("DT Assignment", "dt_assigned", 15, DATE),
     Column("DT Done Date", "dt_done", 15, DATE),
+    Column("SSV Letter", "ssv_letter", 18),
     Column("Aging of Health Check (days)", "hc_days", 16, NUMBER),
     Column("Aging of DT Done (days)", "dt_days", 16, NUMBER),
 ]
@@ -198,6 +202,7 @@ def _site_columns(row: dict, facts: dict) -> dict:
     return {
         **row, **facts, "technology": " ".join(row["requested_technology"]),
         "dt_contractor": row["dt_contractor"]["name"] if row["dt_contractor"] else None,
+        "ssv_letter": SSV_WORDS.get(row["ssv"]),
         "dt_stage": STAGE_DONE if row["is_tested"] else _STAGES.get(row["stage"], STAGE_PENDING),
     }
 

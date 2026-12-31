@@ -8,16 +8,17 @@ import { mayAssign } from '../dtapp/assignProcess'
 
 /** The stages in lifecycle order: the name, and the sentence on the site page. */
 const STAGES = Object.freeze({
-  on_air: { name: 'Not on air', story: 'Waiting for on air' },
-  health_check: { name: 'Health check', story: 'Waiting for the health check' },
-  assigned: { name: 'Assignment', story: 'Waiting for a drive test contractor' },
-  dt_done: { name: 'Drive test', story: 'Waiting for the drive test' },
-  sent_to_ict: { name: 'Not sent to ICT', story: 'Waiting to be sent to ICT' },
-  acceptance: { name: 'Acceptance', story: 'Waiting for ICT and CRA' },
-  done: { name: 'Accepted', story: 'Every village is approved by ICT and CRA' },
+  on_air: { name: 'Not on air', icon: 'site', story: 'Waiting for on air' },
+  health_check: { name: 'Health check', icon: 'health-check', story: 'Waiting for the health check' },
+  assigned: { name: 'Assignment', icon: 'dt-assign', story: 'Waiting for a drive test contractor' },
+  dt_done: { name: 'Drive test', icon: 'drive-test', story: 'Waiting for the drive test' },
+  sent_to_ict: { name: 'Not sent to ICT', icon: 'submissions', story: 'Waiting to be sent to ICT' },
+  acceptance: { name: 'Acceptance', icon: 'acceptance', story: 'Waiting for ICT and CRA' },
+  done: { name: 'Accepted', icon: 'approved', story: 'Every village is approved by ICT and CRA' },
 })
 export const STAGE_KEYS = Object.freeze(Object.keys(STAGES))
 export const stageName = (key) => STAGES[key]?.name ?? '—'
+export const stageIcon = (key) => STAGES[key]?.icon ?? 'clock'
 export const stageStory = (key) => STAGES[key].story
 
 /** The six marks of a stage: done before the open one, all done when accepted. */

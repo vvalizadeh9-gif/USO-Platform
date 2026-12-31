@@ -1,10 +1,8 @@
 // Rollout today (UEP-55, drawn anew in UEP-101): the Viewer's landing page. One
-// screen: this month, all villages from assigned to accepted, and where ICT and
-// CRA approval is highest and lowest.
+// screen: this month, and all villages from assigned to accepted.
 import InsightsPage from '../../components/insights-kit/InsightsPage'
 import { InsightsFailed } from '../../components/insights-kit/PageStates'
 import { useRpData } from '../insights/shared/hooks'
-import Approvals from './Approvals'
 import MonthTile from './MonthTile'
 import RolloutCurve from './RolloutCurve'
 import '../../styles/rollout.css'
@@ -22,7 +20,6 @@ export default function RolloutToday() {
           </section>
           <div className="rt-board">
             <RolloutCurve steps={data.funnel.steps} />
-            <Approvals provinces={data.provinces} />
           </div>
         </>
       )}
@@ -35,7 +32,7 @@ function Bones() {
   return (
     <>
       <div className="rt-tiles">{['a', 'b', 'c', 'd'].map(bones)}</div>
-      <div className="rt-board">{['funnel', 'provinces'].map(bones)}</div>
+      <div className="rt-board">{bones('funnel')}</div>
       <p className="sr-only" role="status">Loading Rollout today</p>
     </>
   )

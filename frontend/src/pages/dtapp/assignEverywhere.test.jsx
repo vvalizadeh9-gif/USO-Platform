@@ -1,9 +1,9 @@
-// One coordinator assigns in all provinces (UEP-114): who gets which view of
+// One coordinator assigns in all provinces (UEP-114): who may do what on
 // the Assign pages, a pasted list, moving sites, and the progress of the rest.
 import { act, fireEvent, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { asOwner, checkLines } from '../../../e2e/assignFixtures.js'
-import { accessibilityProblems, card, open, posts, press, refusal, rows, said, serve } from '../../test/dtAppApi'
+import { accessibilityProblems, card, open, place, posts, press, refusal, rows, said, serve } from '../../test/dtAppApi'
 import { seededAccess } from '../../test/seededAccess'
 
 vi.mock('../../api/client', () => ({ default: { get: vi.fn(), post: vi.fn() } }))
@@ -18,7 +18,7 @@ const PM = seededAccess('PM')
 const COORDINATOR = seededAccess('Coordinator')
 const OWNER = asOwner(COORDINATOR)
 const PASTE = '/health-check?tab=assign&view=paste'
-const MOVE = '/health-check?tab=assign&view=move'
+const HISTORY = '/health-check?tab=assign&view=history'
 
 const draw = (address) => open(address, { '/health-check': <HealthCheck />, '/drive-test': <DriveTest /> })
 const views = () => [...document.querySelectorAll('.dta-views [aria-pressed]:not(.dta-late)')].map((b) => b.textContent)
@@ -42,23 +42,36 @@ describe('who sees what', () => {
   it.each([['the PM', PM], ['the owner', OWNER]])('%s assigns, pastes and moves, in both processes', async (_, access) => {
     who.access = access
     const page = await draw('/health-check')
-    expect(views()).toEqual(['To assign', 'Paste a list', 'With contractors', 'Assignment history'])
+    expect(views()).toEqual(['To assign', 'History'])
     expect(screen.getAllByRole('checkbox').length).toBeGreaterThan(1)
     page.unmount()
     await draw('/drive-test')
-    expect(views()).toEqual(['To assign', 'Paste a list', 'With contractors', 'Assignment history'])
+    await press('Paste a list')
+    expect(place()).toBe('/drive-test?tab=assign&view=paste')
+    await press('Back to the list')
+    await press('History')
+    await press(rows()[3])
+    expect(screen.getByRole('button', { name: /^Move \d+ waiting sites?$/ })).toBeInTheDocument()
   })
 
-  it.each([PASTE, MOVE])('another coordinator only sees the progress, at %s too', async (address) => {
+  it.each(['/health-check', PASTE])('another coordinator only sees the progress, at %s', async (address) => {
     who.access = COORDINATOR
     await draw(address)
-    expect(views()).toEqual(['To assign', 'Assignment history'])
+    expect(views()).toEqual(['To assign', 'History'])
     expect(screen.queryByRole('checkbox')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Paste a list' })).toBeNull()
     const progress = card('Progress')
     expect(progress.getByText('Sara Karimi')).toBeInTheDocument()
     expect(progress.getByRole('list', { name: 'Steps' })).toHaveTextContent('To assign728With contractors320Results to check12')
     expect(await accessibilityProblems()).toBe('')
   })
+})
+
+it('lets another coordinator read the history, and move nothing', async () => {
+  who.access = COORDINATOR
+  await draw(HISTORY)
+  expect(rows()).toHaveLength(30)
+  expect(screen.queryByRole('button', { name: /^Move/ })).toBeNull()
 })
 
 describe('a pasted list', () => {
@@ -93,34 +106,40 @@ describe('a pasted list', () => {
   })
 })
 
-describe('moving sites to another contractor', () => {
-  const tickFirst = () => fireEvent.click(screen.getAllByRole('checkbox', { name: /^Select SITE/ })[0])
+describe('moving waiting sites of a batch to another contractor', () => {
+  /** Every waiting site starts ticked. */
+  const openMove = () => press(/^Move \d+ waiting sites?$/)
 
   it('needs a reason, and never offers the contractor who holds them', async () => {
-    await draw(MOVE)
+    await draw(HISTORY)
     const holder = rows()[0].querySelector('.dta-c-con').textContent
-    tickFirst()
+    await openMove()
+    const count = rows().length
+    expect(screen.getAllByRole('checkbox', { checked: true }).length).toBeGreaterThanOrEqual(count)
     expect(screen.queryByRole('radio', { name: new RegExp(`^${holder}`) })).toBeNull()
     fireEvent.click(screen.getAllByRole('radio')[0])
-    expect(screen.getByRole('button', { name: /^Move 1 to/ })).toBeDisabled()
+    expect(screen.getByRole('button', { name: /^Move \d+ to/ })).toBeDisabled()
     fireEvent.change(screen.getByLabelText(/^Why/), { target: { value: ' No team there ' } })
     expect(await accessibilityProblems()).toBe('')
-    await press(/^Move 1 to/)
-    expect(others()).toEqual([['/assignments/move', { process: 'hc', work_item_ids: [expect.any(Number)], contractor_id: expect.any(Number), reason: 'No team there' }]])
-    expect(said()).toContain('1 site moved to')
+    await press(/^Move \d+ to/)
+    expect(others()).toEqual([['/assignments/move', { process: 'hc', work_item_ids: expect.any(Array), contractor_id: expect.any(Number), reason: 'No team there' }]])
+    expect(others()[0][1].work_item_ids).toHaveLength(count)
+    // Back in the history, which says what was done.
+    expect(said()).toContain(`${count} sites moved to`)
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
-    expect(screen.getByLabelText(/^Why/)).toHaveValue('')
+    expect(screen.queryByLabelText(/^Why/)).toBeNull()
   })
 
   it('keeps the ticks and the reason when a result came in the meantime', async () => {
     await draw('/drive-test?tab=assign&view=move')
-    tickFirst()
+    await press(rows()[3])
+    await openMove()
     fireEvent.click(screen.getAllByRole('radio')[0])
     fireEvent.change(screen.getByLabelText(/^Why/), { target: { value: 'Late' } })
     api.post.mockRejectedValue(refusal(409, 'One of these sites is no longer with a contractor.'))
-    await press(/^Move 1 to/)
+    await press(/^Move \d+ to/)
     expect(said()).toContain('no longer with a contractor')
-    expect(screen.getByRole('button', { name: /^Move 1 to/ })).toBeEnabled()
+    expect(screen.getByRole('button', { name: /^Move \d+ to/ })).toBeEnabled()
     expect(screen.getByLabelText(/^Why/)).toHaveValue('Late')
   })
 })

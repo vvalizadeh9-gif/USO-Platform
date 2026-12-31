@@ -26,6 +26,8 @@ function lastEventOf(row) {
 /** The last event with the way to the full story. `short` leaves its words out. */
 export default function LastEvent({ row, short, onHistory, historyRef }) {
   const { tone, icon, title, text } = lastEventOf(row)
+  // Nothing happened yet: only the way to the journey.
+  if (icon === 'history') return <button type="button" ref={historyRef} className="wk-link av-journey-link" onClick={onHistory}>Approval journey</button>
   return (
     <div className={`av-event is-${tone}`}>
       <Glyph name={icon} />

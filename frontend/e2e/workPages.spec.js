@@ -13,24 +13,23 @@ const RESULTS = { name: 'Health check results', path: '/health-check?tab=checks'
 const PROBLEMS = { name: 'Problematic basket', path: '/health-check?tab=remediation', title: 'Problematic sites' }
 const DT_ASSIGN = { name: 'Assign drive tests', path: '/drive-test', title: 'Drive test assignment' }
 const REVIEW = { name: 'Drive test review', path: '/drive-test?tab=tests', title: 'Drive test review' }
-const HISTORY = { name: 'History of sites', path: '/drive-test?tab=history', title: 'History' }
+const HISTORY = { name: 'History of sites', path: '/drive-test?tab=history', title: 'Site history' }
 
 const COORDINATOR = { ...PM, role: { name: 'Coordinator' } }
 const DT_ASSIGNED = { name: 'Drive test assignment history', path: '/drive-test?tab=assign&view=history', title: 'Drive test assignment' }
 const PASTE = { name: 'Paste a list', path: '/health-check?tab=assign&view=paste', title: 'Health check assignment', setUp: (page) => page.route('**/api/v1/assignments/check', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(checkLines(route.request().postDataJSON())) })) }
-const MOVE = { name: 'Move to another contractor', path: '/health-check?tab=assign&view=move', title: 'Health check assignment' }
+const MOVE = { name: 'Move to another contractor', path: '/health-check?tab=assign&view=history', title: 'Health check assignment', press: /^Move \d+ waiting/ }
 const LIST = [...Array.from({ length: 60 }, (_, i) => `SITE-${10000 + i}-Macro`), 'SITE-20001-Macro', 'S9999-New site'].join('\n')
 
 checkPages([
   ASSIGN, ASSIGNED, RESULTS, PROBLEMS, DT_ASSIGN, REVIEW, HISTORY,
   PASTE, MOVE, DT_ASSIGNED,
-  { name: 'Move drive tests', path: '/drive-test?tab=assign&view=move', title: 'Drive test assignment' },
+  { name: 'Move drive tests', path: '/drive-test?tab=assign&view=history', title: 'Drive test assignment', row: 'DT-899', press: /^Move \d+ waiting/ },
   { name: 'Progress of a coordinator', path: '/health-check', title: 'Health check assignment', user: COORDINATOR },
   { name: 'Asked to move', path: '/health-check?tab=remediation&view=moves', title: 'Problematic sites' },
-  { name: 'With contractors', path: '/drive-test?tab=tests&view=with', title: 'Drive test review' },
-  { name: 'Past drive tests', path: '/drive-test?tab=history&view=tests', title: 'History' },
-  { name: 'Past health checks', path: '/drive-test?tab=history&view=checks', title: 'History' },
-  { name: 'My actions', path: '/drive-test?tab=history&view=mine', title: 'History' },
+  { name: 'Past drive tests', path: '/drive-test?tab=tests&view=history', title: 'Drive test review' },
+  { name: 'Past health checks', path: '/health-check?tab=checks&view=history', title: 'Health check review' },
+  { name: 'My actions', path: '/drive-test?tab=history&view=mine', title: 'Site history' },
 ])
 
 test.describe('the forms at the smallest screen', () => {
@@ -56,7 +55,7 @@ test.describe('the forms at the smallest screen', () => {
 
   test('sites that move to another contractor', async ({ page }) => {
     await open(page, MOVE)
-    await page.getByRole('checkbox', { name: /^Select SITE/ }).first().check()
+    await page.getByRole('checkbox', { name: 'Select HC1-7' }).uncheck()
     await page.getByRole('radio').first().click()
     await page.getByLabel(/^Why/).fill('No team there')
     if (process.env.SCREENSHOTS) await page.screenshot({ path: `${process.env.SCREENSHOTS}/moving.png` })
@@ -68,9 +67,8 @@ test.describe('the forms at the smallest screen', () => {
   test('a result that is not ready', async ({ page }) => {
     await open(page, RESULTS)
     await page.getByRole('checkbox', { name: 'Select HC1-1' }).check()
-    await expect(page.getByRole('button', { name: 'Send to drive test' })).toBeDisabled()
-    await page.getByRole('button', { name: 'Send to problematic' }).click()
-    await expect(page.getByRole('button', { name: 'Send to basket' })).toBeInViewport({ ratio: 1 })
+    await page.getByRole('button', { name: 'Send 1 to problematic' }).click()
+    await expect(page.getByRole('button', { name: /^Send 1 site$/ })).toBeInViewport({ ratio: 1 })
     await expectOneScreen(page)
     expect(await axe(page)).toEqual([])
   })
@@ -90,6 +88,8 @@ test.describe('the forms at the smallest screen', () => {
 
   test('a fix that is done', async ({ page }) => {
     await open(page, PROBLEMS)
+    // The first sites wait for an answer to their move.
+    await page.locator('.wk-rows tbody tr').nth(5).click()
     await page.getByRole('button', { name: /^Mark fixed for/ }).click()
     await page.getByLabel('What was done?').fill('Power is back')
     await expect(page.getByRole('button', { name: 'Mark fixed' })).toBeInViewport({ ratio: 1 })

@@ -17,16 +17,18 @@ export const PATHS = Object.freeze({ hc: '/health-check', dt: '/drive-test' })
 
 /** Every page with its views, the first of them the default. */
 const TABS = {
-  hc: { assign: ['', 'paste', 'move', 'history'], checks: ['decide', 'open', 'done'], remediation: ['all', 'moves'] },
-  dt: { assign: ['', 'paste', 'move', 'history'], tests: ['review', 'with'], history: ['sites', 'tests', 'checks', 'mine'] },
+  hc: { assign: ['', 'paste', 'history'], checks: ['decide', 'done'], remediation: ['all', 'moves', 'history'] },
+  dt: { assign: ['', 'paste', 'history'], tests: ['review', 'history'], history: ['sites', 'mine'] },
 }
 const DEFAULT_TAB = 'assign'
 
+/** Work that is with contractors: the batches of the assignment page. */
+const GIVEN = { tab: 'assign', view: 'history' }
 /** Older tabs: the page and view they are now. */
 const OLD_TABS = {
   hc: {
     pool: { tab: 'assign' }, basket: { tab: 'assign' },
-    running: { tab: 'checks', view: 'open' },
+    running: GIVEN,
     review: { tab: 'checks', view: 'decide' }, results: { tab: 'checks', view: 'decide' },
     reroutes: { tab: 'remediation', view: 'moves' },
     history: { path: 'dt', tab: 'history', view: 'checks' },
@@ -34,17 +36,20 @@ const OLD_TABS = {
   },
   dt: {
     assignment: { tab: 'assign' },
-    'in-progress': { tab: 'tests', view: 'with' }, 'sent-back': { tab: 'tests', view: 'with' },
+    'in-progress': GIVEN, 'sent-back': GIVEN,
     review: { tab: 'tests', view: 'review' },
     done: { tab: 'history', view: 'tests' },
   },
 }
 
 /** Older `?filter=` of the checks, and older `?view=` of the tests and History. */
-const OLD_FILTERS = { to_decide: { view: 'decide' }, open: { view: 'open' }, overdue: { view: 'open', late: true }, completed: { view: 'done' } }
+const OLD_FILTERS = { to_decide: { view: 'decide' }, open: GIVEN, overdue: { ...GIVEN, late: true }, completed: { view: 'done' } }
+const PAST_TESTS = { tab: 'tests', view: 'history' }
 const OLD_VIEWS = {
-  tests: { reviewed: { tab: 'history', view: 'tests' }, done: { tab: 'history', view: 'tests' } },
-  history: { reviewed: { view: 'tests' }, done: { view: 'tests' }, recent: { view: 'mine' } },
+  assign: { move: GIVEN },
+  checks: { open: GIVEN },
+  tests: { with: GIVEN, reviewed: { view: 'history' }, done: { view: 'history' } },
+  history: { tests: PAST_TESTS, reviewed: PAST_TESTS, done: PAST_TESTS, checks: { path: 'hc', tab: 'checks', view: 'done' }, recent: { view: 'mine' } },
 }
 
 /** @returns {Address & { path: AppPath }} */
@@ -53,7 +58,7 @@ function readAddress(path, params) {
   const place = { path, tab: asked, view: params.get('view') ?? '', ...OLD_TABS[path][asked] }
   Object.assign(place, OLD_VIEWS[place.tab]?.[place.view])
   const filter = place.tab === 'checks' ? OLD_FILTERS[params.get('filter')] : undefined
-  if (filter) place.view = filter.view
+  if (filter) Object.assign(place, filter)
   const tab = place.tab in TABS[place.path] ? place.tab : DEFAULT_TAB
   const views = TABS[place.path][tab]
   return {

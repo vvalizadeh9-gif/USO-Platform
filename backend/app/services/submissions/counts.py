@@ -25,7 +25,7 @@ def cycle(db: Session, today: date) -> dict:
     """The two-week routine: day x of the cycle since the last batch went."""
     days = sla_policy.get_days(db, CYCLE_STEP)
     last = batches.last_sent(db)
-    last_date = last.mtn_letter_date if last else None
+    last_date = batches.sent_day(last) if last else None
     day = (today - last_date).days if last_date else None
     return {
         "days": days,
@@ -118,12 +118,12 @@ def home_ready(db: Session, user: User) -> list[ready.ReadyVillage]:
 
 
 def submit_items(db: Session, villages: list[ready.ReadyVillage]) -> list[PendingItem]:
-    """:func:`home_ready`, each clocked from the last batch's letter date, so
+    """:func:`home_ready`, each clocked from the day the last batch went, so
     the queue turns late exactly when the cycle does."""
     if not villages:
         return []
     last = batches.last_sent(db)
-    start = _start(last.mtn_letter_date if last else None)
+    start = _start(batches.sent_day(last) if last else None)
     return [PendingItem(v.village_id, start) for v in villages]
 
 

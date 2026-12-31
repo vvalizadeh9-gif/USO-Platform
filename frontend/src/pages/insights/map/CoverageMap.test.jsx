@@ -79,28 +79,23 @@ describe('the layers', () => {
 })
 
 describe('a contractor', () => {
-  it('has no On air on the map: the first step is Assignment', async () => {
+  it('has no On air on the map: the first map is Drive-tested', async () => {
     signedInAs('Contractor')
     serve({ ...rankedMap(), scoped: true })
     await open('?tab=onair')
     expect(screen.getByRole('heading', { name: 'Drive-tested' })).toBeInTheDocument()
-    expect(within(steps()).getByText('Assignment')).toBeInTheDocument()
     expect(screen.getByTestId('map-page').textContent).not.toMatch(/on air/i)
     expect(screen.queryByRole('button', { name: 'On air' })).toBeNull()
   })
 })
 
-describe('the two switches', () => {
-  it('keep the state and the form in the address, and never say Left', async () => {
+describe('the switch', () => {
+  it('keep the state in the address, and never say Left', async () => {
     await open('?tab=ict')
     await press('Pending')
     expect(where()).toBe('?tab=ict&measure=pending_pct')
     expect(screen.getByRole('heading', { name: 'ICT pending' })).toBeInTheDocument()
-    await press('Qty')
-    expect(where()).toBe('?tab=ict&measure=pending_qty')
-    expect(screen.getByText('Number of villages')).toBeInTheDocument()
     await press('Done')
-    await press('%')
     expect(where()).toBe('?tab=ict')
     expect(document.body.textContent).not.toMatch(/\bLeft\b/)
   })
@@ -111,7 +106,7 @@ describe('the two switches', () => {
     await press('Pending')
     expect(steps().textContent).toBe(before)
     expect(within(steps()).getAllByRole('button').map((b) => b.textContent.split(/ ?[\d,]+ ?/)[0]))
-      .toEqual(['On air', 'Drive-tested', 'ICT approved', 'CRA approved', 'Accepted'])
+      .toEqual(['ICT approved'])
   })
 })
 

@@ -33,7 +33,7 @@ export function TechCells({ techs }) {
         const word = RESULTS[state] ? state : 'waiting'
         return (
           <span key={tech} className={`is-${word}`}>
-            {RESULTS[state] ? <Glyph name={RESULTS[state]} size={14} /> : <i />}{tech}<span className="sr-only"> {word}</span>
+            {RESULTS[state] ? <Glyph name={RESULTS[state]} size={14} /> : null}{tech}<span className="sr-only"> {word}</span>
           </span>
         )
       })}

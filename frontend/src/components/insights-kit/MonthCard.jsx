@@ -13,11 +13,12 @@ function NotStarted({ plan, planned }) {
 
 /** One month (or `all` years) as steps. A month that has not started shows its
  * plan: `planned` is what the plan counts. */
-export default function MonthCard({ month, steps, sub, planned, canPrev, canNext, onStep }) {
-  const arrows = !month.all && (
+export default function MonthCard({ month, steps, sub, planned, canPrev, canNext, onStep, onClose }) {
+  const arrows = (
     <>
-      <RoundButton glyph="left" label="Previous month" disabled={!canPrev} onClick={() => onStep(-1)} />
-      <RoundButton glyph="right" label="Next month" disabled={!canNext} onClick={() => onStep(1)} />
+      {!month.all && <RoundButton glyph="left" label="Previous month" disabled={!canPrev} onClick={() => onStep(-1)} />}
+      {!month.all && <RoundButton glyph="right" label="Next month" disabled={!canNext} onClick={() => onStep(1)} />}
+      {onClose && <RoundButton glyph="close" label="Close the month" onClick={onClose} />}
     </>
   )
   return (

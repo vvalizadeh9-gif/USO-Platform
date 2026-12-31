@@ -49,7 +49,7 @@ async function expectNoPageScroll(page) {
 }
 
 test.describe('Regional manager', () => {
-  test('signs in to the region landing: summary, scope line, three apps, no work', async ({ page }) => {
+  test('signs in to the region landing: summary, scope line, its reports, no work', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await signInAsRm(page)
     await page.goto('/')
@@ -58,7 +58,7 @@ test.describe('Regional manager', () => {
     await expect(page.getByTestId('home-scope')).toHaveText('Your provinces: 3')
     await expect(page.getByRole('region', { name: 'Your numbers' })).toHaveCount(0)
     await expect(page.getByRole('heading', { name: 'Your work' })).toHaveCount(0)
-    expect(await appsPanelNames(page)).toEqual(['Explorer', 'Status', 'Map', 'Activity', 'Lifecycle gaps'])
+    expect(await appsPanelNames(page)).toEqual(['Explorer', 'Status', 'Map', 'Activity'])
   })
 
   test('each region number opens Status › Against national on its measure', async ({ page }) => {
@@ -103,7 +103,7 @@ test.describe('problem-category owners', () => {
       await expect(page.locator('.uh-work-card[data-card="drive_test"]')).toBeVisible()
       // UEP-22: a team basket role also works Acceptance › Filing.
       const acceptance = role === 'HuaweiCleanup' ? [] : ['Acceptance']
-      expect(await appsPanelNames(page)).toEqual(['Explorer', 'Drive test', ...acceptance])
+      expect(await appsPanelNames(page)).toEqual(['Drive test', ...acceptance, 'Explorer'])
       for (const path of ['/reports/status', '/reports/gaps', '/reports/drive-test']) {
         await page.goto(path)
         await expect(page.getByText("You don't have access to this page")).toBeVisible()
@@ -111,12 +111,12 @@ test.describe('problem-category owners', () => {
     })
   }
 
-  test('with nothing waiting: To do at zero and one quiet line', async ({ page }) => {
+  test('with nothing waiting: one quiet line and no number', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await signInAsOwner(page, PROBLEM_OWNERS[0][1], 0)
     await page.goto('/home')
     await expect(page.getByTestId('work-empty')).toHaveText('Nothing is waiting on you.')
-    await expect(page.getByTestId('todo-number')).toHaveText('0')
+    await expect(page.getByTestId('todo-number')).toHaveCount(0)
     await expect(page.getByText("You're all caught up")).toHaveCount(0)
   })
 

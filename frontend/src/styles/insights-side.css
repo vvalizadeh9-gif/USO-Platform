@@ -50,3 +50,26 @@
   .is-told .ik-group h3 { padding-block: 1px; }
   .ik-mail { min-height: 34px; padding: 2px 8px; border-radius: var(--uep-hm-r-box); }
 }
+
+/* Names only: no icon on a page. Home and the app have an icon, in the
+   same column. */
+.ik-side:not(.is-told) { padding: 12px; }
+.ik-side .ik-nav { padding: 0 10px; font-size: 14px; line-height: 20px; }
+.ik-side .is-home, .ik-side h2 { box-sizing: border-box; gap: 10px; height: 40px; margin: 0; padding: 0 8px; color: var(--uep-hm-ink); font: var(--uep-weight-semibold) 14px/20px var(--uep-font-text); letter-spacing: 0; }
+.ik-side h2 .uh-tile { flex: none; width: 28px; height: 28px; }
+.ik-side .is-home > svg { flex: none; box-sizing: border-box; width: 28px; height: 28px; padding: 2px; }
+.ik-side h2 { position: relative; margin: 17px 0 4px; font-size: 16px; }
+.ik-side h2::before { content: ''; position: absolute; inset: -9px 8px auto; height: 1px; background: var(--uep-hm-line); }
+.ik-side:not(.is-told) h3 { margin: 16px 0 4px; padding: 0 10px; }
+.ik-side h2 + h3 { margin-top: 4px; }
+.ik-side .ik-nav small { font-size: 14px; }
+
+.is-told nav > .ik-nav { height: 40px; padding: 0 6px; gap: 10px; }
+.is-told .ik-group .ik-nav { padding: 0 8px; }
+.is-told .ik-group h3 { padding-inline: 8px; }
+@media (max-height: 640px) {
+  .ik-side { --uep-side-row: 32px; }
+  .ik-side:not(.is-told) h3 { margin-top: 10px; }
+  .ik-side h2 + h3 { margin-top: 2px; }
+}
+.is-told nav > .ik-nav .ik-nav-words b { font-size: 14px; font-weight: var(--uep-weight-semibold); }

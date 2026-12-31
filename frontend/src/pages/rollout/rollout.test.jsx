@@ -1,6 +1,6 @@
-// Rollout today (UEP-55, UEP-101): the rules, the curve from data to markup,
-// this month's tiles, and the highest and lowest places.
-import { fireEvent, render, screen, within } from '@testing-library/react'
+// Rollout today (UEP-55, UEP-101): the rules, the curve from data to markup
+// and this month's tiles.
+import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -14,7 +14,7 @@ const api = (await import('../../api/client')).default
 const RolloutCurve = (await import('./RolloutCurve')).default
 const RolloutToday = (await import('./RolloutToday')).default
 const { WORDS, columnsOf } = await import('./chart/curve')
-const { endsOf, passText, percent, pill, planWords, rateText, readSteps, sparkHeights } = await import('./rolloutModel')
+const { passText, percent, pill, planWords, rateText, readSteps } = await import('./rolloutModel')
 
 const step = (key, label, villages, sites, base, pct, this_month = null) =>
   ({ key, label, villages, sites, base, pct, this_month })
@@ -67,7 +67,6 @@ describe('the rules', () => {
   it('has no change where there is nothing to compare with', () => {
     expect(pill(-50)).toMatchObject({ up: false, text: '50%', label: 'Down 50% on last month' })
     expect(pill(null)).toBeNull()
-    expect(sparkHeights([null, 5, 10])).toEqual([0, 50, 100])
   })
 
   it('compares a tile with what its plan has due by today, in the unit of the plan', () => {
@@ -75,12 +74,6 @@ describe('the rules', () => {
     expect(planWords(DATA.strip[2])).toMatchObject({ isBehind: true, text: '10 behind', month: 'plan 70' })
     expect(planWords({ now: 50, plan: DATA.strip[2].plan })).toMatchObject({ isBehind: false, text: 'on plan' })
     expect(planWords({ now: null, plan: DATA.strip[2].plan })).toMatchObject({ isBehind: false, text: '' })
-  })
-
-  it('ranks places by their share of tested villages, without the ones too small to compare', () => {
-    expect(endsOf(PROVINCES.all, 'ict')).toMatchObject({ high: { name: 'Qom', done: 16, of: 20 }, low: { name: 'Ilam' } })
-    expect(endsOf([PROVINCES.all[0]], 'ict')).toMatchObject({ high: { name: 'Tehran' }, low: null })
-    expect(endsOf([PROVINCES.all[3]], 'ict')).toEqual({ high: null, low: null })
   })
 })
 
@@ -130,29 +123,16 @@ describe('the page', () => {
     expect(api.get).toHaveBeenCalledTimes(1)
   })
 
-  it('shows villages first, sites second, the plan where there is one and six months where not', async () => {
+  it('shows villages, the sites and the plan on the pointer, and the change where there is no plan', async () => {
     await open()
-    expect(screen.getByText('villages, 41 sites')).toBeInTheDocument()
-    expect(screen.getByLabelText(/On air, last six months: 5, 6/)).toBeInTheDocument()
-    expect(screen.getByText('3 ahead')).toHaveAttribute('title', 'Due by today: 25 sites')
+    expect(document.querySelector('.rt-tile')).toHaveAttribute('title', '41 sites')
+    expect(screen.getByText('3 ahead')).toHaveAttribute('title', 'plan 32 sites. Due by today: 25 sites')
     expect(screen.getByText('10 behind')).toHaveClass('is-behind')
-    expect(screen.getAllByLabelText(/on last month$/)).toHaveLength(3)
-    expect(screen.getByLabelText(/CRA approved, last six months: .*not recorded$/)).toBeInTheDocument()
+    expect(screen.getAllByLabelText(/on last month$/)).toHaveLength(2)
   })
 
-  it('has the highest and lowest province for ICT and region for CRA, each opening the Map', async () => {
+  it('leaves the provinces to the Map', async () => {
     await open()
-    const places = (name) => within(screen.getByRole('region', { name })).getAllByRole('link')
-    expect(places('ICT by province').map((a) => a.textContent)).toEqual(['QomHighest80%', 'IlamLowest10%'])
-    expect(places('CRA by region').map((a) => a.textContent)).toEqual(['NorthHighest50%', 'South WestLowest25%'])
-    expect(places('ICT by province')[1]).toHaveAttribute('href', `/reports/map?province=${encodeURIComponent('ایلام')}`)
-    expect(places('CRA by region')[1]).toHaveAttribute('href', '/reports/map?tab=cra&region=South%20West')
-    expect(places('ICT by province')[0]).toHaveAttribute('title', 'Qom: 16 of 20 drive-tested villages')
-  })
-
-  it('says so where no place has enough tested villages', async () => {
-    api.get.mockResolvedValue({ data: { ...DATA, provinces: { all: [], regions: [] } } })
-    await open()
-    expect(screen.getAllByText('Not enough tested villages yet')).toHaveLength(2)
+    expect(screen.queryByText('Highest')).toBeNull()
   })
 })

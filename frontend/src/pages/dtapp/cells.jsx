@@ -110,3 +110,16 @@ export const BASE_VALUES = {
   villages: (row) => (row.villages || []).length,
   province: (row) => provinceName(row.province),
 }
+
+const MARK = { good: 'tick', bad: 'close', work: 'eye', start: 'clock' }
+
+/** How many of each result: a shape and a number, so it reads without words
+ * and without colour. @param {{ parts: { tone: string, count: number, words: string }[] }} props */
+export function Marks({ parts }) {
+  const tip = useTip()
+  return (
+    <span className="dta-marks" {...tip({ rows: parts.map((part) => ({ label: `${part.count} ${part.words.toLowerCase()}` })) })}>
+      {parts.filter((part) => part.count > 0 && MARK[part.tone]).map((part) => <span key={part.tone} className={`is-${part.tone}`}><Glyph name={MARK[part.tone]} size={16} />{part.count}<span className="sr-only"> {part.words}</span></span>)}
+    </span>
+  )
+}

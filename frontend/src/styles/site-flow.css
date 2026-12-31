@@ -1,0 +1,114 @@
+/* Explorer, the site's journey: one line to ICT HQ, then ICT and CRA side by
+ * side. Quiet by default: only the open step has a colour, the letters on the
+ * way are points, and a number of a letter is in the panel. */
+.xp-page .xp-journey { flex: none; }
+.xp-journey > header { display: flex; align-items: center; justify-content: space-between; }
+.xf-scroll { flex: none; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
+.ik-page .xf { --row: 90px; --icon: 36px; display: grid; grid-template: var(--row) var(--row) / repeat(8, minmax(0, 1fr)); min-width: 940px; margin: 0; padding: 0; list-style: none; }
+.xf-step { --road: var(--uep-hm-line); position: relative; display: grid; justify-items: center; align-self: center; min-width: 0; height: var(--row); }
+.xf-step.is-did { --road: var(--uep-hm-edge); }
+.ik-page .xf-step > button { position: relative; display: grid; justify-items: center; align-content: start; width: min(100% - 34px, 128px); height: 100%; padding: 6px 0 0; border: 0; border-radius: var(--uep-hm-r-tile); background: none; color: inherit; text-align: center; white-space: nowrap; }
+.xf-step i { display: grid; place-items: center; width: var(--icon); height: var(--icon); border-radius: var(--uep-radius-pill); color: var(--uep-hm-edge); transition: transform var(--uep-hm-fast) var(--uep-ease-calm), box-shadow var(--uep-hm-fast) ease, background-color var(--uep-hm-fast) ease; }
+.xf-step.is-did i { background: var(--uep-hm-ink); color: var(--uep-hm-card); }
+.xf-step:not(.is-did, .is-now, .is-point) i { box-shadow: inset 0 0 0 1px var(--uep-hm-line); }
+.xf-step.is-now i { background: var(--uep-hm-yellow); color: var(--uep-hm-ink); }
+.xf-step.is-late i { background: var(--uep-ik-bad); color: var(--uep-hm-card); }
+.xf-step.is-result.is-did i { background: var(--uep-ik-done); color: var(--uep-hm-card); }
+.xf-step.is-point i { background: none; }
+.xf-step.is-point i::before { content: ''; width: 8px; height: 8px; border: 2px solid var(--uep-hm-edge); border-radius: var(--uep-radius-pill); }
+.xf-step.is-point.is-did i::before { border-color: var(--uep-hm-ink); background: var(--uep-hm-ink); }
+.xf-step.is-point.is-now i::before { width: 12px; height: 12px; border: 0; background: var(--uep-hm-yellow); }
+.xf-step b { margin-top: 4px; font: var(--uep-weight-semibold) 14px/20px var(--uep-font-text); }
+.xf-step:not(.is-did, .is-now) b { color: var(--uep-hm-sub); }
+.xp-page .xf-step small { color: var(--uep-hm-ink); font-size: 13px; font-weight: var(--uep-weight-medium); line-height: 18px; font-variant-numeric: tabular-nums; }
+.xp-page .xf-step:not(.is-did, .is-now) small { color: var(--uep-hm-sub); font-weight: var(--uep-weight-regular); }
+/* The way to the chosen step is walked again, in ink. */
+.xf-way:not(.is-ict, .is-cra)::before { content: ''; position: absolute; inset-inline: 0; top: calc(50% - 1px); height: 2px; border-radius: var(--uep-home-radius-mark); background: var(--uep-hm-ink); transform: scaleX(0); transform-origin: left; transition: transform 320ms var(--uep-ease-calm); }
+.xf-way path { transition: stroke 200ms ease; }
+.xf-step:has([aria-pressed='true']) > .xf-way::before { transform: none; }
+.xf-step:has([aria-pressed='true']) > .xf-way path { stroke: var(--uep-hm-ink); stroke-width: 2; }
+.xf-step.is-now > .xf-way::before { background: var(--uep-hm-yellow); }
+html[data-uep-motion='reduce'] .xf-way::before { transition: none; }
+/* Chosen: a ring on the icon, and the line below tells more. */
+.xf-step [aria-pressed='true'] i { box-shadow: 0 0 0 2px var(--uep-hm-card), 0 0 0 4px var(--uep-hm-ink); }
+.xf-step.is-point [aria-pressed='true'] i { box-shadow: none; }
+.xf-step.is-point [aria-pressed='true'] i::before { box-shadow: 0 0 0 3px var(--uep-hm-card), 0 0 0 5px var(--uep-hm-ink); }
+.xf-step button:active i { transform: scale(.94); }
+@media (hover: hover) and (pointer: fine) { .xf-step button:hover i { transform: scale(1.1); } }
+.xf-stage { position: relative; min-width: 940px; margin-top: 10px; overflow-x: clip; padding-top: 6px; }
+.xf-stage > div { display: grid; grid-template-columns: 208px minmax(0, 1fr); gap: 0 20px; min-height: 92px; padding: 10px 14px; box-sizing: border-box; border-radius: var(--uep-hm-r-tile); background: var(--uep-hm-fill); }
+.xf-stage h3 { margin: 0; font: var(--uep-weight-semibold) 14px/20px var(--uep-font-title); }
+.xf-stage h3 + p { margin: 2px 0 0; color: var(--uep-hm-ink); font-weight: var(--uep-weight-medium); }
+.ik-page .xf-stage ol { display: grid; grid-template-columns: repeat(auto-fill, minmax(172px, 1fr)); gap: 10px 16px; margin: 0; padding: 0; list-style: none; }
+.xf-stage li { position: relative; display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 0 10px; align-items: start; }
+.xf-stage li > i { display: grid; place-items: center; width: 28px; height: 28px; margin-top: 4px; border-radius: var(--uep-radius-pill); background: var(--uep-hm-card); color: var(--uep-hm-ink); }
+.xf-stage li.is-good > i { background: var(--uep-ik-done); color: var(--uep-hm-card); }
+.xf-stage li.is-bad > i { background: var(--uep-ik-bad); color: var(--uep-hm-card); }
+.xf-stage li.is-open > i { background: var(--uep-hm-yellow); }
+.xf-stage li > span { display: grid; min-width: 0; }
+.xf-stage li :is(b, small) { overflow-wrap: anywhere; }
+.xf-stage li b { font-weight: var(--uep-weight-semibold); line-height: 18px; }
+.xp-page .xf-stage li small { color: var(--uep-hm-sub); font-size: 13px; line-height: 18px; }
+.xf-stage li small time { color: var(--uep-hm-ink); font-weight: var(--uep-weight-medium); }
+.xf-stage li small bdi { display: block; }
+.xf-stage .xp-letter { justify-self: start; height: 22px; margin: 2px 0 0; background: var(--uep-hm-card); }
+.xf-stage h3 ~ .xp-letter { margin-top: 5px; }
+.xf-none { align-self: center; color: var(--uep-hm-sub); }
+.xf-tools { display: flex; gap: 8px; }
+.xf-tools .xp-letter { margin: 0; }
+.xf-mark { position: absolute; top: 1px; left: 0; width: 100%; transform: translateX(calc(var(--col) * 12.5%)); transition: transform 240ms var(--uep-ease-calm); pointer-events: none; }
+.xf-mark i { position: absolute; left: 6.25%; width: 12px; height: 12px; margin-left: -6px; border-radius: var(--uep-home-radius-mark); background: var(--uep-hm-fill); transform: rotate(45deg); }
+/* The way to a step runs from the middle of the step before, icon to icon. */
+.xf-way { position: absolute; top: 6px; right: calc(50% + var(--icon) / 2 + 6px); width: calc(var(--span) * 100% - var(--icon) - 12px); height: var(--icon); display: grid; place-items: center; }
+.xf-way { pointer-events: none; }
+.xf-way u { position: absolute; inset-inline: 0; top: calc(50% - .5px); height: 1px; background: var(--road); }
+.xf-way s { position: absolute; inset: 0; opacity: 0; }
+.xf-way s::after { content: ''; position: absolute; right: 0; top: -2.5px; width: 22px; height: 6px; border-radius: var(--uep-home-radius-mark); background: linear-gradient(90deg, transparent, var(--uep-hm-yellow) 70%); }
+.xf-way svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: var(--road); }
+.xf-way path { stroke-width: 1; vector-effect: non-scaling-stroke; }
+.xf-way.is-ict { top: calc(6px + var(--icon) / 2); height: calc(var(--row) / 2); }
+.xf-way.is-cra { top: calc(6px + var(--icon) / 2 - var(--row) / 2); height: calc(var(--row) / 2); }
+.xf-way em { position: relative; padding: 0 8px; border-radius: var(--uep-radius-pill); background: var(--uep-hm-soft); box-shadow: 0 0 0 4px var(--uep-hm-card); color: var(--uep-hm-ink); font-size: 13px; font-weight: var(--uep-weight-semibold); line-height: 22px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.xf-way:is(.is-ict, .is-cra) em { position: absolute; left: 74%; transform: translate(-50%, -50%); }
+.xf-way.is-ict em { top: 0; } .xf-way.is-cra em { top: 100%; }
+.xf-step.is-now > .xf-way em { background: var(--uep-hm-yellow); color: var(--uep-hm-ink); font-weight: var(--uep-weight-semibold); }
+.xf-step.is-late > .xf-way em { background: var(--uep-ik-bad); color: var(--uep-hm-card); }
+.xp-panel .xf-letters h3 { margin: 10px 0 0; padding: 0; font: var(--uep-weight-semibold) 14px/20px var(--uep-font-title); }
+.xp-panel .xf-letters ol { margin: 0; padding: 0; list-style: none; }
+.xf-letters li { display: grid; justify-items: start; gap: 6px; padding: 12px 0; border-bottom: 1px solid var(--uep-hm-line); }
+.xp-panel .xf-letters :is(h4, p, dl, dd) { margin: 0; }
+.xf-letters h4 { font: var(--uep-weight-semibold) 13px/18px var(--uep-font-text); }
+.xf-letters :is(p, dt) { color: var(--uep-hm-sub); }
+.xf-letters dl { display: flex; gap: 32px; }
+/* The villages, in a card of their own. */
+.xp-villages { flex: 0 1 auto; min-height: 128px; padding-bottom: 6px; display: flex; flex-direction: column; overflow: hidden; }
+.xp-villages > header { margin-bottom: 2px; }
+.xp-villages .xp-table { flex: 0 1 auto; margin: 0 -6px; }
+.xp-villages .xp-table thead th:first-child { width: 36%; }
+.xp-villages .xp-table :is(th, td) { padding: 0 19px 0 6px; }
+.xp-villages .xp-table tbody tr:not(.xp-under) > * { height: 40px; }
+.xp-office { display: flex; align-items: center; gap: 8px; }
+.xp-answer > span { display: grid; min-width: 0; line-height: 17px; }
+.xp-answer > span > small { overflow: hidden; color: var(--uep-hm-sub); font-size: 12px; line-height: 16px; text-overflow: ellipsis; }
+.xp-answer.is-rejected > span > b { color: var(--uep-hm-late); }
+.xp-page .xp-answer.is-pending > span > b { font-weight: var(--uep-weight-regular); }
+/* Motion: the way draws itself once, from the first step to today (0.6 s).
+ * Then a light runs three times to the step that is open. Then it is still. */
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-uep-motion='reduce']) .xf-step > button { animation: xf-in 220ms calc(var(--at) * 50ms) var(--uep-ease-calm) backwards; }
+  html:not([data-uep-motion='reduce']) .xf-way > :is(u, svg) { animation: xf-draw 220ms calc(var(--at) * 50ms - 20ms) var(--uep-ease-calm) backwards; }
+  html:not([data-uep-motion='reduce']) .xf-way em { animation: xf-in 200ms calc(var(--at) * 50ms + 60ms) var(--uep-ease-calm) backwards; }
+  html:not([data-uep-motion='reduce']) .xf-way u:has(s) { overflow: visible; clip-path: inset(-4px 0); }
+  html:not([data-uep-motion='reduce']) .xf-way s { animation: xf-run 1.4s .8s var(--uep-ease-calm) 3; }
+  html:not([data-uep-motion='reduce']) .xf-step.is-now:not(.is-point) i::after { content: ''; position: absolute; z-index: -1; width: var(--icon); height: var(--icon); border-radius: var(--uep-radius-pill); background: var(--uep-hm-yellow); animation: xp-beat 1.4s 1.5s ease-out 3 both; }
+  html:not([data-uep-motion='reduce']) .xf-stage :is(h3, h3 + p) { animation: xf-in 180ms var(--uep-ease-calm) backwards; }
+  html:not([data-uep-motion='reduce']) .xp-villages tbody tr { animation: xp-arrive 200ms calc(var(--at) * 15ms + 200ms) var(--uep-ease-calm) backwards; }
+  html:not([data-uep-motion='reduce']) .xf-stage li { animation: xf-act 240ms calc(var(--at) * 60ms) var(--uep-ease-calm) backwards; }
+  html:not([data-uep-motion='reduce']) .xf-stage li > i { animation: xp-pop 240ms calc(var(--at) * 60ms + 60ms) var(--uep-ease-calm) backwards; }
+}
+html[data-uep-motion='reduce'] .xf-mark { transition: none; }
+@keyframes xf-act { from { opacity: 0; transform: translateX(calc(var(--way) * 18px)); } }
+@keyframes xf-in { from { opacity: 0; transform: translateY(4px); } }
+@keyframes xf-draw { from { clip-path: inset(-4px 100% -4px 0); } to { clip-path: inset(-4px 0); } }
+@keyframes xf-run { from { opacity: 1; transform: translateX(-100%); } to { opacity: 1; transform: translateX(0); } }
+@media (max-height: 640px) { .ik-page .xf { --row: 78px; --icon: 32px; } }

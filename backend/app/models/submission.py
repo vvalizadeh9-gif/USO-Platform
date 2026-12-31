@@ -66,8 +66,8 @@ SOURCE_IMPORT = "import"
 SOURCE_MOJRI = "mojri"
 ITEM_SOURCES = (SOURCE_BATCH, SOURCE_IMPORT, SOURCE_MOJRI)
 
-#: The three letters a sent batch can carry. MTN is always recorded; the other
-#: two are optional and never age or warn.
+#: The three letters a sent batch can carry. None of them is needed to send it
+#: (UEP-120), and none ages or warns.
 LETTERS = ("mtn", "ict", "cra")
 
 
@@ -163,8 +163,9 @@ class SubmissionItem(Base):
     village_code: Mapped[str | None] = mapped_column(String(50))
     reason: Mapped[str] = mapped_column(String(20), nullable=False)
     source: Mapped[str] = mapped_column(String(10), nullable=False)
-    #: The day it left MTN: the MTN letter date (or, for a village found only
-    #: in Mojri, that Mojri file's date). Lateness counts from here.
+    #: The day it left MTN: the MTN letter date, or the day it was marked as
+    #: sent until that is known (for a village found only in Mojri, that Mojri
+    #: file's date). Lateness counts from here.
     sent_at: Mapped[date | None] = mapped_column(Date)
     mojri_confirmed_at: Mapped[date | None] = mapped_column(Date)
     raised_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

@@ -24,7 +24,7 @@ function ShareLine({ percent, lit }) {
  *   line's place empty. quiet: the percentage is only in the line, not written. second: the other
  *   unit, written out. sign: = or + before a part of a sum.
  */
-export default function TotalCard({ tone, icon, name, value, unit, second, percent, quiet = false, line = true, label, sign, lit, className = '', ...rest }) {
+export default function TotalCard({ tone, icon, name, value, unit, second, percent, quiet = false, line = true, label, sign, lit, thin = false, className = '', ...rest }) {
   return (
     <button type="button" className={`ik-total ik-tone-${tone} ${className}`.trim()} aria-label={label} {...rest}>
       {sign && <span className="ik-sign" aria-hidden="true">{sign}</span>}
@@ -32,11 +32,15 @@ export default function TotalCard({ tone, icon, name, value, unit, second, perce
         <span className="ik-tile"><StatusIcon name={icon} /></span>
         <span>
           <span className="ik-total-name">{name}</span>
-          <span className="ik-total-value"><CountUp value={value} /> {unit}</span>
+          <span className="ik-total-value"><CountUp value={value} /> {thin ? percent != null && !quiet && <b>{percent}%</b> : unit}</span>
         </span>
       </span>
-      <span className="ik-total-second">{second}{percent != null && !quiet && <b>{percent}%</b>}</span>
-      {line ? <ShareLine percent={percent ?? 100} lit={lit} /> : <span className="ik-share" />}
+      {!thin && (
+        <>
+          <span className="ik-total-second">{second}{percent != null && !quiet && <b>{percent}%</b>}</span>
+          {line ? <ShareLine percent={percent ?? 100} lit={lit} /> : <span className="ik-share" />}
+        </>
+      )}
     </button>
   )
 }

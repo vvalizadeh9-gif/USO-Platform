@@ -28,7 +28,9 @@ Each is site cost plus extra cost. **Site cost** is the price in the price book 
 - **Provinces**: one year or all, amounts or gaps. The allocated budget is one amount for the whole country, so it is not divided over provinces.
 - **Sources**: the Excel files.
 
-Two choices at the top change the calculation: the date that sets the price (on air or assignment), and whether a site that moves to the next year takes the new price or keeps its own.
+Press a year to open its account at the right; press it again to close it.
+
+Two choices on **Sources** change the calculation: the date that sets the price (on air or assignment), and whether a site that moves to the next year takes the new price or keeps its own.
 
 **Export** has the years, the provinces, every site with its price, and the sites to check.
 

@@ -60,6 +60,8 @@ class AgingOut(BaseModel):
 class LetterOut(BaseModel):
     no: str | None
     date: date | None
+    #: The PDF, opened with GET /submissions/files/{file_id}.
+    file_id: int | None = None
 
 
 class SentToIctOut(BaseModel):
@@ -274,6 +276,9 @@ StageKey = Literal[
 ]
 
 
+SsvPlace = Literal["none", "ict_hq", "ict", "cra"]
+
+
 class SiteRowOut(BaseModel):
     id: int
     site_code: str | None
@@ -289,6 +294,8 @@ class SiteRowOut(BaseModel):
     stage_late: bool = False
     #: UEP-81: whole days over the stage's SLA; 0 when it is not late.
     stage_late_days: int = 0
+    #: UEP-120: who has the SSV letter of a drive-tested site.
+    ssv: SsvPlace | None = None
 
 
 class SiteListOut(BaseModel):

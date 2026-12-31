@@ -46,19 +46,21 @@ test('a site goes the whole way, and its history tells it', async ({ browser }) 
 
   await test.step('the PM sends it to a team, by the category of the problem', async () => {
     await pm.goto('/health-check?tab=checks')
-    await expect(pm.locator('.wk-rows')).toContainText('4G No power on site')
+    await expect(pm.getByRole('region', { name: 'Not normal' })).toContainText('No power on site')
     await tickSite(pm)
-    await press(pm, 'Send to problematic')
+    await press(pm, 'Send 1 to problematic')
     await press(pm, 'Temp Power')
-    await press(pm, 'Send to basket')
+    await press(pm, 'Send 1 site')
     await said(pm, 'sent to problematic: Temp Power')
   })
 
-  await test.step('the basket shows the category in the list and the words in the history; it is fixed', async () => {
+  await test.step('the basket shows the category in the list and the words are one press away; it is fixed', async () => {
     await pm.goto('/health-check?tab=remediation')
     await expect(pm.locator('.wk-rows')).toContainText('Temp Power')
     await expect(pm.locator('.wk-rows')).not.toContainText('No power on site')
-    await expect(pm.locator('.dta-act')).toContainText('4G: No power on site')
+    await press(pm, `History of ${SITE.site_code}`)
+    await expect(pm.getByRole('dialog')).toContainText('4G: No power on site')
+    await pm.keyboard.press('Escape')
     await press(pm, /^Mark fixed for/)
     await pm.getByLabel('What was done?').fill('Power is back')
     await press(pm, 'Mark fixed')
@@ -72,21 +74,21 @@ test('a site goes the whole way, and its history tells it', async ({ browser }) 
     await sendCheck(true)
     await pm.goto('/health-check?tab=checks')
     await tickSite(pm)
-    await press(pm, 'Send to drive test')
+    await press(pm, 'Send 1 to drive test')
     await said(pm, 'sent to drive test')
   })
 
-  const sendTest = async () => {
+  const sendTest = async (withZip) => {
     await contractor.goto('/my-drive-tests')
+    if (withZip) await contractor.getByLabel('Site ZIP file').setInputFiles({ name: 'site.zip', mimeType: 'application/zip', buffer: Buffer.from('x') })
+    await expect(contractor.getByText('All 2 villages passed')).toBeVisible()
     await press(contractor, 'Pick a day')
     await contractor.getByRole('dialog').getByRole('button', { name: /^Today/ }).click()
   }
 
   await test.step('it is tested, with one ZIP for the site', async () => {
     await assign('/drive-test')
-    await sendTest()
-    await contractor.getByLabel('Site ZIP file').setInputFiles({ name: 'site.zip', mimeType: 'application/zip', buffer: Buffer.from('x') })
-    await expect(contractor.getByText('All 2 villages passed')).toBeVisible()
+    await sendTest(true)
     await press(contractor, 'Send for approval')
     await said(contractor, 'sent for approval')
   })
@@ -105,28 +107,22 @@ test('a site goes the whole way, and its history tells it', async ({ browser }) 
     await said(contractor, 'sent for approval')
   })
 
-  await test.step('it is DT done, and the contractor sees it is not submitted yet', async () => {
+  await test.step('the PM confirms it as drive-tested', async () => {
     await pm.goto('/drive-test?tab=tests')
     await expect(pm.getByRole('note')).toContainText('Drove the north road')
     await press(pm, 'Confirm drive-tested')
     await said(pm, 'confirmed as drive-tested')
-    await contractor.goto('/my-submissions')
-    await expect(contractor.locator('.dta-tally')).toContainText('1 not submitted')
   })
 
   await test.step('it goes to ICT in the next batch', async () => {
     await pm.goto('/submissions')
     await tickSite(pm)
-    await press(pm, 'Create draft #41')
+    await press(pm, 'Create batch 41')
     await expect(pm).toHaveURL(/\/submissions\/batches\/41$/)
-    await pm.getByLabel('Letter no.').fill('4841/1405')
-    await press(pm, 'Letter date: open the calendar')
-    await pm.getByRole('dialog', { name: 'Letter date' }).getByRole('button', { name: /^Today/ }).click()
-    await press(pm, 'Mark as sent')
+    await press(pm, 'Mark batch 41 as sent')
+    await pm.getByRole('alertdialog').getByRole('button', { name: 'Mark as sent' }).click()
     await said(pm, 'marked as sent')
-    await expect(pm.getByRole('button', { name: 'Add PDF, MTN to ICT HQ' })).toBeVisible()
-    await contractor.goto('/my-submissions')
-    await expect(contractor.locator('.dta-tally')).toContainText('1 submitted')
+    await expect(pm.getByRole('button', { name: 'Add letter, MTN to ICT HQ' })).toBeVisible()
   })
 
   await test.step('the history has every round, from the end to the beginning', async () => {

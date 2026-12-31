@@ -1,14 +1,12 @@
 import { useCallback, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Glyph from '../../../components/insights-kit/Glyph'
-import CountUp from '../../../components/work-kit/CountUp'
-import GrowBar from '../../../components/work-kit/GrowBar'
 import ShamsiDateField from '../../../components/work-kit/ShamsiDateField'
 import SortList from '../../../components/work-kit/SortList'
 import WorkCard from '../../../components/work-kit/WorkCard'
 import { tehranTodayIso } from '../../../lib/dtDate'
 import { shamsiDay, isoToDay, parseShamsiInput } from '../../../lib/shamsi'
-import { BASE_VALUES, Facts, PROVINCE_COLUMN, siteColumn } from '../cells'
+import { BASE_VALUES, PROVINCE_COLUMN, siteColumn } from '../cells'
 import { NothingHere } from '../DtAppPage'
 import { useExport } from '../useExport'
 import { BY_PROVINCE, useListView } from '../useListView'
@@ -16,7 +14,7 @@ import { useLoad } from '../useLoad'
 import { plural, shortDay } from '../words'
 import * as api from './api'
 import { REASONS, cycleOf } from './format'
-import { ShareButton } from './SharePanel'
+import NoSsvView from './NoSsvView'
 import SubmissionsView from './SubmissionsView'
 import { useSubmissions, useViewReload } from './submissionsContext'
 import { useVillageTicks } from './useVillageTicks'
@@ -51,43 +49,48 @@ function NewSince({ on, value, onToggle, onChange }) {
   )
 }
 
-/** The next batch: how the two weeks run, what is ticked, and its draft. */
-function NextBatch({ sites, villageIds, busy, onDraft, onClear }) {
+function Step({ at, now, title, children }) {
+  return (
+    <li className={at < now ? 'is-done' : at === now ? 'is-now' : undefined} aria-current={at === now ? 'step' : undefined}>
+      <i aria-hidden="true">{at < now ? <Glyph name="tick" size={14} /> : at}</i>
+      <div><b>{title}</b><span>{children}</span></div>
+    </li>
+  )
+}
+
+/** The next batch: the whole way of it, and the step to do now. */
+function NextBatch({ sites, villageIds, busy, onCreate, onClear }) {
   const { summary, canAct, openPanel } = useSubmissions()
   const { cycle, owner, is_pm: isPM } = summary
-  const { pct, due, line } = cycleOf(cycle)
   const n = villageIds.length
-  const ownerFact = (
-    <>{owner?.name || 'No owner'}{isPM && <button type="button" className="wk-link" onClick={() => openPanel({ kind: 'owner' })}>Change</button>}</>
-  )
   return (
-    <WorkCard label={`Batch #${cycle.next_number}`} className="dta-act"
-      head={<header className="dta-head"><h2>Batch #{cycle.next_number}</h2>{due && <span className="is-end dta-quiet">{due}</span>}</header>}
-      foot={canAct && (
-        <>
-          <p className="dta-foot-line">
-            {n ? <><span>You add the letter in the next step</span><button type="button" className="wk-link" onClick={onClear}>Clear</button></> : 'Tick sites in the list'}
-          </p>
-          <span className="dta-do is-wide">
-            <ShareButton villageIds={villageIds} from="ready to submit" />
-            <button type="button" className="ik-main-button" disabled={!n || busy} aria-busy={busy || undefined} onClick={onDraft}>Create draft #{cycle.next_number}</button>
-          </span>
-        </>
-      )}>
-      <div className="dta-fill">
-        <u className="dta-progress is-ink"><GrowBar value={pct} /></u>
-        <p className="dta-quiet">{line}</p>
-        <Facts facts={[
-          ['Sites', <CountUp key="s" value={sites.length} />], ['Villages', <CountUp key="v" value={n} />],
-          ['SSV reports', n ? 'All there' : ''], ['Owner', ownerFact],
-        ]} />
-      </div>
+    <WorkCard label={`Batch ${cycle.next_number}`} className="dta-act is-way"
+      head={<header className="dta-batch-head"><div><h2>Batch {cycle.next_number}</h2><span className="dta-quiet">{cycleOf(cycle).due}</span></div></header>}
+      foot={canAct && <button type="button" className="ik-main-button" disabled={!n || busy} aria-busy={busy || undefined} onClick={onCreate}>Create batch {cycle.next_number}</button>}>
+      <ol className="dta-way">
+        <Step at={1} now={n ? 2 : 1} title="Choose sites">
+          {n ? <>{plural(sites.length, 'site')}, {plural(n, 'village')} <button type="button" className="wk-link" onClick={onClear}>Clear</button></> : 'Tick them in the list'}
+        </Step>
+        <Step at={2} now={n ? 2 : 1} title="Create the batch">It opens in Batches</Step>
+        <Step at={3} now={n ? 2 : 1} title="Send it to ICT">Share the files and mark it as sent</Step>
+        <Step at={4} now={n ? 2 : 1} title="Add the three letters">Number, date and PDF, when each is signed</Step>
+      </ol>
+      <p className="dta-owner">Owner <b>{owner?.name || 'No owner'}</b>{isPM && <button type="button" className="wk-link" onClick={() => openPanel({ kind: 'owner' })}>Change</button>}</p>
     </WorkCard>
   )
 }
 
-/** Ready: the sites whose villages can go to ICT, and the draft of the next batch (UEP-83). */
-export default function ReadyView({ find }) {
+const blockedCount = (data) => (data ? data.rows.length + data.mismatch.length : 0)
+
+/** To send: what can go to ICT, or, when asked, what cannot and why. */
+export default function ReadyView({ blocked, startsBlocked, ...rest }) {
+  const [isBlocked, setIsBlocked] = useState(startsBlocked)
+  const flag = { count: blockedCount(blocked.data), words: 'cannot be sent', on: isBlocked, onToggle: () => setIsBlocked(!isBlocked) }
+  return isBlocked ? <NoSsvView list={blocked} find={rest.find} flag={flag} /> : <Ready {...rest} flag={flag} />
+}
+
+/** The sites whose villages can go to ICT, and the next batch (UEP-83). */
+function Ready({ find, flag }) {
   const { summary, decisions, canAct } = useSubmissions()
   const navigate = useNavigate()
   const [reason, setReason] = useState('')
@@ -112,13 +115,13 @@ export default function ReadyView({ find }) {
   ], [ticked, canAct, toggleVillage])
 
   const toggle = useCallback((site) => { if (canAct && canGo(site)) toggleSites([site]) }, [canAct, toggleSites])
-  const draft = async () => {
+  const create = async () => {
     let number
     const done = await decisions.decide({
       keys: chosen.map(keyOf),
       call: async () => {
         ({ number } = await api.createDraft(villageIds))
-        return { text: `Draft #${number} made, ${plural(villageIds.length, 'village')}` }
+        return { text: `Batch ${number} created, ${plural(villageIds.length, 'village')}` }
       },
     })
     if (done) navigate(`/submissions/batches/${number}`)
@@ -132,7 +135,7 @@ export default function ReadyView({ find }) {
     onClear: () => { table.filters.onClear(); setReason(''); setSinceOn(false) },
   }
   return (
-    <SubmissionsView filters={filters} load={list} onExport={onExport} exporting={exporting} exportOff={!table.shown.length}>
+    <SubmissionsView filters={filters} load={list} flag={flag} onExport={onExport} exporting={exporting} exportOff={!table.shown.length}>
       {rows.length === 0 && !isAsked ? (
         <NothingHere title="Nothing to submit" />
       ) : (
@@ -142,7 +145,7 @@ export default function ReadyView({ find }) {
               empty="No sites match these filters." ticks={canAct ? new Set(chosen.map(keyOf)) : undefined} canTick={canGo} isPart={(site) => !isWhole(site)}
               onTick={toggle} onTickAll={() => toggleSites(table.shown.filter(canGo))} tickName={(site) => site.site_code} onChoose={canAct ? toggle : undefined} />
           </WorkCard>
-          <NextBatch sites={chosen} villageIds={villageIds} busy={decisions.busy} onDraft={draft} onClear={clear} />
+          <NextBatch sites={chosen} villageIds={villageIds} busy={decisions.busy} onCreate={create} onClear={clear} />
         </div>
       )}
     </SubmissionsView>

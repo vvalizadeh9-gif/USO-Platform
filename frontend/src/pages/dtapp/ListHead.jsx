@@ -20,7 +20,7 @@ function Tabs({ views, ready }) {
     isChosenNow = value !== views.value
     views.onChange(value)
   }
-  return <div ref={ref}><GlidingTabs look="card" label="Show" {...views} onChange={onChange} /></div>
+  return <div ref={ref}><GlidingTabs look="line" label="Show" {...views} onChange={onChange} /></div>
 }
 
 /** "N late": shows only those, and pressing it again shows all. */
@@ -30,19 +30,20 @@ function LateFlag({ count, words = 'late', on, onToggle }) {
 }
 
 /** The first line of a list's card: its views as tabs, "N late" and its filters. They
- * stand on what they change; the top bar keeps the steps and the search. */
-export default function ListHead({ ready = true, children }) {
+ * stand on what they change, and `action` is a button beside the views; the top bar keeps the steps and the search. */
+export default function ListHead({ ready = true, action, children }) {
   const { views, filters, flag } = useContext(ListHeadContext)
   const selects = (ready && filters?.selects) || []
   const canClear = ready && filters?.changed
   const isLate = ready && Boolean(flag?.count || flag?.on)
-  if (!views && !isLate && !selects.length && !canClear && !children) return null
+  if (!views && !isLate && !selects.length && !canClear && !action && !children) return null
   return (
     <div className="dta-views">
       {views && <Tabs views={views} ready={ready} />}
-      {isLate && <LateFlag {...flag} />}
-      {(selects.length > 0 || canClear) && (
+      {action}
+      {(selects.length > 0 || canClear || isLate) && (
         <div className="dta-filters" role="group" aria-label="Filters">
+          {isLate && <LateFlag {...flag} />}
           {selects.map((select) => <SelectField {...select} key={select.key} changed={Boolean(select.value)} />)}
           {canClear && <button type="button" className="ik-clear" aria-label="Clear all filters" title="Clear all filters" onClick={filters.onClear}><Glyph name="close" /></button>}
         </div>

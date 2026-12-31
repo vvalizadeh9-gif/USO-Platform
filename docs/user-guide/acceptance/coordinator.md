@@ -6,13 +6,14 @@ their own area, the PM all of them.
 
 ## ICT results and CRA results
 
-The list is on the left, the form of the chosen village on the right. The
+The page opens on the list. Click a village to open its form on the right, and
+close it with the cross. The
 numbers above the list filter it:
 
 - **No result yet**: the contractor still has to bring the authority's answer.
 - **Rejected**: somebody has to recover the village.
-- **Waiting**: with ICT or CRA.
-- **In validation**: a letter or a recovery that waits for your check.
+- **With ICT**, **With CRA**: waiting for the authority.
+- **To validate**: a letter or a recovery that waits for your check.
 
 **History** shows every result of a month, or of all months, from the CPM files
 and from UEP. The village's **approval journey** opens on the right: who did
@@ -73,8 +74,9 @@ comment icon beside a village opens a small box; it is optional for an approved 
 ## ICT validation and CRA validation
 
 **Recovered villages** stand first, then the contractors' letters, late ones
-first. One group is open at a time. Decide one village, the ticked ones or a
-whole group:
+first. One group is open at a time. The buttons stand under the letter, at
+the right. Tick villages to decide only those; with nothing ticked they act on
+the whole letter, or on the one recovered village that is open:
 
 - A recovery: **Approve** sends it back to the contractor for a new letter.
   **Send back** returns it to its owner, with a reason.

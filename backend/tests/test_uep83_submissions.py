@@ -22,6 +22,7 @@ _pg.JSONB = JSON
 from fastapi.testclient import TestClient  # noqa: E402
 from openpyxl import load_workbook  # noqa: E402
 
+from app.core import jalali  # noqa: E402
 from app.core.database import SessionLocal  # noqa: E402
 from tests.conftest import create_schema  # noqa: E402
 from tests.test_submissions import _login, _user  # noqa: E402
@@ -255,7 +256,7 @@ def test_removing_a_village_turns_the_draft_link_off(client, who):
     assert client.post(f"{API}/batches/{number}/cancel", headers=who["owner"]).status_code == 200
 
 
-def test_a_letter_file_needs_a_sent_batch_and_a_dated_letter(client, who, batch):
+def test_a_letter_file_needs_a_sent_batch_but_no_date(client, who, batch):
     assert _file(client, who["owner"], batch, "mtn").status_code == 409  # still a draft
     r = client.post(f"{API}/batches/{batch}/send", headers=who["owner"],
                     data={"mtn_letter_no": "1405/1", "mtn_letter_date": date.today().isoformat()})
@@ -263,7 +264,7 @@ def test_a_letter_file_needs_a_sent_batch_and_a_dated_letter(client, who, batch)
     letters = client.get(f"{API}/batches/{batch}", headers=who["pm"]).json()["letters"]
     assert letters["mtn"]["file_id"] is None and letters["mtn"]["file_name"] is None
     for kind in ("ict", "cra"):
-        assert _file(client, who["owner"], batch, kind).status_code == 409  # no date yet
+        assert _file(client, who["owner"], batch, kind).status_code == 200  # UEP-120: before its date
         r = client.post(f"{API}/batches/{batch}/letters/{kind}", headers=who["owner"],
                         data={"no": "9", "date": date.today().isoformat()})
         assert r.status_code == 200, r.text
@@ -332,8 +333,9 @@ def test_a_village_found_in_mojri_counts_as_submitted(client, who):
 
 def test_mine_is_the_contractors_page_and_the_rest_stays_closed(client, who):
     assert client.get(f"{API}/mine", headers=who["owner"]).status_code == 403
-    for path in ("summary", "ready", "batches", "follow-up", "files/1"):
+    for path in ("summary", "ready", "batches", "follow-up"):
         assert client.get(f"{API}/{path}", headers=who["alpha"]).status_code == 403
+    assert client.get(f"{API}/files/99999", headers=who["alpha"]).status_code == 404
 
 
 # ----- The submission part of a site's history ---------------------------------
@@ -345,13 +347,13 @@ def _history(client, h, label):
     return r.json()
 
 
-def test_history_goes_on_to_ict_and_hides_letter_numbers_from_a_contractor(client, who, batch):
+def test_history_goes_on_to_ict_with_the_letter_also_for_a_contractor(client, who, batch):
     staff, theirs = _history(client, who["pm"], "a"), _history(client, who["alpha"], "a")
     sent = next(e for e in staff if e["kind"] == "submitted")
     assert sent["title"] == f"2 villages submitted in batch #{batch}" and sent["detail"] == "Letter 1405/1"
     assert (sent["phase"], sent["subject"]) == ("submission", "2")
-    assert next(e for e in theirs if e["kind"] == "submitted")["detail"] is None
-    assert "1405/1" not in str(theirs)
+    # UEP-120: a contractor may see the letters.
+    assert next(e for e in theirs if e["kind"] == "submitted")["detail"] == "Letter 1405/1"
 
 
 def test_raise_and_send_again_are_on_record(client, who, batch):
@@ -372,3 +374,85 @@ def test_raise_and_send_again_are_on_record(client, who, batch):
     assert set(kinds) == {"submitted", "raised", "resent"} and kinds[-1] == "submitted"
     assert "1405/77" in str(_history(client, who["pm"], "b"))
     assert "1405/77" not in str(_history(client, who["alpha"], "b"))
+
+
+# ----- UEP-120: sent before the letter ------------------------------------------
+
+
+def _detail(client, who, number):
+    return client.get(f"{API}/batches/{number}", headers=who["pm"]).json()
+
+
+def _letter(client, who, number, kind, no, day):
+    r = client.post(f"{API}/batches/{number}/letters/{kind}", headers=who["owner"], data={"no": no, "date": day.isoformat()})
+    assert r.status_code == 200, r.text
+
+
+def _explorer(client, h, **params):
+    r = client.get("/api/v1/explorer/sites", headers=h, params=params)
+    assert r.status_code == 200, r.text
+    return {row["site_code"]: row["ssv"] for row in r.json()["items"]}
+
+
+@pytest.fixture(scope="module")
+def unsigned(client, who):
+    """A batch marked as sent before MTN signed its letter."""
+    number = client.post(f"{API}/batches", headers=who["owner"], json={"village_ids": _ids("c0")}).json()["number"]
+    assert _explorer(client, who["pm"])["S-c"] == "none"
+    r = client.post(f"{API}/batches/{number}/send", headers=who["owner"])
+    assert r.status_code == 200 and r.json()["status"] == "sent", r.text
+    return number
+
+
+def test_a_batch_goes_without_its_letter(client, who, unsigned):
+    today = jalali.tehran_today().isoformat()
+    detail = _detail(client, who, unsigned)
+    assert (detail["status"], detail["days_since_sent"]) == ("sent", 0)
+    assert (detail["letters"]["sent_on"], detail["letters"]["mtn"]["date"]) == (today, None)
+    row = next(b for b in client.get(f"{API}/batches", headers=who["pm"]).json()["rows"] if b["number"] == unsigned)
+    assert (row["letters"]["sent_on"], row["letters_recorded"]) == (today, 0)
+    cycle = client.get(f"{API}/summary", headers=who["pm"]).json()["cycle"]
+    assert (cycle["last_number"], cycle["last_date"], cycle["day"]) == (unsigned, today, 0)
+    assert client.post(f"{API}/batches/{unsigned}/send", headers=who["owner"]).json()["status"] == "already_sent"
+
+
+def test_the_pdf_opens_for_the_contractor_of_its_sites_only(client, who, unsigned):
+    file_id = _file(client, who["owner"], unsigned, "mtn").json()["file_id"]
+    assert client.get(f"{API}/files/{file_id}", headers=who["beta"]).content == PDF
+    assert client.get(f"{API}/files/{file_id}", headers=who["alpha"]).status_code == 404
+    [send] = client.get(f"/api/v1/explorer/sites/{W['c']}", headers=who["beta"]).json()["journey"]["sent_to_ict"]
+    assert send["mtn"] == {"no": None, "date": None, "file_id": file_id}
+
+
+def test_the_letters_date_is_the_day_it_went(client, who, unsigned):
+    from app.models.submission import SubmissionItem
+
+    signed = jalali.tehran_today() - timedelta(days=5)
+    _letter(client, who, unsigned, "mtn", "1405/9", signed)
+    detail = _detail(client, who, unsigned)
+    assert (detail["letters"]["mtn"]["no"], detail["letters"]["sent_on"], detail["days_since_sent"]) == (
+        "1405/9", signed.isoformat(), 5)
+    with SessionLocal() as db:
+        assert db.execute(select(SubmissionItem.sent_at).where(
+            SubmissionItem.village_id == V["c0"], SubmissionItem.superseded_at.is_(None))).scalar_one() == signed
+
+
+def test_explorer_shows_finds_and_sorts_by_who_has_the_letter(client, who, unsigned):
+    pm, today = who["pm"], jalali.tehran_today()
+    assert _explorer(client, pm)["S-c"] == "ict_hq"
+    _letter(client, who, unsigned, "ict", "77", today)
+    assert _explorer(client, pm, ssv="ict") == {"S-c": "ict"}
+    _letter(client, who, unsigned, "cra", "78", today)
+    assert _explorer(client, who["beta"], ssv="cra")["S-c"] == "cra"
+    ranks = [("none", "ict_hq", "ict", "cra").index(p) for p in _explorer(client, pm, sort="ssv", dir="desc").values()]
+    assert ranks == sorted(ranks, reverse=True) and ranks[0] == 3
+    # The cursor goes over the same order.
+    first = client.get("/api/v1/explorer/sites", headers=pm, params={"sort": "ssv", "limit": 1}).json()
+    rest = client.get("/api/v1/explorer/sites", headers=pm, params={"sort": "ssv", "cursor": first["next_cursor"]}).json()
+    assert len(first["items"] + rest["items"]) == first["total"]
+
+
+def test_a_village_sent_again_is_not_late_in_its_old_batch(client, who, batch):
+    detail = _detail(client, who, batch)
+    assert (detail["mojri"]["resent"], detail["mojri"]["follow_up"]) == (1, 0)
+    assert detail["status"] == "sent"

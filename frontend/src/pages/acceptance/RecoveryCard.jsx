@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import Glyph from '../../components/insights-kit/Glyph'
 import StepPath from '../../components/work-kit/StepPath'
 import WorkCard from '../../components/work-kit/WorkCard'
@@ -8,8 +9,9 @@ import { RECOVERY_STEPS } from './villageModel'
 import { shortDay } from './words'
 
 /** What the owner did about a rejected village, for whoever approves it. */
-export default function RecoveryCard({ row, authority, onFailed }) {
+export default function RecoveryCard({ row, authority, onFailed, foot }) {
   const { recovery, rejected } = row
+  const [journeyOf, setJourneyOf] = useState(null)
   const download = (file) => downloadRecoveryFile(recovery.event_id, file).catch(() => onFailed('The file could not be downloaded.'))
   return (
     <WorkCard labelledBy="av-recovery" head={<VillageHead id="av-recovery" row={row} />}>
@@ -28,9 +30,11 @@ export default function RecoveryCard({ row, authority, onFailed }) {
           {rejected?.comment && <Fact name={authority + ' said'}><span dir="auto">{rejected.comment}</span></Fact>}
           <Fact name="Technologies">{row.tech}</Fact>
         </dl>
-        <h3>Approval journey</h3>
-        <Journey villageId={row.village_id} />
+        {journeyOf === row.key
+          ? <><h3>Approval journey</h3><Journey villageId={row.village_id} /></>
+          : <button type="button" className="wk-link av-journey-link" onClick={() => setJourneyOf(row.key)}>Approval journey</button>}
       </div>
+      {foot}
     </WorkCard>
   )
 }

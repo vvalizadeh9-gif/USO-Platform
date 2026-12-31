@@ -228,3 +228,6 @@
   .bu-span button { padding: 0 8px; }
   .bu-sources > .adm-drop { min-height: 256px; }
 }
+
+.bu-board.is-whole { grid-template-columns: minmax(0, 1fr); }
+.bu-checks { justify-content: flex-start; gap: 14px; }

@@ -814,3 +814,9 @@ fieldset.adm-one-tab { min-width: 0; margin: 0; padding-inline: 0; padding-botto
 .adm-own-where { color: var(--uep-hm-sub); }
 .adm-own-tag { display: flex; align-items: center; gap: 6px; font-weight: var(--uep-weight-semibold); white-space: nowrap; }
 .adm-own .is-owner .adm-face { background: var(--uep-hm-card); }
+
+/* The number stands alone; its buttons come when the step is pointed at or in use. */
+.adm-app .adm-sla-stages li .adm-step button { opacity: 0; }
+.adm-app .adm-sla-stages li:is(:hover, :focus-within) .adm-step button:not(:disabled) { opacity: 1; }
+@media (hover: none) { .adm-app .adm-sla-stages li .adm-step button { opacity: 1; } }
+.adm-firmpage.is-whole { grid-template-columns: minmax(0, 1fr); }

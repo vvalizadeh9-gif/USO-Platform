@@ -18,7 +18,7 @@ describe('app registry role filtering', () => {
     expect(ids(apps)).not.toContain('data')
     expect(ids(apps)).not.toContain('admin')
     const dt = apps.find((a) => a.id === 'drive-test')
-    expect(dt.pages.map((p) => p.id)).toEqual(['hc-check', 'in-progress', 'my-submissions'])
+    expect(dt.pages.map((p) => p.id)).toEqual(['hc-check', 'in-progress'])
   })
 
   it('lists the Monthly plan pages in tab order, next month first, staff-only past it', () => {
@@ -138,12 +138,12 @@ describe('Drive test rail without Dashboard', () => {
     expect(locate(apps, '/reports/drive-test', '', 'drive-test').app.id).toBe('insights')
   })
 
-  it('makes Explorer its own app, first in Rollout, for every role the permission map offers it to', () => {
+  it('makes Explorer its own app, first in Reports, for every role the permission map offers it to', () => {
     for (const role of ['PM', 'Coordinator', 'Contractor', 'RegionalManager', 'Viewer', 'CpgPower']) {
       const apps = appsFor(role)
-      const rollout = apps.filter((a) => a.group === 'rollout')
-      expect(rollout[0]).toMatchObject({ id: 'explorer', name: 'Explorer', icon: 'explorer' })
-      expect(rollout[0].pages).toEqual([expect.objectContaining({ label: 'Explorer', route: '/explorer' })])
+      const reports = apps.filter((a) => a.group === 'reports')
+      expect(reports[0]).toMatchObject({ id: 'explorer', name: 'Explorer', icon: 'explorer' })
+      expect(reports[0].pages).toEqual([expect.objectContaining({ label: 'Explorer', route: '/explorer' })])
       expect((apps.find((a) => a.id === 'drive-test')?.pages ?? []).map((p) => p.id)).not.toContain('explorer')
     }
     expect(ids(appsFor('Admin'))).not.toContain('explorer')
@@ -153,7 +153,7 @@ describe('Drive test rail without Dashboard', () => {
   it('labels and orders the Insights rail', () => {
     const insights = appsFor('PM').find((a) => a.id === 'insights')
     expect(insights.pages.map((p) => p.label)).toEqual([
-      'Drive test', 'Acceptance', 'Status', 'Map', 'Activity', 'Ranking', 'Lifecycle gaps', 'Contractors', 'Budget',
+      'Drive test', 'Acceptance', 'Status', 'Map', 'Activity', 'Ranking', 'Contractors', 'Budget',
     ])
   })
 })
@@ -225,7 +225,7 @@ describe('role access matrix in the registry', () => {
   const pagesBy = (role) => Object.fromEntries(appsFor(role).map((a) => [a.id, a.pages.map((p) => p.id)]))
 
   it('offers a Regional Manager exactly Explorer and the Insights pages of Roles performance', () => {
-    expect(pagesBy('RegionalManager')).toEqual({ explorer: ['explorer'], insights: ['status', 'map', 'activity', 'gaps'] })
+    expect(pagesBy('RegionalManager')).toEqual({ explorer: ['explorer'], insights: ['status', 'map', 'activity'] })
   })
 
   it.each(FIVE)('offers %s no Insights, Explorer, and only the Drive test pages it had', (role) => {
@@ -238,10 +238,10 @@ describe('role access matrix in the registry', () => {
   // UEP-48: a flat Insights list.
   const STAFF = ['dashboards', 'acceptance-dashboard', 'status', 'map', 'activity', 'ranking']
   it.each([
-    ['PM', [...STAFF, 'gaps', 'contractors', 'budget']],
-    ['Viewer', [...STAFF, 'gaps', 'contractors']],
-    ['Coordinator', [...STAFF, 'gaps', 'contractors']],
-    ['Contractor', [...STAFF.filter((id) => id !== 'ranking'), 'gaps']],
+    ['PM', [...STAFF, 'contractors', 'budget']],
+    ['Viewer', [...STAFF, 'contractors']],
+    ['Coordinator', [...STAFF, 'contractors']],
+    ['Contractor', STAFF.filter((id) => id !== 'ranking')],
   ])('gives %s the flat Insights list', (role, pages) => {
     expect(pagesBy(role).insights).toEqual(pages)
   })
@@ -252,6 +252,15 @@ describe('role access matrix in the registry', () => {
     expect(pagesBy('Viewer').data).toContain('user-activity')
     expect(pagesBy('Viewer').data ?? []).not.toContain('province-owners')
     expect(pagesBy('Coordinator').data ?? []).not.toContain('user-activity')
+  })
+
+  it('gives the Viewer no settings pages, and lists Lifecycle gaps only without Status', () => {
+    expect(pagesBy('Viewer').data).toEqual(['user-activity'])
+    expect(pagesBy('Viewer')['monthly-plan']).not.toContain('plans')
+    expect(pagesBy('Viewer').insights).not.toContain('gaps')
+    const own = userWithAccess({ role: { name: 'Viewer' } })
+    own.access.features = { lifecycle_gaps: 'view' }
+    expect(appsForUser(own).find((app) => app.id === 'insights').pages.map((page) => page.id)).toEqual(['gaps'])
   })
 
   it('keeps Admin without Insights', () => {

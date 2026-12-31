@@ -95,7 +95,7 @@ export function DecideBar({ rows, ticked, letter, narrowed, on }) {
     <footer className="wk-foot">
       <p aria-live="polite">
         {ticked && <><b>{villages(rows.length)}</b> selected <button type="button" className="wk-link" onClick={on.untick}>Clear</button></>}
-        {!ticked && (letter ? <>{all} of letter <LetterNo no={letter.number} /></> : narrowed ? 'Listed recovered villages' : 'All recovered villages')}
+        {!ticked && (letter ? <>{all} of letter <LetterNo no={letter.number} /></> : <>Village {rows[0].village_code}</>)}
       </p>
       <button type="button" className="ik-icon-button av-say" aria-label="Comment" title="Comment" onClick={() => on.askComment(rows)}><Glyph name="comment" /></button>
       <button type="button" className="ik-second-button" onClick={() => on.askBack(rows)}>{isRecovery ? 'Send back' : 'Return'}</button>

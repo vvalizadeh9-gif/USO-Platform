@@ -1,5 +1,4 @@
-// The contractor's own pages (UEP-83): Health check, Drive tests and
-// Submissions.
+// The contractor's own pages (UEP-83): Health check and Drive tests.
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as D from '../../e2e/dtAppFixtures.js'
@@ -12,11 +11,10 @@ vi.mock('../context/AuthContext', () => ({ useAuth: () => globalThis.withSeededA
 const api = (await import('../api/client')).default
 const MyHealthCheck = (await import('./MyHealthCheck')).default
 const MyDriveTests = (await import('./MyDriveTests')).default
-const MySubmissions = (await import('./MySubmissions')).default
 
 const draw = (address, own) => {
   serve(api, own)
-  return open(address, { '/my-health-check': <MyHealthCheck />, '/my-drive-tests': <MyDriveTests />, '/my-submissions': <MySubmissions /> })
+  return open(address, { '/my-health-check': <MyHealthCheck />, '/my-drive-tests': <MyDriveTests /> })
 }
 const button = (name) => screen.getByRole('button', { name })
 const zip = (name) => new File(['PK'], name, { type: 'application/zip' })
@@ -45,6 +43,8 @@ beforeEach(() => {
 })
 afterEach(() => vi.useRealTimers())
 
+const sendButton = () => screen.queryByRole('button', { name: 'Send for approval' })
+
 describe('My drive tests', () => {
   const site = (id, more) => ({
     work_item_id: id, site_code: `SITE-${id}`, province: 'کرمان', site_type: 'New site', requested_technologies: ['3G', '4G'], on_air_date: '2026-10-05',
@@ -56,6 +56,8 @@ describe('My drive tests', () => {
     site(3, { days_since_assigned: 12, villages: [{ id: 30, code: '3703', name: 'گلزار' }, { id: 31, code: '3704', name: 'رابر' }] }),
   ]
   const own = { '/drive-tests/my/queue': QUEUE }
+  /** The queue with every report of site n already passed: the date and Send are there. */
+  const passedOn = (n) => ({ '/drive-tests/my/queue': QUEUE.map((row) => (row.work_item_id === n ? { ...row, ssv_ready: row.villages.map((v) => ({ village_id: v.id, name: 'a.zip', size: 100, check: D.checkOf(['3G', '4G']) })) } : row)) })
   const form = () => card('Drive test form')
 
   it('puts the late sites first and opens the first', async () => {
@@ -76,7 +78,7 @@ describe('My drive tests', () => {
   it('sends the ZIP in parts, then the date once every village passed', async () => {
     await draw('/my-drive-tests?item=3', own)
     expect(upload().getByText('Upload site ZIP or RAR')).toBeInTheDocument()
-    expect(button('Send for approval')).toBeDisabled()
+    expect(sendButton()).toBeNull()
     serveZip([[30, D.checkOf(['3G', '4G'])], [31, D.checkOf(['3G', '4G'])]])
     await giveZip()
     expect(posts(api).map(([path]) => path)).toEqual(['/work-items/3/site-zip/parts', '/work-items/3/site-zip'])
@@ -87,17 +89,16 @@ describe('My drive tests', () => {
     expect(said()).toContain('SITE-3 is sent for approval. You can see it in Sent.')
   })
 
-  it('keeps Send locked while a KPI failed, and shows its value beside the limit', async () => {
+  it('keeps the date and Send away while a KPI failed, and shows its value beside the limit', async () => {
     await draw('/my-drive-tests?item=1', own)
-    type('Drive test date', '28 Nov 2026')
     serveZip([[10, D.checkOf(['3G', '4G'], { '4G download, average': 3410 })]], [[10, D.checkOf(['3G', '4G'])]])
     await giveZip()
     expect(upload().getByText('4G download failed')).toBeInTheDocument()
     const result = within(screen.getByRole('region', { name: 'KPI result' }))
     expect(result.getByText('3.41')).toBeInTheDocument()
-    expect(button('Send for approval')).toBeDisabled()
+    expect(sendButton()).toBeNull()
     await giveZip()
-    expect(button('Send for approval')).toBeEnabled()
+    expect(sendButton()).toBeEnabled()
   })
 
   it('says what is wrong with a village, and how to fix it', async () => {
@@ -114,7 +115,7 @@ describe('My drive tests', () => {
     serveZip(refusal(422, 'ICT folder missing'))
     await giveZip()
     expect(upload().getByText('ICT folder missing')).toBeInTheDocument()
-    expect(button('Send for approval')).toBeDisabled()
+    expect(sendButton()).toBeNull()
   })
 
   it('takes no file but a ZIP', async () => {
@@ -153,10 +154,11 @@ describe('My drive tests', () => {
   })
 
   it.each([['2 Dec 2026', /future/i], ['4 Oct 2026', /on air/i], ['next week', /date/i]])('refuses the date %s', async (text, why) => {
-    await draw('/my-drive-tests?item=1', own)
+    await draw('/my-drive-tests?item=1', passedOn(1))
     type('Drive test date', text)
     expect(screen.getByRole('textbox', { name: 'Drive test date' })).toHaveAccessibleDescription(why)
-    expect(button('Send for approval')).toBeDisabled()
+    await press('Send for approval')
+    expect(api.post).not.toHaveBeenCalled()
   })
 
   it('returns a site that cannot be tested, with the reason', async () => {
@@ -169,10 +171,10 @@ describe('My drive tests', () => {
   })
 
   it('keeps what was typed for each site, and asks before it is lost', async () => {
-    await draw('/my-drive-tests', own)
+    await draw('/my-drive-tests', passedOn(2))
     type('Drive test date', '28 Nov 2026')
     fireEvent.click(within(list()).getByText('SITE-1').closest('tr'))
-    expect(screen.getByRole('textbox', { name: 'Drive test date' })).toHaveValue('')
+    expect(screen.queryByRole('textbox', { name: 'Drive test date' })).toBeNull()
     fireEvent.click(within(list()).getByText('SITE-2').closest('tr'))
     expect(screen.getByRole('textbox', { name: 'Drive test date' })).toHaveValue('28 Nov 2026')
     await press('Sent')
@@ -182,9 +184,9 @@ describe('My drive tests', () => {
 
   it('shows the server’s reason and keeps the form', async () => {
     await draw('/my-drive-tests?item=1', own)
-    type('Drive test date', '28 Nov 2026')
     serveZip([[10, D.checkOf(['3G', '4G'])]])
     await giveZip()
+    type('Drive test date', '28 Nov 2026')
     api.post.mockRejectedValue(refusal(422, 'The date is before on air'))
     await press('Send for approval')
     expect(screen.getByRole('alert')).toHaveTextContent('The date is before on air')
@@ -253,50 +255,17 @@ describe('My health check', () => {
   })
 })
 
-describe('My submissions', () => {
-  const whole = D.mySubmissions.sites.filter((s) => s.submitted === s.total)
-
-  it('counts the sites in the list, and those that went to ICT', async () => {
-    await draw('/my-submissions')
-    expect(rows()).toHaveLength(26)
-    const tally = document.querySelector('.dta-tally')
-    expect(tally).toHaveTextContent('26 sites in the list')
-    expect(tally).toHaveTextContent(`${whole.length} submitted`)
-    expect(tally).toHaveTextContent(`${26 - whole.length} not submitted`)
-  })
-
-  it('has the submitted and the others apart, in the address', async () => {
-    await draw('/my-submissions')
-    await press('Submitted')
-    expect(place()).toBe('/my-submissions?view=yes')
-    expect(rows()).toHaveLength(whole.length)
-    await press('Not submitted')
-    expect(rows()).toHaveLength(26 - whole.length)
-  })
-
-  it('tells of a site which villages went, and offers nothing to change', async () => {
-    const part = D.mySubmissions.sites.find((s) => s.submitted && s.submitted < s.total)
-    await draw(`/my-submissions?q=${part.site_code}`)
-    const details = card(`Submission of ${part.site_code}`)
-    expect(details.getAllByText('Submitted')).toHaveLength(part.submitted)
-    expect(details.getAllByText('Not submitted')).toHaveLength(part.total - part.submitted)
-    expect(details.getByText('Next batch due in 3 days')).toBeInTheDocument()
-    expect(details.getAllByRole('button')).toHaveLength(1) // its history
-  })
-})
-
 describe('every page', () => {
   it.each([
     ['/my-drive-tests', '/drive-tests/my/queue', [], 'No drive tests to do'],
     ['/my-drive-tests?tab=submitted', '/drive-tests/my/queue', [], 'No drive tests sent yet'],
     ['/my-health-check', '/hc/my/assignments', [], 'No health checks to do'],
-    ['/my-submissions', '/submissions/mine', { sites: [], submitted: 0, next_batch_in: null }, 'Nothing in the submission list'],
   ])('%s says when it is empty', async (address, path, data, title) => {
     await draw(address, { [path]: data })
     expect(screen.getByText(title)).toBeInTheDocument()
   })
 
-  it.each(['/my-drive-tests', '/my-health-check', '/my-submissions'])('%s has no accessibility problems', async (address) => {
+  it.each(['/my-drive-tests', '/my-health-check'])('%s has no accessibility problems', async (address) => {
     await draw(address)
     expect(await accessibilityProblems()).toBe('')
   }, 20000)

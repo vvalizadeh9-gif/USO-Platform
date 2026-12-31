@@ -72,7 +72,7 @@ function FirmMap({ firms, firm, over, onAll }) {
       <footer>
         {people.map((p) => <button key={p.id} type="button" className="adm-person" onClick={() => navigate(`/admin/people/${p.id}`)}><Face name={p.full_name} size="is-small" />{p.full_name}</button>)}
         {firm && can(user, F.USERS, 'edit') && <Quiet onClick={() => navigate(`/admin/people/new?firm=${firm.id}`)}><Glyph name="plus" size={18} />Add a person here</Quiet>}
-        {firm && <Quiet onClick={onAll}>Show all</Quiet>}
+        {firm && <Quiet onClick={onAll}>Close</Quiet>}
       </footer>
     </section>
   )
@@ -125,9 +125,9 @@ export default function Contractors() {
     <AdminPage title="Contractors" filters={filters} find={{ hint: 'Find a contractor', value: find, onChange: setFind }}>
       <div className="adm-place is-fit">
         {!firms ? <PageWait error={error} onRetry={reload} /> : (
-          <div className="adm-firmpage">
+          <div className={`adm-firmpage${at ? '' : ' is-whole'}`}>
             <FirmTable firms={shown} at={at} onPick={setAt} onOver={setOver} onTurn={turn} canEdit={canEdit} />
-            <FirmMap firms={shown} firm={firms.find((f) => f.id === at)} over={over} onAll={() => setAt(null)} />
+            {at && <FirmMap firms={shown} firm={firms.find((f) => f.id === at)} over={over} onAll={() => setAt(null)} />}
           </div>
         )}
       </div>

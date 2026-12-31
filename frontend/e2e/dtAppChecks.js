@@ -9,15 +9,17 @@ import { signIn } from './mockApi.js'
 export const SIZES = [[1280, 585], [1280, 720], [1366, 768], [1536, 730], [1920, 1080], [2560, 1440]]
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
 
-/** @typedef {{ name: string, path: string, title: string, user?: object, empty?: boolean, setUp?: (page: import('@playwright/test').Page) => Promise<void> }} AppPage */
+/** @typedef {{ name: string, path: string, title: string, user?: object, empty?: boolean, row?: string, press?: RegExp, setUp?: (page: import('@playwright/test').Page) => Promise<void> }} AppPage */
 
 /** Signs in, opens a page and waits until it is drawn. @param {AppPage} p */
-export async function open(page, { path, title, user = PM, setUp }) {
+export async function open(page, { path, title, user = PM, setUp, row, press }) {
   await signIn(page, user)
   await setUp?.(page)
   await page.goto(path)
   await expect(page.getByRole('heading', { level: 1, name: title, exact: true })).toBeVisible()
   await expect(page.locator('.wk-work, .dta-nothing')).toBeVisible()
+  if (row) await page.locator('.wk-rows tbody tr', { hasText: row }).click()
+  if (press) await page.getByRole('button', { name: press }).click()
   await page.waitForLoadState('networkidle')
 }
 

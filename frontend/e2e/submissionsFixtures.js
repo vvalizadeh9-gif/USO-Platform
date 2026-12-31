@@ -46,6 +46,7 @@ export function ready() {
 }
 
 const letters = (n) => ({
+  sent_on: iso(14 * (41 - n)),
   mtn: { no: `${4800 + n}/1405`, date: iso(14 * (41 - n)), file_id: n, file_name: `MTN-${4800 + n}.pdf` },
   ict: n % 3 ? { no: `${9100 + n}`, date: iso(14 * (41 - n) - 6), file_id: null, file_name: null } : { no: null, date: null, file_id: null },
   cra: { no: null, date: null, file_id: null },
@@ -59,7 +60,7 @@ export function batches() {
       return {
         number: n, status: n === 38 ? 'follow_up' : n > 38 ? 'sent' : 'closed', imported: n < 38,
         mtn_letter_date: l.mtn.date, letters: l, letters_recorded: 1 + (l.ict.no ? 1 : 0),
-        mojri: n > 38 ? { in_mojri: 40, waiting: 24, follow_up: 0 } : { in_mojri: 90, waiting: 0, follow_up: n === 38 ? 6 : 0 },
+        mojri: n > 38 ? { in_mojri: 40, waiting: 24, follow_up: 0, resent: 0 } : { in_mojri: 90, waiting: 0, follow_up: n === 38 ? 6 : 0, resent: 0 },
         villages: 64 + n, sites: 41,
       }
     }),
@@ -78,8 +79,8 @@ function villages(n, sent) {
 export function batch(number, { draft = false } = {}) {
   return {
     number, status: draft ? 'draft' : 'sent', imported: false, sent_at: draft ? null : `${iso(11)}T09:00:00Z`,
-    letters: draft ? { mtn: { no: null, date: null, file_id: null }, ict: { no: null, date: null, file_id: null }, cra: { no: null, date: null, file_id: null } } : letters(number),
-    mojri: draft ? null : { in_mojri: 22, waiting: 21, follow_up: 21 },
+    letters: draft ? { sent_on: null, mtn: { no: null, date: null, file_id: null }, ict: { no: null, date: null, file_id: null }, cra: { no: null, date: null, file_id: null } } : letters(number),
+    mojri: draft ? null : { in_mojri: 22, waiting: 21, follow_up: 21, resent: 0 },
     villages_count: 64, sites_count: 32,
     regions: [{ name: 'South East', count: 38 }, { name: 'South', count: 13 }, { name: 'North', count: 13 }],
     days_since_sent: draft ? null : 11, follow_up_days: 30,
@@ -107,6 +108,13 @@ export function yourVillages() {
       mtn_letter_date: statuses[i % 5] === 'ready' || statuses[i % 5] === 'in_draft' ? null : iso(20), sent_at: iso(20),
     })),
   }
+}
+
+/** A follow-up with one late village that went to ICT before UEP. */
+export function followUpOutside() {
+  const all = followUp()
+  const [first, ...rest] = all.rows
+  return { ...all, rows: [{ ...first, batch_number: null }, ...rest] }
 }
 
 /** GET /submissions/cpm-only: DT done in CPM without an SSV report (UEP-62). */

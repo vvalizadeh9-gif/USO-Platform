@@ -26,6 +26,7 @@ export function useStatusView(own) {
   return {
     view: viewOf(params.get('tab')),
     scope,
+    lens: params.get('lens'),
     by: params.get('by') ?? params.get('breakdown'),
     measure: measureOf(params.get('measure'), own),
     setView: (view) => change({ tab: view }, {}),

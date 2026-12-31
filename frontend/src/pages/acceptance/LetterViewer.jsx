@@ -76,7 +76,7 @@ function FullScreen({ onClose, label, children }) {
  *   code?: string, onClose?: () => void }} props
  *   onClose: the letter stands over a list, so it can be closed.
  */
-export default function LetterViewer({ letter, code, onClose }) {
+export default function LetterViewer({ letter, code, onClose, foot }) {
   const [view, setView] = useState(START)
   const [full, setFull] = useState(false)
   const closeRef = useRef(null)
@@ -93,6 +93,7 @@ export default function LetterViewer({ letter, code, onClose }) {
             {onClose && <button type="button" ref={closeRef} className="ik-icon-button" aria-label="Close the letter" title="Close the letter" onClick={onClose}><Glyph name="close" /></button>}
           </>
         )} />
+        {foot}
       </section>
       {full && (
         <FullScreen label={`${label}, full screen`} onClose={() => setFull(false)}>

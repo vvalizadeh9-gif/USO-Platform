@@ -274,6 +274,16 @@ def test_waiting_starts_at_sent_then_dt_approval_then_the_cpm_date(client, who):
     assert rows[V["a2"]]["days_in_basket"] == (rules_today() - tested).days
 
 
+def test_uep120_the_village_view_says_who_has_the_ssv_letter(client, who):
+    from app.services.acceptance_cases.rules import tehran_today
+
+    rows = {r["village_id"]: r for r in _villages(client, who["pm"])["rows"]}
+    # Sent outside UEP: a day, and no letter.
+    assert rows[V["sent"]]["ssv_letters"] == {
+        "sent_on": (tehran_today() - timedelta(days=30)).isoformat(), "mtn": None, "ict": None, "cra": None}
+    assert rows[V["a1"]]["ssv_letters"] is None
+
+
 def test_a_case_opened_before_the_rule_moves_to_its_drive_test(client, who):
     from app.models.acceptance_case import AcceptanceCase
     from app.services.acceptance_cases import sync
@@ -632,6 +642,7 @@ def test_uep32_village_view_rows_carry_province_contractor_techs_and_bucket(clie
     # A commented village has a last comment and is no longer "not filled".
     a2 = rows[V["a2"]]
     assert a2["last_comment"]["text"] and a2["last_comment"]["age_days"] == 0
+    assert m1["ssv_letters"] is None  # never left MTN
     # The groups view is untouched.
     assert _inbox(client, who["pm"])["groups"]
 

@@ -51,10 +51,10 @@ function Step({ column: { step, mid, width, own, level, hasRateInside }, h, dela
     <>
       <Link to={STEP_LINK[step.key]} className="rc-words" style={{ left: mid, top: h - level - WORDS, width: width - 8, height: WORDS, animationDelay: `${delay}s` }}
         aria-label={`${step.label}: ${formatNumber(step.villages)} villages, ${formatNumber(step.sites)} sites. Open in Insights`}
-        onMouseEnter={point} onMouseLeave={leave} onFocus={point} onBlur={leave}>
+        title={`${formatNumber(step.sites)} sites`} onMouseEnter={point} onMouseLeave={leave} onFocus={point} onBlur={leave}>
         <span>{step.label}</span>
         <b><Count value={step.villages} /></b>
-        <small>villages<br />{formatNumber(step.sites)} sites{!hasRateInside && step.rate !== null && `, ${percent(step.rate)}`}</small>
+        <small>villages{!hasRateInside && step.rate !== null && `, ${percent(step.rate)}`}</small>
       </Link>
       {hasRateInside && (
         <p className={`rc-rate${isGoal(step.key) ? ' is-goal' : ''}`} style={{ left: mid, top: h - own + (own < 40 ? 4 : 8), animationDelay: `${delay + 0.4}s` }}>{rateText(step)}</p>

@@ -99,6 +99,6 @@ test('a month from the contractor’s target to an approved PIP, and then follow
   await expect(pm.locator('.pb-row', { hasText: 'Reza Moradi' }).locator('.is-late')).toHaveCount(1)
   expect(await problems(pm)).toEqual([])
   await pm.getByRole('link', { name: 'History' }).click()
-  await expect(pm.getByRole('rowheader', { name: 'Assigned' })).toBeVisible()
+  await expect(pm.getByText('All closed months')).toBeVisible()
   expect(await problems(pm)).toEqual([])
 })

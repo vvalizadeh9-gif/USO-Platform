@@ -195,7 +195,7 @@ describe('My basket', () => {
     as('CpgRolloutPM')
     state.server.cases.ICT = []
     await open(<BasketPage />)
-    expect(screen.getByText('Nothing to do')).toBeInTheDocument()
+    expect(screen.getByText('No ICT villages to recover')).toBeInTheDocument()
   })
 })
 

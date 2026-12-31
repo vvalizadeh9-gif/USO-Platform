@@ -163,8 +163,8 @@ def batch_excel(number: int, db: Session = Depends(get_db), user: User = Depends
 
 
 @router.get("/files/{file_id}")
-def letter_file(file_id: int, db: Session = Depends(get_db), _: User = Depends(reader)) -> Response:
-    record = batches.letter_file(db, file_id)
+def letter_file(file_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> Response:
+    record = batches.opened_letter_file(db, user, file_id)
     try:
         content = evidence_store.read(db, record.stored_path)
     except evidence_store.FileMissing:
@@ -362,20 +362,21 @@ def cancel_draft(number: int, db: Session = Depends(get_db), user: User = Depend
 @router.post("/batches/{number}/send")
 def mark_sent(
     number: int,
-    mtn_letter_no: str = Form(..., max_length=120),
-    mtn_letter_date: str = Form(...),
+    mtn_letter_no: str | None = Form(None, max_length=120),
+    mtn_letter_date: str | None = Form(None),
     file: UploadFile | None = File(None),
     db: Session = Depends(get_db), user: User = Depends(reader),
 ) -> dict:
+    """The batch went to ICT HQ. Its letter may come later (UEP-120)."""
     _actor(db, user)
     batch = batches.get_batch(db, number)
-    sent_on = _letter_day(mtn_letter_date)
+    letter_day = _letter_day(mtn_letter_date) if mtn_letter_date else None
     if batch.status == "sent":
         return {"status": "already_sent", "number": number}
     file_id = _letter_upload(db, user, file)
-    batches.mark_sent(db, user, batch, mtn_letter_no, sent_on, file_id)
+    batches.mark_sent(db, batch, mtn_letter_no, letter_day, file_id)
     _audit(db, user, audit_actions.UPDATED, batch.id,
-           {"status": "sent", "mtn_letter_no": mtn_letter_no, "mtn_letter_date": str(sent_on)})
+           {"status": "sent", "mtn_letter_no": mtn_letter_no, "mtn_letter_date": str(letter_day) if letter_day else None})
     db.commit()
     return {"status": "sent", "number": number}
 
@@ -405,7 +406,7 @@ def set_letter_file(
     db: Session = Depends(get_db), user: User = Depends(reader),
 ) -> dict:
     """UEP-83: add or replace the file of a letter of a sent batch. Its number
-    and date stay as they are."""
+    and date stay as they are, and may still be missing."""
     _actor(db, user)
     batch = batches.get_batch(db, number)
     batches.require_letter(batch, kind)

@@ -10,6 +10,7 @@ import { COORDINATOR, VIEWER, mockSubmissions } from './submissionsFixtures.js'
 const as = (role, calls) => (page) => mockSubmissions(page, { role, calls })
 const READY = { name: 'Ready', path: '/submissions', title: 'Submissions', setUp: as('pm') }
 const SENT = { ...READY, name: 'Batch sent', path: '/submissions/batches/40' }
+const CRA_LETTER = 'Add letter, CRA HQ to CRA regions'
 const DRAFT = { ...READY, name: 'Batch draft', path: '/submissions/batches/41' }
 
 checkPages([
@@ -23,11 +24,21 @@ checkPages([
 test.describe('at the smallest screen', () => {
   test.use({ viewport: { width: 1280, height: 585 } })
 
-  test('a draft: the calendar of the letter by keyboard, then it is sent', async ({ page }) => {
+  test('a draft is sent before its letter has a number', async ({ page }) => {
     const calls = []
     await open(page, { ...DRAFT, setUp: as('pm', calls) })
+    await page.getByRole('button', { name: 'Mark batch 41 as sent' }).click()
+    const ask = page.getByRole('alertdialog', { name: 'Mark batch 41 as sent?' })
+    expect(await axe(page)).toEqual([])
+    await ask.getByRole('button', { name: 'Mark as sent' }).click()
+    await expect(page.locator('.wk-toast')).toContainText('Batch 41 marked as sent')
+    expect(calls).toContain('POST /batches/41/send')
+  })
+
+  test('the calendar of a letter by keyboard', async ({ page }) => {
+    await open(page, SENT)
+    await page.getByRole('button', { name: CRA_LETTER }).click()
     const day = page.getByRole('textbox', { name: 'Letter date' })
-    await page.getByLabel('Letter no.').fill('4841/1405')
     await day.focus()
     await page.keyboard.press('Alt+ArrowDown')
     const calendar = page.getByRole('dialog', { name: 'Letter date' })
@@ -38,19 +49,16 @@ test.describe('at the smallest screen', () => {
     await expect(calendar).toBeHidden()
     await expect(day).toHaveValue(/^14\d\d\/\d\d\/\d\d$/)
     await expectOneScreen(page)
-    await page.getByRole('button', { name: 'Mark as sent' }).click()
-    await expect(page.locator('.wk-toast')).toContainText('Batch #41 marked as sent')
-    expect(calls).toContain('POST /batches/41/send')
   })
 
   const PANELS = [
-    ['Share', SENT, 'Share 64 villages'], ['a letter', SENT, 'Add letter, CRA HQ to regions'], ['the letter text', SENT, 'Letter text'],
+    ['Share', SENT, 'Share'], ['a letter', SENT, CRA_LETTER], ['the letter text', DRAFT, 'Text for the letter'],
     ['the import', { ...READY, path: '/submissions?view=batches' }, 'Import past batches'], ['the owner', READY, 'Change'],
   ]
   for (const [name, p, button] of PANELS) {
     test(`the panel of ${name}`, async ({ page }) => {
       await open(page, p)
-      const opener = page.getByRole('button', { name: button, exact: true })
+      const opener = page.getByRole('button', { name: button, exact: true }).first()
       await opener.click()
       const panel = page.getByRole('dialog')
       await expect(panel).toBeVisible()
@@ -67,7 +75,7 @@ test.describe('at the smallest screen', () => {
 
   test('the calendar in a panel closes alone', async ({ page }) => {
     await open(page, SENT)
-    await page.getByRole('button', { name: 'Add letter, CRA HQ to regions' }).click()
+    await page.getByRole('button', { name: CRA_LETTER }).click()
     await page.getByRole('button', { name: 'Letter date: open the calendar' }).click()
     const calendar = page.getByRole('dialog', { name: 'Letter date' })
     await expect(calendar).toBeInViewport({ ratio: 1 })
@@ -83,15 +91,15 @@ test.describe('at the smallest screen', () => {
     expect(await axe(page)).toEqual([])
     await page.keyboard.press('Escape')
     await expect(page.getByRole('button', { name: /^Villages of E3402, 1 of 3 chosen/ })).toBeFocused()
-    await expect(page.getByRole('button', { name: 'Share 1 village' }).or(page.getByRole('button', { name: 'Share', exact: true }))).toBeEnabled()
+    await expect(page.getByRole('button', { name: 'Create batch 41' })).toBeEnabled()
   })
 })
 
 test('the link of chosen villages is copied', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await open(page, SENT)
-  await page.getByRole('checkbox', { name: 'Select village 252000' }).check()
-  await page.getByRole('button', { name: 'Share 1 village' }).click()
+  await page.getByRole('checkbox', { name: 'Select village 252002' }).check()
+  await page.getByRole('region', { name: 'Not in Mojri' }).getByRole('button', { name: 'Share' }).click()
   await page.getByRole('button', { name: 'Copy message' }).click()
   await expect(page.getByRole('dialog').getByRole('status')).toHaveText('Message with the link copied')
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('/api/v1/submissions/packages/mock-token')

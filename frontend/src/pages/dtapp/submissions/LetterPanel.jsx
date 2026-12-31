@@ -1,44 +1,42 @@
 import { useState } from 'react'
 import DetailsDrawer from '../../../components/insights-kit/DetailsDrawer'
 import { detailMessage } from '../../../lib/apiError'
-import { shamsiDay } from '../../../lib/shamsi'
-import { Facts } from '../cells'
 import { useSaveFile } from '../useSaveFile'
 import * as api from './api'
 import { LETTERS } from './format'
-import { hasDay, isChanged, newLetter } from './letter'
-import LetterFields, { LetterFileField } from './LetterFields'
+import { canSend, hasDay, isChanged, newLetter } from './letter'
+import LetterFields from './LetterFields'
 
 /** Saves what changed: the letter, or its file alone. */
 function saveLetter({ number, kind, saved, letter }) {
-  if (saved.date && !isChanged(letter, saved)) return api.setLetterFile(number, kind, letter.file)
+  if (!isChanged(letter, saved)) return api.setLetterFile(number, kind, letter.file)
   return api.addLetter(number, kind, { no: letter.no.trim(), date: letter.date, file: letter.file })
 }
 
-/** One letter of a sent batch. The number and date of the MTN letter are the
- * day the batch went, so there only the file can change (UEP-83). */
+/** One letter of a sent batch: its number and date, its PDF, or both. */
 export default function LetterPanel({ number, kind, saved, onClose, onSaved }) {
   const [letter, setLetter] = useState(() => newLetter(saved))
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState('')
   const saveFile = useSaveFile()
   const { name } = LETTERS.find((l) => l.kind === kind)
-  const isFixed = kind === 'mtn'
-  const ready = (letter.file || (!isFixed && isChanged(letter, saved))) && (isFixed || hasDay(letter))
+  const isEmpty = !letter.no.trim() && !letter.date
+  // The PDF may come before the letter is signed; only the MTN letter must have a number.
+  const ready = isChanged(letter, saved) ? (kind === 'mtn' ? canSend(letter) : hasDay(letter)) : Boolean(letter.file) && (isEmpty || hasDay(letter))
 
   const save = async () => {
     setBusy(true)
     setFailed('')
     try {
       await saveLetter({ number, kind, saved, letter })
-      onSaved(`${name}: ${saved.date ? (letter.file ? 'PDF saved' : 'letter saved') : 'letter added'}`)
+      onSaved(`${name}: ${isChanged(letter, saved) ? 'letter saved' : 'PDF saved'}`)
     } catch (err) {
       setFailed(detailMessage(err, 'The letter was not saved. Please try again.'))
       setBusy(false)
     }
   }
   return (
-    <DetailsDrawer path={[{ key: kind, name }]} onStep={onClose} onClose={onClose} summary={`Letter of batch #${number}`}
+    <DetailsDrawer path={[{ key: kind, name }]} onStep={onClose} onClose={onClose} summary={`Batch ${number}. Copy the number and date from the signed letter.`}
       footer={(
         <>
           {saved.file_id && <button type="button" className="ik-second-button" onClick={() => saveFile(api.letterFileUrl(saved.file_id), 'letter.pdf')}>Open PDF</button>}
@@ -46,12 +44,7 @@ export default function LetterPanel({ number, kind, saved, onClose, onSaved }) {
         </>
       )}>
       <div className="dta-form">
-        {isFixed ? (
-          <>
-            <Facts facts={[['Letter no.', saved.no], ['Letter date', shamsiDay(saved.date)]]} />
-            <LetterFileField file={letter.file} error={letter.error} onChange={(patch) => setLetter({ ...letter, ...patch })} />
-          </>
-        ) : <LetterFields letter={letter} onChange={setLetter} />}
+        <LetterFields letter={letter} onChange={setLetter} />
         {failed && <p className="wk-wrong" role="alert">{failed}</p>}
       </div>
     </DetailsDrawer>

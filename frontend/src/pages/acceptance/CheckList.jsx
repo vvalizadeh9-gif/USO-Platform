@@ -23,16 +23,12 @@ function WhyCell({ row, open, readOnly, onChange }) {
 }
 
 function CheckRow({ row, chosen, ticked, changing, leaving, readOnly, on }) {
-  const words = row.isRecovery ? { back: 'Send back', yes: 'Approve' } : { back: 'Return', yes: 'Confirm' }
-  const press = (run) => (e) => { e.stopPropagation(); run([row]) }
   return (
     <li data-row-key={row.key} className={`av-check${chosen ? ' is-chosen' : ''}${leaving ? ` is-leaving-${leaving}` : ''}`} onClick={() => on.choose(row)}>
       {readOnly ? <span /> : <TickBox label={`Select ${row.village_code}`} checked={ticked} onChange={() => on.tick(row)} />}
       <NameCell row={row} chosen={chosen} onOpen={() => on.choose(row)} />
       <TechCells techs={row.techs} />
       <span className="av-why-cell"><WhyCell row={row} open={changing} readOnly={readOnly} onChange={on.change} /></span>
-      {!readOnly && <button type="button" className="av-act is-back" aria-label={`${words.back} ${row.village_code}`} title={words.back} onClick={press(on.askBack)}><Glyph name="undo" size={18} /></button>}
-      {!readOnly && <button type="button" className="av-act is-yes" aria-label={`${words.yes} ${row.village_code}`} title={words.yes} onClick={press(on.confirm)}><Glyph name="tick" size={18} /></button>}
     </li>
   )
 }

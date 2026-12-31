@@ -120,3 +120,17 @@
   .up-history .up-by { display: none; }
   .up-history .up-acts { flex: 1 0 100%; white-space: normal; text-align: start; }
 }
+
+/* One large place for a file; the steps come with it. */
+.up-page.is-one { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+.up-page.is-one:has(.up-steps) { grid-template-rows: auto minmax(0, 1fr); }
+.up-templates { position: relative; }
+.up-templates > .adm-templates { position: absolute; z-index: 20; top: calc(100% + 6px); right: 0; width: 304px; padding: 6px; border-radius: var(--uep-hm-r-card); background: var(--uep-hm-card); box-shadow: var(--uep-hm-shadow); }
+.up-templates ul { display: grid; margin: 0; padding: 0; list-style: none; }
+.adm-app .up-templates li button { flex-direction: row; display: grid; grid-template-columns: 26px minmax(0, 1fr) 20px; justify-items: start; width: 100%; gap: 0 10px; padding: 7px 8px; background: none; text-align: start; }
+.up-templates li .up-kind { grid-area: 1 / 1 / 3; width: 26px; height: 26px; margin: 0; }
+.up-templates li .up-get { position: static; grid-area: 1 / 3 / 3; }
+.up-templates .adm-tick { padding: 8px; border-top: 1px solid var(--uep-hm-line); }
+
+.up-page.is-one > .up-drop-card:not(.is-full) { max-height: 440px; }
+.up-templates li button :is(b, small) { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -42,23 +42,8 @@
 @keyframes rc-in { from { opacity: 0; transform: translateY(11px); } }
 
 /* ---- Highest and lowest ---- */
-.ra { min-height: 0; display: grid; grid-auto-rows: minmax(0, 1fr); gap: var(--gap); }
-.ik-card.ra-card { display: grid; grid-template-rows: auto auto repeat(2, minmax(0, 1fr)); padding: 10px 6px 6px; }
-.ra-card > :is(h2, p) { padding: 0 6px; }
-.ra-card > p { color: var(--uep-hm-sub); }
-.ra-card > .ra-none { align-self: center; }
-.ra-place { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0 10px; padding: 0 6px; border-radius: var(--uep-hm-r-box); color: inherit; text-decoration: none; transition: background-color var(--uep-hm-fast); }
-.ra-place:hover { background: var(--uep-hm-soft); }
-.ra-place > span { display: grid; min-width: 0; white-space: nowrap; }
-.ra-place > span > b { overflow: hidden; line-height: 20px; text-overflow: ellipsis; }
-.ra-place > span > span { color: var(--uep-hm-sub); }
-.ra-place > strong { font: var(--uep-weight-semibold) 16px/23px var(--uep-font-title); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
 
 /* ---- Screen sizes ---- */
-@media (min-width: 1501px) and (min-height: 801px) {
-  .ik-card.ra-card { padding: 16px 13px 10px; }
-  .ra-place > strong { font-size: 20px; }
-}
 @media (max-width: 1700px) { .has-plan small { display: none; } }
 @media (max-width: 1500px), (max-height: 760px) {
   .ik-card.rt-tile { grid-template-rows: 16px 24px 14px; padding-block: 6px; }
@@ -68,15 +53,20 @@
 @media (max-width: 1500px) {
   .ik-card.rt-tile { --tile: 29px; column-gap: 6px; padding-inline: 10px; }
   .rt-spark { gap: 2px; width: 35px; }
-  .ra-place { column-gap: 8px; }
 }
 @media (max-width: 1340px) {
   .ik-card.rt-tile { --tile: 26px; padding-inline: 8px; }
   .rt-spark { width: 29px; }
-  .ra-place { column-gap: 6px; }
 }
 @media (max-width: 720px) {
   .rt-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .rt-board { flex: none; max-height: none; grid-template: none / minmax(0, 1fr); }
   .is-funnel { height: 336px; }
 }
+
+/* Fewer facts: the count, and how it stands. */
+.rt-board { grid-template-columns: minmax(0, 1fr); }
+.ik-card.rt-tile { grid-template-rows: 18px 28px; padding-block: 12px; }
+.rt-tile > .ik-tile { grid-area: 1 / 1 / 3; }
+.rt-tile :is(.rt-apart, .rt-change) { grid-area: 2 / 3; font-size: 14px; }
+.rt-tile .rt-name { grid-area: 1 / 2 / 2 / 4; }

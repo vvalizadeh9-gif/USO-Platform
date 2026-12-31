@@ -13,6 +13,18 @@ Action Center's queue registry and adds nothing that could disagree with it.
 
 ---
 
+## UEP-120: fewer facts on Home
+
+What changed on the UEP-73 page below:
+
+- **Numbers.** To do and With others, with Late and Due soon only above zero; "Nothing due
+  today" when there are neither.
+- **Drive test and Acceptance cards.** Acceptance has one total and then Pending ICT and Pending
+  CRA; a village that waits for both is in both, and once in the total. No coloured bars inside
+  the cards. Red is only for the viewer's late work.
+- **Apps.** An icon and a name, in the groups Rollout, Reports and Setup.
+- **A big monitor** (from 1700 x 860) takes one size up. Nothing is zoomed.
+
 ## UEP-73: Home on the UEP design system
 
 Unity shapes and MTN colours (`docs/design-system.md`, "Work pages"). Styles:

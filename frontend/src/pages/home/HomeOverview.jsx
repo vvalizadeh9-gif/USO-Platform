@@ -1,5 +1,5 @@
 import { formatNumber } from '../../lib/numbers'
-import { WAITING, statusParts } from './homeLogic'
+import { WAITING, urgentParts } from './homeLogic'
 import useCountUp from './useCountUp'
 
 /** One key number: a toggle that filters the work cards. */
@@ -22,23 +22,27 @@ function KeyNumber({ count, label, mark, filterKey, filter, onFilter, testId }) 
 }
 
 /**
- * Home's numbers (UEP-73): To do and its parts in one clear box, With others
- * in its own. Each filters the cards; To do shows everything again. "No date"
- * joins only above zero, so the parts always add up to To do.
+ * Home's numbers: To do, then how much of it is late or due soon, and With
+ * others in its own box. Each filters the cards; To do shows everything again.
+ * A zero is not drawn: a day with nothing due says so in words instead.
  */
 export default function HomeOverview({ totals, filter, onFilter }) {
   const shared = { filter, onFilter }
+  const urgent = urgentParts(totals)
   return (
     <section className="uh-numbers" aria-label="Your numbers">
       <div className="uh-glass is-own">
-        {statusParts(totals).map((p) => (
+        {totals.todo > 0 && <KeyNumber {...shared} filterKey={null} label="To do" count={totals.todo} testId="todo-number" />}
+        {urgent.map((p) => (
           <KeyNumber key={p.key} {...shared} filterKey={p.key} label={p.label} mark={p.cls} count={p.count} />
         ))}
-        <KeyNumber {...shared} filterKey={null} label="To do" count={totals.todo || 0} testId="todo-number" />
+        {urgent.length === 0 && <p className="uh-calm" data-testid="nothing-due">{totals.todo > 0 ? 'Nothing due today' : 'Nothing to do today'}</p>}
       </div>
-      <div className="uh-glass">
-        <KeyNumber {...shared} filterKey={WAITING} label="With others" count={totals.waiting || 0} testId="waiting-number" />
-      </div>
+      {totals.waiting > 0 && (
+        <div className="uh-glass">
+          <KeyNumber {...shared} filterKey={WAITING} label="With others" count={totals.waiting} testId="waiting-number" />
+        </div>
+      )}
     </section>
   )
 }
