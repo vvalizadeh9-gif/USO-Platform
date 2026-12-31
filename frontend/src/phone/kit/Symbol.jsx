@@ -15,15 +15,15 @@ export default function Symbol({ name, size = 24 }) {
 }
 
 /**
- * An icon on its tile, drawn as on the computer.
+ * An icon on its tile, or an app's in its own colours, as on the computer.
  * @param {{ app?: string, status?: string, line?: string, tone?: string, solid?: boolean }} props
  *   app: an app's drawing; status: one of StatusIcon; line: a line icon.
  *   tone: a class of phone.css, the colour; solid: white on that colour.
  */
 export function Tile({ app, status, line, tone = 'soft', solid = false }) {
+  if (app) return <span className="pn-glyph is-app" aria-hidden="true"><AppDrawing id={app} /></span>
   return (
     <span className={`pn-glyph is-${tone}${solid ? ' is-solid' : ''}`} aria-hidden="true">
-      {app && <AppDrawing id={app} />}
       {status && <StatusIcon name={status} />}
       {line && <Symbol name={line} size={22} />}
     </span>

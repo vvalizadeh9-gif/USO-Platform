@@ -28,7 +28,7 @@ export default function RegionSummary({ data }) {
       </div>
       <article className="uh-card uh-work-card" aria-labelledby="home-region-card" data-card="region" style={{ '--rows': REGION_MEASURES.length }}>
         <header className="uh-card-head">
-          <AppGlyph app={INSIGHTS} solid />
+          <AppGlyph app={INSIGHTS} />
           <div>
             <h3 id="home-region-card">{data.scope.label}</h3>
             <p>All villages</p>

@@ -9,11 +9,11 @@ export const GROUP_LOOK = Object.freeze({
   find: { icon: 'search', tone: 'accent' },
   here: { icon: 'location', tone: 'insights' },
   pages: { icon: 'document', tone: 'neutral' },
-  sites: { icon: 'cell-tower', tone: 'drive-test' },
-  villages: { icon: 'home', tone: 'acceptance' },
-  provinces: { icon: 'location', tone: 'insights' },
-  contractors: { icon: 'enterprise', tone: 'insights' },
-  people: { icon: 'user', tone: 'neutral' },
+  sites: { icon: 'site', tone: 'drive-test' },
+  villages: { icon: 'village', tone: 'acceptance' },
+  provinces: { icon: 'provinces', tone: 'insights' },
+  contractors: { icon: 'contractors', tone: 'insights' },
+  people: { icon: 'people', tone: 'neutral' },
   all: { icon: 'search', tone: 'accent' },
 })
 

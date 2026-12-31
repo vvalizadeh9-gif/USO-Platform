@@ -649,7 +649,6 @@ body.dark {
   --uep-chrome-alert-ink: #fff;
   --uep-chrome-tip-bg: #202020;
   --uep-chrome-tip-ink: #f4f4f4;
-  --uep-chrome-on-tile: #fff;
   --uep-side-w: 200px;           /* every side bar */
   --uep-side-row: 29px;
   --uep-chrome-rail-w: var(--uep-side-w);
@@ -767,7 +766,7 @@ body.dark {
 
   --uep-hm-max: 1376px;
   --uep-hm-band: 160px;
-  --uep-hm-tile: 30px;
+  --uep-hm-app-icon: 34px;
   --uep-hm-control: 29px;
   --uep-hm-row: clamp(58px, 8.6vh, 70px);
   --uep-hm-row-min: 43px;

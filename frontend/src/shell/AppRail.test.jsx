@@ -69,7 +69,7 @@ describe('the Acceptance rail', () => {
 // UEP-47: the rail holds all the app chrome and is always drawn on desktop.
 describe('the Design C rail', () => {
   const user = { full_name: 'Vahid Valizadeh', role: { name: 'Coordinator' } }
-  const single = { id: 'explorer', name: 'Explorer', color: '--uep-app-explorer', icon: 'search', pages: [{ id: 'list', label: 'Explorer', route: '/explorer' }] }
+  const single = { id: 'explorer', name: 'Explorer', icon: 'search', pages: [{ id: 'list', label: 'Explorer', route: '/explorer' }] }
   const show = (app) => render(<MemoryRouter><AppRail app={app} activePage={app?.pages[0]} user={user} /></MemoryRouter>)
 
   it('renders for a single-page app, with no page list', () => {

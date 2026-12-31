@@ -32,7 +32,7 @@ export default function AppRail({ app, activePage, counts = {}, late = {}, apps 
       <RailBrand apps={apps} collapsed={collapsed} onToggle={toggle} />
       <div className="uep-rail-app">
         <Link to="/home" className={`uep-rail-item${app ? '' : ' is-active'}`} aria-current={app ? undefined : 'page'} data-tip="Home">
-          <span className="uep-rail-glyph" aria-hidden="true"><Icon name="home" size={16} /></span>
+          <span className="uep-rail-glyph" aria-hidden="true"><Icon name="home" size={20} /></span>
           <span className="uep-rail-label uep-rail-row-label">Home</span>
         </Link>
         {app && <AppBlock app={app} activePage={activePage} counts={counts} late={late} />}
@@ -78,7 +78,7 @@ function RailItem({ app, page, active, counts, late }) {
       aria-current={active ? 'page' : undefined}
       data-tip={page.label}
     >
-      <span className="uep-rail-glyph" aria-hidden="true"><Icon name={page.icon} size={16} /></span>
+      <span className="uep-rail-glyph" aria-hidden="true"><Icon name={page.icon} size={20} /></span>
       <span className="uep-rail-label uep-rail-row-label">{page.label}</span>
       {count > 0 && (
         <span

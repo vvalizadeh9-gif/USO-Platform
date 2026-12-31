@@ -64,7 +64,6 @@
   color: var(--uep-text);
   transition: background-color var(--uep-m-150), color var(--uep-m-150);
 }
-:is(.uep-shell-main.is-home, .uep-shell-main.is-skin, .hd-root) .uep-app-tile { color: var(--uep-chrome-on-tile); }
 
 .uep-shell-main.is-home .page-outlet { display: flex; flex-direction: column; }
 
@@ -291,19 +290,9 @@
 .uh-card-head p { color: var(--uep-hm-sub); }
 .uh-open { flex: none; display: grid; place-items: center; width: var(--uep-hm-control); height: var(--uep-hm-control); border-radius: var(--uep-dtx-r-round); background: var(--uep-hm-fill); color: inherit; transition: background-color var(--uep-hm-fast), color var(--uep-hm-fast); }
 .uh-open:hover { background: var(--uep-hm-ink); color: var(--uep-hm-card); }
-.uh-tile {
-  --glyph-tile: color-mix(in srgb, var(--glyph-app) 13%, var(--uep-hm-card));
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: var(--uep-hm-tile);
-  height: var(--uep-hm-tile);
-  border-radius: var(--uep-hm-r-tile);
-  background: var(--glyph-tile);
-  color: var(--glyph-app);
-}
-.uh-tile.is-solid { --glyph-tile: var(--glyph-app); color: var(--uep-hm-card); }
-.uh-tile svg { width: 18px; height: 18px; }
+/* The app icons bring their own colours, so they stand on no tile. */
+.uh-tile { flex: none; display: block; width: var(--uep-hm-app-icon); height: var(--uep-hm-app-icon); }
+.uh-tile svg { display: block; width: 100%; height: 100%; }
 
 /* A row: up to three keep their full height; with more (--rows) they share
    that height, down to 54px, and then the page scrolls. */

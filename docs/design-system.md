@@ -69,7 +69,10 @@ On sign-in only the links under the card are 13px, the rest is 14px or more. Cou
 - **Notice:** soft yellow, corner 16, icon, bold title and one line.
 - **Card footer:** fill `#F7F7F4`, 13px, links on both sides.
 - **Focus ring:** 3px ink, 2px offset, on everything that can be focused.
-- **Icons:** one outline set, always beside words or with a label. In the app this is the existing `Icon` component.
+- **Icons:** one set, always beside words or with a label. In the app this is the existing `Icon` component.
+  - **An app** has a full-colour icon (`art/AppArt.jsx`), with no tile behind it: Home, side bar heading, app launcher, phone.
+  - **A page** has a one-colour line icon with a solid badge at the bottom right for the action (`art/pageIcons.js`). One object, one meaning: test car = drive test, heartbeat clipboard = health check, ministry = ICT, scales = CRA. A tower only where the page is about the site itself.
+  - **Controls** (arrows, close, search and the like) stay Phosphor bold (`insights-kit/glyphs.js`).
 
 ## Motion: calm but alive
 - Entrance once per page, over 0.6s after the press at the latest: titles and cards rise 10px in 0.24s together, bars grow in 0.32s. The band never enters; its lines move on the first page of the tab and rest after that. Easing `cubic-bezier(.2,.8,.2,1)`. Durations: `--uep-mo-*` in `uep-tokens.css`.
@@ -97,8 +100,8 @@ Example: https://claude.ai/artifact/QaiPjYrGaGxYVwgRHRn5wG, source `../home-unit
 - **Ground** behind white cards: `#F1F1ED`.
 - **Status:** late is `#C02A30`, as a dot or a label on `#FDECEC`. Due soon is a ring in `#8F4E00`. On time is `#5C5C57`. Red is only for the viewer's own late work, grey for work others hold.
 - **Clear box on the band:** white at 34%, 1px white line, corner 16. The chosen item turns white.
-- **Card:** white, no pastel header, a solid tile in the app colour with a white icon, a round arrow button, thin lines between rows. No boxes inside cards.
-- **App colours** appear only on icon tiles. App icons are the two-tone set in `AppGlyph.jsx`.
+- **Card:** white, no pastel header, the app's icon, a round arrow button, thin lines between rows. No boxes inside cards.
+- **App colours** are in the app icons themselves (`art/AppArt.jsx`), 34px on Home.
 
 ## Insights pages (decided on the Drive test page, 22 December 2026)
 
@@ -122,7 +125,7 @@ Example: https://claude.ai/artifact/QaiPjYrGaGxYVwgRHRn5wG, source `../home-unit
 | Side bar of Insights for who starts on Rollout today, the Viewer (UEP-101, UEP-102) | Everybody else has the white side bar above. MTN yellow at the top, one band with the page. 256px (244 up to 1500px wide, 232 up to 1340; `--uep-ik-side-told`). Pages in white cards under the question they answer, each with a yellow 36px icon tile, its name and a line of what it shows (`QUESTIONS` in `shell/pageGroups.js`). Current page: ink with a yellow tile. From seven pages the cards share the height. Styles: `insights-side.css` |
 | Group caption | a heading: Inter 700 14/20 in ink, 14px above it |
 | Current page | solid `#FFCC00` with ink text. Hover on the others: `#F7F7F4` |
-| App name | ink tile 28px, corner 8, white icon, Poppins 600 16/24 |
+| App name | the app's icon in full colour, 26px, Poppins 600 16/24 |
 | Band | `#FFDA48` (halfway between the yellow and its pale layer), `#FFF6D1` layer 18px below, inset 14px, bottom corners 32. Height: top bar + 132px. Home and sign-in keep `#FFCC00` |
 | Waves | the locked lines. Here they move once, under 5 seconds, then rest, so there is no pause button |
 | Top bar | 64px (56 on screens up to 800px high): search 360px (320 on laptops) with Ctrl K, then Export, notifications, account. Icon buttons 40px, corner 12, hover `#FFE88F` |

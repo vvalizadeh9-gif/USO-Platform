@@ -21,7 +21,7 @@ function Spark({ series }) {
 function Month({ month, strip }) {
   return (
     <section className="pn-card pn-phase is-tight">
-      <h2><Tile app="monthly-plan" tone="monthly-plan" solid />{month.label}, day {month.day} of {month.days}</h2>
+      <h2><Tile app="monthly-plan" />{month.label}, day {month.day} of {month.days}</h2>
       <div className="pn-cells n4">
         {strip.map(({ key, label, now, delta, series }) => {
           const change = pill(delta)
