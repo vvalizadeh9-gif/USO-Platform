@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **UEP-123: the new Acceptance dashboard.** User note: "we only focus on villages here", "cra data [...] should be based on CRA region not provinces", "filter for CRA yes, also add cra region filter in ict + cra tab then create pr and merge it"
+  - The look of the new Drive test dashboard, **in villages only**. *ICT + CRA*, *ICT* and *CRA* change the whole page. The Gap is gone.
+  - **Totals**: Drive-tested and Accepted, then Remaining = Rejected (must be fixed) + No answer yet (to follow up). *In review* and *Not filed* are now one: *No answer yet*, also on the phone and in the Excel file.
+  - **The month**: Open + DT − Accepted = Close, how far it is behind its plan and where it ends at this pace. DT, Accepted and Close open their villages.
+  - **What is left**: with both, *Approvals missing* shows what ICT and what CRA still has to approve. With one, *Rejected* by reason and, new, *No answer yet* by contractor, with the waiting time.
+  - **CRA is by CRA region**, not by province, in the details. New filter **CRA region**: in place of the province for CRA, beside it for ICT + CRA. A province and a region cannot be chosen together, and neither has a plan.
+  - **Deploy:** backend and frontend images together; no migration, no environment change.
+
 - **UEP-122: the new Drive test dashboard.** User note: "save this design system and rules", "create pr and merge this now"
   - **Totals**: On air and Drive-tested in one card, Pending = Ongoing + Problematic + Not started in the other. Each has sites, villages and a percentage: drive-tested of what is on air, pending and its parts of what is drive-tested.
   - **One chart with two tabs**, *Progress each month* and *Gap*. The distance from the plan stands on the chosen month, the others show it when pointed at.

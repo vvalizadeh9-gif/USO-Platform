@@ -7,6 +7,8 @@ refetches either. Plans are not here: they stay in ``/acceptance/progress``.
 """
 from __future__ import annotations
 
+from datetime import datetime
+
 from pydantic import BaseModel
 
 from app.schemas import ProvinceOption
@@ -54,11 +56,24 @@ class RemainingRow(BaseModel):
 
 class AgeRow(BaseModel):
     """One age band; ``counts`` is keyed by row key (wt, rj, a sub, reason:<x>,
-    and cat:<x> for the rejected categories)."""
+    cat:<x> for the rejected categories and wt:<x> for the rows of ``waiting_by``)."""
 
     key: str
     label: str
     counts: dict[str, Count]
+
+
+class WaitingRow(Count):
+    key: str
+    label: str
+
+
+class WaitingBy(BaseModel):
+    """Who or where an authority's open answers are: contractor, or province
+    (ICT) or region (CRA) for one contractor (UEP-123)."""
+
+    key: str
+    rows: list[WaitingRow]
 
 
 class Remaining(BaseModel):
@@ -66,6 +81,7 @@ class Remaining(BaseModel):
     ages: list[AgeRow]
     # UEP-70: village stream only; ICT and CRA, each by that authority's category.
     by_authority: dict[str, list[RemainingRow]] | None = None
+    waiting_by: WaitingBy | None = None
 
 
 class AcceptanceDashboard(BaseModel):
@@ -79,7 +95,11 @@ class AcceptanceDashboard(BaseModel):
     plans_available: bool
     provinces: list[ProvinceOption]
     contractors: list[Option]
+    cra_regions: list[str]
+    #: When the last CPM workbook was imported.
+    data_from: datetime | None
     province_id: int | None
+    cra_region: str | None
     contractor_id: int | None
 
 

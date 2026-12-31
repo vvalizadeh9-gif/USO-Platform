@@ -1,18 +1,15 @@
 import MonthPlot, { Box } from './MonthPlot'
-import { between, pointsOf, scaleOf, smooth, toGround, zoomOf } from './chartMath'
-import { fmtCount, fmtSigned } from './format'
+import { pointsOf, scaleOf, smooth } from './chartMath'
+import { fmtSigned } from './format'
 import { spoken } from './periods'
 
 /**
- * The month chart of a dashboard, in its two views. `model` is
+ * The month chart of a page. `model` is
  * { planned, basket, months: [{ key, label, short, future, first, done, plan,
  * goal, gap, end, totalTested, totalDone }] }: `first` is what came in (or, with
  * `basket`, what was there on day 1), `totalTested` its running total.
  * `factsOf(month)` gives the tooltip's rows.
  */
-
-/** The smallest band, in percent of the height, with room for a number. */
-const ROOM_FOR_GAP = 19
 
 /** The months as the plot's columns, each with its facts as a tooltip and as
  * the button's name. */
@@ -62,54 +59,5 @@ export function EachMonth({ model, factsOf, focus, onPick }) {
     <MonthPlot kind="blocks" columns={columnsOf(months, factsOf, marks)} focus={focus} onPick={onPick}>
       {planned && <PlanLine months={months} y={y} />}
     </MonthPlot>
-  )
-}
-
-const Fades = () => (
-  <defs>
-    <linearGradient id="ik-fade-accepted" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" className="ik-fade-accepted-top" /><stop offset="1" className="ik-fade-accepted-low" />
-    </linearGradient>
-    <linearGradient id="ik-fade-gap">
-      <stop offset="0" className="ik-fade-gap-early" /><stop offset="1" className="ik-fade-gap-late" />
-    </linearGradient>
-  </defs>
-)
-
-/** Both running totals since the project began, named by `ends`; the band
- * between the two lines is the gap, with its number in every month. */
-export function GapSinceStart({ model, factsOf, focus, onPick, ends }) {
-  const months = model.months.filter((m) => !m.future)
-  if (!months.length) return null
-  const y = zoomOf(months.flatMap((m) => [m.totalTested, m.totalDone]))
-  const tested = pointsOf(months, (m) => m.totalTested, y)
-  const done = pointsOf(months, (m) => m.totalDone, y)
-  const inside = months.every((m) => y(m.totalTested) - y(m.totalDone) > ROOM_FOR_GAP)
-  const middle = (m) => (y(m.totalTested) + y(m.totalDone)) / 2
-  const marks = (m) => (
-    <>
-      <u style={{ bottom: `${y(m.totalTested)}%` }} />
-      <u className="is-accepted" style={{ bottom: `${y(m.totalDone)}%` }} />
-      <b className={inside ? 'is-inside' : undefined} style={{ bottom: `${inside ? middle(m) : y(m.totalTested)}%` }}>{fmtCount(m.end)}</b>
-    </>
-  )
-  const last = months[months.length - 1]
-  return (
-    <div className="ik-gap" data-testid="gap-view">
-      <MonthPlot kind="totals" columns={columnsOf(months, factsOf, marks)} focus={focus} onPick={onPick}>
-        <Fades />
-        <path className="ik-fill-accepted" d={toGround(done)} />
-        <path className="ik-fill-gap" d={between(tested, done)} />
-        <path className="ik-line-tested" d={smooth(tested)} />
-        <path className="ik-line-accepted" d={smooth(done)} />
-      </MonthPlot>
-      <div className="ik-ends" aria-hidden="true">
-        <div style={{ '--at': middle(last) / 100 }}>
-          <p><b>{fmtCount(last.totalTested)}</b> {ends[0]}</p>
-          <p className="is-gap">Gap</p>
-          <p><b>{fmtCount(last.totalDone)}</b> {ends[1]}</p>
-        </div>
-      </div>
-    </div>
   )
 }

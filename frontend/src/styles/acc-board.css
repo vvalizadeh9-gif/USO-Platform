@@ -1,0 +1,18 @@
+/* ===================================================================
+   The Acceptance dashboard (UEP-123): the board of dt-board.css, and here
+   only what it has of its own, the four lines of "Approvals missing".
+   Four lines take the height of the six lines of a tab, so the card keeps
+   its height between the views.
+   =================================================================== */
+.db-page .ac-missing .db-line { grid-template-columns: 74px minmax(0, calc((100% - 2 * var(--gap)) / 3 - 172px)) 56px minmax(0, 1fr); }
+.db-page .ac-missing .db-line > :nth-child(2) { text-align: left; }
+.db-page .ac-missing .db-line > :nth-child(3) { text-align: right; font-variant-numeric: tabular-nums; }
+.db-page .ac-missing button.db-line { height: 45px; }
+.db-page .ac-missing li.is-first + li button.db-line { border-top-color: transparent; }
+.db-page .ac-missing li.is-first:not(:first-child) button.db-line { border-top-color: var(--uep-hm-sub); }
+.ac-status { display: flex; align-items: center; gap: 7px; white-space: nowrap; }
+.ac-left { color: var(--uep-hm-sub); font-size: 12px; }
+/* What has no date is hatched: beside "Up to 1 month" a pale grey says too little. */
+.ac-page :is(.db-pr-none, .db-og-none) { background: repeating-linear-gradient(135deg, var(--uep-db-wait) 0 2px, var(--uep-db-idle) 2px 5px); color: transparent; }
+@media (max-height: 780px) { .db-page .ac-missing button.db-line { height: 39px; } }
+@media (max-height: 700px) { .db-page .ac-missing button.db-line { height: 34.5px; } }

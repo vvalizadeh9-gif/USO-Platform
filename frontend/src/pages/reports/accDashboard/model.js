@@ -2,38 +2,34 @@
 // what each view is called, and every number the cards show, worked out from
 // GET /acceptance/dashboard and GET /acceptance/progress. No React here.
 import { amount, fmtCount, fmtSigned, otherUnit, unitWord } from '../../../components/insights-kit/format'
+import { provinceName } from '../../../lib/provinceNames'
 
+/** The two ways an approval can be missing. An answer that still has to be
+ * validated in UEP counts as no answer yet (UEP-123). */
+export const STATE_NAMES = { wt: 'No answer yet', rj: 'Rejected' }
+const STATES = [
+  { key: 'waiting', mark: 'waiting', name: STATE_NAMES.wt, count: 'wt', open: { root: 'waiting', base: [], today: true } },
+  { key: 'rejected', mark: 'rejected', name: STATE_NAMES.rj, count: 'rj', open: { root: 'rejected', base: [], today: true } },
+]
 /** Who accepts, and the words that go with it. `key` is the API's stream; the
  * states are what is left, bottom of a waiting column first; they are always as
  * of today (`today`). */
-const AUTHORITY_STATES = [
-  { key: 'review', mark: 'waiting', name: 'In review', count: 'ir', open: { root: 'waiting', base: ['sub:ir'], today: true } },
-  { key: 'rejected', mark: 'rejected', name: 'Rejected', count: 'rj', open: { root: 'rejected', base: [], today: true } },
-  { key: 'notFiled', mark: 'notFiled', name: 'Not filed', count: 'nf', open: { root: 'waiting', base: ['sub:nf'], today: true } },
-]
 export const STREAMS = [
-  {
-    key: 'village', label: 'ICT and CRA', done: 'Accepted',
-    states: [
-      { key: 'waiting', mark: 'waiting', name: 'Waiting', count: 'wt', open: { root: 'waiting', base: [], today: true } },
-      { key: 'rejected', mark: 'rejected', name: 'Rejected', count: 'rj', open: { root: 'rejected', base: [], today: true } },
-    ],
-  },
-  { key: 'ict', label: 'ICT', done: 'ICT approved', states: AUTHORITY_STATES },
-  { key: 'cra', label: 'CRA', done: 'CRA approved', states: AUTHORITY_STATES },
+  { key: 'village', label: 'ICT + CRA', done: 'Accepted', states: STATES },
+  { key: 'ict', label: 'ICT', done: 'ICT approved', states: STATES },
+  { key: 'cra', label: 'CRA', done: 'CRA approved', states: STATES },
 ]
 export const streamOf = (key) => STREAMS.find((s) => s.key === key) ?? STREAMS[0]
 
 /** With both authorities, what is left is always in one of these six places. */
 const PLACE_NAMES = {
-  w_both: 'Waiting for both', w_cra: 'Waiting for CRA', w_ict: 'Waiting for ICT',
+  w_both: 'No answer from either', w_cra: 'No answer from CRA', w_ict: 'No answer from ICT',
   r_ict: 'Rejected by ICT', r_cra: 'Rejected by CRA', r_both: 'Rejected by both',
 }
-const SUB_NAMES = { ...PLACE_NAMES, ir: 'In review', nf: 'Not filed', r_one: 'Rejected' }
-const STATE_NAMES = { wt: 'Waiting', rj: 'Rejected' }
+const SUB_NAMES = { ...PLACE_NAMES, ir: STATE_NAMES.wt, nf: STATE_NAMES.wt, r_one: STATE_NAMES.rj }
 
 /** Age bands: the name in a tooltip or list, and the one under a column. */
-const AGE_NAMES = {
+export const AGE_NAMES = {
   le_2w: 'Up to 2 weeks', w2_4: '2 to 4 weeks', m1_2: '1 to 2 months',
   m2_3: '2 to 3 months', m3_6: '3 to 6 months', gt_6m: 'More than 6 months', no_date: 'No start date',
 }
@@ -44,10 +40,11 @@ const MAX_REASONS = 7
 const OTHERS = 'others'
 
 /** The query of every dashboard endpoint. */
-export function scopeParams({ year, provinceId, contractorId }) {
+export function scopeParams({ year, provinceId, craRegion, contractorId }) {
   const p = {}
   if (year) p.year = year
   if (provinceId != null) p.province_id = provinceId
+  if (craRegion != null) p.cra_region = craRegion
   if (contractorId != null) p.contractor_id = contractorId
   return p
 }
@@ -70,11 +67,7 @@ export function shares(parts, total) {
 }
 
 /** A part of what is left: its count today. */
-function stateCount(state, totals, remaining) {
-  if (state.count === 'wt') return totals.waiting
-  if (state.count === 'rj') return totals.rejected
-  return remaining.rows.find((row) => row.key === state.count) ?? { villages: 0, sites: 0 }
-}
+const stateCount = (state, totals) => (state.count === 'wt' ? totals.waiting : totals.rejected)
 
 /**
  * The totals: Drive-tested, Accepted, Remaining and its parts. Every
@@ -88,7 +81,7 @@ export function totalsOf(data, stream) {
   const { key, done, states } = streamOf(stream)
   const totals = data.totals.streams[key]
   const past = data.status_today_only
-  const counts = states.map((state) => stateCount(state, totals, data.remaining[key]))
+  const counts = states.map((state) => stateCount(state, totals))
   const villages = counts.map((count) => count.villages)
   const tested = totals.dt_done.villages
   const [accepted, ...parts] = past
@@ -101,12 +94,12 @@ export function totalsOf(data, stream) {
     accepted: { key: 'accepted', name: done, count: totals.approved, percent: accepted, open: { root: 'approved', base: [] } },
     remaining: { key: 'remaining', name: 'Remaining', count: totals.remaining, percent: full - accepted, open: { root: 'remaining', base: [] } },
     parts: states.map((state, i) => ({
-      key: state.key, name: past ? `${state.name} now` : state.name, count: counts[i], percent: parts[i], open: state.open,
+      key: state.key, state: state.count, name: past ? `${state.name} now` : state.name, count: counts[i], percent: parts[i], open: state.open,
     })),
   }
 }
 
-const ICONS = { tested: 'tested', accepted: 'accepted', remaining: 'remaining', waiting: 'waiting', review: 'waiting', rejected: 'rejected', notFiled: 'notFiled' }
+const ICONS = { tested: 'tested', accepted: 'accepted', remaining: 'remaining', waiting: 'waiting', rejected: 'rejected' }
 
 function cardOf(total, unit) {
   const second = amount(total.count, otherUnit(unit))
@@ -117,7 +110,7 @@ function cardOf(total, unit) {
   }
 }
 
-/** The totals as the cards of TotalsRow. */
+/** The totals as the phone's cards. */
 export function totalCards(data, stream, unit) {
   const { past, tested, accepted, remaining, parts } = totalsOf(data, stream)
   const card = (total) => cardOf(total, unit)
@@ -165,9 +158,9 @@ export function planKind({ data, progress, stream, unit, allYears, oneContractor
  * One record per column. `goal` is what the month is judged by: the plan (for
  * the open month the part due by today), or without a plan what was
  * drive-tested. For one contractor the first column is the basket, what
- * remained on day 1.
+ * remained on day 1. `planOnly`: a month without a plan is judged by nothing.
  */
-export function monthModel({ periods, progress, plan, stream, unit, basket }) {
+export function monthModel({ periods, progress, plan, stream, unit, basket, planOnly = false }) {
   const months = periods.map((period) => {
     const target = plan && planMonth(progress, period)?.[stream]
     const { start, end } = remainingOf(period, stream, unit)
@@ -182,11 +175,11 @@ export function monthModel({ periods, progress, plan, stream, unit, basket }) {
     }
   })
   const planned = months.some((m) => m.plan)
-  return { planned, basket, months: months.map((m) => withGap(m, planned)) }
+  return { planned, basket, months: months.map((m) => withGap(m, planned, planOnly)) }
 }
 
-function withGap(month, planned) {
-  const goal = month.future ? null : planned ? month.due : month.tested
+function withGap(month, planned, planOnly) {
+  const goal = month.future ? null : planned ? month.due : planOnly ? null : month.tested
   return { ...month, goal, gap: goal == null ? null : month.done - goal }
 }
 
@@ -347,6 +340,7 @@ export function rowName(section, row, stream) {
   if (section === 'state') return row.key === 'ok' ? streamOf(stream).done : STATE_NAMES[row.key]
   if (section === 'sub') return SUB_NAMES[row.key] ?? row.label
   if (section === 'age') return AGE_NAMES[row.key] ?? row.label
+  if (section === 'province') return provinceName(row.label)
   return row.label
 }
 

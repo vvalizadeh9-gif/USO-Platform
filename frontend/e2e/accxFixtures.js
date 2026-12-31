@@ -37,18 +37,22 @@ const AGE_BANDS = [['le_2w', '≤ 2 wk'], ['w2_4', '2–4 wk'], ['m1_2', '1–2 
 const WT_AGE = [120, 96, 140, 88, 70, 41, 12]
 const RJ_AGE = [18, 22, 40, 51, 66, 45, 0]
 
+// Who has to follow up the open answers: more contractors than the card has lines for.
+const HOLDERS = [['1', 'Kavir Towers', 176], ['2', 'Zagros Netco', 136], ['3', 'Alvand Link', 108], ['4', 'Arvand Com', 85], ['5', 'Sahand Net', 40], ['6', 'Karun Telecom', 14], ['', 'No contractor', 8]]
+
 function remaining(stream) {
   const village = stream === 'village'
   const waiting = village
-    ? [['w_both', 'Waiting for both', 260], ['w_cra', 'ICT approved, waiting for CRA', 212], ['w_ict', 'CRA approved, waiting for ICT', 95]]
-    : [['nf', 'Not filed yet', 248], ['ir', 'In review', 319]]
+    ? [['w_both', 'No answer from either', 260], ['w_cra', 'No answer from CRA', 212], ['w_ict', 'No answer from ICT', 95]]
+    : [['nf', 'No answer yet', 248], ['ir', 'No answer yet', 319]]
   const rejected = village
     ? [['r_ict', 'Rejected by ICT', 120], ['r_cra', 'Rejected by CRA', 84], ['r_both', 'Rejected by both', 38]]
     : REASONS.map(reasonRow)
+  const holders = village ? [] : HOLDERS
   const row = (key, label, group, level, n) => ({ key, label, group, level, ...c(n) })
   const sum = (rows) => rows.reduce((s, r) => s + r[2], 0)
   const rows = [
-    row('wt', 'Waiting', 'wt', 'grp', sum(waiting)), ...waiting.map(([k, l, n]) => row(k, l, 'wt', 'sub', n)),
+    row('wt', 'No answer yet', 'wt', 'grp', sum(waiting)), ...waiting.map(([k, l, n]) => row(k, l, 'wt', 'sub', n)),
     row('rj', 'Rejected', 'rj', 'grp', sum(rejected)), ...rejected.map(([k, l, n]) => row(k, l, 'rj', 'sub', n)),
   ]
   const share = (n, total, band) => c(Math.round((band * n) / total))
@@ -58,10 +62,11 @@ function remaining(stream) {
       wt: c(WT_AGE[i]), rj: c(RJ_AGE[i]),
       ...Object.fromEntries(waiting.map(([k, , n]) => [k, share(n, sum(waiting), WT_AGE[i])])),
       ...Object.fromEntries(rejected.map(([k, , n]) => [k, share(n, sum(rejected), RJ_AGE[i])])),
+      ...Object.fromEntries(holders.map(([k, , n]) => [`wt:${k}`, share(n, sum(waiting), WT_AGE[i])])),
     },
   }))
   const authority = REASONS.map(reasonRow).map(([k, l, n]) => row(k, l, 'rj', 'sub', n))
-  return { rows, ages, by_authority: village ? { ict: authority, cra: authority } : null }
+  return { rows, ages, by_authority: village ? { ict: authority, cra: authority } : null, waiting_by: village ? null : { key: 'contractor', rows: holders.map(([key, label, n]) => ({ key, label, ...c(n) })) } }
 }
 
 function stream(key) {
@@ -81,19 +86,30 @@ export const accxDashboard = {
   plans_available: true,
   provinces: [{ id: 1, name: 'Kerman' }, { id: 2, name: 'Sistan & Baluchestan' }],
   contractors: [{ id: 1, name: 'Kavir Towers' }, { id: 2, name: 'Zagros Netco' }],
+  cra_regions: ['Azar', 'Central', 'North', 'North East', 'North West', 'South', 'South East', 'South West', 'West'],
+  data_from: '2026-12-09T04:30:00',
   province_id: null,
+  cra_region: null,
   contractor_id: null,
 }
 
 export const accxDrill = {
   root: 'remaining', stream: 'village', count: c(809), parent: c(12200),
   sections: [
-    { key: 'state', title: 'By status', drillable: true, rows: [['wt', 'Waiting', 567], ['rj', 'Rejected', 242]].map(([key, label, n]) => ({ key, label, ...c(n) })) },
-    { key: 'sub', title: 'Where it is stuck', drillable: true, rows: [['w_both', 'Waiting for both', 260], ['r_ict', 'Rejected by ICT', 120]].map(([key, label, n]) => ({ key, label, ...c(n) })) },
+    { key: 'state', title: 'By status', drillable: true, rows: [['wt', 'No answer yet', 567], ['rj', 'Rejected', 242]].map(([key, label, n]) => ({ key, label, ...c(n) })) },
+    { key: 'sub', title: 'Where it is stuck', drillable: true, rows: [['w_both', 'No answer from either', 260], ['r_ict', 'Rejected by ICT', 120]].map(([key, label, n]) => ({ key, label, ...c(n) })) },
     { key: 'age', title: 'How long it has waited', drillable: true, rows: [['le_2w', '≤ 2 wk', 138], ['gt_6m', '> 6 mo', 86], ['no_date', 'No start date', 12]].map(([key, label, n]) => ({ key, label, ...c(n) })) },
     { key: 'province', title: 'By province', drillable: true, rows: Array.from({ length: 14 }, (_, i) => ({ key: String(i + 1), label: `Province ${i + 1}`, ...c(120 - i * 8) })) },
     { key: 'contractor', title: 'By contractor', drillable: true, rows: [['1', 'Kavir Towers', 420], ['2', 'Zagros Netco', 389]].map(([key, label, n]) => ({ key, label, ...c(n) })) },
   ],
+}
+
+/** GET /acceptance/dashboard/drill: CRA is cut by its regions, the rest by province. */
+export function accxDrillFor(url) {
+  const stream = new URL(url, 'http://localhost').searchParams.get('stream') ?? 'village'
+  if (stream !== 'cra') return { ...accxDrill, stream }
+  const region = { key: 'region', title: 'By CRA region', drillable: true, rows: [['South East', 431], ['South West', 210], ['North', 168]].map(([name, n]) => ({ key: name, label: name, ...c(n) })) }
+  return { ...accxDrill, stream, sections: accxDrill.sections.filter(({ key }) => key !== 'sub').map((section) => (section.key === 'province' ? region : section)) }
 }
 
 /** GET /acceptance/dashboard/villages: 230 villages, a page at a time. */
@@ -106,7 +122,7 @@ export function accxVillages(url) {
     rows: Array.from({ length: Math.min(limit, total - offset) }, (_, i) => offset + i + 1).map((n) => ({
       id: n, village_code: `V-${1000 + n}`, village_name: `Village ${n}`, site_code: `KRM-${200 + n}`, province: 'Kerman',
       contractor: 'Kavir Towers', dt_date: '1405/05/12', ict_status: 'Approved', ict_reason: null, ict_date: '1405/06/20',
-      cra_status: 'In review', cra_reason: null, cra_date: null, days_waiting: 300 - n,
+      cra_status: 'No answer yet', cra_reason: null, cra_date: null, days_waiting: 300 - n,
     })),
   }
 }

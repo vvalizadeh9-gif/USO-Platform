@@ -30,7 +30,7 @@ from datetime import date, timedelta  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 from openpyxl import load_workbook  # noqa: E402
 
-from app.core import jalali  # noqa: E402
+from app.core import count_cache, jalali  # noqa: E402
 from app.core.database import SessionLocal  # noqa: E402
 from tests.conftest import create_schema, login_form  # noqa: E402
 
@@ -250,6 +250,87 @@ def test_a_category_row_opens_exactly_its_villages(client, world):
             assert r.json()["count"]["villages"] == row["villages"]
 
 
+# ------------------------------------------- CRA works by region (UEP-123)
+@pytest.fixture
+def regions(world):
+    """Kerman is in one CRA region, Yazd in another."""
+    from app.models.kpi import ProvinceMapping
+
+    db = SessionLocal()
+    rows = [ProvinceMapping(province_fa=name, province_en=name, cra_region=region, pso_coordinator="-",
+                            regional_manager="-", effective_from=OLD)
+            for name, region in (("Kerman", "South East"), ("Yazd", "Central"))]
+    db.add_all(rows)
+    db.commit()
+    count_cache.clear()
+    yield
+    for row in rows:
+        db.delete(row)
+    db.commit()
+    db.close()
+    count_cache.clear()
+
+
+def test_a_cra_region_narrows_like_its_provinces(client, world, regions):
+    data = _get(client, world["admin"], cra_region="South East")
+    kerman = _get(client, world["admin"], province_id=world["kerman"])
+    assert (data["cra_region"], data["province_id"], data["plans_available"]) == ("South East", None, False)
+    assert {"Central", "South East"} <= set(data["cra_regions"])
+    assert data["totals"] == kerman["totals"]
+    assert data["totals"]["streams"]["cra"]["dt_done"]["villages"] == 3
+    progress = [client.get("/api/v1/acceptance/progress", headers=world["admin"], params={"year": 1400, **place}).json()
+                for place in ({"cra_region": "South East"}, {"province_id": world["kerman"]})]
+    assert progress[0] == progress[1]
+    assert progress[0]["plans_available"] is False
+    listed = client.get(f"{URL}/villages", headers=world["admin"],
+                        params={"root": "dtdone", "cra_region": "South East"}).json()
+    assert {row["province"] for row in listed["rows"]} == {"Kerman"}
+
+
+def test_a_region_is_known_and_not_with_a_province(client, world, regions):
+    for place in ({"cra_region": "Atlantis"}, {"cra_region": "Central", "province_id": world["kerman"]}):
+        for path in (URL, f"{URL}/drill", "/api/v1/acceptance/progress"):
+            r = client.get(path, headers=world["admin"], params={"root": "dtdone", **place})
+            assert r.status_code == 422, (path, place)
+
+
+def test_only_cra_is_cut_by_region(client, world, regions):
+    for stream, place in (("village", "province"), ("ict", "province"), ("cra", "region")):
+        for root in ("dtdone", "approved", "remaining", "waiting", "rejected"):
+            sections = {s["key"]: s for s in client.get(
+                f"{URL}/drill", headers=world["admin"], params={"root": root, "stream": stream}).json()["sections"]}
+            assert {"province", "region"} & set(sections) == {place}, (stream, root)
+    assert sections["region"]["title"] == "By CRA region"
+    r = client.get(f"{URL}/drill", headers=world["admin"],
+                   params={"root": "dtdone", "stream": "cra", "f": ["region:South East"]}).json()
+    assert r["count"]["villages"] == 3
+    assert "region" not in {s["key"] for s in r["sections"]}
+
+
+def test_an_authority_has_two_open_states(client, world):
+    data = client.get(f"{URL}/drill", headers=world["admin"], params={"root": "remaining", "stream": "ict"}).json()
+    assert [(r["label"], r["villages"]) for r in data["sections"][0]["rows"]] == [("No answer yet", 2), ("Rejected", 2)]
+
+
+def test_open_answers_are_listed_with_their_waiting_time(client, world, regions):
+    data = _get(client, world["admin"])["remaining"]
+    assert data["village"]["waiting_by"] is None
+    for stream in ("ict", "cra"):
+        by = data[stream]["waiting_by"]
+        assert by["key"] == "contractor"
+        head = next(r for r in data[stream]["rows"] if r["key"] == "wt")
+        assert sum(r["villages"] for r in by["rows"]) == head["villages"]
+        for row in by["rows"]:
+            ages = sum(a["counts"].get(f"wt:{row['key']}", {}).get("villages", 0) for a in data[stream]["ages"])
+            assert ages == row["villages"]
+            opened = client.get(f"{URL}/drill", headers=world["admin"], params={
+                "root": "waiting", "stream": stream, "f": [f"contractor:{row['key']}"]}).json()
+            assert opened["count"]["villages"] == row["villages"]
+    one = _get(client, world["admin"], contractor_id=world["alfa"])["remaining"]
+    assert (one["ict"]["waiting_by"]["key"], one["cra"]["waiting_by"]["key"]) == ("province", "region")
+    assert [r["label"] for r in one["cra"]["waiting_by"]["rows"]] == ["South East"]
+
+
 def test_today_is_reported_in_shamsi(client, world):
     data = _get(client, world["admin"])
     year, month = jalali.current_shamsi_period()
@@ -336,6 +417,12 @@ def test_a_month_opens_the_approvals_of_its_column(client, dated):
     assert periods[6]["approved"]["village"] == {"sites": 1, "villages": 1}
 
 
+def test_a_month_opens_the_drive_tests_of_its_column(client, dated):
+    for p in _get(client, dated["admin"], year="1400")["periods"]:
+        params = {"root": "dtdone", "stream": "cra", "period": f"{p['year']}-{p['month']:02d}"}
+        assert _drill(client, dated["admin"], **params).json()["count"] == p["dt_done"]
+
+
 def test_period_is_checked(client, dated):
     for params in ({"root": "approved", "period": "1401-13"}, {"root": "approved", "period": "1401"},
                    {"root": "remaining", "period": "1401-04"}):
@@ -374,7 +461,7 @@ def test_the_file_has_one_row_per_village(client, dated):
     refused = next(r for r in rows if r["Village ID"] == "G1")
     assert (refused["ICT status"], refused["ICT reason"], refused["Days waiting"]) == (
         "Rejected", "Weak coverage", 20)
-    assert (refused["CRA status"], refused["CRA reason"], refused["Contractor"]) == ("Not filed yet", None, "Beta")
+    assert (refused["CRA status"], refused["CRA reason"], refused["Contractor"]) == ("No answer yet", None, "Beta")
     risky = next(r for r in rows if r["Village ID"] == "F2")
     assert not risky["Village name"].startswith("=")
 

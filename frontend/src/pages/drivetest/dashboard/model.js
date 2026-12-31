@@ -62,7 +62,7 @@ export function scopeParams({ year, provinceId, contractorId }) {
 
 /**
  * On air, Drive-tested, and Pending = Ongoing + Problematic + Not started, as
- * TotalsRow's cards. Sites are the main number whatever the page counts in.
+ * total cards. Sites are the main number whatever the page counts in.
  * `percent` only draws the line: each is a share of the on-air sites. In a past
  * year the parts are today's: they are not a share of that year, nor its sum.
  */

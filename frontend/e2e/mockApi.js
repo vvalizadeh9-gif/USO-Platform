@@ -13,7 +13,7 @@ import * as ST from './statusFixtures.js'
 import * as INS from './insightsFixtures.js'
 import { explorerHistory, explorerSite, explorerSites, letterEmail, letterSheet } from './explorerFixtures.js'
 import * as SB from './submissionsFixtures.js'
-import { accxDashboard, accxDrill, accxProgress, accxVillages } from './accxFixtures.js'
+import { accxDashboard, accxDrillFor, accxProgress, accxVillages } from './accxFixtures.js'
 import { dtxDrill, dtxFor } from './dtxFixtures.js'
 import { AcceptanceServer } from './acceptanceFixtures.js'
 import { correction } from '../src/pages/explorer/correct/fixtures.js'
@@ -74,7 +74,7 @@ const ROUTES = {
   '/acceptance/overview': F.accOverview,
   '/acceptance/progress': accxProgress,
   '/acceptance/dashboard': accxDashboard,
-  '/acceptance/dashboard/drill': accxDrill,
+  '/acceptance/dashboard/drill': accxDrillFor,
   '/acceptance/dashboard/villages': accxVillages,
   '/reference/provinces': [],
   '/drive-test/pipeline/summary': W.pipelineSummary,

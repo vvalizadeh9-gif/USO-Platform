@@ -47,7 +47,7 @@ from app.core import count_cache
 from app.schemas.acceptance_dashboard import AcceptanceDashboard as AcceptanceDashboardPayload
 from app.schemas.acceptance_dashboard import AcceptanceDrill as AcceptanceDrillPayload
 from app.schemas.acceptance_dashboard import DashboardVillages
-from app.services import acceptance_dashboard
+from app.services import acceptance_dashboard, cra_regions
 from app.services.acceptance_analytics import SITE_METRICS, AcceptanceAnalytics
 from app.services.acceptance_village_list import DashboardVillageList
 
@@ -394,13 +394,22 @@ def acceptance_trends(
     )
 
 
+def _chosen_provinces(
+    province_id: int | None = Query(default=None),
+    cra_region: str | None = Query(default=None, description="All provinces of one CRA region; not with province_id"),
+    db: Session = Depends(get_db),
+) -> set[int] | None:
+    """The page's place: one province, one CRA region, or None for all."""
+    return cra_regions.chosen_provinces(db, province_id, cra_region)
+
+
 @router.get("/progress", response_model=AcceptanceProgress, dependencies=[DASHBOARD_READER])
 def acceptance_progress_view(
     months: int = Query(
         acceptance_progress.DEFAULT_MONTHS, ge=1, le=acceptance_progress.MAX_MONTHS
     ),
     year: int | None = Query(default=None, ge=1300, le=1500),
-    province_id: int | None = Query(default=None),
+    province_ids: set[int] | None = Depends(_chosen_provinces),
     contractor_id: int | None = Query(default=None),
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
@@ -421,7 +430,7 @@ def acceptance_progress_view(
             user,
             months=months,
             year=year,
-            province_id=province_id,
+            province_ids=province_ids,
             contractor_id=contractor_id,
         )
     )
@@ -432,14 +441,14 @@ def export_acceptance_progress(
     months: int = Query(
         acceptance_progress.DEFAULT_MONTHS, ge=1, le=acceptance_progress.MAX_MONTHS
     ),
-    province_id: int | None = Query(default=None),
+    province_ids: set[int] | None = Depends(_chosen_provinces),
     contractor_id: int | None = Query(default=None),
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> Response:
     """The same payload as ``/progress``, as a workbook: one sheet per stream."""
     data = acceptance_progress.progress(
-        db, user, months=months, province_id=province_id, contractor_id=contractor_id
+        db, user, months=months, province_ids=province_ids, contractor_id=contractor_id
     )
     return Response(
         content=acceptance_progress_export.build_progress_export(data),
@@ -1577,21 +1586,26 @@ def _dashboard_year(year: str | None) -> int | None:
 def acceptance_dashboard_view(
     year: str | None = Query(None, description="Shamsi year, or 'all'; default the current year"),
     province_id: int | None = Query(None),
+    cra_region: str | None = Query(None),
+    province_ids: set[int] | None = Depends(_chosen_provinces),
     contractor_id: int | None = Query(None, description="Ignored for a contractor account"),
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> AcceptanceDashboardPayload:
     """Totals per stream, the month (or year) series and where the remaining is."""
     shamsi_year = _dashboard_year(year)
-    service = acceptance_dashboard.AcceptanceDashboard(db, user, province_id, contractor_id)
-    key = ("acc-dashboard", user.id, province_id, service.contractor_id, shamsi_year)
+    service = acceptance_dashboard.AcceptanceDashboard(db, user, province_ids, contractor_id)
+    key = ("acc-dashboard", user.id, province_id, cra_region, service.contractor_id, shamsi_year)
 
     def compute() -> dict:
+        provinces = _dt_province_options(db, user)
         return {
             **service.summary(shamsi_year),
-            "provinces": _dt_province_options(db, user),
+            "provinces": provinces,
+            "cra_regions": cra_regions.region_options(db, (p.id for p in provinces)),
             "contractors": service.contractor_options(),
             "province_id": province_id,
+            "cra_region": cra_region,
             "contractor_id": service.contractor_id,
         }
 
@@ -1624,11 +1638,11 @@ def _drill_selection(
     f: list[str] = Query([], description="Filters as key:value, in breadcrumb order"),
     year: str | None = Query(None, description="A past Shamsi year cuts the figure at its end"),
     period: str | None = Query(None, pattern=r"^\d{4}-\d{2}$",
-                               description="One month's approvals, YYYY-MM (approved only)"),
+                               description="One month's approvals or drive tests, YYYY-MM"),
 ) -> acceptance_dashboard.Selection:
     """The villages a request is about: shared by the panel, its list and the file."""
-    if period is not None and root != "approved":
-        raise HTTPException(422, "period is only for approved")
+    if period is not None and root not in ("approved", "dtdone"):
+        raise HTTPException(422, "period is only for approved and dtdone")
     return acceptance_dashboard.Selection(
         stream=stream, root=root, year=_dashboard_year(year),
         period=_drill_period(period), filters=_drill_filters(f),
@@ -1636,12 +1650,12 @@ def _drill_selection(
 
 
 def _drill_service(
-    province_id: int | None = Query(None),
+    province_ids: set[int] | None = Depends(_chosen_provinces),
     contractor_id: int | None = Query(None, description="Ignored for a contractor account"),
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> acceptance_dashboard.AcceptanceDashboard:
-    return acceptance_dashboard.AcceptanceDashboard(db, user, province_id, contractor_id)
+    return acceptance_dashboard.AcceptanceDashboard(db, user, province_ids, contractor_id)
 
 
 @router.get("/dashboard/drill", response_model=AcceptanceDrillPayload, dependencies=[DASHBOARD_READER])
