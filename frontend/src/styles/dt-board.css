@@ -1,0 +1,136 @@
+/* ===================================================================
+   The Drive test dashboard (UEP-122), on the Insights frame
+   (insights-kit.css). Every class starts with db-. Light only.
+   One colour, one meaning: yellow = drive-tested, light grey = on air, ink and
+   greys = pending, red = only a missed plan. Every row stands on 1/3 and 2/3.
+   =================================================================== */
+.db-page {
+  --uep-ik-max: 1180px;
+  --db-air: var(--uep-ik-basket);
+  --db-done: var(--uep-hm-yellow);
+  --db-ink: var(--uep-hm-ink);
+  --db-mid: var(--uep-ik-none);
+  --db-low: var(--uep-ik-start);
+}
+.ik-page.db-page { --gap: 12px; }
+.db-page :is(.is-air, .is-done, .is-ink, .is-mid, .is-low) { background: var(--tone); }
+.db-page .is-air { --tone: var(--db-air); }
+.db-page .is-done { --tone: var(--db-done); }
+.db-page .is-ink { --tone: var(--db-ink); }
+.db-page .is-mid { --tone: var(--db-mid); }
+.db-page .is-low { --tone: var(--db-low); }
+
+.db-board {
+  flex: 1 0 auto;
+  min-width: 0;
+  height: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(168px, 1fr) auto;
+  gap: var(--gap);
+}
+:is(.db-totals, .db-status) { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; }
+.db-page .ik-card { padding: 10px 16px 12px; }
+.db-page :is(.is-pending, .is-steps, .is-progress) { grid-column: span 2; }
+.db-page .is-reasons, .db-board.is-own .is-progress { grid-column: 1 / -1; }
+.db-page .ik-card.is-progress, .db-page .ik-card.is-gap { overflow: hidden; }
+.db-page .ik-card h2 { font-size: 14px; line-height: 20px; }
+.db-page .ik-card > header { min-height: 24px; margin-bottom: 2px; }
+.db-page .ik-card header .ik-legend { margin-left: auto; }
+.db-page .db-grew { flex: none; margin-left: auto; }
+.db-page .db-grew b { color: var(--uep-hm-ink); }
+.db-page .is-late { color: var(--uep-hm-late); }
+
+/* ---- Totals ---- */
+.db-tiles { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); column-gap: 17px; }
+.db-page .db-tile { position: relative; isolation: isolate; display: block; min-width: 0; padding: 0; border: 0; background: none; text-align: left; white-space: nowrap; }
+.db-tile::before { content: ''; position: absolute; z-index: -1; inset: -5px -8px; border-radius: var(--uep-hm-r-tile); transition: background-color var(--uep-hm-fast); }
+.db-tile:hover::before { background: var(--uep-hm-fill); }
+.db-tile + .db-tile::after { content: ''; position: absolute; inset: 0 auto 0 -9px; border-left: 1px solid var(--uep-hm-line); }
+.db-name { display: flex; align-items: center; gap: 6px; line-height: 20px; }
+.db-name b { overflow: hidden; text-overflow: ellipsis; }
+.db-name i { flex: none; width: 10px; height: 10px; margin-left: auto; border-radius: var(--uep-ik-r-slim); }
+.db-figure { display: flex; align-items: baseline; gap: 5px; overflow: hidden; color: var(--uep-hm-sub); line-height: 27px; white-space: nowrap; }
+.db-figure strong { color: var(--uep-hm-ink); font: var(--uep-weight-semibold) 21px/27px var(--uep-font-title); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.db-figure b { margin-left: auto; color: var(--uep-hm-ink); font-size: 15px; }
+.db-second { display: flex; justify-content: space-between; gap: 6px; overflow: hidden; color: var(--uep-hm-sub); line-height: 18px; }
+.db-split { display: flex; gap: 2px; height: 12px; margin-top: 8px; border-radius: var(--uep-radius-pill); background: var(--uep-ik-off); overflow: hidden; }
+.db-split i { transition: width var(--uep-mo-chart) var(--uep-ease-calm); }
+
+/* ---- The month ---- */
+.db-plan { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; color: var(--uep-hm-sub); white-space: nowrap; }
+.db-plan p { display: flex; justify-content: space-between; gap: 8px; }
+.db-plan b:not(.is-late) { color: var(--uep-hm-ink); }
+.db-track { position: relative; display: block; height: 12px; margin: 3px 0; border-radius: var(--uep-radius-pill); background: var(--uep-ik-off); }
+.db-track i { position: absolute; inset: 0 auto 0 0; border-radius: var(--uep-radius-pill); background: var(--db-done); transition: width var(--uep-mo-chart) var(--uep-ease-calm); }
+.db-track u { position: absolute; inset-block: -4px; width: 3px; translate: -50% 0; border-radius: var(--uep-ik-r-line); background: var(--db-ink); }
+.db-page .ik-card.is-steps { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 0 3px; padding-bottom: 0; overflow: hidden; }
+.db-page .is-steps > :is(button, div) { display: flex; flex-direction: column; min-width: 0; padding: 0; border: 0; background: none; text-align: left; line-height: 20px; }
+.db-page .is-steps > .ik-note { grid-column: 1 / -1; padding-bottom: 10px; }
+.is-steps u { color: var(--uep-hm-sub); font-size: 17px; font-weight: var(--uep-weight-semibold); }
+.db-level { position: relative; height: clamp(38px, 6.6vh, 72px); margin-top: 6px; }
+.db-level i { position: absolute; inset-inline: 0; min-height: 3px; border-radius: var(--uep-ik-r-bar); transition: bottom var(--uep-mo-chart) var(--uep-ease-calm), height var(--uep-mo-chart) var(--uep-ease-calm), filter var(--uep-hm-fast); }
+.is-steps button:hover i { filter: brightness(.94); }
+
+/* ---- The two charts ---- */
+.db-key { flex: none; width: 10px; height: 10px; border-radius: var(--uep-ik-r-slim); }
+.db-key:is(.is-plan, .is-line-air, .is-line-done) { width: 14px; height: 3px; border-radius: var(--uep-ik-r-line); }
+.db-key.is-plan { background: var(--db-ink); }
+.db-key.is-line-air { background: var(--db-mid); }
+.db-key.is-line-done { background: var(--db-done); }
+.ik-key.is-dt-air { background: var(--uep-ik-basket); }
+.ik-key.is-dt-done { background: var(--uep-hm-yellow); }
+.ik-key.is-dt-gap { background: var(--uep-ik-none); }
+.db-page .is-gap > .ik-legend b { color: var(--uep-hm-ink); }
+.db-page .ik-col[aria-pressed='true'], .db-page .ik-col[aria-pressed='true']:hover { background: var(--uep-ik-off); }
+.db-page .ik-col[aria-pressed='true'] > .ik-mon { padding: 0; background: none; }
+.db-pair { position: relative; width: min(42px, 66%); height: 100%; }
+.is-few .db-pair { width: 84px; }
+.db-pair i { position: absolute; bottom: 0; width: 47%; border-radius: var(--uep-ik-r-slim) var(--uep-ik-r-slim) 0 0; transition: height var(--uep-mo-chart) var(--uep-ease-calm); }
+.db-pair .is-done { right: 0; }
+.db-pair u { position: absolute; right: -6%; width: 60%; height: 3px; background: var(--db-ink); }
+.db-pair u.is-later { background: var(--db-low); }
+.db-pair b { position: absolute; right: -6%; width: 60%; display: flex; justify-content: center; margin-bottom: 4px; color: var(--uep-hm-sub); line-height: 16px; }
+.ik-col[aria-pressed='true'] .db-pair b.is-late { color: var(--uep-hm-late); }
+.ik-col:not([aria-pressed='true']) .db-pair b.is-late { color: var(--uep-hm-sub); }
+.db-page .ik-draw .db-band { fill: var(--uep-ik-off); }
+.db-page .ik-draw .db-line-air { stroke: var(--db-mid); stroke-width: 3; }
+.db-page .ik-draw .db-line-done { stroke: var(--db-done); stroke-width: 3; }
+.db-page .is-totals .ik-marks > b { color: var(--uep-hm-ink); font-size: 14px; }
+/* The chosen month lies over the band, under its number. */
+.db-page .is-totals .ik-col[aria-pressed='true'] { background: var(--uep-ik-track); }
+
+/* ---- Why problematic ---- */
+.db-reasons { --row: clamp(25px, 3.7vh, 38px); width: 100%; border-collapse: collapse; table-layout: fixed; }
+.db-reasons :is(th, td) { height: var(--row); padding: 0; font-weight: var(--uep-weight-regular); text-align: center; }
+.db-reasons thead th { height: 22px; color: var(--uep-hm-sub); line-height: 22px; white-space: nowrap; }
+.db-reasons tbody tr { position: relative; border-top: 1px solid var(--uep-hm-line); transition: background-color var(--uep-hm-fast); }
+.db-reasons tbody tr:hover { background: var(--uep-hm-fill); }
+.db-reasons tr > :first-child { width: 27.5%; text-align: left; }
+.db-reasons tr > :nth-child(2) { width: 6.5%; text-align: right; }
+.db-page .db-reasons button { display: grid; grid-template-columns: minmax(0, 104px) minmax(0, 1fr); align-items: center; gap: 12px; width: 100%; height: 100%; padding: 0; border: 0; background: none; font-weight: var(--uep-weight-semibold); text-align: left; }
+.db-reasons button::after { content: ''; position: absolute; inset: 0; }
+.db-reasons button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.db-reasons button i { display: block; height: 8px; border-radius: var(--uep-radius-pill); background: var(--db-ink); transition: width var(--uep-mo-chart) var(--uep-ease-calm); }
+.db-reasons td { position: relative; font-variant-numeric: tabular-nums; }
+.db-reasons td:nth-child(n + 3) i { --d: calc((var(--row) - 5px) * var(--size)); position: absolute; top: 50%; left: 42%; width: var(--d); height: var(--d); min-width: 4px; min-height: 4px; translate: -50% -50%; border-radius: var(--uep-radius-pill); }
+.db-reasons td:nth-child(n + 3) b { position: absolute; top: 50%; left: calc(42% + var(--row) / 2 + 3px); translate: 0 -50%; }
+.db-reasons .is-none b { color: var(--uep-hm-sub); font-weight: var(--uep-weight-regular); }
+
+/* The filter button says the year while nothing is chosen. */
+.xp-filter-button small { color: var(--uep-hm-sub); font-size: 13px; font-weight: var(--uep-weight-regular); }
+
+/* ---- Screen sizes ---- */
+@media (min-width: 1700px) { .db-page { --uep-ik-max: 1440px; } }
+@media (max-width: 1400px) {
+  .db-page .ik-card { padding-inline: 13px; }
+  .db-page .is-lead .db-second span + span { display: none; }
+}
+@media (max-width: 1180px) {
+  .db-board { flex: none; height: auto; grid-template-rows: none; grid-auto-rows: auto; }
+  .db-page .ik-card:is(.is-lead, .is-pending, .is-month, .is-steps, .is-gap, .is-progress) { grid-column: 1 / -1; }
+  .db-totals, .db-status { gap: var(--gap); }
+  .db-page .ik-card:is(.is-gap, .is-progress) { height: 240px; }
+  .db-page .is-reasons { overflow-x: auto; }
+  .db-reasons { min-width: 640px; }
+}
