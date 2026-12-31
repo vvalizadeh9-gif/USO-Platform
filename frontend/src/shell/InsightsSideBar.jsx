@@ -86,7 +86,7 @@ export default function InsightsSideBar({ app, activePage, counts = {}, home = '
   return (
     <aside className={`ik-side${look}`} aria-label="Side bar">
       <Link to="/home" className="ik-brand" aria-label="UEP Home">
-        <UepMark size={26} brand />
+        <UepMark size={26} yellow />
         <span>UEP</span>
       </Link>
       <nav aria-label="Main" ref={ref}>

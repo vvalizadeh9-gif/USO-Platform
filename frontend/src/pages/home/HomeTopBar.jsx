@@ -36,7 +36,7 @@ function ExportButton({ queues }) {
 export default function HomeTopBar({ user, apps, exportQueues, onSignOut, children }) {
   return (
     <header className="uh-top uep-chrome" data-testid="home-top-bar">
-      <Link to="/home" className="uh-brand" aria-label="UEP Home"><UepMark size={36} ink /></Link>
+      <Link to="/home" className="uh-brand" aria-label="UEP Home"><UepMark size={36} /></Link>
       {children}
       <span className="uh-spacer" />
       <GlobalSearch apps={apps} compact brief />

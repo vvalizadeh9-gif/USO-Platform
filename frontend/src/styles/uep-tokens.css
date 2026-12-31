@@ -593,8 +593,6 @@ body.dark {
   --uep-signin-band-under: #ffe88f;
   --uep-signin-on-band: #1a1a1a;
   --uep-signin-rule: #1a1a1a;
-  --uep-signin-mark-tile: #1a1a1a;
-  --uep-signin-mark-arc: #ffcc00;
   --uep-signin-soft: #fff6d1;
   --uep-signin-soft-hover: #ffedaa;
   --uep-signin-halo: #ffe07a;
@@ -640,7 +638,6 @@ body.dark {
   --uep-chrome-focus-ink: #202020;
   --uep-chrome-focus-halo: #f0f0f0;
   --uep-chrome-brand: #ffcb05;
-  --uep-chrome-brand-arc: #202020;
   --uep-chrome-brand-bg: #ffcb05;
   --uep-chrome-brand-ink: #202020;
   --uep-chrome-solid: #202020;

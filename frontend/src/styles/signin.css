@@ -100,8 +100,6 @@
   gap: var(--uep-space-12);
   color: var(--uep-on-brand);
 }
-.uep-signin-mark,
-.uep-signin-curtain-mark { --uep-on-brand: var(--uep-signin-mark-tile); --uep-accent: var(--uep-signin-mark-arc); }
 .uep-signin-mark { flex: none; width: var(--uep-signin-logo-size); height: var(--uep-signin-logo-size); }
 .uep-signin-wordmark {
   font-family: var(--uep-font-title);

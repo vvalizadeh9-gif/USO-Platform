@@ -2,7 +2,7 @@ import { Component, useState } from 'react'
 import api from '../api/client'
 import { isChunkLoadError } from '../lib/lazyPage'
 import Icon from './Icon'
-import BrandMark from './BrandMark'
+import UepMark from './UepMark'
 import FramedMessage from './insights-kit/FramedMessage'
 
 /**
@@ -114,7 +114,7 @@ function PageError({ errorId, newVersion }) {
 function AppError({ errorId }) {
   return (
     <div className="uep-error-app" role="alert">
-      <BrandMark />
+      <UepMark size={48} yellow />
       <h1 className="uep-error-title">UEP couldn&rsquo;t start</h1>
       <div className="uep-error-actions">
         <button type="button" className="btn btn-primary" onClick={reload}>

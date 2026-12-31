@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **UEP-119: the new UEP logo, Golden tower.** User note: "golden tower is confirmed"
+  - **One logo everywhere**: a golden telecom tower with its signal, in the style of the app icons. In the browser tab, side bar, Home, Explorer, sign-in, the error page and on the phone's home screen. Before, the browser tab and the error page still had two older blue signs.
+  - Small sizes have a simpler drawing, so it stays clear in the browser tab and the side bar.
+  - The Drive test app icon was cut off a little at the top. Fixed.
+  - **Deploy:** frontend image only; no migration, no environment change. A phone that already has UEP on its home screen may keep the old icon until UEP is added again.
+
 - **UEP-118: UEP's own icons.** User note: "it should be telecom base, exactly match with the data inside", "user must understand what is it in one shot"
   - **The eight apps have icons in full colour**: Home, Explorer, Drive test, Acceptance, Monthly plan, Insights, Data and Admin. The same drawing on Home, in the side bar, in the app launcher and on the phone.
   - **Every page has its own line icon** in the side bar, in one colour. The object says what the page is about (test car, health check clipboard, ministry, scales), and the badge what is done there (assign, review, send). Before, many pages shared a picture.
