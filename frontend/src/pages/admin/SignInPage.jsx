@@ -20,7 +20,7 @@ function Live({ form }) {
   const window = [form.notice_from && `From ${when(form.notice_from)}`, form.notice_to && `until ${when(form.notice_to)}`].filter(Boolean).join(' ')
   return (
     <section className="adm-live" aria-label="How the sign-in page looks">
-      <div className="adm-live-band"><BandWaves once /><span className="adm-live-mark"><UepMark size={32} brand /></span><strong>USO Enterprise Platform</strong><i /></div>
+      <div className="adm-live-band"><BandWaves once /><span className="adm-live-mark"><UepMark size={32} /></span><strong>USO Enterprise Platform</strong><i /></div>
       <motion.div layout className="adm-live-card">
         <b>Sign in</b>
         <AnimatePresence>

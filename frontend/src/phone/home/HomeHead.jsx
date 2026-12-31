@@ -20,7 +20,7 @@ export default function HomeHead({ title, note, file }) {
   return (
     <header className="pn-hero">
       <div>
-        <UepMark size={40} ink className="pn-mark" />
+        <UepMark size={40} className="pn-mark" />
         {file && <RoundButton line="download" label="Export" onClick={() => openSheet({ name: 'export', file })} />}
         {isOffered(user, FEATURE.EXPLORER) && <RoundButton line="search" label="Search sites" onClick={() => navigate('/explorer?find=1')} />}
         <button type="button" className="pn-round pn-me" aria-label="Your account" onClick={() => openSheet({ name: 'me' })}>{letter}</button>

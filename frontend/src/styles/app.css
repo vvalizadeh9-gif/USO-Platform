@@ -111,12 +111,6 @@ input, select, textarea { font-family: inherit; font-size: var(--uep-fs-body); }
   gap: 10px;
   padding: 4px 10px 16px;
 }
-/* The mark is an inline SVG (BrandMark.jsx) that paints its own tile. */
-.brand-mark {
-  display: block;
-  width: 27px; height: 27px;
-  flex-shrink: 0;
-}
 .brand-text { line-height: 16px; }
 .brand-text b {
   font-family: var(--uep-font-sans);

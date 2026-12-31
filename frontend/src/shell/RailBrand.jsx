@@ -13,7 +13,7 @@ export default function RailBrand({ apps, collapsed, onToggle }) {
   return (
     <div className="uep-rail-brand">
       <Link to="/home" className="uep-rail-logo" aria-label="UEP Home" data-tip="Home">
-        <UepMark brand size={22} />
+        <UepMark yellow size={22} />
         <span className="uep-rail-row-label">UEP</span>
       </Link>
       <button
