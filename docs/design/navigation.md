@@ -164,16 +164,18 @@ URL's `?tab=`, a list on it `?view=` (`lib/dtAppAddress.js`):
 
 | Section | Entry | Route | Views | Count |
 |---|---|---|---|---|
-| Health check | Assign | `/health-check?tab=assign` | | `hc_assign` |
-| | Results | `/health-check?tab=checks` | `decide`, `open`, `done` | `hc_review` |
-| Drive test | Assign | `/drive-test?tab=assign` | | `dt_assign` |
-| | Review | `/drive-test?tab=tests` | `review`, `with` | `dt_review` |
-| | Submissions | `/submissions` | `ready`, `batches`, `follow-up`, `no-ssv` (`villages` for a coordinator who only reads); a batch is `/submissions/batches/:number` | `submit_to_ict` |
-| Exceptions | Problematic | `/health-check?tab=remediation` | `all`, `moves` | `hc_reroutes` |
-| | History | `/drive-test?tab=history` | `sites`, `tests`, `checks`, `mine` | |
+| Health check | Assignment | `/health-check?tab=assign` | to assign, `history` (batches) | `hc_assign` |
+| | Review | `/health-check?tab=checks` | `decide`, `history` | `hc_review` |
+| Drive test | Assignment | `/drive-test?tab=assign` | to assign, `history` (batches) | `dt_assign` |
+| | Review | `/drive-test?tab=tests` | `review`, `history` | `dt_review` |
+| | Submissions | `/submissions` | `ready`, `batches` (`villages` for a coordinator who only reads); `follow-up` and `no-ssv` open them filtered; a batch is `/submissions/batches/:number` | `submit_to_ict` |
+| Sites | Problematic sites | `/health-check?tab=remediation` | `all`, `moves`, `history` | `hc_reroutes` |
+| | Site history | `/drive-test?tab=history` | `sites`, `mine` | |
 | Your work (contractor) | Health check | `/my-health-check` | | `hc_submit` |
 | | Drive tests | `/my-drive-tests` | | `dt_todo`, `dt_redo` |
-| | Submissions | `/my-submissions` | | |
+
+Page names only, no page icons, in rows of 36px (UEP-120). A contractor reads what went to
+ICT in Explorer; `/my-submissions` goes there.
 
 Older addresses go to the page they mean and keep `?q=` and late: `pool`,
 `basket`, `running`, `review`, `results`, `reroutes`, `history`, `dt-assign`

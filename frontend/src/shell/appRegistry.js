@@ -25,7 +25,7 @@ export const DATA_NEED = {
 export const SYSTEM_NEED = { any: [F.SYSTEM_HEALTH, F.AUDIT_LOG] }
 
 /**
- * @typedef {'rollout' | 'planning' | 'insights' | 'platform'} AppGroup
+ * @typedef {'rollout' | 'reports' | 'setup'} AppGroup
  * @typedef {import('../components/icons').IconName} IconName
  *
  * @typedef {object} AppPage
@@ -63,9 +63,8 @@ export const SYSTEM_NEED = { any: [F.SYSTEM_HEALTH, F.AUDIT_LOG] }
 /** @type {{ id: AppGroup, label: string }[]} */
 export const APP_GROUPS = [
   { id: 'rollout', label: 'Rollout' },
-  { id: 'planning', label: 'Planning' },
-  { id: 'insights', label: 'Insights' },
-  { id: 'platform', label: 'Platform' },
+  { id: 'reports', label: 'Reports' },
+  { id: 'setup', label: 'Setup' },
 ]
 
 /** Home is not an app; the launcher shows it first, from here. */
@@ -86,7 +85,7 @@ export const APPS = Object.freeze([
     name: 'Explorer',
     description: 'Every site and village and its full record',
     icon: 'explorer',
-    group: 'rollout',
+    group: 'reports',
     need: F.EXPLORER,
     pages: [{ id: 'explorer', label: 'Explorer', route: '/explorer' }],
   },
@@ -134,17 +133,16 @@ export const APPS = Object.freeze([
         icon: 'submissions', tile: '--uep-app-drive-test',
       },
       {
-        id: 'remediation', section: 'Exceptions', label: 'Problematic sites', route: '/health-check?tab=remediation', need: F.HC_PROBLEMATIC, queues: ['hc_reroutes'],
+        id: 'remediation', section: 'Sites', label: 'Problematic sites', route: '/health-check?tab=remediation', need: F.HC_PROBLEMATIC, queues: ['hc_reroutes'],
         icon: 'problematic', tile: '--uep-app-monthly-plan',
         also: ['/health-check?tab=reroutes'],
       },
       {
-        id: 'history', section: 'Exceptions', label: 'History', route: '/drive-test?tab=history', need: F.DT_HISTORY,
+        id: 'history', section: 'Sites', label: 'Site history', route: '/drive-test?tab=history', need: F.DT_HISTORY,
         icon: 'history', tile: '--uep-app-data',
         also: ['/health-check?tab=history', '/drive-test?tab=done'],
       },
       { id: 'in-progress', section: 'Your work', label: 'Drive tests', route: '/my-drive-tests', need: F.MY_DRIVE_TESTS, queues: ['dt_todo', 'dt_redo'], icon: 'drive-test', tile: '--uep-app-drive-test' },
-      { id: 'my-submissions', section: 'Your work', label: 'Submissions', route: '/my-submissions', need: F.MY_SUBMISSIONS, icon: 'submissions', tile: '--uep-app-drive-test' },
       // A fix is health-check remediation, so it lives here. A category owner
       // sees this page and no other in the rail.
       { id: 'fixes', label: 'Fix queue', route: '/my-fix-queue', need: F.FIX_QUEUE, queues: ['hc_fixes'], icon: 'fix-queue', tile: '--uep-app-monthly-plan' },
@@ -182,12 +180,12 @@ export const APPS = Object.freeze([
     description: 'Internal and contractor PIP',
     icon: 'monthly-plan',
     tint: '--uep-app-monthly-plan-tint',
-    group: 'planning',
+    group: 'rollout',
     need: canOpenMonthlyPlan,
     pages: [
       // Next month is the page's default (no ?tab=): the PM's board, and a
       // coordinator's or contractor's own numbers. Old tabs still land on it.
-      { id: 'plans', label: 'Next month', route: '/monthly-plan', queues: ['plans_approve', 'pip_answer', 'plan_submit'], also: ['/monthly-plan?tab=plans', '/monthly-plan?tab=approvals', '/monthly-plan?tab=internal'], icon: 'next-month' },
+      { notFor: ['Viewer'], id: 'plans', label: 'Next month', route: '/monthly-plan', queues: ['plans_approve', 'pip_answer', 'plan_submit'], also: ['/monthly-plan?tab=plans', '/monthly-plan?tab=approvals', '/monthly-plan?tab=internal'], icon: 'next-month' },
       { id: 'run', label: 'This month', route: '/monthly-plan?tab=run', need: F.MONTHLY_PLAN_QUEUE, icon: 'this-month' },
       { id: 'history', label: 'History', route: '/monthly-plan?tab=history', need: F.INTERNAL_PIP, icon: 'history' },
     ],
@@ -197,7 +195,7 @@ export const APPS = Object.freeze([
     name: 'Insights',
     description: 'Dashboards, performance and gaps',
     icon: 'insights',
-    group: 'insights',
+    group: 'reports',
     // No app-level list: each page names its roles, so a role with none of
     // them (Admin, the problem-category owners) has no Insights at all.
     // UEP-48: a flat list. Roles performance's tabs are pages of their own;
@@ -213,10 +211,8 @@ export const APPS = Object.freeze([
       { id: 'map', label: 'Map', route: '/reports/map', need: F.INSIGHTS_MAP, icon: 'map', description: 'ICT and CRA approval on the map' },
       { id: 'activity', label: 'Activity', route: '/reports/activity', need: F.INSIGHTS_ACTIVITY, icon: 'activity', description: 'The work done, day by day' },
       { id: 'ranking', label: 'Ranking', route: '/reports/ranking', need: F.INSIGHTS_RANKING, icon: 'ranking', description: 'Quantity, percentage and grade, league by league' },
-      {
-        id: 'gaps', label: 'Lifecycle gaps', route: '/reports/gaps', need: F.LIFECYCLE_GAPS, icon: 'gaps',
-        description: 'Where approvals are still waiting',
-      },
+      // On the computer a view of Status, Missing approvals; its own page for who has no Status.
+      { id: 'gaps', label: 'Lifecycle gaps', route: '/reports/gaps', need: F.LIFECYCLE_GAPS, icon: 'gaps', inside: F.INSIGHTS_STATUS, description: 'Where approvals are still waiting' },
       { id: 'contractors', label: 'Contractors', route: '/reports/contractors', need: F.INSIGHTS_CONTRACTORS, icon: 'contractors', computerOnly: true, description: 'Progress, late work and months of each contractor' },
       { id: 'budget', label: 'Budget', route: '/reports/budget', need: F.INSIGHTS_BUDGET, icon: 'budget', description: 'Allocated budget against assigned, used, accepted and depreciated' },
     ],
@@ -226,20 +222,19 @@ export const APPS = Object.freeze([
     name: 'Data',
     description: 'Imports and reconciliation',
     icon: 'data',
-    group: 'platform',
+    group: 'setup',
     pages: [
       // UEP-84: the Data page takes every file. It, and the pages below, are
       // PM's and Viewer's way in to Admin's pages; whoever has the Admin app
       // finds them there instead.
       { id: 'files', label: 'Files', route: '/admin/data', need: DATA_NEED, adminDuplicate: true, icon: 'files' },
       { id: 'cpm-validate', label: 'CPM changes', route: '/admin', exact: true, need: TODAY_NEED, queues: ['cpm_changes'], adminDuplicate: true, icon: 'cpm-changes' },
-      { id: 'sla-policies', label: 'SLA', route: '/admin/sla', need: F.SLA_POLICIES, adminDuplicate: true, icon: 'sla' },
-      { id: 'province-assignments', label: 'Provinces', route: '/admin/people?view=provinces', need: F.PROVINCE_ASSIGNMENTS, adminDuplicate: true, icon: 'provinces' },
-      { id: 'assignment-owner', label: 'Assignment owner', route: '/admin/people?view=owner', need: F.ASSIGNMENT_OWNER, adminDuplicate: true, icon: 'assignment-owner' },
-      { id: 'contractors', label: 'Contractors', route: '/admin/contractors', need: F.CONTRACTORS, adminDuplicate: true, icon: 'contractors' },
-      { id: 'access', label: 'Access', route: '/admin/people?view=access', need: F.ACCESS, adminDuplicate: true, icon: 'access' },
-      { id: 'reasons', label: 'Reasons', route: '/admin/reasons', need: F.REASONS, adminDuplicate: true, icon: 'reasons' },
-      { id: 'system-health', label: 'System', route: '/admin/system', need: SYSTEM_NEED, adminDuplicate: true, icon: 'system' },
+      { notFor: ['Viewer'], id: 'sla-policies', label: 'SLA', route: '/admin/sla', need: F.SLA_POLICIES, adminDuplicate: true, icon: 'sla' },
+      // One page with three views: provinces, assignment owner, access.
+      { id: 'province-assignments', label: 'Provinces and access', route: '/admin/people', need: PEOPLE_NEED, notFor: ['Viewer'], adminDuplicate: true, icon: 'provinces' },
+      { notFor: ['Viewer'], id: 'contractors', label: 'Contractors', route: '/admin/contractors', need: F.CONTRACTORS, adminDuplicate: true, icon: 'contractors' },
+      { notFor: ['Viewer'], id: 'reasons', label: 'Reasons', route: '/admin/reasons', need: F.REASONS, adminDuplicate: true, icon: 'reasons' },
+      { notFor: ['Viewer'], id: 'system-health', label: 'System', route: '/admin/system', need: SYSTEM_NEED, adminDuplicate: true, icon: 'system' },
       // UEP-48: PM and Viewer read Admin › User activity from here, as they
       // do Access and System health.
       { id: 'user-activity', label: 'User activity', route: '/admin/activity', need: F.USER_ACTIVITY, adminDuplicate: true, icon: 'user-activity' },
@@ -250,7 +245,7 @@ export const APPS = Object.freeze([
     name: 'Admin',
     description: 'Users, reference data and settings',
     icon: 'admin',
-    group: 'platform',
+    group: 'setup',
     // The Admin app is for whoever administers something; the pages PM and
     // Viewer have are listed under Data.
     need: { any: [F.ADMIN_OVERVIEW, F.USERS, [F.CPM_IMPORT, 'edit'], F.PROBLEM_CATEGORIES, F.AUDIT_LOG] },
@@ -274,7 +269,7 @@ const offered = (need, user) => meets(user, need, { offered: true })
  * the signed-in user (with `access` from GET /me/access). */
 export function appsFor(user) {
   const apps = APPS.filter((app) => offered(app.need, user))
-    .map((app) => ({ ...app, pages: app.pages.filter((p) => offered(p.need, user)) }))
+    .map((app) => ({ ...app, pages: app.pages.filter((p) => offered(p.need, user) && !(p.inside && offered(p.inside, user)) && !p.notFor?.includes(user?.role?.name)) }))
     .filter((app) => app.pages.length > 0)
   // A page that is also in the Admin app is listed under Data only for someone who has no Admin app.
   const adminRoutes = new Set((apps.find((x) => x.id === 'admin')?.pages || []).map((p) => splitRoute(p.route).path))
@@ -380,3 +375,9 @@ export function appCount(app, counts) {
 
 /** Where an app opens: its first page. */
 export const appRoute = (app) => app.route || app.pages[0].route
+
+/** Apps under their group's heading, in the groups' order; empty groups leave. */
+export function groupApps(entries, groupOf = (app) => app.group) {
+  return APP_GROUPS.map((group) => ({ ...group, items: entries.filter((e) => groupOf(e) === group.id) }))
+    .filter((group) => group.items.length > 0)
+}

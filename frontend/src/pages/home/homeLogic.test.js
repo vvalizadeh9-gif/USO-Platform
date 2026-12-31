@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  ageBar, cardSections, lateByApp, openUrl, ownTotal, rowCount, rowStatus, statusLabel, statusParts, unitFor,
+  ageBar, cardSections, openUrl, ownTotal, rowCount, rowStatus, statusLabel, statusParts, unitFor,
 } from './homeLogic'
 
 const TOTALS = { todo: 20, todo_late: 4, todo_due_soon: 6, todo_on_time: 10, todo_no_date: 0 }
@@ -71,15 +71,13 @@ describe('a queue row', () => {
   })
 })
 
-describe('what a card and the Apps list add up', () => {
+describe('what a card adds up', () => {
   const groups = [
     { key: 'drive_test', tickets: [ticket(), ticket({ late: 5 }), ticket({ holder: 'others', late: 9 })] },
     { key: 'acceptance', tickets: [ticket({ holder: 'others', late: 7 })] },
   ]
   it('counts only the viewer’s own items', () => {
     expect(ownTotal(groups[0].tickets)).toBe(20)
-    expect(lateByApp(groups)).toEqual({ 'drive-test': 7, acceptance: 0 })
-    expect(lateByApp(undefined)).toEqual({})
   })
 })
 

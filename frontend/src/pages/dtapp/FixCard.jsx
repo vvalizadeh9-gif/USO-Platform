@@ -4,9 +4,7 @@ import Reveal from '../../components/work-kit/Reveal'
 import WorkCard from '../../components/work-kit/WorkCard'
 import { CardBody, CardButtons, Note, SiteHead } from './CardParts'
 import { Chip, Fa, Facts } from './cells'
-import SiteHistory from './SiteHistory'
 import { plural } from './words'
-import { provinceName } from '../../lib/provinceNames'
 
 const LEAST_NOTE = 3
 
@@ -34,7 +32,7 @@ function MoveRequest({ fix, team, busy, readOnly, onAnswer }) {
           ) : (
             <>
               <button type="button" className="ik-second-button" disabled={busy} onClick={() => onAnswer(fix, false)}>Keep</button>
-              <button type="button" className="ik-second-button" disabled={busy} onClick={() => setSure(true)}>Move</button>
+              <button type="button" className="ik-main-button" disabled={busy} onClick={() => setSure(true)}>Move to {to}</button>
             </>
           )}
         </span>
@@ -55,9 +53,9 @@ export default function FixCard({ fix, team, allowed, others, busy, readOnly, on
     ? { back: { label: 'Back', onClick: () => setAsking(false) }, main: { label: 'Mark fixed', busy, disabled: note.trim().length < LEAST_NOTE, onClick: () => onFixed(fix, note.trim()) } }
     : { main: { label: `Mark fixed for ${team}`, onClick: () => setAsking(true) } }
   return (
-    <WorkCard label={`Fix of ${fix.site_code}`} className="dta-act is-tall" head={<SiteHead site={fix}><Due fix={fix} allowed={allowed} /></SiteHead>}
-      foot={!readOnly && <CardButtons {...buttons} />}>
-      <CardBody label="Problem and history">
+    <WorkCard label={`Fix of ${fix.site_code}`} className="dta-act" head={<SiteHead site={fix} history><Due fix={fix} allowed={allowed} /></SiteHead>}
+      foot={!readOnly && (!fix.move || asking) && <CardButtons {...buttons} />}>
+      <CardBody label="Problem">
         {asking ? (
           <Reveal>
             <TextArea label="What was done?" rows={4} maxLength={1000} placeholder="Power is back, link repaired" value={note} onChange={setNote} />
@@ -65,10 +63,8 @@ export default function FixCard({ fix, team, allowed, others, busy, readOnly, on
           </Reveal>
         ) : (
           <>
-            <Facts facts={[['Owning team', team], ['Province', provinceName(fix.province)], ['Problem', fix.category], ['Technology', (fix.technologies || []).join(', ')]]} />
+            <Facts facts={[['Problem', fix.category], ['Technology', (fix.technologies || []).join(', ')]]} />
             {fix.move && <MoveRequest fix={fix} team={team} busy={busy} readOnly={readOnly} onAnswer={onAnswer} />}
-            <h3 className="dta-label">What happened</h3>
-            <SiteHistory workItemId={fix.work_item_id} path={false} version={fix.move ? 'asked' : ''} />
           </>
         )}
       </CardBody>

@@ -145,14 +145,6 @@
 .pl-history { --name: 74px; --sum: 58px; flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 19px 13px; }
 .pl-history-plot { flex: 1; min-height: 0; display: flex; padding-left: var(--name); }
 .pl-history-plot > p { align-self: flex-end; width: var(--sum); font-weight: var(--uep-weight-medium); line-height: 21px; text-align: end; }
-.pl-year { flex: none; width: 100%; margin-top: 4px; border-spacing: 0; border-collapse: separate; table-layout: fixed; font-variant-numeric: tabular-nums; }
-.pl-year :is(th, td) { height: 26px; padding: 0; border-top: 1px solid var(--uep-hm-line); font-size: 13px; text-align: center; }
-.pl-year .is-name { width: var(--name); }
-.pl-year .is-sum { width: var(--sum); }
-.pl-year th:first-child { color: var(--uep-hm-sub); font-weight: var(--uep-weight-medium); text-align: start; }
-.pl-year :is(th, td):last-child:not(:first-child) { text-align: end; }
-.pl-year .is-at { background: var(--uep-ik-chosen); }
-.pl-year .is-bad { color: var(--uep-hm-late); font-weight: var(--uep-weight-semibold); }
 
 /* ---- 4. Screen sizes ---- */
 [data-uep-motion='reduce'] .pb-page * { animation: none; transition: none; }
@@ -164,10 +156,16 @@
   .pl-page .wk-rows .pl-c-share { width: 52%; }
   .pl-history { --name: 64px; --sum: 48px; }
 }
-@media (max-height: 800px) { .pl-year :is(th, td) { height: 22px; } }
-@media (max-height: 660px) { .pl-year :is(th, td) { height: 19px; } }
 @media (max-width: 1000px) { .pl-history-plot { flex: none; height: 208px; } }
 @media (max-width: 560px) {
   .pl-page .ik-head { height: auto; flex-wrap: wrap; }
   .pl-page .ik-filters { flex-wrap: wrap; margin-left: 0; }
 }
+
+.pl-history-plot { padding-left: 0; }
+.pl-month { flex: none; display: flex; align-items: center; gap: 26px; margin: 10px 0 0; padding: 10px 16px; border-radius: var(--uep-hm-r-box); background: var(--uep-hm-fill); font-variant-numeric: tabular-nums; }
+.pl-month dt { color: var(--uep-hm-sub); font-size: 13px; }
+.pl-month dd { margin: 0; font-weight: var(--uep-weight-semibold); }
+.pl-month .is-name { min-width: 78px; }
+.pl-month .is-sum { margin-inline-start: auto; text-align: end; }
+.pl-month .is-bad { color: var(--uep-hm-late); }

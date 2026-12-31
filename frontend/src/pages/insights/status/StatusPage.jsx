@@ -10,6 +10,7 @@ import { useFetch } from '../../drivetest/dashboard/hooks'
 import DetailsPanel from './DetailsPanel'
 import Filters from './Filters'
 import HoldersView from './HoldersView'
+import { GapsBoard } from '../gaps/GapsPage'
 import NationalView from './NationalView'
 import StatusBones from './StatusBones'
 import Totals from './Totals'
@@ -37,22 +38,24 @@ export default function StatusPage() {
   const { busy, save } = useFileExport()
   const mayExport = can(user, FEATURE.EXPORTS)
   const exportScope = () => save('/kpi/status.xlsx', scopeParams, 'status-villages.xlsx')
+  const missing = view === 'missing'
+  const exportGaps = () => save('/gaps/export.xlsx', {}, 'UEP-Lifecycle-gaps.xlsx')
   const exportSelection = (params) => save('/kpi/status/panel/villages.xlsx', params, 'status-villages.xlsx')
 
   return (
     <InsightsPage
       title="Status"
-      switcher={<WordSwitch label="View" options={viewsFor(own)} value={view} onChange={page.setView} />}
-      filters={<Filters own={own} ownName={data?.scope.label} scope={scope} setScope={page.setScope} />}
-      onExport={mayExport ? exportScope : undefined}
+      switcher={<WordSwitch label="View" options={viewsFor(own, can(user, FEATURE.LIFECYCLE_GAPS))} value={view} onChange={page.setView} />}
+      filters={!missing && <Filters own={own} ownName={data?.scope.label} scope={scope} setScope={page.setScope} />}
+      onExport={mayExport ? missing ? exportGaps : exportScope : undefined}
       exporting={busy}
     >
       {error && <InsightsFailed error={error} what="Status" onRetry={reload} />}
       {!error && !data && <StatusBones />}
       {!error && data && (
         <>
-          <Totals chain={data.chain} own={own} slim={view !== 'why'} onOpen={setDrill} />
-          <View data={data} page={page} own={own} scopeParams={scopeParams} comparer={canCompare(user)} onOpen={setDrill} />
+          {!missing && <Totals chain={data.chain} own={own} slim onOpen={setDrill} />}
+          {view === 'missing' ? <GapsBoard asked={page.lens} /> : <View data={data} page={page} own={own} scopeParams={scopeParams} comparer={canCompare(user)} onOpen={setDrill} />}
         </>
       )}
       {drill && (

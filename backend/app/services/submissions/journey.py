@@ -5,19 +5,19 @@ from __future__ import annotations
 
 from datetime import date
 
-from sqlalchemy import func
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.models.submission import SubmissionBatch, SubmissionItem
+from app.models.submission import LETTERS, SubmissionBatch, SubmissionItem
 from app.models.workitem import Village
-from app.services.submissions import follow_up
+from app.services.submissions import batches, follow_up
 
 
 def _letter(batch: SubmissionBatch | None, kind: str) -> dict | None:
     if batch is None:
         return None
-    no, when = getattr(batch, f"{kind}_letter_no"), getattr(batch, f"{kind}_letter_date")
-    return {"no": no, "date": when} if (no or when) else None
+    letter = batches.letters_of(batch)[kind]
+    return letter if any(letter.values()) else None
 
 
 def site_sends(db: Session, work_item_id: int) -> list[dict]:
@@ -48,6 +48,22 @@ def site_sends(db: Session, work_item_id: int) -> list[dict]:
         })
     out.sort(key=lambda s: s["sent_at"] or date.max)
     return out
+
+
+def last_letters(db: Session, village_ids: list[int]) -> dict[int, dict]:
+    """The letters each village went with, and the day it left MTN. A village
+    found only in Mojri has the day alone."""
+    if not village_ids:
+        return {}
+    rows = db.execute(
+        select(SubmissionItem.village_id, SubmissionItem.sent_at, SubmissionBatch)
+        .outerjoin(SubmissionBatch, SubmissionItem.batch_id == SubmissionBatch.id)
+        .where(SubmissionItem.village_id.in_(village_ids), follow_up.is_sent())
+    ).all()
+    return {
+        village_id: {"sent_on": sent_at, **{kind: _letter(batch, kind) for kind in LETTERS}}
+        for village_id, sent_at, batch in rows
+    }
 
 
 def first_sent(sends: list[dict]) -> date | None:

@@ -180,7 +180,7 @@ export const hcBatches = {
 export const hcAssignments = hcBatches.rows.map((row) => ({
   id: row.id, code: row.code, contractor_id: row.contractor_id, contractor: row.contractor, assigned_by: row.assigned_by,
   created_at: row.assigned_at, due_at: row.due_at, task_count: row.sites, sites_ready: row.counts.ready,
-  sites_not_ready: row.counts.not_ready, sites_pending: row.counts.pending,
+  sites_not_ready: row.counts.not_ready, sites_pending: row.counts.pending, aging_days: 3,
   site_codes: Array.from({ length: row.sites }, (_, j) => `HC${row.id}-${j}`),
 }))
 export const hcAssignmentDetail = (id) => ({
@@ -188,6 +188,7 @@ export const hcAssignmentDetail = (id) => ({
   tasks: hcBatchDetail(id).site_rows.map((site) => ({
     id: site.task_id, work_item_id: site.work_item_id, site_code: site.site_code, province: site.province,
     round_no: site.round, overall_result: site.result,
+    technologies: site.not_normal.map((why) => ({ technology: why.technology, result: 'Not normal', reason_category: site.reason_categories[0], comment: why.comment })),
   })),
 })
 

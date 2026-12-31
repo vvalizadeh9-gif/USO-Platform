@@ -4,13 +4,15 @@ import { InsightsFailed } from '../../components/insights-kit/PageStates'
 import NoAccess from '../../components/NoAccess'
 import { useAuth } from '../../context/AuthContext'
 import CorrectPanel from './correct/CorrectPanel'
-import { nextStep, workflowActions } from './explorerModel'
+import { nextStep, stageOf, workflowActions } from './explorerModel'
 import { staleList } from './listModel'
 import SiteHeader from './SiteHeader'
 import SiteJourney from './SiteJourney'
 import SitePanel from './SitePanel'
 import SitePassport from './SitePassport'
+import useSiteHistory from './useSiteHistory'
 import useSiteRecord from './useSiteRecord'
+import VillageTable from './VillageTable'
 
 const Bones = () => (
   <>
@@ -35,17 +37,21 @@ function SitePage({ siteId, record, reload }) {
   const [lit, setLit] = useState(linked)
   useEffect(() => setLit(linked), [linked])
   const [panel, setPanel] = useState(null)
+  const history = useSiteHistory(record, true)
   const step = nextStep(workflowActions(user, record.workflow), record)
   const showLetter = (letter) => setPanel({ kind: 'letter', letter })
   return (
     <>
       <SiteHeader siteId={siteId} record={record} onHistory={() => setPanel({ kind: 'history' })}
-        onCorrect={record.may_correct ? () => setPanel({ kind: 'correct' }) : undefined}
+        onCorrect={record.may_correct ? () => setPanel({ kind: 'correct', part: stageOf(record.status) === 'acceptance' ? 'ict' : 'dt' }) : undefined}
         step={step} onStep={() => setPanel({ kind: 'send' })} />
       <SitePassport record={record} lit={lit} onLight={setLit} onMore={() => setPanel({ kind: 'villages' })} />
-      <SiteJourney record={record} lit={lit} onLetter={showLetter} onHistory={(village) => setPanel({ kind: 'history', village })} />
-      {panel?.kind === 'correct' && <CorrectPanel ids={[record.id]} village={record.villages.find((v) => v.code === lit)?.id} onClose={() => setPanel(null)} onSaved={() => { staleList(); setPanel(null); reload() }} />}
-      <SitePanel record={record} panel={panel?.kind === 'correct' ? null : panel} onChange={setPanel}
+      <SiteJourney record={record} history={history} onModify={record.may_correct ? (part) => setPanel({ kind: 'correct', part }) : undefined} onSsv={() => setPanel({ kind: 'ssv' })} />
+      {record.acceptance_started && record.villages.length > 0 && (
+        <VillageTable villages={record.villages} letters={record.letters} lit={lit} onLetter={showLetter} onHistory={(village) => setPanel({ kind: 'history', village })} />
+      )}
+      {panel?.kind === 'correct' && <CorrectPanel part={panel.part} ids={[record.id]} village={record.villages.find((v) => v.code === lit)?.id} onClose={() => setPanel(null)} onSaved={() => { staleList(); setPanel(null); reload() }} />}
+      <SitePanel record={record} history={history} panel={panel?.kind === 'correct' ? null : panel} onChange={setPanel}
         onDone={() => { setPanel(null); reload() }} />
     </>
   )

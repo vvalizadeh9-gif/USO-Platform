@@ -73,6 +73,8 @@ function Board({ data, page, isContractor, onOpen, paused }) {
   const oneContractor = isContractor || scope.contractorId != null
   const [view, setView] = useState('month')
   const [picked, setPicked] = useState(null)
+  // One month as steps: opened by a press on that month.
+  const [monthOpen, setMonthOpen] = useState(false)
   const progress = useFetch('/acceptance/progress', { ...scopeParams(scope), year: scope.year ?? data.today.year }, !allYears)
   const plans = progress.fresh ? progress.data : null
 
@@ -97,15 +99,20 @@ function Board({ data, page, isContractor, onOpen, paused }) {
   const past = data.status_today_only
   const openLeft = () => onOpen(line ? { ...line.open, name: line.openName ?? line.name } : { root: 'remaining', base: [], today: true, name: 'Remaining' })
 
+  const pickMonth = (i) => {
+    setMonthOpen(!(monthOpen && i === focus))
+    setMonth(periodKey(periods[i]))
+  }
+
   return (
     <>
       <Totals data={data} stream={stream} unit={unit} onOpen={onOpen} />
       <div className="ik-board" data-testid="acc-dashboard">
         <TrendCard model={model} stream={stream} allYears={allYears} canSeeGap={!isContractor} view={view} onView={setView}
-          focus={allYears ? -1 : focus} onPick={(i) => (allYears ? setYear(String(periods[i].year)) : setMonth(periodKey(periods[i])))}
+          focus={allYears || !monthOpen ? -1 : focus} onPick={(i) => (allYears ? setYear(String(periods[i].year)) : pickMonth(i))}
           undated={!allYears && !hasDatedApprovals(periods, stream)} />
-        <MonthCard month={shown} stream={stream} unit={unit} basket={oneContractor} canPrev={focus > 0} canNext={focus < periods.length - 1}
-          onStep={step} onOpenAccepted={() => onOpen({ root: 'approved', base: [], period: periodKey(shown), name: `${streamOf(stream).done}, ${shown.label}` })} />
+        {monthOpen && <MonthCard month={shown} stream={stream} unit={unit} basket={oneContractor} onClose={() => setMonthOpen(false)} canPrev={focus > 0} canNext={focus < periods.length - 1}
+          onStep={step} onOpenAccepted={() => onOpen({ root: 'approved', base: [], period: periodKey(shown), name: `${streamOf(stream).done}, ${shown.label}` })} />}
         <WaitingCard waiting={waitingOf(data, stream, unit, line)} line={line} stream={stream} unit={unit} past={past} onClear={clearPick} onOpen={openLeft} />
         <CausesCard causes={causes} picked={picked} unit={unit} past={past}
           onPick={(key) => setPicked(key === picked ? null : key)} onOpen={() => onOpen({ ...causes.open, name: causes.openName })} />

@@ -41,8 +41,8 @@ export function Choices({ label, options, value, onChange }) {
   )
 }
 
-/** The two buttons at the foot of a card. `back` may be left out. */
-export function CardButtons({ back, main }) {
+/** The two buttons at the foot of a card. `back` may be left out; `isBackMain` when it is the one to expect. */
+export function CardButtons({ back, main, isBackMain = false }) {
   const button = ({ label, busy, ...rest }, className) => <button type="button" className={className} aria-busy={busy || undefined} {...rest} disabled={rest.disabled || busy}>{label}</button>
-  return <span className="dta-do is-wide">{back && button(back, 'ik-second-button')}{button(main, 'ik-main-button')}</span>
+  return <span className="dta-do is-wide">{back && button(back, isBackMain ? 'ik-main-button' : 'ik-second-button')}{button(main, isBackMain ? 'ik-second-button' : 'ik-main-button')}</span>
 }

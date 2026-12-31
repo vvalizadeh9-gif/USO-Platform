@@ -64,7 +64,7 @@ export default function SitesHistory({ views, find: firstFind = '' }) {
   const isFiltered = Boolean(find || rejected)
 
   return (
-    <DtAppPage title="History" views={views} load={list} onExport={onExport} exporting={exporting} exportOff={!rows.length}
+    <DtAppPage title="Site history" views={views} load={list} onExport={onExport} exporting={exporting} exportOff={!rows.length}
       flag={{ count: list.data?.rejected_total ?? 0, words: 'were rejected', on: rejected, onToggle: () => setRejected(!rejected) }}
       filters={{ find, onFind: setFind, changed: isFiltered, onClear: () => { setFind(''); setRejected(false) } }}>
       {!rows.length && !isFiltered ? <NothingHere title="No history" /> : (

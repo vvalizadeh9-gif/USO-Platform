@@ -7,7 +7,7 @@ import { siteRecordPath } from '../../lib/explorerLinks'
 import { formatNumber } from '../../lib/numbers'
 import { provinceName } from '../../lib/provinceNames'
 import { lateText, plural, stageMarks, stageName } from './explorerModel'
-import { columnsFor, splitMatch, typeLabel } from './listModel'
+import { SSV_PLACES, columnsFor, splitMatch, typeLabel } from './listModel'
 import VillageTag from './VillageTag'
 
 /** Rows past this one arrive together with it. */
@@ -61,6 +61,7 @@ const CELLS = {
   site_contractor: ({ row }) => <Company name={row.site_contractor} />,
   dt_contractor: ({ row }) => <Company name={row.dt_contractor?.name} />,
   stage: ({ row }) => <StageCell row={row} />,
+  ssv: ({ row }) => (row.ssv ? SSV_PLACES[row.ssv] : <None />),
 }
 
 /** The village the search found, and how many more it found. */

@@ -11,12 +11,13 @@ from __future__ import annotations
 from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from itertools import groupby
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
+from app.core import jalali
 from app.models.reference import Contractor, User
 from app.models.workitem import Assignment, DriveTest, Site, WorkItem
 from app.services import pipeline
@@ -71,8 +72,16 @@ def _tested_at(test: DriveTest) -> datetime:
     return sla.as_datetime(test.submitted_at or test.created_at)
 
 
-def _state(given: _Given, is_first: bool) -> str:
-    """What became of the site under this assignment."""
+@dataclass(frozen=True, slots=True)
+class _Outcome:
+    """What became of a site under one assignment: since when, and why."""
+
+    state: str
+    at: datetime | None = None
+    reason: str | None = None
+
+
+def _outcome(given: _Given, is_first: bool) -> _Outcome:
     tests = [
         test for test in given.site.drive_tests
         if test.status in _DECIDED
@@ -81,24 +90,27 @@ def _state(given: _Given, is_first: bool) -> str:
     ]
     latest = max(tests, key=lambda test: test.id, default=None)
     if latest is not None and latest.status in ("Approved", "Submitted"):
-        return _DECIDED[latest.status]
+        return _Outcome(_DECIDED[latest.status], _tested_at(latest))
     if given.last.returned_at is not None:
-        return RETURNED
+        return _Outcome(RETURNED, sla.as_datetime(given.last.returned_at), given.last.return_reason)
     if finished_before_uep(given.site.dt_status, given.last, latest):
-        return DONE
+        day = given.site.dt_date_gregorian
+        return _Outcome(DONE, jalali.start_of_day(day) if day else None)
     if not given.last.is_active:
-        return MOVED
-    return _DECIDED[latest.status] if latest is not None else WAITING
+        return _Outcome(MOVED, given.until)
+    if latest is None:
+        return _Outcome(WAITING)
+    return _Outcome(_DECIDED[latest.status], _tested_at(latest), latest.coordinator_comment or latest.pm_comment)
 
 
-def _in_batches(rows: Iterable[tuple[_Given, str]]) -> list[list[tuple[_Given, str]]]:
-    def who(row: tuple[_Given, str]) -> tuple:
+def _in_batches(rows: Iterable[tuple[_Given, _Outcome]]) -> list[list[tuple[_Given, _Outcome]]]:
+    def who(row: tuple[_Given, _Outcome]) -> tuple:
         first = row[0].first
         return (first.contractor_id, first.assigned_by or 0, first.source, first.import_batch_id or 0)
 
     batches = []
     for _, same in groupby(sorted(rows, key=lambda row: (who(row), row[0].at, row[0].first.id)), key=who):
-        batch: list[tuple[_Given, str]] = []
+        batch: list[tuple[_Given, _Outcome]] = []
         for row in same:
             if batch and row[0].at - batch[-1][0].at > ONE_GO:
                 batches.append(batch)
@@ -123,7 +135,7 @@ def history(db: Session, user: User) -> list[dict]:
             selectinload(WorkItem.assignments), selectinload(WorkItem.drive_tests),
         )
     ).scalars()
-    given = [(one, _state(one, i == 0)) for site in sites for i, one in enumerate(_given(site))]
+    given = [(one, _outcome(one, i == 0)) for site in sites for i, one in enumerate(_given(site))]
     batches = sorted(_in_batches(given), key=lambda batch: batch[0][0].at, reverse=True)[:MAX_BATCHES]
 
     firsts = [batch[0][0].first for batch in batches]
@@ -134,11 +146,23 @@ def history(db: Session, user: User) -> list[dict]:
     return [_batch(batch, contractors, people, villages, days) for batch in batches]
 
 
-def _batch(batch: list[tuple[_Given, str]], contractors: dict, people: dict, villages: dict, days: int | None) -> dict:
+def _aging_days(at: datetime, outcomes: list[_Outcome]) -> int | None:
+    """How long the contractor has the batch, or had it: from the assignment to
+    the last answer. None when a finished batch has an answer without a date."""
+    if any(one.state in OWED for one in outcomes):
+        end = datetime.now(timezone.utc)
+    elif any(one.at is None for one in outcomes):
+        return None
+    else:
+        end = max(one.at for one in outcomes)
+    return max((end - at).days, 0)
+
+
+def _batch(batch: list[tuple[_Given, _Outcome]], contractors: dict, people: dict, villages: dict, days: int | None) -> dict:
     first = batch[0][0].first
     counts: dict[str, int] = defaultdict(int)
-    for _, state in batch:
-        counts[state] += 1
+    for _, one in batch:
+        counts[one.state] += 1
     at = batch[0][0].at
     return {
         "id": first.id,
@@ -149,6 +173,7 @@ def _batch(batch: list[tuple[_Given, str]], contractors: dict, people: dict, vil
         "assigned_by": people.get(first.assigned_by) or "CPM",
         "assigned_at": at,
         "due_at": at + timedelta(days=days) if days else None,
+        "aging_days": _aging_days(at, [outcome for _, outcome in batch]),
         "done": counts[DONE],
         "review": counts[REVIEW],
         "owed": sum(counts[state] for state in OWED),
@@ -157,6 +182,7 @@ def _batch(batch: list[tuple[_Given, str]], contractors: dict, people: dict, vil
             "site_code": one.site.site.site_code if one.site.site else None,
             "province": one.site.site.province.name if one.site.site and one.site.site.province else None,
             "villages": villages.get(one.site.id, []),
-            "state": state,
-        } for one, state in batch), key=lambda row: row["site_code"] or ""),
+            "state": outcome.state,
+            "reason": outcome.reason,
+        } for one, outcome in batch), key=lambda row: row["site_code"] or ""),
     }

@@ -70,14 +70,14 @@ test('a village goes the whole way: rejected, recovered, sent back, recovered, a
   }
   const checkRow = async () => {
     await pm.goto('/validation/ict')
-    const row = pm.locator('.av-check', { hasText: code })
-    await expect(row).toBeVisible()
-    return row
+    await pm.locator('.av-check', { hasText: code }).click()
+    await expect(pm.locator('.wk-foot')).toContainText(`Village ${code}`)
+    return pm.locator('.wk-foot')
   }
 
   await test.step('the owner recovers it, and the PM sends it back', async () => {
     await recover('Power is back')
-    await (await checkRow()).getByRole('button', { name: `Send back ${code}` }).click()
+    await (await checkRow()).getByRole('button', { name: 'Send back' }).click()
     await pm.getByRole('button', { name: /Why do they go back/ }).or(pm.getByRole('combobox', { name: /Why do they go back/ })).first().click()
     await pm.getByRole('option', { name: 'Proof is missing' }).click()
     await pm.getByRole('button', { name: 'Send back 1 village' }).click()
@@ -88,7 +88,7 @@ test('a village goes the whole way: rejected, recovered, sent back, recovered, a
     await team.goto('/acceptance/basket?village=100')
     await expect(card(team)).toContainText('Proof is missing')
     await recover('Alarm log added')
-    await (await checkRow()).getByRole('button', { name: `Approve ${code}` }).click()
+    await (await checkRow()).getByRole('button', { name: 'Approve 1 village' }).click()
     await expect.poll(() => acceptance.sent.at(-1).body, { timeout: 12000 }).toMatchObject({ decision: 'approve' })
   })
 
@@ -106,7 +106,7 @@ test('a village goes the whole way: rejected, recovered, sent back, recovered, a
   await test.step('the PM confirms the letter and the village is done', async () => {
     await pm.goto('/validation/ict')
     await pm.getByRole('button', { name: /Letter 6622/ }).click()
-    await pm.getByRole('button', { name: `Confirm ${code}` }).click()
+    await pm.getByRole('button', { name: 'Confirm 1 village' }).click()
     await expect.poll(() => acceptance.cases.ICT[0].state, { timeout: 12000 }).toBe('approved')
     await pm.goto('/filing/ict')
     await expect(pm.locator('.wk-rows')).toBeVisible()
@@ -144,7 +144,7 @@ test('Fill by letter keeps a refused line with its reason and asks why each vill
 })
 
 test('typed work is asked about before another village opens', async ({ page }) => {
-  await settled(page, '/filing/ict')
+  await settled(page, '/filing/ict?village=100')
   await card(page).getByLabel('Comment').fill('Half a thought')
   await page.getByRole('button', { name: 'Next village' }).click()
   const ask = page.getByRole('alertdialog')
@@ -155,7 +155,7 @@ test('typed work is asked about before another village opens', async ({ page }) 
 
 test('the keyboard moves through the list and sends the form', async ({ page }) => {
   const acceptance = new AcceptanceServer()
-  await settled(page, '/filing/ict', PM, { acceptance })
+  await settled(page, '/filing/ict?village=100', PM, { acceptance })
   await page.keyboard.press('ArrowDown')
   await expect(card(page)).toContainText('2316001')
   await card(page).getByLabel('Comment').fill('Called the office')
@@ -165,7 +165,7 @@ test('the keyboard moves through the list and sends the form', async ({ page }) 
 
 // ---- Layout ----
 const PAGES = [
-  ['ICT results', '/filing/ict', PM], ['CRA results', '/filing/cra', CONTRACTOR], ['ICT results', '/filing/ict?view=history', PM],
+  ['ICT results', '/filing/ict', PM], ['ICT results', '/filing/ict?village=100', PM], ['CRA results', '/filing/cra', CONTRACTOR], ['ICT results', '/filing/ict?view=history', PM],
   ['Fill by letter', '/filing/ict/letter', PM], ['My basket', '/acceptance/basket', TEAM],
 ]
 for (const [width, height] of SIZES) {
@@ -186,7 +186,9 @@ for (const [width, height] of SIZES) {
         expect(over.page).toBeLessThanOrEqual(0)
         expect(over.wide).toEqual([])
         expect(over.cut).toEqual([])
-        await expect(page.locator('.wk-foot button').last().or(page.locator('.av-open-letter'))).toBeInViewport()
+        // MTN reads the list first; a village opens beside it.
+        const list = page.locator('.wk-work.is-list-only')
+        await expect(await list.count() ? list : page.locator('.wk-foot button').last().or(page.locator('.av-open-letter'))).toBeInViewport()
       })
     }
   })
@@ -194,7 +196,7 @@ for (const [width, height] of SIZES) {
 
 test('reduced motion turns the motion off', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await settled(page, '/filing/ict')
+  await settled(page, '/filing/ict?village=100')
   await card(page).getByRole('button', { name: 'All approved' }).click()
   await card(page).getByRole('button', { name: '4G rejected' }).click()
   const names = await page.locator('.wk-work > .ik-card, .wk-enter').evaluateAll((els) => els.map((el) => getComputedStyle(el).animationName))
@@ -206,7 +208,7 @@ test('reduced motion turns the motion off', async ({ page }) => {
 test.describe('axe', () => {
   test.use({ viewport: { width: 1536, height: 730 } })
 
-  for (const [path, user] of [['/filing/ict', PM], ['/filing/cra?bucket=rejected', CONTRACTOR], ['/acceptance/basket', TEAM]]) {
+  for (const [path, user] of [['/filing/ict', PM], ['/filing/ict?village=100', PM], ['/filing/cra?bucket=rejected', CONTRACTOR], ['/acceptance/basket', TEAM]]) {
     test(`${path} as ${user.role.name}`, async ({ page }) => {
       await settled(page, path, user)
       expect(await axe(page)).toEqual([])
@@ -214,7 +216,7 @@ test.describe('axe', () => {
   }
 
   test('a rejection with every error, the calendar and a refused file', async ({ page }) => {
-    await settled(page, '/filing/ict')
+    await settled(page, '/filing/ict?village=100')
     const form = card(page)
     await form.getByRole('button', { name: 'All approved' }).click()
     await form.getByRole('button', { name: '4G rejected' }).click()
@@ -229,7 +231,7 @@ test.describe('axe', () => {
   })
 
   test('the question about a partial result', async ({ page }) => {
-    await settled(page, '/filing/ict')
+    await settled(page, '/filing/ict?village=100')
     const form = card(page)
     await form.getByRole('button', { name: '2G approved' }).click()
     await fillLetter(form, '9870')

@@ -23,6 +23,7 @@ const WORDS = RANGES.map(({ id, label }) => ({ value: id, label }))
 export default function ActivityPage() {
   const [params, setParams] = useSearchParams()
   const [cell, setCell] = useState(null)
+  const [names, setNames] = useState(false)
   const set = (changes) => {
     const p = new URLSearchParams(params)
     Object.entries(changes).forEach(([k, v]) => (v ? p.set(k, v) : p.delete(k)))
@@ -54,12 +55,12 @@ export default function ActivityPage() {
       {!problem && !data && (error ? <InsightsFailed onRetry={retry} what="User activity" /> : <Bones />)}
       {!problem && data && (
         <>
-          <Totals tiles={data.tiles} />
-          <div className="ua-board">
+          <Totals tiles={data.tiles} open={names && !picked} onNames={() => { setNames(!(names && !picked)); setCell(null) }} />
+          <div className={`ua-board${picked || names ? '' : ' is-whole'}`}>
             <InsightsCard area="days" title="Actions per user, per day" sub="Choose a day to see what they did">
               <Heatmap data={data} picked={cell} onPick={setCell} />
             </InsightsCard>
-            {picked ? <Feed picked={picked} /> : <Quiet quiet={data.quiet} />}
+            {picked ? <Feed picked={picked} /> : names && <Quiet quiet={data.quiet} />}
           </div>
         </>
       )}
@@ -89,7 +90,7 @@ function Bones() {
 }
 
 /** The four totals of the range, in one line. */
-function Totals({ tiles }) {
+function Totals({ tiles, open, onNames }) {
   const items = [
     ['Active users', tiles.active_users, `of ${formatNumber(tiles.accounts)}`],
     ['Actions', tiles.actions, `${formatNumber(tiles.actions_per_day)} a day`],
@@ -98,7 +99,7 @@ function Totals({ tiles }) {
   ]
   return (
     <dl className="ik-card ua-totals">
-      {items.map(([label, value, note]) => <div key={label}><dt>{label}</dt><dd><b><CountUp value={value} /></b>{note && <span>{note}</span>}</dd></div>)}
+      {items.map(([label, value, note]) => <div key={label}><dt>{label}</dt><dd><b><CountUp value={value} /></b>{label === 'Inactive users' ? <button type="button" className="ua-names" aria-expanded={open} onClick={onNames}>{open ? 'Hide names' : 'Show names'}</button> : note && <span>{note}</span>}</dd></div>)}
     </dl>
   )
 }

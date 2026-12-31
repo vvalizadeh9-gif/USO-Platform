@@ -8,7 +8,7 @@ import { chosenFilters, filterFieldsFor } from './listModel'
 const FIND_FROM = 9
 
 /** The first step: the categories, each with what is chosen in it. */
-function Categories({ fields, options, filters, onOpen, onChange }) {
+function Categories({ fields, hasLate, options, filters, onOpen, onChange }) {
   return (
     <ul className="xp-menu">
       {fields.map((field) => {
@@ -24,12 +24,12 @@ function Categories({ fields, options, filters, onOpen, onChange }) {
           </li>
         )
       })}
-      <li>
+      {hasLate && <li>
         <button type="button" role="switch" aria-checked={Boolean(filters.late)} onClick={() => onChange('late', filters.late ? '' : 'true')}>
           <span>Late only</span>
           <i aria-hidden="true" />
         </button>
-      </li>
+      </li>}
     </ul>
   )
 }
@@ -53,6 +53,7 @@ function Choices({ field, options, value = '', onPick, onBack }) {
         {shown.map((o) => (
           <li key={o.value}>
             <button type="button" aria-pressed={o.value === value} onClick={() => onPick(o.value)}>
+              {o.icon && <Glyph name={o.icon} />}
               <span>{o.label}</span>
               <i aria-hidden="true" />
             </button>
@@ -64,7 +65,7 @@ function Choices({ field, options, value = '', onPick, onBack }) {
   )
 }
 
-function Panel({ id, options, filters, fields, count, canClear, onChange, onClear, onClose, openerRef }) {
+function Panel({ id, options, filters, fields, hasLate, count, canClear, onChange, onClear, onClose, openerRef }) {
   const ref = usePopover(onClose, openerRef)
   const [at, setAt] = useState(null)
   const from = useRef(null)
@@ -81,7 +82,7 @@ function Panel({ id, options, filters, fields, count, canClear, onChange, onClea
     <div ref={ref} id={id} className="xp-filter-card" role="dialog" aria-label="Filters">
       {field
         ? <Choices key={field.key} field={field} options={options} value={filters[field.key]} onBack={back} onPick={(value) => { onChange(field.key, value); back() }} />
-        : <Categories fields={fields} options={options} filters={filters} onOpen={setAt} onChange={onChange} />}
+        : <Categories fields={fields} hasLate={hasLate} options={options} filters={filters} onOpen={setAt} onChange={onChange} />}
       <footer>
         <span>{count}</span>
         <button type="button" className="ik-second-button" disabled={!canClear} onClick={onClear}>Clear all</button>
@@ -93,7 +94,7 @@ function Panel({ id, options, filters, fields, count, canClear, onChange, onClea
 
 /** All filters of the list in one menu. The button says what is chosen, so a
  * filter is never on without being seen; a choice works at once. */
-export default function ListFilters({ options, filters, isContractor, isFiltered, count, onChange, onClear }) {
+export default function ListFilters({ options, filters, isContractor, isFiltered, count, onChange, onClear, fields = filterFieldsFor(isContractor), hasLate = true }) {
   const [open, setOpen] = useState(false)
   const id = useId()
   const boxRef = useRef(null)
@@ -105,7 +106,7 @@ export default function ListFilters({ options, filters, isContractor, isFiltered
     document.addEventListener('pointerdown', outside)
     return () => document.removeEventListener('pointerdown', outside)
   }, [open, close])
-  const chosen = chosenFilters(filters, options)
+  const chosen = chosenFilters(filters, options, fields)
   const words = chosen.join(', ')
   return (
     <div className="ik-filters" role="group" aria-label="Filters">
@@ -117,7 +118,7 @@ export default function ListFilters({ options, filters, isContractor, isFiltered
           {chosen.length > 1 && <em>{chosen.length}</em>}
           <Glyph name="chevron" size={14} />
         </button>
-        {open && <Panel id={id} options={options} filters={filters} fields={filterFieldsFor(isContractor)} count={count} canClear={isFiltered}
+        {open && <Panel id={id} options={options} filters={filters} fields={fields} hasLate={hasLate} count={count} canClear={isFiltered}
           onChange={onChange} onClear={onClear} onClose={close} openerRef={buttonRef} />}
       </div>
       {isFiltered && (

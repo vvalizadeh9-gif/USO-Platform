@@ -45,16 +45,10 @@ for (const theme of ['light', 'dark']) {
   }
 }
 
-test('a step opens its Insights page, a province and a CRA region open the Map with it picked', async ({ page }) => {
+test('a step opens its Insights page', async ({ page }) => {
   await open(page)
   await page.getByRole('link', { name: /^ICT approved: 870 villages/ }).click()
   await expect(page).toHaveURL(/\/reports\/acceptance$/)
-  await page.goBack()
-  await page.getByRole('region', { name: 'ICT by province' }).getByRole('link', { name: /Ilam/ }).click()
-  await expect(page).toHaveURL(/\/reports\/map\?province=Ilam$/)
-  await page.goBack()
-  await page.getByRole('region', { name: 'CRA by region' }).getByRole('link', { name: /South East/ }).click()
-  await expect(page).toHaveURL(/\/reports\/map\?tab=cra&region=South/)
 })
 
 test('the Monday email can be turned on', async ({ page }) => {

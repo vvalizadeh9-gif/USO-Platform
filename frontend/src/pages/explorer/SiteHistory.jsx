@@ -16,7 +16,7 @@ function EventLine({ event, index, inVillage, letter, onLetter }) {
   const where = inVillage || !villages.length ? null : villages.length === 1 ? villages[0].code : plural(villages.length, 'village')
   return (
     <li className={tone ? `is-${tone}` : undefined} style={{ '--at': Math.min(index, LAST_IN_TURN) }}>
-      <i><Glyph name={icon} size={14} /></i>
+      <i><Glyph name={icon} size={tone ? 14 : 18} /></i>
       <b>{text}</b>
       <time dateTime={event.at ?? undefined}>{formatGregorian(event.at) ?? 'No date'}</time>
       <p>

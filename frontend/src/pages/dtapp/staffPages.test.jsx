@@ -46,17 +46,21 @@ describe('Assign', () => {
 
   it('keeps every assignment: to whom, by whom, its sites, and what came back', async () => {
     await draw('/health-check')
-    await press('Assignment history')
+    await press('History')
     expect(place()).toBe('/health-check?tab=assign&view=history')
     const table = () => within(screen.getByRole('table', { name: 'Health check assignments' }))
     const batches = () => table().getAllByRole('row').slice(1)
-    expect(table().getAllByRole('columnheader').map((head) => head.textContent)).toEqual(['Batch', 'Contractor', 'Assigned', 'By', 'Results back'])
+    expect(table().getAllByRole('columnheader').map((head) => head.textContent)).toEqual(['Batch', 'Date', 'Contractor', 'Sites', 'Result', 'Aging'])
     expect(batches()).toHaveLength(30)
-    expect(batches()[0]).toHaveTextContent('Sara PM')
-    expect(batches()[0]).toHaveTextContent('6 of 9')
+    expect(batches()[0]).toHaveTextContent('3 days')
+    const batch = () => card(/^Batch HC-/)
+    expect(batch().getByText('assigned by Sara PM')).toBeInTheDocument()
+    // What is not normal stands open, with its reason.
+    expect(batch().getByRole('button', { name: /^Not normal/ })).toHaveAttribute('aria-expanded', 'true')
+    expect(batch().getByText('Transmission link down')).toBeInTheDocument()
     fireEvent.change(screen.getByRole('combobox', { name: 'Find a site or village in this list' }), { target: { value: 'HC4-2' } })
     await waitFor(() => expect(batches()).toHaveLength(1))
-    expect(within(screen.getByRole('table', { name: 'Sites of HC-16OCT-04' })).getAllByRole('row')).toHaveLength(10)
+    expect(card('Batch HC-16OCT-04').getByRole('button', { name: /^Normal/ })).toBeInTheDocument()
   })
 
   it('suggests the contractor who checked the site before, and assigns with Undo', async () => {
@@ -136,77 +140,79 @@ describe('Assign', () => {
 })
 
 describe('Results', () => {
-  it('opens the first batch, names no contractor, and says what was wrong', async () => {
-    const { container } = await draw('/health-check?tab=checks')
+  const group = (name) => card(name)
+  /** Every site to decide starts ticked: keeps only these. */
+  const tickOnly = (kind, ...sites) => {
+    fireEvent.click(group(kind).getByRole('checkbox', { name: `Select all: ${kind}` }))
+    sites.forEach(tick)
+  }
+
+  it('opens the first batch, and says what was wrong', async () => {
+    await draw('/health-check?tab=checks')
     expect(screen.getAllByRole('option')[0]).toHaveAttribute('aria-selected', 'true')
-    for (const { name } of W.contractorLoad) expect(container.textContent).not.toContain(name)
-    expect(within(list()).getByText('2G Transmission link down')).toBeInTheDocument()
+    expect(within(group('Not normal').getAllByRole('listitem')[0]).getByText('Transmission link down')).toBeInTheDocument()
     expect(api.get).toHaveBeenCalledWith('/hc/batches', { params: { status: 'to_decide' } })
   })
 
-  it('confirms the ticked results as ready for a drive test, with Undo', async () => {
+  it('confirms the ticked normal sites as ready for a drive test, with Undo', async () => {
     await draw('/health-check?tab=checks')
     api.post.mockResolvedValue({ data: { batch_id: 'c1' } })
-    tick('HC1-0')
-    tick('HC1-2')
-    await press('Send to drive test')
+    tickOnly('Normal', 'HC1-0', 'HC1-2')
+    await press('Send 2 to drive test')
     expect(posts(api)).toEqual([['/hc/results/confirm', { task_ids: [100, 102] }]])
     expect(said()).toContain('2 sites sent to drive test')
     await press('Undo')
     expect(posts(api)[1][0]).toBe('/hc/results/confirm/c1/undo')
   })
 
-  it('cannot confirm a site that is not ready; its problem is picked already', async () => {
+  it('cannot confirm a site that is not normal; its problem is picked already', async () => {
     await draw('/health-check?tab=checks')
-    tick('HC1-1')
-    expect(button('Send to drive test')).toBeDisabled()
-    await press('Send to problematic')
-    expect(screen.getByText('What is the problem of this site?')).toBeInTheDocument()
+    expect(group('Not normal').queryByRole('button', { name: /to drive test$/ })).toBeNull()
+    await press('Send 1 to problematic')
+    expect(screen.getByText('What is the problem of HC1-1?')).toBeInTheDocument()
     expect(button('Managed Service')).toHaveAttribute('aria-pressed', 'true')
     await press('Temp Power')
-    await press('Send to basket')
+    await press('Send 1 site')
     expect(posts(api)).toEqual([['/hc/results/review-bulk', { task_ids: [101], problem_categories: expect.arrayContaining(['Temp Power', 'Managed Service']) }]])
   })
 
   it('needs a problem before it sends', async () => {
     await draw('/health-check?tab=checks')
-    tick('HC1-0')
+    tickOnly('Normal', 'HC1-0')
     await press('Send to problematic')
-    expect(button('Send to basket')).toBeDisabled()
-    await press('Back')
-    expect(button('Send to drive test')).toBeEnabled()
+    expect(button('Send 1 site')).toBeDisabled()
+    await press('Cancel')
+    expect(button('Send 1 to drive test')).toBeEnabled()
   })
 
   it('opens another batch from the list and keeps it in the address', async () => {
     await draw('/health-check?tab=checks')
     await press(screen.getAllByRole('option')[3])
     expect(place()).toBe('/health-check?tab=checks&batch=4')
-    expect(screen.getByRole('table', { name: 'Sites of HC-16OCT-04' })).toBeInTheDocument()
+    expect(card('Batch HC-16OCT-04').getByText('HC4-1')).toBeInTheDocument()
   })
 
   it('has nothing to tick when a batch has nothing to decide, or at See', async () => {
     role.access = { features: { hc_results: 'view' } }
     await draw('/health-check?tab=checks')
     expect(screen.queryByRole('checkbox')).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Send to drive test' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /to drive test$/ })).toBeNull()
   })
 })
 
 describe('Review drive tests', () => {
   const first = () => rows()[0].querySelector('.dta-code').textContent
 
-  it('shows the open test with its date and its reports', async () => {
+  it('shows the open test with its KPIs, its dates and its report', async () => {
     await draw('/drive-test?tab=tests')
     const code = first()
     const test = D.driveTests('http://x/?tab=review').rows.find((row) => row.site_code === code)
     const details = card('Drive test')
     expect(details.getByRole('heading', { name: code })).toBeInTheDocument()
-    const { length } = test.villages
-    expect(details.getByText(length === 1 ? 'The village passed' : `All ${length} villages passed`)).toBeInTheDocument()
-    expect(details.getByRole('button', { name: 'Download' })).toBeInTheDocument()
-    expect(details.getByRole('button', { name: /^Open report/ })).toBeInTheDocument()
-    fireEvent.click(details.getByRole('button', { name: 'Check details' }))
-    expect(screen.getByRole('dialog', { name: 'Check details' })).toHaveTextContent('Resolution 283')
+    expect(details.getByText(test.contractor)).toBeInTheDocument()
+    expect(details.getAllByText(/^\d of \d passed$/).length).toBeGreaterThan(0)
+    expect(details.getByText('Tested')).toBeInTheDocument()
+    expect(details.getByRole('button', { name: 'Report of this village' })).toBeInTheDocument()
   })
 
   it('confirms it as drive-tested', async () => {
@@ -240,11 +246,15 @@ describe('Review drive tests', () => {
     expect(said()).toContain('2 sites confirmed as drive-tested')
   })
 
-  it('only looks at what is with contractors', async () => {
+  it('leaves what is with contractors to the batches', async () => {
     await draw('/drive-test?tab=tests&view=with')
-    expect(screen.queryByRole('checkbox')).toBeNull()
-    expect(screen.queryByRole('region', { name: 'Drive test' })).toBeNull()
-    expect(rows()).toHaveLength(40)
+    expect(place()).toBe('/drive-test?tab=assign&view=history')
+  })
+
+  it('has the reviewed drive tests in its History', async () => {
+    await draw('/drive-test?tab=done')
+    expect(place()).toBe('/drive-test?tab=tests&view=history')
+    expect(within(rows()[0]).getByText('Sent back')).toBeInTheDocument()
   })
 })
 
@@ -253,14 +263,14 @@ describe('Drive test assignment history', () => {
 
   it('keeps every assignment, and says what became of each site', async () => {
     await draw('/drive-test')
-    await press('Assignment history')
+    await press('History')
     expect(place()).toBe('/drive-test?tab=assign&view=history')
     expect(batches()).toHaveLength(18)
-    expect(batches()[0]).toHaveTextContent('Sara Karimi')
-    expect(batches()[0]).toHaveTextContent('2 of 3')
-    fireEvent.click(batches()[3])
-    const sites = within(await screen.findByRole('table', { name: 'Sites of DT-897' }))
-    for (const words of ['Waiting', 'Tested', 'Sent back', 'Moved', 'Returned']) expect(sites.getAllByText(words).length).toBeGreaterThan(0)
+    expect(card('Batch DT-900').getByText('assigned by Sara Karimi')).toBeInTheDocument()
+    await press(batches()[3])
+    const batch = card('Batch DT-897')
+    for (const words of [/^Sent back/, /^Waiting/, /^Tested/]) expect(batch.getByRole('button', { name: words })).toBeInTheDocument()
+    expect(batch.getAllByText('Road is closed').length).toBeGreaterThan(0)
     expect(await accessibilityProblems()).toBe('')
   })
 
@@ -283,12 +293,14 @@ describe('Problematic basket', () => {
     expect(headers()).toEqual(['Site', 'Province', 'Owning team', 'Problem', 'Open'])
     expect(within(rows()[0]).getByText('Temp Power')).toBeInTheDocument()
     expect(list()).not.toHaveTextContent('برق سایت قطع است')
-    expect(card('Fix of SITE-70000').getByText('4G: برق سایت قطع است')).toBeInTheDocument()
+    await press(card('Fix of SITE-70000').getByRole('button', { name: /history/i }))
+    expect(within(await screen.findByRole('dialog')).getByText('4G: برق سایت قطع است')).toBeInTheDocument()
   })
 
   it('has the whole history of the site: rejected, fixed, checked again', async () => {
     await draw('/health-check?tab=remediation')
-    const story = card('Fix of SITE-70000')
+    await press(card('Fix of SITE-70000').getByRole('button', { name: /history/i }))
+    const story = within(await screen.findByRole('dialog'))
     expect(story.getByText('Rejected: 2G not normal')).toBeInTheDocument()
     expect(story.getByText('Fixed by Managed Service')).toBeInTheDocument()
     expect(story.getByText('Health check, round 2')).toBeInTheDocument()
@@ -308,7 +320,7 @@ describe('Problematic basket', () => {
   it('answers a request to move, and asks once more before a new deadline', async () => {
     await draw('/health-check?tab=remediation&view=moves')
     expect(codes()).toEqual(['SITE-70002'])
-    await press('Move')
+    await press(/^Move to /)
     expect(api.post).not.toHaveBeenCalled()
     await press('Yes, new deadline')
     expect(posts(api)).toEqual([['/hc/fixes/3/reroute/decide', { approve: true }]])
@@ -339,12 +351,14 @@ describe('History', () => {
     await waitFor(() => expect(within(list()).queryByText('Never')).toBeNull())
   })
 
-  it('has the reviewed drive tests and the past health checks', async () => {
-    await draw('/drive-test?tab=done')
-    expect(place()).toBe('/drive-test?tab=history&view=tests')
-    expect(within(rows()[0]).getByText('Sent back')).toBeInTheDocument()
-    await press('Health checks')
-    expect(await screen.findByRole('table', { name: 'Past health checks' })).toBeInTheDocument()
+  it('leaves the past of one step to its own page', async () => {
+    await draw('/drive-test?tab=history&view=checks')
+    expect(place()).toBe('/health-check?tab=checks&view=done')
+  })
+
+  it('has the past problems in the History of Problematic sites', async () => {
+    await draw('/health-check?tab=remediation')
+    await press('History')
     expect(within(rows()[0]).getByText('Temp Power')).toBeInTheDocument()
   })
 

@@ -3,7 +3,7 @@
 Read from ``submission_items`` like the rest of the history is read from its
 own records, never from an event log. One event per batch the site's villages
 went in, per day they were found in Mojri, raised with ICT or marked Send
-again. A contractor sees the same events without letter numbers and without the
+again. A contractor sees the same events without the
 note written to ICT.
 """
 from __future__ import annotations
@@ -55,19 +55,19 @@ def _sent_items(db: Session, work_item_id: int) -> list[SubmissionItem]:
     ).scalars())
 
 
-def _letter(batch: SubmissionBatch | None, for_contractor: bool) -> str | None:
-    if batch is None or for_contractor or not batch.mtn_letter_no:
+def _letter(batch: SubmissionBatch | None) -> str | None:
+    if batch is None or not batch.mtn_letter_no:
         return None
     return f"Letter {batch.mtn_letter_no}"
 
 
-def _submitted(items: list[SubmissionItem], for_contractor: bool) -> list[dict]:
+def _submitted(items: list[SubmissionItem]) -> list[dict]:
     out = []
     for (sent_at, _), group in _by(items, lambda i: (i.sent_at, i.batch_id)).items():
         batch = group[0].batch
         where = f"submitted in batch #{batch.number}" if batch else "submitted to ICT outside UEP"
         out.append(_event("submitted", jalali.start_of_day(sent_at), f"{_villages(len(group))} {where}", group,
-                          detail=_letter(batch, for_contractor)))
+                          detail=_letter(batch)))
     return out
 
 
@@ -109,7 +109,7 @@ def submission_events(
     """``round_no`` is the health-check round older callers group events by."""
     items = _sent_items(db, work_item_id)
     events = [
-        *_submitted(items, for_contractor), *_in_mojri(items),
+        *_submitted(items), *_in_mojri(items),
         *_raised(items, users, for_contractor), *_resent(items), *_counted(db, work_item_id),
     ]
     return [{"round_no": round_no, **event} for event in events]

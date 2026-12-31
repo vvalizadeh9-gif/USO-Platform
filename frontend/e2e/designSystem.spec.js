@@ -32,7 +32,6 @@ const CONTRACTOR_PAGES = [
   { name: 'home', path: '/home' },
   { name: 'hc-check', path: '/my-health-check' },
   { name: 'in-progress', path: '/my-drive-tests' },
-  { name: 'my-submissions', path: '/my-submissions' },
   { name: 'filing', path: '/filing' },
   { name: 'monthly-plan', path: '/monthly-plan' },
 ]

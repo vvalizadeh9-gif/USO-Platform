@@ -43,6 +43,7 @@ from sqlalchemy.orm import Session, aliased
 from app.core import jalali
 from app.core.digits import to_latin
 from app.models.reference import Contractor, Province, User
+from app.models.submission import SubmissionBatch, SubmissionItem
 from app.models.workitem import Site, Village, WorkItem
 from app.services import kpi
 from app.services import lifecycle_stage as LS
@@ -57,6 +58,7 @@ from app.services.explorer_journey import (
     STAGE_DONE,
     days_between,
 )
+from app.services.submissions.follow_up import is_sent
 from app.services.tech_parser import KNOWN_TECHNOLOGIES, parse_technologies
 from app.services.visibility import explorer_work_item_ids
 
@@ -65,7 +67,11 @@ MAX_LIMIT = 100
 
 SORT_SITE = "site"
 SORT_STAGE = "stage"
-SORT_KEYS = (SORT_SITE, "province", "type", "tech", "villages", "dt_contractor", "site_contractor", SORT_STAGE)
+SORT_KEYS = (SORT_SITE, "province", "type", "tech", "villages", "dt_contractor", "site_contractor", "ssv", SORT_STAGE)
+#: UEP-120: who has the SSV letter of a drive-tested site, in the letter's order.
+SSV_PLACES = ("none", "ict_hq", "ict", "cra")
+#: Sort keys that hold a number, so an empty one is 0 and not "".
+_NUMBERS = ("villages", "ssv")
 #: An unknown "since" sorts after every real day.
 _NO_DATE = date(9999, 12, 31)
 DIRECTIONS = ("asc", "desc")
@@ -91,6 +97,7 @@ class ListQuery:
     dt_unassigned: bool = False  # sites with no DT contractor, beside the chosen ones
     stages: tuple[str, ...] = ()
     late: bool = False
+    ssv: tuple[str, ...] = ()
     sort: str = SORT_SITE
     direction: str = "asc"
     ids: tuple[int, ...] = ()  # an export of a selection
@@ -139,6 +146,7 @@ class _Columns:
 
     hadaf_count: ColumnElement[int]
     site_contractor: ColumnElement[str]
+    ssv: ColumnElement[int]
 
     def sort_value(self, key: str) -> ColumnElement:
         return {
@@ -149,7 +157,30 @@ class _Columns:
             "villages": self.hadaf_count,
             "dt_contractor": Contractor.name,
             "site_contractor": self.site_contractor,
+            "ssv": self.ssv,
         }[key]
+
+
+def _ssv_letters():
+    """How far the SSV letter of each sent site is, as its index in
+    ``SSV_PLACES``: of its last batch, the one the record page shows."""
+    b = SubmissionBatch
+    place = case((b.cra_letter_date.isnot(None), 3), (b.ict_letter_date.isnot(None), 2), else_=1)
+    sent = (
+        select(
+            Village.work_item_id, place.label("place"),
+            func.row_number().over(
+                partition_by=Village.work_item_id,
+                order_by=(SubmissionItem.sent_at.desc(), SubmissionItem.id.desc()),
+            ).label("n"),
+        )
+        .select_from(SubmissionItem)
+        .join(Village, SubmissionItem.village_id == Village.id)
+        .outerjoin(b, SubmissionItem.batch_id == b.id)
+        .where(is_sent())
+        .subquery()
+    )
+    return select(sent.c.work_item_id, sent.c.place).where(sent.c.n == 1).subquery()
 
 
 def _base(db: Session, user: User, hadaf: ColumnElement[bool]) -> tuple[Select, _Columns]:
@@ -161,7 +192,11 @@ def _base(db: Session, user: User, hadaf: ColumnElement[bool]) -> tuple[Select, 
         .subquery()
     )
     builder = aliased(Contractor)
-    cols = _Columns(hadaf_count=func.coalesce(counts.c.n, 0), site_contractor=builder.name)
+    letters = _ssv_letters()
+    cols = _Columns(
+        hadaf_count=func.coalesce(counts.c.n, 0), site_contractor=builder.name,
+        ssv=case((WorkItem.dt_status == DT_STATUS_DONE, func.coalesce(letters.c.place, 0))),
+    )
     stmt = (
         select(
             WorkItem.id,
@@ -175,6 +210,7 @@ def _base(db: Session, user: User, hadaf: ColumnElement[bool]) -> tuple[Select, 
             builder.name.label("site_contractor"),
             WorkItem.lifecycle_stage,
             WorkItem.lifecycle_stage_since,
+            cols.ssv.label("ssv"),
         )
         .select_from(WorkItem)
         .join(Site, WorkItem.site_id == Site.id)
@@ -182,6 +218,7 @@ def _base(db: Session, user: User, hadaf: ColumnElement[bool]) -> tuple[Select, 
         .outerjoin(Contractor, WorkItem.dt_sc_contractor_id == Contractor.id)
         .outerjoin(builder, WorkItem.site_contractor_id == builder.id)
         .outerjoin(counts, counts.c.work_item_id == WorkItem.id)
+        .outerjoin(letters, letters.c.work_item_id == WorkItem.id)
         .where(WorkItem.deleted_at.is_(None))
         .where(WorkItem.id.in_(explorer_work_item_ids(user, db)))
     )
@@ -205,7 +242,7 @@ def _by_contractor(query: ListQuery) -> ColumnElement[bool] | None:
     return or_(*wanted) if wanted else None
 
 
-def _narrow(stmt: Select, query: ListQuery, hadaf: ColumnElement[bool],
+def _narrow(stmt: Select, cols: _Columns, query: ListQuery, hadaf: ColumnElement[bool],
             limits: dict[str, int | None], today: date) -> Select:
     """Search and filters. Applied inside the scope, so they only narrow it."""
     term = query.term
@@ -230,6 +267,8 @@ def _narrow(stmt: Select, query: ListQuery, hadaf: ColumnElement[bool],
         stmt = stmt.where(by_contractor)
     if query.stages:
         stmt = stmt.where(WorkItem.lifecycle_stage.in_([LS.stage_index(s) for s in query.stages]))
+    if query.ssv:
+        stmt = stmt.where(cols.ssv.in_([SSV_PLACES.index(p) for p in query.ssv]))
     if query.late:
         stmt = stmt.where(_late_clause(limits, today))
     if query.ids:
@@ -270,7 +309,7 @@ def _keys(cols: _Columns, query: ListQuery) -> list[_Key]:
         value = cols.sort_value(query.sort)
         keys += [
             _Key(case((value.is_(None), 1), else_=0), False),
-            _Key(func.coalesce(value, literal(0 if query.sort == "villages" else "")), desc),
+            _Key(func.coalesce(value, literal(0 if query.sort in _NUMBERS else "")), desc),
         ]
         desc = False
     keys += [_Key(Site.site_code, desc), _Key(WorkItem.id, desc)]
@@ -341,6 +380,7 @@ def _row(r, today: date, limits: dict[str, int | None]) -> dict:
         ),
         "site_contractor": r.site_contractor,
         "village_match": None,
+        "ssv": None if r.ssv is None else SSV_PLACES[r.ssv],
         **_stage(r, today, limits),
     }
 
@@ -372,7 +412,7 @@ def list_sites(db: Session, user: User, query: ListQuery, *,
     hadaf = _hadaf(db)
     limits = LS.stage_limits(db)
     stmt, cols = _base(db, user, hadaf)
-    stmt = _narrow(stmt, query, hadaf, limits, today)
+    stmt = _narrow(stmt, cols, query, hadaf, limits, today)
     total = db.execute(select(func.count()).select_from(stmt.subquery())).scalar_one()
 
     keys = _keys(cols, query)
@@ -421,8 +461,8 @@ def export_villages(db: Session, user: User, query: ListQuery, rows: list[dict])
     whatever the number of sites. ICT and CRA stay empty until the site's drive
     test is done, as on the record page."""
     hadaf = _hadaf(db)
-    stmt, _cols = _base(db, user, hadaf)
-    sites = _narrow(stmt, query, hadaf, LS.stage_limits(db), jalali.tehran_today())
+    stmt, cols = _base(db, user, hadaf)
+    sites = _narrow(stmt, cols, query, hadaf, LS.stage_limits(db), jalali.tehran_today())
     villages: dict[int, list[dict]] = defaultdict(list)
     for v in db.execute(
         select(Village.id, Village.work_item_id, Village.village_code, Village.village_name,

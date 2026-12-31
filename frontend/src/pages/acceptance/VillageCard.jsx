@@ -5,6 +5,7 @@ import { slideIn } from '../../components/work-kit/motion'
 import { VillageHead } from './AcceptanceBits'
 import VillageForm from './VillageForm'
 import Journey from './Journey'
+import LetterNote from './LetterNote'
 import { MTN, actsOf } from './villageModel'
 import { fmtCount } from '../../components/insights-kit/format'
 
@@ -41,7 +42,7 @@ function PlaceButtons({ at, total, onStep }) {
  *   onStep: (way: number) => void, onDirty: Function, onSaved: Function, onFailed: Function, headingRef: React.RefObject<HTMLElement> }} props
  *   edition: counts the saves, so the form starts clean after each one.
  */
-export default function VillageCard({ authority, row, at, total, viewer, book, edition, onStep, headingRef, ...form }) {
+export default function VillageCard({ authority, row, at, total, viewer, book, edition, onStep, onClose, headingRef, ...form }) {
   const cardRef = useRef(null)
   const historyRef = useRef(null)
   const backRef = useRef(null)
@@ -63,8 +64,10 @@ export default function VillageCard({ authority, row, at, total, viewer, book, e
     <WorkCard cardRef={cardRef} labelledBy="av-village" head={(
       <VillageHead id="av-village" row={row} withContractor={viewer === MTN} headingRef={headingRef}>
         <PlaceButtons at={at} total={total} onStep={onStep} />
+        {onClose && <button type="button" className="ik-icon-button" aria-label="Close the village" title="Close the village" onClick={onClose}><Glyph name="close" /></button>}
       </VillageHead>
     )}>
+      <LetterNote row={row} authority={authority} />
       {story && (
         <div className="wk-body" tabIndex={0} role="region" aria-label="Approval journey">
           {acts.length > 0 && (

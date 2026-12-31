@@ -1,9 +1,9 @@
 // Submissions (UEP-83): the next batch, its letters, what is shared, the
-// follow up, and what a coordinator who only reads sees.
+// villages Mojri misses, and what a coordinator who only reads sees.
 import { fireEvent, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as S from '../../../../e2e/submissionsFixtures.js'
-import { accessibilityProblems, codes, headers, list, open, place, posts, press, refusal, rows, said, serve, type } from '../../../test/dtAppApi'
+import { accessibilityProblems, codes, headers, open, place, posts, press, refusal, rows, said, serve, type } from '../../../test/dtAppApi'
 
 vi.mock('../../../api/client', () => ({ default: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() } }))
 vi.mock('../../../context/AuthContext', () => ({ useAuth: () => globalThis.withSeededAccess({ user: { id: 7, role: { name: 'Coordinator' } } }) }))
@@ -18,7 +18,7 @@ const LETTER = new File(['%PDF'], 'MTN-4841.pdf', { type: 'application/pdf' })
 async function draw(address, { who, ...own } = {}) {
   serve(api, {
     '/submissions/summary': S.summary({ isPM: false, ...who }), '/submissions/ready': S.ready(), '/submissions/batches': S.batches(),
-    '/submissions/batches/40': S.batch(40), '/submissions/batches/41': S.batch(41, { draft: true }), '/submissions/follow-up': S.followUp(),
+    '/submissions/batches/38': S.batch(38), '/submissions/batches/40': S.batch(40), '/submissions/batches/41': S.batch(41, { draft: true }), '/submissions/follow-up': S.followUp(),
     '/submissions/villages': S.yourVillages(), '/submissions/cpm-only': NO_CPM, ...own,
   })
   api.put.mockResolvedValue({ data: {} })
@@ -29,20 +29,26 @@ const button = (name) => screen.getByRole('button', { name })
 const tick = (name) => fireEvent.click(screen.getByRole('checkbox', { name: `Select ${name}` }))
 const panel = () => within(screen.getByRole('dialog'))
 const views = () => within(screen.getByRole('group', { name: 'Show' })).getAllByRole('button').map((b) => b.textContent)
+/** Every late village starts ticked: keeps only these. */
+const tickOnly = (...names) => {
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Select all: Not in Mojri' }))
+  names.forEach(tick)
+}
+const group = (name) => within(screen.getByRole('region', { name }))
 const chooseFile = (file) => fireEvent.change(document.querySelector('input[type="file"]'), { target: { files: [file] } })
 const formOf = (call) => Object.fromEntries([...call[1].entries()])
 
 beforeEach(() => vi.resetAllMocks())
 
-describe('Ready', () => {
-  it('starts with nothing ticked and makes the draft of the ticked sites', async () => {
+describe('To send', () => {
+  it('starts with nothing ticked and makes the batch of the ticked sites', async () => {
     await draw('/submissions')
     expect(headers()).toEqual(['Site', 'Villages', 'Province', 'Reason', 'Drive-tested'])
-    expect(button('Create draft #41')).toBeDisabled()
+    expect(button('Create batch 41')).toBeDisabled()
     api.post.mockResolvedValue({ data: { number: 41 } })
     tick('E3400')
     tick('E3402')
-    await press('Create draft #41')
+    await press('Create batch 41')
     expect(posts(api)).toEqual([['/submissions/batches', { village_ids: [1000, 1020, 1021, 1022] }]])
     expect(place()).toBe('/submissions/batches/41')
   })
@@ -57,7 +63,7 @@ describe('Ready', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Village 374022' }))
     expect(screen.getByRole('checkbox', { name: 'Select E3402' })).toBePartiallyChecked()
     api.post.mockResolvedValue({ data: { number: 41 } })
-    await press('Create draft #41')
+    await press('Create batch 41')
     expect(posts(api)[0][1]).toEqual({ village_ids: [1022] })
   })
 
@@ -89,51 +95,56 @@ describe('Ready', () => {
   })
 })
 
-describe('a draft', () => {
-  it('is sent with the number and the day of the MTN letter; the PDF can come later', async () => {
+describe('a batch that has not gone', () => {
+  it('is marked as sent without its letter, after one question', async () => {
     await draw('/submissions/batches/41')
-    expect(button('Mark as sent')).toBeDisabled()
-    type('Letter no.', '4841/1405')
-    type('Letter date', '1405/09/30')
-    await press('Mark as sent')
-    const [path, body] = api.post.mock.calls[0]
-    expect(path).toBe('/submissions/batches/41/send')
-    expect(Object.fromEntries(body.entries())).toEqual({ mtn_letter_no: '4841/1405', mtn_letter_date: '1405/09/30' })
+    await press('Mark batch 41 as sent')
+    expect(api.post).not.toHaveBeenCalled()
+    await press(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Mark as sent' }))
+    expect(posts(api)[0][0]).toBe('/submissions/batches/41/send')
+    expect(posts(api)[0][1]).toBeUndefined()
+    expect(said()).toContain('Batch 41 marked as sent, 64 villages')
   })
 
-  it('does not take a letter that is not a PDF or a picture', async () => {
-    await draw('/submissions/batches/41')
-    chooseFile(new File(['x'], 'letter.docx'))
-    expect(screen.getByRole('alert')).toHaveTextContent('Choose a PDF or a picture')
-    chooseFile(LETTER)
-    expect(screen.queryByRole('alert')).toBeNull()
-    expect(screen.getByText('MTN-4841.pdf')).toBeInTheDocument()
-  })
-
-  it('gives a village back, and asks before the whole draft is cancelled', async () => {
+  it('gives a village back, and asks before the whole batch is cancelled', async () => {
     await draw('/submissions/batches/41')
     await press('Remove village 252000')
     expect(api.delete).toHaveBeenCalledWith('/submissions/batches/41/villages/5000')
-    await press('Cancel draft')
+    await press('Cancel batch')
     expect(api.post).not.toHaveBeenCalled()
-    await press(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Cancel draft' }))
+    await press(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Cancel batch' }))
     expect(posts(api)[0][0]).toBe('/submissions/batches/41/cancel')
     expect(place()).toBe('/submissions')
   })
 })
 
 describe('a sent batch', () => {
-  it('shows its letters and what Mojri says of every village', async () => {
+  it('shows its letters, and its villages by what Mojri says', async () => {
     await draw('/submissions/batches/40')
-    expect(headers()).toEqual(['Site', 'Village ID', 'Village', 'Province', 'Mojri'])
-    expect(button('Letter PDF, MTN to ICT HQ')).toBeInTheDocument()
-    expect(button('Add PDF, ICT HQ to provinces and CRA')).toBeInTheDocument()
-    expect(button('Add letter, CRA HQ to regions')).toBeInTheDocument()
+    const letters = within(screen.getByRole('region', { name: 'Letters' }))
+    expect(letters.getByRole('button', { name: 'Open PDF, MTN to ICT HQ' })).toBeInTheDocument()
+    expect(letters.getByRole('button', { name: 'Add letter, CRA HQ to CRA regions' })).toBeInTheDocument()
+    expect(group('Not in Mojri').getAllByRole('listitem')).toHaveLength(21)
+    expect(group('Waiting for Mojri').queryAllByRole('listitem')).toHaveLength(0)
+    await press('Show the villages: Waiting for Mojri')
+    expect(group('Waiting for Mojri').getAllByRole('listitem')).toHaveLength(21)
+  })
+
+  it('asks for the MTN letter first when the batch went without it', async () => {
+    const early = S.batch(40)
+    early.letters = { ...early.letters, mtn: { no: null, date: null, file_id: null } }
+    await draw('/submissions/batches/40', { '/submissions/batches/40': early })
+    await press('Add letter, MTN to ICT HQ')
+    type('Letter no.', '4841/1405')
+    type('Letter date', '1405/09/30')
+    await press('Save')
+    expect(api.post.mock.calls[0][0]).toBe('/submissions/batches/40/letters/mtn')
+    expect(formOf(api.post.mock.calls[0])).toEqual({ no: '4841/1405', date: '1405/09/30' })
   })
 
   it('takes the PDF of a letter after the batch was sent, and keeps its number and day', async () => {
     await draw('/submissions/batches/40')
-    await press('Add PDF, ICT HQ to provinces and CRA')
+    await press('Edit letter, ICT HQ to CRA HQ and ICT provinces')
     expect(panel().getByRole('button', { name: 'Save' })).toBeDisabled()
     chooseFile(LETTER)
     await press('Save')
@@ -141,22 +152,11 @@ describe('a sent batch', () => {
     expect(call[0]).toBe('/submissions/batches/40/letters/ict/file')
     expect(formOf(call).file.name).toBe('MTN-4841.pdf')
     expect(screen.queryByRole('dialog')).toBeNull()
-    expect(said()).toContain('ICT HQ to provinces and CRA: PDF saved')
-  })
-
-  it('changes only the PDF of the MTN letter', async () => {
-    await draw('/submissions/batches/40')
-    await press('Letter PDF, MTN to ICT HQ')
-    expect(panel().queryByRole('textbox')).toBeNull()
-    expect(panel().getByRole('button', { name: 'Open PDF' })).toBeInTheDocument()
-    chooseFile(LETTER)
-    await press('Save')
-    expect(posts(api)[0][0]).toBe('/submissions/batches/40/letters/mtn/file')
   })
 
   it('adds a letter with its day, and says why the server refused it', async () => {
     await draw('/submissions/batches/40')
-    await press('Add letter, CRA HQ to regions')
+    await press('Add letter, CRA HQ to CRA regions')
     type('Letter date', '1405/09/30')
     api.post.mockRejectedValueOnce(refusal(422, 'The CRA letter is older than the ICT letter'))
     await press('Save')
@@ -164,6 +164,15 @@ describe('a sent batch', () => {
     await press('Save')
     expect(formOf(api.post.mock.calls[1])).toEqual({ date: '1405/09/30' })
     expect(api.post.mock.calls[1][0]).toBe('/submissions/batches/40/letters/cra')
+  })
+
+  it('does not take a letter that is not a PDF or a picture', async () => {
+    await draw('/submissions/batches/40')
+    await press('Add letter, CRA HQ to CRA regions')
+    chooseFile(new File(['x'], 'letter.docx'))
+    expect(panel().getByRole('alert')).toHaveTextContent('Choose a PDF or a picture')
+    chooseFile(LETTER)
+    expect(panel().queryByRole('alert')).toBeNull()
   })
 })
 
@@ -175,17 +184,16 @@ describe('Share', () => {
 
   it('shares the ticked villages, and says how many reports there are', async () => {
     await shared({ villages: 2, sites: 1, reports: 1 })
-    tick('village 252000')
-    tick('village 252001')
-    await press('Share 2 villages')
-    expect(posts(api)[0]).toEqual(['/submissions/share', { village_ids: [5000, 5001] }])
+    tickOnly('village 252002', 'village 252005')
+    await press(group('Not in Mojri').getByRole('button', { name: 'Share' }))
+    expect(posts(api)[0]).toEqual(['/submissions/share', { village_ids: [5002, 5005] }])
     expect(panel().getByRole('heading', { name: 'Share 2 villages' })).toBeInTheDocument()
     expect(panel().getByText(/^ZIP, 1 of 2 reports and the Excel/)).toBeInTheDocument()
   })
 
   it('names the whole batch when nothing is ticked, and makes a link for seven days', async () => {
     await shared()
-    await press('Share 64 villages')
+    await press(screen.getAllByRole('button', { name: 'Share' })[0])
     expect(posts(api)[0][1].batch).toBe(40)
     expect(panel().getByText(/^ZIP, 61 of 64 reports/)).toBeInTheDocument()
     await press('Make a 7-day link')
@@ -197,7 +205,7 @@ describe('Share', () => {
     const writeText = vi.fn().mockResolvedValue()
     vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { clipboard: { writeText } }))
     await shared({ link: { id: 5, token: 'tok', expires_at: '2026-12-29T09:00:00Z' } })
-    await press('Share 64 villages')
+    await press(screen.getAllByRole('button', { name: 'Share' })[0])
     await press('Copy')
     expect(writeText).toHaveBeenCalledWith(expect.stringMatching(/\/submissions\/packages\/tok\?part=1$/))
     await press('Copy message')
@@ -209,40 +217,47 @@ describe('Share', () => {
 
   it('offers no link when no village has a report', async () => {
     await shared({ reports: 0 })
-    await press('Share 64 villages')
+    await press(screen.getAllByRole('button', { name: 'Share' })[0])
     expect(panel().queryByRole('button', { name: 'Make a 7-day link' })).toBeNull()
     expect(panel().getByRole('button', { name: 'Copy message' })).toBeDisabled()
   })
 })
 
-describe('Follow up', () => {
-  it('marks villages as raised with ICT, with a note', async () => {
-    await draw('/submissions?view=follow-up')
-    tick('village 93800')
+describe('villages Mojri misses', () => {
+  it('are told to ICT from their batch, with a note', async () => {
+    await draw('/submissions/batches/40')
+    tickOnly('village 252002')
+    await press('I told ICT')
     type(/^Note for ICT/, ' asked by phone ')
-    await press('Mark raised')
-    expect(posts(api)).toEqual([['/submissions/follow-up/raise', { item_ids: [900], note: 'asked by phone' }]])
-    expect(said()).toContain('1 village marked as raised with ICT')
+    await press('Save for 1 village')
+    expect(posts(api)).toEqual([['/submissions/follow-up/raise', { item_ids: [40002], note: 'asked by phone' }]])
   })
 
-  it('sends villages again', async () => {
-    await draw('/submissions?view=follow-up')
-    tick('village 93800')
-    tick('village 93801')
+  it('are sent again', async () => {
+    await draw('/submissions/batches/40')
+    tickOnly('village 252002', 'village 252005')
     await press('Send again')
-    expect(posts(api)[0]).toEqual(['/submissions/follow-up/resend', { item_ids: [900, 901] }])
+    expect(posts(api)[0]).toEqual(['/submissions/follow-up/resend', { item_ids: [40002, 40005] }])
+  })
+
+  it('narrow the batches to those with some, also from the old address', async () => {
+    await draw('/submissions?view=follow-up')
+    expect(within(screen.getByRole('listbox', { name: 'Batches' })).getAllByRole('option')).toHaveLength(1)
+  })
+
+  it('have a place of their own when they went to ICT before UEP', async () => {
+    await draw('/submissions?view=batches', { '/submissions/follow-up': S.followUpOutside() })
+    fireEvent.click(screen.getByRole('option', { name: /^Sent outside UEP/ }))
+    await press('Send again')
+    expect(posts(api)[0]).toEqual(['/submissions/follow-up/resend', { item_ids: [900] }])
   })
 })
 
-describe('villages without an SSV report', () => {
-  it('have a view of their own only when there are some', async () => {
-    await draw('/submissions')
-    expect(views()).toEqual(['Ready', 'Batches', 'Follow up 9'])
-  })
-
-  it('can be sent after all when Mojri counted them', async () => {
-    await draw('/submissions?view=no-ssv', { '/submissions/cpm-only': S.cpmOnly() })
-    expect(views()).toEqual(['Ready', 'Batches', 'Follow up 9', 'No SSV'])
+describe('villages that cannot be sent', () => {
+  it('are behind their number in To send, and can go after all when Mojri counted them', async () => {
+    await draw('/submissions', { '/submissions/cpm-only': S.cpmOnly() })
+    expect(views()).toEqual(['To send', 'Batches'])
+    await press(/20 cannot be sent/)
     expect(rows()).toHaveLength(20)
     await press('Send village 81012 to ICT after all')
     expect(posts(api)[0]).toEqual(['/submissions/counted/clear', { village_ids: [6012] }])
@@ -261,10 +276,10 @@ describe('who only reads', () => {
 
   it('can open a batch and take its data, and change nothing', async () => {
     await draw('/submissions/batches/40', { who: reader })
-    expect(screen.queryByRole('button', { name: /^Add (letter|PDF)/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^(Add|Edit) letter/ })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Import past batches' })).toBeNull()
     api.post.mockResolvedValue({ data: S.share() })
-    await press('Share 64 villages')
+    await press(screen.getAllByRole('button', { name: 'Share' })[0])
     expect(panel().getByRole('button', { name: 'Download the village data' })).toBeEnabled()
     expect(panel().queryByRole('button', { name: 'Copy message' })).toBeNull()
     expect(panel().queryByText(/ZIP/)).toBeNull()
@@ -281,13 +296,12 @@ describe('every view', () => {
 
   it.each(['/submissions', '/submissions/batches/40', '/submissions/batches/41', '/submissions?view=follow-up'])('%s has no accessibility problems', async (address) => {
     await draw(address)
-    expect(list()).toBeInTheDocument()
     expect(await accessibilityProblems()).toBe('')
   }, 20000)
 
   it('has a panel without accessibility problems', async () => {
     await draw('/submissions/batches/40')
-    await press('Add letter, CRA HQ to regions')
+    await press('Add letter, CRA HQ to CRA regions')
     expect(await accessibilityProblems()).toBe('')
   }, 20000)
 })

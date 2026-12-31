@@ -22,12 +22,14 @@ export default function BarTable({ label, nameTitle, columns, totals, sort, onSo
           </tr>
         </thead>
         <tbody>{children}</tbody>
-        <tfoot>
-          <tr>
-            <th scope="row"><b className="ik-table-name">Total</b></th>
-            {columns.map(({ key }) => <td key={key}><span className="ik-held"><s /><b>{fmtCount(totals[key])}</b></span></td>)}
-          </tr>
-        </tfoot>
+        {totals && (
+          <tfoot>
+            <tr>
+              <th scope="row"><b className="ik-table-name">Total</b></th>
+              {columns.map(({ key }) => <td key={key}><span className="ik-held"><s /><b>{fmtCount(totals[key])}</b></span></td>)}
+            </tr>
+          </tfoot>
+        )}
       </table>
     </div>
   )

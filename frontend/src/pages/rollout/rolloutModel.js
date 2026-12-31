@@ -47,12 +47,6 @@ export function pill(delta) {
   return { up: delta >= 0, text: `${Math.abs(delta)}%`, label: `${delta >= 0 ? 'Up' : 'Down'} ${Math.abs(delta)}% on last month` }
 }
 
-/** Bar heights (0–100) for a tile's six months; an unrecorded month is 0. */
-export function sparkHeights(series) {
-  const max = Math.max(1, ...series.map((v) => v ?? 0))
-  return series.map((v) => ((v ?? 0) / max) * 100)
-}
-
 /** A share in words: never 100% while one is missing, never 0% once one is done. */
 export function percent(part) {
   if (part > 0 && part < 0.005) return '<1%'
@@ -73,19 +67,6 @@ const SHORT_OF = { assigned: 'all', on_air: 'on air', dt_done: 'tested' }
 
 /** "71% of on air", short enough to stand inside a step of the chart. */
 export const rateText = (step) => (step.rate === null ? 'all villages' : `${percent(step.rate)} of ${SHORT_OF[step.base]}`)
-
-/** Under this many drive-tested villages a place is not ranked. */
-const LOW_SAMPLE = 10
-
-/** The highest and the lowest place of one approval (`ict` or `cra`), by its
- * share of the place's drive-tested villages; one of them where only one is left. */
-export function endsOf(places, approval) {
-  const ranked = places
-    .filter((place) => place.dt_done >= LOW_SAMPLE)
-    .map((place) => ({ key: place.key, name: place.name, done: place[approval], of: place.dt_done, rate: place[approval] / place.dt_done }))
-    .sort((a, b) => b.rate - a.rate || a.name.localeCompare(b.name))
-  return ranked.length > 1 ? { high: ranked[0], low: ranked.at(-1) } : { high: ranked[0] ?? null, low: null }
-}
 
 /** A tile against the part of its plan due by today, in the plan's own unit:
  * drive tests are planned in sites, approvals in villages. */

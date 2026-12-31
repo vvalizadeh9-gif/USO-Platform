@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import Glyph from '../../components/insights-kit/Glyph'
 import { EXPLORER_PATH, siteRecordPath } from '../../lib/explorerLinks'
 import { usePageCrumb } from '../../shell/crumbs'
-import { lateText, stageName, stageOf } from './explorerModel'
+import { lateText, stageIcon, stageName, stageOf } from './explorerModel'
 import { lastListSearch } from './listModel'
 import TitleRow from './TitleRow'
 import useListWalk from './useListWalk'
@@ -13,7 +13,7 @@ function StageBadge({ status }) {
   const done = stage === 'done'
   return (
     <span className={`xp-badge${done ? ' is-done' : status.late_days ? ' is-late' : ''}`}>
-      <Glyph name={done ? 'approved' : 'clock'} size={14} />
+      <Glyph name={stageIcon(stage)} size={18} />
       {stageName(stage)}{status.late_days ? `, ${lateText(status.late_days)}` : ''}
     </span>
   )

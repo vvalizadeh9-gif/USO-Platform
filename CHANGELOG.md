@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- **UEP-120: simpler pages, one by one.** User note: "make it simple, avoid any busy area, minimal, modern, direct to the point", "history by batches", "contractors must see the submission process"
+  - **Home** shows the total first, then what is late or due soon. Acceptance has one total, then ICT and CRA. Apps are an icon and a name.
+  - **Side bar**: page names only, with more room. Each page keeps its own history, so *History* is now *Site history*.
+  - **Assignment and Review**, health check and drive test: *To assign* or *To review*, and *History* by batch, with its date, contractor, days and sites. A batch shows how many sites are normal, how many are not, and why. Moving sites to another contractor starts from the batch. The 12 checks of a village are readable at once.
+  - **Submissions** has two views, *To send* and *Batches*. A batch is marked as sent **before the letter has a number**; the three letters (MTN to ICT HQ, ICT HQ to CRA HQ and ICT provinces, CRA HQ to CRA regions) come later, each with number, date and PDF, and the PDF may come first. A picture shows how far the batch is. Late villages stand in their batch.
+  - **Explorer**: the journey of a site has the SSV letters and the days from step to step. Press a step to see who did what in it, or *Play from A to Z*. The list has a column and a filter *SSV letter*. **Contractors see the letters of their own sites**, with the PDF; their Submissions page is gone.
+  - **Modify record** shows the values as lines; a press changes one in place, with *Undo*. The reason is asked after a change.
+  - **Acceptance** opens on the list; a village opens beside it. The buttons of the validation stand under the letter.
+  - **Insights**: a month, a year or a waiting time opens when it is pressed. *Lifecycle gaps* is now *Missing approvals* on Status (a page of its own for a role without Status). Activity shows its list when a number is pressed. The Map has no *% / Qty* switch.
+  - **Admin**: the templates are one menu, the names of inactive users open on demand. A Viewer no longer sees setting pages in the menu.
+  - **Deploy:** backend and frontend images together; no migration, no environment change. The phone pages are as they were.
+
 - **UEP-119: the new UEP logo, Golden tower.** User note: "golden tower is confirmed"
   - **One logo everywhere**: a golden telecom tower with its signal, in the style of the app icons. In the browser tab, side bar, Home, Explorer, sign-in, the error page and on the phone's home screen. Before, the browser tab and the error page still had two older blue signs.
   - Small sizes have a simpler drawing, so it stays clear in the browser tab and the side bar.

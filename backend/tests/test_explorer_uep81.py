@@ -264,7 +264,7 @@ def test_export_drive_test_sheet_follows_the_template(world):
     assert sheets["Drive test"][0] == [
         "Site ID", "Type", "Requested Technology", "QTY of Hadaf Villages", "Village ID", "Province",
         "Village Name", "Site Contractor", "DT Contractor", "Stage", "Health Check Assignment",
-        "Health Check Feedback", "DT Assignment", "DT Done Date", "Aging of Health Check (days)",
+        "Health Check Feedback", "DT Assignment", "DT Done Date", "SSV Letter", "Aging of Health Check (days)",
         "Aging of DT Done (days)"]
     rows = _records(response, "Drive test")
     # One row per village, and one for a site without a village.
@@ -281,7 +281,7 @@ def test_export_sheets_are_excel_tables(world):
     book = load_workbook(io.BytesIO(_get(world, "/export", q="L-").content))
     assert {name: list(book[name].tables) for name in book.sheetnames} == {
         "Drive test": ["DriveTest"], "Acceptance": ["Acceptance"]}
-    assert book["Drive test"].tables["DriveTest"].ref == "A1:P7"
+    assert book["Drive test"].tables["DriveTest"].ref == "A1:Q7"
     # Nothing found: the headers alone, and still a file Excel opens.
     empty = load_workbook(io.BytesIO(_get(world, "/export", q="no such site").content))
     assert empty["Drive test"].max_row == 1 and not empty["Drive test"].tables
@@ -640,12 +640,12 @@ def test_an_unknown_user_is_never_guessed(world):
     assert (events["test_approved"]["user"], events["test_approved"]["company"]) == (None, "CPM import")
 
 
-def test_a_contractor_does_not_see_the_submission_letter_number(world):
+def test_a_contractor_sees_the_submission_letter_number(world):
     def letters(who):
         return {e["event"]: e["letter"] for e in _history(world, who=who) if e["letter"]}
 
     assert letters("staff")["sent_to_ict"] == {"number": "MTN-55", "id": None}
-    assert "sent_to_ict" not in letters("sc")
+    assert letters("sc")["sent_to_ict"] == {"number": "MTN-55", "id": None}
     assert letters("sc")["approved"]["id"] == "ict:H-ICT-1"
 
 

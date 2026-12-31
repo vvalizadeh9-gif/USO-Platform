@@ -48,11 +48,11 @@ export class DtRoundServer {
   }
 
   get batchDetail() {
-    const { status, letter } = this.batch
+    const { status, sentOn = null } = this.batch
     const none = { no: null, date: null, file_id: null }
     return {
-      number: 41, status, imported: false, sent_at: null, letters: { mtn: letter ?? none, ict: none, cra: none }, villages_count: 2, sites_count: 1, regions: [],
-      mojri: status === 'sent' ? { in_mojri: 0, waiting: 2, follow_up: 0 } : null, mtn_letter_date: letter?.date, letter_text: '', excel_filename: 'batch.xlsx',
+      number: 41, status, imported: false, sent_at: null, letters: { sent_on: sentOn, mtn: none, ict: none, cra: none }, villages_count: 2, sites_count: 1, regions: [],
+      mojri: status === 'sent' ? { in_mojri: 0, waiting: 2, follow_up: 0 } : null, mtn_letter_date: null, letter_text: '', excel_filename: 'batch.xlsx',
       villages: VILLAGES.map((v) => ({ ...SITE, item_id: v.id, village_id: v.id, village_code: v.code, village_name: v.name, mojri: status === 'sent' ? 'waiting' : null })),
     }
   }
@@ -80,11 +80,6 @@ export class DtRoundServer {
     [/^\/submissions\/cpm-only$/, () => ({ no_ssv: 0, counted: 0, rows: [], mismatch: [] })],
     [/^\/submissions\/batches$/, () => ({ rows: this.batch ? [{ ...this.batchDetail, villages: 2, sites: 1 }] : [] })],
     [/^\/submissions\/batches\/41$/, () => this.batchDetail],
-    [/^\/submissions\/mine$/, () => {
-      const isIn = this.batch?.status === 'sent'
-      const villages = VILLAGES.map((v) => ({ ...v, state: isIn ? 'submitted' : 'not_submitted', batch_number: isIn ? 41 : null, letter_date: isIn ? day() : null }))
-      return { sites: [{ ...SITE, dt_date: day(), submitted: isIn ? 2 : 0, total: 2, villages }], submitted: isIn ? 1 : 0, next_batch_in: 13 }
-    }],
   ]
 
   writes = [
@@ -122,7 +117,7 @@ export class DtRoundServer {
       return {}
     }],
     [/^\/submissions\/batches$/, () => { this.batch = { status: 'draft' }; this.step = 'submitted'; return { number: 41 } }],
-    [/^\/submissions\/batches\/41\/send$/, () => { Object.assign(this.batch, { status: 'sent', letter: { no: '4841/1405', date: day(), file_id: null } }); this.log('submitted', 'submission', { title: 'Sent to ICT in batch #41' }); return {} }],
+    [/^\/submissions\/batches\/41\/send$/, () => { Object.assign(this.batch, { status: 'sent', sentOn: day() }); this.log('submitted', 'submission', { title: 'Sent to ICT in batch #41' }); return {} }],
   ]
 
   /** Answers this page's calls about the site; the rest stay with mockApi. */

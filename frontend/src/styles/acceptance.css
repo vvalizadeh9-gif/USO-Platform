@@ -342,3 +342,16 @@
 .av-c-what { width: 40%; }
 .av-act-what { display: flex; align-items: center; gap: 9px; }
 [data-uep-motion='reduce'] .av-journey li { animation: none; }
+
+/* ---- 8. Simpler pages ---- */
+.wk-work.is-list-only { grid-template-columns: minmax(0, 1fr); }
+.is-list-only .av-c-who { display: table-cell; }
+.ik-page .av-journey-link { align-self: flex-start; margin-left: -6px; }
+.ik-page .av-all-done { flex: none; display: grid; min-height: 208px; }
+.av-page { --av-check: 16px minmax(0, 1fr) auto; }
+.av-check { padding-right: 14px; }
+.av-checks .wk-foot:not(.av-foot-form) { flex-wrap: nowrap; }
+.av-checks .wk-foot:not(.av-foot-form) > p { flex: 1 1 auto; }
+.av-checks .wk-foot > .ik-main-button { flex: none; }
+.av-checks > .wk-card:has(.av-fix) { align-self: start; max-height: 100%; }
+.av-foot-form .wk-pair { max-width: 640px; }

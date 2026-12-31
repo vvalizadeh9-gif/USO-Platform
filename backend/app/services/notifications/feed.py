@@ -339,7 +339,7 @@ def dt_submitted_items(db: Session, user: User, since: datetime) -> list[Item]:
 
 
 def batch_items(db: Session, user: User, since: datetime, now: datetime) -> list[Item]:
-    """UEP-62: the owner hears of a new draft batch, and again after 3 days with no letter number."""
+    """UEP-62: the owner hears of a new draft batch, and again after 3 days as a draft."""
     if not submissions_scope.is_owner(db, user):
         return []
     drafts = db.execute(select(SubmissionBatch).where(
@@ -351,9 +351,9 @@ def batch_items(db: Session, user: User, since: datetime, now: datetime) -> list
         at = Item("", "", "", b.created_at).moment
         if b.created_by != user.id and at >= since:
             out.append(Item(f"batch:{b.id}:created", "batch_created", f"Batch #{b.number} is ready to send to ICT",
-                            at, None, "Download the package and issue the letter", target))
-        if not b.mtn_letter_no and now - at >= REMIND_AFTER:
-            out.append(Item(f"batch:{b.id}:remind", "batch_remind", f"Batch #{b.number} has no letter number",
+                            at, None, "Download the package, send it, then mark it as sent", target))
+        if now - at >= REMIND_AFTER:
+            out.append(Item(f"batch:{b.id}:remind", "batch_remind", f"Batch #{b.number} is not sent yet",
                             at + REMIND_AFTER, None, "3 days since it was created", target))
     return out
 

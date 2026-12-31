@@ -17,7 +17,7 @@ import RegionSummary from './home/RegionSummary'
 import SummaryCard from './home/SummaryCard'
 import WorkCard from './home/WorkCard'
 import { hasUnfinished, summaryCard } from './home/progressModel'
-import { WAITING, allTickets, englishDate, greeting, lateByApp, statusLabel } from './home/homeLogic'
+import { WAITING, allTickets, englishDate, greeting, statusLabel } from './home/homeLogic'
 import { useRpData } from './insights/shared/hooks'
 import { formatNumber } from '../lib/numbers'
 import '../styles/home.css'
@@ -114,7 +114,7 @@ function WorkCards({ groups, progress, contractor, quiet, filter, onOpenQueue })
   return (
     <div className="uh-cards" style={{ '--cards': cards.length }}>
       {cards.map((g, i) => {
-        const summary = summaryCard(g, summaries, contractor)
+        const summary = filter ? null : summaryCard(g, summaries, contractor)
         return summary
           ? <SummaryCard key={g.key} group={g} summary={summary} index={i} onOpenQueue={onOpenQueue} />
           : <WorkCard key={g.key} group={g} index={i} filter={filter} onOpenQueue={onOpenQueue} />
@@ -125,7 +125,7 @@ function WorkCards({ groups, progress, contractor, quiet, filter, onOpenQueue })
 
 /** The page around either variant: the band with the top bar and greeting,
  * the numbers when there are any, the work, the Apps list and the footer. */
-function HomeFrame({ user, scope, exportQueues = null, numbers, late, expand, busy, footer, children }) {
+function HomeFrame({ user, scope, exportQueues = null, numbers, expand, busy, footer, children }) {
   const { apps } = useShell()
   const { logout } = useAuth()
   const now = new Date()
@@ -147,7 +147,7 @@ function HomeFrame({ user, scope, exportQueues = null, numbers, late, expand, bu
         </HomeTopBar>
         {numbers}
         {children}
-        <AppsPanel user={user} late={late} expand={expand} />
+        <AppsPanel user={user} expand={expand} />
         {footer}
       </div>
     </div>
@@ -275,7 +275,7 @@ export default function Home() {
   const { numbers, work } = homeParts({ user, data, error, reload, quiet: landing === 'work', ui })
   return (
     <>
-      <HomeFrame user={user} footer={footer} busy={!data && !error} numbers={numbers} late={lateByApp(data?.groups)}
+      <HomeFrame user={user} footer={footer} busy={!data && !error} numbers={numbers}
         exportQueues={data && canExport ? mine.map((t) => t.queue_key) : null}>
         {work}
       </HomeFrame>

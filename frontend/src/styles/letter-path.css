@@ -1,0 +1,41 @@
+/* The three letters of a batch: MTN, ICT HQ, then ICT provinces and CRA HQ side by side, then CRA regions. */
+.lp { flex: none; display: grid; grid-template: 'mtn one hq two provinces . .' 1fr 'mtn one hq two cra three regions' 1fr / auto minmax(36px, 1fr) auto minmax(52px, 1fr) auto minmax(36px, 1fr) auto; align-items: center; gap: 12px 8px; }
+.lp-place { display: flex; align-items: center; gap: 8px; min-width: 0; white-space: nowrap; }
+.lp-place > i { flex: none; display: grid; place-items: center; box-sizing: border-box; width: 24px; height: 24px; border: 2px solid var(--uep-hm-line); border-radius: var(--uep-radius-pill); color: var(--uep-hm-card); }
+.lp-place > span { display: grid; }
+.lp-place b { color: var(--uep-hm-sub); font-weight: var(--uep-weight-medium); }
+.lp-place.is-on > i { border-color: var(--uep-hm-ink); background: var(--uep-hm-ink); }
+.lp-place.is-on b { color: var(--uep-hm-ink); font-weight: var(--uep-weight-semibold); }
+.is-mtn.lp-place { grid-area: mtn; } .is-hq { grid-area: hq; } .is-provinces { grid-area: provinces; } .is-cra.lp-place { grid-area: cra; } .is-regions { grid-area: regions; }
+.lp-way { position: relative; align-self: stretch; display: grid; place-items: center; min-height: 24px; color: var(--uep-hm-line); }
+.is-one { grid-area: one; } .is-two { grid-area: two; } .is-three.lp-way { grid-area: three; }
+.lp-way:not(.is-two)::before { content: ''; position: absolute; inset-inline: 0; top: 50%; height: 2px; margin-top: -1px; background: currentColor; }
+.lp-way svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: currentColor; }
+.lp-way path { stroke-width: 2; vector-effect: non-scaling-stroke; }
+.lp-way.is-gone { color: var(--uep-hm-ink); }
+.lp-way > i { position: relative; display: grid; place-items: center; box-sizing: border-box; min-width: 22px; height: 22px; border: 2px solid currentColor; border-radius: var(--uep-radius-box); background: var(--uep-hm-card); color: inherit; font: normal var(--uep-weight-semibold) 12px/1 var(--uep-font-text); }
+.lp-way.is-two > i { justify-self: start; margin-inline-start: 14%; }
+.lp-way.is-later > i { color: var(--uep-hm-sub); border-color: var(--uep-hm-line); }
+.lp-way.is-next > i { border-color: var(--uep-hm-ink); background: var(--uep-hm-yellow); color: var(--uep-hm-ink); }
+.lp-dots { display: inline-flex; align-items: center; gap: 3px; }
+.lp-dots i { box-sizing: border-box; width: 8px; height: 8px; border: 1.5px solid var(--uep-hm-edge); border-radius: var(--uep-home-radius-mark); }
+.lp-dots .is-on { border-color: var(--uep-hm-ink); background: var(--uep-hm-ink); }
+
+/* The batch: the picture, and under it the three letters to fill. */
+.lp-box { flex: none; margin: 0 16px 14px; padding: 14px 16px 0; border: 1px solid var(--uep-hm-line); border-radius: var(--uep-hm-r-card); }
+.ik-page .lp-letters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 14px -16px 0; border-top: 1px solid var(--uep-hm-line); list-style: none; padding: 0; }
+.lp-letters li { display: grid; align-content: start; gap: 6px; min-width: 0; padding: 10px 16px 12px; }
+.lp-letters li + li { border-inline-start: 1px solid var(--uep-hm-line); }
+.lp-letters h3 { margin: 0; font: var(--uep-weight-semibold) 13px/18px var(--uep-font-text); }
+.ik-page .lp-letters p { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; min-height: 30px; margin: 0; color: var(--uep-hm-sub); }
+.lp-letters p bdi { color: var(--uep-hm-ink); }
+.lp-letters .ik-second-button { height: 30px; }
+.lp-letters .wk-link { margin-inline: 0; padding-inline: 0; }
+
+.ik-page .lp-note { flex: none; display: flex; align-items: center; gap: 8px; margin: 0 16px 10px; padding: 8px 10px; border-radius: var(--uep-hm-r-box); background: var(--uep-hm-soft); }
+.lp-note svg { flex: none; }
+.lp-note.is-later { color: var(--uep-hm-sub); }
+.lp-place.is-cra::after { content: ''; flex: 1; height: 2px; margin-inline-end: -8px; background: var(--uep-hm-line); }
+.lp-place.is-cra:has(+ .is-gone)::after { background: var(--uep-hm-ink); }
+.vg-send > .is-picture { display: block; }
+.dta-batches .lp-dots { margin-inline-start: 0; }

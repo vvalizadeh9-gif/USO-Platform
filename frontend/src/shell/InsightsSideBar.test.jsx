@@ -3,19 +3,21 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { userWithAccess } from '../test/seededAccess'
 
 vi.mock('../api/client', () => ({ default: { get: vi.fn(), put: vi.fn() } }))
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
 vi.mock('../context/ToastContext', () => ({ useToast: () => toast }))
 
 const api = (await import('../api/client')).default
-const { APPS } = await import('./appRegistry')
+const { APPS, appsFor } = await import('./appRegistry')
 const InsightsSideBar = (await import('./InsightsSideBar')).default
 const MondayMail = (await import('./MondayMail')).default
 const { groupsOf, withQuestions } = await import('./pageGroups')
 
-const plain = APPS.find((app) => app.id === 'insights')
-const insights = withQuestions(APPS).find((app) => app.id === 'insights')
+const ALL = appsFor(userWithAccess({ role: { name: 'PM' } }))
+const plain = ALL.find((app) => app.id === 'insights')
+const insights = withQuestions(ALL).find((app) => app.id === 'insights')
 const show = (props) => render(<MemoryRouter><InsightsSideBar app={insights} {...props} /></MemoryRouter>)
 const bar = () => screen.getByRole('complementary', { name: 'Side bar' })
 
@@ -26,7 +28,7 @@ describe('the side bar of Insights', () => {
     show({ activePage: insights.pages[2], home: 'Rollout today' })
     expect(screen.getAllByRole('heading').map((h) => h.textContent)).toEqual(['How far are we?', 'What is stuck?', 'Who delivers?'])
     expect(insights.pages.map((page) => page.id).sort()).toEqual(plain.pages.map((page) => page.id).sort())
-    expect(within(bar()).getAllByRole('link')).toHaveLength(insights.pages.length + 2)
+    expect(within(bar()).getAllByRole('link')).toHaveLength(insights.pages.length + 1)
     expect(screen.getByRole('link', { name: 'Status Why villages wait' })).toHaveAttribute('href', '/reports/status')
     expect(screen.getByRole('link', { current: 'page' })).toHaveAccessibleName('Map Every province')
     expect(bar()).toHaveClass('is-told', 'is-full')
@@ -40,7 +42,7 @@ describe('the side bar of Insights', () => {
   it('is the plain list for everybody else, in the order of the registry', () => {
     show({ app: plain })
     expect(bar().className).toBe('ik-side')
-    expect(within(bar()).getAllByRole('link').slice(2).map((link) => link.textContent)).toEqual(plain.pages.map((page) => page.label))
+    expect(within(bar()).getAllByRole('link').slice(1).map((link) => link.textContent)).toEqual(plain.pages.map((page) => page.label))
   })
 
   it('leaves the other apps as they are', () => {

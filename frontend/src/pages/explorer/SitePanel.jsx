@@ -11,7 +11,7 @@ import { letterFacts, letterTitle } from './letterModel'
 import LetterView, { LetterCovers, LetterTabs } from './LetterView'
 import SendDriveTest from './SendDriveTest'
 import SiteHistory from './SiteHistory'
-import useSiteHistory from './useSiteHistory'
+import SsvLetters from './SsvLetters'
 import VillageTag from './VillageTag'
 
 function LetterWalk({ letters, at, onOpen }) {
@@ -90,7 +90,16 @@ function villagesProps({ record, canExport }) {
   }
 }
 
-const PANELS = { letter: letterProps, history: historyProps, villages: villagesProps }
+function ssvProps({ record }) {
+  return {
+    className: 'xp-panel',
+    path: [{ key: 'ssv', name: 'SSV letters' }],
+    summary: record.site_code,
+    children: <SsvLetters sends={record.journey.sent_to_ict} />,
+  }
+}
+
+const PANELS = { ssv: ssvProps, letter: letterProps, history: historyProps, villages: villagesProps }
 
 /**
  * The one side panel of a site page. `panel` says what is in it: a letter, the
@@ -98,9 +107,8 @@ const PANELS = { letter: letterProps, history: historyProps, villages: villagesP
  * PM's drive test upload. Going from the history to a letter changes what is in it; the sheet
  * itself does not move again.
  */
-export default function SitePanel({ record, panel, onChange, onDone }) {
+export default function SitePanel({ record, history, panel, onChange, onDone }) {
   const { user } = useAuth()
-  const history = useSiteHistory(record, panel?.kind === 'history')
   if (!panel) return null
   if (panel.kind === 'send') return <SendDriveTest record={record} onClose={() => onChange(null)} onDone={onDone} />
   const props = PANELS[panel.kind]({ record, panel, onChange, history, canExport: can(user, FEATURE.EXPORTS) })

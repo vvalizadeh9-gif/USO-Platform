@@ -1,6 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import FullText from '../../components/insights-kit/FullText'
-import Glyph from '../../components/insights-kit/Glyph'
 import { Fa } from '../../components/work/parts'
 import { plural } from './explorerModel'
 import { typeLabel } from './listModel'
@@ -59,13 +58,8 @@ function Villages({ villages, started, lit, onLight, onMore }) {
   )
 }
 
-function Contractor({ icon, name, role }) {
-  return (
-    <div className="xp-firm">
-      <Glyph name={icon} size={19} />
-      <span>{name ? <b><FullText text={name}><Fa>{name}</Fa></FullText></b> : <b className="xp-none">Not assigned</b>}<small>{role}</small></span>
-    </div>
-  )
+function Contractor({ name, role }) {
+  return <div><dt>{role}</dt><dd>{name ? <FullText text={name}><Fa>{name}</Fa></FullText> : <span className="xp-none">Not assigned</span>}</dd></div>
 }
 
 /** The site in one card: where it is, its target villages, what it is, and
@@ -85,10 +79,10 @@ export default function SitePassport({ record, lit, onLight, onMore }) {
           <div><dt>Site type</dt><dd>{typeLabel(g.site_type) || '—'}</dd></div>
           <div><dt>Technology</dt><dd>{g.requested_technology.join(', ') || '—'}</dd></div>
         </dl>
-        <div className="xp-firms">
-          <Contractor icon="mast" name={g.site_contractor} role="Site contractor" />
-          <Contractor icon="car" name={g.dt_contractor} role="DT contractor" />
-        </div>
+        <dl className="xp-kind">
+          <Contractor name={g.site_contractor} role="Site contractor" />
+          <Contractor name={g.dt_contractor} role="Drive test contractor" />
+        </dl>
       </div>
     </section>
   )

@@ -22,8 +22,6 @@ export const fetchFollowUp = () => get('/follow-up')
 export const fetchVillages = () => get('/villages')
 export const fetchOwnerCandidates = () => get('/owner/candidates')
 export const fetchCpmOnly = () => get('/cpm-only')
-/** The contractor's own sites and which of them went to ICT. */
-export const fetchMine = () => get('/mine')
 export const sendAfterAll = (villageIds) => post('/counted/clear', { village_ids: villageIds })
 /** The package link: a plain URL the signed-in browser downloads with its cookie. */
 export const packageUrl = (token, part = 1) => `${window.location.origin}/api/v1${BASE}/packages/${token}?part=${part}`
@@ -31,8 +29,8 @@ export const packageUrl = (token, part = 1) => `${window.location.origin}/api/v1
 export const createDraft = (villageIds) => post('/batches', { village_ids: villageIds })
 export const removeVillage = (number, villageId) => api.delete(`${BASE}/batches/${number}/villages/${villageId}`)
 export const cancelDraft = (number) => post(`/batches/${number}/cancel`)
-export const markSent = (number, { no, date, file }) =>
-  post(`/batches/${number}/send`, form({ mtn_letter_no: no, mtn_letter_date: date, file }))
+/** The batch went today. Its letter comes later, when MTN has signed it. */
+export const markSent = (number) => post(`/batches/${number}/send`)
 export const addLetter = (number, kind, { no, date, file }) =>
   post(`/batches/${number}/letters/${kind}`, form({ no, date, file }))
 /** The file alone: the letter's number and date stay as they are. */

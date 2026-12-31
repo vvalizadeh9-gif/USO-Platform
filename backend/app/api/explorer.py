@@ -26,6 +26,7 @@ from app.schemas.explorer import (
     SiteEventOut,
     SiteListOut,
     SiteRecordOut,
+    SsvPlace,
     StageKey,
     VillageRefOut,
 )
@@ -73,6 +74,7 @@ def list_query(
     dt_contractor: list[int | Literal["none"]] = Query(default=[]),
     stage: list[StageKey] = Query(default=[]),
     late: bool = Query(default=False),
+    ssv: list[SsvPlace] = Query(default=[]),
     sort: Literal[L.SORT_KEYS] = Query(default=L.SORT_SITE),  # type: ignore[valid-type]
     dir: Literal["asc", "desc"] = Query(default="asc"),  # noqa: A002
 ) -> L.ListQuery:
@@ -80,7 +82,8 @@ def list_query(
     return L.ListQuery(
         q=q or "", provinces=tuple(province), types=tuple(type), techs=tuple(tech),
         dt_contractors=tuple(c for c in dt_contractor if c != NOT_ASSIGNED),
-        dt_unassigned=NOT_ASSIGNED in dt_contractor, stages=tuple(stage), late=late, sort=sort, direction=dir,
+        dt_unassigned=NOT_ASSIGNED in dt_contractor, stages=tuple(stage), late=late,
+        ssv=tuple(ssv), sort=sort, direction=dir,
     )
 
 

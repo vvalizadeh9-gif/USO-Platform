@@ -51,11 +51,11 @@ export default function ActivityPage() {
       {!error && data && (
         <>
           <ActivityTotals totals={data.totals} view={view} onPick={pick} />
-          <div className="act-board">
+          <div className={`act-board${filtered ? '' : ' is-table-only'}`}>
             <ActivityTable data={data} own={own} view={view} onLens={setLens} onPick={pick} />
-            <ActivityList feed={feed} view={view} chip={filtered ? filterName(view, data.rows) : ''} onClear={clear} onNews={refresh}
+            {filtered && <ActivityList feed={feed} view={view} chip={filtered ? filterName(view, data.rows) : ''} onClear={clear} onNews={refresh}
               onExport={mayExport ? () => list.save('/kpi/daybook/feed.xlsx', listParams(view), 'UEP-Activity.xlsx') : undefined}
-              exporting={list.busy} />
+              exporting={list.busy} />}
           </div>
         </>
       )}

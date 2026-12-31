@@ -131,3 +131,13 @@
   .st-ranks { grid-template-columns: minmax(0, 1fr); }
   .st-ranks ol { grid-auto-rows: 29px; }
 }
+
+.ik-page .st-fold { align-self: flex-start; display: flex; align-items: center; gap: 6px; height: 29px; margin: 6px -6px 0; padding: 0 6px; border: 0; border-radius: var(--uep-hm-r-chip); background: none; font-weight: var(--uep-weight-semibold); }
+.ik-page .st-fold:hover { background: var(--uep-hm-fill); }
+.st-fold svg { rotate: 90deg; } .st-fold[aria-expanded='true'] svg { rotate: -90deg; }
+.st-stops.is-short { flex: 0 1 auto; align-items: start; }
+.st-stops.is-short .ik-lines { flex: none; grid-template-rows: none; grid-auto-rows: 34px; align-content: start; }
+.st-stops .ik-lines button { grid-template-columns: 156px minmax(0, 1fr) minmax(32px, auto); }
+
+.st-stops .ik-lines button span { white-space: normal; line-height: 16px; }
+.st-stops.is-short { align-items: stretch; }

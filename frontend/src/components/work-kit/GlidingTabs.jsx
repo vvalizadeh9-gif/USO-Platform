@@ -7,9 +7,9 @@ import '../../styles/work-kit.css'
  *
  * @param {{ label: string, value: string, onChange: (value: string) => void,
  *   options: { value: string, label: React.ReactNode, className?: string }[],
- *   look?: 'band' | 'tray' | 'card' | 'strip', className?: string }} props
+ *   look?: 'band' | 'tray' | 'card' | 'line' | 'strip', className?: string }} props
  *   look: 'band' on the yellow title row, 'tray' on a grey tray in a form,
- *   'card' plain words inside a card, 'strip' the numbers of a list (NumberStrip).
+ *   'card' plain words inside a card, 'line' the views of a list, underlined, 'strip' the numbers of a list (NumberStrip).
  */
 export default function GlidingTabs({ label, value, onChange, options, look = 'band', className = '' }) {
   const { ref, pillRef } = useGlidingPill(value)

@@ -66,6 +66,8 @@ class AssignedSite(BaseModel):
     province: str | None = None
     villages: list[SiteVillage] = []
     state: Literal["done", "review", "sent_back", "waiting", "returned", "moved"]
+    #: Why we sent it back, or why the contractor handed it back.
+    reason: str | None = None
 
 
 class DriveTestBatch(BaseModel):
@@ -78,6 +80,8 @@ class DriveTestBatch(BaseModel):
     assigned_by: str
     assigned_at: datetime
     due_at: datetime | None = None
+    #: Whole days the contractor has the batch, or had it until the last answer.
+    aging_days: int | None = None
     done: int
     review: int
     owed: int

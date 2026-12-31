@@ -51,7 +51,6 @@ const RankingPage = bothPages(() => import('./pages/insights/ranking/RankingPage
 const ActivityPage = computerPage(() => import('./pages/admin/activity/ActivityPage.jsx'))
 const LifecycleGaps = bothPages(() => import('./pages/insights/gaps/GapsPage.jsx'), () => import('./phone/insights/gaps/GapsReport'))
 const Submissions = computerPage(() => import('./pages/SubmissionsRoute'))
-const MySubmissions = computerPage(() => import('./pages/MySubmissions'))
 const AdminArea = computerPage(() => import('./pages/admin/AdminArea'))
 const AdminToday = lazyPage(() => import('./pages/admin/Today'))
 const People = lazyPage(() => import('./pages/admin/People'))
@@ -323,7 +322,7 @@ export default function App() {
           <Route path="/health-check" element={<Protected need={{ any: [F.HC_ASSIGN, F.HC_RESULTS, F.HC_PROBLEMATIC] }}><HealthCheck /></Protected>} />
           <Route path="/my-health-check" element={<Protected need={F.MY_HEALTH_CHECK}><MyHealthCheck /></Protected>} />
           <Route path="/my-drive-tests" element={<Protected need={F.MY_DRIVE_TESTS}><MyDriveTests /></Protected>} />
-          <Route path="/my-submissions" element={<Protected need={F.MY_SUBMISSIONS}><MySubmissions /></Protected>} />
+          <Route path="/my-submissions" element={<Navigate to="/explorer" replace />} />
           <Route
             path="/my-fix-queue"
             element={

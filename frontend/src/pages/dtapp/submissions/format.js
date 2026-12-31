@@ -5,12 +5,7 @@ import { plural } from '../words'
 
 export const REASONS = Object.freeze({ new_dt: 'New DT site', missed: 'Missed', became_target: 'New target village', resend: 'Send again' })
 
-/** The three letters of a batch, in the order they are written. */
-export const LETTERS = Object.freeze([
-  { kind: 'mtn', name: 'MTN to ICT HQ' },
-  { kind: 'ict', name: 'ICT HQ to provinces and CRA' },
-  { kind: 'cra', name: 'CRA HQ to regions' },
-])
+export { LETTERS } from '../../../components/letter-path/letterPath'
 
 /** "due in 5 days", "due today", "3 days late". */
 export function dueWords(days) {

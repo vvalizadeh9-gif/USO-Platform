@@ -144,6 +144,11 @@ beforeEach(() => {
   URL.revokeObjectURL = vi.fn()
 })
 
+async function openFilters() {
+  await screen.findByText('K-0001')
+  await userEvent.click(screen.getByRole('button', { name: /^Filters/ }))
+}
+
 describe('what the page is a list of', () => {
   it('names the figure in words, with the count that was clicked', async () => {
     serve(payload({ total: 64, filters_applied: { bucket: 'problematic', category: 'Temp Power' } }))
@@ -153,7 +158,7 @@ describe('what the page is a list of', () => {
       await screen.findByRole('heading', { level: 1, name: '64 sites' }),
     ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Figure: Problematic' })).toBeInTheDocument()
-    expect(await screen.findByRole('button', { name: 'Category: Temp Power' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Filters: Temp Power' })).toBeInTheDocument()
   })
 
   it('says how much of the list is on screen', async () => {
@@ -181,14 +186,13 @@ describe('what the page is a list of', () => {
     })
   })
 
-  it('shows each filter of the link in its field, named in words', async () => {
+  it('shows each filter of the link on the Filters button, named in words', async () => {
     serve(payload({ filters_applied: { bucket: 'ongoing', age_band: 'm1_2', province_id: '7', contractor_id: '1' } }))
     draw('/drive-test/sites?bucket=ongoing&age_band=m1_2&province_id=7&contractor_id=1')
 
     // The names come from the reference lists, not from the raw ids.
-    for (const name of ['Figure: Ongoing', 'Waiting: 1–2 months', 'Province: Kerman', 'Contractor: Alfa Drive Tests']) {
-      expect(await screen.findByRole('button', { name })).toBeInTheDocument()
-    }
+    expect(await screen.findByRole('button', { name: 'Figure: Ongoing' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Filters: Kerman, Alfa Drive Tests, 1–2 months' })).toBeInTheDocument()
   })
 
   it('says a month and a fix owner that no field shows, as the server applied them', async () => {
@@ -202,8 +206,8 @@ describe('what the page is a list of', () => {
     serve(payload({ filters_applied: { bucket: 'ongoing', province_id: '7' } }))
     draw('/drive-test/sites?bucket=ongoing&province_id=7')
 
-    await screen.findByRole('button', { name: 'Province: Kerman' })
-    await userEvent.click(screen.getByRole('button', { name: 'Clear all filters' }))
+    await screen.findByRole('button', { name: 'Filters: Kerman' })
+    await userEvent.click(screen.getByRole('button', { name: 'Clear search and filters' }))
 
     await waitFor(() => expect(lastCall('/drive-test/sites')[1].params).toEqual({ bucket: 'ongoing', limit: 100, offset: 0 }))
   })
@@ -214,7 +218,7 @@ describe('the filter bar', () => {
     serve(payload({ filters_applied: { bucket: 'ongoing' } }))
     draw('/drive-test/sites?bucket=ongoing')
 
-    await screen.findByText('K-0001')
+    await openFilters()
     expect(screen.getByRole('button', { name: /^Waiting: / })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^Stage: / })).toBeInTheDocument()
     // An age band on a problematic list would answer a question that figure
@@ -226,7 +230,7 @@ describe('the filter bar', () => {
     serve()
     draw('/drive-test/sites?bucket=problematic')
 
-    await screen.findByText('K-0001')
+    await openFilters()
     expect(screen.getByRole('button', { name: /^Category: / })).toBeInTheDocument()
     // The age filter is offered here too, on the problematic clock -- and it
     // is named for that clock rather than borrowing the ongoing one's word,
@@ -259,7 +263,7 @@ describe('the filter bar', () => {
     serve()
     draw('/drive-test/sites?bucket=problematic', CONTRACTOR)
 
-    await screen.findByText('K-0001')
+    await openFilters()
     expect(screen.queryByRole('button', { name: /^Contractor: / })).not.toBeInTheDocument()
     expect(api.get).not.toHaveBeenCalledWith('/reference/contractors')
   })
@@ -288,26 +292,14 @@ describe('the table', () => {
     expect(within(row).getAllByText('—').length).toBeGreaterThan(0)
   })
 
-  it('explains an empty oldest-open-fix cell rather than leaving it bare', async () => {
-    serve()
+  it('has one clock for a problematic site, red once it is late', async () => {
+    serve(payload({ rows: [row({ days_problematic: 29 }), row({ work_item_id: 12, site_code: 'K-0002', days_problematic: 12, max_days_late: 0 })] }))
     draw()
 
-    const row = (await screen.findByText('K-0002')).closest('tr')
-    const cell = within(row)
-      .getAllByText('—')
-      .find((dash) => dash.title?.startsWith('Flagged by CPM import'))
-    expect(cell).toBeTruthy()
-  })
-
-  it('says what the oldest-open-fix column measures', async () => {
-    serve()
-    draw()
-
-    const header = await screen.findByText('Fix open')
-    expect(header).toHaveAttribute(
-      'title',
-      'Days since the current fix opened. A re-routed fix restarts its clock.',
-    )
+    const cellOf = async (code, days) => within((await screen.findByText(code)).closest('tr')).getByText(new RegExp(`^${days} days`))
+    expect(await cellOf('K-0001', 29)).toHaveClass('is-bad')
+    expect(await cellOf('K-0002', 12)).not.toHaveClass('is-bad')
+    expect(screen.queryByText('Fix open')).not.toBeInTheDocument()
   })
 
   it('sorts by a whitelisted column, and turns the sort round on a second click', async () => {

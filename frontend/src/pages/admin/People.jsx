@@ -55,7 +55,7 @@ export default function People() {
   const switcher = views.length > 1 && <WordSwitch label="Show" options={views} value={view} onChange={(v) => setParams(v === 'all' ? {} : { view: v })} />
   if (view === 'all') return <Everyone switcher={switcher} />
   return (
-    <AdminPage title="People" switcher={switcher}>
+    <AdminPage title={can(user, F.USERS) ? 'People' : 'Provinces and access'} switcher={switcher}>
       <div className="adm-place" key={view}>{VIEW_OF[view]}</div>
     </AdminPage>
   )

@@ -4,6 +4,7 @@ import Icon from '../../components/Icon'
 import { useAuth } from '../../context/AuthContext'
 import { APPS, appRoute, appState, appsFor } from '../../shell/appRegistry'
 import { formatNumber } from '../../lib/numbers'
+import { taskLabel } from './progressModel'
 import { CARD_APP, WAITING, cardSections, mojriRow, ownTotal, rowCount, rowStatus, statusLabel, unitFor } from './homeLogic'
 
 const appById = (id) => APPS.find((a) => a.id === id)
@@ -37,10 +38,10 @@ function QueueRow({ ticket, filter, onOpen }) {
   return (
     <Row
       queueKey={ticket.queue_key}
-      label={ticket.short_label}
+      label={taskLabel(ticket)}
       count={n}
       countKey={filter || 'all'}
-      ariaLabel={`${ticket.short_label}, ${formatNumber(n)} ${unitFor(n, ticket.unit)}${what || `, ${status.text.toLowerCase()}`}, show list`}
+      ariaLabel={`${taskLabel(ticket)}, ${formatNumber(n)} ${unitFor(n, ticket.unit)}${what || `, ${status.text.toLowerCase()}`}, show list`}
       status={<RowStatus late={status.late} own={ticket.holder === 'self'}>{status.text}</RowStatus>}
       onClick={() => onOpen(ticket)}
     />
@@ -75,7 +76,7 @@ export function CardHeader({ groupKey, headingId, note }) {
       <AppGlyph app={app} />
       <div>
         <h3 id={headingId}>{app.name}</h3>
-        <p>{note}</p>
+        {note && <p>{note}</p>}
       </div>
       {openable && (
         <Link to={appRoute(openable)} state={appState(app)} className="uh-open" aria-label={`Open ${app.name}`} title={`Open ${app.name}`}>

@@ -102,10 +102,10 @@ export default function PasteSitesPage({ process, views }) {
   })
 
   return (
-    <DtAppPage title={config.title} views={views} load={loads} message={message}
+    <DtAppPage title={config.title} views={{ ...views, value: '' }} load={loads} message={message}
       flag={{ count: view.lateCount, words: 'cannot be assigned', on: view.late, onToggle: view.toggleLate }}>
       <div className="wk-work">
-        <WorkCard label="Paste a list" className="dta-paste-card" head={<ListHead />}>
+        <WorkCard label="Paste a list" className="dta-paste-card" head={<ListHead><button type="button" className="ik-second-button dta-paste-in" onClick={() => views.onChange('')}>Back to the list</button></ListHead>}>
           <div className="dta-paste">
             <SitesBox text={text} count={lines.length} onText={setText} />
             {rows.length ? (

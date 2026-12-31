@@ -26,6 +26,7 @@ from sqlalchemy.orm import Session
 from app.models.acceptance import Acceptance
 from app.models.acceptance_case import STATE_REJECTED
 from app.models.reference import User
+from app.services.submissions.journey import last_letters
 from app.services.tech_parser import parse_technologies
 
 from . import history, recovery, rules
@@ -137,7 +138,8 @@ def contractor_options(rows: list[CaseRow]) -> list[dict]:
 
 def row_out(row: CaseRow, key: str, read_only: bool, statuses: dict[str, str],
             latest: dict | None, clock: rules.Clock, returned: dict | None = None,
-            recovery: dict | None = None, rejection: dict | None = None) -> dict:
+            recovery: dict | None = None, rejection: dict | None = None,
+            ssv_letters: dict | None = None) -> dict:
     return {
         "case_id": row.case_id,
         "village_id": row.village_id,
@@ -167,6 +169,8 @@ def row_out(row: CaseRow, key: str, read_only: bool, statuses: dict[str, str],
         # UEP-82: the recovery that waits, or the one that was sent back.
         "recovery": recovery,
         "rejected": rejection,
+        # UEP-120: who has the SSV letter; None when the village never left MTN.
+        "ssv_letters": ssv_letters,
     }
 
 
@@ -178,9 +182,10 @@ def build_rows(db: Session, authority: str, keyed: list[tuple[CaseRow, str]],
     returned = returned_info(db, authority, [r.village_id for r in rows])
     recoveries = recovery.of_cases(db, rows)
     rejections = history.latest_rejection(db, [r.case_id for r in rows if r.state == STATE_REJECTED])
+    letters = last_letters(db, [r.village_id for r in rows])
     return [
         row_out(r, key, r.case_id in read_only_ids, statuses.get(r.village_id, {}),
                 latest.get(r.case_id), clock, returned.get(r.village_id), recoveries.get(r.case_id),
-                rejections.get(r.case_id))
+                rejections.get(r.case_id), letters.get(r.village_id))
         for r, key in ordered(keyed)
     ]

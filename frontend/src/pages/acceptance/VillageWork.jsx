@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import Glyph from '../../components/insights-kit/Glyph'
 import { InsightsFailed } from '../../components/insights-kit/PageStates'
 import { ROW_LEAVE_MS } from '../../components/work-kit/SortList'
+import { EmptyNote } from '../../components/work-kit/WorkCard'
 import WorkBones from '../../components/work-kit/WorkBones'
 import { pressSort, sortedBy } from '../../components/work-kit/listSort'
 import { useHomeData } from '../../shell/HomeData'
@@ -9,17 +11,17 @@ import { useReasonBook } from './useAcceptanceData'
 import VillageCard from './VillageCard'
 import VillageList from './VillageList'
 import { savedWords } from './savedWords'
-import { SORT_VALUES, TEAM, rowAfter, rowBeside, rowsInPart, statusParts, teamParts, viewerOf } from './villageModel'
+import { CONTRACTOR, SORT_VALUES, TEAM, rowAfter, rowBeside, rowsInPart, statusParts, teamParts, viewerOf } from './villageModel'
 
 const FROM_LARGEST = ['days']
 const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms) })
 
 /** The open village. While its form holds typed work it stays open, also when
  * a filter or a search takes it out of the list. */
-function useChosenRow(rows, wanted, dirty) {
+function useChosenRow(rows, wanted, dirty, takesFirst) {
   const last = useRef(null)
   const listed = (id) => rows.find((row) => row.village_id === id)
-  const row = dirty && last.current ? listed(last.current.village_id) ?? last.current : listed(wanted) ?? rows[0] ?? null
+  const row = dirty && last.current ? listed(last.current.village_id) ?? last.current : listed(wanted) ?? (takesFirst && rows[0]) ?? null
   useEffect(() => { last.current = row }, [row])
   return row
 }
@@ -45,7 +47,9 @@ export default function VillageWork({ authority, load, url, query, onQuery, titl
 
   const all = data?.rows
   const rows = useMemo(() => sortedBy(rowsInPart(all ?? [], part, viewer), sort, SORT_VALUES), [all, part, viewer, sort])
-  const row = useChosenRow(rows, Number(url.get('village')) || null, dirty)
+  // A contractor and a team work village by village; MTN reads the list and opens one.
+  const takesFirst = viewer === CONTRACTOR || viewer === TEAM
+  const row = useChosenRow(rows, Number(url.get('village')) || null, dirty, takesFirst) || null
   const at = rows.findIndex((r) => r.village_id === row?.village_id)
   const parts = useMemo(
     () => (viewer === TEAM ? teamParts(all ?? []) : statusParts(data?.buckets, authority, viewer)),
@@ -55,6 +59,7 @@ export default function VillageWork({ authority, load, url, query, onQuery, titl
 
   const { set } = url
   const open = useCallback((next) => leave(() => { onDirty(false); set({ village: next.village_id }) }), [leave, onDirty, set])
+  const close = () => leave(() => { onDirty(false); set({ village: '' }) })
   const step = (way) => { const next = rowBeside(rows, row, way); if (next && row) open(next) }
   useArrowKeys(step)
 
@@ -81,15 +86,18 @@ export default function VillageWork({ authority, load, url, query, onQuery, titl
 
   if (!data) return error ? <InsightsFailed what={title} onRetry={reload} /> : <WorkBones />
   const narrowed = Boolean(part || query || url.get('contractor'))
+  if (viewer === TEAM && !all.length && !narrowed) {
+    return <section className="ik-card av-all-done" aria-label="My basket"><EmptyNote icon={<Glyph name="tick" size={28} />} title={`No ${authority} villages to recover`} /></section>
+  }
   return (
-    <div className="wk-work">
+    <div className={`wk-work${row || takesFirst ? '' : ' is-list-only'}`}>
       <VillageList authority={authority} viewer={viewer} rows={rows} parts={parts} total={total}
         part={part} onPart={(key) => set({ bucket: key })}
         narrowed={narrowed} onClear={() => { onQuery(''); set({ bucket: '', contractor: '', q: '' }) }}
         chosen={at < 0 ? null : row.village_id} onOpen={open} leaving={leaving}
         sort={sort} onSort={(key) => setSort((old) => pressSort(old, key, FROM_LARGEST))} />
-      <VillageCard authority={authority} row={row} at={at} total={rows.length} viewer={viewer} book={book} edition={edition}
-        onStep={step} onDirty={onDirty} onSaved={onSaved} onFailed={say.bad} headingRef={headingRef} />
+      {(row || takesFirst) && <VillageCard authority={authority} row={row} at={at} total={rows.length} viewer={viewer} book={book} edition={edition}
+        onStep={step} onDirty={onDirty} onSaved={onSaved} onFailed={say.bad} headingRef={headingRef} onClose={takesFirst ? undefined : close} />}
     </div>
   )
 }

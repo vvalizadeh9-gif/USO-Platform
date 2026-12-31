@@ -98,3 +98,5 @@
   .ik-card.is-who { max-height: 448px; }
   .ik-card.is-feed { height: 448px; }
 }
+
+.act-board.is-table-only { grid-template-columns: minmax(0, 1fr); }

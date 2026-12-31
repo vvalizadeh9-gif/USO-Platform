@@ -20,19 +20,19 @@ function placed(parts) {
  *
  * Each card is TotalCard's props plus a `key`.
  */
-export default function TotalsRow({ lead, whole, parts, linked, onOpen }) {
+export default function TotalsRow({ lead, whole, parts, linked, onOpen, thin = false }) {
   const [pointed, setPointed] = useState(null)
   const shown = linked ? placed(parts) : parts
   const lit = shown.find((part) => part.key === pointed)?.span ?? null
   const card = ({ key, span: _span, ...props }, extra) => (
-    <TotalCard key={key} data-testid={`total-${key}`} {...props} {...extra} onClick={() => onOpen(key)} />
+    <TotalCard key={key} thin={thin} data-testid={`total-${key}`} {...props} {...extra} onClick={() => onOpen(key)} />
   )
   const point = (key) => (linked ? {
     onMouseEnter: () => setPointed(key), onMouseLeave: () => setPointed(null),
     onFocus: () => setPointed(key), onBlur: () => setPointed(null),
   } : {})
   return (
-    <section className="ik-totals" data-parts={parts.length} style={{ '--parts': parts.length }} aria-label="Totals">
+    <section className={`ik-totals${thin ? ' is-thin' : ''}`} data-parts={parts.length} style={{ '--parts': parts.length }} aria-label="Totals">
       {lead.map((total) => card(total, { className: 'is-lead' }))}
       <div className={`ik-total-group${linked ? ' is-linked' : ''}`}>
         {card(whole, { lit })}

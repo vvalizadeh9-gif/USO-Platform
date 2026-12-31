@@ -58,21 +58,25 @@ describe('Home summary cards', () => {
     const card = screen.getByRole('article')
     expect(within(card).getByTestId('total-acceptance')).toHaveTextContent('866')
     expect(within(card).queryByRole('button', { name: 'View all steps' })).toBeNull()
-    expect(within(card).getByRole('link', { name: /Waiting on ICT only/ })).toHaveAttribute('href', '/filing?authority=ICT')
+    // A village that waits for both is in both numbers, and once in the total.
+    expect(within(card).getByRole('link', { name: /Pending ICT/ })).toHaveAttribute('href', '/filing?authority=ICT')
+    expect(within(card).getByTestId('part-ict')).toHaveTextContent('573')
+    expect(within(card).getByTestId('part-cra')).toHaveTextContent('619')
+    expect(card).toHaveTextContent('326 wait for both')
   })
 
-  it('gives a contractor the same three lines, and keeps their own rejections', () => {
+  it('gives a contractor the same lines, and their own rejections as their action', () => {
     const group = { key: 'acceptance', tickets: [ticket('case_rejected_contractor', 3, { unit: 'villages' })] }
     expect(summaryCard(group, progress, true).parts.map((p) => p.label))
-      .toEqual(['Waiting on both', 'Waiting on ICT only', 'Waiting on CRA only'])
+      .toEqual(['Pending ICT', 'Pending CRA', 'Your action'])
     expect(extraTickets(group)).toHaveLength(1)
   })
 
   it('opens the list behind a monthly plan line', () => {
     const open = vi.fn()
-    const group = { key: 'plans', tickets: [ticket('plans_approve', 3, { unit: 'plans' })] }
+    const group = { key: 'plans', tickets: [ticket('plans_approve', 3, { unit: 'plans', label: 'Plan approvals' })] }
     show(group, open)
-    fireEvent.click(screen.getByRole('button', { name: /plans_approve/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Plan approvals/ }))
     expect(open).toHaveBeenCalledWith(group.tickets[0])
   })
 

@@ -92,9 +92,19 @@ describe('Why not done', () => {
     await userEvent.click(within(dt).getByRole('button', { name: /^Not started/ }))
     expect(within(dt).getByRole('button', { name: 'Not started, show every reason again' })).toBeInTheDocument()
     expect(within(card('ICT not approved')).queryByRole('button', { name: /show every reason again/ })).toBeNull()
+    expect(dt).toHaveTextContent('< 1 mo')
     await userEvent.click(within(dt).getByRole('button', { name: /show every reason again/ }))
     expect(within(dt).getByRole('button', { name: /^See who holds/ })).toHaveFocus()
-    expect(dt).toHaveTextContent('No date')
+    expect(dt).not.toHaveTextContent('< 1 mo')
+  })
+
+  it('shows the waiting time of every card on one press', async () => {
+    await open()
+    const [first] = screen.getAllByRole('button', { name: 'Waiting time' })
+    expect(first).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(first)
+    for (const fold of screen.getAllByRole('button', { name: 'Waiting time' })) expect(fold).toHaveAttribute('aria-expanded', 'true')
+    expect(card('ICT not approved')).toHaveTextContent('< 1 mo')
   })
 
   it('opens the panel for the card, or for the chosen reason with every reason of Others', async () => {

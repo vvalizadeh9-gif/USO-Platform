@@ -43,9 +43,10 @@ const renderAt = (path) => render(
 )
 
 describe('User activity', () => {
-  it('lists quiet users until a cell is picked, then that user\'s day', async () => {
+  it('names the quiet users on a press, and that user\'s day', async () => {
     renderAt('/admin/activity')
-    expect(await screen.findByText(/12 days ago/)).toBeInTheDocument()
+    await userEvent.click(await screen.findByRole('button', { name: 'Show names' }))
+    expect(screen.getByText(/12 days ago/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'A. Karimi, 20 Azar: 7 actions' }))
     expect(await screen.findByText('Validated an ICT letter')).toBeInTheDocument()
     expect(screen.getByText('V-1204')).toBeInTheDocument()

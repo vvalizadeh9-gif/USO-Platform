@@ -38,7 +38,7 @@ function Frame({ view, label, place, children }) {
       return (
         <>
           <Stripes />
-          <rect className="bu-now" x={0} y={0} width={columns[at].w + 6} height={h} rx={10} style={{ transform: `translateX(${columns[at].x - 3}px)` }} />
+          {at >= 0 && <rect className="bu-now" x={0} y={0} width={columns[at].w + 6} height={h} rx={10} style={{ transform: `translateX(${columns[at].x - 3}px)` }} />}
           <text className="bu-label is-soft" x={0} y={rowAt(0)}>Year</text>
           <text className="bu-label is-soft" x={w} y={rowAt(0)} textAnchor="end">All years</text>
           <text className="bu-label" x={0} y={rowAt(1)}>Allocated</text>

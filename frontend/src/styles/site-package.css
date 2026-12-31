@@ -132,3 +132,8 @@
 .ik-page.sp-part { display: block; flex: none; isolation: auto; background: none; }
 .xp-panel.is-send .sp-bar { margin: 0 19px 16px; }
 @media (min-height: 850px) and (min-width: 1500px) { .xp-panel.is-send .ik-drawer { width: min(1240px, 100% - 19px); } }
+
+/* Before the ZIP: one large place for it. After a pass: one line. */
+.sp-zip.is-start > .sp-panel { flex: 0 1 260px; flex-direction: column; justify-content: center; gap: 10px; height: auto; text-align: center; }
+.sp-zip.is-start > .sp-panel > div { flex: none; }
+.sp-zip.is-folded { flex: none; } .sp-all { align-self: flex-start; margin-inline-start: -6px; }

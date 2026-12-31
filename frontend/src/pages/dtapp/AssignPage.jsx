@@ -1,4 +1,5 @@
 import { useCallback, useMemo } from 'react'
+import Glyph from '../../components/insights-kit/Glyph'
 import SortList from '../../components/work-kit/SortList'
 import WorkCard from '../../components/work-kit/WorkCard'
 import { typeLabel } from '../explorer/listModel'
@@ -74,7 +75,7 @@ export default function AssignPage({ process, views, find, late }) {
       flag={{ count: view.lateCount, on: view.late, onToggle: view.toggleLate }}>
       {rows.length === 0 ? <NothingHere title="Nothing to assign" /> : (
         <div className="wk-work">
-          <WorkCard label={config.title} head={<ListHead />}>
+          <WorkCard label={config.title} head={<ListHead action={!readOnly && views && <button type="button" className="ik-second-button dta-beside" onClick={() => views.onChange('paste')}><Glyph name="copy" size={16} />Paste a list</button>} />}>
             <SortList label={config.title} rows={view.shown} rowKey={keyOf} columns={columns} sort={view.sort} onSort={view.onSort} leaving={leaving}
               empty="No sites match these filters." onChoose={readOnly ? undefined : toggle} ticks={readOnly ? undefined : ticks}
               onTick={toggle} onTickAll={() => toggleAll(view.shown)} tickName={(row) => row.site_code} />

@@ -148,6 +148,20 @@ def test_a_send_back_belongs_to_the_assignment_before_it(world):
     assert _states(world) == [{open_site: "sent_back", passed: "done"}]
 
 
+def test_the_aging_counts_to_the_last_answer_and_the_reason_is_the_send_backs(world):
+    back = drive_test(day(2), "Rejected")
+    back.coordinator_comment = "No CRA folder"
+    _site(world, given(world, day(0)), back)
+    _site(world, given(world, day(1), returned_at=day(3), return_reason="Road"))
+    _site(world, given(world, day(5)), drive_test(day(9), "Approved"))
+    answered, handed_back, sent_back = _history(world)
+    assert (answered["aging_days"], answered["sites"][0]["reason"]) == (4, None)
+    assert (handed_back["aging_days"], handed_back["sites"][0]["reason"]) == (2, "Road")
+    # The contractor still has this one, so it counts up to now.
+    assert sent_back["aging_days"] == max((datetime.now(timezone.utc) - day(0)).days, 0)
+    assert sent_back["sites"][0]["reason"] == "No CRA folder"
+
+
 def test_a_moved_site_is_in_both_batches(world):
     code = _site(world, given(world, day(0), active=False), given(world, day(4), to=world.beta), drive_test(day(6), "Submitted"))
     assert _states(world) == [{code: "review"}, {code: "moved"}]

@@ -53,7 +53,7 @@ describe('what each person can do with a village', () => {
 
   it('names a status for whoever reads it', () => {
     expect(statusOf({ ...rejected, status_bucket: 'in_validation', in_validation: true }, 'ICT', CONTRACTOR).name).toBe('With MTN')
-    expect(statusOf({ ...rejected, status_bucket: 'waiting', state: 'waiting' }, 'CRA', MTN).name).toBe('Waiting for CRA')
+    expect(statusOf({ ...rejected, status_bucket: 'waiting', state: 'waiting' }, 'CRA', MTN).name).toBe('With CRA')
     expect(statusOf(rejected, 'ICT', MTN)).toMatchObject({ name: 'Rejected', note: 'Down Site' })
     expect(statusOf({ ...rejected, recovery: { status: 'returned' } }, 'ICT', TEAM).note).toBe('Sent back')
   })

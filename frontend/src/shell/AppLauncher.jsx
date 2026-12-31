@@ -1,7 +1,7 @@
-import { useMemo, useState } from 'react'
+import { Fragment, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import AppTile from './AppTile'
-import { HOME_APP, appRoute, appState } from './appRegistry'
+import { HOME_APP, appRoute, appState, groupApps } from './appRegistry'
 import { usePopover } from './usePopover'
 
 const COLUMNS = 4
@@ -15,6 +15,15 @@ export function nextTileIndex(index, key, count) {
   if (!(key in MOVES)) return index
   const next = index + MOVES[key]
   return next < 0 || next >= count ? index : next
+}
+
+function Tile({ app, onClose }) {
+  return (
+    <Link to={appRoute(app)} state={appState(app)} className="uep-launcher-tile" onClick={onClose}>
+      <AppTile app={app} size={32} />
+      <span>{app.name}</span>
+    </Link>
+  )
 }
 
 /** The app launcher: Home first, then the role's apps, filterable. */
@@ -53,11 +62,12 @@ export default function AppLauncher({ apps, onClose, openerRef }) {
         />
         <div className="uep-launcher-label" id="launcher-your-apps">Your apps</div>
         <div className="uep-launcher-grid" aria-labelledby="launcher-your-apps" onKeyDown={onGridKey}>
-          {tiles.map((app) => (
-            <Link key={app.id} to={appRoute(app)} state={appState(app)} className="uep-launcher-tile" onClick={onClose}>
-              <AppTile app={app} size={32} />
-              <span>{app.name}</span>
-            </Link>
+          {tiles.includes(HOME_APP) && <Tile app={HOME_APP} onClose={onClose} />}
+          {groupApps(tiles).map((group) => (
+            <Fragment key={group.id}>
+              <div className="uep-launcher-group">{group.label}</div>
+              {group.items.map((app) => <Tile key={app.id} app={app} onClose={onClose} />)}
+            </Fragment>
           ))}
           {tiles.length === 0 && <p className="uep-launcher-none">No app matches that.</p>}
         </div>

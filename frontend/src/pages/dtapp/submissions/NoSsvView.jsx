@@ -12,7 +12,7 @@ import { useSubmissions, useViewReload } from './submissionsContext'
 import { StateMark, VILLAGE_COLUMN, VILLAGE_ID_COLUMN, VILLAGE_VALUES, withVillage } from './VillageCells'
 
 const STATES = {
-  no_ssv: { tone: 'bad', icon: 'warning', label: 'No SSV in UEP' },
+  no_ssv: { tone: 'bad', icon: 'warning', label: 'No report in UEP' },
   counted: { tone: '', icon: 'tick', label: 'Counted as sent' },
   mismatch: { tone: 'bad', icon: 'warning', label: 'In Mojri, not drive-tested' },
 }
@@ -33,7 +33,7 @@ const rowsOf = ({ rows, mismatch }) => withVillage([
  * UEP has no SSV report; Mojri already counts some as sent; and Mojri lists
  * some that are not DT done (UEP-62).
  */
-export default function NoSsvView({ list, find }) {
+export default function NoSsvView({ list, find, flag }) {
   const { decisions, canAct } = useSubmissions()
   const { decide } = decisions
   useViewReload(list.reload)
@@ -58,10 +58,10 @@ export default function NoSsvView({ list, find }) {
     ]
   }, [decide, canAct])
   return (
-    <SubmissionsView filters={table.filters} load={list}>
+    <SubmissionsView filters={table.filters} load={list} flag={flag}>
       {rows.length === 0 ? <NothingHere title="Nothing here" /> : (
         <div className="wk-work dta-one">
-          <WorkCard label="Drive-tested in CPM, no SSV" head={<ListHead />}>
+          <WorkCard label="Drive-tested in CPM, no SSV" head={<><ListHead /><p className="dta-hint">The drive test of these villages is done in CPM, but they cannot go in a batch yet. When there is no report in UEP, the contractor must upload it.</p></>}>
             <SortList label="Drive-tested in CPM, no SSV" rows={table.shown} rowKey={keyOf} columns={columns} sort={table.sort} onSort={table.onSort} empty="No villages match these filters." />
           </WorkCard>
         </div>

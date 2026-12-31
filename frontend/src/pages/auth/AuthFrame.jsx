@@ -67,7 +67,7 @@ export default function AuthFrame({ children, overlay = null }) {
       </div>
       <header className="uep-signin-top">
         <span className="uep-signin-brand">
-          <UepMark size={40} animated className="uep-signin-mark" />
+          <UepMark size={40} bare animated className="uep-signin-mark" />
           <span className="uep-signin-wordmark">UEP</span>
         </span>
         <PauseMotion paused={paused} onToggle={() => setPaused((p) => !p)} />

@@ -19,7 +19,7 @@ export function letterFileProblem(file) {
 
 export const hasDay = (letter) => parseShamsiInput(letter.date) !== null && !shamsiInputError(letter.date, isoToDay(tehranTodayIso()))
 
-/** Only the MTN letter must have a number: it is what sends the batch. */
+/** Only the MTN letter must have a number beside its date. */
 export const canSend = (letter) => letter.no.trim() !== '' && hasDay(letter)
 
 /** @param {LetterForm} letter @param {{ no?: string, date?: string }} saved */

@@ -8,7 +8,7 @@
 .wk-toast b { font-weight: var(--uep-weight-semibold); }
 .wk-toast { position: fixed; z-index: 90; bottom: 10px; left: 50%; translate: -50%; display: flex; align-items: center; gap: 10px; width: max-content; max-width: min(448px, 60%); padding: 10px 14px; border-radius: var(--uep-hm-r-box); background: var(--uep-hm-ink); color: var(--uep-hm-card); font: var(--uep-weight-medium) 13px/18px var(--uep-font-text); -webkit-font-smoothing: antialiased; box-sizing: border-box; box-shadow: var(--uep-hm-shadow); overflow: hidden; animation: wk-toast-in var(--uep-mo-enter) var(--uep-ease-calm); }
 /* In the middle of the page beside a side bar, and over a bar that floats at the foot. */
-body:has(.ik-side) .wk-toast { left: calc(50% + 83px); }
+body:has(.ik-side) .wk-toast { left: calc(50% + 95px); }
 body:has(:is(.xp-bulk, .adm-savebar)) .wk-toast { bottom: 67px; }
 @media (max-width: 600px) { .wk-toast.wk-toast { bottom: 77px; left: 50%; max-width: calc(100% - 26px); } }
 .wk-toast > span { overflow: hidden; text-overflow: ellipsis; }

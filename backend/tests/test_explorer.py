@@ -598,6 +598,7 @@ def test_list_shape_and_default_order(world):
         "stage": "sent_to_ict",
         "stage_days": (jalali.tehran_today() - date(2026, 9, 30)).days,
         "stage_late": True,
+        "ssv": "none",
     }
 
 

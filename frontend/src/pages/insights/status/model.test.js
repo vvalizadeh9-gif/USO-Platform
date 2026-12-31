@@ -16,7 +16,8 @@ const row = (label, state, sites, ages = {}) => ({ label, state, sites, villages
 describe('views', () => {
   it('open on the first for an old or unknown tab, and name the third by role', () => {
     expect([viewOf('holders'), viewOf('month'), viewOf(null)]).toEqual(['holders', 'why', 'why'])
-    expect(viewsFor(false).map((v) => v.label)).toEqual(['Why not done', 'Who holds it', 'Against national'])
+    expect(viewsFor(false).map((v) => v.label)).toEqual(['Why not done', 'Who holds it', 'Against national', 'Missing approvals'])
+    expect(viewsFor(false, false)).toHaveLength(3)
     expect(viewsFor(true)[2].label).toBe('By province')
   })
 })

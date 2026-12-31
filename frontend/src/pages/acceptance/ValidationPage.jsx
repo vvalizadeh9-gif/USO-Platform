@@ -44,14 +44,15 @@ function useCheckKeys({ row, onTick, onConfirm, onEscape }) {
   }, [])
 }
 
-function CheckFoot({ checking, group, book, narrowed }) {
+function CheckFoot({ checking, group, row, book, narrowed }) {
   const { form, setForm, ticks, setTicks, rows, busy } = checking
   const close = () => setForm(null)
   if (form?.kind === 'back') return <BackForm key={form.rows[0].key} rows={form.rows} onCancel={close} onSend={(reason) => checking.decide(form.rows, RETURN, reason)} />
   if (form?.kind === 'change') return <ChangeForm key={form.rows[0].key} row={form.rows[0]} book={book} onCancel={close} onKeep={(change) => checking.keepChange(form.rows[0], change)} />
   if (form?.kind === 'comment') return <CommentForm rows={form.rows} busy={busy} onCancel={close} onSave={(text) => checking.saveComment(form.rows, text)} />
   const ticked = rows.filter((row) => ticks.has(row.key))
-  const target = ticked.length ? ticked : group?.rows
+  // A letter is one proof for all its villages; a recovery is the proof of one.
+  const target = ticked.length ? ticked : group?.letter ? group.rows : row && [row]
   if (!target?.length) return null
   return (
     <DecideBar rows={target} ticked={ticked.length > 0} letter={group?.letter} narrowed={narrowed} on={{
@@ -62,9 +63,9 @@ function CheckFoot({ checking, group, book, narrowed }) {
 }
 
 /** The letter of the open group, or what the owner of a recovered village did. */
-function SideCard({ group, row, authority, onFailed }) {
+function SideCard({ group, row, authority, onFailed, foot }) {
   if (!group) return <WorkCard label="Letter"><div className="wk-empty">No letter open</div></WorkCard>
-  return group.letter ? <LetterViewer letter={group.letter} code={row?.village_code} /> : <RecoveryCard row={row} authority={authority} onFailed={onFailed} />
+  return group.letter ? <LetterViewer letter={group.letter} code={row?.village_code} foot={foot} /> : <RecoveryCard row={row} authority={authority} onFailed={onFailed} foot={foot} />
 }
 
 /**
@@ -142,9 +143,9 @@ export default function ValidationPage({ authority }) {
                 {narrowed && <button type="button" className="ik-second-button" onClick={clear}>Show all</button>}
               </EmptyNote>
             )}
-            {!readOnly && <CheckFoot checking={checking} group={group} book={book} narrowed={narrowed} />}
           </WorkCard>
-          <SideCard group={group} row={row} authority={authority} onFailed={say.bad} />
+          <SideCard group={group} row={row} authority={authority} onFailed={say.bad}
+            foot={!readOnly && <CheckFoot checking={checking} group={group} row={row} book={book} narrowed={narrowed} />} />
         </div>
       )}
       {entry

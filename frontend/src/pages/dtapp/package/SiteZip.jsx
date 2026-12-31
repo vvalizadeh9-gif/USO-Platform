@@ -24,17 +24,28 @@ export default function SiteZip({ site, pack, rows, technologies, isEditable, ha
   const [chosen, choose] = useVillage(rows, run)
   const passed = rows.length > 0 && rows.every(isGood)
   const problems = problemsOf(rows, technologies)
+  // Before a ZIP is read the villages and KPIs have nothing to say.
+  const hasResults = pack?.state === 'checking' || rows.some((row) => isBad(row) || isGood(row))
   return (
-    <div className="sp-zip">
+    <div className={`sp-zip${hasResults ? '' : ' is-start'}`}>
       <Steps at={stepOf({ pack, passed, hasDate })} isBad={pack?.state === 'refused' || problems.length > 0} />
       <UploadPanel villages={site.villages} pack={pack} passed={passed} problems={problems} isEditable={isEditable} onChoose={onChoose} onContinue={onContinue} onStop={onStop} onHelp={onHelp} />
-      <KpiList rows={rows} technologies={technologies} chosen={chosen} playKey={`${run}:${pack?.state === 'done'}:${chosen.id}`} onChoose={choose} />
+      {hasResults && <KpiList rows={rows} technologies={technologies} chosen={chosen} playKey={`${run}:${pack?.state === 'done'}:${chosen.id}`} onChoose={choose} />}
     </div>
   )
 }
 
-/** One that was sent: only its KPIs. */
-export function SentKpis({ rows, technologies, onOpen }) {
+/** One that was sent: only its KPIs. `brief`: a pass is folded, and of a fail only the villages that failed are open. */
+export function SentKpis({ rows: all, technologies, brief = false, onOpen }) {
+  const [open, setOpen] = useState(!brief)
+  const failed = all.filter((row) => !isGood(row))
+  const rows = open || !failed.length ? all : failed
   const [chosen, choose] = useVillage(rows, 0)
-  return <div className="sp-zip"><KpiList rows={rows} technologies={technologies} chosen={chosen} playKey={String(chosen.id)} onChoose={choose} onOpen={onOpen} /></div>
+  const more = brief && failed.length < all.length && (
+    <button type="button" className="wk-link sp-all" aria-expanded={open} onClick={() => setOpen(!open)}>
+      {open ? 'Show less' : failed.length ? `Show all ${all.length} villages` : 'Show the KPIs of each village'}
+    </button>
+  )
+  if (!open && !failed.length) return <div className="sp-zip is-folded">{more}</div>
+  return <div className="sp-zip">{more}<KpiList rows={rows} technologies={technologies} chosen={chosen} playKey={String(chosen.id)} onChoose={choose} onOpen={onOpen} /></div>
 }

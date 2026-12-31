@@ -2,7 +2,6 @@ import { Fragment } from 'react'
 import { Link } from 'react-router-dom'
 import AppGlyph from '../components/AppGlyph'
 import Icon from '../components/Icon'
-import UepMark from '../components/UepMark'
 import CountUp from '../components/work-kit/CountUp'
 import { useGlidingPill } from '../components/work-kit/useGlidingPill'
 import { appState, pageCount } from './appRegistry'
@@ -33,7 +32,6 @@ function PlainPages({ app, activePage, counts }) {
           <Fragment key={page.id}>
             {caption && <h3>{caption}</h3>}
             <Link to={page.route} state={appState(app)} className="ik-nav" aria-current={page.id === activePage?.id ? 'page' : undefined}>
-              <Icon name={page.icon} size={20} />
               <span>{page.label}</span>
               <PageCount page={page} counts={counts} />
             </Link>
@@ -44,11 +42,11 @@ function PlainPages({ app, activePage, counts }) {
   )
 }
 
-/** A page with its icon on a tile and one line of what it shows. */
-function ToldLink({ to, state, icon, name, line, isCurrent, children }) {
+/** A page and one line of what it shows. */
+function ToldLink({ to, state, mark, name, line, isCurrent, children }) {
   return (
     <Link to={to} state={state} className="ik-nav" title={line} aria-current={isCurrent ? 'page' : undefined}>
-      <i className="ik-nav-tile" aria-hidden="true"><Icon name={icon} size={18} /></i>
+      {mark}
       <span className="ik-nav-words"><b>{name}</b> <span>{line}</span></span>
       {children}
     </Link>
@@ -61,7 +59,7 @@ function ToldPages({ app, activePage, counts }) {
     <section key={group.name} className="ik-group" style={{ '--n': group.pages.length }}>
       <h3>{group.name}</h3>
       {group.pages.map((page) => (
-        <ToldLink key={page.id} to={page.route} state={appState(app)} icon={page.icon} name={page.label} line={page.line} isCurrent={page.id === activePage?.id}>
+        <ToldLink key={page.id} to={page.route} state={appState(app)} name={page.label} line={page.line} isCurrent={page.id === activePage?.id}>
           <PageCount page={page} counts={counts} />
         </ToldLink>
       ))}
@@ -70,8 +68,8 @@ function ToldPages({ app, activePage, counts }) {
 }
 
 /**
- * The side bar of a page on the UEP design system (UEP-75): the mark, Home,
- * and the app's pages under their group captions, each with its open work
+ * The side bar of a page on the UEP design system (UEP-75): Home,
+ * the app, and its pages by name only under their group captions, each with its open work
  * (UEP-82, the numbers of Home). Always open. Search, notifications and the
  * account are in the page's top bar. Pages not redesigned yet keep AppRail.
  * Pages under questions (pageGroups.js, for who starts on Rollout today) stand
@@ -85,15 +83,11 @@ export default function InsightsSideBar({ app, activePage, counts = {}, home = '
   const look = told ? ` is-told${app.pages.length >= FULL ? ' is-full' : ''}` : ''
   return (
     <aside className={`ik-side${look}`} aria-label="Side bar">
-      <Link to="/home" className="ik-brand" aria-label="UEP Home">
-        <UepMark size={26} yellow />
-        <span>UEP</span>
-      </Link>
       <nav aria-label="Main" ref={ref}>
         <i ref={pillRef} className="ik-nav-pill" aria-hidden="true" />
         {told
-          ? <ToldLink to="/home" icon="home" name={home} line={home === 'Home' ? 'Your work' : 'Key numbers'} isCurrent={onHome} />
-          : <Link to="/home" className="ik-nav" aria-current={onHome ? 'page' : undefined}><Icon name="home" size={20} /><span>{home}</span></Link>}
+          ? <ToldLink to="/home" mark={<Icon name="home" size={24} />} name={home} line={home === 'Home' ? 'Your work' : 'Key numbers'} isCurrent={onHome} />
+          : <Link to="/home" className="ik-nav is-home" aria-current={onHome ? 'page' : undefined}><Icon name="home" size={24} /><span>{home}</span></Link>}
         {app && (told
           ? <ToldPages app={app} activePage={activePage} counts={counts} />
           : <PlainPages app={app} activePage={activePage} counts={counts} />)}

@@ -17,17 +17,17 @@ export default function ActivityTable({ data, own, view, onLens, onPick }) {
         <WordSwitch small label="Group by" options={lenses.map((value) => ({ value, label: LENS_LABELS[value] }))} value={lens} onChange={onLens} />
       )}
       tools={<span className="ik-quiet act-note">Only work done in UEP, no CPM imports</span>}>
-      {isEmpty(totals) ? <NoActivity period={period} /> : <Rows key={lens} lens={lens} rows={rows} totals={totals} view={view} onPick={onPick} />}
+      {isEmpty(totals) ? <NoActivity period={period} /> : <Rows key={lens} lens={lens} rows={rows} view={view} onPick={onPick} />}
     </InsightsCard>
   )
 }
 
-function Rows({ lens, rows, totals, view, onPick }) {
+function Rows({ lens, rows, view, onPick }) {
   const [sort, setSort] = useState({ key: 'dt', dir: -1 })
   const most = longest(rows, TOTALS)
   return (
     <BarTable className={rows.length < FEW ? 'is-roomy' : ''} label="Who did what, scrolls" nameTitle={LENS_LABELS[lens]}
-      columns={TOTALS} totals={totals} sort={sort} onSort={setSort}>
+      columns={TOTALS} sort={sort} onSort={setSort}>
       {sortRows(rows, sort, byWork).map((row) => <MemberRow key={row.key} row={row} lens={lens} most={most} view={view} onPick={onPick} />)}
     </BarTable>
   )

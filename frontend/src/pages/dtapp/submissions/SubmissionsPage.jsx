@@ -6,31 +6,24 @@ import { useExport } from '../useExport'
 import { useLoad } from '../useLoad'
 import * as api from './api'
 import BatchesView from './BatchesView'
-import FollowUpView from './FollowUpView'
 import ImportPanel from './ImportPanel'
 import LetterPanel from './LetterPanel'
 import LetterTextPanel from './LetterTextPanel'
-import NoSsvView from './NoSsvView'
 import OwnerPanel from './OwnerPanel'
 import ReadyView from './ReadyView'
 import SharePanel from './SharePanel'
 import { SubmissionsContext } from './submissionsContext'
 import VillagesView from './VillagesView'
 
-const READY = { value: 'ready', label: 'Ready' }
+const READY = { value: 'ready', label: 'To send' }
 const BATCHES = { value: 'batches', label: 'Batches' }
-const FOLLOW = { value: 'follow-up', label: 'Follow up' }
-const NO_SSV = { value: 'no-ssv', label: 'No SSV' }
 const VILLAGES = { value: 'villages', label: 'Your villages' }
 
-/** The views somebody has: a coordinator who only reads has their own list;
- * "No SSV" is there when it has rows. */
-function viewsFor(summary, noSsv) {
-  if (summary.scoped) return [VILLAGES, BATCHES]
-  const { late } = summary.follow_up
-  const follow = late ? { ...FOLLOW, label: <>Follow up <b className="dta-bad">{late}</b></> } : FOLLOW
-  return [READY, BATCHES, follow, ...(noSsv ? [NO_SSV] : [])]
-}
+/** Two views: what can go to ICT, and the batches that went. A coordinator who
+ * only reads has their own list first. */
+const viewsFor = (summary) => [summary.scoped ? VILLAGES : READY, BATCHES]
+/** The views of before, where their rows are now: [view, starts filtered]. */
+const MOVED = { 'follow-up': 'batches', 'no-ssv': 'ready' }
 
 function Panel({ panel, onClose, onSaved }) {
   const { kind, ...rest } = panel
@@ -68,28 +61,26 @@ export default function SubmissionsPage({ view, onView, number, onBatch, find })
     reloadAll()
   }, [say, reloadAll])
 
-  const noSsv = Boolean(cpm.data && (cpm.data.rows.length || cpm.data.mismatch.length))
   const page = useMemo(() => {
     if (!summary) return null
-    const options = viewsFor(summary, noSsv || view === NO_SSV.value)
-    const value = options.some((o) => o.value === view) ? view : options[0].value
+    const options = viewsFor(summary)
+    const asked = MOVED[view] ?? view
+    const value = options.some((o) => o.value === asked) ? asked : options[0].value
     return {
       summary, decisions, viewReload, value,
       canAct: summary.can_act,
       openPanel: setPanel,
       views: { value, onChange: onView, options },
     }
-  }, [summary, decisions, noSsv, view, onView])
+  }, [summary, decisions, view, onView])
 
   // The button holds its place from the start, or the steps beside it would move.
   if (!page) return <DtAppPage title="Submissions" load={figures} onExport={onExport} exportOff what="Submissions">{null}</DtAppPage>
   return (
     <SubmissionsContext.Provider value={page}>
       <KeepViews id={page.value}>
-        {page.value === 'ready' && <ReadyView find={find} />}
-        {page.value === 'batches' && <BatchesView number={number} onBatch={onBatch} find={find} />}
-        {page.value === 'follow-up' && <FollowUpView find={find} />}
-        {page.value === 'no-ssv' && <NoSsvView list={cpm} find={find} />}
+        {page.value === 'ready' && <ReadyView find={find} blocked={cpm} startsBlocked={view === 'no-ssv'} />}
+        {page.value === 'batches' && <BatchesView number={number} onBatch={onBatch} find={find} late={view === 'follow-up'} />}
         {page.value === 'villages' && <VillagesView find={find} />}
       </KeepViews>
       {panel && <Panel panel={panel} onClose={closePanel} onSaved={onSaved} />}

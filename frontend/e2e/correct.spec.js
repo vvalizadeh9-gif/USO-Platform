@@ -53,7 +53,7 @@ for (const [width, height] of [[1280, 720], [1536, 730], [1920, 1080]]) {
     const panel = await openPanel(page)
     await panel.getByRole('button', { name: /^Site/ }).click()
     for (const field of ['Site contractor', 'Power']) {
-      await panel.getByRole('button', { name: new RegExp(`^${field}:`) }).click()
+      await panel.getByRole('button', { name: `Modify ${field}` }).click()
       const list = page.getByRole('listbox', { name: field })
       await expect(list).toBeVisible()
       const [inner, outer] = [await list.boundingBox(), await page.locator('.is-correct .ik-drawer').boundingBox()]

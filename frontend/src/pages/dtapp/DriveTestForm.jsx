@@ -77,7 +77,7 @@ export default function DriveTestForm({ row, form, pack, packs, busy, onChange, 
             </span>
           </SiteHead>
         )}
-        foot={<SendBar form={form} dateError={dateError} needsComment={again} today={today} isReady={passed} isSending={Boolean(busy)} onChange={onChange} onSend={send} />}>
+        foot={(passed || busy) && <SendBar form={form} dateError={dateError} needsComment={again} today={today} isReady={passed} isSending={Boolean(busy)} onChange={onChange} onSend={send} />}>
         {again && row.sent_back_comment && <Note icon="back" title={`Sent back: ${row.sent_back_comment}`} />}
         <SiteZip site={row} pack={pack} rows={rows} technologies={technologiesOf(row)} isEditable={!busy} hasDate={!dateError}
           onChoose={() => picker.current.click()} onContinue={() => packs.resume(row.work_item_id)} onStop={() => packs.remove(row.work_item_id)} onHelp={() => setHelp('errors')} />

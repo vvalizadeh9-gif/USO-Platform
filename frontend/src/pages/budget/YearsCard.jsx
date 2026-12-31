@@ -8,21 +8,20 @@ import { pressable } from './pressable'
 
 const DESIGNS = [{ name: 'Bars', Chart: Bars }, { name: 'Map', Chart: BudgetMap }]
 
-/** The allocated budget, always shown, and the five amounts to compare with it, each with its amount in the chosen year. */
-function Checks({ rows, steps, on, onTick, year }) {
-  const now = rows.findIndex((r) => r.year === year)
+/** The allocated budget, always shown, and the five amounts to compare with it. */
+function Checks({ on, onTick }) {
   return (
     <div className="bu-checks" role="group" aria-label="Compare the allocated budget with">
       <label className="is-fixed" title="Always shown">
         <input type="checkbox" checked disabled />
         <Tick color={INK} />
-        <span>Allocated budget<small><b>{inT(rows[now].budget)}</b> in {year}</small></span>
+        <span>Allocated budget</span>
       </label>
       {STEPS.map((s) => (
         <label key={s.key}>
           <input type="checkbox" checked={on[s.key]} onChange={() => onTick(s.key)} />
           <Tick color={s.color} />
-          <span>{s.name}<small><b>{inT(steps.years[s.key][now])}</b> in {year}</small></span>
+          <span>{s.name}</span>
         </label>
       ))}
     </div>
@@ -53,7 +52,7 @@ export default function YearsCard({ rows, steps, years, allocated, on, onTick, y
   return (
     <InsightsCard area="years" title="Budget year by year"
       tools={<div className="bu-pick" role="group" aria-label="Design">{DESIGNS.map((d, i) => <button key={d.name} type="button" aria-pressed={i === design} onClick={() => setDesign(i)}>{d.name}</button>)}</div>}>
-      <Checks rows={rows} steps={steps} on={on} onTick={onTick} year={year} />
+      <Checks on={on} onTick={onTick} />
       <div className="bu-stage" key={name}><Chart {...view} /></div>
       <p className="bu-foot">
         {keysOf(view).map(([look, label, color]) => (

@@ -3,11 +3,9 @@ import MonthPlot, { Box } from '../../components/insights-kit/MonthPlot'
 import { PlanLine } from '../../components/insights-kit/TrendCharts'
 import { scaleOf } from '../../components/insights-kit/chartMath'
 import { fmtCount, fmtSigned } from '../../components/insights-kit/format'
-import { BEHIND_PERCENT } from './history'
 import { monthEn } from './period'
 
 const dash = (n, format = fmtCount) => (n == null ? '–' : format(n))
-const percent = (n) => dash(n, (v) => `${v}%`)
 
 function factsOf(row, hasBase) {
   return [
@@ -44,43 +42,28 @@ export function YearPlot({ rows, focus, onPick, hasBase, short = (row) => monthE
   return <MonthPlot kind="blocks" columns={columns} focus={focus} onPick={onPick}><PlanLine months={months} y={y} /></MonthPlot>
 }
 
-/** The same months as a table, each under its column of the chart. */
-function YearTable({ data, hasBase, focus }) {
-  const { rows, total } = data
-  const low = (pct) => pct != null && pct < BEHIND_PERCENT
-  const lines = [
-    hasBase && ['Assigned', (r) => dash(r.assigned), ''],
-    ['Plan', (r) => dash(r.pip), dash(total.pip)],
-    ['Delivered', (r) => dash(r.actual), dash(total.pip == null ? null : total.actual)],
-    ['Difference', (r) => dash(r.gap, fmtSigned), dash(total.gap, fmtSigned), (r) => r.gap < 0],
-    ['Of plan', (r) => percent(r.pct), percent(total.pct), (r) => low(r.pct)],
-  ].filter(Boolean)
+/** The pressed month in one line, and the closed months together. Every month is in the export. */
+function MonthLine({ data, hasBase, focus }) {
+  const row = data.rows[focus]
+  const { total } = data
+  const facts = factsOf(row, hasBase)
   return (
-    <table className="pl-year">
-      <colgroup><col className="is-name" /><col span={rows.length} /><col className="is-sum" /></colgroup>
-      <thead className="sr-only">
-        <tr><th scope="col">Figure</th>{rows.map((r) => <th key={r.month} scope="col">{monthEn(r.month)}</th>)}<th scope="col">Closed months</th></tr>
-      </thead>
-      <tbody>
-        {lines.map(([name, cell, sum, isBad]) => (
-          <tr key={name}>
-            <th scope="row">{name}</th>
-            {rows.map((r, i) => <td key={r.month} className={`${i === focus ? 'is-at' : ''}${isBad?.(r) ? ' is-bad' : ''}`.trim() || undefined}>{cell(r)}</td>)}
-            <td className={isBad?.(total) ? 'is-bad' : undefined}>{sum && <b>{sum}</b>}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <dl className="pl-month" aria-live="polite">
+      <div className="is-name"><dt>{row.running ? 'This month' : 'Month'}</dt><dd>{monthEn(row.month)}</dd></div>
+      {facts.map((f) => <div key={f.label}><dt>{f.label}</dt><dd className={f.mark === 'missed' ? 'is-bad' : undefined}>{f.value}</dd></div>)}
+      {!row.future && row.pct != null && <div><dt>Of plan</dt><dd>{row.pct}%</dd></div>}
+      {total.pct != null && <div className="is-sum"><dt>All closed months</dt><dd>{fmtCount(total.actual)} of {fmtCount(total.pip)}, {total.pct}%</dd></div>}
+    </dl>
   )
 }
 
-/** One contractor's year (contractorYear), as a chart over its own table. */
+/** One contractor's year (contractorYear), as a chart over the pressed month. */
 export default function HistoryChart({ data, hasBase }) {
   const [focus, setFocus] = useState(() => Math.max(0, data.rows.findLastIndex((r) => !r.future)))
   return (
     <div className="pl-history">
-      <div className="pl-history-plot"><YearPlot rows={data.rows} focus={focus} onPick={setFocus} hasBase={hasBase} /><p aria-hidden="true">Closed</p></div>
-      <YearTable data={data} hasBase={hasBase} focus={focus} />
+      <div className="pl-history-plot"><YearPlot rows={data.rows} focus={focus} onPick={setFocus} hasBase={hasBase} /></div>
+      <MonthLine data={data} hasBase={hasBase} focus={focus} />
     </div>
   )
 }

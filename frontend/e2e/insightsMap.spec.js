@@ -12,7 +12,7 @@ const MAP = '/reports/map'
 const FARS = encodeURIComponent('فارس')
 const KOHGILUYEH = encodeURIComponent('کهگیلویه و بویراحمد')
 const LAYERS = ['onair', 'dt', 'ict', 'cra', 'both']
-const MEASURES = ['done_pct', 'pending_pct', 'done_qty', 'pending_qty']
+const STATES = ['Done', 'Pending']
 const SCREENS = [[1280, 720], [1366, 768], [1536, 864], [1920, 1080], [2560, 1440]]
 const RM = { id: 4, username: 'rm', full_name: 'Omid Torabi', role: { name: 'RegionalManager' }, must_change_password: false }
 
@@ -81,16 +81,14 @@ for (const [width, height] of SCREENS) {
     test.use({ viewport: { width, height } })
 
     for (const layer of LAYERS) {
-      test(`${layer} fits one screen in every measure, no label touching another`, async ({ page }) => {
+      test(`${layer} fits one screen, done and pending, no label touching another`, async ({ page }) => {
         const errors = []
         await open(page, `?tab=${layer}`, { errors })
-        for (const measure of MEASURES) {
-          const [state, form] = measure.split('_')
-          await page.getByRole('group', { name: 'Show', exact: true }).getByRole('button', { name: state === 'done' ? 'Done' : 'Pending' }).click()
-          await page.getByRole('group', { name: 'Show as' }).getByRole('button', { name: form === 'pct' ? '%' : 'Qty' }).click()
+        for (const state of STATES) {
+          await page.getByRole('group', { name: 'Show', exact: true }).getByRole('button', { name: state }).click()
           await fits(page)
-          expect(await touching(page), measure).toEqual([])
-          await shot(page, `${layer}-${measure}-${width}`)
+          expect(await touching(page), state).toEqual([])
+          await shot(page, `${layer}-${state}-${width}`)
         }
         expect(errors).toEqual([])
       })
@@ -157,7 +155,7 @@ test.describe('Map behaviour', () => {
   test('old links open what they always did', async ({ page }) => {
     await open(page, `?tab=both&measure=pending_qty&province=${FARS}`)
     await expect(page.getByRole('heading', { name: 'Not accepted yet' })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Qty' })).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByRole('button', { name: 'Pending', exact: true })).toHaveAttribute('aria-pressed', 'true')
     await expect(page.getByRole('heading', { name: 'Fars' })).toBeVisible()
   })
 

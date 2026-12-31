@@ -2,6 +2,8 @@
 // is on: the unfinished work (GET /me/home `progress`), grouped by who holds
 // it. Kept apart from the card so the rules are tested on their own.
 
+import { formatNumber } from '../../lib/numbers'
+
 /** Staff drive-test steps, in the order a site passes through them. */
 const STAFF_STEPS = [
   { key: 'hc_assign', label: 'To assign for health check', tone: 'own', to: '/health-check?tab=assign' },
@@ -31,12 +33,22 @@ const CONTRACTOR_HOLDERS = [
   { key: 'rest', label: 'Waiting for review', note: 'With PM or coordinator' },
 ]
 
-/** The same three lines for staff and contractors. */
-const ACCEPTANCE = [
-  { key: 'both', label: 'Waiting on both', note: 'ICT and CRA not approved', tone: 'own', to: '/filing' },
-  { key: 'ict_only', label: 'Waiting on ICT only', note: 'CRA approved', tone: 'other', to: '/filing?authority=ICT' },
-  { key: 'cra_only', label: 'Waiting on CRA only', note: 'ICT approved', tone: 'rest', to: '/filing?authority=CRA' },
+/** What each authority still has to approve, the same for staff and
+ * contractors. A village that waits for both is in both numbers, and once in
+ * the card's total. */
+const AUTHORITIES = [
+  { key: 'ict', label: 'Pending ICT', tone: 'other', of: ['both', 'ict_only'], to: '/filing?authority=ICT' },
+  { key: 'cra', label: 'Pending CRA', tone: 'rest', of: ['both', 'cra_only'], to: '/filing?authority=CRA' },
 ]
+
+/** What the viewer does about a queue, as a verb: the same with a filter on. */
+const DO = {
+  hc_review: 'Review health checks', dt_assign: 'Assign drive tests', dt_review: 'Review drive tests',
+  dt_redo: 'Repeat returned drive tests', dt_todo: 'Do drive tests', hc_submit: 'Send health check results',
+}
+export const taskLabel = (ticket) => DO[ticket.queue_key] ?? (ticket.holder === 'self' ? ticket.label : ticket.short_label)
+
+const lateIn = (tickets) => tickets.filter((t) => t.holder === 'self').reduce((n, t) => n + (t.late || 0), 0)
 
 /** Queues a summary card already counts; the rest keep their own row. */
 const COUNTED = {
@@ -57,12 +69,23 @@ export function extraTickets(group) {
   return (group.tickets || []).filter((t) => t.count > 0 && !counted?.has(t.queue_key))
 }
 
-function driveTestCard(breakdown, contractor) {
+/** Sites to assign for health check are in no To do figure on Home, so the
+ * line says how many of its number they are. */
+function actionNote(steps, contractor) {
+  if (contractor) return 'Health check and drive test'
+  const own = steps.filter((s) => s.tone === 'own')
+  const backlog = own.find((s) => s.key === 'hc_assign')?.count || 0
+  const todo = own.reduce((n, s) => n + s.count, 0) - backlog
+  return backlog ? `${formatNumber(todo)} to do, ${formatNumber(backlog)} backlog` : 'Assign and review'
+}
+
+function driveTestCard(group, breakdown, contractor) {
   const steps = withCounts(contractor ? CONTRACTOR_STEPS : STAFF_STEPS, breakdown)
   const parts = (contractor ? CONTRACTOR_HOLDERS : STAFF_HOLDERS).map((holder) => ({
     ...holder,
     tone: holder.key,
     count: steps.filter((s) => s.tone === holder.key).reduce((n, s) => n + s.count, 0),
+    ...(holder.key === 'own' ? { note: actionNote(steps, contractor), late: lateIn(group.tickets.filter((t) => COUNTED.drive_test.has(t.queue_key))) } : {}),
   }))
   return {
     note: contractor ? 'Assigned to you, not yet done' : 'On air, not yet tested',
@@ -73,12 +96,23 @@ function driveTestCard(breakdown, contractor) {
   }
 }
 
-function acceptanceCard(breakdown) {
+function acceptanceCard(group, breakdown) {
+  const by = counts(breakdown), mine = extraTickets(group).filter((t) => t.holder === 'self')
+  const own = mine.reduce((n, t) => n + t.count, 0)
+  const single = mine.length === 1 ? mine[0] : null
   return {
-    note: 'Tested, not yet finalized',
+    note: 'Tested, not yet approved',
+    aside: by.both > 0 ? `${formatNumber(by.both)} wait for both` : null,
     total: breakdown.total,
     unit: breakdown.total === 1 ? 'village' : 'villages',
-    parts: withCounts(ACCEPTANCE, breakdown),
+    parts: [
+      ...AUTHORITIES.map((a) => ({ ...a, count: a.of.reduce((n, k) => n + (by[k] || 0), 0) })),
+      ...(own ? [{
+        key: 'own', label: 'Your action', tone: 'own', count: own, late: lateIn(mine), ticket: single, tickets: single ? null : mine,
+        note: single ? taskLabel(single) : 'Letters to check',
+      }] : []),
+    ],
+    extra: extraTickets(group).filter((t) => t.holder !== 'self'),
   }
 }
 
@@ -91,7 +125,7 @@ function planCard(group) {
     total,
     unit: 'to do',
     parts: tickets.map((t, i) => ({
-      key: t.queue_key, label: t.short_label, note: t.late > 0 ? `${t.late} late` : 'On time',
+      key: t.queue_key, label: taskLabel(t), late: t.late,
       tone: i === 0 ? 'own' : 'other', count: t.count, ticket: t,
     })),
   }
@@ -100,8 +134,8 @@ function planCard(group) {
 /** The summary card for a group, or null when the group keeps its plain rows. */
 export function summaryCard(group, progress, contractor) {
   if (!progress) return null
-  if (group.key === 'drive_test') return driveTestCard(progress.drive_test, contractor)
-  if (group.key === 'acceptance') return acceptanceCard(progress.acceptance)
+  if (group.key === 'drive_test') return driveTestCard(group, progress.drive_test, contractor)
+  if (group.key === 'acceptance') return acceptanceCard(group, progress.acceptance)
   return planCard(group)
 }
 

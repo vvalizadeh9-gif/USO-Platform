@@ -3,6 +3,8 @@ import api from '../../api/client'
 import SortList from '../../components/work-kit/SortList'
 import WorkCard from '../../components/work-kit/WorkCard'
 import { BASE_VALUES, PROVINCE_COLUMN, RoundChip, WaitCell, siteColumn, waitScale } from './cells'
+import ArchivePage from './ArchivePage'
+import KeepViews from './KeepViews'
 import DtAppPage, { NothingHere } from './DtAppPage'
 import ListHead from './ListHead'
 import FixCard from './FixCard'
@@ -10,11 +12,13 @@ import { useDecisions } from './useDecisions'
 import { listExport, useExport } from './useExport'
 import { BY_PROVINCE, useListView } from './useListView'
 import { useLoad } from './useLoad'
-import { FEATURE } from '../../lib/access'
+import { useAuth } from '../../context/AuthContext'
+import { FEATURE, can } from '../../lib/access'
 import { useReadOnly } from './useReadOnly'
 import { teamLabel } from './words'
 
-const OPTIONS = [{ value: 'all', label: 'All' }, { value: 'moves', label: 'Asked to move' }]
+const OPTIONS = [{ value: 'all', label: 'All' }, { value: 'moves', label: 'Asked to move' }, { value: 'history', label: 'History' }]
+const TITLE = 'Problematic sites'
 const teamOf = (fix) => teamLabel(fix.owner_role) || 'Nobody'
 const SELECTS = [{ key: 'team', label: 'Owning team', all: 'All teams', of: teamOf }, BY_PROVINCE]
 const VALUES = { ...BASE_VALUES, team: teamOf, problem: (fix) => fix.category || '', open: (fix) => fix.days_open ?? 0 }
@@ -32,10 +36,22 @@ const loadFixes = async () => {
   return fixes.data.map((fix) => ({ ...fix, move: moveOf.get(fix.id) ?? null }))
 }
 
+/** Problematic sites: the open ones, and the past. */
+export default function ProblematicSites({ view, onView, find, late }) {
+  const { user } = useAuth()
+  const options = can(user, FEATURE.HC_RESULTS) || can(user, FEATURE.DT_HISTORY) ? OPTIONS : OPTIONS.slice(0, 2)
+  const views = { value: view, onChange: onView, options }
+  return (
+    <KeepViews id={view === 'history' ? 'history' : 'now'}>
+      {view === 'history' ? <ArchivePage of="problems" title={TITLE} views={views} find={find} /> : <ProblematicPage view={view} views={views} find={find} late={late} />}
+    </KeepViews>
+  )
+}
+
 /** Problematic basket: every open fix and who owns it; the site's history and
  * what can be done at the right (UEP-83).
- * @param {{ view: 'all' | 'moves', onView: Function, find?: string, late?: boolean }} props */
-export default function ProblematicPage({ view, onView, find, late }) {
+ * @param {{ view: 'all' | 'moves', views: object, find?: string, late?: boolean }} props */
+function ProblematicPage({ view, views, find, late }) {
   const readOnly = useReadOnly(FEATURE.HC_PROBLEMATIC)
   const list = useLoad(loadFixes, 'fixes', { memo: 'dt:problematic' })
   const all = list.data ?? NO_ROWS
@@ -74,7 +90,7 @@ export default function ProblematicPage({ view, onView, find, late }) {
   }), [decide, view])
 
   return (
-    <DtAppPage title="Problematic sites" views={{ value: view, onChange: onView, options: OPTIONS }} filters={table.filters} load={list} message={decisions.message}
+    <DtAppPage title={TITLE} views={views} filters={table.filters} load={list} message={decisions.message}
       flag={{ count: table.lateCount, on: table.late, onToggle: table.toggleLate }} onExport={onExport} exporting={exporting} exportOff={!table.shown.length}>
       {rows.length === 0 ? (
         view === 'moves' ? <NothingHere title="No requests" /> : <NothingHere title="No problematic sites" />

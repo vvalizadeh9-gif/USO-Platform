@@ -72,15 +72,14 @@ export default function Data() {
   const comparedOf = (importId) => cpmFiles?.find((f) => f.import_id === importId)?.id
   return (
     <AdminPage title="Data" switcher={views.length > 1 && <WordSwitch label="Show" options={views} value={view} onChange={(next) => show(next)} />}
-      filters={view === 'changed' && cpmFiles?.length > 0 && <ChangedFilters files={cpmFiles} fileId={params.get('file')} province={province} onChange={showChanged} />}>
+      filters={view === 'in' ? <Templates /> : view === 'changed' && cpmFiles?.length > 0 && <ChangedFilters files={cpmFiles} fileId={params.get('file')} province={province} onChange={showChanged} />}>
       <div className="adm-place is-fit">
         {view === 'history' && <History {...files} comparedOf={comparedOf} onWhatChanged={(id) => show('changed', { file: id })} />}
         {view === 'changed' && <WhatChanged files={cpmFiles} fileId={Number(params.get('file'))} province={province} error={compared.error} onRetry={compared.reload} />}
         {view === 'in' && (
-          <div className={`up-page${uploads ? '' : ' is-templates'}`}>
-            {uploads && <Steps intake={intake} />}
+          <div className={`up-page is-one${uploads ? '' : ' is-templates'}`}>
+            {uploads && intake.phase !== 'idle' && <Steps intake={intake} />}
             {uploads && <DropCard intake={intake} onSeeHistory={() => show('history')} />}
-            <Templates />
           </div>
         )}
       </div>

@@ -4,9 +4,8 @@ import { useAuth } from '../context/AuthContext'
 import { FEATURE as F, can } from '../lib/access'
 import AssignPage from './dtapp/AssignPage'
 import AssignmentsPage from './dtapp/AssignmentsPage'
-import { assignViews, mayAssign, mayMove } from './dtapp/assignProcess'
+import { assignViews, mayAssign } from './dtapp/assignProcess'
 import KeepViews from './dtapp/KeepViews'
-import MovePage from './dtapp/MovePage'
 import PasteSitesPage from './dtapp/PasteSitesPage'
 import HistoryPage from './dtapp/HistoryPage'
 import ReviewPage from './dtapp/ReviewPage'
@@ -24,13 +23,12 @@ export default function DriveTest() {
   if (!can(user, PAGE[tab])) return <NoAccess />
   if (tab === 'tests') return <ReviewPage key={find} view={view} onView={onView} find={find} late={late} />
   if (tab === 'history') return <HistoryPage key={find} view={view} onView={onView} find={find} />
-  const views = { value: view, onChange: onView, options: assignViews(user, 'dt') }
+  const views = { value: view, onChange: onView, options: assignViews() }
   return (
     <KeepViews key={find} id={view}>
       {view === 'history' ? <AssignmentsPage process="dt" views={views} find={find} late={late} />
         : view === 'paste' && mayAssign(user, 'dt') ? <PasteSitesPage process="dt" views={views} />
-          : view === 'move' && mayMove(user) ? <MovePage process="dt" views={views} find={find} late={late} />
-            : <AssignPage process="dt" views={views} find={find} late={late} />}
+          : <AssignPage process="dt" views={views} find={find} late={late} />}
     </KeepViews>
   )
 }

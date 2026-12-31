@@ -9,11 +9,12 @@ you see your work, Explorer and Insights, and export lists ([phone.md](phone.md)
   (then say what is wrong), and *Send result*. For many sites, download the
   *Template* of the batch and *Upload results*. A site that was rejected before
   shows what was wrong and what was fixed.
-- **Drive tests.** Choose a site, *Pick a day*, add the report of every village
-  and *Send for approval*. See below.
-- **Submissions.** Which of your drive-tested sites went to ICT: *Submitted*,
-  partly submitted (*1 of 4*) or *Not submitted*, with the batch and the date of
-  the letter. A site is submitted when all its target villages went.
+- **Drive tests.** Choose a site and add its ZIP. When every village has passed,
+  *Pick a day* and *Send for approval*. See below.
+- **After the drive test.** Open the site in Explorer: its journey shows when it
+  went to ICT, the three letters with their number, date and PDF, and the days
+  from one step to the next. The filter *SSV letter* finds the sites by how far
+  their letters are.
 
 The clock on a card opens the history of the site: every round, from the first
 health check to the submission.

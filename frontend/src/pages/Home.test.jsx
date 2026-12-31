@@ -67,11 +67,13 @@ describe('the region landing (Regional Manager)', () => {
     draw()
     const card = (await screen.findByRole('heading', { name: 'Your region' })).closest('section')
     const rows = within(card).getAllByRole('link')
-    expect(rows.map((r) => r.querySelector('.uh-row-text b').textContent)).toEqual(['On air', 'Drive-tested', 'ICT approved', 'CRA approved'])
-    expect(rows.map((r) => r.querySelector('.uh-count').textContent)).toEqual(['1,000', '800', '500', '400'])
+    expect(rows.map((r) => r.querySelector('.uh-row-text b').textContent)).toEqual(['On air', 'CRA approved', 'Drive-tested', 'ICT approved'])
+    expect(rows.map((r) => r.querySelector(':scope > small').textContent)).toEqual([
+      '1,000 of 1,200 villages', '400 of 800 tested villages', '800 of 1,200 villages', '500 of 800 tested villages',
+    ])
     expect(rows.map((r) => r.getAttribute('href'))).toEqual([
-      '/reports/status?tab=national&measure=onair', '/reports/status?tab=national&measure=dt',
-      '/reports/status?tab=national&measure=ict', '/reports/status?tab=national&measure=cra',
+      '/reports/status?tab=national&measure=onair', '/reports/status?tab=national&measure=cra',
+      '/reports/status?tab=national&measure=dt', '/reports/status?tab=national&measure=ict',
     ])
     expect(api.get).toHaveBeenCalledWith('/kpi/area', { params: {} })
   })
@@ -84,11 +86,11 @@ describe('the region landing (Regional Manager)', () => {
     expect(screen.queryByRole('heading', { name: 'Your work' })).not.toBeInTheDocument()
   })
 
-  it('offers exactly Explorer, the Insights pages and Lifecycle gaps', async () => {
+  it('offers exactly Explorer and the Insights pages', async () => {
     as('RegionalManager')
     draw()
     await screen.findByRole('heading', { name: 'Your region' })
-    expect(appNames()).toEqual(['Explorer', 'Status', 'Map', 'Activity', 'Lifecycle gaps'])
+    expect(appNames()).toEqual(['Explorer', 'Status', 'Map', 'Activity'])
   })
 
   it('says what went wrong when the region does not load', async () => {
@@ -120,7 +122,7 @@ describe('the work landing (problem-category owners)', () => {
       expect(screen.getByTestId('work-empty')).toHaveTextContent('Nothing is waiting on you.')
       expect(screen.queryByText("You're all caught up")).not.toBeInTheDocument()
       // UEP-22: a team basket role also works Acceptance › Filing.
-      expect(appNames()).toEqual(role === 'HuaweiCleanup' ? ['Explorer', 'Drive test'] : ['Explorer', 'Drive test', 'Acceptance'])
+      expect(appNames()).toEqual(role === 'HuaweiCleanup' ? ['Drive test', 'Explorer'] : ['Drive test', 'Acceptance', 'Explorer'])
     },
   )
 

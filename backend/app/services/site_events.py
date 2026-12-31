@@ -300,16 +300,15 @@ def _one_test(f: _Facts, dt: DriveTest, official: list[Assignment]) -> Iterator[
 # --------------------------------------------------------------------------
 # ICT and CRA
 # --------------------------------------------------------------------------
-def _sent_events(items: list[tuple], f: _Facts, *, show_letters: bool) -> Iterator[Event]:
-    """Every send to ICT HQ, also one sent again later. A contractor does not
-    see the submission's letter number (as in Submissions)."""
+def _sent_events(items: list[tuple], f: _Facts) -> Iterator[Event]:
+    """Every send to ICT HQ, also one sent again later."""
     for village_id, sent_at, batch in items:
         yield Event(
             _on_day(sent_at), BLOCK_ACCEPTANCE, "sent_to_ict" if batch else "sent_outside",
             user_id=f.audit.batch_sent_by(batch) if batch else None,
             company=None if batch else "Mojri tracker",
             detail=str(batch.number) if batch else None,
-            letter=batch.mtn_letter_no if batch and show_letters else None,
+            letter=batch.mtn_letter_no if batch else None,
             village_ids=[village_id],
         )
 
@@ -505,7 +504,7 @@ def site_events(db: Session, user: User, work_item_id: int) -> list[dict]:
     ).scalars())
     events = _merged([
         *_start_events(db, facts), *_check_events(facts), *_test_events(facts),
-        *_sent_events(items, facts, show_letters=user.contractor_id is None),
+        *_sent_events(items, facts),
         *_request_events(db, ids), *_filing_events(rounds), *_decision_events(db, facts, rounds),
         *_correction_events(db, facts),
     ])

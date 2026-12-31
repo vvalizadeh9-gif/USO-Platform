@@ -12,7 +12,7 @@ import { useAuth } from '../../../context/AuthContext'
 import { FEATURE, can } from '../../../lib/access'
 import DetailsPanel from './DetailsPanel'
 import { ReasonsCard, WaitingCard } from './PendingCards'
-import TrendCard from './TrendCard'
+import TrendCard from './DtTrend'
 import { useFetch } from './hooks'
 import {
   OTHERS, allYearsMonth, doneInMonth, monthModel, problematic, reasonsOf, scopeParams, stepsOf, totalSelection, totalsOf, waitingOf,
@@ -62,6 +62,8 @@ function Board({ data, page, isContractor, onOpen, paused }) {
   const { unit, month, setMonth, setYear } = page
   const [view, setView] = useState('month')
   const [picked, setPicked] = useState(null)
+  // One month as steps: opened by a press on that month.
+  const [monthOpen, setMonthOpen] = useState(false)
   const { periods } = data
   const allYears = data.year == null
   const focus = resolveFocus(monthIndex(month, periods), periods)
@@ -88,14 +90,19 @@ function Board({ data, page, isContractor, onOpen, paused }) {
   const pickReason = (key) => (key === OTHERS ? onOpen(problematic()) : setPicked(key === reason ? null : key))
   const openWaiting = () => onOpen(reason ? problematic(reason) : { root: 'pending', filters: [], today: true })
 
+  const pickMonth = (i) => {
+    setMonthOpen(!(monthOpen && i === focus))
+    setMonth(periodKey(periods[i]))
+  }
+
   return (
     <>
-      <TotalsRow {...totals} onOpen={(key) => onOpen(totalSelection(key))} />
+      <TotalsRow thin {...totals} onOpen={(key) => onOpen(totalSelection(key))} />
       <div className="ik-board" data-testid="dt-dashboard">
-        <TrendCard model={model} allYears={allYears} canSeeGap={!isContractor} view={view} onView={setView} focus={allYears ? -1 : focus}
-          onPick={(i) => (allYears ? setYear(String(periods[i].year)) : setMonth(periodKey(periods[i])))} />
-        <MonthCard month={shown} steps={steps} planned="drive tests" canPrev={focus > 0} canNext={focus < periods.length - 1} onStep={step}
-          sub={`${unit === 'villages' ? 'Villages' : 'Sites'} ${model.basket && !allYears ? 'in the basket' : 'pending'}`} />
+        <TrendCard model={model} allYears={allYears} canSeeGap={!isContractor} view={view} onView={setView} focus={allYears || !monthOpen ? -1 : focus}
+          onPick={(i) => (allYears ? setYear(String(periods[i].year)) : pickMonth(i))} />
+        {monthOpen && <MonthCard month={shown} steps={steps} planned="drive tests" onClose={() => setMonthOpen(false)} canPrev={focus > 0} canNext={focus < periods.length - 1} onStep={step}
+          sub={`${unit === 'villages' ? 'Villages' : 'Sites'} ${model.basket && !allYears ? 'in the basket' : 'pending'}`} />}
         <WaitingCard waiting={waitingOf(data, unit, reason)} reason={reason} unit={unit} past={past} onClear={clearPick} onOpen={openWaiting} />
         <ReasonsCard lines={lines} picked={reason} unit={unit} past={past} onPick={pickReason} onOpen={() => onOpen(problematic())} />
       </div>

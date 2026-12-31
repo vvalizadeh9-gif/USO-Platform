@@ -118,6 +118,7 @@ test.describe('Acceptance dashboard', () => {
     await azar.focus()
     await page.keyboard.press('ArrowLeft')
     await expect(page.getByRole('button', { name: /^Aban 1405\./ })).toBeFocused()
+    await page.keyboard.press('Enter')
     await expect(page.getByRole('heading', { name: 'Aban 1405' })).toBeVisible()
   })
 
