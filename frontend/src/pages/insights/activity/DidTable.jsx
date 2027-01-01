@@ -5,6 +5,7 @@ import { fmtCount } from '../../../components/insights-kit/format'
 import { useShowTip, useTip } from '../../../components/insights-kit/tip'
 import { dayMonth, longDay, shamsiDayMonth, spanWords } from '../../../lib/dayWords'
 import { isoToDay } from '../../../lib/shamsi'
+import { shortName } from '../map/coverageMap'
 import { LENSES, TABS, lastWork, ordered, tabOf, villages } from './board'
 
 /**
@@ -71,7 +72,7 @@ function Row({ row, order, view, span, days, columns, most, onPick }) {
   return (
     <div className={`di-row${none ? ' is-none' : ''}${view.who ? (on ? ' is-on' : ' is-dim') : ''}`} style={{ '--i': Math.min(order, 8) }}>
       <button type="button" className="mo-name" aria-pressed={on && !view.step} title={row.label} onClick={() => onPick(row.key, null)}>
-        <b dir="auto">{row.label}</b><small>{lastWork(row, span.today)}</small>
+        <b dir="auto">{view.lens === 'province' ? shortName(row.label) : row.label}</b><small>{lastWork(row, span.today)}</small>
       </button>
       {none ? <span className="di-none">Nothing in these days</span> : columns.map(({ key, name, look }, i) => (
         <button key={key} type="button" className={`di-cell is-${look}`} disabled={!counts[i]} aria-pressed={on && view.step === key}

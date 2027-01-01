@@ -28,8 +28,6 @@
 .im-b1 { --b: var(--b1); }
 .im-b2 { --b: var(--b2); }
 .im-b3 { --b: var(--b3); }
-.im-b4 { --b: var(--b4); }
-.im-b5 { --b: var(--b5); }
 .im-map { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .im-map path { vector-effect: non-scaling-stroke; }
 .im-shapes path { fill: var(--b, var(--uep-ik-off)); stroke: var(--uep-hm-card); stroke-width: 1.5; stroke-linejoin: round; transition: fill var(--uep-mo-chart) var(--uep-ease-calm), opacity 240ms; }
@@ -47,43 +45,23 @@
 .im-names { pointer-events: none; font: var(--uep-weight-medium) var(--im-type)/1 var(--uep-font-text); }
 .im-names text { fill: var(--uep-hm-ink); text-anchor: middle; transition: opacity 240ms; }
 .im-names .is-value { font-weight: var(--uep-weight-semibold); font-variant-numeric: tabular-nums; }
-.im-names :is(.im-t4, .im-t5) { fill: var(--uep-hm-card); }
 .im-names .has-halo { paint-order: stroke; stroke: var(--uep-hm-card); stroke-width: 4px; stroke-linejoin: round; }
 .im-names .has-halo tspan { vector-effect: non-scaling-stroke; }
 .im-names .is-dim { opacity: .25; }
 .im-names .is-sea { fill: var(--uep-hm-sub); font-style: italic; font-weight: var(--uep-weight-regular); }
 
 /* The colours, in the empty corner of the map. */
-.im-scale { position: absolute; left: -6px; bottom: -5px; }
-.im-scale > div { display: grid; justify-items: start; }
-.im-scale :is(button, p) { display: flex; align-items: center; gap: 8px; height: 24px; padding: 0 8px 0 6px; border: 0; border-radius: var(--uep-hm-r-chip); background: none; color: var(--uep-hm-sub); white-space: nowrap; }
-.im-scale button { transition: background-color var(--uep-hm-fast); }
-.im-scale button:not(:disabled):hover { background: var(--uep-hm-fill); color: var(--uep-hm-ink); }
-.im-scale button[aria-pressed='true'], .im-scale button[aria-pressed='true']:hover { background: var(--uep-hm-soft); color: var(--uep-hm-ink); font-weight: var(--uep-weight-semibold); }
-.im-scale button:disabled { cursor: default; }
-.im-scale i { width: 16px; height: 13px; border-radius: var(--uep-ik-r-bar); background: var(--b); box-shadow: inset 0 0 0 1px var(--uep-map-key-edge); }
-.im-scale .is-hatched { background: repeating-linear-gradient(135deg, var(--uep-map-hatch) 0 2px, var(--uep-ik-off) 2px 5px); }
 
 /* ---- The chosen place, step by step ---- */
 .im-board .is-place > header { gap: 6px; }
 .is-place h2.is-long { font-size: 14px; }
 .is-place h2 { overflow: hidden; text-overflow: ellipsis; }
 .is-place header p b { color: var(--uep-hm-ink); }
-.im-step, .im-step-head { box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr) 48px 48px var(--bar) 35px; align-items: center; gap: 10px; width: calc(100% + 12px); padding: 0 6px; }
-.ik-page :is(p.im-step, p.im-step-head, button.im-step) { margin: 0 -6px; padding: 0 6px; }
-.im-step { height: var(--row); border: 0; border-radius: var(--uep-hm-r-tile); background: none; font-weight: var(--uep-weight-medium); text-align: left; white-space: nowrap; transition: background-color var(--uep-hm-fast); }
-button.im-step:hover { background: var(--uep-hm-fill); }
-button.im-step[aria-pressed='true'], button.im-step[aria-pressed='true']:hover { background: var(--uep-hm-soft); }
-.im-step-head { height: 19px; color: var(--uep-hm-sub); text-align: right; white-space: nowrap; }
 .im-national { grid-column: 4 / 6; display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
 .im-national i { width: 2px; height: 11px; background: var(--uep-hm-ink); }
-.im-step :is(.im-villages, .im-sites) { font-variant-numeric: tabular-nums; text-align: right; }
-.im-step .im-sites { color: var(--uep-hm-sub); font-weight: var(--uep-weight-regular); }
-.im-step > b:last-child, .im-share b { font-size: 14px; font-variant-numeric: tabular-nums; text-align: right; }
 .im-board .is-behind { color: var(--uep-ik-bad); }
 
 .im-bar { position: relative; height: 8px; }
-.im-step .im-bar { border-radius: var(--uep-ik-r-slim); background: var(--uep-ik-track); }
 .im-bar i { position: absolute; inset: 0 auto 0 0; border-radius: var(--uep-ik-r-slim); }
 .im-bar .is-air { background: var(--uep-ik-air); }
 .im-bar .is-done { background: var(--uep-ik-done); }
@@ -121,26 +99,21 @@ button.im-step[aria-pressed='true'], button.im-step[aria-pressed='true']:hover {
 .im-table tbody .is-unplaced:hover :is(th, td) { background: none; }
 .im-table tbody button { width: 100%; height: 26px; padding: 0 6px; border: 0; border-radius: var(--uep-hm-r-chip); background: none; font-weight: inherit; text-align: left; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
 .uep-shell .im-table button:focus-visible { outline-offset: -3px; }
-.im-share > div { display: grid; grid-template-columns: minmax(0, 1fr) 35px; align-items: center; gap: 10px; padding: 0 6px 0 13px; }
 
 .im-board .is-place.ik-bones { height: 224px; }
 
 /* ---- Motion: the map comes up once, later only its colours move ---- */
 .ik-page.is-entering {
-  :is(.im-shapes, .im-names, .im-scale) { animation: ik-fade var(--uep-mo-chart) backwards; }
+  :is(.im-shapes, .im-names) { animation: ik-fade var(--uep-mo-chart) backwards; }
 }
-.ik-page.is-entering .im-step .im-bar i { transform-origin: left; animation: ik-growx var(--uep-mo-chart) var(--uep-ease-calm) backwards; }
 
 /* ---- Screen sizes ---- */
-@media (max-width: 1500px) { .im-persian.is-long { display: none; } }
-@media (max-width: 1340px) { .im-board { --right: 314px; --bar: 38px; } .im-step, .im-step-head { gap: 6px; } }
+@media (max-width: 1340px) { .im-board { --right: 314px; --bar: 38px; } }
 @media (min-width: 1500px) { .im-board { --right: 384px; --bar: 77px; } }
 @media (min-width: 1800px) { .im-board { --right: 432px; --bar: 112px; } }
 @media (max-height: 800px) {
   .im-board { --row: 26px; }
-  .im-scale :is(button, p) { height: 24px; }
   .im-board .is-place { padding-block: 6px; }
-  .im-step-head { height: 16px; }
   .im-board .is-place > header { margin: 0; }
 }
 @media (min-width: 1500px) and (min-height: 900px) {
@@ -215,7 +188,8 @@ button.im-step[aria-pressed='true'], button.im-step[aria-pressed='true']:hover {
 .pl-card .im-table tfoot td.pl-bar { position: sticky; }
 .pl-card .im-table thead th.is-name { width: 116px; }
 .pl-card .im-table thead th.is-rate { width: 52px; }
-.pl-card .im-table thead th.is-count { width: 58px; }
+.pl-card .im-table thead th.is-count { width: 74px; }
+.pl-card .im-table thead th.is-count button { padding: 0; }
 .pl-card .im-table :is(thead th, tbody td, tfoot td):last-child { padding-right: 8px; }
 .pl-nat span { left: clamp(0px, calc(100% * var(--nat) - 24px), calc(100% - 50px)) !important; color: var(--uep-hm-sub); }
 .pl-card .pl-bar u { height: 8px; }

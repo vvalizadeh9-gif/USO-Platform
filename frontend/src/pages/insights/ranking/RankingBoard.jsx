@@ -47,7 +47,7 @@ function AllCard({ data }) {
     <section className="ik-card rk-all" aria-label="All together">
       <dl>
         <div><dt><i className="rk-rest" />{asked.name}</dt><dd><b>{base ? fmtCount(base) : '–'}</b> {unit}s</dd></div>
-        <div><dt><i className="rk-A" />{done === 'tested' ? 'Drive-tested' : 'Approved'}</dt><dd><b>{fmtCount(qty)}</b> {unit}s{share !== null && <strong>{share}%<small> {asked.of}</small></strong>}</dd></div>
+        <div><dt><i className="rk-A" />{done === 'tested' ? 'Drive-tested' : 'Approved'}</dt><dd><b>{fmtCount(qty)}</b> {unit}s{share !== null && <strong title={asked.of}>{share}%</strong>}</dd></div>
       </dl>
       <div className="rk-parts" aria-hidden="true">
         <i className="rk-A" style={{ flexGrow: Math.min(share ?? 0, 100) }} /><i className="rk-rest" style={{ flexGrow: 100 - Math.min(share ?? 0, 100) }} />

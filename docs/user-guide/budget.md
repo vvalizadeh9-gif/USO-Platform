@@ -24,11 +24,11 @@ Each is site cost plus extra cost. **Site cost** is the price in the price book 
 ## The tabs
 
 - **Budget**: tick what to compare with the allocated budget. The pale part and the red amount are the gap. **Map** shows the same as one area.
-- **Moves year by year**: when the sites of a year need more than its budget, the ones that went on air last do not fit. They first go back to the free budget of the year just before, at their own price. The rest moves to the next year.
+- **Moved between years**: when the sites of a year need more than its budget, the ones that went on air last do not fit. They first go back to the free budget of the year just before, at their own price. The rest moves to the next year.
 - **Provinces**: one year or all, amounts or gaps. The allocated budget is one amount for the whole country, so it is not divided over provinces.
 - **Sources**: the Excel files.
 
-Two choices at the top change the calculation: the date that sets the price (on air or assignment), and whether a site that moves to the next year takes the new price or keeps its own.
+Two choices under **Price rules** at the top change the calculation: the date that sets the price (on air or assignment), and whether a site that moves to the next year takes the new price or keeps its own.
 
 **Export** has the years, the provinces, every site with its price, and the sites to check.
 

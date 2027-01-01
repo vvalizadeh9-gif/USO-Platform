@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 const GAP = 6
@@ -19,11 +19,18 @@ const pointBox = (e) => {
 }
 
 /** One dark tooltip for every chart under it, for the mouse and for keyboard
- * focus. It repeats what the mark's own label says, so it is hidden from
+ * focus; Escape puts it away. It repeats what the mark's own label says, so it is hidden from
  * screen readers. */
 export function TipProvider({ children }) {
   const [tip, setTip] = useState(null)
   const show = useCallback((element, content) => setTip(element ? { rect: element.getBoundingClientRect?.() ?? element, content } : null), [])
+  const open = tip !== null
+  useEffect(() => {
+    if (!open) return undefined
+    const onKey = (e) => e.key === 'Escape' && setTip(null)
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [open])
   return (
     <TipContext.Provider value={show}>
       {children}

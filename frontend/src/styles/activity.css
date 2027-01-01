@@ -82,9 +82,9 @@
 .ax-list h2:focus-visible { outline: 0; }
 .ax-list .ik-icon-button:disabled { opacity: .35; cursor: default; }
 .di-rows { flex: 1; min-height: 0; margin: 0 -8px; overflow: hidden auto; scrollbar-width: thin; display: grid; grid-template-rows: 62px; grid-auto-rows: minmax(46px, 112px); }
-.di-row { display: grid; grid-template-columns: 150px repeat(5, minmax(0, 1fr)) 104px; align-items: center; column-gap: 6px; padding: 0 8px; border-top: 1px solid var(--uep-hm-line); transition: opacity 180ms; }
+.di-row { display: grid; grid-template-columns: 150px repeat(5, minmax(0, 1fr)) 104px; align-items: center; column-gap: 6px; padding: 0 8px; border-top: 1px solid var(--uep-hm-line); }
 .di-row.is-on { background: var(--uep-ik-chosen); }
-.di-row.is-dim { opacity: .38; }
+.di-row.is-dim :is(u, .mo-days) { opacity: .38; }
 .di-row.is-head { position: sticky; z-index: 3; top: 0; border: 0; background: var(--uep-hm-card); color: var(--uep-hm-sub); font-size: 12px; }
 .di-row > :last-child { margin-left: 8px; }
 .ik-page .di-row.is-head button { min-width: 0; padding: 5px 9px; border: 0; border-radius: var(--uep-hm-r-tile); background: none; text-align: left; white-space: nowrap; }
@@ -103,11 +103,13 @@
 @keyframes mo-fill { from { transform: scaleX(0); } }
 .di-none { grid-column: 2 / 7; padding-left: 9px; color: var(--uep-hm-sub); }
 .di-row.is-none .mo-name b { color: var(--uep-hm-sub); }
+@media (max-width: 1600px) { .ik-page .di-row.is-head button { padding-inline: 6px 2px; } .is-head button span { gap: 4px; } }
 @media (max-width: 1440px) {
   .mo-board { grid-template-columns: minmax(0, 1fr) 280px; }
 .di-row { grid-template-columns: 138px repeat(5, minmax(0, 1fr)) 76px; column-gap: 4px; }
 .di-rows { grid-template-rows: 56px; }
-.ik-page .di-row.is-head button, .ik-page .di-cell { padding-inline: 7px; } }
+.ik-page .di-row.is-head button, .ik-page .di-cell { padding-inline: 7px; }
+.di-row.is-head button i { display: none; } }
 @media (max-width: 1180px) {
   .mo-board { flex: none; grid-template: 560px 440px / minmax(0, 1fr); } }
 [data-uep-motion='reduce'] .di-cell u i { animation: none; }

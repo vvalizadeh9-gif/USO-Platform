@@ -6,7 +6,7 @@ import { budgetPreview, budgetSample, budgetSources } from '../src/test/budgetSa
 import * as F from './fixtures.js'
 import { signIn } from './mockApi.js'
 
-const TABS = ['Budget', 'Moves year by year', 'Provinces', 'Sources']
+const TABS = ['Budget', 'Moved between years', 'Provinces', 'Sources']
 const SCREENS = [[1536, 730], [1280, 585], [1920, 1080]]
 
 async function open(page, { user, budget = budgetSample(), sources = budgetSources() } = {}) {
@@ -80,26 +80,24 @@ test('the ticks, the design and the year work by keyboard and stay together', as
   await card.getByRole('button', { name: /^1403, allocated budget/ }).focus()
   await page.keyboard.press('Enter')
   await expect(page.locator('.ik-card.is-held').getByRole('heading', { name: '1403' })).toBeVisible()
-  await tab(page, 'Moves year by year')
+  await tab(page, 'Moved between years')
   await expect(page.locator('.ik-card.is-held').getByRole('heading', { name: '1403' })).toBeVisible()
 })
 
 test('the price filters ask the server again', async ({ page }) => {
   const { sent } = await open(page)
-  await page.getByRole('button', { name: /Price date/ }).click()
-  await page.getByRole('option', { name: 'Price by assignment date' }).click()
+  await page.getByRole('button', { name: 'Price rules' }).click()
+  await page.getByRole('radio', { name: 'Price by assignment date' }).check()
   await expect.poll(() => sent.at(-1).search).toBe('?price_date=assigned&moved=new')
 })
 
-test('a province opens its account, and Play walks through the years', async ({ page }) => {
+test('a province opens its account, and its gaps', async ({ page }) => {
   await open(page)
   await tab(page, 'Provinces')
   await page.getByRole('list', { name: 'Provinces in order' }).getByRole('button', { name: /Kerman/ }).click()
   await expect(page.getByRole('heading', { name: 'Kerman' })).toBeVisible()
   await page.getByText('Gaps', { exact: true }).click()
   await expect(page.getByRole('radio', { name: /Not accepted/ })).toBeChecked()
-  await page.getByRole('button', { name: 'Play' }).click()
-  await expect(page.getByRole('button', { name: '1396' })).toHaveAttribute('aria-pressed', 'true')
 })
 
 test('a file is shown first, then goes in; the one in use can be taken out', async ({ page }) => {

@@ -51,8 +51,8 @@ async function fits(page) {
     const box = (el) => el.getBoundingClientRect()
     return {
       scrolls: [document.scrollingElement, ...all('.ik-stage, .gaps-cards .ik-card')].filter(over).map((el) => el.className || el.tagName),
-      cut: all('.gaps-tile, .gaps-name, .gaps-figures, .gaps-key, .gaps-empty, .ik-head h1, .ik-aside').filter(cut).map(words),
-      past: all('.gaps-cards .ik-card').flatMap((card) => [...card.querySelectorAll('.gaps-tile, .gaps-key > span, .gaps-figures > span, .gaps-squares')]
+      cut: all('.gp-row, .gp-row > *, .gaps-empty, .ik-head h1, .ik-aside').filter(cut).map(words),
+      past: all('.gaps-cards .ik-card').flatMap((card) => [...card.querySelectorAll('.gp-row, .gp-row > *')]
         .filter((el) => { const c = box(card); const r = box(el); return r.right > c.right || r.left < c.left || r.bottom > c.bottom })).map(words),
       below: all('.gaps-cards .ik-card').filter((card) => box(card).bottom > window.innerHeight).length,
     }
@@ -110,9 +110,9 @@ for (const [width, height] of SCREENS) {
 test.describe('Lifecycle gaps', () => {
   test.use({ viewport: { width: 1440, height: 900 } })
 
-  test('the squares say what they are, one part at a time', async ({ page }) => {
+  test('a gap says what its bar is made of', async ({ page }) => {
     await open(page)
-    await gap(page, 'ict_missing_in_mojri').locator('[data-part="1"]').first().hover()
+    await gap(page, 'ict_missing_in_mojri').hover()
     const tip = page.locator('.ik-tip')
     await expect(tip).toContainText('Unclear in file')
     await expect(tip).toContainText('108')
@@ -128,7 +128,7 @@ test.describe('Lifecycle gaps', () => {
       if (await gap(page, 'pending_ict').evaluate((el) => el === document.activeElement)) break
     }
     await expect(gap(page, 'pending_ict')).toBeFocused()
-    await expect(page.locator('.ik-tip')).toContainText('ICT approved')
+    await expect(page.locator('.ik-tip')).toContainText('ICT pending')
     await page.keyboard.press('Enter')
     const panel = page.getByRole('dialog', { name: 'Pending ICT approval' })
     await expect(panel).toBeVisible()

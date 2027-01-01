@@ -225,10 +225,11 @@ A malformed month is a 422; a month before Farvardin 1404 or after the running m
 
 ### User activity, under `/api/v1/admin/activity`
 
-`GET /summary?range=today|7|30|custom&from=&to=&role=&user_id=` (tiles, the
-per-user per-day grid and quiet users; a custom range is at most 92 days, else
-422) and `GET /feed?user_id=&day=` (that person's actions that day in plain
-words). Feature `user_activity`: PM and Viewer only.
+`GET /summary?range=7|30|custom&from=&to=` (`days`, and for each active person
+`cells`, actions per day, `signins` per day, `last_seen` and `ago` in days; a
+custom range is at most 92 days, else 422) and
+`GET /feed?user_id=&from=&to=` (the total, the kinds of work, and the newest 200
+actions in plain words). Feature `user_activity`: PM only (UEP-124).
 
 ### Retired
 

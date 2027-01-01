@@ -62,7 +62,7 @@ const touching = (page) => page.evaluate(() => {
   const boxes = [
     // Line by line: a name can be wider than the number under it.
     ...[...document.querySelectorAll('.im-names tspan, .im-names .is-sea')].map((el) => ({ of: el.closest('text'), says: el.textContent, r: el.getBoundingClientRect() })),
-    ...[...document.querySelectorAll('.im-scale button, .im-scale p')].map((el) => ({ of: document.querySelector('.im-scale'), says: el.textContent, r: el.getBoundingClientRect() })),
+    ...[...document.querySelectorAll('.sc-key button, .sc-key p')].map((el) => ({ of: document.querySelector('.sc-key'), says: el.textContent, r: el.getBoundingClientRect() })),
   ]
   // The font's own box is taller than its letters.
   const spare = 2

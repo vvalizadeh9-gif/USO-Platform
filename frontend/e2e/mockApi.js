@@ -11,6 +11,7 @@ import { pipBoard } from './pipServer.js'
 import { rpArea, rpMonth } from './rolesFixtures.js'
 import * as ST from './statusFixtures.js'
 import * as INS from './insightsFixtures.js'
+import * as UA from './userActivityFixtures.js'
 import { explorerHistory, explorerSite, explorerSites, letterEmail, letterSheet } from './explorerFixtures.js'
 import * as SB from './submissionsFixtures.js'
 import { accxDashboard, accxDrillFor, accxProgress, accxVillages } from './accxFixtures.js'
@@ -113,7 +114,6 @@ const ROUTES = {
   '/submissions/batches': SB.batches(),
   '/submissions/follow-up': SB.followUp(),
   '/submissions/villages': SB.yourVillages(),
-  '/admin/activity/feed': INS.activityFeed(),
 }
 
 // Endpoints answered late, on purpose: the dashboard's side cards arriving
@@ -140,7 +140,8 @@ const PATTERNS = [
   [/^\/kpi\/status\/national$/, ST.national],
   [/^\/kpi\/status\/panel$/, ST.panel],
   [/^\/kpi\/status\/panel\/villages$/, ST.panelVillages],
-  [/^\/admin\/activity\/summary$/, INS.activitySummary],
+  [/^\/admin\/activity\/summary$/, UA.summary],
+  [/^\/admin\/activity\/feed$/, UA.feed],
   [/^\/kpi\/status\/drill$/, ST.rpStatusDrill],
   [/^\/me\/queues\/[^/]+\/items$/, (url) => F.queueItems(url)],
 ]

@@ -11,7 +11,7 @@
 .is-tight .us-row > div { gap: 1px; }
 .us-row.is-head { position: sticky; z-index: 3; top: 0; min-height: 26px; border-radius: 0; background: var(--uep-hm-card); color: var(--uep-hm-sub); font-size: 12px; }
 .us-row.is-head > div span { overflow: visible; font-size: 11px; line-height: 14px; text-align: center; white-space: nowrap; }
-.us-row.is-head .is-fri { color: var(--uep-lk-faint); }
+.us-row.is-head .is-fri { color: var(--uep-hm-sub); }
 .us-row.is-head b { color: var(--uep-hm-ink); font-weight: 600; }
 .us-row > :last-child { text-align: right; font-variant-numeric: tabular-nums; }
 .ik-page .us-rows h3, .ik-page .us-side > h3 { display: flex; justify-content: space-between; margin: 0; padding: 9px 8px 3px; font: 600 12px/16px var(--uep-font-text); }

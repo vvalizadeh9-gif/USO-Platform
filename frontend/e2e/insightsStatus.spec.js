@@ -101,14 +101,10 @@ test.describe('Status', () => {
     await expect(page.getByRole('button', { name: 'Look at: Whole country' })).toBeVisible()
   })
 
-  test('a reason filters its own card, and the arrow opens the panel for it', async ({ page }) => {
+  test('a reason opens its details', async ({ page }) => {
     await open(page)
     const card = page.getByRole('region', { name: 'Drive test not done' })
     await card.getByRole('button', { name: /^Others/ }).click()
-    await expect(card.getByRole('button', { name: 'Others, show every reason again' })).toBeVisible()
-    await shot(page, 'others')
-    const see = card.getByRole('button', { name: 'See who holds Drive test: Others' })
-    await see.click()
     const panel = page.getByRole('dialog', { name: 'Drive test: Others' })
     await expect(panel.getByText('By contractor')).toBeVisible()
     await shot(page, 'panel')
@@ -124,9 +120,7 @@ test.describe('Status', () => {
 
     await page.keyboard.press('Escape')
     await expect(page.getByRole('dialog')).toHaveCount(0)
-    await expect(see).toBeFocused()
-    await page.keyboard.press('Escape')
-    await expect(card.getByRole('button', { name: /show every reason again/ })).toHaveCount(0)
+    await expect(card.getByRole('button', { name: /^Others/ })).toBeFocused()
   })
 
   test('the table sorts, opens a province, and keeps its titles and total in view', async ({ page }) => {

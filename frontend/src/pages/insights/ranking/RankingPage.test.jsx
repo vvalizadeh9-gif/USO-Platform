@@ -74,7 +74,7 @@ describe('the board', () => {
     const grades = screen.getByRole('region', { name: 'Grades' })
     expect(grades).toHaveTextContent('Grade A1 of 690% and more')
     expect(grades).toHaveTextContent('Grade D3 of 6Below 70%')
-    expect(screen.getByRole('region', { name: 'All together' })).toHaveTextContent('Assigned and due1,358 sitesDrive-tested806 sites59% of assigned')
+    expect(screen.getByRole('region', { name: 'All together' })).toHaveTextContent('Assigned and due1,358 sitesDrive-tested806 sites59%')
   })
 
   it('hides the change when there is no month before', async () => {
@@ -98,7 +98,7 @@ describe('the choices', () => {
     await pick(user, 'Period', 'One month')
     await pick(user, 'Month', 'Aban 1405')
     expect(where()).toBe('?league=coordinator&work=both&span=month&year=1405&month=8')
-    await screen.findByText('of the plan')
+    await screen.findByText('Planned')
     expect(calls(GRADE).at(-1)).toEqual({ work: 'both', span: 'month', year: 1405, month: 8 })
     await user.click(screen.getByRole('button', { name: 'Clear the filters' }))
     expect(where()).toBe('?league=coordinator&work=both')
