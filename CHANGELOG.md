@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **UEP-129: no flash after sign-in, and fewer jumps.** User note: "after login page there is green and then yellow screen ... check the motions also some screens load with delay", "fix them all and merge pr"
+  - Sign-in goes straight to the role's start page. The old side bar no longer shows for a moment in between.
+  - A list no longer looks squeezed and then spreads out when you go back to its tab.
+  - Home's numbers are asked for while "Opening Home" shows, so they come sooner.
+  - A loading work page shows a short card, not a tall blank one that shrinks.
+  - The totals on Drive test and Acceptance count up on the first show only.
+  - Month names on the Drive test chart are in English, as on Acceptance.
+  - **Deploy:** frontend image only.
+
 - **UEP-128: the logo without a frame.** User note: "the logo without yellow and black frame is approved"
   - The Golden tower stands alone, with no dark or yellow square behind it: browser tab, side bar, error page and sign-in. On the yellow bands it is the dark tower.
   - On the phone's home screen it is on white, because a phone icon cannot be see-through.

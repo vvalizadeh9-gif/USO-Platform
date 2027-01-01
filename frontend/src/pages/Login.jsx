@@ -12,6 +12,9 @@ import { useAuth } from '../context/AuthContext'
 import { reducedMotion } from '../lib/motionPreference'
 import { forgetUsername, readRememberedUsername, rememberUsername } from '../lib/rememberedUsername'
 import { sessionExpiredFrom } from '../lib/returnTo'
+import { hasHome } from '../lib/roles'
+import { startPathFor } from '../phone/start'
+import { primeHome } from '../shell/HomeData'
 import { SIGN_IN_MESSAGES, mapSignInError, validatePassword, validateUsername } from '../lib/signInErrors'
 import AuthFrame, { SignedInCurtain } from './auth/AuthFrame'
 import CardFooter from './auth/CardFooter'
@@ -42,7 +45,10 @@ function initialStep(remembered, params) {
  *   the route can hold off its own redirect until the page navigates.
  */
 export default function Login({ onArriving = () => {} }) {
-  const { login } = useAuth()
+  const { login, user } = useAuth()
+  // Read by the arrival timer, which was set before the person was known.
+  const signedIn = useRef(user)
+  signedIn.current = user
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const settings = useSignInSettings()
@@ -163,7 +169,7 @@ export default function Login({ onArriving = () => {} }) {
     setArrived(true)
     const delay = reducedMotion() ? 0 : ARRIVAL_MS
     // Every sign-in lands on the landing page ("/" resolves to the role's home).
-    arrivalTimer.current = setTimeout(() => navigate('/', { replace: true }), delay)
+    arrivalTimer.current = setTimeout(() => navigate(startPathFor(signedIn.current), { replace: true }), delay)
   }
 
   async function onSignIn(e) {
@@ -179,7 +185,9 @@ export default function Login({ onArriving = () => {} }) {
     // appearing before the curtain has had its moment.
     onArriving(true)
     try {
-      await login(username, password)
+      const who = await login(username, password)
+      // Home's numbers are asked for now, so they are there when it opens.
+      if (who && !who.must_change_password && hasHome(who.role?.name)) primeHome(who.id)
       if (rememberMe) rememberUsername(username)
       else forgetUsername()
       setBusy(false)

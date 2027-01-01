@@ -3,6 +3,7 @@
 // not on the phone, so the first tab the person may open takes its place.
 import { FEATURE, isOffered } from '../lib/access'
 import { homeFor } from '../lib/roles'
+import { isPhone } from './phoneOs'
 import { APPS } from '../shell/appRegistry'
 
 const HOME_PAGES = ['/home', '/rollout']
@@ -28,4 +29,12 @@ export function phoneHomeFor(user) {
   const home = homeFor(user), tabs = tabsFor(user)
   const isHere = HOME_PAGES.includes(home) || home === '/explorer' || reportsFor(user).some((page) => page.route === home)
   return isHere || !tabs.length ? home : tabs[0].to
+}
+
+/** The address sign-in goes to: the role's own start page, never "/", whose
+ * only job is to send on and which would be seen for a moment on the way.
+ * Before the person's access has come, their own landing is not known yet. */
+export function startPathFor(user) {
+  if (!user?.access) return '/'
+  return isPhone() ? phoneHomeFor(user) : homeFor(user)
 }

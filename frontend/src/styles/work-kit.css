@@ -11,6 +11,9 @@
 
 /* ---- 1. Layout ---- */
 .wk-work { flex: 1; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr) 352px; gap: var(--gap); }
+/* While it loads, a short card: a tall blank one would shrink when the list
+   turns out to be empty. */
+.wk-work.is-bones { align-items: start; }
 .wk-work.is-wide-list { grid-template-columns: 320px minmax(0, 1fr); }
 .ik-stage:has(.wk-work) { overflow: hidden; }
 .wk-card { padding: 0; overflow: hidden; }

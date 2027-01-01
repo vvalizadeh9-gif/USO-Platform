@@ -16,7 +16,9 @@ export function useRowGlide(boxRef, order) {
   const last = useRef(new Map())
   useLayoutEffect(() => {
     const box = boxRef.current
-    if (!box) return
+    // A list that is hidden (KeepViews) has no places to measure: measured
+    // there, its rows would all glide out from the top when it is shown.
+    if (!box || box.closest('[hidden]')) return
     const before = last.current
     last.current = placesOf(box)
     if (!before.size) return

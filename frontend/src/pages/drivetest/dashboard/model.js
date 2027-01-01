@@ -1,6 +1,7 @@
 // Pure helpers for the Drive test dashboard (UEP-45, redesigned in UEP-74):
 // every number the cards show, worked out from GET /drive-test/dashboard, and
 // the selection behind the details panel. No React here.
+import { SHAMSI_MONTHS_EN } from '../../../lib/shamsi'
 import { amount, fmtCount, fmtSigned, otherUnit, unitWord } from '../../../components/insights-kit/format'
 import { periodKey } from '../../../components/insights-kit/periods'
 import { formatDtDate } from '../../../lib/dtDate'
@@ -42,12 +43,8 @@ export const OTHERS = 'others'
 
 const val = (count, unit) => count?.[unit] ?? 0
 
-/** A month under its column. The server's names are Persian and stay whole: cut
- * short, some become other words. */
-const shortMonth = (label) => {
-  const name = label.split(' ')[0]
-  return /[a-z]/i.test(name) ? name.slice(0, 3) : name
-}
+/** A month's name in English; the server's own is Persian. */
+const monthLabel = (p) => (p.month ? `${SHAMSI_MONTHS_EN[p.month - 1]} ${p.year}` : p.label)
 
 /** The query of every dashboard endpoint. */
 export function scopeParams({ year, provinceId, contractorId }) {
@@ -107,7 +104,7 @@ export function monthModel({ periods, today, plan_available: available }, unit) 
     const done = val(p.dt_done, unit)
     const held = Object.fromEntries(['start', 'new', 'tested', 'moved', 'end'].map((k) => [k, val(p.basket?.[k], unit)]))
     return {
-      key: periodKey(p), label: p.label, short: p.month ? shortMonth(p.label) : String(p.year),
+      key: periodKey(p), label: monthLabel(p), short: p.month ? SHAMSI_MONTHS_EN[p.month - 1].slice(0, 3) : String(p.year),
       year: p.year, month: p.month, future: p.future, open: p.is_open,
       onAir: val(p.on_air, unit), done, first: basket ? held.start : val(p.on_air, unit), held,
       start: val(p.pending_start, unit), end: val(p.pending_end, unit),
