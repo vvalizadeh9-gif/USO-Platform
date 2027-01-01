@@ -5,7 +5,8 @@ No new visibility rule: the scope is the one every Roles Performance tab uses
 (:func:`common.scope_for`), enforced here on the server.
 
 =====================  =====================================================
-PM, Viewer             everything
+Admin, PM, Viewer      everything (only Admin has the page, unless
+                       Admin > Access gives it to somebody else)
 Coordinator, Regional  their scope's provinces, with all the people in them
 manager
 Contractor             their own company only, by province (UEP-37). Their
@@ -22,7 +23,7 @@ from datetime import date, datetime, time
 from fastapi import HTTPException, status
 
 from app.core import jalali
-from app.core.deps import CONTRACTOR
+from app.core.deps import ADMIN, CONTRACTOR
 from app.models.reference import Contractor, User
 from app.services import kpi
 from app.services.activity import feed as F
@@ -99,10 +100,11 @@ def allowed(db, user: User, query: Query) -> tuple[Access, Query]:
 
 
 def _access(db, user: User, query: Query) -> Access:
-    kpi.require_kpi_access(user)
+    # The routes check insights_activity. It is Admin's; whoever else Admin >
+    # Access gives it to keeps to their own.
     if user.role.name == CONTRACTOR:
         return _contractor_access(db, user, query)
-    if kpi.may_compare(user):
+    if user.role.name == ADMIN or kpi.may_compare(user):
         return Access()
     provinces = frozenset(scope_for(db, user, None, None).province_names_fa)
     if query.filters.get(LENS_PROVINCE, None) not in (None, *provinces):

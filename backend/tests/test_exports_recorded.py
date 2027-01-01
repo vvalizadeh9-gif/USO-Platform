@@ -71,7 +71,8 @@ def client():
 @pytest.fixture(scope="module")
 def actors(client):
     token = client.post(f"{API}/auth/login", data=login_form(client)).cookies["uep_session"]
-    return {role: login_as_role(client, token, role) for role in ("PM", "CpgPower")}
+    return {"Admin": {"Authorization": f"Bearer {token}"},
+            **{role: login_as_role(client, token, role) for role in ("PM", "CpgPower")}}
 
 
 def _entries() -> list[AuditLog]:
@@ -85,7 +86,8 @@ def _entries() -> list[AuditLog]:
 @pytest.mark.parametrize("path", EXPORTS)
 def test_an_export_leaves_one_entry_without_its_rows(client, actors, path):
     before = len(_entries())
-    response = client.get(API + path, headers=actors["PM"])
+    who = "Admin" if path.startswith("/kpi/daybook/") else "PM"  # Activity is Admin's.
+    response = client.get(API + path, headers=actors[who])
     assert response.status_code == 200, response.text
     entries = _entries()
     assert len(entries) == before + 1

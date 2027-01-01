@@ -13,7 +13,7 @@ question. UEP-48 makes it one flat list of eight pages (Vahid, 10–11 Dec 2026)
 | 2 | Acceptance | `/reports/acceptance` | Where are ICT and CRA, month by month? (UEP-46, UEP-123) | `insights_acceptance` |
 | 3 | Status | `/reports/status` | Why is the rest not done, who holds it, and who is behind the country? (UEP-76) | `insights_status` |
 | 4 | Map | `/reports/map` | Which province or CRA region is behind, at which step? (UEP-77) | `insights_map` |
-| 5 | Activity | `/reports/activity` | What did each one do in these days? (UEP-78, UEP-124) | `insights_activity` |
+| 5 | Activity | `/reports/activity` | What did each one do in these days? (UEP-78, UEP-124) | `insights_activity`, Admin only |
 | 6 | Ranking | `/reports/ranking` | Who is ahead of their peers, by grade, percentage and quantity? (UEP-79, UEP-124) | `insights_ranking` |
 | 7 | Month book | `/reports/month-book` | What did each month deliver, frozen as it was? | any KPI page, PM and Viewer |
 | 8 | Lifecycle gaps | `/reports/gaps` | Where are villages stuck between the drive test and the two approvals, and who holds them? (UEP-80) | `lifecycle_gaps` |

@@ -61,6 +61,7 @@ _YES = {
     Area.MOJRI_SECTION: {"PM", "Coordinator", "Viewer"},
     Area.INSIGHTS_DRIVE_TEST: {*CORE, "Admin"},
     Area.INSIGHTS_ACCEPTANCE: {*CORE, "Admin"},
+    Area.INSIGHTS_ACTIVITY: {"Admin"},
     Area.EXPLORER: {*CORE, "RegionalManager", *FIVE, "CpgPso", "Admin"},
     Area.EXPLORER_ALL_SITES: {*FIVE, "CpgPso"},
     Area.ACCEPTANCE_WORKSPACE: set(CORE),

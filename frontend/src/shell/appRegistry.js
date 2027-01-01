@@ -197,7 +197,7 @@ export const APPS = Object.freeze([
     icon: 'insights',
     group: 'reports',
     // No app-level list: each page names its roles, so a role with none of
-    // them (Admin, the problem-category owners) has no Insights at all.
+    // them (the problem-category owners) has no Insights at all; Admin has Activity and PO calculation alone.
     // UEP-48: a flat list. Roles performance's tabs are pages of their own;
     // Acceptance baskets is gone (Status › Who holds it answers it); Exports
     // moved to Data › Province owners.

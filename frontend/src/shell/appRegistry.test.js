@@ -34,8 +34,8 @@ describe('app registry role filtering', () => {
     expect(locate(appsFor('PM'), '/monthly-plan', '?tab=history').page.id).toBe('history')
   })
 
-  it('gives Admin only the Admin app, which holds its Data page too', () => {
-    expect(ids(appsFor('Admin'))).toEqual(['admin'])
+  it('gives Admin the Admin app, which holds its Data page too, and two pages of Insights', () => {
+    expect(ids(appsFor('Admin'))).toEqual(['insights', 'admin'])
   })
 
   it.each([
@@ -153,7 +153,7 @@ describe('Drive test rail without Dashboard', () => {
   it('labels and orders the Insights rail', () => {
     const insights = appsFor('PM').find((a) => a.id === 'insights')
     expect(insights.pages.map((p) => p.label)).toEqual([
-      'Drive test', 'Acceptance', 'Status', 'Map', 'Activity', 'Ranking', 'Lifecycle gaps', 'Contractors', 'Budget', 'PO calculation',
+      'Drive test', 'Acceptance', 'Status', 'Map', 'Ranking', 'Lifecycle gaps', 'Contractors', 'Budget',
     ])
   })
 })
@@ -225,7 +225,7 @@ describe('role access matrix in the registry', () => {
   const pagesBy = (role) => Object.fromEntries(appsFor(role).map((a) => [a.id, a.pages.map((p) => p.id)]))
 
   it('offers a Regional Manager exactly Explorer and the Insights pages of Roles performance', () => {
-    expect(pagesBy('RegionalManager')).toEqual({ explorer: ['explorer'], insights: ['status', 'map', 'activity', 'gaps'] })
+    expect(pagesBy('RegionalManager')).toEqual({ explorer: ['explorer'], insights: ['status', 'map', 'gaps'] })
   })
 
   it.each(FIVE)('offers %s no Insights, Explorer, and only the Drive test pages it had', (role) => {
@@ -236,9 +236,9 @@ describe('role access matrix in the registry', () => {
   })
 
   // UEP-48: a flat Insights list.
-  const STAFF = ['dashboards', 'acceptance-dashboard', 'status', 'map', 'activity', 'ranking']
+  const STAFF = ['dashboards', 'acceptance-dashboard', 'status', 'map', 'ranking']
   it.each([
-    ['PM', [...STAFF, 'gaps', 'contractors', 'budget', 'po']],
+    ['PM', [...STAFF, 'gaps', 'contractors', 'budget']],
     ['Viewer', [...STAFF, 'gaps', 'contractors']],
     ['Coordinator', [...STAFF, 'gaps', 'contractors']],
     ['Contractor', [...STAFF.filter((id) => id !== 'ranking'), 'gaps']],
@@ -254,10 +254,10 @@ describe('role access matrix in the registry', () => {
     expect(pagesBy('Coordinator').data ?? []).not.toContain('user-activity')
   })
 
-  it('offers PO calculation to the PM and nobody else', () => {
-    const others = [...FIVE, 'Admin', 'Viewer', 'Coordinator', 'Contractor', 'RegionalManager']
-    expect(pagesBy('PM').insights).toContain('po')
-    others.forEach((role) => expect(pagesBy(role).insights ?? [], role).not.toContain('po'))
+  it('offers Activity and PO calculation to Admin and nobody else', () => {
+    const others = [...FIVE, 'PM', 'Viewer', 'Coordinator', 'Contractor', 'RegionalManager']
+    expect(pagesBy('Admin').insights).toEqual(['activity', 'po'])
+    others.forEach((role) => ['activity', 'po'].forEach((id) => expect(pagesBy(role).insights ?? [], role).not.toContain(id)))
   })
 
   it('gives the Viewer no settings pages', () => {
@@ -265,7 +265,4 @@ describe('role access matrix in the registry', () => {
     expect(pagesBy('Viewer')['monthly-plan']).not.toContain('plans')
   })
 
-  it('keeps Admin without Insights', () => {
-    expect(pagesBy('Admin').insights).toBeUndefined()
-  })
 })

@@ -343,6 +343,11 @@ describe('role access matrix routes', () => {
     expect(screen.getByTestId('page').dataset.at).toBe('/reports/status?tab=why')
   })
 
+  it('opens Insights Activity for Admin', async () => {
+    signedInAs('Admin')
+    expect(await landOn('/reports/activity')).toBe('insights-activity')
+  })
+
   it('opens User activity for the PM', async () => {
     signedInAs('PM')
     expect(await landOn('/admin/activity')).toBe('activity')
@@ -372,12 +377,12 @@ describe('role access matrix routes', () => {
   })
 
   it.each(['PM', 'Coordinator', 'Viewer', 'Contractor'])(
-    'keeps %s on the dashboards, Status, Map, Activity and Lifecycle gaps, and Ranking for staff',
+    'keeps %s on the dashboards, Status, Map and Lifecycle gaps, Ranking for staff, and out of Activity',
     async (role) => {
       signedInAs(role)
       for (const [path, expected] of [
         ['/reports/drive-test', 'dt-dashboard'], ['/reports/acceptance', 'acceptance'],
-        ['/reports/status', 'status'], ['/reports/map', 'map'], ['/reports/activity', 'insights-activity'],
+        ['/reports/status', 'status'], ['/reports/map', 'map'], ['/reports/activity', 'no-access'],
         ['/reports/ranking', role === 'Contractor' ? 'no-access' : 'ranking'], ['/reports/gaps', 'gaps'], ['/explorer', 'explorer'],
       ]) {
         cleanup()
@@ -400,7 +405,7 @@ describe('old Roles performance links', () => {
     ['/reports/kpi/month?month=1405-05', '/reports/status?month=1405-05'],
     ['/reports/kpi/area?lens=rm&key=Nobakht&measure=dt', '/reports/status?measure=dt&scope=rm%3ANobakht&tab=national'],
   ])('sends %s to %s', async (from, to) => {
-    signedInAs('PM')
+    signedInAs(to === '/reports/activity' ? 'Admin' : 'PM')
     await landOn(from)
     expect(screen.getByTestId('page').dataset.at).toBe(to)
   })

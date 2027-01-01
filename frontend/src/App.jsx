@@ -145,7 +145,7 @@ const CHANGE_PASSWORD_PATH = '/change-password'
 // { any: [...] } or a function of the user. Read from GET /me/access, so a
 // tick in Admin › Access opens or closes the page without a deploy.
 /** Rollout today reads the numbers every one of these pages reads. */
-const KPI_PAGE = { any: [F.INSIGHTS_STATUS, F.INSIGHTS_MAP, F.INSIGHTS_ACTIVITY, F.INSIGHTS_RANKING] }
+const KPI_PAGE = { any: [F.INSIGHTS_STATUS, F.INSIGHTS_MAP, F.INSIGHTS_RANKING] }
 
 /** UEP-48: an old /reports/kpi/<tab> link, query kept, to its new page. */
 function LegacyKpiRedirect({ page }) {

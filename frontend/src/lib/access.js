@@ -29,7 +29,7 @@ export const FEATURE = Object.freeze({
   INSIGHTS_BUDGET: 'insights_budget',
   INSIGHTS_CONTRACTORS: 'insights_contractors',
   BUDGET_SOURCES: 'budget_sources',
-  /** The PO calculation page: prices, new POs, contractors. PM only. */
+  /** The PO calculation page: prices, new POs, contractors. Admin only. */
   PO_CALCULATION: 'po_calculation',
   INSIGHTS_ACTIVITY: 'insights_activity',
   INSIGHTS_RANKING: 'insights_ranking',

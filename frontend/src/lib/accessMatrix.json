@@ -45,11 +45,7 @@
     },
     "insights_activity": {
       "offered": [
-        "PM",
-        "Coordinator",
-        "Viewer",
-        "Contractor",
-        "RegionalManager"
+        "Admin"
       ],
       "direct": []
     },
@@ -286,7 +282,7 @@
     "po_calculation": {
       "view": [],
       "edit": [
-        "PM"
+        "Admin"
       ],
       "hidden": []
     },
