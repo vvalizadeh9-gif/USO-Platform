@@ -15,6 +15,7 @@ const FRAMED_PAGES = [
   { path: '/reports/gaps', sideBar: true },
   { path: '/reports/budget', sideBar: true },
   { path: '/reports/contractors', sideBar: true },
+  { path: '/po', sideBar: true },
   { path: '/rollout', sideBar: true },
   { path: '/drive-test/sites', sideBar: true },
   // Acceptance (UEP-82)

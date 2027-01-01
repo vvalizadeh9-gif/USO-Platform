@@ -44,6 +44,7 @@ const AcceptanceDashboard = bothPages(() => import('./pages/reports/AcceptanceDa
 const RolloutToday = bothPages(() => import('./pages/rollout/RolloutToday.jsx'), () => import('./phone/home/RolloutPage'))
 const StatusPage = bothPages(() => import('./pages/insights/status/StatusPage.jsx'), () => import('./phone/insights/status/StatusReport'))
 const MapPage = bothPages(() => import('./pages/insights/map/MapPage.jsx'), () => import('./phone/insights/map/MapReport'))
+const PoPage = lazyPage(() => import('./pages/po/PoPage.jsx'))
 const BudgetPage = bothPages(() => import('./pages/budget/BudgetPage.jsx'), () => import('./phone/insights/budget/BudgetReport'))
 const ContractorsPage = computerPage(() => import('./pages/insights/contractors/ContractorsPage.jsx'))
 const InsightsActivity = bothPages(() => import('./pages/insights/activity/ActivityPage.jsx'), () => import('./phone/insights/activity/ActivityReport'))
@@ -280,6 +281,7 @@ export default function App() {
           />
           <Route path="/reports/status" element={<Protected need={F.INSIGHTS_STATUS}><StatusPage /></Protected>} />
           <Route path="/reports/contractors" element={<Protected need={F.INSIGHTS_CONTRACTORS}><ContractorsPage /></Protected>} />
+          <Route path="/po" element={<Protected need={F.BUDGET_SOURCES}><PoPage /></Protected>} />
           <Route path="/reports/budget" element={<Protected need={F.INSIGHTS_BUDGET}><BudgetPage /></Protected>} />
           <Route path="/reports/map" element={<Protected need={F.INSIGHTS_MAP}><MapPage /></Protected>} />
           <Route path="/reports/activity" element={<Protected need={F.INSIGHTS_ACTIVITY}><InsightsActivity /></Protected>} />

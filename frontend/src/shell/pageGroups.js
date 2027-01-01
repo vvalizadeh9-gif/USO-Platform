@@ -5,7 +5,7 @@
  * @type {{ name: string, lines: Record<string, string> }[]}
  */
 export const QUESTIONS = [
-  { name: 'How far are we?', lines: { dashboards: 'Tested and waiting', 'acceptance-dashboard': 'ICT and CRA results', map: 'Every province', budget: 'Given and used' } },
+  { name: 'How far are we?', lines: { dashboards: 'Tested and waiting', 'acceptance-dashboard': 'ICT and CRA results', map: 'Every province', budget: 'Given and used', po: 'Orders to issue' } },
   { name: 'What is stuck?', lines: { status: 'Why villages wait', gaps: 'Missing approvals' } },
   { name: 'Who delivers?', lines: { contractors: 'Progress, late work', ranking: 'Highest and lowest', activity: 'Work done each day' } },
 ]
