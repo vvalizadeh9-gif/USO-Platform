@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **UEP-125: the MTN logo in Explorer without its yellow background**, as on Home. User note: "try to use the logo without background !". **Deploy:** frontend image only.
+
 - **UEP-124: the rest of Insights in the new look, compact lists, a new background and faster motion.** User note: "big numbers [...] there is too big. Make it like to assign", "1+7 is confirmed", "i just want to know what they did", "I need a very fast application with smooth transition and motion"
   - **Compact lists.** To review and History in Drive test, and Validation, ICT, CRA and Submissions in Acceptance, have the small rows of *To assign*.
   - **Background.** The yellow top is gone: white to grey on every page, and the MTN yellow on Home only. The MTN logo stands on Home and, pale, at the foot of the side bar. The side bar is 192px on every page, so it no longer changes width between pages.
