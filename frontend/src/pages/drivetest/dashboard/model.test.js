@@ -119,10 +119,10 @@ describe('why problematic', () => {
 })
 
 describe('a month name under its column', () => {
-  it('is cut in English and whole in Persian', () => {
-    const named = (label) => ({ ...dtxDashboard, periods: [{ ...dtxDashboard.periods[0], label }] })
-    expect(monthModel(named('Shahrivar 1405'), 'sites').months[0].short).toBe('Sha')
-    expect(monthModel(named('شهریور 1405'), 'sites').months[0].short).toBe('شهریور')
+  it('is English, whatever the server sends', () => {
+    const named = { ...dtxDashboard, periods: [{ ...dtxDashboard.periods[0], year: 1405, month: 6, label: 'شهریور 1405' }] }
+    const [month] = monthModel(named, 'sites').months
+    expect([month.short, month.label]).toEqual(['Sha', 'Shahrivar 1405'])
   })
 })
 

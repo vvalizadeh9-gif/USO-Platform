@@ -3,17 +3,23 @@ import { easeOut, reducedMotion } from './motion'
 
 const fmt = (n) => Math.round(n).toLocaleString('en-US')
 
+// The figures that have counted up already, in this tab.
+const counted = new Set()
+
 /**
  * A number that counts up to its value over 320ms, easing out
  * (UEP-48). Under reduced motion, or for a value that is not a number, it is
- * drawn at once. A change of value counts from the old one.
+ * drawn at once. A change of value counts from the old one. `once` names a
+ * figure that counts up on its first show only, and stands there after that.
  */
-export default function CountUp({ value, format = fmt, duration = 320, className }) {
+export default function CountUp({ value, format = fmt, duration = 320, className, once }) {
   const still = value == null || Number.isNaN(Number(value)) || reducedMotion()
-  const [shown, setShown] = useState(still ? value : 0)
-  const from = useRef(0)
+  const [stands] = useState(() => still || (once != null && counted.has(once)))
+  const [shown, setShown] = useState(stands ? value : 0)
+  const from = useRef(stands ? Number(value) || 0 : 0)
 
   useEffect(() => {
+    if (once != null) counted.add(once)
     if (still) {
       setShown(value)
       return undefined
@@ -29,7 +35,7 @@ export default function CountUp({ value, format = fmt, duration = 320, className
     }
     frame = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(frame)
-  }, [value, duration, still])
+  }, [value, duration, still, once])
 
   return <span className={className}>{shown == null ? '—' : format(shown)}</span>
 }

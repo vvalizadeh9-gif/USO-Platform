@@ -3,7 +3,7 @@
 export default function WorkBones({ head }) {
   return (
     <>
-      <div className="wk-work">
+      <div className="wk-work is-bones">
         <div className="ik-card wk-card">{head}<div className="ik-bones"><i /><i /></div></div>
         <div className="ik-card ik-bones"><i /><i /></div>
       </div>

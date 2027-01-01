@@ -129,6 +129,10 @@ export default function AppShell() {
   useEffect(() => { document.title = tab ? `${tab} | UEP` : 'UEP' }, [tab])
   const shell = useMemo(() => ({ apps, crumbs, registerHeader, adminToday }), [apps, crumbs, registerHeader, adminToday])
 
+  // "/" only sends on to the role's start page: it draws no frame of its own,
+  // or the old rail would be seen on the way.
+  if (location.pathname === '/') return <Outlet />
+
   return (
     <div className="uep-shell">
       <a className="uep-skip" href="#content" onClick={(e) => { e.preventDefault(); document.getElementById('content')?.focus() }}>Skip to content</a>

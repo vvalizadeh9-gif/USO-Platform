@@ -13,7 +13,7 @@ function Tile({ id, name, tone, sites, unit, villages, share, of, now, sign, lab
   return (
     <button type="button" className="db-tile" data-testid={`total-${id}`} data-sign={sign || undefined} aria-label={label} onClick={() => onOpen(id)}>
       <span className="db-name">{tone && <i className={`db-${tone}`} />}<b>{name}</b></span>
-      <span className="db-figure"><strong><CountUp value={sites} /></strong> <span>{unit}</span>{share != null && <b>{share}%</b>}</span>
+      <span className="db-figure"><strong><CountUp value={sites} once={`${window.location.pathname}:${id}`} /></strong> <span>{unit}</span>{share != null && <b>{share}%</b>}</span>
       <span className="db-second"><span>{villages}</span><span>{now ? 'now' : share != null && of}</span></span>
     </button>
   )

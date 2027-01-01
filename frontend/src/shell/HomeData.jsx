@@ -14,12 +14,27 @@ import { queueCounts, queueLate } from './appRegistry'
  * per user for a few seconds and empties that cache on every commit.
  */
 const REFRESH_MS = 60000
+// Asked by the sign-in page while its curtain is up; used once, and only by the
+// same person within a few seconds.
+const PRIMED_MS = 10000
+let primed = null
+
+// eslint-disable-next-line react-refresh/only-export-components
+export function primeHome(userId) {
+  const held = { userId, at: Date.now(), data: null }
+  held.answer = api.get('/me/home')
+  held.answer.then((r) => { held.data = r.data }, () => {})
+  primed = held
+}
+
+const primedFor = (userId) => (primed && primed.userId === userId && Date.now() - primed.at < PRIMED_MS ? primed : null)
+
 const HomeDataContext = createContext({ data: null, error: null, readAt: null, counts: {}, late: {}, reload: () => {}, enabled: false })
 
 export function HomeDataProvider({ children }) {
   const { user, mustChangePassword } = useAuth()
   const enabled = Boolean(user) && !mustChangePassword && hasHome(user?.role?.name)
-  const [data, setData] = useState(null)
+  const [data, setData] = useState(() => primedFor(user?.id)?.data ?? null)
   const [error, setError] = useState(null)
   const [readAt, setReadAt] = useState(null)
 
@@ -27,15 +42,16 @@ export function HomeDataProvider({ children }) {
   // unattended session alive (lib/session.js).
   const reload = useCallback((background = false) => {
     if (!enabled) return Promise.resolve()
-    return api
-      .get('/me/home', background === true ? { headers: BACKGROUND_HEADERS } : undefined)
+    const held = background === true ? null : primedFor(user?.id)
+    primed = null
+    return (held?.answer ?? api.get('/me/home', background === true ? { headers: BACKGROUND_HEADERS } : undefined))
       .then((r) => {
         setData(r.data)
         setReadAt(Date.now())
         setError(null)
       })
       .catch((e) => setError(e?.response?.status === 403 ? 'forbidden' : 'failed'))
-  }, [enabled])
+  }, [enabled, user?.id])
 
   useEffect(() => {
     if (!enabled) return undefined
