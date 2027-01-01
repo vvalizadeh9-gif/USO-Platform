@@ -1,5 +1,5 @@
 import DetailsDrawer from '../../components/insights-kit/DetailsDrawer'
-import { SCOPES, checkOf, dayText, kindName, linesOf, noteOf, rialText, scopeText } from './model'
+import { SCOPES, checkOf, dayText, isReady, kindName, linesOf, noteOf, rialText, scopeText } from './model'
 
 const PERCENT = 100
 
@@ -39,12 +39,12 @@ export default function JobDrawer({ job, data, onClose }) {
           {job.amount == null ? <p className="po-say">Choose the {job.missing.join(' and ')} to see the amount.</p> : (
             <>
               <Steps job={job} data={data} />
-              <p className="po-sum"><b>To issue</b><b>{rialText(job.amount)} rial</b></p>
+              <p className="po-sum"><b>{isReady(job) ? 'To issue' : 'Full price, to check'}</b><b>{rialText(job.amount)} rial</b></p>
             </>
           )}
         </section>
       )}
-      {open && job.amount != null && (
+      {isReady(job) && (
         <section>
           <h3>PO lines</h3>
           <ol className="po-lines">{linesOf(job, data.paid).map((l) => <li key={l.text}><span>{l.text}</span><b>{rialText(l.amount)}</b></li>)}</ol>
