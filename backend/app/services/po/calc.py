@@ -12,7 +12,7 @@ from datetime import date
 
 from app.core.jalali import to_shamsi
 
-from .ifs_lines import BUYS, COMPLETION, DELTA, FOUNDATION, SA, SCOPES, TI, Bought, Order
+from .ifs_lines import BUYS, COMPLETION, DELTA, FOUNDATION, SA, SCOPES, TI, Bought
 from .price_book import CATEGORIES, PriceBook
 
 CLASSIC, CLASSIC_STAR, DOMAIN, PRICE_UPDATE = "classic", "classic_star", "domain", "ti_update"
@@ -22,9 +22,6 @@ CP, SOA, ERECTION = "CP", "SOA", "Tower erection"
 OWN_TEAMS = ("CPG_SUPERVISOR",)
 #: Milestones of a scope that add up to this are the whole scope.
 _ENOUGH = 0.95
-#: Ordered this many times over, a scope was bought twice. Below it, a contractor was
-#: replaced halfway and the next one was paid for the whole scope, which is allowed.
-_TWICE = 1.95
 
 
 @dataclass(frozen=True)
@@ -93,10 +90,17 @@ def due(site: Site):
 
 
 def kind_of(left: tuple[str, ...]) -> str:
-    """Classic is a whole new site, classic star a new site without some scope, domain one trade."""
+    """Classic is a whole new site, classic star a new site without SA or TI, domain one trade."""
     if set(left) == set(SCOPES):
         return CLASSIC
-    return CLASSIC_STAR if TI in left and FOUNDATION in left else DOMAIN
+    return CLASSIC_STAR if FOUNDATION in left and (TI in left or SA in left) else DOMAIN
+
+
+#: The POs a person can ask for, and the scopes each one pays.
+TYPES = {
+    "classic": SCOPES, "star_sa": (FOUNDATION, COMPLETION, TI), "star_ti": (SA, FOUNDATION, COMPLETION),
+    "sa": (SA,), "cw": (FOUNDATION, COMPLETION), "ti": (TI,), "foundation": (FOUNDATION,), "completion": (COMPLETION,),
+}
 
 
 class Calculation:
@@ -200,8 +204,6 @@ class Calculation:
             # The main contractor got 95%, and nobody the 5% of SA.
             job.status = CHECK
             job.notes.append("sa open")
-        if any(have[s] >= _TWICE for s in job.scopes):
-            job.notes.append("twice")
         return self._price(job)
 
     def _price(self, job: Job) -> Job:
@@ -244,49 +246,6 @@ class Calculation:
         return job
 
 
-# -- what was ordered twice ---------------------------------------------------
-
-@dataclass
-class Repeat:
-    """A scope of a site that IFS ordered again after it was fully ordered."""
-
-    site: str
-    scope: str
-    suppliers: list[str]
-    kept: list[Order]
-    again: list[Order]
-
-    @property
-    def amount(self) -> int:
-        return sum(o.amount for o in self.again)
-
-    @property
-    def invoiced(self) -> int:
-        return sum(o.invoiced for o in self.again)
-
-
-def repeats(calc: Calculation, since: date) -> list[Repeat]:
-    """Domain scopes that were ordered in full, and then in full again since ``since``."""
-    found = []
-    for code, purchases in calc.history.items():
-        for scopes in {b.scopes for b in purchases if b.type == "domain"}:
-            same = [b for b in purchases if b.type == "domain" and b.scopes == scopes]
-            orders = sorted(((o, b.supplier) for b in same for o in b.by_order.values()), key=lambda x: (x[0].day, x[0].number))
-            if sum(o.parts for o, _ in orders) < _TWICE:
-                continue
-            kept, again, names = [], [], []
-            filled: Counter = Counter()  # service and material are ordered apart
-            for order, supplier in orders:
-                whole = _ENOUGH * (0.2 if order.kind == "service" else 0.8)
-                target = kept if filled[order.kind] < whole else again
-                filled[order.kind] += order.parts
-                target.append(order)
-                names += [supplier] if supplier not in names else []
-            if again and again[-1].day >= since:
-                found.append(Repeat(code, "+".join(scopes), names, kept, again))
-    return sorted(found, key=lambda r: -r.amount)
-
-
 # -- the order lines ---------------------------------------------------------
 
 #: Scope to its milestones, in the words of IFS.
@@ -302,24 +261,16 @@ _NAMES = {
 }
 
 
-def _tower_text(tower: str) -> str:
-    return f"GF-SS3-{tower}" if tower.isdigit() else f"GF-{tower[:-2]}-{tower[-2:]}"
+def order_lines(scopes: tuple[str, ...], year: int) -> list[dict]:
+    """The six lines of one PO in the wording of IFS, each with its share of the amount.
 
-
-def order_lines(job: Job, year: int) -> list[dict]:
-    """The six lines of one job in the wording of IFS, each with its share of the amount.
-
-    {category} and {paid} are open: they follow the contractor's terms.
+    {site}, {tower}, {province}, {category} and {paid} are open: the request fills them.
     """
-    tower = _tower_text(job.tower or job.site.tower) if job.tower or job.site.tower else "{tower}"
-    left = job.left or job.scopes
-    if job.kind in (CLASSIC, CLASSIC_STAR):
-        steps, head = STEPS[CLASSIC], f"[{job.site.code}]- USO BSS Roll-Out - {year}- {tower}-{{category}} - {{paid}} - "
+    if kind_of(scopes) in (CLASSIC, CLASSIC_STAR):
+        steps, head = STEPS[CLASSIC], f"[{{site}}]- USO BSS Roll-Out - {year}- {{tower}}-{{category}} - {{paid}} - "
     else:
-        steps = STEPS.get(left[0], STEPS[CLASSIC]) if len(left) == 1 else STEPS[CLASSIC]
-        delta = " Delta-" if job.kind == PRICE_UPDATE else ""
-        name = _NAMES.get(left, "+".join(left))
-        head = f"[{job.site.code}] USO- Domain- {year}- {name}- {tower}-{job.site.province}-{{category}} {{paid}}-{delta} "
+        steps = STEPS.get(scopes[0], STEPS[CLASSIC]) if len(scopes) == 1 else STEPS[CLASSIC]
+        head = f"[{{site}}] USO- Domain- {year}- {_NAMES[scopes]}- {{tower}}-{{province}}-{{category}} {{paid}}- "
     return [
         {"text": f"{part}:{head}{round(share * 100)}% {name} - {round(step * 100)}% {at}", "share": round(share * step, 4)}
         for part, share, name in PARTS for step, at in steps

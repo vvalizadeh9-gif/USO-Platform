@@ -35,6 +35,9 @@ class PriceBook:
     bonus: float = 0.0
     #: Places where every contractor is paid category A.
     always_a: tuple[str, ...] = ()
+    #: Rules and prices beside the main table, as the page shows them.
+    exceptions: list[dict] = field(default_factory=list)
+    extras: list[dict] = field(default_factory=list)
 
     def factor(self, region: str, province: str) -> float:
         # Whole words: KERMAN is not KERMANSHAH.

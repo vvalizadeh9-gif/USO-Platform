@@ -118,13 +118,6 @@ def test_ti_price_update_is_the_rise_since_the_old_book():
     assert jobs([old], [*rows, *paid])[0].status == "issued"
 
 
-def test_finds_a_scope_that_was_ordered_twice():
-    head = " USO- Domain- 2026- TI Full- GF-SS3-48-C"
-    rows = [*order("E1001", head, "Alfa Co", 250, "1", date(2026, 10, 4)), *order("E1001", head, "Beta Co", 260, "2", date(2026, 10, 13), invoiced=130)]
-    [repeat] = po.repeats(calculation([site()], rows), START)
-    assert (repeat.amount, repeat.invoiced, repeat.suppliers) == (260, 130, ["Alfa Co", "Beta Co"])
-
-
 def test_terms_come_from_the_newest_order_and_skip_forced_a():
     rows = [*order("E1001", "- USO BSS Roll-Out - 2026- GF-SS3-48-B - +BND", "Alfa Co", 1320, "1"),
             *order("E1002", "- USO BSS Roll-Out - 2026- GF-SS3-48-A", "Alfa Co", 1350, "2", date(2026, 9, 1))]
@@ -132,9 +125,24 @@ def test_terms_come_from_the_newest_order_and_skip_forced_a():
     assert (terms["category"], terms["bonus"]) == ("B", False)
 
 
-def test_lines_add_up_and_the_page_has_every_site():
-    data = page(calculation([site(), site("E1002", cp=None)]), START, END)
-    [job] = data["jobs"]
-    assert len(job["lines"]) == 6 and sum(line["share"] for line in job["lines"]) == pytest.approx(1)
-    assert job["lines"][0]["text"] == "P100129:[E1001]- USO BSS Roll-Out - 2026- GF-SS3-48-{category} - {paid} - 20% Service - 50% CP"
-    assert data["sites"]["E1002"]["waiting"] == [[list(SCOPES), "CP"]]
+@pytest.mark.parametrize("key", po.TYPES)
+def test_lines_of_every_type_add_up(key):
+    lines = po.order_lines(po.TYPES[key], 2026)
+    assert len(lines) == 6 and sum(line["share"] for line in lines) == pytest.approx(1)
+
+
+def test_lines_use_the_words_of_ifs():
+    assert po.order_lines(SCOPES, 2026)[0]["text"] == "P100129:[{site}]- USO BSS Roll-Out - 2026- {tower}-{category} - {paid} - 20% Service - 50% CP"
+    assert po.order_lines(("SA",), 2026)[1]["text"] == "P100129:[{site}] USO- Domain- 2026- SA- {tower}-{province}-{category} {paid}- 20% Service - 70% SAC"
+
+
+def test_the_page_has_what_a_request_needs():
+    rows = order("E1001", "- USO BSS Roll-Out - 2026- GF-SS3-48-B - +BND", "Alfa Co", 1320)
+    data = page(calculation([site(), site("E1002", flow="Domain", cw="ALFA+BETA", ti="CPG_SUPERVISOR", main="", tower=None)], rows), START, END)
+    assert data["provinces"] == {"GILAN": {"region": "R1", "factor": 1.0, "forced": None}}
+    assert data["contractors"] == {"Alfa Co": {"category": "B", "bonus": True}}
+    assert data["sites"]["E1002"]["contractors"] == {"sa": "Alfa Co", "foundation": "Alfa Co", "completion": "BETA"}
+    assert data["months"] == [{"month": 140510, "rows": [{"site": "E1001", "type": "classic"}, {"site": "E1002", "type": "sa"}, {"site": "E1002", "type": "foundation"}]}]
+    assert data["types"]["star_ti"]["share"] == pytest.approx(0.75)
+    [bought] = data["orders"]["E1001"]
+    assert (bought["scopes"], bought["orders"], bought["amount"]) == (list(SCOPES), ["1 "], 1320)
