@@ -18,7 +18,9 @@ async function open(page, theme = 'light', size = { width: 1366, height: 768 }) 
   await page.route('**/api/v1/kpi/rollout', (route) => route.fulfill({ json: ROLLOUT }))
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'Rollout today', level: 1 })).toBeVisible()
-  await page.waitForTimeout(1500)
+  // The curve draws itself for 2.5 s. Words still fading in have too little contrast.
+  await page.evaluate(() => Promise.all(document.getAnimations()
+    .filter((a) => a.effect.getComputedTiming().endTime !== Infinity).map((a) => a.finished.catch(() => {}))))
 }
 
 test('a Viewer lands on Rollout today', async ({ page }) => {
