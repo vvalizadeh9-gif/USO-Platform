@@ -78,6 +78,8 @@ class Feature(StrEnum):
     #: a contractor, province or region role (see services/access_admin.py).
     INSIGHTS_CONTRACTORS = "insights_contractors"
     BUDGET_SOURCES = "budget_sources"
+    #: The PO calculation page: prices, new POs, contractors. PM only.
+    PO_CALCULATION = "po_calculation"
     LIFECYCLE_GAPS = "lifecycle_gaps"
     #: The "ICT vs CRA vs Mojri tracker" card on Lifecycle Gaps and its exports.
     MOJRI_SECTION = "mojri_section"
@@ -155,7 +157,7 @@ class Feature(StrEnum):
     ADMIN_OVERVIEW = "admin_overview"
     SYSTEM_HEALTH = "system_health"
     AUDIT_LOG = "audit_log"
-    #: Admin > User activity (UEP-48): sign-ins and actions by day. PM, Viewer.
+    #: Admin > User activity (UEP-48): sign-ins and actions by day. PM only.
     USER_ACTIVITY = "user_activity"
 
 

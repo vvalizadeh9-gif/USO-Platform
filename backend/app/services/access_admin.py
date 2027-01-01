@@ -144,6 +144,11 @@ def _check_scope_rules(label_of: dict[str, FeatureInfo], scope: str, key: str, l
             f"{who} does not see all provinces, so it can't get {label_of[key].label}: "
             "the allocated budget is one amount for all Iran."
         )
+    if key == Feature.PO_CALCULATION and level != LEVEL_NONE and scope != "all":
+        raise AccessRuleError(
+            f"{who} does not see all provinces, so it can't get {label_of[key].label}: "
+            "it shows the prices of every contractor."
+        )
 
 
 def validate_role(db: Session, role: Role, grants: dict[str, str], scope: str) -> None:

@@ -283,6 +283,13 @@
       ],
       "hidden": []
     },
+    "po_calculation": {
+      "view": [],
+      "edit": [
+        "PM"
+      ],
+      "hidden": []
+    },
     "import_history": {
       "view": [
         "Admin"

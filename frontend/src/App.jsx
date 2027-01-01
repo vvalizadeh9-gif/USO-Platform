@@ -281,7 +281,7 @@ export default function App() {
           />
           <Route path="/reports/status" element={<Protected need={F.INSIGHTS_STATUS}><StatusPage /></Protected>} />
           <Route path="/reports/contractors" element={<Protected need={F.INSIGHTS_CONTRACTORS}><ContractorsPage /></Protected>} />
-          <Route path="/po" element={<Protected need={F.BUDGET_SOURCES}><PoPage /></Protected>} />
+          <Route path="/po" element={<Protected need={F.PO_CALCULATION}><PoPage /></Protected>} />
           <Route path="/reports/budget" element={<Protected need={F.INSIGHTS_BUDGET}><BudgetPage /></Protected>} />
           <Route path="/reports/map" element={<Protected need={F.INSIGHTS_MAP}><MapPage /></Protected>} />
           <Route path="/reports/activity" element={<Protected need={F.INSIGHTS_ACTIVITY}><InsightsActivity /></Protected>} />

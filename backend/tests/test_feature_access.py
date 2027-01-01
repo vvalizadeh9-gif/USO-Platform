@@ -402,6 +402,22 @@ TABS = {
 }
 
 
+def test_po_calculation_is_for_the_pm_only(world):
+    from app.core.database import SessionLocal
+    from app.models.access import RoleFeatureGrant
+    from app.models.reference import Role
+    from app.services import access_admin
+
+    with SessionLocal() as db:
+        granted = db.query(Role.name, RoleFeatureGrant.level).join(
+            RoleFeatureGrant, RoleFeatureGrant.role_id == Role.id).filter(
+            RoleFeatureGrant.feature_key == "po_calculation").all()
+        assert [tuple(row) for row in granted] == [("PM", "edit")]
+        role = db.query(Role).filter_by(name="Contractor").one()
+        with pytest.raises(access_admin.AccessRuleError, match="all provinces"):
+            access_admin.validate_role(db, role, {"po_calculation": "view"}, "contractor")
+
+
 @pytest.mark.parametrize("feature", TABS)
 def test_a_tab_that_is_off_is_refused_by_the_api(world, feature):
     who, path = TABS[feature]

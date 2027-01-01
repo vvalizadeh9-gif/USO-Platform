@@ -254,6 +254,12 @@ describe('role access matrix in the registry', () => {
     expect(pagesBy('Coordinator').data ?? []).not.toContain('user-activity')
   })
 
+  it('offers PO calculation to the PM and nobody else', () => {
+    const others = [...FIVE, 'Admin', 'Viewer', 'Coordinator', 'Contractor', 'RegionalManager']
+    expect(pagesBy('PM').insights).toContain('po')
+    others.forEach((role) => expect(pagesBy(role).insights ?? [], role).not.toContain('po'))
+  })
+
   it('gives the Viewer no settings pages', () => {
     expect(pagesBy('Viewer').data).toBeUndefined()
     expect(pagesBy('Viewer')['monthly-plan']).not.toContain('plans')
