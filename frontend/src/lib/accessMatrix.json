@@ -560,6 +560,13 @@
       ],
       "hidden": []
     },
+    "backup_files": {
+      "view": [],
+      "edit": [
+        "Admin"
+      ],
+      "hidden": []
+    },
     "audit_log": {
       "view": [
         "Admin"

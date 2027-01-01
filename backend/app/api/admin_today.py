@@ -16,7 +16,7 @@ from app.core.database import get_db
 from app.models.acceptance import CpmChangeRequest
 from app.models.auth import PasswordResetRequest
 from app.models.reference import User
-from app.services import admin_today, cpm_template, evidence_store, mojri_tracker, system_health
+from app.services import admin_today, backup_files, cpm_template, evidence_store, mojri_tracker, system_health
 from app.services.budget import sources as budget_sources
 from app.services.cpm_columns import SHEET_NAME as CPM_SHEET
 from app.services.cpm_import import CpmImportService
@@ -46,6 +46,7 @@ def today(db: Session = Depends(get_db), user: User = Depends(_READERS)) -> dict
             select(func.count(CpmChangeRequest.id)).where(CpmChangeRequest.status == "Pending")
         ) if may(F.CPM_CHANGE_REQUESTS) else None,
         "backup": None,
+        "copy": backup_files.waiting(db) if may(F.BACKUP_FILES) else None,
     }
     if may(F.SYSTEM_HEALTH):
         backup = system_health.backups_block(db)

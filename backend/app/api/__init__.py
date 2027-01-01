@@ -9,6 +9,7 @@ from app.api import (
     assignment_owner,
     assignments,
     auth,
+    backup_files,
     budget,
     contractor_progress,
     client_errors,
@@ -77,6 +78,7 @@ api_router.include_router(sla_policies.router)
 api_router.include_router(submissions.router)
 api_router.include_router(province_assignments.router)
 api_router.include_router(admin_today.router)
+api_router.include_router(backup_files.router)
 api_router.include_router(contractors_admin.router)
 api_router.include_router(reasons_admin.router)
 api_router.include_router(home.router)

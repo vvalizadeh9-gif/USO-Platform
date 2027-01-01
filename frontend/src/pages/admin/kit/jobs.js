@@ -19,6 +19,7 @@ const JOBS = [
   { name: 'Sign-in page', also: 'notice message support contact', to: '/admin/sign-in-page', need: F.SIGNIN_SETTINGS },
   { name: 'See the history', also: 'audit log', to: '/admin/system?view=history', need: F.AUDIT_LOG },
   { name: 'User activity', also: 'who used uep', to: '/admin/activity', need: F.USER_ACTIVITY },
+  { name: 'Download a copy of UEP', also: 'backup export all data file database restore put back', to: '/admin/system?view=backup', need: [F.BACKUP_FILES, 'edit'] },
   { name: 'See if UEP is healthy', also: 'system health backup', to: '/admin/system', need: F.SYSTEM_HEALTH },
 ]
 

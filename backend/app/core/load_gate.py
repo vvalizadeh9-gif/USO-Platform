@@ -39,7 +39,8 @@ UNGATED = "/api/health"
 
 _CHECK = re.compile(r"/work-items/\d+/site-zip$")
 _DOWNLOAD = re.compile(r"/(drive-tests/\d+/ssv\.zip|drive-tests/evidence/\d+/download"
-                       r"|submissions/packages/[^/]+|submissions/share/zip)$")
+                       r"|submissions/packages/[^/]+|submissions/share/zip|backup-files/\d+/download)$")
+_RAW_UPLOAD = re.compile(r"/backup-files/restore/\d+/parts/\d+$")
 
 
 @dataclass(frozen=True)
@@ -62,7 +63,8 @@ class LoadGateMiddleware:
         self.checks = Line(asyncio.Semaphore(1), settings.check_wait_seconds, UPLOADS_BUSY)
 
     def _line_for(self, scope: Scope) -> Line:
-        if Headers(scope=scope).get("content-type", "").startswith("multipart/"):
+        if (Headers(scope=scope).get("content-type", "").startswith("multipart/")
+                or _RAW_UPLOAD.search(scope["path"])):
             return self.uploads
         if _CHECK.search(scope["path"]):
             return self.checks

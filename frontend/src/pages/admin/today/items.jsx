@@ -90,6 +90,17 @@ function Backup({ data, reload }) {
     acts={<><span className="adm-todo-nights"><Nights days={days ?? Infinity} /></span><Go disabled={busy} onClick={() => run(() => api.put('/admin/system-health/backup-confirmation', { date: serverDay(), note: null }), 'Backup confirmed')}>Confirm backup</Go></>} />
 }
 
+const COPY = {
+  password: ['The nightly copy has not started', 'Choose its password once. Then UEP makes a copy of everything each night.', 'Choose the password'],
+  late: ['The nightly copy stopped', 'UEP tries again every hour. If this stays, tell IT.', 'Open'],
+  download: ['Last night’s copy is ready', 'Keep it on your own computer. Inside UEP it protects nothing.', 'Open the download'],
+}
+function NightCopy({ data }) {
+  const navigate = useNavigate()
+  const [title, note, act] = COPY[data.copy.kind]
+  return <Row icon="download" title={title} note={note} acts={<Go onClick={() => navigate('/admin/system?view=backup')}>{act}</Go>} />
+}
+
 function QuietPeople({ data, reload, open, onOpen }) {
   const [kept, setKept] = useState([])
   const [busy, run] = useDone(reload)
@@ -115,4 +126,4 @@ function QuietPeople({ data, reload, open, onOpen }) {
 }
 
 /** By kind (shell/adminToday.js), as rows. The two that need choices open. */
-export const ITEMS = { passwords: CannotSignIn, unknown: Unknown, changes: Differences, backup: Backup, quiet: QuietPeople }
+export const ITEMS = { passwords: CannotSignIn, unknown: Unknown, changes: Differences, copy: NightCopy, backup: Backup, quiet: QuietPeople }

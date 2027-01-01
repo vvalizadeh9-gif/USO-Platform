@@ -124,13 +124,14 @@ store_files() {
     say "Uploaded files: $(wc -l < "$list") in this backup, $new new."
 }
 
-# Dump everything but the uploaded files into $1, copy the new files, and write
+# Dump everything but the uploaded files (and the nightly copies of Admin >
+# System > Backup, which hold the same data again) into $1, copy the new files, and write
 # the list. The list is read after the dump: a file uploaded in between is one
 # too many, never one missing.
 make_backup() {
     local target="$1" size list
     list="$(files_list_of "$target")"
-    pg pg_dump -Fc --exclude-table-data=stored_files > "${target}.partial"
+    pg pg_dump -Fc --exclude-table-data=stored_files --exclude-table-data='backup_file*' > "${target}.partial"
     size="$(stat -c%s "${target}.partial")"
     # A dump of a database that has any data in it is comfortably over 1 KB, and
     # has a table of contents pg_restore can read to its end. Anything else must

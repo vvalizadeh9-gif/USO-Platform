@@ -1,3 +1,13 @@
+# PostgreSQL's own pg_dump, pg_restore and psql, for the nightly copy of UEP
+# (UEP-98). They are the version of the server, 16. Both images are Debian 13,
+# so the libraries fit; the C library itself is not taken.
+#   postgres:16-trixie  (fetched 2026-12-25)
+FROM postgres@sha256:8c56a5f8982cf54400049fdfa1887ac6c3894f9a3c2e1c96646a69a7b9751084 AS postgres
+RUN mkdir -p /opt/pgtools/lib \
+    && cd /usr/lib/postgresql/16/bin && cp pg_dump pg_restore psql /opt/pgtools/ \
+    && ldd pg_dump pg_restore psql | awk '$2 == "=>" { print $3 }' | sort -u \
+       | grep -vE '/lib(c|m|resolv)\.so' | xargs -I{} cp -L {} /opt/pgtools/lib/
+
 # Base image is pinned by digest, not just by tag. Tags move: `python:3.12-slim`
 # points at a different image every time it is rebuilt, so a build that worked
 # in January can fail in March with nothing in this repository having changed.
@@ -42,6 +52,7 @@ RUN pip install --no-cache-dir --require-hashes -r requirements.lock
 # Fails the build, not a contractor's upload, if the library above is missing.
 RUN python -c "import libarchive"
 
+COPY --from=postgres /opt/pgtools /opt/pgtools
 COPY . .
 
 RUN chmod +x /app/entrypoint.sh

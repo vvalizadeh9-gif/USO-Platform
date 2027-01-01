@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **UEP-98: a copy of the whole UEP every night, to download, and a way to put it back.** User note: "i want to have a copy of UEP every night and UEP give me a download link", "if i erase everything and use this backup file then everything from site village, users and even all uploaded files should be there"
+  - **Admin > System > Backup**: last night's copy with one *Download*, the earlier ones of the week, and *Put a copy back*. One file has the database and every uploaded file. Admin only.
+  - It is locked with a password an Admin chooses once. UEP does not know it.
+  - **Admin > Today** asks every morning to download it and says when it stopped. With a mail server each Admin also gets an email.
+  - *Put a copy back* checks the whole file first, keeps a copy of UEP as it is, and then replaces everything in one step, or nothing.
+  - **Deploy:** backend and frontend images together; one migration (`a9c4e7b1d6f2`), no environment change. The backend image now has PostgreSQL 16's own tools.
+
 - **UEP-129: no flash after sign-in, and fewer jumps.** User note: "after login page there is green and then yellow screen ... check the motions also some screens load with delay", "fix them all and merge pr"
   - Sign-in goes straight to the role's start page. The old side bar no longer shows for a moment in between.
   - A list no longer looks squeezed and then spreads out when you go back to its tab.

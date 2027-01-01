@@ -116,6 +116,8 @@ A site counts by its target villages, once for each type. A satellite village is
 
 The status, processor and memory (when UEP may read them from Kubernetes), database growth, backup, who was here, and the story of what happened. **User activity** opens from here.
 
+**Backup** (Admin only, UEP-98) has a copy of everything from every night after 02:00 Tehran time: the database and every uploaded file, in one file to download, kept 7 days. It starts once an Admin has chosen its password; UEP cannot open the file and does not know the password. Admin > Today asks every morning to download the newest, says when the nightly copy stopped, and with a mail server each Admin gets an email. **Put a copy back** replaces everything with a downloaded file: BACKUP-RUNBOOK.md. All of it is in the history.
+
 ## Old addresses
 
 `/admin?tab=…`, `/admin/provinces` and `/mojri-tracker` open the page that took their place (`AdminRoute` in `App.jsx`).

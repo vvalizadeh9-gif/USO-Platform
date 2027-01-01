@@ -62,6 +62,9 @@ const health = () => ({
   usage: { active_today: 37, failed_logins_24h: 2, errors_24h: 0, series_14d: Array.from({ length: 14 }, (_, i) => ({ day: ago(13 - i).slice(0, 10), active_users: 20 + (i % 5) * 3 })) },
 })
 
+/** The copy of a night, `n` nights ago. */
+const copyOf = (n, more) => ({ filename: `uep-night-${n}.uepcopy`, status: 'ready', nightly: true, made_by: null, size_bytes: 5.84e9 - n * 3.1e7, documents: 412 - n * 2, missing: 0, made_at: n ? new Date(new Date().setHours(2, 4, 0, 0) - n * DAY).toISOString() : new Date(new Date().setHours(2, 4, 0, 0)).toISOString(), expires_at: ago(n - 7), ...more })
+
 export class AdminServer {
   constructor() {
     this.people = [
@@ -82,6 +85,9 @@ export class AdminServer {
     this.comparisons = []
     this.sites = []
     this.sent = []
+    this.backups = [1, 2, 3].map((n) => copyOf(n - 1, { id: 4 - n, downloaded_at: n === 1 ? null : ago(n - 1) }))
+    this.copyPassword = { set_by: 'Mina Rahimi', set_at: ago(9) }
+    this.putBack = null
   }
 
   assigning() {
@@ -162,7 +168,7 @@ export class AdminServer {
     switch (at) {
       case 'GET /reference/roles': return ROLES
       case 'GET /reference/provinces': return PROVINCES.map(({ id: key, name }) => ({ id: key, name }))
-      case 'GET /admin/today': return { password_requests: 0, unknown_names: [{ username: 'm.rahimy', tries: 2, last_at: ago(1) }], quiet_accounts: [], cpm_changes: 0, backup: { age_days: 1, waiting: false } }
+      case 'GET /admin/today': return { password_requests: 0, unknown_names: [{ username: 'm.rahimy', tries: 2, last_at: ago(1) }], quiet_accounts: [], cpm_changes: 0, backup: { age_days: 1, waiting: false }, copy: null }
       case 'GET /assignment-owner': return this.assigning()
       case 'PUT /assignment-owner': this.ownerId = body.user_id; return this.assigning()
       case 'GET /admin/users': return this.people
@@ -195,6 +201,20 @@ export class AdminServer {
       case 'GET /admin/reasons/dt-send-back': return reasonsAdmin['dt-send-back']
       case 'GET /admin/reasons/validation-return': return reasonsAdmin['validation-return']
       case 'GET /admin/system-health': return health()
+      case 'GET /admin/backup-files': {
+        // Made by the time the page has asked twice; put back in two more steps.
+        for (const f of this.backups) if (f.status === 'making' && f.asked++ > 0) f.status = 'ready'
+        const next = { checking: 'replacing', replacing: 'done' }[this.putBack?.status]
+        if (next && this.putBack.asked++ > 1) Object.assign(this.putBack, { status: next, asked: 0 })
+        return { available: true, keep_days: 7, night_hour: 2, files: this.backups, password: this.copyPassword, restore: this.putBack, restore_phrase: 'REPLACE EVERYTHING', restore_part_bytes: 8388608 }
+      }
+      case 'PUT /admin/backup-files/password': this.copyPassword = { set_by: 'Mina Rahimi', set_at: ago(0) }; return {}
+      case 'POST /admin/backup-files': this.backups.unshift(copyOf(0, { id: 100 + this.backups.length, nightly: false, made_by: 'Mina Rahimi', status: 'making', asked: 0, downloaded_at: null })); return { id: this.backups[0].id }
+      case 'POST /admin/backup-files/restore': this.putBack = { id: 1, filename: body.filename, size_bytes: body.size, status: 'receiving', message: null, copy_of: ago(1), asked: 0 }; return { id: 1 }
+      case 'PUT /admin/backup-files/restore/:id/parts/0': return {}
+      case 'POST /admin/backup-files/restore/:id/start': this.putBack.status = 'checking'; return { id: 1 }
+      case 'DELETE /admin/backup-files/restore': this.putBack = null; return {}
+      case 'DELETE /admin/backup-files/:id': this.backups = this.backups.filter((f) => f.id !== id); return {}
       case 'GET /admin/audit-logs': return { total_count: 1, items: [{ id: 1, user_full_name: 'Mina Rahimi', action: 'LOGIN_SUCCESS', entity_type: 'User', entity_id: 1, created_at: ago(0), result: 'Success' }] }
       case 'GET /admin/signin-settings': return { support_name: 'Service desk', support_phone: '1234', notice_enabled: false }
       case 'POST /admin/files/recognise': return this.kind === 'cpm' ? { kind: 'cpm', upload: 'held' } : { kind: 'work' }

@@ -5,11 +5,13 @@ import { FEATURE as F, can, meets } from '../../lib/access'
 import { useReads } from '../../lib/useReads'
 import { ERASE, EraseCards, EraseSheet } from './data/Erase'
 import AdminPage, { PageWait } from './kit/AdminPage'
+import BackupFiles from './system/BackupFiles'
 import Story from './system/Story'
 import Vitals from './system/Vitals'
 
 const VIEWS = [
   { value: 'now', label: 'Now', need: F.SYSTEM_HEALTH },
+  { value: 'backup', label: 'Backup', need: [F.BACKUP_FILES, 'edit'] },
   { value: 'history', label: 'History', need: F.AUDIT_LOG },
   { value: 'erase', label: 'Erase data', need: [F.CPM_IMPORT, 'edit'] },
 ]
@@ -30,7 +32,7 @@ function Erasing({ kind, onAsk }) {
   )
 }
 
-/** Admin > System: how UEP is doing now, everything that happened, and erasing data. */
+/** Admin > System: how UEP is doing now, a backup file, everything that happened, and erasing data. */
 export default function System() {
   const { user } = useAuth()
   const [params, setParams] = useSearchParams()
@@ -42,6 +44,7 @@ export default function System() {
     <AdminPage title="System" switcher={switcher}>
       <div className="adm-place is-fit" key={view}>
         {view === 'now' && <Health />}
+        {view === 'backup' && <BackupFiles />}
         {view === 'history' && <Story seesActivity={can(user, F.USER_ACTIVITY)} />}
         {view === 'erase' && <Erasing kind={params.get('erase')} onAsk={(kind) => setParams({ view: 'erase', ...(kind && { erase: kind }) })} />}
       </div>
