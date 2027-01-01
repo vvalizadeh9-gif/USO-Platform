@@ -1,4 +1,5 @@
-// Where every name and number of the map stands. Text keeps one size on every
+// Where every name and number of the budget map stands, and the measuring that
+// placeNames.js shares for the map of Insights. Text keeps one size on every
 // screen and on paper, so it is measured against its shape: name and number
 // when both fit, else the number alone, moved a little when it would touch
 // another. Worked out from the shapes and not read back from the page, so the
@@ -33,7 +34,7 @@ export function textEms(text, weight) {
 }
 
 /** The page sets numbers in figures of one width, that of the 0. */
-const numberEms = (text) => textEms(text.replace(/\d/g, '0'), 600)
+export const numberEms = (text) => textEms(text.replace(/\d/g, '0'), 600)
 
 const paths = new Map()
 function isInside(path, x, y) {
@@ -43,8 +44,8 @@ function isInside(path, x, y) {
   return ctx.isPointInPath(paths.get(path), x, y, 'evenodd')
 }
 
-const boxAt = (x, y, width, top, bottom) => ({ left: x - width / 2, right: x + width / 2, top: y + top, bottom: y + bottom })
-const touches = (a, b) => a.left <= b.right && b.left <= a.right && a.top <= b.bottom && b.top <= a.bottom
+export const boxAt = (x, y, width, top, bottom) => ({ left: x - width / 2, right: x + width / 2, top: y + top, bottom: y + bottom })
+export const touches = (a, b) => a.left <= b.right && b.left <= a.right && a.top <= b.bottom && b.top <= a.bottom
 function fits(path, box) {
   const [w, h] = [box.right - box.left, box.bottom - box.top]
   return [0, 0.5, 1].every((x) => [0.12, 0.88].every((y) => isInside(path, box.left + w * x, box.top + h * y)))

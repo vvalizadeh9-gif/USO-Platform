@@ -139,10 +139,10 @@
   --uep-icon-muted-opacity: 0.55;
 
   /* ---- Motion (IBM Carbon motion) ---- */
-  --uep-dur-fast: 150ms;    /* hover, focus, press */
-  --uep-dur-pop: 160ms;     /* menus, launcher */
-  --uep-dur-enter: 320ms;   /* page entry */
-  --uep-dur-slow: 900ms;    /* sparkline draw, progress fill, brand reveal */
+  --uep-dur-fast: 120ms;    /* hover, focus, press */
+  --uep-dur-pop: 140ms;     /* menus, launcher */
+  --uep-dur-enter: 180ms;   /* page entry */
+  --uep-dur-slow: 400ms;    /* sparkline draw, progress fill, brand reveal */
   --uep-ease-productive: cubic-bezier(0.2, 0, 0.38, 0.9);
   --uep-ease-entrance: cubic-bezier(0, 0, 0.3, 1);
   --uep-ease-standard: cubic-bezier(0.2, 0, 0, 1); /* standard ease-out: the coverage map */
@@ -151,10 +151,10 @@
   --uep-press-scale: 0.98;
   /* UEP-97: how long things move. A page is still within 600ms of the press. */
   --uep-mo-press: 120ms;     /* a button going down and up */
-  --uep-mo-enter: 240ms;     /* a card, a title, a form arriving */
-  --uep-mo-chart: 320ms;     /* a bar growing, or going to its new length */
-  --uep-mo-sheet: 260ms;     /* a side panel coming in */
-  --uep-mo-sheet-out: 180ms; /* ... and going out (LEAVE_MS in useLeave.js) */
+  --uep-mo-enter: 180ms;     /* a card, a title, a form arriving */
+  --uep-mo-chart: 240ms;     /* a bar growing, or going to its new length */
+  --uep-mo-sheet: 240ms;     /* a side panel coming in */
+  --uep-mo-sheet-out: 150ms; /* ... and going out (LEAVE_MS in useLeave.js) */
   --uep-pop-scale: 0.98;
 
   /* ---- Component: app shell (UEP-02) ---- */
@@ -191,15 +191,15 @@
   --uep-shadow-search: 0 13px 32px rgba(20, 23, 31, 0.12), 0 2px 5px rgba(20, 23, 31, 0.06);
   --uep-surface-sunken: #FAFBFC;
   --uep-search-tile-insights: var(--uep-cra-soft);  /* Insights' hue, softened */
-  --uep-dur-search-move: 240ms;       /* width change, panel enter */
+  --uep-dur-search-move: 180ms;       /* width change, panel enter */
   --uep-dur-search-fade: 160ms;       /* colour changes, hint swap */
   --uep-dur-search-exit: 120ms;       /* panel exit */
   --uep-dur-search-hi: 120ms;         /* active-row highlight slide */
-  --uep-dur-search-panel-fade: 180ms;
-  --uep-dur-search-row: 220ms;
+  --uep-dur-search-panel-fade: 140ms;
+  --uep-dur-search-row: 140ms;
   --uep-search-row-stagger: 14ms;     /* first 10 rows only */
   --uep-dur-search-progress: 900ms;
-  --uep-ease-exit: cubic-bezier(0.3, 0, 1, 1);
+  --uep-ease-exit: cubic-bezier(.23, 1, .32, 1);
 
   /* ---- Component: Home (UEP-02) ---- */
   --uep-home-max: 1024px;
@@ -213,7 +213,7 @@
   --uep-home-drawer: 416px;
   --uep-home-scrim: rgba(20, 23, 31, 0.2);
   --uep-home-drawer-shadow: -10px 0 26px rgba(20, 23, 31, 0.10);
-  --uep-dur-home-filter: 200ms;
+  --uep-dur-home-filter: 150ms;
   --uep-home-radius-mark: 2px;    /* strips, tracks, small swatches */
   --uep-home-radius-chip: 5px;    /* legend items, segmented buttons, tooltips */
   --uep-home-excel: #1D6F42;      /* Excel's green, on the export icon only */
@@ -274,8 +274,8 @@
   --uep-danger-stripe: #F2B8B8;      /* "worse" stripes, with --uep-danger-tint */
   --uep-rank-bar: 8px;
   --uep-share-strip: 11px;
-  --uep-dur-grow: 500ms;             /* a bar or strip growing in */
-  --uep-ease-grow: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --uep-dur-grow: 240ms;             /* a bar or strip growing in */
+  --uep-ease-grow: cubic-bezier(.23, 1, .32, 1);
   --uep-grow-follow: 150ms;          /* the difference segment follows the fill */
 
   /* ---- Component: Explorer (UEP-11, redesigned in UEP-28) ----
@@ -288,13 +288,14 @@
   /* Record: the passport, the ribbon and the village table. */
   --uep-radius-box: 8px;                  /* the village table box, menus, the bulk bar */
   --uep-radius-option: 5px;                /* menu options, tech tags, small buttons */
-  --uep-dur-explorer-bulk: 220ms;          /* the bulk bar rising */
+  --uep-dur-explorer-bulk: 180ms;          /* the bulk bar rising */
 
   /* ---- Yellow band, shared (UEP-72): fonts, easing, waves, pause button.
      Used by styles/band.css and every page on the UEP design system. ---- */
   --uep-font-title: 'Poppins', 'Vazirmatn', sans-serif;
   --uep-font-text: 'Inter', 'Vazirmatn', system-ui, sans-serif;
-  --uep-ease-calm: cubic-bezier(.2, .8, .2, 1);
+  --uep-ease-calm: cubic-bezier(.23, 1, .32, 1); /* starts at once, ends soft */
+  --uep-ease-sheet: cubic-bezier(.32, .72, 0, 1); /* a panel from the side */;
   --uep-band-wave: #1a1a1a;
   --uep-band-arc-opacity: .16;
   --uep-band-arc-cycle: 9s;
@@ -646,7 +647,7 @@ body.dark {
   --uep-chrome-alert-ink: #fff;
   --uep-chrome-tip-bg: #202020;
   --uep-chrome-tip-ink: #f4f4f4;
-  --uep-side-w: 224px;           /* every side bar */
+  --uep-side-w: 192px;           /* every side bar */
   --uep-side-row: 36px;
   --uep-chrome-rail-w: var(--uep-side-w);
   --uep-chrome-rail-w-collapsed: 45px;
@@ -741,14 +742,21 @@ body.dark {
   --uep-hm-line: #e6e6e1;
   --uep-hm-fill: #f7f7f4;
   --uep-hm-card: #fff;
-  --uep-hm-ground: #f1f1ed;
+  /* The page behind the cards (UEP-124): one slow fade from white to grey on every
+     page, MTN yellow into the same grey on Home. */
+  --uep-hm-ground: #e0e5e9;
+  --uep-hm-ground-over: #d9dfe4;  /* hover on the page itself */
+  --uep-hm-fade: linear-gradient(#f3f5f7, #eaeef1 38%, #e0e5e9);
+  --uep-hm-sunrise: linear-gradient(#ffcc00, #ffe06a 90px, #fff0b8 190px, rgba(255, 246, 214, 0) 340px);
+  --uep-hm-late-over: #fdeeee;
+  --uep-hm-brand-line: rgba(26, 26, 26, .3);
+  --uep-hm-card-shade: rgba(26, 26, 26, .16);
+  --uep-mtn-yellow: #ffcb01;      /* the tile of the MTN logo */
+  --uep-pn-ground: #f1f1ed;       /* the phone keeps its warm grey */
   --uep-hm-late: #c02a30;
   --uep-hm-late-soft: #fdecec;
   --uep-hm-due: #8f4e00;
   --uep-hm-good: #0b7a5b;
-  --uep-hm-glass: rgba(255, 255, 255, .34);
-  --uep-hm-glass-over: rgba(255, 255, 255, .4);
-  --uep-hm-glass-line: rgba(255, 255, 255, .7);
   --uep-hm-scrim: rgba(26, 26, 26, .4);
   --uep-hm-shadow: 0 19px 45px -13px rgba(26, 26, 26, .22), 0 4px 10px rgba(26, 26, 26, .07);
 
@@ -762,7 +770,6 @@ body.dark {
   --uep-hm-t-label: 12px;
 
   --uep-hm-max: 1376px;
-  --uep-hm-band: 160px;
   --uep-hm-app-icon: 34px;
   --uep-hm-control: 29px;
   --uep-hm-row: clamp(58px, 8.6vh, 70px);
@@ -779,7 +786,7 @@ body.dark {
   --uep-hm-r-chip: 8px;
   --uep-hm-r-label: 6px;
 
-  --uep-hm-fast: 160ms;
+  --uep-hm-fast: 120ms;
   --uep-hm-rise: 8px;
 }
 /* Home's own corners, for its smaller cards; the Insights pages keep the above. */
@@ -797,7 +804,7 @@ body.dark {
   --uep-ik-soft-over: #ffedaa;
   --uep-ik-off: #eeeeea;
   --uep-ik-field: rgba(255, 255, 255, .5);
-  --uep-ik-shadow: 0 8px 19px -10px rgba(26, 26, 26, .12);
+  --uep-ik-shadow: 0 8px 22px -12px rgba(26, 26, 26, .16), 0 1px 3px rgba(26, 26, 26, .06);
   --uep-ik-shadow-round: 0 4px 10px rgba(26, 26, 26, .12);
   --uep-ik-scrollbar: #cfcfc9;
 
@@ -849,17 +856,29 @@ body.dark {
   --uep-ik-r-slim: 4px;
   --uep-ik-r-line: 3px;
   /* Budget (UEP-92): the five amounts next to --uep-ik-air and --uep-ik-done */
-  --uep-bu-assigned: #8f9bbd;
-  --uep-bu-assigned-ink: #4d5a86;  /* its line over the budget map */
-  --uep-bu-tested: #0f8f8a;
-  --uep-bu-depreciated: #7c4fd0;
-  --uep-bu-gap: #b3261e;
-  --uep-bu-gap-soft: #fbdcd9;      /* behind the biggest gap */
-  --uep-bu-gap-bar: #f3b9b4;       /* the gap in a bar */
-  --uep-bu-now: #fff6d6;           /* the chosen year */
+  --uep-bu-assigned: #aebec6;
+  --uep-bu-assigned-ink: #5b717c;  /* its line over the budget map */
+  --uep-bu-tested: #7fb0c4;
+  --uep-bu-depreciated: #b88a00;
+  --uep-bu-gap: #b8390f;
+  --uep-bu-gap-soft: #fdeee7;      /* behind the biggest gap */
+  --uep-bu-gap-bar: #f0977a;       /* the gap in a bar */
+  --uep-bu-now: #f1f1ed;           /* the chosen year */
   --uep-bu-empty: #f6f6f2;         /* a province with nothing */
-  --uep-bu-sea: #64748f;
+  --uep-bu-sea: #5c5c57;
   --uep-bu-none: #767670;          /* a dash where there is no gap */
+
+  /* The calm look (UEP-124): blue greys, orange only for what needs a look.
+     insights-kit.css gives them to the pages with .is-calm. */
+  --uep-lk-late: #b8390f;          /* words and numbers that need a look */
+  --uep-lk-bad: #df5426; --uep-lk-bad-pale: #f9d3c5; --uep-lk-bad-2: #ee8d6d; --uep-lk-bad-3: #c93f12;
+  --uep-lk-go: #3f9b6e; --uep-lk-go-pale: #cfe3d8;
+  --uep-lk-wait-1: #cfdadf; --uep-lk-wait-2: #8ea4af; --uep-lk-wait-3: #465c67; --uep-lk-wait-soft: #b6c6ce;
+  --uep-lk-blue-1: #cfdfe6; --uep-lk-blue-2: #94b5c3; --uep-lk-blue-3: #4b819a; --uep-lk-blue-4: #14536f;
+  --uep-lk-blue: #6d93a4; --uep-lk-blue-dark: #2f5668; --uep-lk-blue-soft: #dde6ea; --uep-lk-blue-edge: #a9c0cb;
+  --uep-lk-quiet: #8fa3ae; --uep-lk-faint: #a5a59d; --uep-lk-none: #f3f3ef; --uep-lk-rest: #ecece7; --uep-lk-rail: #eff1ef;
+  --uep-lk-bar-off: #d5d8d4; --uep-lk-over: #f4f4f1; --uep-lk-chosen: #f1f1ed; --uep-lk-range: #fff1b3;
+  --uep-lk-shadow-menu: 0 18px 44px -10px rgba(26, 26, 26, .4);
 
   --uep-ik-max: 1720px;
 }
@@ -883,7 +902,7 @@ body.dark {
   --uep-rt-dim: rgba(255, 255, 255, .6);
   --uep-rt-split: rgba(255, 255, 255, .5);
 
-  --uep-ik-side-told: 200px;      /* the side bar that says what each page shows */
+  --uep-ik-side-told: 192px;      /* the side bar that says what each page shows */
   --uep-ik-switch-off: #74746d;
   --uep-ik-shadow-pill: 0 10px 18px -10px rgba(26, 26, 26, .8);
   --uep-ik-r-nav: 11px;
@@ -894,10 +913,13 @@ body.dark {
    air, green done, amber pending. Ink on the four light steps, white on the two
    dark ones; coverageMapBands.test.js holds every pair at 4.5:1. ---------- */
 :root {
-  --uep-map-air-0: #e3e9fa; --uep-map-air-1: #c0cdf3; --uep-map-air-2: #97abe8; --uep-map-air-3: #7089d8; --uep-map-air-4: #1e40af; --uep-map-air-5: #12276f;
-  --uep-map-done-0: #dff0e9; --uep-map-done-1: #b5dbcc; --uep-map-done-2: #80c1a8; --uep-map-done-3: #459f82; --uep-map-done-4: #0b7a5b; --uep-map-done-5: #054635;
-  --uep-map-pending-0: #fff3cc; --uep-map-pending-1: #ffe07a; --uep-map-pending-2: #f2bb1d; --uep-map-pending-3: #cf8f00; --uep-map-pending-4: #945800; --uep-map-pending-5: #5c3500;
-  --uep-map-hatch: #a9a9a1;
+  --uep-map-air-0: #e5edf1; --uep-map-air-1: #bdd1db; --uep-map-air-2: #86aabb; --uep-map-air-3: #42758e;
+  --uep-map-done-0: #e6f1eb; --uep-map-done-1: #bfdccd; --uep-map-done-2: #8cbfa5; --uep-map-done-3: #3a8060;
+  --uep-map-pending-0: #fbeee7; --uep-map-pending-1: #f6d0bd; --uep-map-pending-2: #eda787; --uep-map-pending-3: #c4582a;
+  --uep-map-done: #3f9b6e;       /* the bars beside the map */
+  --uep-map-pending: #e58a5e;
+  --uep-map-name-edge: rgba(255, 255, 255, .85);
+  --uep-map-hatch: #c4c4bc;
   --uep-map-inner: rgba(255, 255, 255, .4);  /* provinces inside a CRA region */
   --uep-map-key-edge: rgba(26, 26, 26, .1);
 }

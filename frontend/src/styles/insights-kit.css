@@ -1,12 +1,12 @@
 /* ===================================================================
    Insights pages on the UEP design system (UEP-75): the frame (side bar,
-   yellow band, top bar, title row, filters) and the parts a page is built
+   top bar, title row, filters) and the parts a page is built
    from. Components: src/components/insights-kit/ and
    src/shell/InsightsSideBar.jsx. Light only. Every colour, radius and font is
    a token from uep-tokens.css. Rules: docs/design-system.md, "Insights pages".
 
    1. Side bar          5. Totals
-   2. Page and band     6. Charts
+   2. Page              6. Charts
    3. Title row         7. Details drawer, tooltip, states
    4. Cards, board      8. Motion   9. Screen sizes   10. Phone
    =================================================================== */
@@ -74,7 +74,10 @@
 .ik-nav small { margin-left: auto; color: var(--uep-hm-ink); font-size: 13px; font-weight: var(--uep-weight-semibold); font-variant-numeric: tabular-nums; }
 .ik-nav small.is-others { color: var(--uep-hm-sub); font-weight: var(--uep-weight-regular); }
 
-/* ---- 2. Page and band ---- */
+/* The MTN logo, pale, at the foot of every side bar. It gives way when the pages need the room. */
+.ik-side::after { content: ''; flex: 0 1 43px; min-height: 0; width: 84px; margin: auto 0 8px 9px; background: url('../assets/mtn.svg') 0 100% / 84px 43px no-repeat; opacity: .2; }
+
+/* ---- 2. Page ---- */
 .uep-shell-main.is-framed { background: var(--uep-hm-ground); }
 .ik-page {
   --top: 51px;
@@ -88,7 +91,7 @@
   min-height: 0;
   display: grid;
   grid-template-rows: var(--top) minmax(0, 1fr);
-  background: var(--uep-hm-ground);
+  background: var(--uep-hm-fade) var(--uep-hm-ground);
   color: var(--uep-hm-ink);
   font: var(--uep-weight-regular) 13px/18px var(--uep-font-text);
   -webkit-font-smoothing: antialiased;
@@ -105,13 +108,11 @@
 .ik-drawer-root :is(h2, .ik-villages li):focus-visible, .ik-drawer-root .ik-drawer-body:focus-visible { outline: 0; }
 .ik-drawer-root .ik-drawer-body:focus-visible { box-shadow: inset 0 0 0 2px var(--uep-hm-ink); }
 
-.ik-band { position: absolute; z-index: -1; inset: 0 0 auto; height: calc(var(--top) + 106px); }
-.ik-band::before { content: ''; position: absolute; inset: 0 11px -14px; border-radius: var(--uep-hm-r-band); background: var(--uep-hm-soft); }
-.ik-band > div { position: absolute; inset: 0; border-radius: var(--uep-hm-r-band); background: var(--uep-ik-band); overflow: hidden; }
-
 .ik-top.uep-chrome {
   --uep-search-fill: var(--uep-hm-card);
   --uep-search-fill-hover: var(--uep-hm-card);
+  --uep-hm-pale: var(--uep-hm-ground-over);
+  --uep-ik-field: var(--uep-hm-card);
   --uep-chrome-focus-halo: var(--uep-hm-pale);
   --uep-accent-tint: var(--uep-hm-soft);
   position: relative;
@@ -539,7 +540,7 @@ button.ik-chip { display: flex; align-items: center; gap: 5px; min-width: 0; hei
 
 .ik-drawer-root { position: fixed; z-index: 60; inset: 0; color: var(--uep-hm-ink); font: var(--uep-weight-regular) 13px/18px var(--uep-font-text); }
 .ik-scrim { position: absolute; inset: 0; background: var(--uep-hm-scrim); animation: ik-fade 200ms; }
-.ik-drawer { position: absolute; inset: 10px 10px 10px auto; width: min(384px, 100% - 19px); display: flex; flex-direction: column; overflow: hidden; border-radius: var(--uep-hm-r-sheet); background: var(--uep-hm-card); box-shadow: var(--uep-hm-shadow); animation: ik-side-in var(--uep-mo-sheet) var(--uep-ease-calm); }
+.ik-drawer { position: absolute; inset: 10px 10px 10px auto; width: min(384px, 100% - 19px); display: flex; flex-direction: column; overflow: hidden; border-radius: var(--uep-hm-r-sheet); background: var(--uep-hm-card); box-shadow: var(--uep-hm-shadow); animation: ik-side-in var(--uep-mo-sheet) var(--uep-ease-sheet); }
 .ik-drawer > header { display: flex; align-items: flex-start; gap: 10px; padding: 16px 13px 10px 19px; }
 .ik-drawer > header > div { flex: 1; min-width: 0; }
 .ik-drawer h2 { font-size: 16px; line-height: 23px; }
@@ -600,19 +601,28 @@ button.ik-chip { display: flex; align-items: center; gap: 5px; min-width: 0; hei
 .ik-failed b { color: var(--uep-hm-ink); font-size: 14px; line-height: 20px; }
 .ik-failed .ik-main-button { margin-top: 6px; }
 
-/* ---- 8. Motion (UEP-97): one entrance, over in --uep-mo-enter; the band stays
-   still. When the figures change, bars go from the old length to the new one. ---- */
+/* ---- 8. Motion (UEP-97): one entrance, over in --uep-mo-enter; nothing
+   else moves. When the figures change, bars go from the old length to the new one. ---- */
 @keyframes ik-open { from { opacity: 0; transform: translateY(-5px); } }
 @keyframes ik-side-in { from { opacity: 0; transform: translateX(19px); } }
 @keyframes ik-side-out { to { opacity: 0; transform: translateX(19px); } }
 @keyframes ik-fade-out { to { opacity: 0; } }
 @keyframes ik-fade { from { opacity: 0; } }
 @keyframes ik-pulse { from { opacity: .5; } }
-@keyframes ik-rise { from { opacity: 0; transform: translateY(8px); } }
+@keyframes ik-rise { from { opacity: 0; transform: translateY(4px); } }
 @keyframes ik-grow { from { transform: scaleY(0); } }
 @keyframes ik-growx { from { transform: scaleX(0); } }
 @keyframes ik-wipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
 @keyframes ik-tap { 0% { opacity: 0; transform: scale(.6); } }
+
+/* The grey boxes of a page come only when the answer takes longer than a blink. */
+.ik-page .ik-bones { animation: ik-fade 140ms 220ms backwards; }
+/* A press answers at once. */
+:is(.ik-icon-button, .ik-avatar, .uep-bell, .ik-words button, .wk-tabs button, .ax-tabs button, .hd-chip, .uh-tile) {
+  transition: background-color var(--uep-hm-fast), color var(--uep-hm-fast), box-shadow var(--uep-hm-fast), opacity var(--uep-hm-fast), scale var(--uep-mo-press) var(--uep-ease-calm);
+  &:active { scale: .97; }
+}
+html[data-uep-motion='reduce'] * { scale: none; }
 
 .is-leaving :is(.ik-drawer, .hd-panel, .adm-sheet) { animation: ik-side-out var(--uep-mo-sheet-out) var(--uep-ease-calm) forwards; }
 .is-leaving :is(.ik-scrim, .hd-scrim), .adm-scrim.is-leaving { animation: ik-fade-out var(--uep-mo-sheet-out) forwards; }
@@ -690,7 +700,6 @@ html[data-uep-motion='reduce'] :is(.ik-side, .ik-page, .ik-drawer-root, .ik-tip)
    starts right under it. On a phone the title row is in the page. ---- */
 @media (min-width: 768px) {
   .ik-page {
-    .ik-band { height: calc(var(--top) + 42px); }
     .ik-head { flex: 1 1 auto; min-width: 0; }
     .ik-head h1 { font-size: 22px; line-height: 28px; }
     .ik-head .ik-titled h1 { font-size: 20px; line-height: 23px; }
@@ -733,12 +742,10 @@ html[data-uep-motion='reduce'] :is(.ik-side, .ik-page, .ik-drawer-root, .ik-tip)
 
 /* ---- 10. Tablet and phone: the page scrolls and the cards stack. ---- */
 @media (max-width: 1180px) {
-  .ik-band { height: calc(var(--top) + 144px); }
   .ik-stage > * { flex-shrink: 0; }
   .ik-page { grid-template-rows: auto minmax(0, 1fr); }
   .ik-page .ik-top.uep-chrome { flex-wrap: wrap; justify-content: flex-end; padding-block: 10px; }
   .ik-page .ik-head { order: 1; flex: 1 0 100%; }
-  .ik-page .ik-band { height: 192px; }
   .ik-table table { min-width: 576px; }
   .ik-head { flex-wrap: wrap; height: auto; }
   .ik-filters { flex-wrap: wrap; width: 100%; margin-left: 0; }
@@ -749,3 +756,57 @@ html[data-uep-motion='reduce'] :is(.ik-side, .ik-page, .ik-drawer-root, .ik-tip)
   .ik-card.is-trend header .ik-legend { order: 1; width: 100%; margin-left: 0; }
   .ik-board { flex: none; grid-template: 272px 208px 224px / minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: 'trend trend' 'month wait' 'why why'; }
 }
+
+/* ---- The calm look of the Insights pages (UEP-124): small marks of colour in place of icons,
+   tabs with a yellow line, one bar under each total. On the page and on its side panel ---- */
+.is-calm {
+  --uep-ik-air: var(--uep-lk-blue-4); --uep-ik-air-pale: var(--uep-lk-blue-1);
+  --uep-ik-done: var(--uep-hm-yellow); --uep-ik-done-soft: var(--uep-hm-soft);
+  --uep-ik-wait: var(--uep-lk-wait-2); --uep-ik-wait-ink: var(--uep-lk-wait-3);
+  --uep-ik-bad: var(--uep-lk-bad); --uep-ik-bad-pale: var(--uep-lk-bad-pale); --uep-ik-bad-mid: var(--uep-lk-bad-2);
+  --uep-ik-none: var(--uep-lk-bar-off); --uep-ik-rest: var(--uep-lk-rest); --uep-ik-chosen: var(--uep-lk-chosen);
+  --uep-ik-sum: var(--uep-hm-card); --uep-ik-sum-over: var(--uep-lk-over); --uep-ik-sum-line: transparent;
+}
+.is-calm { --uep-ik-max: 1180px; --gap: 12px; }
+@media (min-width: 1700px) {
+  .is-calm { --uep-ik-max: 1440px; } }
+@media (max-height: 700px) {
+  .is-calm { --gap: 9px; } }
+.is-calm .ik-stage { padding-bottom: 14px; }
+.is-calm .ik-card h2 { font-size: 14px; }
+.is-calm .ik-card > header :is(p, .ik-legend, .ik-quiet) { font-size: 12px; }
+.is-calm .ik-legend b { color: var(--uep-hm-ink); }
+.is-calm .ik-card header .ik-legend { margin-left: 14px; }
+.is-calm .ik-key { border-radius: var(--uep-ik-r-line); }
+.is-calm .ik-round { box-shadow: none; background: var(--uep-hm-fill); border-radius: var(--uep-hm-r-chip); width: 28px; height: 28px; }
+.is-calm .is-behind, .is-calm .is-bad, .is-calm .is-rank .is-behind, .im-board .is-behind { color: var(--uep-lk-late); }
+.is-calm .ik-card .ik-words.is-small, .is-calm .gaps-tabs .ik-words.is-small { gap: 20px; }
+.is-calm .ik-card .ik-words.is-small { margin-left: 14px; }
+.is-calm :is(.ik-card, .gaps-tabs, .ik-drawer) .ik-words.is-small button:is(button, :hover, [aria-pressed='true'], [aria-pressed='true']:hover) { position: relative; height: 30px; padding: 0; border-radius: 0; background: none; color: var(--uep-hm-sub); font-weight: 600; }
+.is-calm :is(.ik-card, .gaps-tabs, .ik-drawer) .ik-words.is-small button:is(:hover, [aria-pressed='true'], [aria-pressed='true']:hover) { color: var(--uep-hm-ink); }
+.is-calm :is(.ik-card, .gaps-tabs, .ik-drawer) .ik-words.is-small button::after { content: ''; position: absolute; inset: auto 0 0; height: 3px; border-radius: var(--uep-ik-r-line); background: var(--uep-hm-yellow); transform: scaleX(0); transition: transform 220ms var(--uep-ease-calm); }
+.is-calm :is(.ik-card, .gaps-tabs, .ik-drawer) .ik-words.is-small button[aria-pressed='true']::after { transform: none; }
+.is-calm .ik-words.is-small.is-sliding > i { display: none; }
+.is-calm .ik-total .ik-tile { display: none; }
+.is-calm .ik-total { padding: 9px 16px 11px; justify-content: flex-start; }
+.is-calm .ik-totals { height: auto; }
+.is-calm .ik-total-top { height: auto; }
+.is-calm .ik-total-top > span:last-child { display: block; }
+.is-calm .ik-total-name { display: flex; align-items: center; gap: 7px; margin: 0; line-height: 19px; }
+.is-calm .ik-total-name::before { content: ''; flex: none; width: 10px; height: 10px; border-radius: var(--uep-ik-r-line); background: var(--tone); }
+.is-calm .ik-total-value { height: 28px; margin: 0; overflow: visible; font-size: 12px; line-height: 28px; white-space: nowrap; }
+.is-calm .ik-total-value > span { margin: 0; font-size: 22px; line-height: 28px; letter-spacing: -.02em; }
+.is-calm .ik-total-second { font-size: 12px; margin: 0; }
+.is-calm .ik-total-second b { position: absolute; right: 16px; top: 28px; line-height: 28px; font-size: 15px; }
+.is-calm .ik-share { height: 8px; margin-top: 8px; }
+.is-calm .ik-share :is(.ik-share-rail, .ik-share-part), .is-calm :is(.ik-share-rail, .ik-share-part) { inset: 0; border-radius: var(--uep-ik-r-slim); }
+.is-calm .ik-share-rail { background: var(--uep-ik-rest); }
+.is-calm .ik-share-rail i { border-radius: var(--uep-ik-r-slim); }
+.is-calm .ik-share-head { display: none; }
+.is-calm .ik-sign { top: 31px; left: -8px; box-shadow: none; background: none; color: var(--uep-hm-sub); font: 500 17px/16px var(--uep-font-text); }
+.is-calm .ik-total:hover { --card: var(--uep-lk-over); }
+.st-approvals .ik-total + .ik-total::after, .ik-total-parts .ik-total + .ik-total::after { display: none; }
+.is-calm .ik-total-parts { border: 0; }
+.st-totals .ik-tone-remaining { --tone: var(--uep-ik-wait); }
+.is-calm .ik-lines i, .ik-held i { border-radius: var(--uep-ik-r-line); }
+.is-calm .ik-held b, .is-calm .ik-lines b, .is-calm .st-rank b { font-size: 13px; }

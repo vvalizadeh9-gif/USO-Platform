@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { reducedMotion } from '../lib/motionPreference'
 
 /** As long as --uep-mo-sheet-out. */
-const LEAVE_MS = 180
+const LEAVE_MS = 150
 
 /** Closing a side panel after it has slid out (UEP-97): `close` starts it, the
  * panel's root wears `is-leaving`, and then `onClose` is called.

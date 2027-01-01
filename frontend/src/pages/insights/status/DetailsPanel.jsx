@@ -24,7 +24,7 @@ export default function DetailsPanel({ drill, setDrill, scopeParams, onClose, on
   const path = [{ key: 'root', name: drill.name }, ...steps.map((step) => ({ key: `${step.key}:${step.value}`, name: step.name }))]
   const into = (key, row) => setDrill({ ...drill, path: [...steps, { key, value: row.key, name: row.label }] })
   return (
-    <DetailsDrawer path={path} onClose={onClose} onStep={(i) => setDrill({ ...drill, path: steps.slice(0, i) })}
+    <DetailsDrawer className="is-calm" path={path} onClose={onClose} onStep={(i) => setDrill({ ...drill, path: steps.slice(0, i) })}
       summary={shown ? <Size {...shown} /> : error ? '' : 'Loading…'}
       footer={(
         <DrawerButtons onExport={onExport && (() => onExport(params))} exporting={exporting} back={listing}
@@ -33,7 +33,7 @@ export default function DetailsPanel({ drill, setDrill, scopeParams, onClose, on
       {error && <p role="alert">Could not load the details. <button type="button" className="ik-second-button" onClick={reload}>Try again</button></p>}
       {listing
         ? <VillageList path="/kpi/status/panel/villages" params={params} describe={describer(drill.base)} />
-        : shown && <Breakdown sections={shown.sections} onInto={into} />}
+        : shown && <Breakdown sections={shown.sections.filter(({ key }) => !(key === 'contractor' && drill.base[0].value === 'assigned'))} onInto={into} />}
     </DetailsDrawer>
   )
 }

@@ -20,8 +20,8 @@ function Mark({ row }) {
 const LegendOf = ({ items }) => <span className="cp-legend">{items.map(([look, label]) => <span key={label}><i className={look} />{label}</span>)}</span>
 
 /** How far each contractor is at one step, and how many days they take.
- * @param {{ data: object, step: {key: string, title: string, done: string, days: string}, chosen: number | null }} props */
-export default function ProgressCard({ data, step, chosen }) {
+ * @param {{ data: object, step: {key: string, title: string, done: string, days: string}, chosen: number | null, onChoose: (id: number) => void }} props */
+export default function ProgressCard({ data, step, chosen, onChoose }) {
   const tip = useTip()
   const rows = progressRows(data, step.key)
   const typical = data.steps[step.key].days
@@ -45,12 +45,12 @@ export default function ProgressCard({ data, step, chosen }) {
           <div className="cp-row cp-titles" aria-hidden="true"><span /><span /><b>Done</b><b>Days</b></div>
           <div className="cp-rows">
             {rows.map((row) => (
-              <div key={row.id} role="img" tabIndex={0} aria-label={spoken(row)} className={`cp-row${dim(row)}`} {...tip(facts(row))}>
+              <button key={row.id} type="button" aria-pressed={row.id === chosen} onClick={() => onChoose(row.id)} aria-label={spoken(row)} className={`cp-row${dim(row)}`} {...tip(facts(row))}>
                 <span title={row.name}>{row.name}</span>
                 <Mark row={row} />
                 <b>{showPercent(row.share)}</b>
                 <em className={late(row)}>{days(row.days)}</em>
-              </div>
+              </button>
             ))}
           </div>
       </>

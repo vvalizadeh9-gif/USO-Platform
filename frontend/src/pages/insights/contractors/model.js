@@ -44,8 +44,9 @@ export function overallShare(rows) {
   return percent(rows.reduce((n, r) => n + r.done, 0), rows.reduce((n, r) => n + r.total, 0))
 }
 
-/** Slower than all contractors together. */
-export const isSlow = (days, average) => days != null && average != null && days > average
+/** Slower than all contractors together, by more than a quarter. */
+const SLOW = 1.25
+export const isSlow = (days, average) => days != null && average != null && days > average * SLOW
 
 /** Most late first, then most waiting. */
 export function lateRows(data, step) {

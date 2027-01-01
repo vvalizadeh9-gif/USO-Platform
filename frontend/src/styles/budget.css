@@ -228,3 +228,44 @@
   .bu-span button { padding: 0 8px; }
   .bu-sources > .adm-drop { min-height: 256px; }
 }
+
+/* ---- The calm look (UEP-124) ---- */
+.bu-page .is-linked { background: var(--uep-hm-card); }
+.bu-inside { fill: var(--uep-hm-ink); }
+.bu-account .is-late { background: var(--uep-hm-soft); }
+.bu-page .ik-total-parts .ik-total:first-child { --tone: var(--uep-bu-depreciated); }
+.bu-moved.is-on > .bu-lane { fill: var(--uep-bu-now); }
+.bu-account { scrollbar-width: none; }
+.bu-account .is-late { background: var(--uep-bu-now); }
+.ik-page .bu-pick { gap: 20px; }
+.ik-page .bu-pick button:is(button, :hover, [aria-pressed='true']) { min-width: 0; height: 30px; padding: 0; border-radius: 0; background: none; color: var(--uep-hm-sub); box-shadow: none; }
+.ik-page .bu-pick button:is(:hover, [aria-pressed='true']) { color: var(--uep-hm-ink); }
+.ik-page .bu-pick button[aria-pressed='true'] { box-shadow: inset 0 -3px var(--uep-hm-yellow); }
+.cp-done, .cp-miss { width: min(26px, 100%); margin-inline: auto; }
+.cp-plot em { left: -12px; right: -12px; }
+.bu-page .bu-account { grid-template-columns: minmax(0, 1fr); overflow: visible; }
+.bu-page .bu-account .is-end { margin-inline: -6px; }
+
+.bu-says { color: var(--uep-lk-late); font-weight: 600; }
+.bu-rules { position: absolute; z-index: 20; top: calc(100% + 6px); right: 0; width: 264px; padding: 14px 16px; border-radius: var(--uep-hm-r-card); background: var(--uep-hm-card); box-shadow: 0 18px 44px -10px rgba(26, 26, 26, .4); }
+.bu-rules fieldset { margin: 0; padding: 0; border: 0; }
+.bu-rules fieldset + fieldset { margin-top: 12px; }
+.bu-rules legend { padding: 0 0 4px; font-size: 12px; font-weight: 600; }
+.bu-rules label { display: flex; align-items: center; gap: 8px; min-height: 30px; font-size: 13px; cursor: pointer; }
+.bu-rules input { accent-color: var(--uep-hm-ink); }
+.mv-own > *, .mv-in > * { animation: none; }
+.mv-own, .mv-in { transform-box: fill-box; transform-origin: 50% 100%; animation: bu-up 260ms var(--t) cubic-bezier(.22, 1, .36, 1) backwards; }
+.mv-in { animation-duration: 240ms; }
+.mv-out { animation: mv-show 200ms var(--t) backwards; }
+.bu-flow.mv-flow { clip-path: inset(-2px); animation: mv-go 300ms var(--t) cubic-bezier(.45, 0, .3, 1) backwards; transition: opacity 200ms; opacity: .32; }
+.bu-flow.mv-flow.is-back { animation-name: mv-return; }
+.bu-flow.mv-flow.is-on { opacity: .8; }
+@keyframes mv-go { from { clip-path: inset(-2px 102% -2px -2px); } }
+@keyframes mv-return { from { clip-path: inset(-2px -2px -2px 102%); } }
+@keyframes mv-show { from { opacity: 0; transform: translateY(4px); } }
+.mv-light { fill: none; stroke: var(--uep-hm-card); stroke-linecap: round; stroke-dasharray: 14 200; stroke-dashoffset: 16; opacity: 0; pointer-events: none; animation: mv-light 900ms 150ms ease-in-out 2; }
+@keyframes mv-light { 0% { stroke-dashoffset: 16; opacity: 0; } 15%, 85% { opacity: .85; } 100% { stroke-dashoffset: -100; opacity: 0; } }
+.ik-page .mv-again { height: 30px; padding: 0 12px; border: 0; border-radius: var(--uep-hm-r-chip); background: var(--uep-hm-fill); font-weight: 600; }
+.ik-page .mv-again:hover { background: var(--uep-ik-chosen); }
+[data-uep-motion='reduce'] :is(.mv-own, .mv-in, .mv-out, .mv-flow, .mv-light) { animation: none; }
+[data-uep-motion='reduce'] .mv-again { display: none; }

@@ -48,6 +48,7 @@ export default function MapPage() {
   return (
     <InsightsPage
       title="Map"
+      className="is-calm"
       switcher={<WordSwitch label="Map of" options={layerWords(view.layers)} value={layer.key} onChange={view.setLayer} />}
       filters={(
         <>
@@ -69,7 +70,7 @@ export default function MapPage() {
 }
 
 function Board({ model, view, paused, onOpen }) {
-  const { layer, measure, data, rows, max, names, unplaced, place, total } = model
+  const { layer, measure, data, rows, scale, names, unplaced, place, total } = model
   const { choose } = view
   const [near, setNear] = useState(null)
   const [band, setBand] = useState(null)
@@ -84,7 +85,7 @@ function Board({ model, view, paused, onOpen }) {
   const shared = { layer, measure, rows, chosen, near, onChoose: choose, onNear: setNear }
   return (
     <div className="im-board" data-testid="map-page">
-      <CoverageMap {...shared} max={max} band={band} notes={<DriftNote provinces={data.provinces} />}
+      <CoverageMap {...shared} scale={scale} band={band} notes={<DriftNote provinces={data.provinces} />}
         onBand={(i) => setBand((now) => (now === i ? null : i))} />
       <PlaceCard layer={layer} layers={view.layers} place={place} data={data} shapes={rows.length} names={names}
         persian={layer.shape === 'province' ? place?.id : undefined} onLayer={view.setLayer} onClear={() => choose(null)} onOpen={onOpen} />

@@ -2,6 +2,8 @@ import CountUp from '../../components/insights/CountUp'
 import StatusIcon from '../../components/insights-kit/StatusIcon'
 import { inT, inT2 } from './model'
 
+const OF_ACCEPTED = ['Depreciated', 'To depreciate']
+
 /** One total card of the top row. `share` fills its bar, in percent. */
 export function Total({ tone, icon, name, value, second, share, sign, className = '' }) {
   const move = { transform: `translateX(${Math.min(100, share) - 100}%)` }
@@ -15,7 +17,7 @@ export function Total({ tone, icon, name, value, second, share, sign, className 
           <span className="ik-total-value"><CountUp value={value} duration={900} format={inT} /> T</span>
         </span>
       </span>
-      <span className="ik-total-second">{second}</span>
+      <span className="ik-total-second">{second}{icon !== 'remaining' && <b title={OF_ACCEPTED.includes(name) ? 'of accepted' : 'of allocated'}>{Math.round(share)}%</b>}</span>
       <span className="ik-share" aria-hidden="true">
         <span className="ik-share-rail"><i style={move} /></span>
         <span className="ik-share-head"><span style={move}><i /></span></span>

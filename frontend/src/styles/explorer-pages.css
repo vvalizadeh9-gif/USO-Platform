@@ -13,7 +13,8 @@
 :is(.xp-page, .xp-panel) small { font-size: 13px; }
 :is(.xp-page, .xp-panel) mark { border-radius: var(--uep-ik-r-slim); background: var(--uep-hm-pale); color: inherit; }
 .uep-shell .xp-page :is(input, [tabindex='0']):focus-visible { outline: 3px solid var(--uep-hm-ink); outline-offset: 2px; }
-.xp-top .ik-brand { margin: 0 6px 0 0; padding: 0; }
+.xp-top .ik-brand { flex: none; margin: 0 6px 0 0; padding: 0; border-radius: var(--uep-hm-r-chip); }
+.ik-brand-logo { width: 58px; height: 32px; border-radius: var(--uep-hm-r-chip); background: url('../assets/mtn.svg') 50% / 48px auto no-repeat var(--uep-mtn-yellow); }
 .xp-title { flex: 1 1 auto; min-width: 0; }
 /* The search keeps a small place in the row and opens over the filters. */
 .xp-search { position: relative; z-index: 8; flex: none; width: 176px; height: 32px; }

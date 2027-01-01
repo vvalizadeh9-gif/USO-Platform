@@ -264,6 +264,7 @@ export function describer(base) {
   return (village) => ({
     code: village.village_id,
     site: village.site_id,
+    to: village.work_item_id ? `/explorer/sites/${village.work_item_id}` : undefined,
     days: stop ? village[`${stop}_days`] : null,
     note: stop ? village[`${stop}_reason`] ?? village[`${stop}_status`] : standing(village),
   })

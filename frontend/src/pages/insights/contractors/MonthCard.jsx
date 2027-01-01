@@ -2,11 +2,11 @@ import { useTip } from '../../../components/insights-kit/tip'
 import StepCard from './StepCard'
 import { monthRows } from './model'
 
-/** Twelve months of one step: done, what the plan still missed, and the plan
+/** The recorded months of one step, at most twelve: done, what the plan still missed, and the plan
  * as a line. */
 export default function MonthCard({ data, step, chosen, name }) {
   const tip = useTip()
-  const rows = monthRows(data, step.key, chosen)
+  const every = monthRows(data, step.key, chosen), rows = every.filter((r) => r.done != null)
   const top = Math.max(1, ...rows.map((r) => Math.max(r.done ?? 0, r.plan ?? 0)))
   const at = (n) => (n / top) * 100
   // The line breaks at a month without a plan.
@@ -17,9 +17,9 @@ export default function MonthCard({ data, step, chosen, name }) {
     return `${path}${rows[i - 1]?.plan == null ? `M${x} ${y}` : `L${x} ${y}`}`
   }, '')
   return (
-    <StepCard title={step.title} sub={<span className="cp-legend"><span><i className="is-done" />Done</span><span><i className="is-miss" />Missed</span><span><i className="is-plan" />Plan</span></span>} beside={<p className="cp-who" title={name}>{name}</p>}>
-      <div className="cp-months">
-        <svg viewBox="0 0 1200 100" preserveAspectRatio="none" aria-hidden="true"><path vectorEffect="non-scaling-stroke" d={line} /></svg>
+    <StepCard title={step.title} sub={<span className="cp-legend"><span><i className="is-done" />Done</span><span><i className="is-miss" />Missed</span><span><i className="is-plan" />Plan</span>{rows.length > 0 && rows.length < every.length && <span>Recorded since {rows[0].title}</span>}</span>} beside={<p className="cp-who" title={name}>{name}</p>}>
+      <div className="cp-months" style={{ '--n': rows.length }}>
+        <svg viewBox={`0 0 ${rows.length * 100} 100`} preserveAspectRatio="none" aria-hidden="true"><path vectorEffect="non-scaling-stroke" d={line} /></svg>
         {rows.map((row) => (
           <div key={row.key} role="img" tabIndex={0} className={`cp-month${row.open ? ' is-open' : ''}`}
             aria-label={`${row.title}: ${row.done == null ? 'not recorded' : `${row.done} done`}${row.plan == null ? '' : `, plan ${row.plan}`}`}

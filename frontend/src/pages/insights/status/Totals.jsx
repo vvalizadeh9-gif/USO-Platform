@@ -9,8 +9,9 @@ export default function Totals({ chain, own, slim, onOpen }) {
   const tipOf = useTip()
   const totals = totalsOf(chain, own)
   if (slim) return <TotalsLine totals={totals} onOpen={onOpen} />
-  const card = ({ key, approval, tip, ...props }) => (
-    <TotalCard key={key} data-testid={`total-${key}`} className={approval ? '' : 'is-lead'} {...props} {...(tip && tipOf(tip))}
+  const of = { on_air: 'of all', dt_done: own ? 'of your sites' : 'of on air', ict_approved: 'of tested' }
+  const card = ({ key, approval, tip, second, ...props }) => (
+    <TotalCard second={<>{second}{of[key] && <span className="sn-of">{of[key]}</span>}</>} key={key} data-testid={`total-${key}`} className={approval ? '' : 'is-lead'} {...props} {...(tip && tipOf(tip))}
       onClick={() => onOpen({ name: props.name, base: [{ key: 'col', value: key }] })} />
   )
   const lead = totals.filter((total) => !total.approval)

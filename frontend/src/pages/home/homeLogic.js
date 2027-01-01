@@ -5,16 +5,6 @@ import { formatNumber } from '../../lib/numbers'
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`
 
-/** "Saturday, 10 October 2026", in the viewer's own time zone. */
-export function englishDate(date = new Date()) {
-  return new Intl.DateTimeFormat('en-GB', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  }).format(date)
-}
-
 /** Good morning (05–11), afternoon (12–17), evening otherwise; local time. */
 export function greeting(date = new Date()) {
   const h = date.getHours()

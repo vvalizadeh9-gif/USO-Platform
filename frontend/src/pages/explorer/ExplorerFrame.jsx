@@ -1,13 +1,11 @@
 import { useState } from 'react'
 import { Link, Outlet, useMatch, useSearchParams } from 'react-router-dom'
-import BandWaves from '../../components/band/BandWaves'
 import DetailsDrawer from '../../components/insights-kit/DetailsDrawer'
 import Glyph from '../../components/insights-kit/Glyph'
 import { TipProvider } from '../../components/insights-kit/tip'
 import { useFileExport } from '../../components/insights-kit/useFileExport'
 import NotificationCenter from '../../components/NotificationCenter'
 import { useFillPage } from '../../components/pageMode'
-import UepMark from '../../components/UepMark'
 import RecentActions from '../../components/work/RecentActions'
 import { WorkProvider } from '../../components/work/WorkContext'
 import { useAuth } from '../../context/AuthContext'
@@ -53,7 +51,7 @@ function TopBar({ placeRef, onHistory }) {
   return (
     <header className="ik-top uep-chrome xp-top" data-testid="explorer-top-bar">
       <Link to="/home" className="ik-brand" aria-label="UEP Home">
-        <UepMark size={36} bare />
+        <i className="ik-brand-logo" aria-hidden="true" />
       </Link>
       <div ref={placeRef} className="xp-title" />
       <ExplorerSearch />
@@ -66,7 +64,7 @@ function TopBar({ placeRef, onHistory }) {
 }
 
 /**
- * The frame of Explorer's two pages (UEP-81, UEP-91): the yellow band under one
+ * The frame of Explorer's two pages (UEP-81, UEP-91): one
  * row with the page's title and filters (TitleRow) and Explorer's own search.
  * No side bar. It stays while the person goes from the list to a site and
  * back, so the search keeps the keyboard.
@@ -86,7 +84,6 @@ export default function ExplorerFrame() {
     <WorkProvider>
      <TipProvider>
       <div className="ik-page xp-page is-full">
-        <div className="ik-band" aria-hidden="true"><div><BandWaves once /></div></div>
         <TopBar placeRef={setPlace} onHistory={() => show('history')} />
         <div className="ik-stage"><Outlet context={place} /></div>
       </div>

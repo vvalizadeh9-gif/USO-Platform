@@ -14,11 +14,11 @@ export function useMapModel(data, view) {
   const { layer, layers, isContractor, measure, place: placeId } = view
   return useMemo(() => {
     if (!data) return null
-    const { rows, max } = rowsFor(data, layer, measure)
+    const { rows, scale } = rowsFor(data, layer, measure)
     const whole = figuresOf(data.total, layer.key)
     const names = namesOf(data.scoped, isContractor)
     return {
-      layer, layers, measure, data, rows, max, names,
+      layer, layers, measure, data, rows, scale, names,
       unplaced: unplacedRows(data, layer, measure),
       place: rows.find((r) => r.id === placeId) ?? null,
       total: { name: names.national, count: whole[measure.state], rate: measure.state === 'pending' ? whole.pendingRate : whole.rate },

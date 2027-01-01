@@ -129,14 +129,11 @@
 .uep-home-page {
   position: relative;
   flex: 1 0 auto;
-  background: var(--uep-hm-ground);
+  background: var(--uep-hm-sunrise) 0 0 / 100% 340px no-repeat var(--uep-hm-ground);
   color: var(--uep-hm-ink);
   font: var(--uep-weight-regular) var(--uep-hm-t-text) / 16px var(--uep-font-text);
 }
 /* The yellow band: a paler layer 18px below it, then the band with its arcs. */
-.uh-band { position: absolute; inset: 0 0 auto; height: var(--uep-hm-band); }
-.uh-band::before { content: ''; position: absolute; inset: 0 11px -14px; border-radius: var(--uep-hm-r-band); background: var(--uep-hm-pale); }
-.uh-band-fill { position: absolute; inset: 0; border-radius: var(--uep-hm-r-band); background: var(--uep-hm-yellow); overflow: hidden; }
 
 .uh-page {
   --uh-row: var(--uep-hm-row);
@@ -178,16 +175,10 @@
   font-family: var(--uep-font-text);
 }
 .uh-spacer { flex: 1; }
-.uh-brand {
-  display: flex;
-  align-items: center;
-  gap: var(--uep-space-12);
-  margin-right: var(--uep-space-8);
-  border-radius: var(--uep-hm-r-tile);
-  color: inherit;
-  font: var(--uep-weight-semibold) 14px/20px var(--uep-font-title);
-  text-decoration: none;
-}
+.uh-brand { flex: none; display: flex; align-items: center; gap: var(--uep-space-12); border-radius: var(--uep-hm-r-chip); color: inherit; text-decoration: none; }
+.uh-brand::before { content: ''; width: 66px; height: 34px; background: url('../assets/mtn.svg') 50% / contain no-repeat; }
+.uh-brand h1 { padding-left: var(--uep-space-12); border-left: 1px solid var(--uep-hm-brand-line); font: var(--uep-weight-semibold) 20px/28px var(--uep-font-title); letter-spacing: -0.01em; }
+.uh-scope { font-size: var(--uep-hm-t-sub); line-height: 16px; }
 .uh-top .uep-search-zone.is-compact .uep-search { width: 192px; height: var(--uep-hm-control); border-radius: var(--uep-hm-r-box); }
 .uh-top .uep-search-zone.is-compact .uep-search.is-open { width: 336px; }
 .uh-top :is(.uh-icon-btn, .uep-icon-btn, .uh-avatar) {
@@ -209,13 +200,7 @@
 .uh-top .uh-avatar:hover { background: var(--uep-hm-ink-over); }
 .uh-top .uep-pop { top: calc(100% - 4px); right: 0; }
 
-/* ---- Greeting ---- */
-.uh-hello { grid-column: 1 / -1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 13px; }
-.uh-hello h1 { font: var(--uep-weight-semibold) var(--uep-hm-t-title) / 26px var(--uep-font-title); letter-spacing: -0.025em; }
-.uh-hello h1 i { display: inline-block; font-style: normal; }
-.uh-hello p { font-size: var(--uep-hm-t-sub); line-height: 16px; }
-
-/* ---- Numbers: a clear box; the band and its arcs show through. ---- */
+/* ---- Numbers: one white box. ---- */
 .uh-numbers { grid-column: 1 / -1; grid-row: 2; display: grid; grid-template-columns: var(--uh-cols); gap: var(--uep-space-16); margin-bottom: 11px; }
 .uh-glass {
   display: grid;
@@ -226,9 +211,8 @@
   min-height: 42px;
   padding: 4px;
   border-radius: var(--uep-hm-r-box);
-  background: var(--uep-hm-glass);
-  box-shadow: inset 0 0 0 1px var(--uep-hm-glass-line);
-  backdrop-filter: blur(5px);
+  background: var(--uep-hm-card);
+  box-shadow: var(--uep-ik-shadow);
 }
 .uh-glass.is-own { grid-column: 1 / 4; grid-template-columns: repeat(3, minmax(0, 1fr)); } /* a number keeps its place when another is zero */
 .uh-glass.is-all { grid-column: 1 / -1; place-items: center; }
@@ -248,10 +232,10 @@
   cursor: pointer;
   transition: background-color var(--uep-hm-fast);
 }
-.uh-number:hover { background: var(--uep-hm-glass-over); }
-/* Late is the number to act on, so it alone is white and red. A chosen filter
+.uh-number:hover { background: var(--uep-hm-fill); }
+/* Late is the number to act on, so it alone is red. A chosen filter
    is ink; To do, the whole, stays quiet. */
-.uh-number[data-hot] { background: var(--uep-hm-card); }
+.uh-number[data-hot] { background: var(--uep-hm-late-over); }
 .uh-number[data-hot] b { color: var(--uep-hm-late); }
 .uh-number[aria-pressed='true']:not([data-status='all']) { background: var(--uep-hm-ink); color: var(--uep-hm-card); }
 .uh-number[aria-pressed='true'][data-hot] b { color: inherit; }
@@ -289,7 +273,7 @@
 .uh-page:has(.uh-cards > :only-child, [data-card='region']) .uh-card { flex: none; align-self: start; width: 100%; }
 /* Monthly plan has the least to show, so it is the narrow one. */
 .uh-cards:has(> :nth-child(3):last-child) { grid-template-columns: 11fr 11fr 8fr; }
-.uh-card { background: var(--uep-hm-card); border-radius: var(--uep-hm-r-card); box-shadow: var(--uep-hm-shadow); overflow: hidden; }
+.uh-card { background: var(--uep-hm-card); border-radius: var(--uep-hm-r-card); box-shadow: 0 8px 19px -10px var(--uep-hm-card-shade); overflow: hidden; }
 .uh-work-card { display: flex; flex-direction: column; padding-bottom: 6px; }
 .uh-card-head { display: flex; align-items: center; gap: clamp(5px, 2vw - 15px, 11px); min-height: 54px; padding: 0 var(--uep-space-16); }
 .uh-card-head > div { flex: 1; min-width: 0; }
@@ -421,10 +405,8 @@
 /* ---- Motion: one entrance, then only the count that changed. Every
    entrance fills backwards only, so no card keeps a transform. ---- */
 @keyframes uh-rise { from { opacity: 0; transform: translateY(var(--uep-hm-rise)); } }
-@keyframes uh-word { from { opacity: 0; transform: translateY(0.35em); } }
 @keyframes uh-fade { from { opacity: 0; } }
 @keyframes uh-pulse { from { opacity: 0.5; } }
-.uh-hello h1 i { animation: uh-word var(--uep-mo-enter) calc(var(--i) * 30ms) var(--uep-ease-calm) backwards; }
 .uh-numbers { animation: uh-fade var(--uep-mo-enter) backwards; }
 .uh-cards > .uh-card, .uh-work > .uh-card, .uh-app-list { animation: uh-rise var(--uep-mo-enter) calc(var(--i, 0) * 20ms) var(--uep-ease-calm) backwards; }
 .uh-row .uh-count { animation: uh-fade 240ms; }
@@ -461,7 +443,7 @@
   box-shadow: var(--uep-home-drawer-shadow);
   color: var(--uep-text);
   font-variant-numeric: tabular-nums;
-  animation: ik-side-in var(--uep-mo-sheet) var(--uep-ease-calm) backwards;
+  animation: ik-side-in var(--uep-mo-sheet) var(--uep-ease-sheet) backwards;
 }
 @keyframes hd-row { from { opacity: 0; transform: translateX(8px); } }
 .hd-head { padding: var(--uep-space-16) var(--uep-space-20) 11px; border-bottom: var(--uep-border-width) solid var(--uep-border); }

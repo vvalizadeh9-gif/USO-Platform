@@ -9,7 +9,7 @@ export default function LateDrawer({ data, step, id, onClose }) {
   const most = Math.max(1, ...row.bands)
   const what = step.key === 'dt' ? 'sites' : 'villages'
   return (
-    <DetailsDrawer className="cp-drawer" path={[{ key: `${step.key}-${id}`, name }]} onStep={() => {}} onClose={onClose}
+    <DetailsDrawer className="is-calm cp-drawer" path={[{ key: `${step.key}-${id}`, name }]} onStep={() => {}} onClose={onClose}
       summary={`${step.title}: ${row.late} of ${row.waiting} waiting ${what} are over ${data.late_after} days`}>
       <div className="cp-bands">
         {BANDS.map((label, i) => (

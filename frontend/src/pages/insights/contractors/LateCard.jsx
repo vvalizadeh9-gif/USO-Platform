@@ -6,7 +6,7 @@ import { lateRows } from './model'
 export default function LateCard({ data, step, chosen, onOpen }) {
   const rows = lateRows(data, step.key)
   const most = Math.max(1, ...rows.map((r) => r.waiting))
-  const sub = `${step.key === 'dt' ? 'Sites' : 'Villages'} waiting${step.key === 'both' ? ' for one or both' : ''}. Red: more than ${data.late_after} days.`
+  const sub = `${step.key === 'dt' ? 'Sites' : 'Villages'} waiting${step.key === 'both' ? ' for one or both' : ''}. Dark: more than ${data.late_after} days.`
   return (
     <StepCard title={step.title} sub={sub}>
       <div className="cp-rows">
