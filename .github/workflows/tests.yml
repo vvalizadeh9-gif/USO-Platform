@@ -234,14 +234,13 @@ jobs:
           pip install pytest httpx
 
       # The weekly copy (UEP-98) is tested with the PostgreSQL tools that the
-      # image ships. The runner has newer ones, and what those write, the
-      # server (16) refuses.
+      # image ships, not the runner's own.
       - name: Take PostgreSQL's tools from the image
         run: |
           docker build --target postgres -t pgtools - < backend/Dockerfile
           docker create --name pgtools pgtools
           sudo docker cp pgtools:/opt/pgtools /opt/pgtools
-          LD_LIBRARY_PATH=/opt/pgtools/lib /opt/pgtools/pg_restore --version
+          for v in 16 18; do LD_LIBRARY_PATH=/opt/pgtools/$v/lib /opt/pgtools/$v/pg_restore --version; done
 
       # One process for each file, so each starts like the application does, and
       # two at a time, each lane with a database of its own.
@@ -264,6 +263,18 @@ jobs:
           export -f one_file
           ls tests/test_*.py | awk -v p="$PART" 'NR % 2 == p - 1' |
             xargs -P 2 --process-slot-var=LANE -I{} bash -c 'one_file {}'
+
+      # The cluster's database is PostgreSQL 18: a copy is made and put back there too.
+      - name: The weekly copy on PostgreSQL 18
+        if: matrix.part == 1
+        working-directory: backend
+        env:
+          APP_ENV: development
+          UEP_TEST_SUITE_URL: postgresql+psycopg://uep:uep_test_password@localhost:5433/uep_suite
+        run: |
+          docker run -d -p 5433:5432 -e POSTGRES_USER=uep -e POSTGRES_PASSWORD=uep_test_password -e POSTGRES_DB=uep_suite postgres:18-alpine
+          until pg_isready -h localhost -p 5433 -U uep -d uep_suite; do sleep 1; done
+          python -m pytest -q tests/test_backup_files.py
 
   # UEP-23. Renders deploy/k8s/, validates it for the cluster's Kubernetes
   # version, and checks it against prd-uep's quota, LimitRange and forbidden
