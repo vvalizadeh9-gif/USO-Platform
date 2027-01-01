@@ -62,8 +62,8 @@ const health = () => ({
   usage: { active_today: 37, failed_logins_24h: 2, errors_24h: 0, series_14d: Array.from({ length: 14 }, (_, i) => ({ day: ago(13 - i).slice(0, 10), active_users: 20 + (i % 5) * 3 })) },
 })
 
-/** The copy of a night, `n` nights ago. */
-const copyOf = (n, more) => ({ filename: `uep-night-${n}.uepcopy`, status: 'ready', nightly: true, made_by: null, size_bytes: 5.84e9 - n * 3.1e7, documents: 412 - n * 2, missing: 0, made_at: n ? new Date(new Date().setHours(2, 4, 0, 0) - n * DAY).toISOString() : new Date(new Date().setHours(2, 4, 0, 0)).toISOString(), expires_at: ago(n - 7), ...more })
+/** The copy of a week, `n` weeks ago. */
+const copyOf = (n, more) => ({ filename: `uep-week-${n}.uepcopy`, status: 'ready', nightly: true, made_by: null, size_bytes: 5.84e9 - n * 3.1e7, documents: 412 - n * 2, missing: 0, made_at: n ? new Date(new Date().setHours(2, 4, 0, 0) - n * 7 * DAY).toISOString() : new Date(new Date().setHours(2, 4, 0, 0)).toISOString(), expires_at: ago(7 * n - 14), ...more })
 
 export class AdminServer {
   constructor() {
@@ -85,7 +85,7 @@ export class AdminServer {
     this.comparisons = []
     this.sites = []
     this.sent = []
-    this.backups = [1, 2, 3].map((n) => copyOf(n - 1, { id: 4 - n, downloaded_at: n === 1 ? null : ago(n - 1) }))
+    this.backups = [0, 1].map((n) => copyOf(n, { id: 3 - n, downloaded_at: n ? ago(7 * n) : null }))
     this.copyPassword = { set_by: 'Mina Rahimi', set_at: ago(9) }
     this.putBack = null
   }
@@ -206,7 +206,7 @@ export class AdminServer {
         for (const f of this.backups) if (f.status === 'making' && f.asked++ > 0) f.status = 'ready'
         const next = { checking: 'replacing', replacing: 'done' }[this.putBack?.status]
         if (next && this.putBack.asked++ > 1) Object.assign(this.putBack, { status: next, asked: 0 })
-        return { available: true, keep_days: 7, night_hour: 2, files: this.backups, password: this.copyPassword, restore: this.putBack, restore_phrase: 'REPLACE EVERYTHING', restore_part_bytes: 8388608 }
+        return { available: true, keep_days: 14, every: 'Saturday after 02:00', files: this.backups, password: this.copyPassword, restore: this.putBack, restore_phrase: 'REPLACE EVERYTHING', restore_part_bytes: 8388608 }
       }
       case 'PUT /admin/backup-files/password': this.copyPassword = { set_by: 'Mina Rahimi', set_at: ago(0) }; return {}
       case 'POST /admin/backup-files': this.backups.unshift(copyOf(0, { id: 100 + this.backups.length, nightly: false, made_by: 'Mina Rahimi', status: 'making', asked: 0, downloaded_at: null })); return { id: this.backups[0].id }

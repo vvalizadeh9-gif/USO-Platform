@@ -124,7 +124,7 @@ store_files() {
     say "Uploaded files: $(wc -l < "$list") in this backup, $new new."
 }
 
-# Dump everything but the uploaded files (and the nightly copies of Admin >
+# Dump everything but the uploaded files (and the weekly copies of Admin >
 # System > Backup, which hold the same data again) into $1, copy the new files, and write
 # the list. The list is read after the dump: a file uploaded in between is one
 # too many, never one missing.

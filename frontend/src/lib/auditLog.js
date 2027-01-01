@@ -139,7 +139,7 @@ const SAID = {
   'backup_file.made': () => 'made a copy of UEP',
   'backup_file.downloaded': () => 'downloaded a copy of UEP',
   'backup_file.deleted': () => 'deleted a copy of UEP',
-  'backup_file.password_set': () => 'set the password of the nightly copies',
+  'backup_file.password_set': () => 'set the password of the copies',
   'backup_file.restored': (nv) => `put back the copy of UEP ${nv.filename ?? ''}`.trim(),
   BACKUP_CONFIRMED: (nv) => `confirmed the backup of ${nv.confirmed_on ?? 'that day'}`,
 }

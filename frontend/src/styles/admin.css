@@ -214,6 +214,7 @@ body, #root { height: 100%; margin: 0; }
 .adm-newest > small { color: var(--uep-hm-sub); }
 .adm-newest > footer, .adm-putback > footer { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 4px; }
 .adm-backups a { text-decoration: none; }
+.adm-app .adm-newest .adm-quiet { border: 1px solid var(--uep-hm-edge); }
 .adm-putback .adm-quiet { margin-left: -13px; }
 .adm-backups .adm-go { display: inline-flex; align-items: center; gap: 8px; }
 .adm-backups .adm-files li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 56px; padding: 6px 0; }

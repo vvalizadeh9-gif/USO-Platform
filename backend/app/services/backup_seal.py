@@ -1,6 +1,6 @@
 """The sealed file format of UEP's own copies (UEP-98).
 
-A nightly copy is made with nobody present, so UEP must be able to lock it, and
+A weekly copy is made with nobody present, so UEP must be able to lock it, and
 a password kept on the server would open every copy for whoever reads the
 server. So the password makes a key pair (Argon2id, then X25519) and UEP keeps
 only the public half: it can lock, and only the password can open.

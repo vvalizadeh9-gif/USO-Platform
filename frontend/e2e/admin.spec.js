@@ -272,18 +272,18 @@ test('erasing needs the typed words', async ({ page }) => {
   expect(server.sent).toEqual([])
 })
 
-test('the nightly copy: made by hand, downloaded, deleted', async ({ page }) => {
+test('the weekly copy: made by hand, downloaded, deleted', async ({ page }) => {
   await openAdmin(page, '/admin/system?view=backup')
   const newest = page.getByRole('region', { name: 'Newest copy' })
   await expect(newest).toContainText('412 uploaded files')
   await expect(newest.getByRole('link', { name: 'Download' })).toHaveAttribute('href', /\/api\/v1\/admin\/backup-files\/3\/download$/)
-  await button(page, 'Make one now').click()
+  await button(page, 'Make a copy now').click()
   await expect(page.getByRole('status', { name: 'Making a copy' })).toBeVisible()
-  await expect(button(page, 'Make one now')).toBeVisible()
+  await expect(button(page, 'Make a copy now')).toBeVisible()
   const earlier = page.getByRole('region', { name: 'Earlier copies' })
-  await expect(earlier.getByRole('listitem')).toHaveCount(3)
-  await earlier.getByRole('button', { name: /^Delete the copy/ }).first().click()
   await expect(earlier.getByRole('listitem')).toHaveCount(2)
+  await earlier.getByRole('button', { name: /^Delete the copy/ }).first().click()
+  await expect(earlier.getByRole('listitem')).toHaveCount(1)
 })
 
 test('the first day: nothing is copied before a password is chosen', async ({ page }) => {

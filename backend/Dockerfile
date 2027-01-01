@@ -1,4 +1,4 @@
-# PostgreSQL's own pg_dump, pg_restore and psql, for the nightly copy of UEP
+# PostgreSQL's own pg_dump, pg_restore and psql, for the weekly copy of UEP
 # (UEP-98). They are the version of the server, 16. Both images are Debian 13,
 # so the libraries fit; the C library itself is not taken.
 #   postgres:16-trixie  (fetched 2026-12-25)
