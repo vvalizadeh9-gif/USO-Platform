@@ -21,9 +21,9 @@
 
 /* ---- The map: it takes the height it gets ---- */
 .im-board figure { position: relative; flex: 1; min-height: 0; margin: 4px 0 0; }
-[data-tone='air'] { --b0: var(--uep-map-air-0); --b1: var(--uep-map-air-1); --b2: var(--uep-map-air-2); --b3: var(--uep-map-air-3); --b4: var(--uep-map-air-4); --b5: var(--uep-map-air-5); }
-[data-tone='done'] { --b0: var(--uep-map-done-0); --b1: var(--uep-map-done-1); --b2: var(--uep-map-done-2); --b3: var(--uep-map-done-3); --b4: var(--uep-map-done-4); --b5: var(--uep-map-done-5); }
-[data-tone='pending'] { --b0: var(--uep-map-pending-0); --b1: var(--uep-map-pending-1); --b2: var(--uep-map-pending-2); --b3: var(--uep-map-pending-3); --b4: var(--uep-map-pending-4); --b5: var(--uep-map-pending-5); }
+[data-tone='air'] { --b0: var(--uep-map-air-0); --b1: var(--uep-map-air-1); --b2: var(--uep-map-air-2); --b3: var(--uep-map-air-3); }
+[data-tone='done'] { --b0: var(--uep-map-done-0); --b1: var(--uep-map-done-1); --b2: var(--uep-map-done-2); --b3: var(--uep-map-done-3); }
+[data-tone='pending'] { --b0: var(--uep-map-pending-0); --b1: var(--uep-map-pending-1); --b2: var(--uep-map-pending-2); --b3: var(--uep-map-pending-3); }
 .im-b0 { --b: var(--b0); }
 .im-b1 { --b: var(--b1); }
 .im-b2 { --b: var(--b2); }

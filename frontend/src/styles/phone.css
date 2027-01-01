@@ -380,10 +380,11 @@ p.pn-pads { padding: 4px 20px 8px; }
 .pn-facts4>div { display: flex; justify-content: space-between; gap: 8px; }
 .pn-facts4 dt { font-weight: 400; color: var(--uep-hm-sub); }
 .pn-facts4 dd { flex: none; font-weight: 600; }
-.pn-gap svg { flex: 0 1 auto; width: 100%; min-height: 40px; max-height: 110px; margin-top: 6px; }
-.pn-gap :is(path,rect) { fill: var(--uep-hm-late); }
-.pn-gap .is-waiting { fill: var(--uep-ik-wait); }
-.pn-gap .is-rest { fill: var(--uep-ik-off); }
+.pn-gap .gaps-bar { display: flex; gap: 2px; height: 14px; margin: 10px 0 8px; }
+.pn-gap .gaps-bar i { min-width: 3px; border-radius: var(--uep-hm-r-label); }
+.pn-gap .is-rejected { background: var(--uep-hm-late); }
+.pn-gap .is-waiting { background: var(--uep-ik-wait); }
+.pn-gap .is-rest { background: var(--uep-ik-off); }
 /* The filters that are on, each with its cross */
 .pn-active { flex: none; display: flex; gap: 8px; overflow: auto hidden; scrollbar-width: none; }
 .pn-active button, .pn-chip { flex: none; display: inline-flex; align-items: center; gap: 8px; max-width: 100%; min-height: 44px; padding: 0 14px; border-radius: var(--uep-pn-r-22); background: var(--uep-hm-soft); font-weight: 600; font-size: 0.875rem; white-space: nowrap; }
