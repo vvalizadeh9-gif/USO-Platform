@@ -9,6 +9,6 @@ export function useRankingView() {
   return {
     view,
     change: (next) => setParams(writeView({ ...view, ...next })),
-    clear: () => setParams(writeView(cleared(view))),
+    clear: () => setParams(writeView({ ...cleared(view), work: view.work })),
   }
 }

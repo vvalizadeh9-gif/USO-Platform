@@ -1,139 +1,95 @@
-// Admin › User activity (UEP-48): who signed in and what they did, day by day.
-// PM and Viewer only. Read from the audit log: an action is any audit row
-// with a user (not the session rows); a sign-in is LOGIN_SUCCESS. The range
-// (Today, 7 days, 30 days, Custom up to 92 days) lives in the URL.
-import { useState } from 'react'
+// Admin › User activity (UEP-48, redrawn in UEP-124): who uses UEP, day by
+// day. The PM only. Read from the audit log: an action is any audit row with
+// a user (not the session rows); opening a page is not recorded.
+import { useCallback, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import CountUp from '../../../components/insights/CountUp'
 import { useInsights } from '../../../components/insights/useInsights'
-import InsightsCard from '../../../components/insights-kit/InsightsCard'
+import DayPicker from '../../../components/insights-kit/DayPicker'
+import Glyph from '../../../components/insights-kit/Glyph'
 import InsightsPage from '../../../components/insights-kit/InsightsPage'
 import { InsightsFailed } from '../../../components/insights-kit/PageStates'
-import SelectField from '../../../components/insights-kit/SelectField'
 import WordSwitch from '../../../components/insights-kit/WordSwitch'
-import { formatNumber } from '../../../lib/numbers'
-import { roleLabel } from '../../../lib/roles'
+import { useEscape } from '../../../components/insights-kit/useEscape'
+import { spanWords } from '../../../lib/dayWords'
+import { isoToDay } from '../../../lib/shamsi'
 import Heatmap from './Heatmap'
-import { RANGES, customRangeError, rangeQuery, selectedCell, sinceText } from './model'
+import { PersonCard, QuietCard } from './SideCards'
+import { ORDERS, RANGES, STEPS, groupsOf, ordered, peopleOf, readView, summaryParams, writeView } from './model'
+import '../../../styles/activity.css'
 import '../../../styles/user-activity.css'
 
-const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tehran' }).format(new Date())
-const WORDS = RANGES.map(({ id, label }) => ({ value: id, label }))
+/** Two years of days to choose from; the server takes at most 92 at once. */
+const REACH = 730
 
 export default function ActivityPage() {
   const [params, setParams] = useSearchParams()
-  const [cell, setCell] = useState(null)
-  const [names, setNames] = useState(false)
-  const set = (changes) => {
-    const p = new URLSearchParams(params)
-    Object.entries(changes).forEach(([k, v]) => (v ? p.set(k, v) : p.delete(k)))
-    setParams(p, { replace: true })
-  }
-  const [from, to, role, user] = ['from', 'to', 'role', 'user'].map((key) => params.get(key) || '')
-  const range = params.get('range') || '7'
-  const problem = range === 'custom' ? customRangeError(from, to, today()) : null
-  const { data, error, retry } = useInsights(problem ? null : '/admin/activity/summary', rangeQuery({ range, from, to, role, user }))
-  const picked = selectedCell(data, cell)
+  const view = useMemo(() => readView(params), [params])
+  const change = useCallback((next, options) => setParams(writeView({ ...view, ...next }), options), [setParams, view])
+  const pick = useCallback((who, day) => change({ who, day }, { replace: true }), [change])
+  const [calendar, setCalendar] = useState(false)
+  const { data, error, retry } = useInsights('/admin/activity/summary', summaryParams(view))
+  useEscape(Boolean(view.who), () => pick(null, null))
+  const span = data && { from: isoToDay(data.from), to: isoToDay(data.to), today: isoToDay(data.today), first: isoToDay(data.today) - REACH, most: data.max_days }
 
+  const setRange = (range) => {
+    if (range === 'custom') {
+      if (span) change({ range, from: span.from, to: span.to, day: null })
+    } else change({ range, from: null, to: null, day: null })
+    setCalendar(range === 'custom')
+  }
   return (
-    <InsightsPage title="User activity" className="ua-page"
-      switcher={<WordSwitch label="Range" options={WORDS} value={range} onChange={(value) => set({ range: value })} />}
+    <InsightsPage title="User activity" className="is-calm"
+      switcher={<WordSwitch label="Period" options={RANGES} value={view.range} onChange={setRange} />}
       filters={(
-        <>
-          {range === 'custom' && <DayRange from={from} to={to} onChange={set} />}
-          {data && (
-            <>
-              <SelectField label="Role" grow value={role} changed={Boolean(role)} onChange={(v) => set({ role: v, user: null })}
-                options={[{ value: '', label: 'All roles' }, ...data.roles.map((r) => ({ value: r, label: roleLabel(r) }))]} />
-              <SelectField label="User" grow value={user} changed={Boolean(user)} onChange={(v) => set({ user: v })}
-                options={[{ value: '', label: 'All users' }, ...data.rows.map((r) => ({ value: String(r.user_id), label: r.name }))]} />
-            </>
-          )}
-        </>
+        <DayPicker label={span && `${spanWords(span.from, span.to)} ${data.to.slice(0, 4)}`} days={span} open={calendar} onOpen={setCalendar}
+          onTake={(from, to) => { setCalendar(false); change({ range: 'custom', from, to, day: null }) }} />
       )}>
-      {problem && <p className="ik-card ua-say" role="alert">{problem}</p>}
-      {!problem && !data && (error ? <InsightsFailed onRetry={retry} what="User activity" /> : <Bones />)}
-      {!problem && data && (
-        <>
-          <Totals tiles={data.tiles} open={names && !picked} onNames={() => { setNames(!(names && !picked)); setCell(null) }} />
-          <div className={`ua-board${picked || names ? '' : ' is-whole'}`}>
-            <InsightsCard area="days" title="Actions per user, per day" sub="Choose a day to see what they did">
-              <Heatmap data={data} picked={cell} onPick={setCell} />
-            </InsightsCard>
-            {picked ? <Feed picked={picked} /> : names && <Quiet quiet={data.quiet} />}
-          </div>
-        </>
-      )}
+      {!data && (error ? <InsightsFailed onRetry={retry} what="User activity" /> : <Bones />)}
+      {data && <Board data={data} view={view} change={change} pick={pick} />}
     </InsightsPage>
   )
 }
 
-function DayRange({ from, to, onChange }) {
-  return (
-    <span className="ua-range">
-      <input type="date" aria-label="From" value={from} max={to || today()} onChange={(e) => onChange({ from: e.target.value })} />
-      <span>to</span>
-      <input type="date" aria-label="To" value={to} min={from || undefined} max={today()} onChange={(e) => onChange({ to: e.target.value })} />
-    </span>
-  )
-}
-
 function Bones() {
-  const bones = (area) => <div key={area} className={`ik-card ik-bones is-${area}`}><i /><i /></div>
   return (
     <>
-      {bones('totals')}
-      <div className="ua-board">{['days', 'side'].map(bones)}</div>
+      <div className="mo-board">{['days', 'side'].map((key) => <div key={key} className="ik-card ik-bones"><i /><i /></div>)}</div>
       <p className="sr-only" role="status">Loading User activity</p>
     </>
   )
 }
 
-/** The four totals of the range, in one line. */
-function Totals({ tiles, open, onNames }) {
-  const items = [
-    ['Active users', tiles.active_users, `of ${formatNumber(tiles.accounts)}`],
-    ['Actions', tiles.actions, `${formatNumber(tiles.actions_per_day)} a day`],
-    ['Sign-ins', tiles.signins],
-    ['Inactive users', tiles.quiet_users, 'no sign-in for 7 days'],
-  ]
+function Board({ data, view, change, pick }) {
+  const [query, setQuery] = useState('')
+  const people = useMemo(() => peopleOf(data.rows), [data])
+  const groups = groupsOf(people)
+  const days = data.days.map(({ date }) => isoToDay(date))
+  const who = people.find((row) => row.user_id === view.who)
+  const day = view.day !== null && days.includes(view.day) ? view.day : null
+  const shown = ordered(people, view.order)
+    .filter((row) => (view.group === 'all' || row.group === view.group) && row.name.toLowerCase().includes(query.trim().toLowerCase()))
   return (
-    <dl className="ik-card ua-totals">
-      {items.map(([label, value, note]) => <div key={label}><dt>{label}</dt><dd><b><CountUp value={value} /></b>{label === 'Inactive users' ? <button type="button" className="ua-names" aria-expanded={open} onClick={onNames}>{open ? 'Hide names' : 'Show names'}</button> : note && <span>{note}</span>}</dd></div>)}
-    </dl>
-  )
-}
-
-/** What one person did on one day. */
-function Feed({ picked }) {
-  const { data } = useInsights('/admin/activity/feed', { user_id: picked.row.user_id, day: picked.day.date })
-  return (
-    <InsightsCard area="side" title={<bdi>{picked.row.name}</bdi>} sub={`${picked.day.shamsi}, ${formatNumber(picked.count)} ${picked.count === 1 ? 'action' : 'actions'}`}>
-      {!data && <p className="ik-quiet" role="status">Loading</p>}
-      {data?.items.length === 0 && <p className="ik-quiet">Nothing recorded that day.</p>}
-      {data?.items.length > 0 && (
-        <ol className="ua-list" tabIndex={0} aria-label="What they did">
-          {data.items.map((item) => (
-            <li key={item.id}>
-              <time>{item.time}</time>
-              <span>{item.action}{item.kind === 'export' && <small>Export</small>}{item.record && <small><bdi>{item.record}</bdi></small>}</span>
-            </li>
-          ))}
-        </ol>
-      )}
-      {data?.truncated && <p className="ik-quiet">The latest 200 are shown.</p>}
-    </InsightsCard>
-  )
-}
-
-function Quiet({ quiet }) {
-  return (
-    <InsightsCard area="side" title="Inactive users" sub="No sign-in for 7 days or more">
-      {quiet.length === 0 ? <p className="ik-quiet">Everyone has signed in this week.</p> : (
-        <ul className="ua-list" tabIndex={0} aria-label="Inactive users">
-          {quiet.map((person) => <li key={person.user_id}><span><b><bdi>{person.name}</bdi></b><small>{roleLabel(person.role)}</small><small>{sinceText(person.last_signin_days)}</small></span></li>)}
-        </ul>
-      )}
-    </InsightsCard>
+    <div className="mo-board us-board">
+      <section className="ik-card us-card" aria-label="Use of UEP, day by day">
+        <header>
+          <WordSwitch small label="Role" options={[{ value: 'all', label: 'All' }, ...groups.map(({ value, label, short }) => ({ value, label: short ?? label }))]} value={view.group} onChange={(group) => change({ group })} />
+          <div className="di-tools">
+            <label className="di-find"><Glyph name="search" size={14} /><input type="search" aria-label="Find a name" placeholder="Find a name" value={query} onChange={(e) => setQuery(e.target.value)} /></label>
+            <label className="di-by">
+              <select aria-label="Order" value={view.order} onChange={(e) => change({ order: e.target.value })}>{ORDERS.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}</select>
+              <Glyph name="chevron" size={14} />
+            </label>
+          </div>
+        </header>
+        <Heatmap rows={shown} groups={view.group === 'all' ? groups : null} days={days} quiet={data.quiet_days} who={who?.user_id} day={day} onPick={pick} />
+        <p className="us-key">
+          <span><i className="is-0" />Not in UEP</span><span><i className="is-in" />Only signed in</span>
+          {STEPS.map(([from, name], i) => <span key={from}><i className={`is-${i + 1}`} />{name}{i === STEPS.length - 1 && ' actions'}</span>)}
+        </p>
+      </section>
+      {who
+        ? <PersonCard key={`${who.user_id} ${day}`} row={who} days={days} day={day} onClose={() => pick(null, null)} onAll={() => pick(who.user_id, null)} />
+        : <QuietCard people={people} days={days.length} quiet={data.quiet_days} onPick={(row) => pick(row.user_id, null)} />}
+    </div>
   )
 }

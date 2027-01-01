@@ -79,3 +79,23 @@ def test_what_is_a_real_letter_number(text, real):
 
 def test_one_helper_names_every_import_marker():
     assert imp.EVENT_IMPORT_MARKERS == ("import_batch", "backfill")
+
+
+# ----- the days the page asks for (UEP-124) ------------------------------------------
+
+
+def test_seven_days_end_on_the_date_and_never_start_before_mehr():
+    week = P.resolve(P.LAST7, WED)
+    assert (week.start, week.last(WED), week.label) == (date(2026, 11, 26), WED, "26 Nov to 2 Dec 2026")
+    shown = week.as_dict(WED)
+    assert (shown["prev"], shown["next"]) == ("2026-11-25", None)
+    assert P.resolve(P.LAST7, date(2026, 11, 28)).as_dict(WED)["next"] == WED.isoformat()
+    first = P.resolve(P.LAST7, FIRST)
+    assert first.start == FIRST and first.as_dict(WED)["prev"] is None
+
+
+def test_any_days_have_no_arrows_of_their_own():
+    days = P.resolve(P.CUSTOM, date(2026, 11, 1), date(2026, 11, 20))
+    shown = days.as_dict(WED)
+    assert (days.label, shown["prev"], shown["next"]) == ("1 Nov to 20 Nov 2026", None, None)
+    assert P.resolve(P.CUSTOM, WED, WED).label == "Wed, 2 Dec 2026"

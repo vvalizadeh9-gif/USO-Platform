@@ -2,7 +2,7 @@ import { useState } from 'react'
 import InsightsCard from '../../components/insights-kit/InsightsCard'
 import { useTip } from '../../components/insights-kit/tip'
 import { Bars, BudgetMap } from './charts'
-import { INK, SEEN, STEPS, inT, keysOf } from './model'
+import { INK, SEEN, STEPS, inT, keysOf, says } from './model'
 import { Tick } from './parts'
 import { pressable } from './pressable'
 
@@ -51,7 +51,7 @@ export default function YearsCard({ rows, steps, years, allocated, on, onTick, y
   const { name, Chart } = DESIGNS[design]
   const view = { rows, steps, years, allocated, shown, at: years.indexOf(year), tipOf, press }
   return (
-    <InsightsCard area="years" title="Budget year by year"
+    <InsightsCard area="years" title="Budget year by year" sub={<span className="bu-says">{says(view)}</span>}
       tools={<div className="bu-pick" role="group" aria-label="Design">{DESIGNS.map((d, i) => <button key={d.name} type="button" aria-pressed={i === design} onClick={() => setDesign(i)}>{d.name}</button>)}</div>}>
       <Checks rows={rows} steps={steps} on={on} onTick={onTick} year={year} />
       <div className="bu-stage" key={name}><Chart {...view} /></div>

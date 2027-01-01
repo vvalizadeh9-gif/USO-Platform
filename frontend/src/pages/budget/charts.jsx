@@ -22,7 +22,7 @@ function GapCell({ gap, i, x, y, line }) {
   return (
     <g>
       {biggest(gap) === i && <rect className="bu-most" x={x - 21} y={y - line + 5.5} width={42} height={line - 2} rx={6} />}
-      <text className={`bu-amount${seen ? ' is-gap' : ''}${!seen && !over ? ' is-none' : ''}`} x={x} y={y} textAnchor="middle">{seen && inT(v)}{over && `+${inT(-v)}`}{!seen && !over && '–'}</text>
+      <text className={`bu-amount${seen && biggest(gap) === i ? ' is-gap' : ''}${!seen && !over ? ' is-none' : ''}`} x={x} y={y} textAnchor="middle">{seen && inT(v)}{over && `+${inT(-v)}`}{!seen && !over && '–'}</text>
     </g>
   )
 }
@@ -47,7 +47,7 @@ function Frame({ view, label, place, children }) {
             <g key={gap.key}>
               <line className="bu-rule" x1={0} x2={w} y1={rowAt(n + 1) + 5} y2={rowAt(n + 1) + 5} />
               <text className="bu-label" x={0} y={rowAt(n + 2)}>{gap.name}</text>
-              <text className="bu-amount is-gap" x={w} y={rowAt(n + 2)} textAnchor="end">{inT(add(gap.years))}</text>
+              <text className="bu-amount" x={w} y={rowAt(n + 2)} textAnchor="end">{inT(add(gap.years))}</text>
             </g>
           ))}
           {rows.map((r, i) => {

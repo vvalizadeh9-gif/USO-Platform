@@ -67,8 +67,8 @@ describe('the cards', () => {
     show()
     const waiting = await card('Waiting for approval')
     const [ict, cra] = within(waiting).getAllByRole('button')
-    expect(ict).toHaveTextContent('ICT pending1,391 31% of 4,433 drive-tested')
-    expect(cra).toHaveTextContent('CRA pending575 13% of 4,433 drive-tested')
+    expect(ict).toHaveTextContent('ICT pending1,39131%of 4,433 drive-tested')
+    expect(cra).toHaveTextContent('CRA pending57513%of 4,433 drive-tested')
     const one = await card('One approved, one waiting')
     expect(one).toHaveTextContent('CRA approved, ICT waiting')
     expect(one).toHaveTextContent('ICT approved, CRA waiting')
@@ -77,8 +77,8 @@ describe('the cards', () => {
 
   it('draw one bar, split into its parts', async () => {
     show()
-    const parts = [...(await tile(/^ICT pending/)).querySelectorAll('[data-part]')]
-    expect(parts[0].dataset.part).toBe('0')
+    const parts = [...(await tile(/^ICT pending/)).querySelectorAll('u i')]
+    expect(parts[0]).toHaveClass('is-rejected')
     expect(parts.reduce((sum, el) => sum + Number(el.style.flexGrow), 0)).toBe(4433)
   })
 
@@ -86,7 +86,7 @@ describe('the cards', () => {
     show()
     const mojri = await card('Missing in Mojri')
     expect(mojri).toHaveTextContent('Import 12 Azar 1405')
-    expect(within(mojri).getAllByRole('button')[0]).toHaveTextContent('426 14% of all 3,069 ICT-approved')
+    expect(within(mojri).getAllByRole('button')[0]).toHaveTextContent('42614%of 3,069 ICT-approved')
     expect(mojri).toHaveTextContent('108 unclear in file')
   })
 
@@ -94,16 +94,16 @@ describe('the cards', () => {
     show({ user: account('RegionalManager') })
     await card('Waiting for approval')
     expect(screen.getAllByRole('region', { name: /./ }).map((el) => el.querySelector('h2')?.textContent)).not.toContain('Missing in Mojri')
-    expect(document.querySelectorAll('[data-gap]')).toHaveLength(4)
+    expect(document.querySelectorAll('.gp-row')).toHaveLength(4)
   })
 
   it('make no button of a gap of 0', async () => {
     serve({ change: (data) => { data.gaps.pending_cra.count = 0; return data } })
     show()
     await tile(/^ICT pending/)
-    const zero = document.querySelector('[data-gap="pending_cra"]')
+    const zero = screen.getByText('CRA pending').parentElement
     expect(zero.tagName).toBe('DIV')
-    expect(zero).toHaveTextContent('0% of 4,433')
+    expect(zero).toHaveTextContent('0%of 4,433')
   })
 })
 
@@ -165,7 +165,7 @@ describe('the side panel', () => {
     await user.click(within(panel).getByRole('button', { name: 'CRA region' }))
     await waitFor(() => expect(holders()).toHaveLength(9))
     expect(calls(OVERVIEW)).toEqual([{ lens: 'province' }, { lens: 'region' }])
-    expect(document.querySelectorAll('[data-gap]')).toHaveLength(6)
+    expect(document.querySelectorAll('.gp-row')).toHaveLength(6)
   })
 
   it('offers to try again when a grouping does not load', async () => {

@@ -8,89 +8,77 @@ import CardState from './CardState'
 import GroupField from './GroupField'
 import { amount, columnsOf, measuresFor, rankingOf } from './model'
 
-/**
- * Against national: everybody ranked on one step. Green is done, the black
- * line is the country, pale red is the gap up to it. A contractor sees its own
- * provinces with nothing to compare with.
- *
- * @param {{ canOpen: (by: string) => boolean, onOpenMember: (by: string, key: string) => void }} props
- *   canOpen: whether this user may look at one member of that grouping.
- */
+const NEAR = 5 // points under the country that are not worth a color
+const NAMES = { province: ['province', 'provinces'], region: ['CRA region', 'CRA regions'], contractor: ['contractor', 'contractors'], coordinator: ['coordinator', 'coordinators'], rm: ['regional manager', 'regional managers'] }
+
 export default function NationalView({ scopeParams, own, by, groupOptions, onBy, measure, onMeasure, canOpen, onOpenMember }) {
   const { data, error, reload } = useFetch('/kpi/status/national', { ...scopeParams, group_by: by })
   const ranking = data && rankingOf(data, measure)
+  // The furthest behind comes first: this page asks who needs help.
+  const rows = ranking && [...ranking.rows].sort((a, b) => a.few - b.few || a.value - b.value || b.missing - a.missing)
+  const goal = ranking?.goal ?? null
   return (
-    <InsightsCard area="rank" title={own ? 'Your provinces' : 'Against national'} beside={ranking?.goal != null && <RankLegend {...ranking} />}
+    <InsightsCard area="rank" title={own ? 'Your provinces' : 'Against national'}
+      beside={goal != null && <Legend items={[{ mark: 'plan', label: <>National <b>{Math.round(goal)}%</b></> }, { mark: 'accepted', label: 'Done' }, { mark: 'missed', label: 'Gap' }, ...(rows.some((r) => r.few) ? [{ mark: 'notFiled', label: 'Too few to compare' }] : [])]} />}
       tools={(
         <>
           <SelectField label="Measure" options={measuresFor(own)} value={measure} onChange={onMeasure} />
           <GroupField options={groupOptions} value={by} onChange={onBy} />
         </>
       )}>
-      {error || !data
-        ? <CardState error={error} onRetry={reload} />
-        : <Ranks {...ranking} own={own} onOpen={canOpen(data.group_by) ? (key) => onOpenMember(data.group_by, key) : null} />}
+      {error || !data ? <CardState error={error} onRetry={reload} /> : (
+        <>
+          {goal != null && <Answer rows={rows} by={data.group_by} />}
+          <Ranks rows={rows} goal={goal} top={ranking.top} own={own} onOpen={canOpen(data.group_by) ? (key) => onOpenMember(data.group_by, key) : null} />
+        </>
+      )}
     </InsightsCard>
   )
 }
 
-function RankLegend({ goal, rows }) {
-  const items = [
-    { mark: 'plan', label: <>National <b>{Math.round(goal)}%</b></> },
-    { mark: 'accepted', label: 'Done' },
-    { mark: 'missed', label: 'Gap to national' },
-  ]
-  if (rows.some((row) => row.few)) items.push({ mark: 'notFiled', label: 'Too few to compare' })
-  return <Legend items={items} />
+/** Where a push helps most, in one sentence. */
+function Answer({ rows, by }) {
+  const behind = rows.filter((r) => r.missing > 0), all = behind.reduce((n, r) => n + r.missing, 0)
+  const [one, many] = NAMES[by]
+  if (!behind.length) return <p className="sn-answer">Nobody is under national.</p>
+  const first = [...behind].sort((a, b) => b.missing - a.missing).slice(0, behind.length > 7 ? 5 : 1), n = first.reduce((s, r) => s + r.missing, 0)
+  return (
+    <p className="sn-answer"><b>{behind.length}</b> {behind.length === 1 ? `${one} is` : `${many} are`} under national, <b>{fmtCount(all)}</b> {behind[0].unit} short.{' '}
+      {behind.length > 1 && <><b>{fmtCount(n)}</b> of them are {by === 'province' || by === 'region' ? 'in' : 'with'} {first.map((r) => shortProvince(r.name)).join(', ').replace(/, ([^,]*)$/, ' and $1')}.</>}
+    </p>
+  )
 }
 
-function Ranks({ goal, top, rows, own, onOpen }) {
-  const columns = columnsOf(rows)
-  const at = (value) => `${(value / top) * 100}%`
+function Ranks({ rows, goal, top, own, onOpen }) {
+  const tipOf = useTip()
+  const columns = columnsOf(rows), at = (v) => `${(v / top) * 100}%`
   if (!rows.length) return <p className="ik-note">Nothing to show here.</p>
   return (
-    <div className="st-ranks" style={{ '--cols': columns.length }} tabIndex={0} role="group" aria-label="Ranking">
+    <div className={`st-ranks sn-ranks${goal == null ? ' is-alone' : ''}`} style={{ '--cols': columns.length, '--n': columns[0].length }} tabIndex={0} role="group" aria-label="Furthest behind first">
       {columns.map((column, i) => (
         <ol key={column[0].key} start={i * columns[0].length + 1}>
           {goal != null && <li className="st-goal" aria-hidden="true"><s style={{ left: at(goal) }} /></li>}
-          {column.map((row) => <RankRow key={row.key} row={row} goal={goal} at={at} own={own} onOpen={row.named ? onOpen : null} />)}
+          {column.map((row) => {
+            const far = row.missing > 0 && Math.round(goal) - Math.round(row.value) > NEAR
+            const spoken = [`${row.name}: ${row.percent}, ${fmtCount(row.count)} of ${amount(row.of, row.unit)}`, row.missing > 0 && `${fmtCount(row.missing)} short of national`, !own && row.few && 'too few to compare'].filter(Boolean).join(', ')
+            const tip = tipOf({ title: row.name, under: true, rows: [{ label: `${fmtCount(row.count)} of ${amount(row.of, row.unit)}`, value: row.percent }] })
+            const drawing = (
+              <>
+                <span>{shortProvince(row.name)}</span>
+                <u>{row.missing > 0 && <i className="is-missed" style={{ width: at(goal) }} />}<i className={row.few ? 'is-notFiled' : 'is-accepted'} style={{ width: at(row.value) }} /></u>
+                <b className={far ? 'is-behind' : undefined}>{row.percent}</b>
+                {goal != null && <small>{row.missing > 0 && <><b>{fmtCount(row.missing)}</b> short</>}</small>}
+              </>
+            )
+            return (
+              <li key={row.key}>{onOpen && row.named
+                ? <button type="button" className="st-rank" aria-label={`${spoken}. Show why the rest is not done`} onClick={() => onOpen(row.key)} {...tip}>{drawing}</button>
+                : <div className="st-rank" role="img" aria-label={spoken} {...tip}>{drawing}</div>}
+              </li>
+            )
+          })}
         </ol>
       ))}
     </div>
-  )
-}
-
-function tipFor(row, own) {
-  const rows = [{ label: `${fmtCount(row.count)} of ${amount(row.of, row.unit)}`, value: row.percent }]
-  if (!own && row.few) rows.push({ label: 'Too few to compare' })
-  if (row.missing > 0) rows.push({ label: `${row.unit === 'sites' ? 'Sites' : 'Villages'} short of national`, value: fmtCount(row.missing) })
-  return { title: row.name, under: true, rows }
-}
-
-function RankRow({ row, goal, at, own, onOpen }) {
-  const tipOf = useTip()
-  const behind = row.missing > 0
-  const spoken = [
-    `${row.name}: ${row.percent}, ${fmtCount(row.count)} of ${amount(row.of, row.unit)}`,
-    behind && `${fmtCount(row.missing)} short of national`,
-    !own && row.few && 'too few to compare',
-  ].filter(Boolean).join(', ')
-  const drawing = (
-    <>
-      <span>{shortProvince(row.name)}</span>
-      <u>
-        {behind && <i className="is-missed" style={{ width: at(goal) }} />}
-        <i className={row.few ? 'is-notFiled' : 'is-accepted'} style={{ width: at(row.value) }} />
-      </u>
-      <b className={behind ? 'is-behind' : undefined}>{row.percent}</b>
-    </>
-  )
-  const tip = tipOf(tipFor(row, own))
-  return (
-    <li>
-      {onOpen
-        ? <button type="button" className="st-rank" aria-label={`${spoken}. Show why the rest is not done`} onClick={() => onOpen(row.key)} {...tip}>{drawing}</button>
-        : <div className="st-rank" role="img" aria-label={spoken} {...tip}>{drawing}</div>}
-    </li>
   )
 }

@@ -123,3 +123,22 @@ def label(action: str, entity_type: str | None) -> tuple[str, str]:
     verb, kind = VERBS.get(action, (_readable(action), KIND_CHANGE))
     noun = NOUNS.get(entity_type or "", _readable(entity_type or "").lower() or "a record")
     return f"{verb} {noun}", kind
+
+
+#: The kinds of work User activity counts a person's actions by (UEP-124).
+WORKS = (("dt", "Drive test"), ("hc", "Health check"), ("acc", "ICT and CRA"),
+         ("out", "Files and reports"), ("other", "Other work"))
+_WORK_OF = {
+    **dict.fromkeys(("DriveTest", "DriveTestEvidence", "Assignment"), "dt"),
+    **dict.fromkeys(("HcTask", "HcAssignment", "HcRemediation", "Repair"), "hc"),
+    **dict.fromkeys(("AcceptanceSubmission", "AcceptanceCase", "Acceptance", "AcceptanceEvidence",
+                     "AcceptanceAuthorityRequest", "SubmissionItem"), "acc"),
+}
+
+
+def work_of(action: str, entity_type: str | None) -> str:
+    """The kind of work of one audit row: a file taken out is "out", whatever
+    it was about."""
+    if VERBS.get(action, ("", ""))[1] == KIND_EXPORT:
+        return "out"
+    return _WORK_OF.get(entity_type or "", "other")

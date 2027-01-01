@@ -5,9 +5,9 @@ import { FEATURE, can } from '../../../lib/access'
 import { canSeeMojri } from '../../../lib/roles'
 import { shamsiDayLabelEn } from '../../../lib/shamsi'
 import {
-  GAPS, GROUPINGS, cardsFor, holdersOf, lensOf, notTested, partsOf, shareText, squareSize, sumOf, sumWarning, villageLine, villages, whyNobody,
+  GAPS, GROUPINGS, cardsFor, holdersOf, lensOf, notTested, partsOf, shareText, sumOf, sumWarning, villageLine, villages, whyNobody,
 } from '../../../pages/insights/gaps/model'
-import Squares from '../../../pages/insights/gaps/Squares'
+import Squares from './Squares'
 import { Pick } from '../../kit/Controls'
 import { Lines, Press } from '../../kit/Figures'
 import { BarHead } from '../../kit/Heads'
@@ -23,30 +23,29 @@ import Report from '../shared/Report'
 
 const PATH = '/reports/gaps'
 const LABELS = { waiting: 'Waiting', one: 'One side', mojri: 'Mojri' }
-const ROWS = 5
 const fileOf = (title, params) => ({ title, name: 'UEP-Lifecycle-gaps-villages.xlsx', path: '/gaps/villages.xlsx', params })
 
-/** One gap: its number, its share, and its squares. */
-function Gap({ gapKey, data, size, onOpen }) {
+/** One gap: its number, its share, and its bar. */
+function Gap({ gapKey, data, onOpen }) {
   const { name, base: baseName, rest, mojri } = GAPS[gapKey], figure = data.gaps[gapKey], { count, base, needs_look: unclear } = figure
   const untested = mojri ? notTested(gapKey, data.gaps) : 0
   return (
     <Press className="pn-gap" onPress={count > 0 ? onOpen : undefined}>
       <span>{name}</span>
       <b>{fmtCount(count)}<small>{shareText(count, base)} of {mojri && 'all '}{fmtCount(base)} {baseName}</small></b>
-      <Squares parts={partsOf(gapKey, figure)} size={size} rows={ROWS} lit={-1} />
+      <Squares parts={partsOf(gapKey, figure)} lit={-1} />
       <small>{[`${rest} ${fmtCount(base - count)}`, untested > 0 && `${fmtCount(untested)} not drive-tested`, unclear > 0 && `${fmtCount(unclear)} unclear in file`].filter(Boolean).join(', ')}</small>
     </Press>
   )
 }
 
-function GapsCard({ card, data, size, onOpen }) {
+function GapsCard({ card, data, onOpen }) {
   const imported = data.last_mojri_import
   if (card.mojri && !imported) return <div className="pn-fit"><section className="pn-card pn-grow is-middle"><Empty title="No Mojri import yet">The check appears after the first import, on the computer.</Empty></section></div>
   return (
     <div className="pn-fit">
-      {card.gaps.map((key) => <Gap key={key} gapKey={key} data={data} size={size} onOpen={() => onOpen(key)} />)}
-      <p className="pn-hint">One square is {villages(size)}. {fmtCount(data.totals.eligible)} drive-tested villages{card.mojri && `, import of ${shamsiDayLabelEn(imported)}`}.</p>
+      {card.gaps.map((key) => <Gap key={key} gapKey={key} data={data} onOpen={() => onOpen(key)} />)}
+      <p className="pn-hint">{fmtCount(data.totals.eligible)} drive-tested villages{card.mojri && `, import of ${shamsiDayLabelEn(imported)}`}.</p>
     </div>
   )
 }
@@ -93,9 +92,8 @@ export default function GapsReport() {
     return <VillagesList title={view.holder} parent={PATH} path="/gaps/villages" params={selection} describe={(village) => villageLine(village, about)} file={fileOf(`${GAPS[view.gap].title}, ${view.holder}`, selection)} />
   }
   const cards = cardsFor(canSeeMojri(user))
-  const size = data ? squareSize(cards.flatMap((card) => card.gaps.map((key) => data.gaps[key]).filter(Boolean))) : 1
   const pages = cards.map((card) => ({
-    key: card.key, label: LABELS[card.key], draw: () => <Loaded read={read}>{() => <GapsCard card={card} data={data} size={size} onOpen={(gap) => openView({ name: 'holders', gap })} />}</Loaded>,
+    key: card.key, label: LABELS[card.key], draw: () => <Loaded read={read}>{() => <GapsCard card={card} data={data} onOpen={(gap) => openView({ name: 'holders', gap })} />}</Loaded>,
   }))
   return <Report title="Lifecycle gaps" pages={pages} file={{ title: 'Lifecycle gaps', note: 'Every gap by holder', name: 'UEP-Lifecycle-gaps.xlsx', path: '/gaps/export.xlsx' }} />
 }

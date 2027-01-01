@@ -1,4 +1,4 @@
-"""Admin › User activity (UEP-48). PM and Viewer, read only."""
+"""Admin › User activity (UEP-48). The PM only, read only."""
 from __future__ import annotations
 
 from datetime import date
@@ -17,25 +17,23 @@ READER = require_access(F.USER_ACTIVITY)
 
 @router.get("/summary")
 def activity_summary(
-    range_: str = Query("7", alias="range", description="today | 7 | 30 | custom"),
+    range_: str = Query("7", alias="range", description="7 | 30 | custom"),
     frm: date | None = Query(None, alias="from", description="custom: first day (Gregorian)"),
     to: date | None = Query(None, description="custom: last day; at most 92 days in all"),
-    role: str | None = Query(None, max_length=60),
-    user_id: int | None = Query(None),
     db: Session = Depends(get_db),
     _: User = Depends(READER),
 ) -> dict:
-    """The tiles, the heatmap (one row per user, one column per Tehran day),
-    the quiet users and the days."""
-    return user_activity.summary(db, range_, frm, to, role, user_id)
+    """The heat map: one row per account, one column per Tehran day."""
+    return user_activity.summary(db, range_, frm, to)
 
 
 @router.get("/feed")
 def activity_feed(
     user_id: int = Query(...),
-    day: date = Query(...),
+    frm: date = Query(..., alias="from"),
+    to: date = Query(...),
     db: Session = Depends(get_db),
     _: User = Depends(READER),
 ) -> dict:
-    """One user's actions on one day, newest first, in plain words."""
-    return user_activity.feed(db, user_id, day)
+    """One person's actions from one day to another, newest first, in plain words."""
+    return user_activity.feed(db, user_id, frm, to)

@@ -1,13 +1,15 @@
-// Admin › User activity (UEP-48): fits 1440x900 and 1366x768 without the page
+// Admin › User activity (UEP-48, UEP-124): fits 1440x900 and 1366x768 without the page
 // scrolling, and carries no serious axe violation.
 //   SCREENSHOTS=<dir> npx playwright test e2e/insights.spec.js
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 import { signIn } from './mockApi.js'
 
+const ready = (page) => page.locator('.us-row').nth(5)
 const PAGES = [
-  { name: 'user-activity', path: '/admin/activity', ready: (page) => page.getByText('Inactive users').first() },
-  { name: 'user-activity-30', path: '/admin/activity?range=30', ready: (page) => page.getByText('Inactive users').first() },
+  { name: 'user-activity', path: '/admin/activity', ready },
+  { name: 'user-activity-person', path: '/admin/activity?range=7&who=3', ready: (page) => page.getByRole('region', { name: 'Zohreh Ahmadi' }).getByText('Health check') },
+  { name: 'user-activity-92-days', path: '/admin/activity?range=custom&from=2026-09-02&to=2026-12-02', ready, heavy: true },
 ]
 
 async function open(page, p) {
@@ -35,6 +37,8 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768
         }
       })
 
+      // 92 days are 2,200 squares: the same parts as 30 days, and slow to check.
+      if (p.heavy) continue
       test(`${p.name} has no serious axe violation`, async ({ page }) => {
         await open(page, p)
         const { violations } = await new AxeBuilder({ page })

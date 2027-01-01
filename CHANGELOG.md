@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- **UEP-124: the rest of Insights in the new look, compact lists, a new background and faster motion.** User note: "big numbers [...] there is too big. Make it like to assign", "1+7 is confirmed", "i just want to know what they did", "I need a very fast application with smooth transition and motion"
+  - **Compact lists.** To review and History in Drive test, and Validation, ICT, CRA and Submissions in Acceptance, have the small rows of *To assign*.
+  - **Background.** The yellow top is gone: white to grey on every page, and the MTN yellow on Home only. The MTN logo stands on Home and, pale, at the foot of the side bar. The side bar is 192px on every page, so it no longer changes width between pages.
+  - **Status**: each reason says who has the next step and how much waited up to 3, 3 to 6 and over 6 months. New: what waited over 6 months, what needs only ICT or only CRA, and *By year* for On air and Drive-tested.
+  - **Map**: a name on every province, four colours cut between the lowest and the highest place, green for done and orange for pending.
+  - **Activity** is new: what each one did, step by step, with the last 14 days. Tabs *All*, *Drive test*, *ICT*, *CRA*; contractors, coordinators, regional managers or provinces; any days from a calendar. It opens on the last 7 days. Nothing about what waits.
+  - **Ranking**: **A from 90%, B from 80%, C from 70%, D below 70%**, also on the phone. Inside a grade the higher percentage stands first (before: the higher quantity). Each line has the grade, what the next grade takes, and the grades of all four kinds of work.
+  - **Lifecycle gaps, Contractors and Budget** are smaller and calmer. Every gap is one short row, and the two price rules of the Budget are one button.
+  - **User activity** is a heat map: one line for each person, one square for each day, the quietest first, and what a person did in any days. **Only the PM sees it now**; the Viewer no longer does.
+  - **Motion**: pages, cards, bars and side panels take about half the time, and a new press never waits for the one before.
+  - **Deploy:** backend and frontend images together; one migration (`c6e2a8f4d1b7`, takes User activity from the Viewer), no environment change.
+
 - **UEP-123: the new Acceptance dashboard.** User note: "we only focus on villages here", "cra data [...] should be based on CRA region not provinces", "filter for CRA yes, also add cra region filter in ict + cra tab then create pr and merge it"
   - The look of the new Drive test dashboard, **in villages only**. *ICT + CRA*, *ICT* and *CRA* change the whole page. The Gap is gone.
   - **Totals**: Drive-tested and Accepted, then Remaining = Rejected (must be fixed) + No answer yet (to follow up). *In review* and *Not filed* are now one: *No answer yet*, also on the phone and in the Excel file.

@@ -1,41 +1,16 @@
+import CountUp from '../../../components/insights/CountUp'
 import Glyph from '../../../components/insights-kit/Glyph'
 import { fmtCount } from '../../../components/insights-kit/format'
-import CountUp from '../../../components/insights/CountUp'
-import Squares from './Squares'
+import { useTip } from '../../../components/insights-kit/tip'
 import { GAPS, partsOf, shareText } from './model'
-import { usePartsTip } from './usePartsTip'
-
-/**
- * One gap: its number, its share and its squares. The whole tile opens
- * who holds it; a gap of 0 has nobody to show, so it is no button.
- *
- * @param {{ gapKey: string, figure: { count: number, base: number, needs_look?: number }, untested: number, onOpen: () => void }}  props
- *   untested: approved villages without a finished drive test.
- */
+/** One gap in three short lines: its name and number, a thin bar, and what it is counted from. */
 export default function GapTile({ gapKey, figure, untested, onOpen }) {
-  const { name, base: baseName, rest, mojri } = GAPS[gapKey]
-  const { count, base, needs_look: unclear } = figure
-  const parts = partsOf(gapKey, figure)
-  const { lit, squares, tile, clear } = usePartsTip(parts, base)
-  const open = () => {
-    clear()
-    onOpen()
-  }
-  const button = count > 0 ? { type: 'button', onClick: open, ...tile } : {}
-  const Tile = count > 0 ? 'button' : 'div'
+  const tip = useTip(), { name, base: of, mojri } = GAPS[gapKey], { count, base, needs_look: unclear } = figure, T = count > 0 ? 'button' : 'div', parts = partsOf(gapKey, figure).filter((p) => p.n > 0)
   return (
-    <Tile className="gaps-tile" data-gap={gapKey} {...button}>
-      <span className="gaps-name">{name}{count > 0 && <i><Glyph name="chevron" size={16} /></i>}</span>
-      <span className="gaps-figures">
-        <CountUp className="gaps-number" value={count} format={fmtCount} duration={900} />{' '}
-        <span><b>{shareText(count, base)}</b> of {mojri && 'all '}{fmtCount(base)} {baseName}</span>
-      </span>
-      <span className="gaps-squares" {...squares}><Squares parts={parts} lit={lit} /></span>
-      <span className="gaps-key">
-        {mojri && untested > 0 && <span>{fmtCount(untested)} not drive-tested</span>}{' '}
-        {unclear > 0 && <span><i className="ik-key is-waiting" /><span>{fmtCount(unclear)} unclear<span className="gaps-where"> in file</span></span></span>}
-      </span>
-      <span className="sr-only"> {rest}: {fmtCount(base - count)}.{count > 0 && ' Show who holds them'}</span>
-    </Tile>
+    <T className="gp-row" data-gap={gapKey} {...(count > 0 && { type: 'button', onClick: onOpen })} {...tip({ title: name, rows: [...parts.map((p) => ({ label: p.label, value: fmtCount(p.n), share: shareText(p.n, base) })), ...(mojri && untested > 0 ? [{ label: 'Not drive-tested', value: fmtCount(untested) }] : [])] })}>
+      <span className="gp-name">{name}</span><CountUp className="gp-n" value={count} format={fmtCount} duration={700} /><b>{shareText(count, base)}</b>{count > 0 && <Glyph name="chevron" size={14} />}
+      <u>{parts.map((p) => <i key={p.mark} className={`is-${p.mark}`} style={{ flexGrow: p.n }} />)}</u>
+      <small>of {fmtCount(base)} {of}{unclear > 0 && `, ${fmtCount(unclear)} unclear in file`}</small>
+    </T>
   )
 }

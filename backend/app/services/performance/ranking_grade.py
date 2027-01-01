@@ -1,9 +1,9 @@
-"""The rule of Insights > Ranking (UEP-79): the percentage gives the grade, the
-quantity gives the place inside the grade.
+"""The rule of Insights > Ranking (UEP-79, limits and order of UEP-124): the
+percentage gives the grade and the place; the quantity decides between equals.
 
     quantity   = done in the period
     percentage = done / base, rounded half up: the number people read
-    grade      = A from 85, B from 70, C from 50, D below
+    grade      = A from 90, B from 80, C from 70, D below
 
 So 90 of 100 (A) stands before 200 of 500 (D). Without a plan, or with a base
 too small to compare, there is a quantity but no grade and no place by
@@ -28,7 +28,7 @@ class Grade:
 
 
 #: Best first, each from its lowest percentage.
-GRADES = (Grade("A", 85, "Very good"), Grade("B", 70, "Good"), Grade("C", 50, "Fair"), Grade("D", 0, "Poor"))
+GRADES = (Grade("A", 90, "Very good"), Grade("B", 80, "Good"), Grade("C", 70, "Fair"), Grade("D", 0, "Poor"))
 #: Under this base, one site more or less would change the grade.
 MIN_BASE = {SPAN_MONTH: 5, SPAN_YEAR: 10, SPAN_ALL: 10}
 
@@ -108,7 +108,7 @@ def _share(s: Standing) -> Fraction:
 _ORDER: dict[str, Callable[[Standing], tuple]] = {
     BY_QTY: lambda s: (-s.qty,),
     BY_PCT: lambda s: (-_share(s), -s.qty),
-    BY_GRADE: lambda s: (s.level, -s.qty, -_share(s)),
+    BY_GRADE: lambda s: (s.level, -_share(s), -s.qty),
 }
 
 

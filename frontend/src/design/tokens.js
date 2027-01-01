@@ -49,10 +49,10 @@ export const appColor = Object.freeze({
 })
 
 export const motion = Object.freeze({
-  durFast: 150,
-  durPop: 160,
-  durEnter: 320,
-  durSlow: 900,
+  durFast: 120,
+  durPop: 140,
+  durEnter: 180,
+  durSlow: 400,
   easeProductive: 'cubic-bezier(0.2, 0, 0.38, 0.9)',
   easeEntrance: 'cubic-bezier(0, 0, 0.3, 1)',
   easeExpressive: 'cubic-bezier(0.16, 1, 0.3, 1)',

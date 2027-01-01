@@ -8,7 +8,6 @@ import { LABEL_PX, SEAS, placeLabels, seaBoxes } from '../insights/map/mapLabels
 import { GAPS, INK, SEEN, STEPS, inT, percent, provinceLines, provincesOf, stepOf, sumOf, together, wholeOf } from './model'
 import { Line, Tick } from './parts'
 import { pressable } from './pressable'
-import { useWalk } from './useWalk'
 
 const [, , MAP_W, MAP_H] = IRAN.viewBox.split(' ').map(Number)
 const KINDS = [{ value: 'amounts', label: 'Amounts' }, { value: 'gaps', label: 'Gaps' }]
@@ -84,11 +83,10 @@ function Ranking({ list, by, chosen, onChoose, tipOf }) {
   )
 }
 
-/** The years as a line to walk along; Play goes through them. */
-function Span({ years, year, onYear, play, onPlay }) {
+/** The years as a line to walk along. */
+function Span({ years, year, onYear }) {
   return (
     <div className="bu-span" role="group" aria-label="Year">
-      <button type="button" className="is-play" onClick={onPlay}>{play ? 'Stop' : 'Play'}</button>
       <button type="button" aria-pressed={year == null} onClick={() => onYear(null)} aria-label="All years">All</button>
       {years.map((y) => <button key={y} type="button" aria-pressed={year === y} onClick={() => onYear(y)}>{y}</button>)}
     </div>
@@ -110,7 +108,7 @@ export default function ProvincesView({ provinces, rows, years }) {
   const [step, setStep] = useState('air')
   const [gap, setGap] = useState('gok')
   const [chosen, setChosen] = useState(null)
-  const { year, ...walk } = useWalk(years)
+  const [year, setYear] = useState(null)
   const at = year == null ? null : years.indexOf(year)
   const list = useMemo(() => provincesOf(provinces, at), [provinces, at])
   const all = useMemo(() => together(list), [list])
@@ -122,7 +120,7 @@ export default function ProvincesView({ provinces, rows, years }) {
   return (
     <div className="bu-board">
       <InsightsCard area="years" title="By province"
-        tools={<div className="bu-tools"><Span years={years} year={year} {...walk} /><WordSwitch small label="Show" options={KINDS} value={kind} onChange={setKind} /></div>}>
+        tools={<div className="bu-tools"><Span years={years} year={year} onYear={setYear} /><WordSwitch small label="Show" options={KINDS} value={kind} onChange={setKind} /></div>}>
         <div className="bu-checks" role="radiogroup" aria-label="Color the map by">
           <label className="is-fixed" title="One amount for the whole country, not divided over the provinces">
             <input type="checkbox" checked disabled /><Tick color={INK} /><span>Allocated budget<small><b>{inT(allocated)}</b> all Iran</small></span>

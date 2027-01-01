@@ -57,10 +57,24 @@ def of_type(event: F.Event, type_: str | None) -> bool:
     return event.type in (F.T_APPROVED, F.T_REJECTED) and event.authority == type_.upper()
 
 
+def of_work(event: F.Event, work: str) -> bool:
+    """Of one tab of the page: drive test, or one authority."""
+    if work == "all":
+        return True
+    return event.type == F.T_DT if work == "dt" else event.authority == work.upper()
+
+
+def of_step(event: F.Event, step: str | None) -> bool:
+    """Exactly what one number of a row counts."""
+    if step in ("ict", "cra"):
+        return event.type == F.T_APPROVED and event.authority == step.upper()
+    return step is None or event.type == step
+
+
 def chosen(events: list[F.Event], query: Q.Query, people: F.Directory) -> list[F.Event]:
     """The events behind one number: of its kind, and of its member. Work a
     later record took over is not the member's any more."""
-    out = [e for e in events if of_type(e, query.type)]
+    out = [e for e in events if of_type(e, query.type) and of_work(e, query.work) and of_step(e, query.step)]
     if not query.filters:
         return out
     held = owners(out)

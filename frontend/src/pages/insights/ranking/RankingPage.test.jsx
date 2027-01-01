@@ -28,7 +28,8 @@ function Where() {
   return <output data-testid="where">{useLocation().search}</output>
 }
 const where = () => screen.getByTestId('where').textContent
-const sheet = (name = 'Contractors') => screen.findByRole('region', { name: `${name}, three rankings` })
+const sheet = (name = 'Contractors') => screen.findByRole('region', { name })
+const nameOf = (button) => button.querySelector('[dir]').textContent
 const people = async (name) => within(await sheet(name)).getAllByRole('button', { name: /Open details/ })
 
 function show(query = '', account = { role: { name: 'PM' }, full_name: 'Pat Person' }) {
@@ -46,36 +47,42 @@ const pick = async (user, list, option) => {
 
 beforeEach(() => { api.get.mockReset().mockImplementation(answer) })
 
-describe('the lines', () => {
-  it('stand by quantity on the left and by grade on the right, the first by grade lit', async () => {
+describe('the board', () => {
+  it('has a line per person by share, and by quantity on a press', async () => {
+    const user = userEvent.setup()
     show()
-    const left = (await people()).map((b) => b.querySelector('.rank-who').textContent)
-    expect(left).toEqual(['Zagros Netco', 'Kavir Towers', 'Pishro Fan', 'Arvand Tel', 'Novin Rasa', 'Damavand Link'])
-    const right = [...document.querySelectorAll('.rank-names[aria-hidden] .rank-who')].map((el) => el.textContent)
-    expect(right).toEqual(['Novin Rasa', 'Zagros Netco', 'Pishro Fan', 'Arvand Tel', 'Kavir Towers', 'Damavand Link'])
-    expect(document.querySelectorAll('.rank-name.is-lit')).toHaveLength(2)
-    expect(document.querySelector('.rank-name.is-lit')).toHaveTextContent('Novin Rasa')
-    expect(screen.getByText('Change since Aban 1405')).toBeVisible()
+    expect((await people()).map(nameOf)).toEqual(['Novin Rasa', 'Zagros Netco', 'Pishro Fan', 'Arvand Tel', 'Kavir Towers', 'Damavand Link'])
+    await user.click(screen.getByRole('button', { name: 'Order by quantity' }))
+    expect((await people()).map(nameOf)).toEqual(['Zagros Netco', 'Kavir Towers', 'Pishro Fan', 'Arvand Tel', 'Novin Rasa', 'Damavand Link'])
     expect(calls(GRADE)).toEqual([{ work: 'dt', span: 'all' }])
   })
 
-  it('light the person under the mouse or the focus', async () => {
-    const user = userEvent.setup()
+  it('says what the change is against, what the next grade takes, and the grade of every work', async () => {
     show()
-    const [first, second] = await people()
-    await user.hover(second)
-    expect(second).toHaveClass('is-lit')
-    first.focus()
-    await waitFor(() => expect(first).toHaveClass('is-lit'))
-    expect(second).not.toHaveClass('is-lit')
+    const [first, second] = (await people()).map((b) => b.closest('li'))
+    expect(screen.getByText('Change: place today against 30 Aban, the end of last month')).toBeVisible()
+    expect(first).toHaveTextContent('3 was 4')
+    expect(first).toHaveTextContent('Top grade')
+    expect(second).toHaveTextContent('15 more for B')
+    expect(within(second).getByText(/^ICT approval: grade [A-D]$/)).toBeInTheDocument()
+    expect(screen.getByText(/^Closest to the next grade/)).toHaveTextContent('Pishro Fan, 10 more for C')
   })
 
-  it('hide the marks when there is no month before', async () => {
+  it('counts the grades and all the work together', async () => {
+    show()
+    await sheet()
+    const grades = screen.getByRole('region', { name: 'Grades' })
+    expect(grades).toHaveTextContent('Grade A1 of 690% and more')
+    expect(grades).toHaveTextContent('Grade D3 of 6Below 70%')
+    expect(screen.getByRole('region', { name: 'All together' })).toHaveTextContent('Assigned and due1,358 sitesDrive-tested806 sites59%')
+  })
+
+  it('hides the change when there is no month before', async () => {
     api.get.mockImplementation((path, config) => answer(path, config).then((r) => ({ ...r, data: { ...r.data, before: null } })))
     show()
     await sheet()
-    expect(screen.queryByText(/Place by grade, compared/)).toBeNull()
-    expect(screen.queryByText('3 up')).toBeNull()
+    expect(screen.queryByText(/^Change:/)).toBeNull()
+    expect(document.querySelector('.rk-move')).toBeNull()
   })
 })
 
@@ -87,14 +94,14 @@ describe('the choices', () => {
     expect(screen.queryByRole('button', { name: 'Clear the filters' })).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Coordinators' }))
     await sheet('Coordinators')
-    await pick(user, 'Work', 'ICT + CRA')
+    await user.click(screen.getByRole('button', { name: 'Both accepted' }))
     await pick(user, 'Period', 'One month')
     await pick(user, 'Month', 'Aban 1405')
     expect(where()).toBe('?league=coordinator&work=both&span=month&year=1405&month=8')
-    await screen.findByText('of the month plan')
+    await screen.findByText('Planned')
     expect(calls(GRADE).at(-1)).toEqual({ work: 'both', span: 'month', year: 1405, month: 8 })
     await user.click(screen.getByRole('button', { name: 'Clear the filters' }))
-    expect(where()).toBe('?league=coordinator')
+    expect(where()).toBe('?league=coordinator&work=both')
   })
 
   it('open an old link', async () => {
@@ -108,12 +115,12 @@ describe('one person', () => {
   it('has the places, the way to the next grade, the base and the provinces', async () => {
     const user = userEvent.setup()
     show()
-    await user.click((await people())[0])
+    await user.click((await people())[1])
     const panel = await screen.findByRole('dialog', { name: 'Zagros Netco' })
     expect(panel).toHaveTextContent('Contractor, Drive test, all until today')
     expect(panel).toHaveTextContent('Place 1 of 6')
     expect(panel).toHaveTextContent('Place 2 of 5')
-    expect(panel).toHaveTextContent('31 more sites tested would bring grade A.')
+    expect(panel).toHaveTextContent('15 more sites tested would bring grade B.')
     expect(panel).toHaveTextContent('240 tested, against 320 assigned sites. 12 more sites are not due yet and do not count.')
     expect(await within(panel).findByText('East Azerbaijan')).toBeVisible()
     expect(calls(`${GRADE}/person`)).toEqual([{ work: 'dt', span: 'all', group: 'contractor', person: 'Zagros Netco' }])
@@ -133,8 +140,8 @@ describe('one person', () => {
     expect(await within(panel).findByText('Tested by province')).toBeVisible()
     await user.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    await user.click(rows[0])
-    expect(await screen.findByRole('dialog')).toHaveTextContent('would have brought grade A.')
+    await user.click(rows[1])
+    expect(await screen.findByRole('dialog')).toHaveTextContent('would have brought grade')
   })
 
   it.each([
@@ -144,11 +151,11 @@ describe('one person', () => {
     const user = userEvent.setup()
     api.get.mockImplementation((path, config) => answer(path, config).then((r) => {
       const row = r.data.groups?.contractor[0]
-      if (row) Object.assign(row, { grade: null, pct: null, to_next: null }, change)
+      if (row) Object.assign(row, { grade: null, pct: null, to_next: null, places: { ...row.places, pct: null, grade: null } }, change)
       return r
     }))
     show('?span=year')
-    await user.click((await people())[0])
+    await user.click((await people()).find((b) => nameOf(b) === 'Zagros Netco'))
     expect(await screen.findByRole('dialog')).toHaveTextContent(text)
   })
 
@@ -159,7 +166,7 @@ describe('one person', () => {
       return r
     }))
     show('?span=year')
-    await user.click((await people())[0])
+    await user.click((await people())[1])
     expect(await screen.findByRole('dialog')).toHaveTextContent('2 months have no approved plan')
   })
 })

@@ -207,7 +207,7 @@ body, #root { height: 100%; margin: 0; }
 
 /* Sheet */
 .adm-scrim { position: fixed; z-index: 40; inset: 0; display: flex; justify-content: flex-end; padding: 10px; background: var(--uep-hm-scrim); animation: adm-fade .2s; }
-.adm-sheet { position: relative; display: flex; flex-direction: column; width: min(480px, 100%); border-radius: var(--uep-ik-r-sheet); background: var(--uep-hm-card); outline: 0; overflow: hidden; animation: ik-side-in var(--uep-mo-sheet) var(--uep-ease-calm); }
+.adm-sheet { position: relative; display: flex; flex-direction: column; width: min(480px, 100%); border-radius: var(--uep-ik-r-sheet); background: var(--uep-hm-card); outline: 0; overflow: hidden; animation: ik-side-in var(--uep-mo-sheet) var(--uep-ease-sheet); }
 .adm-sheet-body { flex: 1; overflow: auto; padding: 29px 32px 26px; scrollbar-width: thin; scrollbar-color: var(--uep-ik-scrollbar) transparent; }
 .adm-sheet footer { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 13px 32px; background: var(--uep-hm-fill); }
 .adm-sheet footer .is-bad { margin-left: auto; }

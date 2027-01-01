@@ -1,6 +1,5 @@
 // Insights > Ranking (UEP-79): every state fits one screen from 1280x585 to
-// 2560x1440 with the real group sizes, no name is cut and no line leaves its
-// column, a longer league scrolls inside the card, and the page works by
+// 2560x1440 with the real group sizes, no name is cut, a longer league scrolls inside the card, and the page works by
 // keyboard alone, is still under reduced motion, and carries no accessibility
 // violation. Set SCREENSHOTS=<dir> to capture.
 import AxeBuilder from '@axe-core/playwright'
@@ -27,34 +26,30 @@ async function open(page, path = RANKING, { errors = [], answer = board } = {}) 
     return route.fulfill({ json: (url.pathname.endsWith('/person') ? person : answer)(url) })
   })
   await page.goto(path)
-  await expect(page.locator('.rank-sheet, .rank-empty')).toBeVisible({ timeout: 20000 })
+  await expect(page.locator('.rk-card, .rank-empty')).toBeVisible({ timeout: 20000 })
   await expect(page.locator('.ik-page')).not.toHaveClass(/is-entering/)
 }
 
 const shot = (page, name) => process.env.SCREENSHOTS && page.screenshot({ path: `${process.env.SCREENSHOTS}/ranking-${name}.png` })
 const people = (page) => page.getByRole('button', { name: /Open details/ })
 
-/** Nothing scrolls, nothing reaches past the sheet, no word is cut, and the
- * values stand on their own row. */
+/** Nothing scrolls, nothing reaches past the card, and no word is cut. */
 async function fits(page) {
   const found = await page.evaluate(() => {
     const words = (el) => el.textContent.trim() || el.className
     const over = (el) => el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1
     const box = (el) => el.getBoundingClientRect()
-    const sheet = box(document.querySelector('.rank-sheet'))
     const all = (sel) => [...document.querySelectorAll(sel)]
-    const titles = all('.rank-titles .rank-weave > div')
     return {
-      scrolls: [document.scrollingElement, ...all('.ik-stage, .rank-scroll')].filter(over).map((el) => el.className || el.tagName),
-      cut: all('.rank-who, .ik-field span, .rank-change, .rank-titles .rank-weave > div').filter(over).map(words),
-      past: all('.rank-name, .rank-name em, .rank-values span, .rank-titles :is(h2, p)')
-        .filter((el) => { const r = box(el); return r.right > sheet.right || r.left < sheet.left || r.bottom > sheet.bottom }).map(words),
-      touching: all('.rank-rows').flatMap((rows) => [...rows.querySelectorAll('.rank-names')])
-        .filter((names, i) => { const t = box(titles[i * 2]); const r = box(names); return i ? r.left < t.right : r.right > t.left }).map(words),
+      scrolls: [document.scrollingElement, ...all('.ik-stage, .rk-scroll')].filter(over).map((el) => el.className || el.tagName),
+      cut: all('.rk-name [dir], .ik-field span, .rk-move, .rk-end, .rk-says p, .rk-tops dd').filter(over).map(words),
+      past: all('.rk-card, .rk-all, .rk-grades').flatMap((card) => [...card.querySelectorAll('b, dt, dd, button, p, span:not(.sr-only)')]
+        .filter((el) => el.getClientRects().length && !el.closest('.sr-only'))
+        .filter((el) => { const [r, c] = [box(el), box(card)]; return r.right > c.right + 1 || r.left < c.left - 1 || r.bottom > c.bottom + 1 })).map(words),
       head: all('.ik-head').flatMap((head) => [...head.querySelectorAll('button, h1')].filter((el) => box(el).right > box(head).right + 1)).map(words),
     }
   })
-  expect(found).toEqual({ scrolls: [], cut: [], past: [], touching: [], head: [] })
+  expect(found).toEqual({ scrolls: [], cut: [], past: [], head: [] })
 }
 
 const violations = async (page) => {
@@ -79,7 +74,7 @@ for (const [width, height] of SCREENS) {
       await open(page, `${RANKING}?league=coordinator`, { answer: longBoard })
       await people(page).last().scrollIntoViewIfNeeded()
       await expect(people(page).last()).toBeInViewport()
-      await expect(page.getByRole('heading', { name: 'Percentage' })).toBeInViewport()
+      await expect(page.getByRole('button', { name: 'Order by share' })).toBeInViewport()
       const still = await page.evaluate(() => [document.scrollingElement, document.querySelector('.ik-stage')].every((el) => el.scrollHeight <= el.clientHeight))
       expect(still).toBe(true)
       await shot(page, `long-${width}x${height}`)
@@ -90,14 +85,13 @@ for (const [width, height] of SCREENS) {
 test.describe('Ranking', () => {
   test.use({ viewport: { width: 1440, height: 900 } })
 
-  test('works by keyboard: light a person, open the panel, and come back', async ({ page }) => {
+  test('works by keyboard: open the panel, and come back', async ({ page }) => {
     await open(page)
     const row = people(page).filter({ hasText: 'Kavir Towers' })
     await row.focus()
-    await expect(page.locator('.rank-values.is-lit')).toContainText('40%')
     await page.keyboard.press('Enter')
     const panel = page.getByRole('dialog', { name: 'Kavir Towers' })
-    await expect(panel).toContainText('48 more sites tested would bring grade C.')
+    await expect(panel).toContainText('148 more sites tested would bring grade C.')
     await expect(panel.getByText('East Azerbaijan')).toBeVisible()
     await panel.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
     await shot(page, 'person')
@@ -106,23 +100,19 @@ test.describe('Ranking', () => {
     await expect(row).toBeFocused()
   })
 
-  test('a line opens the person it belongs to', async ({ page }) => {
+  test('a press anywhere on a line opens its person', async ({ page }) => {
     await open(page)
-    const at = await page.locator('.rank-line .rank-hit').nth(4).evaluate((path) => {
-      const p = path.getPointAtLength(path.getTotalLength() / 4)
-      const { x, y } = new DOMPoint(p.x, p.y).matrixTransform(path.getScreenCTM())
-      return { x, y }
-    })
-    await page.mouse.click(at.x, at.y)
+    const line = page.locator('.rk-row').filter({ hasText: 'Novin Rasa' })
+    await line.locator('strong').click({ force: true })
     await expect(page.getByRole('dialog', { name: 'Novin Rasa' })).toBeVisible()
   })
 
   test('an old link opens the nearest view, and the cross clears it', async ({ page }) => {
     await open(page, `${RANKING}?tech=ict&month=0&by=qty`)
-    await expect(page.getByText('of the plan by today')).toBeVisible()
+    await expect(page.getByText('Planned by today')).toBeVisible()
     await page.getByRole('button', { name: 'Clear the filters' }).click()
-    await expect(page).toHaveURL(/\/reports\/ranking$/)
-    await expect(page.getByText('of assigned sites')).toBeVisible()
+    await expect(page).toHaveURL(/\/reports\/ranking\?work=ict$/)
+    await expect(page.getByText('Drive-tested', { exact: true })).toBeVisible()
   })
 
   test('has no accessibility violation in any state', async ({ page }) => {

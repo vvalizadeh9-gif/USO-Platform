@@ -42,6 +42,7 @@ export default function StatusPage() {
   return (
     <InsightsPage
       title="Status"
+      className="is-calm"
       switcher={<WordSwitch label="View" options={viewsFor(own)} value={view} onChange={page.setView} />}
       filters={<Filters own={own} ownName={data?.scope.label} scope={scope} setScope={page.setScope} />}
       onExport={mayExport ? exportScope : undefined}

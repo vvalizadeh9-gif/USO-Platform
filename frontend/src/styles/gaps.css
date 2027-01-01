@@ -7,31 +7,6 @@
 .gaps-cards.is-bones { flex: 0 1 428px; }
 .gaps-cards > .is-gaps { padding: 10px 6px 6px; animation: ik-rise var(--uep-mo-enter) var(--uep-ease-calm) backwards; }
 .is-gaps > header { margin: 0; padding: 0 10px; }
-
-.ik-page .gaps-tile { position: relative; flex: 1 0 auto; box-sizing: border-box; display: flex; flex-direction: column; width: 100%; padding: var(--air) 10px; border: 0; border-radius: var(--uep-hm-r-box); background: none; font-size: 13px; line-height: 18px; text-align: left; transition: background-color var(--uep-hm-fast); }
-.ik-page button.gaps-tile:hover { background: var(--uep-hm-soft); }
-.uep-shell .gaps-tile:active { transform: none; }
-.ik-page .gaps-tile + .gaps-tile { margin-top: 7px; }
-.gaps-tile + .gaps-tile::before { content: ''; position: absolute; inset: -5px 10px auto; border-top: 1px solid var(--uep-hm-line); }
-
-.gaps-name { display: flex; align-items: center; justify-content: space-between; font-size: 14px; font-weight: var(--uep-weight-semibold); line-height: 19px; }
-.gaps-name i { display: grid; place-items: center; width: 19px; height: 19px; margin-block: -1px; border-radius: var(--uep-radius-pill); color: var(--uep-hm-sub); transition: background-color var(--uep-hm-fast), color var(--uep-hm-fast); }
-.gaps-tile:is(:hover, :focus-visible) .gaps-name i { background: var(--uep-hm-ink); color: var(--uep-hm-card); }
-.gaps-figures { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; color: var(--uep-hm-sub); white-space: nowrap; }
-.gaps-figures b { color: var(--uep-hm-ink); font-size: 14px; }
-.gaps-number { color: var(--uep-hm-ink); font: var(--uep-weight-semibold) 24px/35px var(--uep-font-title); font-variant-numeric: tabular-nums; letter-spacing: -0.03em; }
-
-.gaps-squares { display: block; margin: 6px -1px 8px; }
-.gaps-squares svg { display: block; width: 100%; }
-.gaps-squares rect { transition: opacity var(--uep-hm-fast); }
-.gaps-squares .is-rejected { fill: var(--uep-ik-bad); }
-.gaps-squares .is-waiting { fill: var(--uep-ik-wait); }
-.gaps-squares .is-rest { fill: var(--uep-ik-rest); }
-.gaps-squares .is-dim { opacity: .3; }
-.gaps-squares rect[style] { transform-box: fill-box; transform-origin: center; animation: gaps-fill 200ms calc(var(--at) * 12ms) var(--uep-ease-calm) backwards; }
-@keyframes gaps-fill { from { opacity: 0; transform: scale(.4); } }
-.gaps-key { display: flex; justify-content: space-between; gap: 10px; color: var(--uep-hm-sub); white-space: nowrap; }
-.gaps-key > span { display: flex; align-items: center; gap: 6px; }
 .ik-key.is-rest { background: var(--uep-ik-rest); }
 
 .ik-head:has(.gaps-total-of) .ik-aside { display: flex; align-items: center; gap: 6px; }
@@ -69,27 +44,49 @@
 @media (max-width: 1340px) {
   .is-gaps h2 { font-size: 15px; }
   .is-gaps > header { padding: 0 8px; }
-  .ik-page .gaps-tile { padding-inline: 8px; }
-  .gaps-number { font-size: 22px; line-height: 30px; }
-  .gaps-figures, .gaps-key { gap: 6px; }
   /* The tooltip says it whole. */
-  .gaps-where { display: none; }
 }
 @media (max-height: 660px) {
   .gaps-cards { --air: 6px; }
-  .gaps-squares { margin-block: 4px 5px; }
-  .gaps-number { line-height: 27px; }
 }
 @media (min-height: 850px) {
   .gaps-cards { --air: 26px; }
-  .gaps-squares { margin-block: 13px; }
 }
-@media (min-width: 1700px) and (min-height: 850px) { .gaps-number { font-size: 30px; line-height: 45px; } }
 @media (max-width: 1180px) { .gaps-cards { grid-template: none / minmax(0, 1fr); } }
 
-.gaps-bar { display: flex; gap: 2px; height: 14px; }
-.gaps-bar i { min-width: 3px; border-radius: var(--uep-hm-r-label); transition: opacity var(--uep-hm-fast); }
-.gaps-bar .is-rejected { background: var(--uep-ik-bad); }
-.gaps-bar .is-waiting { background: var(--uep-ik-wait); }
-.gaps-bar .is-rest { background: var(--uep-ik-rest); }
-.gaps-bar .is-dim { opacity: .3; }
+/* ---- One short row for each gap (UEP-124) ---- */
+.ik-page .gaps-cards:has(.gp-row) { flex: 0 0 auto; }
+.gaps-cards:has(.gp-row) .ik-card { padding-bottom: 8px; }
+.ik-page .gp-row { display: grid; grid-template-columns: minmax(0, 1fr) auto 38px 14px; align-items: center; column-gap: 6px; width: calc(100% + 16px); margin: 0 -8px; padding: 7px 8px 6px; border: 0; border-radius: var(--uep-hm-r-tile); background: none; text-align: left; }
+.ik-page button.gp-row:hover { background: var(--uep-hm-fill); }
+.gp-name { overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.gp-n { font: 600 18px/24px var(--uep-font-title); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.gp-row > b { color: var(--uep-hm-sub); font-weight: 400; text-align: right; }
+.gp-row svg { color: var(--uep-lk-faint); }
+.gp-row u { grid-column: 1 / -1; display: flex; gap: 2px; height: 6px; margin: 4px 0 5px; }
+.gp-row u i { min-width: 3px; border-radius: var(--uep-ik-r-line); }
+.gp-row .is-rejected { background: var(--uep-lk-blue-3); }
+.gp-row .is-rest { background: var(--uep-lk-rest); }
+.gp-row .is-waiting { background: var(--uep-lk-wait-soft); }
+.gp-row[class] :is(.is-rejected, .is-rest, .is-waiting) { color: inherit; }
+.gaps-cards .ik-card:nth-child(3) .gp-row .is-rejected { background: var(--uep-lk-bad); }
+.gp-row small { grid-column: 1 / -1; color: var(--uep-hm-sub); font-size: 12px; line-height: 16px; }
+.ik-page .tg-card { flex: none; padding-bottom: 12px; }
+.ik-page .tg-card > header { display: flex; align-items: baseline; justify-content: space-between; }
+.ik-page .tg-card > header p { color: var(--uep-hm-sub); font-size: 12px; }
+.tg-bar { display: flex; gap: 2px; height: 12px; margin: 4px 0 8px; }
+.tg-bar i { min-width: 4px; border-radius: var(--uep-ik-r-slim); }
+.tg-card .is-ok { background: var(--uep-lk-go-pale); }
+.tg-card .is-ict { background: var(--uep-lk-blue-dark); }
+.tg-card .is-both { background: var(--uep-lk-bad); }
+.tg-card .is-cra { background: var(--uep-lk-blue); }
+.ik-page .tg-names { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; margin: 0 -8px; }
+.ik-page .tg-names > * { display: flex; align-items: center; gap: 7px; padding: 3px 8px; border: 0; border-radius: var(--uep-hm-r-chip); background: none; }
+.ik-page .tg-names button:hover { background: var(--uep-hm-fill); }
+.tg-names i { width: 10px; height: 10px; border-radius: var(--uep-ik-r-line); }
+.tg-names b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.tg-names small { color: var(--uep-hm-sub); font-size: 12px; }
+
+.ik-page .gp-row { width: 100%; margin: 0; padding: 9px 10px 8px; }
+.gp-row + .gp-row { position: relative; margin-top: 4px; }
+.ik-drawer-root .gaps-holders u i { background: var(--uep-lk-blue-3); }

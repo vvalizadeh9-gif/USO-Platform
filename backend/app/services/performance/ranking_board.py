@@ -253,6 +253,8 @@ class Board:
     facts: F.Facts
     assigned: dict[int, date | None]
     codes: dict[int, str | None]
+    #: group -> name -> work -> grade (None without one): all four works.
+    grades: dict[str, dict[str, dict[str, str | None]]]
 
     @property
     def counted(self) -> list[Item]:
@@ -304,8 +306,10 @@ def build(db: Session, work: str, period: Period) -> Board:
     rows = dt_universe.load_all(db)
     facts = F.load(db, rows)
     assigned = {r.id: _assigned_day(r) for r in rows}
-    items = _items(work, facts, assigned, _owners(Ownership.load(db)))
-    sla_days = sla_policy.get_all(db)["dt_test"] if work == WORK_DT else None
+    who = _owners(Ownership.load(db))
+    items = _items(work, facts, assigned, who)
+    dt_days = sla_policy.get_all(db)["dt_test"]
+    sla_days = dt_days if work == WORK_DT else None
     before = period.before(_first_month(i.day for i in items))
     members = _members(db)
     names = {g: sorted({*members[g], *(i.who[g] for i in items if i.who[g])}, key=str.casefold) for g in GROUPS}
@@ -314,14 +318,32 @@ def build(db: Session, work: str, period: Period) -> Board:
         plans = _month_plans(db, work, of) if of.by_plan else []
         return {g: _league(g, items, Count(of, sla_days), names[g], plans) for g in GROUPS}
 
+    def grades(now: dict[str, list[Person]]) -> dict[str, dict[str, dict[str, str | None]]]:
+        """Everybody's grade in all four works, in the same period."""
+        found: dict = {g: {name: dict.fromkeys(STREAMS) for name in names[g]} for g in GROUPS}
+        for one in STREAMS:
+            if one == work:
+                people_of = now
+            else:
+                theirs = _items(one, facts, assigned, who)
+                plans = _month_plans(db, one, period) if period.by_plan else []
+                count = Count(period, dt_days if one == WORK_DT else None)
+                people_of = {g: _league(g, theirs, count, names[g], plans) for g in GROUPS}
+            for g, people in people_of.items():
+                for p in people:
+                    found[g][p.standing.name][one] = p.standing.grade
+        return found
+
+    now = leagues(period)
     earlier = leagues(before) if before else {}
     return Board(
         work=work, period=period, before=before,
         first=_first_month(_all_days(facts)) or (period.year, period.month),
-        items=items, count=Count(period, sla_days), leagues=leagues(period),
+        items=items, count=Count(period, sla_days), leagues=now,
         places_before={g: G.places([p.standing for p in people], G.BY_GRADE) for g, people in earlier.items()},
         facts=facts, assigned=assigned,
         codes={r.id: r.site.site_code if r.site else None for r in rows},
+        grades=grades(now),
     )
 
 
@@ -339,7 +361,7 @@ def league_rows(board: Board, group: str) -> list[dict]:
         "grade": s.grade, "reason": s.reason, "early": p.early,
         "months_without_plan": p.months_without_plan,
         "places": {**{by: place.get(s.name) for by, place in ranked.items()}, "grade_before": before.get(s.name)},
-        "to_next": G.to_next(s),
+        "to_next": G.to_next(s), "grades": board.grades[group][s.name],
     } for p in people]
     return sorted(rows, key=lambda r: r["places"][G.BY_QTY])
 

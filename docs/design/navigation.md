@@ -204,7 +204,7 @@ of thing that wait, from `GET /admin/today` (`shell/adminToday.js`), read apart 
 
 An Admin has the Admin app and no Data app. PM and Viewer have no Admin app: the pages they
 may open are listed under **Data** (`adminDuplicate` in the registry), beside
-Province owners and User activity. Old `/admin?tab=` addresses open the new page.
+Province owners. User activity is there for the PM only (UEP-124). Old `/admin?tab=` addresses open the new page.
 
 ### Roles performance tabs (UEP-09)
 

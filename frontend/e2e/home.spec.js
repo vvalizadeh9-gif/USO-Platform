@@ -83,7 +83,7 @@ test.describe('Home', () => {
     await expect(page.locator('.uep-rail')).toHaveCount(0)
     await expect(page.getByTestId('page-header')).toHaveCount(0)
     await expect(page.getByTestId('shell-header')).toHaveCount(0)
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^Good (morning|afternoon|evening)/)
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('UEP')
   })
 
   test('is always light, and so is the page opened from it, whatever theme is stored', async ({ page }) => {

@@ -5,6 +5,7 @@ import { InsightsFailed } from '../../../components/insights-kit/PageStates'
 import SelectField from '../../../components/insights-kit/SelectField'
 import WordSwitch from '../../../components/insights-kit/WordSwitch'
 import { useFetch } from '../../drivetest/dashboard/hooks'
+import ContractorAnswer from './ContractorAnswer'
 import LateCard from './LateCard'
 import LateDrawer from './LateDrawer'
 import MonthCard from './MonthCard'
@@ -31,7 +32,7 @@ export default function ContractorsPage() {
   return (
     <InsightsPage
       title="Contractors"
-      className="is-full cp-page"
+      className="is-calm is-full cp-page"
       switcher={<WordSwitch label="View" options={VIEWS} value={view} onChange={(value) => change({ view: value })} sliding />}
       filters={<SelectField label="Contractor" options={options} value={chosen == null ? '' : String(chosen)} changed={chosen != null} onChange={(value) => change({ who: value })} />}
     >
@@ -40,13 +41,16 @@ export default function ContractorsPage() {
       {!error && data && (data.contractors.length === 0
         ? <section className="ik-card cp-empty" aria-label="Contractors"><b>No contractor work yet</b><span>A drive test contractor appears here once a site on air is theirs.</span></section>
         : (
-          <div className="cp-board">
+          <>
+            <ContractorAnswer data={data} view={view} chosen={chosen} />
+            <div className="cp-board">
             {STEPS.map((step) => {
               if (view === 'late') return <LateCard key={step.key} data={data} step={step} chosen={chosen} onOpen={(key, id) => setOpen({ key, id })} />
               if (view === 'monthly') return <MonthCard key={step.key} data={data} step={step} chosen={chosen} name={chosen == null ? ALL : nameOf(data, chosen)} />
-              return <ProgressCard key={step.key} data={data} step={step} chosen={chosen} />
+              return <ProgressCard onChoose={(id) => change({ who: id === chosen ? '' : String(id) })} key={step.key} data={data} step={step} chosen={chosen} />
             })}
-          </div>
+            </div>
+          </>
         ))}
       {data && open && <LateDrawer data={data} step={STEPS.find((s) => s.key === open.key)} id={open.id} onClose={() => setOpen(null)} />}
     </InsightsPage>

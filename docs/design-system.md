@@ -75,12 +75,13 @@ On sign-in only the links under the card are 13px, the rest is 14px or more. Cou
   - **Controls** (arrows, close, search and the like) stay Phosphor bold (`insights-kit/glyphs.js`).
 
 ## Motion: calm but alive
-- Entrance once per page, over 0.6s after the press at the latest: titles and cards rise 10px in 0.24s together, bars grow in 0.32s. The band never enters; its lines move on the first page of the tab and rest after that. Easing `cubic-bezier(.2,.8,.2,1)`. Durations: `--uep-mo-*` in `uep-tokens.css`.
+- Entrance once per page: titles and cards rise 4px in 0.18s together, bars grow in 0.24s. One easing that starts at once, `cubic-bezier(.23,1,.32,1)`; never one that starts slowly. Grey boxes come only when an answer takes longer than 0.22s. Durations: `--uep-mo-*` in `uep-tokens.css`.
 - Between views: the new view rises like a card. Never start it from a class that is taken away later: it would play twice.
 - New figures: a bar goes from its old length to the new one, when the answer is there. It never grows again from zero.
-- Side panels: in from the side 0.26s, out again 0.18s (`useLeave`). Buttons: down and up in 0.12s, one rule in `shell.css`.
+- Side panels: in from the side 0.24s, out again 0.15s (`useLeave`). Buttons: down and up in 0.12s, one rule in `shell.css`.
 - Messages: `WorkToast` only, at the foot of the page in the middle.
-- Background: thin ink arcs (16% opacity) that breathe over 9s, and two rings that travel outward over 7s. Only on a yellow band, never behind data.
+- Only `transform` and `opacity` move (`useGlidingPill`, `GrowBar`). A new press goes on from where the eye sees the thing, it never waits for the move before.
+- Nothing moves in the background (UEP-124).
 - Motion that runs for more than 5 seconds needs a pause button. Reduced motion turns all of it off.
 - Changing page on a computer is one view transition (`shell/pageTurn.js`): the old page stays until the next one is drawn, at most 0.32s, then fades in 0.18s over it, and the side bar slides in 0.26s. It is the page's one entrance: the page's own entrance does not play after it.
 - A page seen before opens with its last answer while the new one is read (`lib/readMemory.js`). A list page passes a `memo` name to `useLoad`; a write in the tab, sign-out or an access change forgets everything.
@@ -121,8 +122,8 @@ Example: https://claude.ai/artifact/QaiPjYrGaGxYVwgRHRn5wG, source `../home-unit
 ### Frame
 | Part | Value |
 |---|---|
-| Side bar | white, 208px at every screen size (`--uep-side-w`). Rows 36px (`--uep-side-row`), corner 10, name Inter 500 14/20 in `#5C5C57` (600 ink when current), icon 20px |
-| Side bar of Insights for who starts on Rollout today, the Viewer (UEP-101, UEP-102) | Everybody else has the white side bar above. MTN yellow at the top, one band with the page. 256px (244 up to 1500px wide, 232 up to 1340; `--uep-ik-side-told`). Pages in white cards under the question they answer, each with a yellow 36px icon tile, its name and a line of what it shows (`QUESTIONS` in `shell/pageGroups.js`). Current page: ink with a yellow tile. From seven pages the cards share the height. Styles: `insights-side.css` |
+| Side bar | white, 192px at every screen size and on every page (`--uep-side-w`). Rows 36px (`--uep-side-row`), corner 10, name Inter 500 14/20 in `#5C5C57` (600 ink when current), icon 20px |
+| Side bar of Insights for who starts on Rollout today, the Viewer (UEP-101, UEP-102) | Everybody else has the white side bar above. MTN yellow at the top, one band with the page. 192px as well (`--uep-ik-side-told`). Pages in white cards under the question they answer, each with a yellow 36px icon tile, its name and a line of what it shows (`QUESTIONS` in `shell/pageGroups.js`). Current page: ink with a yellow tile. From seven pages the cards share the height. Styles: `insights-side.css` |
 | Group caption | a heading: Inter 700 14/20 in ink, 14px above it |
 | Current page | solid `#FFCC00` with ink text. Hover on the others: `#F7F7F4` |
 | App name | the app's icon in full colour, 26px, Poppins 600 16/24 |
@@ -185,7 +186,7 @@ Pending and "now" are ink. Not started is grey `#85857D`. A start value is `#C4C
 - One column per age band, up to 38px wide, corner 6, stacked by status with 3px gaps, total above, band name below, legend at the bottom.
 
 ### Motion
-Cards rise 10px in 0.24s and columns grow in 0.32s, once. A filter change moves the numbers, and the bars from the old length to the new one. Reduced motion turns all of it off.
+As in "Motion" above, once. A filter change moves the numbers, and the bars from the old length to the new one. Reduced motion turns all of it off.
 
 ### Rejected, do not repeat
 Rings and donuts as main charts, bright tiles, percentages on totals, filter pop-ups, counts in lists, large number cards, grey track behind thick bars, boxes inside cards, more than four data colours.
@@ -211,6 +212,17 @@ Confirmed by Vahid on 31 December 2026. Code: `pages/reports/accDashboard/`, `st
 - Last card: with both, "Approvals missing", four lines, ICT above CRA. With one, the tabs Rejected (by reason) and No answer yet (by contractor). Waiting in up to 1 month, 1 to 3, over 3 months. No date is hatched.
 - ICT by province, CRA by CRA region, in the filters and in the details.
 - Narrow screens: from 1180px down the page scrolls and the cards stack. Under 768px the phone has pages of its own, see Phones.
+
+### The other Insights pages (UEP-124): the newer look everywhere
+Status, Map, Activity, Ranking, Lifecycle gaps, Contractors, Budget and Admin's User activity. `InsightsPage` with the class `is-calm`; the rules stand at the end of `insights-kit.css`, the colours are `--uep-lk-*`. Vahid's decisions, 31 December 2026 and 1 January 2027:
+- **Background 1 + 7** on all pages: one slow fade `#f3f5f7` to `#e0e5e9` (`--uep-hm-fade`), no band. Home alone has the MTN yellow on top (`--uep-hm-sunrise`), fading into the same grey. No greeting on Home.
+- **MTN logo:** `assets/mtn.svg`, traced from the real one. Never draw it by hand. On Home beside the word UEP, and pale, 84px, at the foot of the side bar.
+- **Orange only for what needs a look.** Contractors is blue greys.
+- **Map:** names only, no totals, no "behind" sentence, no column for what is short. Four colours cut between the lowest and the highest place. Done is green, pending orange.
+- **Activity shows what they did**: never what waits, never a judgement.
+- **Ranking:** A 90, B 80, C 70, D below; by share, then by quantity. Say which day a change is measured against.
+- **User activity shows use, not performance**: quietest first, no ranks, no warnings, for the PM only.
+- **Lists of the work pages** have one row size, that of *To assign*: 13px, no large number. A count stands in the line.
 
 ### Status (UEP-76): what differs
 - Yellow is ongoing or waiting, red a problem or a rejection, grey not started or not sent, in every chart.

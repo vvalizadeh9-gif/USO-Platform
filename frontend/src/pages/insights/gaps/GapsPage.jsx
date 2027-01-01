@@ -10,6 +10,7 @@ import { canSeeMojri } from '../../../lib/roles'
 import { useFetch } from '../../drivetest/dashboard/hooks'
 import GapCard from './GapCard'
 import GapPanel from './GapPanel'
+import Together from './Together'
 import { cardsFor, lensOf } from './model'
 import '../../../styles/gaps.css'
 
@@ -39,6 +40,7 @@ function Gaps({ asked }) {
   return (
     <InsightsPage
       title="Lifecycle gaps"
+      className="is-calm"
       aside={data && <><span className="gaps-total-of"><b>{fmtCount(data.totals.eligible)}</b> drive-tested villages</span></>}
       onExport={mayExport ? () => page.save('/gaps/export.xlsx', {}, 'UEP-Lifecycle-gaps.xlsx') : undefined}
       exporting={page.busy}
@@ -53,6 +55,7 @@ function Gaps({ asked }) {
           ))}
         </div>
       )}
+      {data && <Together data={data} onOpen={setOpened} />}
       {data && opened && (
         <GapPanel gapKey={opened} overview={overview} lens={lens} onLens={setLens} mayOpenSites={can(user, FEATURE.EXPLORER)}
           onExport={mayExport ? (params) => panel.save('/gaps/villages.xlsx', params, 'UEP-Lifecycle-gaps-villages.xlsx') : undefined}

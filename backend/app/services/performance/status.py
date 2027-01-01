@@ -775,11 +775,17 @@ def _groups(entries: list[Entry]) -> list[dict]:
     return [{"group": g, "villages": len(by_group[g])} for g in GROUP_ORDER if g in by_group]
 
 
+def only_missing(column: str, village: F.VillageNow) -> bool:
+    """This approval is all that the village still needs (UEP-124)."""
+    return {COLUMN_ICT: village.cra, COLUMN_CRA: village.ict}.get(column, False)
+
+
 def _column(status_: Status, column: Column, counts: dict) -> dict:
     pending = count(column.pending)
     base = counts[column.base_key]
     return {
         "pending": pending,
+        "only": sum(only_missing(column.key, e.village) for e in column.entries),
         "base": {"key": column.base_key, "label": BASE_LABELS[column.base_key], **base},
         "share": D.pct(pending["villages"], base["villages"]),
         "groups": _groups(column.entries),

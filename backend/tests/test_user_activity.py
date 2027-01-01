@@ -126,11 +126,10 @@ def _row(body, uid):
     return next(r for r in body["rows"] if r["user_id"] == uid)
 
 
-def test_only_pm_and_viewer(client, world):
+def test_only_the_pm(client, world):
     _summary(client, world["pm"])
-    _summary(client, world["viewer"])
-    _summary(client, world["coord"], status=403)
-    _summary(client, world["admin"], status=403)
+    for who in ("viewer", "coord", "admin"):
+        _summary(client, world[who], status=403)
 
 
 def test_counts_match_the_audit_rows(client, world):
@@ -139,55 +138,51 @@ def test_counts_match_the_audit_rows(client, world):
     pm = _row(body, ids["act_pm"])
     assert len(body["days"]) == 7 and body["days"][-1]["date"] == TODAY.isoformat()
     # Today: 3 updates + 1 export + the 00:30 update; 3 days ago: 1 create.
-    assert pm["cells"][-1] == 5 and pm["cells"][-4] == 1 and pm["total"] == 6
-    assert pm["signins"] == 2
+    assert pm["cells"] == [0, 0, 0, 1, 0, 0, 5]
+    assert pm["signins"] == [0, 0, 0, 0, 0, 1, 1]
     coord = _row(body, ids["act_coord"])
-    assert coord["total"] == 0 and coord["signins"] == 0  # Failed sign-in and sign-out are not actions.
-    assert _row(body, ids["act_rm"])["total"] == 0  # 40 days ago.
-    assert body["tiles"]["actions"] == sum(r["total"] for r in body["rows"])
-    assert body["tiles"]["signins"] == sum(r["signins"] for r in body["rows"])
-    assert body["tiles"]["accounts"] == len(body["rows"])
+    assert not any(coord["cells"]) and not any(coord["signins"])  # Failed sign-in and sign-out are not actions.
+    assert not any(_row(body, ids["act_rm"])["cells"])  # 40 days ago.
 
 
-def test_quiet_users_have_no_sign_in_for_7_days(client, world):
-    body = _summary(client, world["pm"])
-    quiet = {q["user_id"]: q["last_signin_days"] for q in body["quiet"]}
-    ids = world["ids"]
-    assert quiet[ids["act_coord"]] == 12
-    assert quiet[ids["act_viewer"]] is None
-    assert ids["act_pm"] not in quiet and ids["act_rm"] not in quiet
-    assert body["tiles"]["quiet_users"] == len(body["quiet"])
+def test_last_in_uep_is_the_newest_of_sign_in_and_action(client, world):
+    body, ids = _summary(client, world["pm"]), world["ids"]
+    pm = _row(body, ids["act_pm"])
+    assert pm["last_seen"].startswith(f"{TODAY.isoformat()}T11:00") and pm["ago"] == 0
+    assert _row(body, ids["act_coord"])["ago"] == 0  # signed out this morning, so was here
+    assert _row(body, ids["act_rm"])["ago"] == 2
+    assert (_row(body, ids["act_viewer"])["last_seen"], _row(body, ids["act_viewer"])["ago"]) == (None, None)
 
 
 def test_ranges_and_custom_validation(client, world):
-    assert len(_summary(client, world["pm"], range="today")["days"]) == 1
     assert len(_summary(client, world["pm"], range="30")["days"]) == 30
     custom = _summary(client, world["pm"], range="custom", **{"from": "2026-10-30", "to": "2026-12-11"})
-    assert len(custom["days"]) == 43 and _row(custom, world["ids"]["act_rm"])["total"] == 1
+    assert len(custom["days"]) == 43 and sum(_row(custom, world["ids"]["act_rm"])["cells"]) == 1
     _summary(client, world["pm"], status=422, range="custom", **{"from": "2026-08-01", "to": "2026-12-11"})
     _summary(client, world["pm"], status=422, range="custom", **{"from": "2026-12-11", "to": "2026-12-01"})
     _summary(client, world["pm"], status=422, range="custom")
     _summary(client, world["pm"], status=422, range="year")
 
 
-def test_filters_by_role_and_user(client, world):
-    body = _summary(client, world["pm"], role="Coordinator")
-    assert {r["role"] for r in body["rows"]} == {"Coordinator"}
-    one = _summary(client, world["pm"], user_id=world["ids"]["act_pm"])
-    assert [r["user_id"] for r in one["rows"]] == [world["ids"]["act_pm"]]
+def _feed(client, h, uid, frm, to, status=200):
+    r = client.get(f"{API}/feed", headers=h, params={"user_id": uid, "from": frm.isoformat(), "to": to.isoformat()})
+    assert r.status_code == status, r.text
+    return r.json()
 
 
-def test_feed_is_one_users_day_newest_first_in_plain_words(client, world):
-    r = client.get(f"{API}/feed", headers=world["pm"],
-                   params={"user_id": world["ids"]["act_pm"], "day": TODAY.isoformat()})
-    assert r.status_code == 200, r.text
-    items = r.json()["items"]
-    assert len(items) == 5
+def test_feed_is_one_person_newest_first_in_plain_words(client, world):
+    uid = world["ids"]["act_pm"]
+    day = _feed(client, world["pm"], uid, TODAY, TODAY)
+    items = day["items"]
+    assert len(items) == day["total"] == 5 and day["came"] == "08:00"
     assert [i["time"] for i in items] == sorted((i["time"] for i in items), reverse=True)
-    assert items[0]["action"] == "Exported a Home list" and items[0]["kind"] == "export"
-    assert items[1]["action"] == "Updated an acceptance case"
-    assert client.get(f"{API}/feed", headers=world["coord"],
-                      params={"user_id": 1, "day": TODAY.isoformat()}).status_code == 403
+    assert items[0]["action"] == "Exported a Home list" and items[1]["action"] == "Updated an acceptance case"
+    assert {k["key"]: k["count"] for k in day["kinds"]} == {"dt": 0, "hc": 0, "acc": 4, "out": 1, "other": 0}
+    week = _feed(client, world["pm"], uid, TODAY - timedelta(days=6), TODAY)
+    assert week["total"] == 6 and week["items"][-1]["day"] == (TODAY - timedelta(days=3)).isoformat()
+    _feed(client, world["pm"], uid, TODAY - timedelta(days=200), TODAY, status=422)
+    _feed(client, world["pm"], 10**6, TODAY, TODAY, status=404)
+    _feed(client, world["viewer"], 1, TODAY, TODAY, status=403)
 
 
 def test_every_action_has_plain_words():

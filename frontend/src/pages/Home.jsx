@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import BandWaves from '../components/band/BandWaves'
 import Icon from '../components/Icon'
 import { useAuth } from '../context/AuthContext'
 import { FEATURE, can, landingFor } from '../lib/access'
@@ -17,19 +16,19 @@ import RegionSummary from './home/RegionSummary'
 import SummaryCard from './home/SummaryCard'
 import WorkCard from './home/WorkCard'
 import { hasUnfinished, summaryCard } from './home/progressModel'
-import { WAITING, allTickets, englishDate, greeting, statusLabel } from './home/homeLogic'
+import { WAITING, allTickets, statusLabel } from './home/homeLogic'
 import { useRpData } from './insights/shared/hooks'
 import { formatNumber } from '../lib/numbers'
 import '../styles/home.css'
 
 /**
- * UEP Home (UEP-73): one yellow band with the top bar, the greeting and the
+ * UEP Home (UEP-73): MTN yellow fading into the page, with the top bar and the
  * key numbers; "Your work" as a white card per area; and the Apps list on the
  * right -- from one GET /me/home that the whole shell shares. No side bar and
  * no page header. Light only. Never scaled with the screen.
  * See docs/design/uep-home.md.
  *
- * Two interactions, kept apart on purpose: a number in the band **filters the
+ * Two interactions, kept apart on purpose: a number **filters the
  * cards** (`filter`; To do, Esc or the chip clears it), and a row **opens the
  * list behind it** in the side panel (`view`).
  *
@@ -123,27 +122,16 @@ function WorkCards({ groups, progress, contractor, quiet, filter, onOpenQueue })
   )
 }
 
-/** The page around either variant: the band with the top bar and greeting,
+/** The page around either variant: the top bar,
  * the numbers when there are any, the work, the Apps list and the footer. */
 function HomeFrame({ user, scope, exportQueues = null, numbers, expand, busy, footer, children }) {
   const { apps } = useShell()
   const { logout } = useAuth()
-  const now = new Date()
-  const firstName = user?.first_name || (user?.full_name || '').split(' ')[0]
-  const words = `${greeting(now)}${firstName ? `, ${firstName}` : ''}`.split(' ')
-  const hello = (
-    <div className="uh-hello">
-      <h1>{words.map((word, i) => <span key={i}>{i > 0 && ' '}<i style={{ '--i': i }}>{word}</i></span>)}</h1>
-      <p>{englishDate(now)}</p>
-      {scope && <p data-testid="home-scope">{scope}</p>}
-    </div>
-  )
   return (
     <div className="uep-home-page">
-      <div className="uh-band"><div className="uh-band-fill"><BandWaves once /></div></div>
       <div className="uh-page" aria-busy={busy}>
         <HomeTopBar user={user} apps={apps} exportQueues={exportQueues} onSignOut={logout}>
-          {hello}
+          {scope && <p className="uh-scope" data-testid="home-scope">{scope}</p>}
         </HomeTopBar>
         {numbers}
         {children}

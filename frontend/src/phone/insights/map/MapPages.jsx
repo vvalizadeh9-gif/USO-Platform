@@ -16,9 +16,9 @@ const LINE_TONE = { air: TONE.air, done: TONE.good, pending: TONE.wait }
 
 const shapesOf = (layer) => (layer.shape === 'region' ? iranMap.regions : iranMap.provinces)
 
-/** The six colours, with what the first and the last one mean. */
-function Scale({ model: { layer, measure, rows, max } }) {
-  const names = bandNames(measure.form, max), hasFew = rows.some(({ band }) => band == null)
+/** The four colours, with what the first and the last one mean. */
+function Scale({ model: { layer, measure, rows, scale } }) {
+  const names = bandNames(measure.form, scale), hasFew = rows.some(({ band }) => band == null)
   return (
     <p className="pn-scale">
       <span>{names[0]}</span>

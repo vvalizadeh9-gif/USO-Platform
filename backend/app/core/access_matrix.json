@@ -570,8 +570,7 @@
     },
     "user_activity": {
       "view": [
-        "PM",
-        "Viewer"
+        "PM"
       ],
       "edit": [],
       "hidden": []

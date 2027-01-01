@@ -9,10 +9,10 @@ area in colour and the rest in grey.
 ## Choose what the map shows
 
 Beside the title, choose the step: **On air**, **Drive test**, **ICT**, **CRA**
-or **Both** (ICT and CRA). The CRA step is drawn by CRA region, the others by
+or **Accepted** (ICT and CRA). The CRA step is drawn by CRA region, the others by
 province.
 
-At the right, two switches:
+Two switches:
 
 * **Done** or **Pending**: what is finished, or what is left.
 * **%** or **Qty**: the share, or the number.
@@ -22,13 +22,16 @@ on-air sites, and the approvals of the drive-tested villages. The darker the
 colour, the higher the figure. A place with fewer than **10** to compare is
 hatched and has no rank.
 
-The colour scale is also a filter: press a step to keep only those places, and
+There are four colours, from the lowest to the highest place, so a small
+difference can be seen too. Done is green (blue for on air), pending is orange.
+The colour key is also a filter: press a colour to light only those places, and
 press it again to see all.
 
 ## One place
 
 Click a place on the map or in the list. The card at the top right shows its
-steps in villages and sites, its share, and a black line for the country. Click
+steps: the share, with a line for the country, the villages and the sites. Press a
+step to draw the map for it. Click
 the place again, press **Esc** or use the cross to clear it.
 
 The arrow opens the details: the villages behind the figure, which you can
@@ -37,8 +40,8 @@ at the top.
 
 ## The list
 
-All provinces (or CRA regions) for the step and state you chose. Press a title
-to sort by it.
+All provinces (or CRA regions) for the step and state you chose, with a line for
+the country. Press a title to sort by it.
 
 ## Export
 

@@ -17,11 +17,11 @@ export function GradeRules({ limits: { grades, min_base: least } }) {
   return (
     <>
       <ol className="rank-rules">
-        <li><b>Percentage gives the grade</b>
+        <li><b>Percentage gives the grade and the place</b>
           <p>One month and Year to date: done, out of the approved plan.</p>
           <p>All to date: done, out of the assigned work that is due.</p></li>
-        <li><b>Quantity gives the place inside the grade</b>
-          <p>With the same grade, whoever did more stands first.</p></li>
+        <li><b>Quantity decides between equals</b>
+          <p>With the same percentage, whoever did more stands first.</p></li>
       </ol>
       <h3 id="rank-bands">Grades</h3>
       <table className="rank-table is-bands" aria-labelledby="rank-bands">

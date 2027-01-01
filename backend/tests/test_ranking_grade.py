@@ -210,17 +210,17 @@ def test_a_better_percentage_stands_before_a_larger_quantity():
 
 
 @pytest.mark.parametrize("qty, pct, grade", [
-    (844, 84, "B"), (845, 85, "A"), (694, 69, "C"), (695, 70, "B"), (494, 49, "D"), (495, 50, "C"), (1300, 130, "A"),
+    (894, 89, "B"), (895, 90, "A"), (794, 79, "C"), (795, 80, "B"), (694, 69, "D"), (695, 70, "C"), (1300, 130, "A"),
 ])
 def test_the_grade_reads_the_rounded_percentage(qty, pct, grade):
     s = _stand("P", qty, 1000)
     assert (s.pct, s.grade) == (pct, grade)
 
 
-def test_inside_a_grade_quantity_decides_then_percentage_then_the_name():
-    people = [_stand("c", 90, 100), _stand("b", 90, 100), _stand("A", 180, 210), _stand("d", 90, 95)]
-    assert list(G.places(people, G.BY_GRADE)) == ["A", "d", "b", "c"]
-    assert list(G.places(people, G.BY_PCT)) == ["d", "b", "c", "A"]
+def test_inside_a_grade_percentage_decides_then_quantity_then_the_name():
+    people = [_stand("c", 90, 100), _stand("b", 90, 100), _stand("A", 180, 200), _stand("d", 92, 100)]
+    assert list(G.places(people, G.BY_GRADE)) == ["d", "A", "b", "c"]
+    assert list(G.places(people, G.BY_PCT)) == ["d", "A", "b", "c"]
 
 
 @pytest.mark.parametrize("base, span, reason", [
@@ -252,10 +252,19 @@ def test_all_to_date_counts_the_sites_that_are_due(client, actors):
     assert (novin["qty"], novin["base"], novin["pct"], novin["grade"], novin["early"]) == (9, 10, 90, "A", 0)
     # 22 assigned: the one assigned 14 days ago is not due yet, 15 days ago is.
     assert (kavir["qty"], kavir["base"], kavir["pct"], kavir["grade"], kavir["early"]) == (8, 21, 38, "D", 1)
-    assert kavir["to_next"] == {"count": 3, "grade": "C"}
+    assert kavir["to_next"] == {"count": 7, "grade": "C"}
     # CPM only, no assignment date: due at once, and too few to compare.
     assert (cpm["qty"], cpm["base"], cpm["reason"]) == (0, 1, "too_few")
     assert cpm["places"]["pct"] is None and cpm["places"]["grade"] is None and cpm["places"]["qty"]
+
+
+def test_a_row_has_the_grade_of_all_four_works(client, actors):
+    boards = {work: _board(client, actors, work=work) for work in ("dt", "ict", "cra", "both")}
+    for work, payload in boards.items():
+        for group in payload["groups"]:
+            for row in payload["groups"][group]:
+                theirs = {w: next(r for r in b["groups"][group] if r["name"] == row["name"]) for w, b in boards.items()}
+                assert row["grades"] == {w: r["grade"] for w, r in theirs.items()}, (work, row["name"])
 
 
 def test_due_follows_the_sla_policy(client, actors):

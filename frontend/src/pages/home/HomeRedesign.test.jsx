@@ -278,10 +278,10 @@ describe('the top bar', () => {
     expect(screen.queryByRole('button', { name: 'Export to Excel' })).not.toBeInTheDocument()
   })
 
-  it('keeps the band at rest after the first page of the tab, so it needs no pause button', () => {
+  it('has no moving background, so it needs no pause button', () => {
     as('PM')
     const { container } = draw()
-    expect(container.querySelector('.uep-band-waves')).toHaveClass('is-still')
+    expect(container.querySelector('.uep-band-waves')).toBeNull()
     expect(screen.queryByRole('button', { name: /background motion/ })).toBeNull()
   })
 })

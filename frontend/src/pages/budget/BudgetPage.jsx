@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react'
 import InsightsCard from '../../components/insights-kit/InsightsCard'
 import InsightsPage from '../../components/insights-kit/InsightsPage'
 import { InsightsFailed } from '../../components/insights-kit/PageStates'
-import SelectField from '../../components/insights-kit/SelectField'
 import WordSwitch from '../../components/insights-kit/WordSwitch'
 import { useFileExport } from '../../components/insights-kit/useFileExport'
 import Glyph from '../../components/insights-kit/Glyph'
@@ -11,15 +10,16 @@ import { FEATURE, can } from '../../lib/access'
 import { detailMessage } from '../../lib/apiError'
 import { useFetch } from '../drivetest/dashboard/hooks'
 import MovesCard from './MovesCard'
+import PriceRules from './PriceRules'
 import ProvincesView from './ProvincesView'
 import Sources from './Sources'
 import YearAccount from './YearAccount'
 import YearsCard from './YearsCard'
-import { DATES, MOVED, firstYear, totalsOf, viewOf } from './model'
+import { firstYear, totalsOf, viewOf } from './model'
 import { Total } from './parts'
 import '../../styles/budget.css'
 
-const VIEWS = [{ value: 'years', label: 'Budget' }, { value: 'moves', label: 'Moves year by year' }, { value: 'provinces', label: 'Provinces' }]
+const VIEWS = [{ value: 'years', label: 'Budget' }, { value: 'moves', label: 'Moved between years' }, { value: 'provinces', label: 'Provinces' }]
 const SOURCES = { value: 'sources', label: 'Sources' }
 const TICKED = { asg: false, air: true, dt: false, ok: true, dep: false }
 const FORBIDDEN = 403
@@ -87,14 +87,9 @@ export default function BudgetPage() {
   const mayExport = can(user, FEATURE.EXPORTS) && data?.ready && !sources
   const denied = error?.response?.status === FORBIDDEN
   return (
-    <InsightsPage title="Budget" note="Trillion rial (T)" className="bu-page"
+    <InsightsPage title="Budget" note="Trillion rial (T)" className="is-calm bu-page"
       switcher={<WordSwitch label="View" options={seesSources ? [...VIEWS, SOURCES] : VIEWS} value={view} onChange={setView} />}
-      filters={!sources && (
-        <>
-          <SelectField label="Price date" options={DATES} value={date} onChange={setDate} changed={date !== 'onair'} />
-          <SelectField label="Price of the sites that move to the next year" options={MOVED} value={moved} onChange={setMoved} changed={moved !== 'new'} />
-        </>
-      )}
+      filters={!sources && <PriceRules date={date} moved={moved} onDate={setDate} onMoved={setMoved} />}
       onExport={mayExport ? () => save('/budget/export.xlsx', params, 'UEP_budget.xlsx') : undefined} exporting={busy}>
       {sources && <Sources toCheck={data?.to_check ?? []} onChanged={reload} />}
       {!sources && denied && <p className="ik-card bu-missing">{detailMessage(error)}</p>}

@@ -5,10 +5,10 @@ import interRegular from '../../../assets/fonts/pdf/Inter_400Regular.ttf?url'
 import interSemiBold from '../../../assets/fonts/pdf/Inter_600SemiBold.ttf?url'
 import poppinsSemiBold from '../../../assets/fonts/pdf/Poppins_600SemiBold.ttf?url'
 import {
-  BANDS, SHAPE_WORDS, bandNames, baseLine, figuresOf, fmtNumber, fmtShare, fmtValue, isBehind, shortName, sizeOf,
+  BANDS, SHAPE_WORDS, bandNames, baseLine, figuresOf, fmtNumber, fmtShare, fmtValue, shortName, sizeOf,
   sortRows, firstSort, titleOf, toneOf,
 } from './coverageMap'
-import { SEAS, placeLabels, seaBoxes } from './mapLabels'
+import { placeNames } from './placeNames'
 import iranMap from './iranMap.json'
 
 const FONTS = [
@@ -31,9 +31,9 @@ function readColours(tone) {
   const read = (name) => css.getPropertyValue(`--uep-${name}`).trim() || 'black'
   return {
     ink: read('hm-ink'), sub: read('hm-sub'), card: read('hm-card'), line: read('hm-line'), yellow: read('hm-yellow'), soft: read('hm-soft'),
-    off: read('ik-off'), start: read('ik-start'), behind: read('ik-bad'), hatch: read('map-hatch'),
-    air: read('ik-air'), done: read('ik-done'), pending: read('ik-wait'), grey: read('ik-none'),
-    bands: BANDS.map((_, i) => read(`map-${tone}-${i}`)),
+    off: read('ik-off'), start: read('ik-start'), hatch: read('map-hatch'),
+    air: read('ik-air'), done: read('map-done'), pending: read('map-pending'), grey: read('ik-none'),
+    bands: Array.from({ length: BANDS }, (_, i) => read(`map-${tone}-${i}`)),
   }
 }
 
@@ -141,28 +141,26 @@ function drawMap(pen, model) {
   drawScale(pen, model)
 }
 
-function drawLabels(pen, { rows, measure, place }, shapes, at, scale) {
+function drawLabels(pen, { rows, measure }, shapes, at, scale) {
   const { colours } = pen
   const type = (SMALL * POINT) / scale
-  SEAS.forEach((sea) => pen.write(sea.name, ...at(sea.x, sea.y), { size: SMALL, color: colours.sub, align: 'center' }))
   const drawn = rows.filter((r) => shapes[r.id])
-  const labels = placeLabels(
+  const labels = placeNames(
     drawn.map((r) => ({ id: r.id, name: shortName(r.name), value: fmtValue(r, measure.form), path: shapes[r.id].path, at: shapes[r.id].label })),
-    type, { chosen: place?.id, taken: seaBoxes(type) },
+    type,
   )
   for (const row of drawn) {
     const label = labels.get(row.id)
-    if (label.hidden) continue
     const halo = label.halo || row.band == null
-    const look = { size: SMALL, align: 'center', halo, color: !halo && row.band >= 4 ? colours.card : colours.ink }
-    if (label.nameY != null) pen.write(shortName(row.name), ...at(label.x, label.nameY), look)
-    pen.write(fmtValue(row, measure.form), ...at(label.x, label.valueY), { ...look, bold: true })
+    const look = { size: SMALL * label.scale, align: 'center', halo, color: !halo && row.band === BANDS - 1 ? colours.card : colours.ink }
+    pen.write(shortName(row.name), ...at(label.x, label.nameY), look)
+    if (label.valueY != null) pen.write(fmtValue(row, measure.form), ...at(label.x, label.valueY), { ...look, bold: true })
   }
 }
 
-function drawScale(pen, { rows, max, measure }) {
+function drawScale(pen, { rows, scale, measure }) {
   const { colours } = pen
-  const lines = bandNames(measure.form, max).map((name, i) => [name, colours.bands[i]]).reverse()
+  const lines = bandNames(measure.form, scale).map((name, i) => [name, colours.bands[i]]).reverse()
   if (rows.some((r) => r.band == null)) lines.push(['Too few to compare', colours.hatch])
   let y = MAP_BOX.y + MAP_BOX.height - lines.length * 5 + 3
   for (const [name, color] of lines) {
@@ -198,7 +196,7 @@ function drawSteps(pen, { layer, layers, data, place, names }) {
       pen.bar(bars, y - 2, barWidth, 1.8, colours.line)
       pen.bar(bars, y - 2, (barWidth * (rate ?? 0)) / 100, 1.8, colours[step.tone])
       if (national != null) pen.tick(bars + (barWidth * national) / 100, y - 2.7, 3.2)
-      pen.write(fmtShare(rate), right, y, { bold: true, align: 'right', color: isBehind(rate, national) ? colours.behind : colours.ink })
+      pen.write(fmtShare(rate), right, y, { bold: true, align: 'right' })
     }
     y += 5.3
   }
@@ -221,16 +219,16 @@ function drawPlaces(pen, model, top) {
 
   const pitch = Math.min(5.2, (PAGE.bottom - top - 2) / (rows.length + unplaced.length + 1.4))
   let y = top + 2 + pitch * 0.85
-  const line = (row, { color, bold = false, text = colours.ink }) => {
+  const line = (row, { color, bold = false }) => {
     pen.write(row.name, x, y, { size: SMALL, bold })
     pen.write(fmtNumber(row.count), count, y, { size: SMALL, bold, align: 'right' })
     pen.bar(bars, y - 1.8, (barWidth * (row.rate ?? 0)) / longest, 1.6, color)
-    pen.write(fmtShare(row.rate), right, y, { size: SMALL, bold: true, align: 'right', color: text })
+    pen.write(fmtShare(row.rate), right, y, { size: SMALL, bold: true, align: 'right' })
   }
   for (const row of sortRows(rows, firstSort(measure))) {
     const { few } = row.figures
     if (row.id === place?.id) pen.chosen(x, y - pitch * 0.72, width, pitch)
-    line(row, { color: few ? colours.grey : tone, text: !few && isBehind(row.rate, total.rate, measure.state) ? colours.behind : colours.ink })
+    line(row, { color: few ? colours.grey : tone })
     if (total.rate != null) pen.tick(bars + (barWidth * total.rate) / longest, y - 2.2, 2.4)
     y += pitch
   }

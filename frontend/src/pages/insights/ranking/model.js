@@ -2,7 +2,7 @@
 // can be tested on their own (UEP-79). Every quantity, percentage, grade and
 // place comes from the server (services/performance/ranking_grade.py).
 import { fmtCount } from '../../../components/insights-kit/format'
-import { FIRST_SHAMSI_YEAR, SHAMSI_MONTHS_EN, currentShamsiPeriod } from '../../../lib/shamsi'
+import { FIRST_SHAMSI_YEAR, SHAMSI_MONTHS_EN, currentShamsiPeriod, shamsiMonthLength } from '../../../lib/shamsi'
 
 export const LEAGUES = [
   { value: 'contractor', label: 'Contractors', one: 'Contractor' },
@@ -11,10 +11,10 @@ export const LEAGUES = [
 ]
 /** What is ranked: its unit, the word for done, and the whole list it is part of. */
 export const WORKS = [
-  { value: 'dt', label: 'Drive test', unit: 'site', done: 'tested', of: 'assigned sites' },
-  { value: 'ict', label: 'ICT approval', unit: 'village', done: 'approved', of: 'drive-tested villages' },
-  { value: 'cra', label: 'CRA approval', unit: 'village', done: 'approved', of: 'drive-tested villages' },
-  { value: 'both', label: 'ICT + CRA', unit: 'village', done: 'approved', of: 'drive-tested villages' },
+  { value: 'dt', label: 'Drive test', short: 'DT', unit: 'site', done: 'tested', of: 'assigned sites' },
+  { value: 'ict', label: 'ICT approval', short: 'ICT', unit: 'village', done: 'approved', of: 'drive-tested villages' },
+  { value: 'cra', label: 'CRA approval', short: 'CRA', unit: 'village', done: 'approved', of: 'drive-tested villages' },
+  { value: 'both', label: 'ICT + CRA', short: 'Both', unit: 'village', done: 'approved', of: 'drive-tested villages' },
 ]
 export const SPANS = [
   { value: 'month', label: 'One month' },
@@ -127,7 +127,7 @@ export function periodText(data) {
 export const captionOf = (data, key) => ({
   qty: `${workOf(data).unit}s ${workOf(data).done}`,
   pct: `of ${byPlan(data) ? 'the ' : ''}${baseText(data)}`,
-  grade: 'then by quantity',
+  grade: 'by percentage',
 })[key]
 
 /** The month the places are compared with, or '' when there is none. */
@@ -143,20 +143,42 @@ export const valueText = (row, key) => ({
   grade: row.grade ?? '–',
 })[key]
 
-// ----- The lines --------------------------------------------------------------------
+// ----- The page ---------------------------------------------------------------------
 
-/** Every person with their row in the three columns, largest quantity first. */
-export function linesOf(rows) {
-  const at = Object.fromEntries(MEASURES.map(({ key }) => {
-    return [key, new Map(byPlace(rows, key).map((row, i) => [row.name, i]))]
-  }))
-  return rows.map((row) => ({ ...row, at: MEASURES.map(({ key }) => at[key].get(row.name)) }))
+/** The day the places are compared with: "30 Aban", or "Aban" for one month. */
+export function sinceText({ before, span }) {
+  if (!before) return ''
+  const name = SHAMSI_MONTHS_EN[before.month - 1]
+  return span === 'month' ? name : `${shamsiMonthLength(before.year, before.month)} ${name}`
 }
 
-/** One person's line through the columns, in a 100 by 100 box. */
-export function curveOf(at, count) {
-  const [a, b, c] = at.map((i) => ((i + 0.5) / count) * 100)
-  return `M0 ${a}C22 ${a} 28 ${b} 50 ${b}S78 ${c} 100 ${c}`
+/** All of the work together: what was asked for, what is done, and the share.
+ * Who has no plan is left out of the share, as in their own row. */
+export function totalsOf(rows) {
+  const sum = (list, key) => list.reduce((n, row) => n + (row[key] ?? 0), 0)
+  const measured = rows.filter((row) => row.base)
+  const base = sum(measured, 'base')
+  return { base, qty: sum(rows, 'qty'), share: base ? Math.round((100 * sum(measured, 'qty')) / base) : null }
+}
+
+/** How many people have each grade, and how many have none. */
+export function gradeCounts(rows, grades) {
+  return {
+    counts: grades.map(({ grade }) => ({ grade, count: rows.filter((row) => row.grade === grade).length })),
+    none: rows.filter((row) => !row.grade).length,
+  }
+}
+
+/** Who needs the fewest to reach the next grade, or null. */
+export function closestOf(rows) {
+  const near = rows.filter((row) => row.to_next).sort((a, b) => a.to_next.count - b.to_next.count)
+  return near[0] ?? null
+}
+
+/** What stands between a person and a better grade. */
+export function nextText(row) {
+  if (!row.grade) return row.reason === 'too_few' ? 'Too few to grade' : reasonOf(row)
+  return row.to_next ? `${fmtCount(row.to_next.count)} more for ${row.to_next.grade}` : 'Top grade'
 }
 
 /** The place by grade now against the month before, in words; null when there
@@ -193,19 +215,19 @@ export const byPlace = (rows, key) => [...rows].sort((a, b) => (a.places[key] ??
 
 // ----- The panels ------------------------------------------------------------------------
 
-/** "85% and more", "70 to 84%", "Below 50%". */
+/** "90% and more", "80 to 89%", "Below 70%". */
 export function rangeOf(grades, i) {
   if (i === 0) return `${grades[0].from}% and more`
   const under = grades[i - 1].from
   return i === grades.length - 1 ? `Below ${under}%` : `${grades[i].from} to ${under - 1}%`
 }
 
-/** Vahid's example of the rule, and three cases between. Fixed: it explains
+/** Five plain cases of the rule. Fixed: it explains
  * the grade, it is nobody's figure. */
 export const EXAMPLE = [
   { qty: 90, base: 100, pct: 90, grade: 'A' },
-  { qty: 240, base: 320, pct: 75, grade: 'B' },
-  { qty: 150, base: 230, pct: 65, grade: 'C' },
-  { qty: 120, base: 200, pct: 60, grade: 'C' },
+  { qty: 255, base: 300, pct: 85, grade: 'B' },
+  { qty: 240, base: 320, pct: 75, grade: 'C' },
+  { qty: 150, base: 230, pct: 65, grade: 'D' },
   { qty: 200, base: 500, pct: 40, grade: 'D' },
 ]

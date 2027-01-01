@@ -1,11 +1,6 @@
-/* The side bar of Insights (UEP-101): MTN yellow at the top, one card for each
+/* The side bar of Insights (UEP-101): one card for each
    question, one line for each page. On insights-kit.css. */
 .ik-side.is-told { position: relative; isolation: isolate; width: var(--uep-ik-side-told); padding: 8px 10px 16px; }
-
-/* One yellow band over the side bar and the page: same height, no gap. */
-.ik-side.is-told::before { content: ''; position: absolute; z-index: -1; inset: 0 0 auto; height: 93px; background: var(--uep-ik-band); box-shadow: 0 18px var(--uep-hm-soft); }
-.ik-side.is-told ~ main .ik-band::before { left: 0; border-bottom-left-radius: 0; }
-.ik-side.is-told ~ main .ik-band > div { border-bottom-left-radius: 0; }
 
 /* The highlight glides over the cards and under the words. */
 .is-told .ik-nav-pill { z-index: 0; border-radius: var(--uep-ik-r-nav); background: var(--uep-hm-ink); box-shadow: var(--uep-ik-shadow-pill); }
@@ -41,7 +36,6 @@
 .ik-mail[aria-checked='true'] s::before { translate: 13px; }
 
 /* ---- Screen sizes ---- */
-@media (max-height: 800px) { .ik-side.is-told::before { height: 86px; } }
 @media (max-height: 640px) {
   .ik-side.is-told { padding-block: 4px 12px; }
   .is-told .ik-brand { height: 29px; margin-bottom: 2px; }

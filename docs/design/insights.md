@@ -13,14 +13,14 @@ question. UEP-48 makes it one flat list of eight pages (Vahid, 10–11 Dec 2026)
 | 2 | Acceptance | `/reports/acceptance` | Where are ICT and CRA, month by month? (UEP-46, UEP-123) | `insights_acceptance` |
 | 3 | Status | `/reports/status` | Why is the rest not done, who holds it, and who is behind the country? (UEP-76) | `insights_status` |
 | 4 | Map | `/reports/map` | Which province or CRA region is behind, at which step? (UEP-77) | `insights_map` |
-| 5 | Activity | `/reports/activity` | Who did what, by day, week or month? (UEP-78) | `insights_activity` |
-| 6 | Ranking | `/reports/ranking` | Who is ahead of their peers, by quantity, percentage and grade? (UEP-79) | `insights_ranking` |
+| 5 | Activity | `/reports/activity` | What did each one do in these days? (UEP-78, UEP-124) | `insights_activity` |
+| 6 | Ranking | `/reports/ranking` | Who is ahead of their peers, by grade, percentage and quantity? (UEP-79, UEP-124) | `insights_ranking` |
 | 7 | Month book | `/reports/month-book` | What did each month deliver, frozen as it was? | any KPI page, PM and Viewer |
 | 8 | Lifecycle gaps | `/reports/gaps` | Where are villages stuck between the drive test and the two approvals, and who holds them? (UEP-80) | `lifecycle_gaps` |
 | 9 | Budget | `/reports/budget` | How far did the allocated budget of each year get, what is missing, and what moved to another year? (UEP-92, `pages/budget/`) | `insights_budget`; its Sources tab `budget_sources` |
 
-Admin gets **User activity** (`/admin/activity`, feature `user_activity`, PM and
-Viewer). The province-owner mapping ("Exports") moved to Data as **Province
+Admin gets **User activity** (`/admin/activity`, feature `user_activity`, PM
+only since UEP-124). The province-owner mapping ("Exports") moved to Data as **Province
 owners** (`/admin/province-owners`, feature `kpi_mapping`). Acceptance baskets is
 retired: its page is gone, its endpoints answer 410, and its feature row stays
 (labelled retired) so existing grants keep loading. Overview (Pulse) is paused
@@ -39,15 +39,14 @@ frontend/src/pages/insights/
               NationalView, DetailsPanel, useStatusView (the URL), model.js
   map/        MapPage, CoverageMap, MapScale, PlaceCard, PlacesList, MapDetails,
               useMapView (the URL), useMapExport, mapPdf.js, coverageMap.js
-              (selection, bands), mapLabels.js (which labels fit)
+              (selection, bands), placeNames.js (where each name stands)
   monthbook/  MonthBookPage, model.js
-  activity/   ActivityPage, PeriodStepper, ActivityTotals, ActivityTable,
-              ActivityList, useActivityView (the URL), useActivityFeed, model.js
-  ranking/    RankingPage, RankingFilters, RankingLines, PersonPanel,
+  activity/   ActivityPage, DidTable, DidList, board.js (the URL and the
+              rules), useActivityFeed; model.js is the phone's
+  ranking/    RankingPage, RankingFilters, RankingBoard, PersonPanel,
               GradeGuide, useRankingView (the URL), useSlide, model.js
-  gaps/       GapsPage, GapCard, GapTile, Squares, GapPanel, usePartsTip,
-              model.js
-frontend/src/pages/admin/activity/   ActivityPage, model.js
+  gaps/       GapsPage, GapCard, GapTile, Together, GapPanel, model.js
+frontend/src/pages/admin/activity/   ActivityPage, Heatmap, SideCards, model.js
 frontend/src/components/insights-kit/ the shared parts of the redesigned pages
 frontend/src/components/insights/    CountUp, QueryTabs, useInsights,
                                      insightsModel
@@ -117,7 +116,7 @@ has what the phone's report shares.
 Every other page uses the Design C page header (UEP-47). Tabs, grouping, month,
 range and filters live in the query string, so a link or a reload opens the
 same view. The map ramps (one hue
-in six steps: blue on air, green done, amber pending; labels picked for 4.5:1 on
+in four steps: blue on air, green done, orange pending; names picked for 4.5:1 on
 each step) are in `uep-tokens.css` and checked by `coverageMapBands.test.js`. Motion (count-ups, growing bars, line draw,
 staggered cards) is off under `prefers-reduced-motion`.
 
@@ -126,7 +125,7 @@ staggered cards) is off under `prefers-reduced-motion`.
 * Home's "Chase team baskets" card now opens Status › Why not done (Vahid,
   11 Dec).
 * The Viewer's landing page is Status (it was Roles performance).
-* User activity sits in the Admin app and, for PM and Viewer, also in Data.
+* User activity sits in the Admin app and, for the PM, also in Data.
 * Reopen has no button yet; it is API only, so a reopen stays a deliberate act.
 * The Home region summary's area links open Status › Against national.
 
@@ -200,10 +199,12 @@ No count changes meaning. Each figure is the one `definitions.py`,
   rows. Sign-ins are `LOGIN_SUCCESS` rows. Days since the last sign-in come
   from `users.last_login_at`. `login_attempts` is not read: it holds only
   failed sign-ins and is pruned.
-* An active user signed in or did at least one thing in the range; the base is
-  every active account. A quiet user has not signed in for 7 days or more.
-* Each action gets plain words from `core/activity_labels.py`. Read-only
-  actions (exports, evidence opened) count as actions and read as views or
-  exports.
-* The range is Today, 7 days, 30 days or a custom range of at most 92 days, in
-  Tehran days.
+* A day counts when the person did something or signed in. A square has the
+  color of its number of actions, in fixed steps (1, 6, 16, 31); only a sign-in
+  has a mark of its own. Opening a page is not recorded.
+* A quiet person was not in UEP for 7 days or more. Last in UEP is the newest
+  sign-in or action.
+* Each action gets plain words and a kind of work (drive test, health check, ICT
+  and CRA, files and reports, other) from `core/activity_labels.py`.
+* The range is 7 days, 30 days or a custom range of at most 92 days, in Tehran
+  days. A person's list holds the newest 200 actions of it.

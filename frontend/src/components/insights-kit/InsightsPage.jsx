@@ -4,7 +4,6 @@ import { useAuth } from '../../context/AuthContext'
 import AccountButton from '../../shell/AccountButton'
 import GlobalSearch from '../../shell/GlobalSearch'
 import { useRegisterHeader, useShell } from '../../shell/shellContext'
-import BandWaves from '../band/BandWaves'
 import Icon from '../Icon'
 import NotificationCenter from '../NotificationCenter'
 import { useFillPage } from '../pageMode'
@@ -90,7 +89,6 @@ export default function InsightsPage({ title, switcher, filters, onExport, expor
   return (
     <TipProvider>
       <div ref={pageRef} className={`ik-page ${className} ${entering ? 'is-entering' : ''}`.replace(/\s+/g, ' ').trim()}>
-        <div className="ik-band" aria-hidden="true"><div><BandWaves once /></div></div>
         <header className="ik-top uep-chrome" data-testid="insights-top-bar">
           {titleRow}
           <GlobalSearch apps={apps} compact brief here={here} find={find} into={into} />

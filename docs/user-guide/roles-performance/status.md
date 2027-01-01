@@ -21,7 +21,7 @@ at the top right.
 ## The totals
 
 **Total villages**, **On air**, **Drive test done**, **ICT approved**, **CRA
-approved** and **Both approved**. The large number is villages, the sites are
+approved** and **Accepted**. The large number is villages, the sites are
 below it. The percentage is the share of the step before: on air of all sites,
 drive test done of the on air sites, and the three approvals of the drive-tested
 villages. Point at a card to see the two numbers. A site is approved with its
@@ -34,40 +34,39 @@ Press a total to see what is in it.
 ## Why not done
 
 Three cards: **Drive test not done** (in sites), **ICT not approved** and **CRA
-not approved** (in villages). Each lists its reasons, largest first. The colour
-says what kind of reason it is:
+not approved** (in villages). Two numbers stand on top, and a press opens them:
 
-* yellow: ongoing or waiting;
-* red: problematic or rejected;
-* grey: not started or not sent.
+* what **waited over 6 months**;
+* what **needs only ICT** or **only CRA**, because everything else is done. For
+  the drive test: what waits for the PM or a coordinator.
+
+Below are the reasons, largest first: where it waits, in grey, and why it is
+problematic or rejected, in orange. Under each reason is **who has the next
+step**. The bar is cut by waiting time: up to 3 months, 3 to 6, over 6. The
+longer the wait, the darker.
 
 When there are more than ten reasons, the smallest are together in **Others**.
-Point at it to read their names.
+Point at it to read their names. Press a reason to open its details.
 
-**Waiting time** shows how long they have waited. Villages without a start date
-are counted beside the title. Press a reason to see the waiting time of that
-reason only; press it again, or Esc, to see all.
-
-The arrow opens the details of the card, or of the reason you pressed.
+The arrow opens the details of the card.
 
 A site with several open problems counts once, under the one opened first. The
 others are named in the Excel file.
 
-A contractor's drive tests are listed by province: yellow is waiting for you,
-grey is handed in.
+A contractor's drive tests are listed by province.
 
 ## Who holds it
 
 One line per province, CRA region, contractor, coordinator or regional manager;
 choose at the right of the title. Three bars show what is left for the drive
-test, ICT and CRA, split by the same colours. Press a column title to sort. Press
+test, ICT and CRA. **Over 6 months** at the top keeps only what waited that long. Press a column title to sort. Press
 a province to see the contractors in it. Press a bar to see the details.
 
 ## Against national
 
-Everybody on one step, highest first. Green is done, the black line is the
-country and pale red is what is missing to reach it. A red percentage is below
-the country. Choose the step and the grouping at the right. Point at a line to
+Everybody on one step, the furthest behind first. The line is the country, and
+"19 short" is how many more it takes to reach it. Orange is more than 5 points
+below the country. Choose the step and the grouping at the right. Point at a line to
 see the count and how many are missing. Those with fewer than 10 are grey and
 last: too few to compare.
 
@@ -80,7 +79,7 @@ compare with.
 ## The details, and Excel
 
 The details open on the right and show the same figure by reason, waiting time,
-contractor, coordinator and so on. Press a line to go into it; the names at the
+contractor, coordinator and so on. On air and drive-tested are also shown by year. Press a line to go into it; the names at the
 top go back. **Open village list** shows the villages.
 
 Every Excel file has **one row per village**, with the Village ID and name (you

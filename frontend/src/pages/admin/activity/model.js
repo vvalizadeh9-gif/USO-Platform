@@ -1,56 +1,81 @@
-// Admin › User activity (UEP-48): the display rules. The server counts.
+// Admin › User activity (UEP-48, redrawn in UEP-124): the display rules. The
+// server counts. It shows use, not performance: nobody is ranked here.
+import { clockOfMoment, readDay } from '../../../lib/dayWords'
+import { dayToIso } from '../../../lib/shamsi'
+import { roleLabel } from '../../../lib/roles'
 
-export const RANGES = [
-  { id: 'today', label: 'Today' },
-  { id: '7', label: '7 days' },
-  { id: '30', label: '30 days' },
-  { id: 'custom', label: 'Custom' },
+export const RANGES = [{ value: '7', label: '7 days' }, { value: '30', label: '30 days' }, { value: 'custom', label: 'Custom' }]
+const DEFAULT_RANGE = '30'
+export const ORDERS = [{ value: 'quiet', label: 'Quietest first' }, { value: 'busy', label: 'Busiest first' }]
+
+/** Fixed steps, so a color means the same for everybody and in every period. */
+export const STEPS = [[1, '1 to 5'], [6, '6 to 15'], [16, '16 to 30'], [31, 'Over 30']]
+/** The look of a square: 0 not in UEP, `in` only signed in, 1 to 4 by actions. */
+export const levelOf = (actions, signins) => (actions ? STEPS.filter(([from]) => actions >= from).length : signins ? 'in' : 0)
+
+const GROUPS = [
+  { value: 'coordinator', label: 'Coordinators', roles: ['Coordinator'] },
+  { value: 'manager', label: 'Regional managers', short: 'Managers', roles: ['RegionalManager'] },
+  { value: 'contractor', label: 'Contractors', roles: ['Contractor'] },
+  { value: 'office', label: 'PM and viewers', short: 'Office', roles: ['PM', 'Viewer', 'Admin'] },
+  { value: 'team', label: 'Fix teams', short: 'Teams', roles: null },
 ]
-export const MAX_DAYS = 92
+const groupOf = (role) => (GROUPS.find(({ roles }) => roles?.includes(role)) ?? GROUPS.at(-1)).value
+/** The groups that have people, as the tabs and the headings name them. */
+export const groupsOf = (rows) => GROUPS.filter(({ value }) => rows.some((row) => groupOf(row.role) === value))
 
-const DAY = 86400000
-const parse = (iso) => (iso ? new Date(`${iso}T00:00:00Z`) : null)
+// ----- The address -----------------------------------------------------------------
 
-/** A custom range's problem in words, or null when it may be asked for:
- * both days, from on or before to, to no later than today, ≤ 92 days. */
-export function customRangeError(from, to, today) {
-  if (!from || !to) return 'Pick both days.'
-  const a = parse(from)
-  const b = parse(to)
-  if (b < a) return 'The first day must be on or before the last.'
-  if (today && b > parse(today)) return 'The last day cannot be after today.'
-  if ((b - a) / DAY + 1 > MAX_DAYS) return `At most ${MAX_DAYS} days.`
-  return null
+const oneOf = (options, value, fallback) => (options.some((o) => o.value === value) ? value : fallback)
+
+export function readView(params) {
+  const [from, to] = [readDay(params.get('from')), readDay(params.get('to'))]
+  const range = oneOf(RANGES, params.get('range'), DEFAULT_RANGE)
+  const whole = range !== 'custom' || (from !== null && to !== null && from <= to)
+  const who = Number(params.get('who')) || null
+  return {
+    range: whole ? range : DEFAULT_RANGE, from: range === 'custom' && whole ? from : null, to: range === 'custom' && whole ? to : null,
+    group: oneOf(GROUPS, params.get('group'), 'all'), order: oneOf(ORDERS, params.get('order'), 'quiet'),
+    who, day: who ? readDay(params.get('day')) : null,
+  }
 }
 
-/** The query the summary is asked with (and kept in the URL). */
-export function rangeQuery({ range, from, to, role, user }) {
-  const q = { range: RANGES.some((r) => r.id === range) ? range : '7' }
-  if (q.range === 'custom') Object.assign(q, { from, to })
-  if (role) q.role = role
-  if (user) q.user_id = user
-  return q
+export function writeView(view) {
+  const out = new URLSearchParams()
+  if (view.range !== DEFAULT_RANGE) out.set('range', view.range)
+  if (view.range === 'custom') {
+    out.set('from', dayToIso(view.from))
+    out.set('to', dayToIso(view.to))
+  }
+  if (view.group !== 'all') out.set('group', view.group)
+  if (view.order !== 'quiet') out.set('order', view.order)
+  if (view.who) out.set('who', String(view.who))
+  if (view.who && view.day !== null) out.set('day', dayToIso(view.day))
+  return out
 }
 
-/** A heatmap cell's tint: its share of the busiest cell, in steps of 20%,
- * so a quiet day still shows (anything above zero is at least step 1). */
-export function cellLevel(value, max) {
-  if (!value || !max) return 0
-  return Math.max(1, Math.ceil((value * 5) / max))
-}
+export const summaryParams = ({ range, from, to }) => ({ range, ...(range === 'custom' && { from: dayToIso(from), to: dayToIso(to) }) })
 
-/** "3 days ago", "today", "never". */
-export function sinceText(days) {
-  if (days == null) return 'never signed in'
-  if (days === 0) return 'signed in today'
-  return `last signed in ${days} ${days === 1 ? 'day' : 'days'} ago`
-}
+// ----- The people -------------------------------------------------------------------
 
-/** Which cell the feed shows: the one clicked, if it is still in the grid. */
-export function selectedCell(data, cell) {
-  if (!data || !cell) return null
-  const row = data.rows.find((r) => r.user_id === cell.user)
-  const at = data.days.findIndex((d) => d.date === cell.day)
-  if (!row || at < 0) return null
-  return { row, day: data.days[at], count: row.cells[at] }
+/** Each person with the days they used UEP. */
+export const peopleOf = (rows) => rows.map((row) => ({
+  ...row, group: groupOf(row.role), total: row.cells.reduce((a, b) => a + b, 0),
+  used: row.cells.filter((n, i) => n || row.signins[i]).length,
+}))
+
+const silence = (row) => row.ago ?? Infinity
+const ORDER = {
+  quiet: (a, b) => (silence(b) === silence(a) ? a.used - b.used || a.total - b.total : silence(b) - silence(a)),
+  busy: (a, b) => b.used - a.used || b.total - a.total,
 }
+export const ordered = (people, order) => [...people].sort(ORDER[order])
+export const isQuiet = (row, days) => silence(row) >= days
+
+/** "today 14:52", "yesterday", "12 days ago", "never". */
+export function sinceText(row) {
+  if (row.ago === null) return 'never'
+  if (row.ago === 0) return `today ${clockOfMoment(row.last_seen)}`
+  return row.ago === 1 ? 'yesterday' : `${row.ago} days ago`
+}
+export const roleText = ({ role }) => (role === 'PM' ? 'PM' : roleLabel(role))

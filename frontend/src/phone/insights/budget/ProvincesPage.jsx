@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { GAPS, SEEN, STEPS, inT, percent, provincesOf, stepOf, sumOf, together, wholeOf } from '../../../pages/budget/model'
-import { useWalk } from '../../../pages/budget/useWalk'
+import { useWalk } from './useWalk'
 import { Pick, Words } from '../../kit/Controls'
 import { Lines } from '../../kit/Figures'
 import Run from '../../kit/Run'

@@ -76,7 +76,7 @@ def rows(db: Session, s: S.Status, villages: Iterable[F.VillageNow],
         ict_status, ict_reason = _approval(v, v.ict, ict)
         cra_status, cra_reason = _approval(v, v.cra, cra)
         out.append({
-            "id": v.id, "village_id": code, "village_name": name, "site_id": site_code(v) or None,
+            "id": v.id, "work_item_id": v.site.id, "village_id": code, "village_name": name, "site_id": site_code(v) or None,
             "province": kpi.province_label(v.site.province_fa) if v.site.province_fa else None,
             "region": G.named(held[G.G_REGION]),
             "contractor": _contractor(s, v),

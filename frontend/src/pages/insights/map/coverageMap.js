@@ -5,16 +5,16 @@
 // the CRA region. The shares have the bases of the Status page: on air of all
 // sites, drive test of on air sites, approvals of drive-tested villages.
 
-/** The six bands of a share, low to high. Fixed, not fitted to the data, so a
- * colour means the same on every layer and from one month to the next. */
-export const BANDS = Object.freeze([
-  { below: 25, label: '0 to 25%' },
-  { below: 40, label: '25 to 40%' },
-  { below: 55, label: '40 to 55%' },
-  { below: 70, label: '55 to 70%' },
-  { below: 85, label: '70 to 85%' },
-  { below: Infinity, label: '85 to 100%' },
-])
+/** Four colours, pale to dark. A share is cut between the lowest and the
+ * highest place, so the map shows the difference that there is. */
+export const BANDS = 4
+const ROUND = 5
+/** From the lowest place down to the next 5%, at most 70%, and at least 30 points wide. */
+function scaleOf(shares) {
+  if (!shares.length) return { low: 70, high: 100 }
+  const low = Math.min(70, Math.floor(Math.min(...shares) / ROUND) * ROUND)
+  return { low, high: Math.max(low + 30, Math.ceil(Math.max(...shares) / ROUND) * ROUND) }
+}
 
 /** The five layers: what is counted (`unit`), of what (`of`), and the shape
  * it is drawn by. CRA works by region, everybody else by province. */
@@ -98,8 +98,7 @@ export function pendingSelection(layer, place) {
   return [...PENDING[layer.key], ...provinces.map((value) => ({ key: 'province', value }))]
 }
 
-const bandOfShare = (value) => BANDS.findIndex((band) => value < band.below)
-const bandOfCount = (n, max) => Math.min(BANDS.length - 1, Math.floor((n / Math.max(1, max)) * BANDS.length))
+const bandOf = (n, low, high) => Math.min(BANDS - 1, Math.floor(((n - low) / Math.max(1, high - low)) * BANDS))
 
 /** Rows nobody can place on the map: a site with no province in CPM, or a
  * province with no CRA region. */
@@ -110,8 +109,8 @@ const sourceRows = (data, shape) => (shape === 'region' ? data.regions : data.pr
 
 /**
  * Every shape of the layer with its figures, the value the page shows for it
- * and its colour (`band`, 0 to 5; null when it is hatched).
- * @returns {{ rows: object[], max: number }}
+ * and its colour (`band`, 0 to 3; null when it is hatched).
+ * @returns {{ rows: object[], scale: { low: number, high: number } }}
  */
 export function rowsFor(data, layer, { state, form }) {
   const rows = sourceRows(data, layer.shape).filter((row) => isPlaced(row, layer.shape)).map((row) => {
@@ -127,9 +126,10 @@ export function rowsFor(data, layer, { state, form }) {
       rank: rank == null || figures.few ? null : of - rank + 1, outOf: of,
     }
   })
-  const max = Math.max(1, ...rows.map((r) => r.count))
-  for (const r of rows) r.band = form === 'qty' ? bandOfCount(r.count, max) : r.figures.few ? null : bandOfShare(r.value)
-  return { rows, max }
+  const known = (r) => form === 'qty' || !r.figures.few
+  const scale = form === 'qty' ? { low: 0, high: Math.max(1, ...rows.map((r) => r.count)) } : scaleOf(rows.filter(known).map((r) => r.value))
+  for (const r of rows) r.band = known(r) ? bandOf(r.value, scale.low, scale.high) : null
+  return { rows, scale }
 }
 
 /** What is counted but has no shape, one line each, so the list adds up. */
@@ -145,13 +145,13 @@ export function unplacedRows(data, layer, { state }) {
     })
 }
 
-/** The names of the six colours, lowest first. */
-export function bandNames(form, max) {
-  if (form === 'pct') return BANDS.map((b) => b.label)
-  const from = (i) => Math.ceil((i * max) / BANDS.length)
-  return BANDS.map((_, i) => {
-    const [low, high] = [from(i), i === BANDS.length - 1 ? max : from(i + 1) - 1]
-    return high > low ? `${fmtNumber(low)} to ${fmtNumber(high)}` : fmtNumber(low)
+/** The names of the four colours, lowest first. */
+export function bandNames(form, { low, high }) {
+  const from = (i) => low + ((high - low) * i) / BANDS
+  return Array.from({ length: BANDS }, (_, i) => {
+    if (form === 'pct') return `${Math.round(from(i))} to ${Math.round(from(i + 1))}%`
+    const [first, last] = [Math.ceil(from(i)), i === BANDS - 1 ? high : Math.ceil(from(i + 1)) - 1]
+    return last > first ? `${fmtNumber(first)} to ${fmtNumber(last)}` : fmtNumber(first)
   })
 }
 

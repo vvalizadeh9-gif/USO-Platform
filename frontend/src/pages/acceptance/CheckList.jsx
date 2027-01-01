@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import Glyph from '../../components/insights-kit/Glyph'
 import TickBox from '../../components/work-kit/TickBox'
 import { useRowGlide } from '../../components/work-kit/useRowGlide'
-import { LetterNo, NameCell, TechCells } from './AcceptanceBits'
+import { LetterNo, NameCell } from './AcceptanceBits'
 import { dueWords } from './checkModel'
 import { villages } from './words'
 
@@ -27,7 +27,6 @@ function CheckRow({ row, chosen, ticked, changing, leaving, readOnly, on }) {
     <li data-row-key={row.key} className={`av-check${chosen ? ' is-chosen' : ''}${leaving ? ` is-leaving-${leaving}` : ''}`} onClick={() => on.choose(row)}>
       {readOnly ? <span /> : <TickBox label={`Select ${row.village_code}`} checked={ticked} onChange={() => on.tick(row)} />}
       <NameCell row={row} chosen={chosen} onOpen={() => on.choose(row)} />
-      <TechCells techs={row.techs} />
       <span className="av-why-cell"><WhyCell row={row} open={changing} readOnly={readOnly} onChange={on.change} /></span>
     </li>
   )
