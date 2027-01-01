@@ -10,8 +10,8 @@ describe('isFramedPage', () => {
   it.each(['/home', '/filing', '/filing/ict/letter/7', '/admin/province-owners'])(
     'leaves %s in the shell of its app', (path) => expect(isFramedPage(path)).toBe(false))
 
-  it('gives Acceptance a side bar and Explorer none', () => {
+  it('gives Acceptance and Explorer a side bar', () => {
     expect(framedPage('/filing/ict').sideBar).toBe(true)
-    expect(framedPage('/explorer/sites/7').sideBar).toBe(false)
+    expect(framedPage('/explorer/sites/7').sideBar).toBe(true)
   })
 })

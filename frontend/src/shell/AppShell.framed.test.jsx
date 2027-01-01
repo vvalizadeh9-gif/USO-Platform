@@ -68,9 +68,10 @@ describe('the shell around a framed page', () => {
     expect(screen.getByRole('complementary', { name: 'Side bar' })).not.toHaveClass('is-told')
   })
 
-  it.each(['/explorer', '/explorer/sites/7'])('has no side bar on %s, and is light', (path) => {
+  it.each(['/explorer', '/explorer/sites/7'])('has the stages in the side bar on %s, and is light', (path) => {
     draw(path)
-    expect(screen.queryByRole('complementary', { name: 'Side bar' })).toBeNull()
+    const bar = screen.getByRole('complementary', { name: 'Side bar' })
+    expect(bar).toHaveTextContent(/All sites.*By stage.*Not on air.*Accepted/)
     expect(document.body).toHaveClass('light')
   })
 

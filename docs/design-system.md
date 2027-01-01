@@ -592,8 +592,9 @@ Home and the Drive Test dashboard (until UEP-74) shared one strip (`styles/kpi-s
 
 ## Explorer (UEP-81)
 
-Explorer is a framed page (`shell/framedPages.js`) without a side bar: the
-yellow band, its own top bar with its own search, and white cards, light only.
+Explorer is a framed page (`shell/framedPages.js`) with the shell's side
+bar (UEP-125: All sites, then the stages, `shell/explorerStages.js`; a stage
+keeps the other filters), its own top bar with its own search, and white cards, light only.
 The frame, lists, cards and drawers are the insights kit's (`insights-kit.css`);
 `styles/explorer-pages.css` (`.xp-*`) holds only what the kit does not have.
 
