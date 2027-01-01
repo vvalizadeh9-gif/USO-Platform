@@ -3,7 +3,7 @@ import { matchPath } from 'react-router-dom'
 /**
  * The pages drawn in the UEP design system's own frame (UEP-75), light only:
  * their top bar is the page's, their side bar the shell's (InsightsSideBar).
- * Explorer has no side bar (UEP-81). A page joins by adding its route pattern.
+ * A page joins by adding its route pattern.
  */
 const FRAMED_PAGES = [
   { path: '/reports/drive-test', sideBar: true },
@@ -23,8 +23,8 @@ const FRAMED_PAGES = [
   { path: '/validation/:authority', sideBar: true },
   { path: '/acceptance/basket', sideBar: true },
   // Explorer (UEP-81)
-  { path: '/explorer', sideBar: false },
-  { path: '/explorer/sites/:workItemId', sideBar: false },
+  { path: '/explorer', sideBar: true },
+  { path: '/explorer/sites/:workItemId', sideBar: true },
   // Drive test (UEP-83)
   { path: '/health-check', sideBar: true },
   { path: '/drive-test', sideBar: true },
