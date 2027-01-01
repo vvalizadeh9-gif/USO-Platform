@@ -28,14 +28,16 @@ function quickOf({ first, today, most, all }) {
  *   name of the choice that takes every day.
  */
 export default function DayCalendar({ from, to, first, today, most = Infinity, all, onTake, onClose }) {
-  const [range, setRange] = useState([from, to])
+  // Until a day is pressed it follows the page, whose days may still be on their way.
+  const [chosen, setRange] = useState(null)
+  const range = chosen ?? [from, to]
   const [half, setHalf] = useState(false)
   const [near, setNear] = useState(null)
   const [at, setAt] = useState(() => dayToShamsi(to))
   const box = useRef(null)
 
+  useEffect(() => { box.current.focus() }, [])
   useEffect(() => {
-    box.current.focus()
     const onKey = (e) => e.key === 'Escape' && onClose()
     const onDown = (e) => !box.current?.parentElement.contains(e.target) && onClose()
     document.addEventListener('pointerdown', onDown)

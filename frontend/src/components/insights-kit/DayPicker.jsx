@@ -25,7 +25,7 @@ export default function DayPicker({ label, days, open, onOpen, onTake, before, a
         <span aria-live="polite">{label}</span><Glyph name="chevron" size={14} />
       </button>
       {arrows && arrow('right', 'After', after)}
-      {open && days && <DayCalendar key={`${days.from}-${days.to}`} {...days} onTake={onTake} onClose={close} />}
+      {open && days && <DayCalendar {...days} onTake={onTake} onClose={close} />}
     </div>
   )
 }
