@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **UEP-98 fix: the copy works on PostgreSQL 18.** User note: "the last try did not work" on Admin > System > Backup; the log said `server version mismatch`.
+  - The backend image now has the tools of PostgreSQL 16 and 18, and uses the set that fits the database. A file made on 18 goes back into 18 or newer, not into 16.
+  - **Deploy:** the backend image only; no migration.
+
 - **UEP-98: a copy of the whole UEP every week, to download, and a way to put it back.** User note: "i want to have a copy of UEP every night and UEP give me a download link", "if i erase everything and use this backup file then everything from site village, users and even all uploaded files should be there", "can u make the backup weekly ? ... or add a button for manual backup creation"
   - UEP makes one every Saturday after 02:00 and keeps it 14 days. *Make a copy now* makes one at any time.
   - **Admin > System > Backup**: the newest copy with one *Download*, the earlier ones, and *Put a copy back*. One file has the database and every uploaded file. Admin only.

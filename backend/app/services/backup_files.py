@@ -15,6 +15,7 @@ lock belonged to a pod that stopped.
 """
 from __future__ import annotations
 
+import functools
 import hashlib
 import json
 import logging
@@ -64,9 +65,24 @@ class CannotMake(Exception):
     """Why no copy can be made now, for the person who asked."""
 
 
+@functools.lru_cache(maxsize=1)
+def _server_major() -> int:
+    with engine.connect() as connection:
+        return connection.dialect.server_version_info[0]
+
+
+def _image_tools() -> str | None:
+    """The image's set for this database: the oldest that is not older than the
+    server. None where there is no such set (outside the image)."""
+    if not os.path.isdir(IMAGE_TOOLS) or engine.dialect.name != "postgresql":
+        return None
+    fits = [int(v) for v in os.listdir(IMAGE_TOOLS) if v.isdigit() and int(v) >= _server_major()]
+    return f"{IMAGE_TOOLS}/{min(fits)}" if fits else None
+
+
 def tool(name: str) -> str | None:
-    path = f"{IMAGE_TOOLS}/{name}"
-    return path if os.path.exists(path) else shutil.which(name)
+    folder = _image_tools()
+    return f"{folder}/{name}" if folder else shutil.which(name)
 
 
 def environment(url: URL, options: str = "") -> dict[str, str]:
@@ -78,8 +94,9 @@ def environment(url: URL, options: str = "") -> dict[str, str]:
                          ("connect_timeout", "PGCONNECT_TIMEOUT")):
         if option in url.query:
             env[name] = str(url.query[option])
-    if os.path.exists(f"{IMAGE_TOOLS}/lib"):
-        env["LD_LIBRARY_PATH"] = f"{IMAGE_TOOLS}/lib"
+    folder = _image_tools()
+    if folder:
+        env["LD_LIBRARY_PATH"] = f"{folder}/lib"
     return env
 
 

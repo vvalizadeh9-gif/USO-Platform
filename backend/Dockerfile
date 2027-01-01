@@ -1,12 +1,22 @@
 # PostgreSQL's own pg_dump, pg_restore and psql, for the weekly copy of UEP
-# (UEP-98). They are the version of the server, 16. Both images are Debian 13,
-# so the libraries fit; the C library itself is not taken.
+# (UEP-98). Two sets: pg_dump refuses a server newer than itself, and what the
+# 18 tools write, a 16 server refuses. UEP takes the set that fits its database
+# (services/backup_files.py). All images are Debian 13, so the libraries fit;
+# the C library itself is not taken.
 #   postgres:16-trixie  (fetched 2026-12-25)
-FROM postgres@sha256:8c56a5f8982cf54400049fdfa1887ac6c3894f9a3c2e1c96646a69a7b9751084 AS postgres
-RUN mkdir -p /opt/pgtools/lib \
-    && cd /usr/lib/postgresql/16/bin && cp pg_dump pg_restore psql /opt/pgtools/ \
+FROM postgres@sha256:8c56a5f8982cf54400049fdfa1887ac6c3894f9a3c2e1c96646a69a7b9751084 AS pg16
+RUN mkdir -p /opt/pgtools/16/lib \
+    && cd /usr/lib/postgresql/16/bin && cp pg_dump pg_restore psql /opt/pgtools/16/ \
     && ldd pg_dump pg_restore psql | awk '$2 == "=>" { print $3 }' | sort -u \
-       | grep -vE '/lib(c|m|resolv)\.so' | xargs -I{} cp -L {} /opt/pgtools/lib/
+       | grep -vE '/lib(c|m|resolv)\.so' | xargs -I{} cp -L {} /opt/pgtools/16/lib/
+
+#   postgres:18-trixie  (fetched 2027-01-01)
+FROM postgres@sha256:6ffe8a1f493d046f17c6ba72238347d9b9c63bf90d1dd385ecee394942eaf8bc AS postgres
+COPY --from=pg16 /opt/pgtools /opt/pgtools
+RUN mkdir -p /opt/pgtools/18/lib \
+    && cd /usr/lib/postgresql/18/bin && cp pg_dump pg_restore psql /opt/pgtools/18/ \
+    && ldd pg_dump pg_restore psql | awk '$2 == "=>" { print $3 }' | sort -u \
+       | grep -vE '/lib(c|m|resolv)\.so' | xargs -I{} cp -L {} /opt/pgtools/18/lib/
 
 # Base image is pinned by digest, not just by tag. Tags move: `python:3.12-slim`
 # points at a different image every time it is rebuilt, so a build that worked

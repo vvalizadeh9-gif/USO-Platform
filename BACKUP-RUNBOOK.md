@@ -65,6 +65,11 @@ step. UEP does not answer for a moment, and everyone signs in again with the
 password they had then. Sending the file needs free space in the database: twice
 its size, until it is done.
 
+**Database version:** the backend has the tools of PostgreSQL 16 and 18 and
+takes the set that fits the database. A file made on 18 needs a database of 18 or
+newer. `scripts/backup.sh` uses PostgreSQL 16 unless `BACKUP_PG_IMAGE` says
+otherwise (`postgres:18-alpine` for an 18 database).
+
 **If the whole database is lost:** start UEP on an empty database, sign in with
 the first admin from the Secret, and put the file back. A file from an older
 version of UEP works; one from a newer version does not.
