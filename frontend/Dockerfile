@@ -5,7 +5,7 @@
 # corresponded to when pinned:
 #   node:24-alpine  (fetched 2026-12-24)
 # Node 24 reaches end of life in April 2028, so this line will need changing -- see RUNBOOK.md.
-FROM node@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS build
+FROM node@sha256:92161bd46fb90ae229ff170d73c37f231bb152f52d2264b72b8ac5d00c760f21 AS build
 WORKDIR /app
 
 # Both files, then `npm ci` -- not `npm install`.
