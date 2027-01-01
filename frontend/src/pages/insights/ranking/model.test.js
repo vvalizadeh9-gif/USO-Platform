@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { board } from '../../../../e2e/rankingFixtures'
 import {
-  baseText, beforeText, captionOf, cleared, curveOf, gradeParams, isEmpty, isFiltered, linesOf, monthOptions,
-  moveOf, ordinal, periodText, rangeOf, readView, spokenOf, writeView,
+  baseText, beforeText, byPlace, captionOf, cleared, closestOf, gradeCounts, gradeParams, isEmpty, isFiltered, monthOptions,
+  moveOf, nextText, ordinal, periodText, rangeOf, readView, sinceText, spokenOf, totalsOf, writeView,
 } from './model'
 
 const NOW = { year: 1405, month: 9 }
@@ -76,21 +76,37 @@ describe('the words', () => {
   it('count places', () => expect([1, 2, 3, 4, 11, 12, 13, 21, 22].map(ordinal)).toEqual(['1st', '2nd', '3rd', '4th', '11th', '12th', '13th', '21st', '22nd']))
   it('name the range of each grade', () => {
     const { grades } = answer().limits
-    expect(grades.map((_, i) => rangeOf(grades, i))).toEqual(['85% and more', '70 to 84%', '50 to 69%', 'Below 50%'])
+    expect(grades.map((_, i) => rangeOf(grades, i))).toEqual(['90% and more', '80 to 89%', '70 to 79%', 'Below 70%'])
   })
 })
 
-describe('the lines', () => {
+describe('the people', () => {
   const data = answer()
-  const rows = linesOf(data.groups.contractor)
+  const rows = data.groups.contractor
   const by = (name) => rows.find((r) => r.name === name)
+  const names = (list) => list.map((r) => r.name)
 
-  it('run through the three places', () => {
-    expect(by('Novin Rasa').at).toEqual([4, 0, 0])
-    expect(by('Kavir Towers').at).toEqual([1, 4, 4])
+  it('stand by grade, who has none last', () => {
+    expect(names(byPlace(rows, 'grade'))).toEqual(['Novin Rasa', 'Zagros Netco', 'Pishro Fan', 'Arvand Tel', 'Kavir Towers', 'Damavand Link'])
   })
-  it('put who has no grade last', () => expect(by('Damavand Link').at).toEqual([5, 5, 5]))
-  it('start and end in the middle of the row', () => expect(curveOf([0, 1, 1], 2)).toBe('M0 25C22 25 28 75 50 75S78 75 100 75'))
+  it('are counted by grade', () => {
+    expect(gradeCounts(rows, data.limits.grades)).toEqual({
+      counts: [{ grade: 'A', count: 1 }, { grade: 'B', count: 0 }, { grade: 'C', count: 1 }, { grade: 'D', count: 3 }], none: 1,
+    })
+  })
+  it('add up, and who has no plan is left out of the share', () => {
+    expect(totalsOf([{ qty: 5, base: 10 }, { qty: 7, base: null }])).toEqual({ base: 10, qty: 12, share: 50 })
+    expect(totalsOf([{ qty: 7, base: null }])).toMatchObject({ share: null })
+  })
+  it('know who is closest to the next grade, and what it takes', () => {
+    expect(closestOf(rows).name).toBe('Pishro Fan')
+    expect(closestOf([by('Novin Rasa')])).toBeNull()
+    expect([by('Zagros Netco'), by('Novin Rasa'), by('Damavand Link'), { reason: 'no_plan' }].map(nextText))
+      .toEqual(['15 more for B', 'Top grade', 'Too few to grade', 'No plan'])
+  })
+  it('name the day of the change', () => {
+    expect([sinceText(data), sinceText({ ...data, span: 'month' }), sinceText({ before: null })]).toEqual(['30 Aban', 'Aban', ''])
+  })
 
   it('say how the place by grade moved', () => {
     expect(moveOf(by('Novin Rasa'), data)).toEqual({ tone: 'up', text: '3 up', why: '4th at the end of Aban 1405, 1st now' })

@@ -1,9 +1,10 @@
-// Admin › User activity (UEP-48): a cell opens that user's day; a custom
-// range is checked before it is asked for.
-import { render, screen, waitFor } from '@testing-library/react'
+// Admin › User activity (UEP-124): who is quiet, one person, one day, and the
+// days as the address names them.
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { feed, summary } from '../../../../e2e/userActivityFixtures'
 
 vi.mock('../../../api/client', () => ({ default: { get: vi.fn() } }))
 vi.mock('../../../context/AuthContext', () => ({
@@ -14,56 +15,82 @@ vi.mock('../../../components/NotificationCenter', () => ({ default: () => null }
 const api = (await import('../../../api/client')).default
 const ActivityPage = (await import('./ActivityPage.jsx')).default
 
-const days = [{ date: '2026-12-10', shamsi: '19 Azar', label_fa: '۱۹ آذر', friday: false },
-  { date: '2026-12-11', shamsi: '20 Azar', label_fa: '۲۰ آذر', friday: true }]
-const summary = {
-  from: '2026-12-10', to: '2026-12-11', days,
-  tiles: { active_users: 1, accounts: 2, actions: 9, actions_per_day: 4.5, signins: 3, quiet_users: 1 },
-  rows: [{ user_id: 7, name: 'A. Karimi', role: 'Coordinator', cells: [2, 7], total: 9, signins: 3, last_signin_days: 0 },
-    { user_id: 8, name: 'M. Rahimi', role: 'Coordinator', cells: [0, 0], total: 0, signins: 0, last_signin_days: 12 }],
-  quiet: [{ user_id: 8, name: 'M. Rahimi', role: 'Coordinator', last_signin_days: 12 }],
-  roles: ['Coordinator'], max_cell: 7,
-}
+const ANSWERS = { '/admin/activity/summary': summary, '/admin/activity/feed': feed }
+const answer = (path, { params } = {}) => Promise.resolve({ data: ANSWERS[path](`http://uep${path}?${new URLSearchParams(params)}`) })
+const calls = (path) => api.get.mock.calls.filter(([p]) => p === `/admin/activity/${path}`).map(([, config]) => config.params)
 
-beforeEach(() => {
-  api.get.mockReset()
-  api.get.mockImplementation((path, config) => {
-    if (path === '/admin/activity/summary') return Promise.resolve({ data: summary })
-    if (path === '/admin/activity/feed') {
-      return Promise.resolve({ data: { items: [{ id: 1, time: '10:42', action: 'Validated an ICT letter', kind: 'change', record: 'V-1204' }], truncated: false, params: config.params } })
-    }
-    return Promise.reject(new Error(`unexpected ${path}`))
-  })
+function Where() {
+  return <output data-testid="where">{useLocation().search}</output>
+}
+const where = () => screen.getByTestId('where').textContent
+async function open(query = '') {
+  render(<MemoryRouter initialEntries={[`/admin/activity${query}`]}><ActivityPage /><Where /></MemoryRouter>)
+  await screen.findByRole('region', { name: 'Use of UEP, day by day' })
+}
+const names = () => [...document.querySelectorAll('.us-name')].map((el) => el.textContent)
+
+beforeEach(() => { api.get.mockReset().mockImplementation(answer) })
+
+it('says who did not come for 7 days, and groups everybody by role', async () => {
+  await open()
+  const quiet = screen.getByRole('region', { name: 'Quiet people' })
+  expect(quiet).toHaveTextContent('of 24 people used UEP')
+  expect(within(quiet).getAllByRole('listitem').map((li) => li.querySelector('b').textContent))
+    .toEqual(['Toseh Asr', 'Alpha Tel', 'Fatemeh Nouri', 'Reza Jafari', 'Novin Rasa', 'Finance office'])
+  expect(screen.getByRole('heading', { name: /^Coordinators/ })).toHaveTextContent('5 of 5 used UEP')
+  expect(calls('summary')).toEqual([{ range: '30' }])
 })
 
-const renderAt = (path) => render(
-  <MemoryRouter initialEntries={[path]}>
-    <Routes><Route path="/admin/activity" element={<ActivityPage />} /></Routes>
-  </MemoryRouter>,
-)
+it('opens a person, then one day, and Escape goes back', async () => {
+  const user = userEvent.setup()
+  await open()
+  await user.click(screen.getByRole('button', { name: 'Farid Moradi' }))
+  const card = await screen.findByRole('region', { name: 'Farid Moradi' })
+  expect(card).toHaveTextContent('Coordinator, last in UEP today 11:22')
+  await within(card).findByText('Health check')
+  expect(calls('feed')).toEqual([{ user_id: 1, from: '2026-11-03', to: '2026-12-02' }])
+  await user.click(screen.getByRole('button', { name: /^Farid Moradi, Tuesday 1 Dec: \d+ actions$/ }))
+  expect(where()).toBe('?who=1&day=2026-12-01')
+  await waitFor(() => expect(calls('feed').at(-1)).toEqual({ user_id: 1, from: '2026-12-01', to: '2026-12-01' }))
+  expect(await screen.findByText('08:12')).toBeVisible()
+  await user.click(screen.getByRole('button', { name: 'Tuesday 1 Dec. Show all days' }))
+  expect(where()).toBe('?who=1')
+  await user.keyboard('{Escape}')
+  expect(where()).toBe('')
+  expect(screen.getByRole('region', { name: 'Quiet people' })).toBeVisible()
+})
 
-describe('User activity', () => {
-  it('names the quiet users on a press, and that user\'s day', async () => {
-    renderAt('/admin/activity')
-    await userEvent.click(await screen.findByRole('button', { name: 'Show names' }))
-    expect(screen.getByText(/12 days ago/)).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'A. Karimi, 20 Azar: 7 actions' }))
-    expect(await screen.findByText('Validated an ICT letter')).toBeInTheDocument()
-    expect(screen.getByText('V-1204')).toBeInTheDocument()
-    const feed = api.get.mock.calls.filter(([p]) => p === '/admin/activity/feed').at(-1)[1].params
-    expect(feed).toEqual({ user_id: 7, day: '2026-12-11' })
+it('narrows to one role or a name, and turns the order round', async () => {
+  const user = userEvent.setup()
+  await open()
+  await user.click(screen.getByRole('button', { name: 'Managers' }))
+  expect(names()[0]).toBe('Fatemeh Nouri')
+  expect(names()).toHaveLength(5)
+  await user.selectOptions(screen.getByLabelText('Order'), 'busy')
+  expect(where()).toBe('?group=manager&order=busy')
+  expect(names().at(-1)).toBe('Fatemeh Nouri')
+  await user.type(screen.getByLabelText('Find a name'), 'leila')
+  expect(names()).toEqual(['Leila Rahimi'])
+})
+
+describe('the days', () => {
+  it('open the calendar on Custom, with at most 92 of them', async () => {
+    const user = userEvent.setup()
+    await open('?range=7')
+    await user.click(screen.getByRole('button', { name: 'Custom' }))
+    expect(where()).toBe('?range=custom&from=2026-11-26&to=2026-12-02')
+    const calendar = await screen.findByRole('dialog', { name: 'Choose days' })
+    await user.click(within(calendar).getByRole('button', { name: 'Last month' }))
+    await waitFor(() => expect(calls('summary').at(-1)).toEqual({ range: 'custom', from: '2026-10-23', to: '2026-11-21' }))
   })
 
-  it('asks for the range in the URL', async () => {
-    renderAt('/admin/activity?range=30&role=Coordinator')
-    await screen.findByText('Actions per user, per day', { exact: false })
-    const asked = api.get.mock.calls.find(([p]) => p === '/admin/activity/summary')[1].params
-    expect(asked).toEqual({ range: '30', role: 'Coordinator' })
-  })
-
-  it('does not ask for a custom range longer than 92 days', async () => {
-    renderAt('/admin/activity?range=custom&from=2026-08-01&to=2026-12-01')
-    expect(await screen.findByRole('alert')).toHaveTextContent('At most 92 days.')
-    await waitFor(() => expect(api.get.mock.calls.some(([p]) => p === '/admin/activity/summary')).toBe(false))
+  it('offer a retry when they did not load', async () => {
+    const user = userEvent.setup()
+    api.get.mockRejectedValue(new Error('down'))
+    render(<MemoryRouter><ActivityPage /></MemoryRouter>)
+    const again = await screen.findByRole('button', { name: /try again/i })
+    api.get.mockImplementation(answer)
+    await user.click(again)
+    expect(await screen.findByRole('region', { name: 'Quiet people' })).toBeVisible()
   })
 })

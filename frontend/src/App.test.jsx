@@ -343,8 +343,8 @@ describe('role access matrix routes', () => {
     expect(screen.getByTestId('page').dataset.at).toBe('/reports/status?tab=why')
   })
 
-  it.each(['PM', 'Viewer'])('opens User activity for %s', async (role) => {
-    signedInAs(role)
+  it('opens User activity for the PM', async () => {
+    signedInAs('PM')
     expect(await landOn('/admin/activity')).toBe('activity')
   })
 

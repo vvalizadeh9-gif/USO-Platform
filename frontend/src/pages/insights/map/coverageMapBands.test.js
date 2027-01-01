@@ -1,4 +1,4 @@
-// UEP-77: the arithmetic and the words of the Map, and its eighteen colours.
+// UEP-77: the arithmetic and the words of the Map, and its twelve colours.
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -28,11 +28,11 @@ const place = (key, figures, more = {}) => ({ key, name: key, region: 'North', a
 
 describe('the colours', () => {
   it.each(['air', 'done', 'pending'])('of %s run light to dark, and every label on them reaches 4.5:1', (tone) => {
-    const fills = BANDS.map((_, i) => colour(`map-${tone}-${i}`))
+    const fills = Array.from({ length: BANDS }, (_, i) => colour(`map-${tone}-${i}`))
     const light = fills.map(luminance)
     expect([...light].sort((a, b) => b - a)).toEqual(light)
-    // The label is ink on the first four steps and white on the last two.
-    fills.forEach((fill, i) => expect(contrast(fill, i < 4 ? '#1a1a1a' : '#ffffff')).toBeGreaterThanOrEqual(4.5))
+    // The name is ink on the first three steps and white on the darkest.
+    fills.forEach((fill, i) => expect(contrast(fill, i < 3 ? '#1a1a1a' : '#ffffff')).toBeGreaterThanOrEqual(4.5))
   })
 
   it('are blue on air, green done and amber pending', () => {
@@ -69,11 +69,12 @@ describe('the figures', () => {
     expect(by('pending_qty')).toEqual({ a: 10, b: 500, few: 1 })
   })
 
-  it('colour a share by fixed bands and a number by sixths of the largest', () => {
-    const bands = (measure) => rowsFor(data, layerOf('ict'), measureOf(measure)).rows.map((r) => r.band)
-    expect(bands('done_pct')).toEqual([5, 2, null])
-    expect(bands('done_qty')).toEqual([1, 5, 0])
-    expect(bandNames('qty', 500)).toEqual(['0 to 83', '84 to 166', '167 to 249', '250 to 333', '334 to 416', '417 to 500'])
+  it('colour a share between the lowest and the highest place, and a number by quarters of the largest', () => {
+    const of = (measure) => rowsFor(data, layerOf('ict'), measureOf(measure))
+    expect(of('done_pct').rows.map((r) => r.band)).toEqual([3, 0, null])
+    expect(bandNames('pct', of('done_pct').scale)).toEqual(['50 to 60%', '60 to 70%', '70 to 80%', '80 to 90%'])
+    expect(of('done_qty').rows.map((r) => r.band)).toEqual([0, 3, 0])
+    expect(bandNames('qty', of('done_qty').scale)).toEqual(['0 to 124', '125 to 249', '250 to 374', '375 to 500'])
   })
 
   it('rank from the best, and not at all with too few to compare', () => {

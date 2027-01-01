@@ -79,12 +79,12 @@ describe('the layers', () => {
 })
 
 describe('a contractor', () => {
-  it('has no On air on the map: the first step is Assignment', async () => {
+  it('has no On air on the map: its sites count from their assignment', async () => {
     signedInAs('Contractor')
     serve({ ...rankedMap(), scoped: true })
     await open('?tab=onair')
     expect(screen.getByRole('heading', { name: 'Drive-tested' })).toBeInTheDocument()
-    expect(within(steps()).getByText('Assignment')).toBeInTheDocument()
+    expect(within(steps()).getAllByRole('button')[0]).toHaveTextContent('Drive-tested')
     expect(screen.getByTestId('map-page').textContent).not.toMatch(/on air/i)
     expect(screen.queryByRole('button', { name: 'On air' })).toBeNull()
   })
@@ -157,7 +157,7 @@ describe('choosing a place', () => {
     expect(shape(TEHRAN)).toHaveAttribute('aria-pressed', 'true')
     const { ict } = rankedMap().provinces.find((p) => p.key === TEHRAN)
     const card = screen.getByRole('region', { name: 'Tehran' })
-    expect(card).toHaveTextContent(`Rank ${ict.of - ict.rank + 1} of ${ict.of}`)
+    expect(within(card).getByRole('heading')).toHaveAttribute('title', `Rank ${ict.of - ict.rank + 1} of ${ict.of}`)
     expect(card).toHaveTextContent('National')
     await userEvent.click(shape(TEHRAN))
     expect(screen.getByRole('region', { name: 'Whole country' })).toBeInTheDocument()
@@ -185,7 +185,7 @@ describe('choosing a place', () => {
     await open(`?tab=ict&province=${QOM}`)
     expect(shape(QOM).getAttribute('class')).toContain('is-few')
     const card = screen.getByRole('region', { name: 'Qom' })
-    expect(card).not.toHaveTextContent('Rank')
+    expect(within(card).getByRole('heading')).not.toHaveAttribute('title')
   })
 
   it('goes round the map by arrow keys, with one stop in the tab order', async () => {
@@ -203,7 +203,7 @@ describe('choosing a place', () => {
 describe('the colours', () => {
   it('light their places on a click, and go out on Esc', async () => {
     await open('?tab=ict')
-    const top = screen.getByRole('button', { name: '85 to 100%' })
+    const top = within(screen.getByRole('group', { name: /^Colors/ })).getAllByRole('button').at(-1)
     await userEvent.click(top)
     expect(top).toHaveAttribute('aria-pressed', 'true')
     expect(document.querySelectorAll('.im-shapes .is-lit').length).toBeGreaterThan(0)

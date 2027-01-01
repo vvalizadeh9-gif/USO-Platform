@@ -86,25 +86,23 @@ describe('the scope', () => {
 })
 
 describe('Why not done', () => {
-  it('filters the waiting time of its own card, by one reason at a time', async () => {
+  it('opens what waited over 6 months, and what needs only one more approval', async () => {
     await open()
-    const dt = card('Drive test not done')
-    await userEvent.click(within(dt).getByRole('button', { name: /^Not started/ }))
-    expect(within(dt).getByRole('button', { name: 'Not started, show every reason again' })).toBeInTheDocument()
-    expect(within(card('ICT not approved')).queryByRole('button', { name: /show every reason again/ })).toBeNull()
-    await userEvent.click(within(dt).getByRole('button', { name: /show every reason again/ }))
-    expect(within(dt).getByRole('button', { name: /^See who holds/ })).toHaveFocus()
-    expect(dt).toHaveTextContent('No date')
+    await userEvent.click(within(card('Drive test not done')).getByRole('button', { name: /waited over 6 months$/ }))
+    expect(await screen.findByRole('dialog', { name: 'Drive test: over 6 months' })).toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
+    await userEvent.click(within(card('ICT not approved')).getByRole('button', { name: /need only ICT$/ }))
+    expect(await screen.findByRole('dialog', { name: 'Only ICT is missing' })).toBeInTheDocument()
+    expect(asked('/kpi/status/panel').map((p) => p.f)).toEqual([['col:dt', 'age:gt_6m'], ['col:ict', 'only:1']])
   })
 
-  it('opens the panel for the card, or for the chosen reason with every reason of Others', async () => {
+  it('opens the panel for the card, or for one reason with every reason of Others', async () => {
     await open()
     const dt = card('Drive test not done')
     await userEvent.click(within(dt).getByRole('button', { name: 'See who holds the 2,074 sites' }))
     expect(await screen.findByRole('dialog', { name: 'Drive test not done' })).toBeInTheDocument()
     await userEvent.keyboard('{Escape}')
     await userEvent.click(within(dt).getByRole('button', { name: /^Others/ }))
-    await userEvent.click(within(dt).getByRole('button', { name: /^See who holds/ }))
     await screen.findByRole('dialog', { name: 'Drive test: Others' })
     expect(asked('/kpi/status/panel').map((p) => p.f)).toEqual([
       ['col:dt'], ['col:dt', 'reason:Ongoing (from CPM)', 'reason:Waiting for re-check', 'reason:Handed back', 'reason:Permit', 'reason:Waiting for review', 'reason:Access road'],

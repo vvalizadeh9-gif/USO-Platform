@@ -1,36 +1,74 @@
-import { formatNumber } from '../../../lib/numbers'
-import { roleLabel } from '../../../lib/roles'
-import { cellLevel } from './model'
+import { useEffect, useRef } from 'react'
+import { fmtCount } from '../../../components/insights-kit/format'
+import { useShowTip, useTip } from '../../../components/insights-kit/tip'
+import { longDay, shamsiDayMonth, spanWords } from '../../../lib/dayWords'
+import { dayToShamsi, weekdayOf } from '../../../lib/shamsi'
+import { isQuiet, levelOf, sinceText } from './model'
 
-/** Days named above the grid, at most this many. */
-const NAMED_DAYS = 10
+const FRIDAY = 6
+/** With more days than this the squares are thin, and only Saturdays are named. */
+const WIDE = 34
+const actionsText = (n) => `${fmtCount(n)} action${n === 1 ? '' : 's'}`
 
-/** One row per person, one square per day: the darker, the more they did.
- * Squares keep a 24px target (WCAG 2.5.8); a long range scrolls sideways. */
-export default function Heatmap({ data, picked, onPick }) {
-  const every = Math.ceil(data.days.length / NAMED_DAYS)
-  const columns = `minmax(200px, 280px) repeat(${data.days.length}, minmax(24px, 1fr)) 64px`
+/**
+ * One line for each person, one square for each day. The name is the button
+ * of the keyboard; a square narrows the card beside it to one day.
+ *
+ * @param {{ rows: object[], groups: object[] | null, days: number[], quiet: number, who?: number, day: number | null,
+ *   onPick: (who: number | null, day: number | null) => void }} props
+ */
+export default function Heatmap({ rows, groups, days, quiet, who, day, onPick }) {
+  const box = useRef(null)
+  const showTip = useShowTip()
+  const tight = days.length > WIDE
+  useEffect(() => { showTip(null) }, [showTip, days[0], days.length]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (who) box.current?.querySelector('.is-on')?.scrollIntoView?.({ block: 'nearest' }) }, [who])
+  const parts = groups
+    ? groups.map((group) => ({ ...group, rows: rows.filter((row) => row.group === group.value) })).filter((group) => group.rows.length)
+    : [{ value: 'one', rows }]
+  const line = (row) => <Person key={row.user_id} row={row} days={days} quiet={quiet} on={row.user_id === who} day={day} onPick={onPick} />
   return (
-    <div className="ua-days" role="group" aria-label="Actions per person per day" style={{ '--columns': columns }}>
-      <div className="is-head" aria-hidden="true">
-        <span>{data.days.length > 1 ? `${data.days[0].shamsi} to ${data.days.at(-1).shamsi}` : data.days[0]?.shamsi}</span>
-        {data.days.map((day, i) => <span key={day.date} title={day.shamsi}>{i % every === 0 && day.shamsi.split(' ')[0]}</span>)}
-        <span>Total</span>
+    <div ref={box} className={`us-rows${tight ? ' is-tight' : ''}`} style={{ '--n': days.length }} role="group" aria-label="People, scrolls">
+      <div className="us-row is-head">
+        <span>{spanWords(days[0], days.at(-1), shamsiDayMonth)}</span><span>Last in UEP</span>
+        <div aria-hidden="true">{days.map((d, i) => <span key={d} className={weekdayOf(d) === FRIDAY ? 'is-fri' : undefined}>{(!tight || weekdayOf(d) === 0) && <DayNumber day={d} first={i === 0} />}</span>)}</div>
+        <span>Days</span>
       </div>
-      {data.rows.map((row) => (
-        <div key={row.user_id}>
-          <span title={`${row.name}, ${roleLabel(row.role)}`}><b><bdi>{row.name}</bdi></b> {roleLabel(row.role)}</span>
-          {row.cells.map((value, i) => {
-            const day = data.days[i]
-            const on = picked?.user === row.user_id && picked?.day === day.date
-            return (
-              <button key={day.date} type="button" className={`is-${cellLevel(value, data.max_cell)}`} title={`${day.shamsi}: ${value}`}
-                aria-label={`${row.name}, ${day.shamsi}: ${value} actions`} aria-pressed={on} onClick={() => onPick(on ? null : { user: row.user_id, day: day.date })} />
-            )
-          })}
-          <b>{formatNumber(row.total)}</b>
-        </div>
+      {parts.map((part) => (
+        <section key={part.value}>
+          {part.label && <h3>{part.label}<small>{part.rows.filter((row) => row.used).length} of {part.rows.length} used UEP</small></h3>}
+          {part.rows.map(line)}
+        </section>
       ))}
+      {!rows.length && <p className="ax-none">No such name here.</p>}
+    </div>
+  )
+}
+
+function DayNumber({ day, first }) {
+  const { day: date } = dayToShamsi(day)
+  return first || date === 1 ? <b>{date}</b> : date
+}
+
+function Person({ row, days, quiet, on, day, onPick }) {
+  const tip = useTip()
+  const press = (d) => (on && day === d ? onPick(null, null) : onPick(row.user_id, d))
+  return (
+    <div className={`us-row${on ? ' is-on' : ''}`}>
+      <button type="button" className="us-name" aria-pressed={on && day === null} title={row.name} onClick={() => press(null)}><span dir="auto">{row.name}</span></button>
+      <small className={isQuiet(row, quiet) ? 'is-late' : undefined}>{sinceText(row)}</small>
+      <div>
+        {days.map((d, i) => {
+          const level = levelOf(row.cells[i], row.signins[i])
+          const says = level === 0 ? 'Not in UEP' : level === 'in' ? 'Only signed in' : actionsText(row.cells[i])
+          return (
+            <button key={d} type="button" tabIndex={-1} className={`is-${level}`} aria-pressed={on && day === d}
+              aria-label={`${row.name}, ${longDay(d)}: ${says}`} onClick={() => press(d)}
+              {...tip({ title: row.name, rows: [{ label: `${longDay(d)}, ${shamsiDayMonth(d)}` }, { label: says }] })} />
+          )
+        })}
+      </div>
+      <b>{row.used}</b>
     </div>
   )
 }

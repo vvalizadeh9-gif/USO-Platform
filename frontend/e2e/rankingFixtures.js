@@ -2,8 +2,8 @@
 // three groups, and one league long enough to scroll. The rule itself is
 // tested in the backend; `payload` only lays the figures out the same way.
 const GRADES = [
-  { grade: 'A', from: 85, name: 'Very good' }, { grade: 'B', from: 70, name: 'Good' },
-  { grade: 'C', from: 50, name: 'Fair' }, { grade: 'D', from: 0, name: 'Poor' },
+  { grade: 'A', from: 90, name: 'Very good' }, { grade: 'B', from: 80, name: 'Good' },
+  { grade: 'C', from: 70, name: 'Fair' }, { grade: 'D', from: 0, name: 'Poor' },
 ]
 const LEAST = { month: 5, year: 10, all: 10 }
 export const OPEN = { year: 1405, month: 9 }
@@ -24,6 +24,13 @@ const PEOPLE = {
 }
 const long = (rows) => Array.from({ length: 24 }, (_, i) => [`Coordinator number ${i + 1}`, 300 - i * 9, 400, 2, (i + 3) % 24 + 1]).slice(0, rows)
 
+/** The other works of a person: made up, but the same on every page. */
+const OTHERS = ['ict', 'cra', 'both']
+const gradesOf = (name, grade, work) => {
+  const one = (i) => 'ABCD'[(name.length + i * 3) % 4]
+  return { dt: one(0), ...Object.fromEntries(OTHERS.map((key, i) => [key, one(i + 1)])), [work]: grade }
+}
+
 const rowOf = ([name, qty, base, early, before], span, factor) => {
   const done = Math.round(qty * factor)
   const all = Math.round(base * factor)
@@ -41,9 +48,9 @@ const rowOf = ([name, qty, base, early, before], span, factor) => {
 const ORDER = {
   qty: (a, b) => b.qty - a.qty,
   pct: (a, b) => b.pct - a.pct || b.qty - a.qty,
-  grade: (a, b) => a.level - b.level || b.qty - a.qty,
+  grade: (a, b) => a.level - b.level || b.pct - a.pct || b.qty - a.qty,
 }
-function groupOf(people, span, factor) {
+function groupOf(people, span, factor, work = 'dt') {
   const rows = people.map((p) => rowOf(p, span, factor))
   const place = (key, row) => {
     const at = rows.filter((r) => key === 'qty' || r.grade).sort(ORDER[key]).indexOf(row)
@@ -52,6 +59,7 @@ function groupOf(people, span, factor) {
   return rows
     .map(({ level: _, before, ...row }, i) => ({
       ...row,
+      grades: gradesOf(row.name, row.grade, work),
       places: { qty: place('qty', rows[i]), pct: place('pct', rows[i]), grade: place('grade', rows[i]), grade_before: row.grade ? before : null },
     }))
     .sort((a, b) => a.places.qty - b.places.qty)
@@ -64,7 +72,7 @@ export function board(url) {
   const q = new URL(url).searchParams
   const [span, year, month] = [q.get('span') || 'all', Number(q.get('year')) || OPEN.year, Number(q.get('month')) || OPEN.month]
   const first = year === 1405 && month === 5
-  const groups = Object.fromEntries(Object.entries(PEOPLE).map(([key, people]) => [key, groupOf(people, span, first ? 0 : FACTOR[span])]))
+  const groups = Object.fromEntries(Object.entries(PEOPLE).map(([key, people]) => [key, groupOf(people, span, first ? 0 : FACTOR[span], q.get('work') || 'dt')]))
   return {
     work: q.get('work') || 'dt', span, year, month, from: span === 'all' ? null : '2026-03-21', to: '2026-12-02',
     is_open: year === OPEN.year && month === OPEN.month, first: { year: 1405, month: 5 }, open: OPEN,

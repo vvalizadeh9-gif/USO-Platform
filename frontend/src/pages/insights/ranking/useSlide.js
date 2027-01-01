@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef } from 'react'
 import { reducedMotion } from '../../../lib/motionPreference'
 
-const SLIDE = { duration: 560, easing: 'cubic-bezier(.2,.8,.2,1)' }
+const SLIDE = { duration: 240, easing: 'cubic-bezier(.23,1,.32,1)' }
 
 /** Rows marked `data-slide` move from their old place to the new one when
  * `order` changes. Measured inside the box, so scrolling is not a move. */

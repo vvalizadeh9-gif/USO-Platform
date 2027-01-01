@@ -263,6 +263,9 @@ export function addShamsiMonths(number, months) {
 /** The day number of an ISO (Gregorian) day, such as Tehran's today. */
 export const isoToDay = (iso) => Math.round((Date.parse(`${iso}T00:00:00Z`) - DAY_ZERO) / DAY_MS)
 
+/** And back: a day number as its ISO (Gregorian) day. */
+export const dayToIso = (number) => new Date(DAY_ZERO + number * DAY_MS).toISOString().slice(0, 10)
+
 const two = (n) => String(n).padStart(2, '0')
 
 /** "1405/10/01": how a Shamsi day is typed, shown in a field and sent. */

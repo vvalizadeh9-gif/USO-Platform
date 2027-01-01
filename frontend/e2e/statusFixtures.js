@@ -57,7 +57,7 @@ function column(stop, reasons) {
     group: GROUP_OF[state], tone: state === 'pr' ? 'bad' : 'progress', reason: label, label, state, owner: 'Contractor', owner_role: 'Contractor',
     villages: stop === 'dt' ? Math.round(n * 1.9) : n, sites: stop === 'dt' ? n : Math.ceil(n / 1.9), note: null, ages: agesOf(n, noDate),
   }))
-  return { pending: { villages: sum(rows.map((r) => r.villages)), sites: sum(rows.map((r) => r.sites)) }, rows, owners: [], groups: [] }
+  return { pending: { villages: sum(rows.map((r) => r.villages)), sites: sum(rows.map((r) => r.sites)) }, rows, owners: [], groups: [], only: stop === 'dt' ? null : Math.round(0.3 * sum(rows.map((r) => r.villages))) }
 }
 const left = (reasons) => sum(reasons.map(([, , n]) => n))
 

@@ -1,32 +1,44 @@
 import { describe, expect, it } from 'vitest'
-import { cellLevel, customRangeError, rangeQuery, selectedCell, sinceText } from './model'
+import { groupsOf, isQuiet, levelOf, ordered, peopleOf, readView, roleText, sinceText, summaryParams, writeView } from './model'
 
-describe('user activity model', () => {
-  it('checks a custom range: both days, in order, not after today, at most 92 days', () => {
-    expect(customRangeError('', '2026-12-01', '2026-12-11')).toBe('Pick both days.')
-    expect(customRangeError('2026-12-05', '2026-12-01', '2026-12-11')).toMatch(/on or before/)
-    expect(customRangeError('2026-12-01', '2026-12-12', '2026-12-11')).toMatch(/after today/)
-    expect(customRangeError('2026-09-01', '2026-12-02', '2026-12-11')).toBe('At most 92 days.')
-    expect(customRangeError('2026-09-02', '2026-12-02', '2026-12-11')).toBeNull()
+const read = (text) => readView(new URLSearchParams(text))
+const row = (name, role, cells, signins, ago) => ({ user_id: name, name, role, cells, signins, ago, last_seen: '2026-12-02T14:52:00+03:30' })
+
+describe('the address', () => {
+  it('opens on 30 days, everybody, the quietest first', () => {
+    expect(read('')).toEqual({ range: '30', from: null, to: null, group: 'all', order: 'quiet', who: null, day: null })
+    expect(writeView(read('')).toString()).toBe('')
   })
-
-  it('asks for the range it shows', () => {
-    expect(rangeQuery({ range: '30' })).toEqual({ range: '30' })
-    expect(rangeQuery({ range: 'custom', from: 'a', to: 'b', role: 'PM' })).toEqual({ range: 'custom', from: 'a', to: 'b', role: 'PM' })
-    expect(rangeQuery({ range: 'nonsense' })).toEqual({ range: '7' })
+  it('reads back what it wrote', () => {
+    const text = 'range=custom&from=2026-11-01&to=2026-11-20&group=manager&order=busy&who=7&day=2026-11-12'
+    expect(writeView(read(text)).toString()).toBe(text)
+    expect(summaryParams(read(text))).toEqual({ range: 'custom', from: '2026-11-01', to: '2026-11-20' })
   })
-
-  it('tints a cell in five steps, a busy-enough day never blank', () => {
-    expect(cellLevel(0, 40)).toBe(0)
-    expect(cellLevel(1, 40)).toBe(1)
-    expect(cellLevel(40, 40)).toBe(5)
+  it.each(['range=custom', 'range=custom&from=2026-11-20&to=2026-11-01', 'range=90', 'day=2026-11-12'])('falls back on ?%s', (text) => {
+    expect(writeView(read(text)).toString()).toBe('')
   })
+})
 
-  it('finds the clicked cell, or none once the range moves past it', () => {
-    const data = { rows: [{ user_id: 2, cells: [0, 7] }], days: [{ date: '2026-12-10' }, { date: '2026-12-11' }] }
-    expect(selectedCell(data, { user: 2, day: '2026-12-11' }).count).toBe(7)
-    expect(selectedCell(data, { user: 2, day: '2026-11-01' })).toBeNull()
-    expect(sinceText(null)).toBe('never signed in')
-    expect(sinceText(1)).toBe('last signed in 1 day ago')
+it('colors a day by fixed steps, and tells a day with only a sign-in apart', () => {
+  expect([[0, 0], [0, 1], [1, 1], [5, 0], [6, 1], [16, 1], [30, 1], [31, 1]].map((day) => levelOf(...day))).toEqual([0, 'in', 1, 1, 2, 3, 3, 4])
+})
+
+describe('the people', () => {
+  const people = peopleOf([
+    row('Busy', 'Coordinator', [4, 9], [1, 1], 0), row('Reader', 'Viewer', [0, 0], [1, 0], 1),
+    row('Away', 'Contractor', [0, 0], [0, 0], 12), row('Never', 'CpgPower', [0, 0], [0, 0], null),
+  ])
+  it('count a sign-in as a day in UEP', () => expect(people.map((p) => p.used)).toEqual([2, 1, 0, 0]))
+  it('stand quietest first, or busiest first', () => {
+    expect(ordered(people, 'quiet').map((p) => p.name)).toEqual(['Never', 'Away', 'Reader', 'Busy'])
+    expect(ordered(people, 'busy')[0].name).toBe('Busy')
+  })
+  it('are quiet after the days of the server, or when they never came', () => {
+    expect(people.map((p) => isQuiet(p, 7))).toEqual([false, false, true, true])
+    expect(people.map(sinceText)).toEqual(['today 14:52', 'yesterday', '12 days ago', 'never'])
+  })
+  it('stand in groups, and only groups with people are named', () => {
+    expect(groupsOf(people).map((g) => g.label)).toEqual(['Coordinators', 'Contractors', 'PM and viewers', 'Fix teams'])
+    expect(roleText({ role: 'PM' })).toBe('PM')
   })
 })

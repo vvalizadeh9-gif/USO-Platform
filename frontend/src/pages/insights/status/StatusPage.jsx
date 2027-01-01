@@ -64,17 +64,10 @@ export default function StatusPage() {
   )
 }
 
-/** Each approval column with the villages that miss only this approval. */
-function withOnly({ chain, columns }) {
-  const n = (key) => chain.find((step) => step.key === key)?.villages ?? 0
-  const both = n('both_approved')
-  return { ...columns, ict: { ...columns.ict, only: n('cra_approved') - both }, cra: { ...columns.cra, only: n('ict_approved') - both } }
-}
-
 /** The chosen view under the totals. */
 function View({ data, page, own, scopeParams, comparer, onOpen }) {
   const { view, scope } = page
-  if (view === 'why') return <WhyView key={scopeParams.scope} columns={withOnly(data)} own={own} onOpen={onOpen} />
+  if (view === 'why') return <WhyView key={scopeParams.scope} columns={data.columns} own={own} onOpen={onOpen} />
   const options = groupOptions(data.groupings, scope)
   const shared = { scopeParams, own, by: groupOf(page.by, options, scope), groupOptions: options, onBy: page.setBy }
   if (view === 'holders') return <HoldersView {...shared} scope={scope} onOpen={onOpen} />

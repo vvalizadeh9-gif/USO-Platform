@@ -9,18 +9,21 @@ import { useFetch } from '../../drivetest/dashboard/hooks'
 import GradeGuide from './GradeGuide'
 import PersonPanel from './PersonPanel'
 import RankingFilters from './RankingFilters'
-import RankingLines from './RankingLines'
-import { LEAGUES, gradeParams, isEmpty, leagueOf, monthsOf, periodText, workOf } from './model'
+import RankingBoard from './RankingBoard'
+import { WORKS, gradeParams, isEmpty, leagueOf, monthsOf, periodText, workOf } from './model'
 import { useRankingView } from './useRankingView'
 import '../../../styles/ranking.css'
+
+/** The title's choice of work. */
+const SWITCH = WORKS.map(({ value, label, short }) => ({ value, label: { dt: label, both: 'Both accepted' }[value] ?? short }))
 
 /** The panel that is open: nobody, the guide, or one person. */
 const GUIDE = { guide: true }
 
 /**
- * Insights › Ranking (UEP-79): one league by quantity, by percentage and by
- * grade, with a line per person through the three. Figures, grades and places
- * from `GET /kpi/ranking/grade`.
+ * Insights › Ranking (UEP-79, redrawn in UEP-124): one league for one kind of
+ * work, a line per person with the grade, the share and what the next grade
+ * takes. Figures, grades and places from `GET /kpi/ranking/grade`.
  */
 export default function RankingPage() {
   const { user } = useAuth()
@@ -44,8 +47,8 @@ export default function RankingPage() {
   return (
     <InsightsPage
       title="Ranking"
-      className="is-full"
-      switcher={<WordSwitch label="League" options={LEAGUES} value={view.league} onChange={(value) => change({ league: value })} />}
+      className="is-calm"
+      switcher={<WordSwitch label="Work" options={SWITCH} value={view.work} onChange={(work) => change({ work })} />}
       filters={<RankingFilters view={view} months={months} onChange={change} onClear={clear} />}
       onExport={mayExport ? () => page.save('/kpi/ranking/grade.xlsx', params, 'UEP-Ranking.xlsx') : undefined}
       exporting={page.busy}
@@ -55,7 +58,8 @@ export default function RankingPage() {
       {!error && !data && <Bones />}
       {!error && data && (isEmpty(rows)
         ? <Nothing data={data} />
-        : <RankingLines data={data} rows={rows} label={league.label} onOpen={(name) => setPanel({ name })} onHelp={() => setPanel(GUIDE)} />)}
+        : <RankingBoard data={data} rows={rows} league={league} onLeague={(value) => change({ league: value })}
+            onOpen={(name) => setPanel({ name })} onHelp={() => setPanel(GUIDE)} />)}
       {data && panel?.guide && <GradeGuide limits={data.limits} onClose={close} />}
       {fresh && person && (
         <PersonPanel data={data} rows={rows} person={person} league={league} params={params} onClose={close} exporting={villages.busy}
@@ -79,6 +83,7 @@ function Nothing({ data }) {
 function Bones() {
   return (
     <>
+      <div className="rk-tops">{['all', 'grades'].map((key) => <div key={key} className="ik-card ik-bones"><i /><i /></div>)}</div>
       <div className="ik-card ik-bones rank-bones"><i /><i /></div>
       <p className="sr-only" role="status">Loading Ranking</p>
     </>

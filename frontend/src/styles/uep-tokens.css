@@ -878,6 +878,7 @@ body.dark {
   --uep-lk-blue: #6d93a4; --uep-lk-blue-dark: #2f5668; --uep-lk-blue-soft: #dde6ea; --uep-lk-blue-edge: #a9c0cb;
   --uep-lk-quiet: #8fa3ae; --uep-lk-faint: #a5a59d; --uep-lk-none: #f3f3ef; --uep-lk-rest: #ecece7; --uep-lk-rail: #eff1ef;
   --uep-lk-bar-off: #d5d8d4; --uep-lk-over: #f4f4f1; --uep-lk-chosen: #f1f1ed; --uep-lk-range: #fff1b3;
+  --uep-lk-grade-b: #ffe37a; --uep-lk-grade-c: #aebec6; --uep-lk-grade-d: #f0977a; /* Ranking; A is the yellow */
   --uep-lk-shadow-menu: 0 18px 44px -10px rgba(26, 26, 26, .4);
 
   --uep-ik-max: 1720px;
@@ -915,7 +916,7 @@ body.dark {
 :root {
   --uep-map-air-0: #e5edf1; --uep-map-air-1: #bdd1db; --uep-map-air-2: #86aabb; --uep-map-air-3: #42758e;
   --uep-map-done-0: #e6f1eb; --uep-map-done-1: #bfdccd; --uep-map-done-2: #8cbfa5; --uep-map-done-3: #3a8060;
-  --uep-map-pending-0: #fbeee7; --uep-map-pending-1: #f6d0bd; --uep-map-pending-2: #eda787; --uep-map-pending-3: #c4582a;
+  --uep-map-pending-0: #fbeee7; --uep-map-pending-1: #f6d0bd; --uep-map-pending-2: #eda787; --uep-map-pending-3: #bd5225;
   --uep-map-done: #3f9b6e;       /* the bars beside the map */
   --uep-map-pending: #e58a5e;
   --uep-map-name-edge: rgba(255, 255, 255, .85);

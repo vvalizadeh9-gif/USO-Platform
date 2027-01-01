@@ -1,57 +1,9 @@
-/* Admin > User activity (UEP-48), on the Insights kit (insights-kit.css):
-   the totals in one line, a square per person per day, and one day beside it. */
-.ua-page .ik-card.ua-totals { flex: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 10px 0; margin: 0; }
-.ua-totals > div { padding: 0 19px; white-space: nowrap; }
-.ua-totals > div + div { border-left: 1px solid var(--uep-hm-line); }
-.ua-totals dt { font-weight: var(--uep-weight-semibold); }
-.ua-totals dd { display: flex; align-items: baseline; gap: 6px; margin: 0; overflow: hidden; color: var(--uep-hm-sub); }
-.ua-totals b { color: var(--uep-hm-ink); font: var(--uep-weight-semibold) 22px/28px var(--uep-font-title); font-variant-numeric: tabular-nums; letter-spacing: -0.03em; }
-.ik-bones.is-totals { flex: none; height: 64px; }
-.ua-say { flex: none; padding-block: 16px; }
-
-.ua-range { flex: none; display: flex; align-items: center; gap: 6px; }
-.ik-page .ua-range input { height: 32px; padding: 0 10px; border: 0; border-radius: var(--uep-hm-r-box); background: var(--uep-ik-field); color: inherit; font: inherit; }
-
-.ua-board { flex: 1; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr) 272px; gap: var(--gap); }
-.ua-days { flex: 1; min-height: 0; margin: 4px -6px 0; padding: 0 6px; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--uep-ik-scrollbar) transparent; }
-.ua-days > div { display: grid; grid-template-columns: var(--columns); align-items: center; gap: 3px; min-width: min-content; height: 28px; }
-.ua-days > div > :first-child { position: sticky; left: 0; z-index: 1; overflow: hidden; padding-right: 10px; background: var(--uep-hm-card); color: var(--uep-hm-sub); line-height: 28px; text-overflow: ellipsis; white-space: nowrap; }
-.ua-days > div > :first-child b { color: var(--uep-hm-ink); }
-.ua-days > div > :last-child { position: sticky; right: 0; z-index: 1; background: var(--uep-hm-card); line-height: 28px; font-variant-numeric: tabular-nums; text-align: end; }
-.ua-days > .is-head { position: sticky; top: 0; z-index: 2; background: var(--uep-hm-card); color: var(--uep-hm-sub); }
-.ua-days > .is-head span { white-space: nowrap; }
-.ua-days > .is-head span:not(:first-child, :last-child) { text-align: center; }
-.ik-page .ua-days button { --step: 0%; min-width: 0; height: 26px; padding: 0; border: 0; border-radius: var(--uep-hm-r-label); background: color-mix(in srgb, var(--uep-ik-air) var(--step), var(--uep-hm-fill)); }
-.ik-page .ua-days .is-1 { --step: 16%; }
-.ik-page .ua-days .is-2 { --step: 32%; }
-.ik-page .ua-days .is-3 { --step: 50%; }
-.ik-page .ua-days .is-4 { --step: 72%; }
-.ik-page .ua-days .is-5 { --step: 100%; }
-.ik-page .ua-days button:is(:hover, [aria-pressed='true']) { box-shadow: 0 0 0 2px var(--uep-hm-card), 0 0 0 4px var(--uep-hm-ink); }
-
-.ik-page .ua-list { flex: 1; min-height: 0; margin: 0 -6px; padding: 0 6px; overflow: auto; list-style: none; scrollbar-width: thin; scrollbar-color: var(--uep-ik-scrollbar) transparent; }
-.ua-list li { display: flex; gap: 10px; padding: 8px 0; }
-.ua-list li + li { border-top: 1px solid var(--uep-hm-line); }
-.ua-list :is(time, small) { color: var(--uep-hm-sub); font-size: 13px; font-variant-numeric: tabular-nums; }
-.ua-list small { display: block; }
-
-@media (max-width: 1340px) {
-  .ua-board { grid-template-columns: minmax(0, 1fr) 240px; }
-  .ua-totals > div { padding: 0 16px; }
-}
-@media (max-width: 720px) {
-  .ua-board { flex: none; grid-template: none / minmax(0, 1fr); }
-  .ua-page .ik-card.ua-totals { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-
-.ua-board.is-whole { grid-template-columns: minmax(0, 1fr); }
-.ik-page .ua-names { padding: 0 6px; border: 0; border-radius: var(--uep-hm-r-chip); background: none; font-weight: var(--uep-weight-semibold); text-decoration: underline; text-underline-offset: 3px; }
-.ik-page .ua-names:hover { background: var(--uep-hm-soft); }
-
-/* ---- The heat map (UEP-124) ---- */
+/* Admin > User activity (UEP-48, redrawn in UEP-124), on the Insights kit in
+   the calm look: a square per person per day, and the quiet people or one
+   person beside it. The board, the calendar and the list are in activity.css. */
 .ik-page .us-card { padding-top: 6px; padding-bottom: 8px; }
 .ik-page .us-card > header { display: flex; align-items: center; justify-content: space-between; }
-.us-card > header .ik-words.is-small { margin-left: 0; }
+.ik-page .us-card > header .ik-words.is-small { margin-left: 0; }
 .us-rows { flex: 1; min-height: 0; margin: 2px -8px 0; overflow: hidden auto; scrollbar-width: thin; }
 .us-row { display: grid; grid-template-columns: 128px 84px minmax(0, 1fr) 34px; align-items: center; column-gap: 8px; min-height: 28px; padding: 0 8px; border-radius: var(--uep-hm-r-chip); }
 .us-row.is-on { background: var(--uep-ik-chosen); }
@@ -83,7 +35,7 @@
 .ik-page .us-key { flex: none; display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0 0; color: var(--uep-hm-sub); font-size: 12px; line-height: 16px; }
 .us-key span { display: flex; align-items: center; gap: 6px; }
 .us-key i { width: 12px; height: 12px; border-radius: var(--uep-ik-r-line); background: var(--c); }
-.us-side .ax-scroll div > button > i { background: var(--uep-ik-bad); }
+.us-side .ax-entry > i { background: var(--uep-ik-bad); }
 .ik-page .us-side .us-say { flex: none; margin: 8px 0 0; color: var(--uep-hm-sub); font-size: 12px; line-height: 16px; }
 .ik-page .us-side > header { display: flex; align-items: flex-start; justify-content: space-between; }
 .ik-page .us-sum { display: flex; gap: 16px; margin: 2px 0 8px; color: var(--uep-hm-sub); }
@@ -97,4 +49,4 @@
 .us-act small { display: block; color: var(--uep-hm-sub); font-size: 12px; }
 @media (max-width: 1440px) {
   .us-row { grid-template-columns: 112px 78px minmax(0, 1fr) 26px; column-gap: 6px; } }
-.us-row.is-head > span:first-child { white-space: nowrap; letter-spacing: -.01em; }
+.us-row.is-head > span:first-child { line-height: 13px; letter-spacing: -.01em; }
