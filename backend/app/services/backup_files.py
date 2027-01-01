@@ -244,6 +244,7 @@ def make_weekly(db: Session, now: datetime | None = None, mailer: Mailer | None 
     due = now.replace(hour=HOUR, minute=0, second=0, microsecond=0) - timedelta(days=(now.weekday() - WEEKDAY) % 7)
     if due > now:
         due -= timedelta(days=7)
+    due = due.astimezone(timezone.utc)  # as the rows are written; SQLite compares the digits
     if db.scalar(select(BackupFile.id).where(
             BackupFile.nightly, BackupFile.status == READY, BackupFile.made_at >= due)):
         return None
