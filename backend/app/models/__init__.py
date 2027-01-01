@@ -41,6 +41,13 @@ from app.models.health_check import (
     HcTaskTechnology,
     HcTaskVillage,
 )
+from app.models.backup_file import (
+    BackupFile,
+    BackupFileKey,
+    BackupFilePart,
+    BackupFileRestore,
+    BackupFileRestorePart,
+)
 from app.models.budget import BudgetFile
 from app.models.cpm_acceptance import CpmAcceptanceRecord
 from app.models.cpm_comparison import CpmChange, CpmComparison, CpmComparisonSite, CpmComparisonTotal
@@ -90,6 +97,11 @@ from app.models.record_correction import CpmKeptValue, RecordCorrection
 __all__ = [
     "CpmKeptValue",
     "RecordCorrection",
+    "BackupFile",
+    "BackupFileKey",
+    "BackupFilePart",
+    "BackupFileRestore",
+    "BackupFileRestorePart",
     "BudgetFile",
     "WorkflowReason",
     "NotificationRead",

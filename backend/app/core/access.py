@@ -157,6 +157,8 @@ class Feature(StrEnum):
     MOJRI_TEMPLATE = "mojri_template"
     ADMIN_OVERVIEW = "admin_overview"
     SYSTEM_HEALTH = "system_health"
+    #: Admin > System > Backup: a copy of everything in UEP (UEP-98).
+    BACKUP_FILES = "backup_files"
     AUDIT_LOG = "audit_log"
     #: Admin > User activity (UEP-48): sign-ins and actions by day. PM only.
     USER_ACTIVITY = "user_activity"

@@ -4,6 +4,7 @@ no quota for one).
 * Take the System health snapshot (yesterday's, final; today's, so far).
 * Delete expired access exceptions, logging each (they already stopped
   working at their expiry: core/access.py ignores them).
+* Make the night's copy of UEP, and delete the ones older than a week (UEP-98).
 * Expire Data import previews older than 24 hours (UEP-29).
 * Recompute Explorer's cached lifecycle stage (UEP-28), in case a bulk write
   bypassed the listener that normally keeps it current.
@@ -54,7 +55,7 @@ def _take_lock(db: Session) -> bool:
 def run_once(db: Session, now: datetime | None = None) -> dict | None:
     """Run both jobs if this pod gets the lock. Returns what was done, or None
     when another pod holds the lock."""
-    from app.services import access_admin, lifecycle_stage, rollout, system_alerts, system_health
+    from app.services import access_admin, backup_files, lifecycle_stage, rollout, system_alerts, system_health
     from app.services.data_import import batches as import_batches
 
     now = now or datetime.now(timezone.utc)
@@ -62,6 +63,7 @@ def run_once(db: Session, now: datetime | None = None) -> dict | None:
         db.rollback()
         return None
     expired = access_admin.expire_overrides(db, now)
+    backup_files.delete_expired(db, now)
     today = now.date()
     system_health.take_snapshot(db, today - timedelta(days=1))
     system_health.take_snapshot(db, today)
@@ -138,6 +140,7 @@ def compare_kept_cpm_files(db: Session) -> int:
 
 def _run_in_thread() -> None:
     from app.core.database import SessionLocal
+    from app.services import backup_files
 
     db = SessionLocal()
     try:
@@ -145,6 +148,7 @@ def _run_in_thread() -> None:
         read_kept_cpm_files(db)
         compare_kept_cpm_files(db)
         settle_cpm_changes(db)
+        backup_files.make_nightly(db)
     except Exception:  # noqa: BLE001 - one bad round must not stop the loop
         db.rollback()
         log.exception("daily jobs failed; will retry next round")

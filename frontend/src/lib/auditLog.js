@@ -136,6 +136,11 @@ const SAID = {
   'data_import.previewed': () => 'looked at a file of drive tests and letters',
   'data_import.applied': () => 'brought in drive tests and letters',
   'data_import.undone': () => 'took an import back out',
+  'backup_file.made': () => 'made a copy of UEP',
+  'backup_file.downloaded': () => 'downloaded a copy of UEP',
+  'backup_file.deleted': () => 'deleted a copy of UEP',
+  'backup_file.password_set': () => 'set the password of the nightly copies',
+  'backup_file.restored': (nv) => `put back the copy of UEP ${nv.filename ?? ''}`.trim(),
   BACKUP_CONFIRMED: (nv) => `confirmed the backup of ${nv.confirmed_on ?? 'that day'}`,
 }
 

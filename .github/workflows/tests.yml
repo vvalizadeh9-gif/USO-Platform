@@ -233,6 +233,16 @@ jobs:
           pip install --require-hashes -r requirements.lock
           pip install pytest httpx
 
+      # The nightly copy (UEP-98) is tested with the PostgreSQL tools that the
+      # image ships. The runner has newer ones, and what those write, the
+      # server (16) refuses.
+      - name: Take PostgreSQL's tools from the image
+        run: |
+          docker build --target postgres -t pgtools - < backend/Dockerfile
+          docker create --name pgtools pgtools
+          sudo docker cp pgtools:/opt/pgtools /opt/pgtools
+          LD_LIBRARY_PATH=/opt/pgtools/lib /opt/pgtools/pg_restore --version
+
       # One process for each file, so each starts like the application does, and
       # two at a time, each lane with a database of its own.
       - name: Run tests

@@ -97,6 +97,8 @@ export const FEATURE = Object.freeze({
   MOJRI_TEMPLATE: 'mojri_template',
   ADMIN_OVERVIEW: 'admin_overview',
   SYSTEM_HEALTH: 'system_health',
+  /** Admin › System › Backup (UEP-98): Admin only. */
+  BACKUP_FILES: 'backup_files',
   AUDIT_LOG: 'audit_log',
   /** Admin › User activity (UEP-48): PM only. */
   USER_ACTIVITY: 'user_activity',

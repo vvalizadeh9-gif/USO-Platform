@@ -7,6 +7,7 @@ const WAITING = [
   ['passwords', (d) => d.password_requests > 0],
   ['unknown', (d) => d.unknown_names?.length > 0],
   ['changes', (d) => d.cpm_changes > 0],
+  ['copy', (d) => Boolean(d.copy)],
   ['backup', (d) => d.backup?.waiting],
   ['quiet', (d) => d.quiet_accounts?.length > 0],
 ]

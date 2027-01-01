@@ -12,7 +12,7 @@ const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 const PAGES = [
   ['Today', '/admin'], ['People', '/admin/people'], ['Provinces', '/admin/people?view=provinces'], ['Assignment owner', '/admin/people?view=owner'], ['Access by role', '/admin/people?view=access'],
   ['A person', '/admin/people/2'], ['Add a person', '/admin/people/new'], ['Contractors', '/admin/contractors'], ['SLA', '/admin/sla'],
-  ['Problem categories', '/admin/problem-categories'], ['Reasons', '/admin/reasons'], ['Data', '/admin/data'], ['Sign-in page', '/admin/sign-in-page'], ['System', '/admin/system'],
+  ['Problem categories', '/admin/problem-categories'], ['Reasons', '/admin/reasons'], ['Data', '/admin/data'], ['Sign-in page', '/admin/sign-in-page'], ['System', '/admin/system'], ['Backup', '/admin/system?view=backup'],
 ]
 
 const button = (page, name) => page.getByRole('button', { name, exact: true })
@@ -270,6 +270,50 @@ test('erasing needs the typed words', async ({ page }) => {
   await sheet.getByRole('textbox').fill('erase')
   await expect(erase).toBeDisabled()
   expect(server.sent).toEqual([])
+})
+
+test('the nightly copy: made by hand, downloaded, deleted', async ({ page }) => {
+  await openAdmin(page, '/admin/system?view=backup')
+  const newest = page.getByRole('region', { name: 'Newest copy' })
+  await expect(newest).toContainText('412 uploaded files')
+  await expect(newest.getByRole('link', { name: 'Download' })).toHaveAttribute('href', /\/api\/v1\/admin\/backup-files\/3\/download$/)
+  await button(page, 'Make one now').click()
+  await expect(page.getByRole('status', { name: 'Making a copy' })).toBeVisible()
+  await expect(button(page, 'Make one now')).toBeVisible()
+  const earlier = page.getByRole('region', { name: 'Earlier copies' })
+  await expect(earlier.getByRole('listitem')).toHaveCount(3)
+  await earlier.getByRole('button', { name: /^Delete the copy/ }).first().click()
+  await expect(earlier.getByRole('listitem')).toHaveCount(2)
+})
+
+test('the first day: nothing is copied before a password is chosen', async ({ page }) => {
+  const server = new AdminServer()
+  Object.assign(server, { backups: [], copyPassword: null })
+  await openAdmin(page, '/admin/system?view=backup', { server })
+  await button(page, 'Choose the password').click()
+  await page.getByRole('button', { name: 'Generate' }).click()
+  const password = await page.getByLabel('Password', { exact: true }).inputValue()
+  await button(page, 'I wrote it down, save it').click()
+  await expect(page.getByText('No copy yet')).toBeVisible()
+  expect(sentTo(server, 'PUT /admin/backup-files/password')).toEqual([{ password }])
+})
+
+test('putting a copy back asks for the password and the phrase', async ({ page }) => {
+  const server = await openAdmin(page, '/admin/system?view=backup')
+  await page.getByLabel('Copy of UEP').setInputFiles({ name: 'uep.uepcopy', mimeType: 'application/octet-stream', buffer: Buffer.from('sample') })
+  const go = button(page, 'Replace everything')
+  await page.getByLabel('Password of the copy').fill('kite-orbit-47-lemon')
+  await expect(go).toBeDisabled()
+  await page.getByLabel(/^Type REPLACE EVERYTHING/).fill('REPLACE EVERYTHING')
+  await go.click()
+  await expect(page.getByText(/^UEP is now the copy of/)).toBeVisible({ timeout: 15000 })
+  expect(sentTo(server, 'POST /admin/backup-files/restore/:id/start')).toEqual([{ password: 'kite-orbit-47-lemon', confirm: 'REPLACE EVERYTHING' }])
+})
+
+test('a Viewer has no Backup in System', async ({ page }) => {
+  await openAdmin(page, '/admin/system?view=backup', { user: VIEWER })
+  await page.waitForLoadState('networkidle')
+  await expect(page.getByRole('region', { name: /copy$/i })).toHaveCount(0)
 })
 
 test('System with Kubernetes not connected still says what it knows', async ({ page }) => {

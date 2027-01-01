@@ -21,7 +21,7 @@ from app.core import user_status
 from app.core.config import get_settings
 from app.models.access import SystemAlert
 from app.models.reference import Role, User
-from app.services import system_health
+from app.services import backup_files, system_health
 from app.services.mailer import MailNotConfigured, Mailer, Message, SmtpMailer
 
 log = logging.getLogger("uep.alerts")
@@ -39,6 +39,8 @@ def problems(db: Session, now: datetime) -> dict[str, str]:
         freshness=fresh, k8s=system_health.kubernetes(),
     )
     found = dict(verdict.keyed)
+    if (copy := backup_files.waiting(db, now)) and copy["kind"] == "late":
+        found["nightly_copy"] = "The nightly copy of UEP stopped"
     since = now - timedelta(hours=1)
     if (errors := system_health.errors_since(db, since)) >= ERRORS_AN_HOUR:
         found["errors"] = f"{errors} errors in the last hour"
