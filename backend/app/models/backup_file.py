@@ -1,4 +1,4 @@
-"""The nightly copy of everything in UEP, and putting one back (UEP-98).
+"""The weekly copy of everything in UEP, and putting one back (UEP-98).
 
 UEP has no disk of its own on Kubernetes and runs as several pods, so a copy
 waits in the database, in parts, until it is downloaded. It is sealed before the
@@ -44,6 +44,7 @@ class BackupFile(Base):
     status: Mapped[str] = mapped_column(String(10), nullable=False, default=MAKING)
     #: The database part, sealed. The documents come on top.
     size_bytes: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    #: Made by UEP itself, not by a person. (It was every night at first.)
     nightly: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     made_by: Mapped[str | None] = mapped_column(String(255))
     made_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

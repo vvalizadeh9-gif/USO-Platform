@@ -40,7 +40,7 @@ def problems(db: Session, now: datetime) -> dict[str, str]:
     )
     found = dict(verdict.keyed)
     if (copy := backup_files.waiting(db, now)) and copy["kind"] == "late":
-        found["nightly_copy"] = "The nightly copy of UEP stopped"
+        found["nightly_copy"] = "The weekly copy of UEP stopped"
     since = now - timedelta(hours=1)
     if (errors := system_health.errors_since(db, since)) >= ERRORS_AN_HOUR:
         found["errors"] = f"{errors} errors in the last hour"

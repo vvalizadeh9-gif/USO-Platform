@@ -1,8 +1,8 @@
-"""UEP-98: the nightly copy of everything in UEP, and putting one back.
+"""UEP-98: the weekly copy of everything in UEP, and putting one back.
 
 * the file format: only the password opens it, and any damage is noticed;
 * only Admin; every step is in the history, the password is nowhere;
-* a copy can be downloaded for a week, then it is deleted;
+* a copy can be downloaded for two weeks, then it is deleted;
 * on PostgreSQL, with its tools: everything is erased and comes back from the
   downloaded file exactly as it was, and a bad file changes nothing.
 """
@@ -45,7 +45,7 @@ from tests.conftest import create_schema, login_as_role, login_form, sample_cpm_
 URL = "/api/v1/admin/backup-files"
 PASSWORD = "kite-orbit-47-lemon"
 CPM = sample_cpm_path()
-NIGHT = datetime(2027, 1, 2, 0, 0, tzinfo=timezone.utc)  # 03:30 in Tehran
+SATURDAY = datetime(2027, 1, 2, 0, 0, tzinfo=timezone.utc)  # 03:30 in Tehran
 real = pytest.mark.skipif(
     not (os.environ.get("UEP_TEST_SUITE_URL") and shutil.which("pg_dump")), reason="needs PostgreSQL and its tools")
 
@@ -132,7 +132,7 @@ def test_the_password_is_not_kept(client, admin):
         assert db.scalar(select(AuditLog.id).where(AuditLog.action == "backup_file.password_set"))
 
 
-def test_a_week_and_then_it_is_gone(client, admin):
+def test_two_weeks_and_then_it_is_gone(client, admin):
     now = datetime.now(timezone.utc)
     old = _row(expires_at=now - timedelta(seconds=1))
     _row()
@@ -151,13 +151,37 @@ def test_what_today_asks(admin, monkeypatch):
         assert backup_files.waiting(db, now) == {"kind": "password"}
         db.add(BackupFileKey(salt="00", public="00"))
         db.commit()
-        assert backup_files.waiting(db, now) is None  # tonight is still to come
+        assert backup_files.waiting(db, now) is None  # the first is still to come
         file_id = _row()
         assert backup_files.waiting(db, now)["kind"] == "download"
         db.get(BackupFile, file_id).downloaded_at = now
         db.commit()
         assert backup_files.waiting(db, now) is None
-        assert backup_files.waiting(db, now + timedelta(days=2))["kind"] == "late"
+        assert backup_files.waiting(db, now + timedelta(days=7)) is None
+        assert backup_files.waiting(db, now + timedelta(days=9))["kind"] == "late"
+
+
+def test_one_copy_a_week_from_saturday(admin, monkeypatch):
+    monkeypatch.setattr(backup_files, "available", lambda: True)
+    monkeypatch.setattr(backup_files, "_tell", lambda *_: None)
+    made = []
+    monkeypatch.setattr(backup_files, "make", lambda db, user, wait: made.append(1))
+    hours = {"first, on a Tuesday": (-4 * 24, 1), "Friday": (-24, 0), "Saturday 00:30": (-3, 0), "Saturday 03:30": (0, 1),
+             "Sunday": (24, 0), "next Friday": (6 * 24, 0), "next Saturday": (7 * 24, 1)}
+    with SessionLocal() as db:
+        assert backup_files.make_weekly(db, SATURDAY) is None and not made  # no password yet
+        db.add(BackupFileKey(salt="00", public="00"))
+        db.commit()
+        for name, (hour, count) in hours.items():
+            made.clear()
+            backup_files.make_weekly(db, SATURDAY + timedelta(hours=hour))
+            assert len(made) == count, name
+            if made:
+                _row(nightly=True, made_at=SATURDAY + timedelta(hours=hour))
+        _row(made_at=SATURDAY + timedelta(days=14))  # one made by hand does not count
+        made.clear()
+        backup_files.make_weekly(db, SATURDAY + timedelta(days=14, hours=1))
+        assert made
 
 
 # ---------------- Real copies ----------------
@@ -189,7 +213,7 @@ def _document(content: bytes, **values) -> str:
 
 @pytest.fixture
 def copy(client, admin):
-    """A night's copy of a UEP with data, downloaded; and UEP as it was then."""
+    """A week's copy of a UEP with data, downloaded; and UEP as it was then."""
     with SessionLocal() as db:
         db.query(StoredFile).filter(StoredFile.extension != "xlsx").delete()
         backup_files.set_password(db, db.scalar(select(User).order_by(User.id)), PASSWORD)
@@ -206,8 +230,7 @@ def copy(client, admin):
         db.query(User).filter(User.username == login_form(client)["username"]).update({"email": "admin@example.com"})
         db.commit()
         before = _everything()
-        assert backup_files.make_nightly(db, NIGHT - timedelta(hours=3), mailer) is None  # 00:30, too early
-        row = backup_files.make_nightly(db, NIGHT, mailer)
+        row = backup_files.make_weekly(db, SATURDAY, mailer)
         assert row.status == READY and row.documents == 7
     assert len(sent) == 1 and "/admin/system?view=backup" in sent[0].text
     answer = client.get(f"{URL}/{row.id}/download", headers=admin)

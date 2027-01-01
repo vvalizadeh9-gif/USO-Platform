@@ -1,13 +1,13 @@
-"""A copy of everything in UEP, every night, to keep outside UEP (UEP-98).
+"""A copy of everything in UEP, every week, to keep outside UEP (UEP-98).
 
 ``pg_dump`` reads the whole database at one moment; the stream is sealed
-(services/backup_seal.py) and waits in the database, in parts, for a week. The
-uploaded documents are not copied at night: they are already in the database and
+(services/backup_seal.py) and waits in the database, in parts, for two weeks.
+The uploaded documents are not copied then: they are already in the database and
 never change. They follow the database part while the file is downloaded, so the
 one file that reaches the Admin's computer holds everything.
 
 The copy waits inside the database it is a copy of. It protects nothing until
-somebody downloads it, so Admin > Today asks for that every morning.
+somebody downloads it, so Admin > Today asks for that.
 
 One copy is made at a time, in a thread of one pod. That pod holds a PostgreSQL
 advisory lock meanwhile, so a copy that is "being made" with nobody holding the
@@ -44,13 +44,16 @@ from app.services.mailer import MailNotConfigured, Mailer, Message, SmtpMailer
 
 log = logging.getLogger("uep.backup_files")
 
-KEEP_DAYS = 7
-#: Seven nights and a few made by hand. Each is a copy of the data inside UEP.
+#: So a week's copy is still there when the next one is made, or fails.
+KEEP_DAYS = 14
+#: The two of two weeks, and those made by hand. Each is a copy of the data inside UEP.
 MOST = 10
-#: The night's copy is made in the first hourly round after this, Tehran time.
-NIGHT_HOUR = 2
-#: No copy for longer than this is a problem: one night and a slow round.
-LATE_AFTER = timedelta(hours=30)
+#: The week's copy is made in the first hourly round after Saturday 02:00, Tehran
+#: time, so it is ready when the working week starts.
+WEEKDAY, HOUR = 5, 2
+EVERY = "Saturday after 02:00"
+#: No copy for longer than this is a problem: a week and one more day of trying.
+LATE_AFTER = timedelta(days=8)
 PART_BYTES = 4 * 1024 * 1024
 LOCK_KEY = int.from_bytes(hashlib.sha256(b"uep-backup-file").digest()[:8], "big", signed=True)
 #: Where backend/Dockerfile puts PostgreSQL's own tools, with their libraries.
@@ -184,8 +187,8 @@ def _fail(db: Session, ids: list[int]) -> None:
 
 
 def make(db: Session, user: User | None, *, wait: bool = False) -> BackupFile:
-    """Start a copy and return its row, still being made. ``user`` is None at
-    night. ``wait``: return when it is finished."""
+    """Start a copy and return its row, still being made. ``user`` is None for
+    the one UEP makes by itself. ``wait``: return when it is finished."""
     if not available():
         raise CannotMake("This server has no backup program. Ask IT to deploy the newest backend image.")
     if key(db) is None:
@@ -231,20 +234,23 @@ def make(db: Session, user: User | None, *, wait: bool = False) -> BackupFile:
     return row
 
 
-def make_nightly(db: Session, now: datetime | None = None, mailer: Mailer | None = None) -> BackupFile | None:
-    """Tonight's copy, if it is time and there is none yet. Asked every hour
-    (services/daily_jobs.py), so a night that failed is tried again."""
+def make_weekly(db: Session, now: datetime | None = None, mailer: Mailer | None = None) -> BackupFile | None:
+    """This week's copy, if there is none yet. Asked every hour
+    (services/daily_jobs.py), so one that failed is tried again. The very first
+    is made in the hour after the password is chosen, on any day."""
     now = (now or datetime.now(timezone.utc)).astimezone(jalali.TEHRAN)
-    if now.hour < NIGHT_HOUR or not available() or key(db) is None:
+    if not available() or key(db) is None:
         return None
-    midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    due = now.replace(hour=HOUR, minute=0, second=0, microsecond=0) - timedelta(days=(now.weekday() - WEEKDAY) % 7)
+    if due > now:
+        due -= timedelta(days=7)
     if db.scalar(select(BackupFile.id).where(
-            BackupFile.nightly, BackupFile.status == READY, BackupFile.made_at >= midnight)):
+            BackupFile.nightly, BackupFile.status == READY, BackupFile.made_at >= due)):
         return None
     try:
         row = make(db, None, wait=True)
     except CannotMake as exc:
-        log.warning("tonight's copy was not made: %s", exc)
+        log.warning("this week's copy was not made: %s", exc)
         return None
     _tell(db, row, mailer or SmtpMailer())
     return row
@@ -259,13 +265,13 @@ def _tell(db: Session, row: BackupFile, mailer: Mailer) -> None:
         Role.name == "Admin", User.status == user_status.ACTIVE, User.email.is_not(None), User.email != "")).all()
     for email in emails:
         try:
-            mailer.send(Message(email, "UEP: last night's copy is ready", f"{words}\n\n{address}\n",
+            mailer.send(Message(email, "UEP: this week's copy is ready", f"{words}\n\n{address}\n",
                                 f'<p>{escape(words)}</p><p><a href="{escape(address)}">Open the download</a></p>'))
         except MailNotConfigured:
-            log.info("nobody was emailed about tonight's copy: SMTP_HOST is not set")
+            log.info("nobody was emailed about this week's copy: SMTP_HOST is not set")
             return
         except Exception:  # noqa: BLE001 - one refused address must not stop the rest
-            log.exception("email about tonight's copy failed")
+            log.exception("email about this week's copy failed")
 
 
 # --------------------------------------------------------------------------
@@ -304,12 +310,12 @@ def page(db: Session) -> dict:
             "size_bytes": f.size_bytes + size, "documents": count, "missing": max(0, f.documents - count),
             "made_at": f.made_at, "expires_at": f.expires_at, "downloaded_at": f.downloaded_at,
         })
-    return {"available": available(), "keep_days": KEEP_DAYS, "night_hour": NIGHT_HOUR, "files": files,
+    return {"available": available(), "keep_days": KEEP_DAYS, "every": EVERY, "files": files,
             "password": {"set_by": lock_with.set_by, "set_at": lock_with.created_at} if lock_with else None}
 
 
 def waiting(db: Session, now: datetime | None = None) -> dict | None:
-    """What Admin > Today asks about the nightly copy: to choose the password,
+    """What Admin > Today asks about the weekly copy: to choose the password,
     that it stopped, or to download the newest. None: nothing to do."""
     if not available():
         return None
@@ -328,7 +334,7 @@ def waiting(db: Session, now: datetime | None = None) -> dict | None:
 
 
 def ready(db: Session, file_id: int) -> BackupFile | None:
-    """A copy that can be downloaded now: finished, and not older than a week."""
+    """A copy that can be downloaded now: finished, and not too old."""
     return db.scalar(select(BackupFile).where(
         BackupFile.id == file_id, BackupFile.status == READY, BackupFile.expires_at > datetime.now(timezone.utc)))
 
@@ -349,7 +355,7 @@ def _label(sha256, extension, size, retain, created, updated) -> bytes:
 
 
 class Download:
-    """The whole file: the night's database part, then every document."""
+    """The whole file: the database part, then every document."""
 
     def __init__(self, db: Session, row: BackupFile) -> None:
         self.file_id, self.database_bytes = row.id, row.size_bytes
@@ -357,7 +363,7 @@ class Download:
             select(StoredFile.sha256, StoredFile.extension, StoredFile.size_bytes, StoredFile.retain,
                    StoredFile.created_at, StoredFile.updated_at)
             .where(StoredFile.created_at <= row.documents_until).order_by(StoredFile.sha256))]
-        # The key of the night, not a newer one: one file, one password.
+        # The key it was made with, not a newer one: one file, one password.
         first = db.scalar(select(BackupFilePart.content).where(
             BackupFilePart.file_id == row.id, BackupFilePart.number == 0))
         heading = json.loads(bytes(first[4:4 + int.from_bytes(first[:4], "big")]))

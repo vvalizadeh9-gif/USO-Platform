@@ -4,7 +4,7 @@ no quota for one).
 * Take the System health snapshot (yesterday's, final; today's, so far).
 * Delete expired access exceptions, logging each (they already stopped
   working at their expiry: core/access.py ignores them).
-* Make the night's copy of UEP, and delete the ones older than a week (UEP-98).
+* Make the week's copy of UEP, and delete the old ones (UEP-98).
 * Expire Data import previews older than 24 hours (UEP-29).
 * Recompute Explorer's cached lifecycle stage (UEP-28), in case a bulk write
   bypassed the listener that normally keeps it current.
@@ -148,7 +148,7 @@ def _run_in_thread() -> None:
         read_kept_cpm_files(db)
         compare_kept_cpm_files(db)
         settle_cpm_changes(db)
-        backup_files.make_nightly(db)
+        backup_files.make_weekly(db)
     except Exception:  # noqa: BLE001 - one bad round must not stop the loop
         db.rollback()
         log.exception("daily jobs failed; will retry next round")

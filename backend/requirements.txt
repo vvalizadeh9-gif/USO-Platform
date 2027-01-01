@@ -39,5 +39,5 @@ reportlab==4.2.5
 # Comes with reportlab and openpyxl. Named here because 12.3.0 carried more than
 # fifty advisories and nothing else would have moved it.
 pillow==13.0.0
-# Locks the nightly copy of UEP (app/services/backup_seal.py).
+# Locks the weekly copy of UEP (app/services/backup_seal.py).
 cryptography==50.0.1

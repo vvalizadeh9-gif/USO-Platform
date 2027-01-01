@@ -46,13 +46,13 @@ const Busy = ({ label }) => <span className="adm-busy" role="status" aria-label=
 function Newest({ file, page, reload, onPassword }) {
   const { fail } = useAdmin()
   const make = async () => { try { await api.post(URL); await reload() } catch (err) { fail(err) } }
-  if (!page.available) return <section className="adm-card adm-newest"><h2>Nightly copy</h2><p>This server cannot make copies yet. Ask IT to deploy the newest version.</p></section>
+  if (!page.available) return <section className="adm-card adm-newest"><h2>Weekly copy</h2><p>This server cannot make copies yet. Ask IT to deploy the newest version.</p></section>
   if (!page.password) {
     return (
-      <section className="adm-card adm-newest" aria-label="Nightly copy">
-        <h2>Nightly copy</h2>
+      <section className="adm-card adm-newest" aria-label="Weekly copy">
+        <h2>Weekly copy</h2>
         <strong>Not started yet</strong>
-        <p>Every night UEP can make a copy of everything for you to download. Choose the password that locks it, and it starts tonight.</p>
+        <p>Every week UEP can make a copy of everything for you to download. Choose the password that locks it, and the first one comes within an hour.</p>
         <footer><Go onClick={onPassword}>Choose the password</Go></footer>
       </section>
     )
@@ -61,17 +61,18 @@ function Newest({ file, page, reload, onPassword }) {
   const failed = page.files[0]?.status === 'failed'
   return (
     <section className="adm-card adm-newest" aria-label="Newest copy">
-      <h2>{file?.nightly ? 'Last night’s copy' : 'Newest copy'}</h2>
+      <h2>Newest copy</h2>
       <strong>{file ? `${dayText(file.made_at)}, ${timeText(file.made_at)}` : 'No copy yet'}</strong>
       {file
         ? <p>Everything in UEP: sites, villages, all work, users, history, and {plural(file.documents, 'uploaded file')}. {formatBytes(file.size_bytes)}.</p>
-        : <p>The first one is made tonight after {String(page.night_hour).padStart(2, '0')}:00.</p>}
-      {file?.missing > 0 && <p className="adm-told is-bad"><Glyph name="warning" size={18} />{plural(file.missing, 'uploaded file')} of that night {file.missing === 1 ? 'is' : 'are'} no longer in UEP, so not in this download.</p>}
+        : <p>UEP makes the first one within an hour. Or make it now.</p>}
+      {file?.missing > 0 && <p className="adm-told is-bad"><Glyph name="warning" size={18} />{plural(file.missing, 'uploaded file')} of that day {file.missing === 1 ? 'is' : 'are'} no longer in UEP, so not in this download.</p>}
       {failed && <p className="adm-told is-bad" role="alert"><Glyph name="warning" size={18} />The last try did not work. UEP tries again every hour.</p>}
       <footer>
         {file && <a className="adm-go" href={downloadLink(file.id)} download={file.filename} onClick={() => setTimeout(reload, ASK_AGAIN_MS)}><Glyph name="download" size={18} />Download</a>}
-        {making ? <Busy label="Making a copy" /> : <Quiet onClick={make}>Make one now</Quiet>}
+        {making ? <Busy label="Making a copy" /> : <Quiet onClick={make}>Make a copy now</Quiet>}
       </footer>
+      <small>UEP makes one every {page.every}, and you can make one before a risky change.</small>
       <small>{file && (file.downloaded_at ? `Downloaded ${lower(momentText(file.downloaded_at))}. ` : 'Not downloaded yet. ')}<Link onClick={onPassword}>Change the password</Link></small>
     </section>
   )
@@ -96,7 +97,7 @@ function Older({ files, reload, days }) {
   )
 }
 
-/** Admin > System > Backup: the nightly copy of everything, and the way back (UEP-98). */
+/** Admin > System > Backup: the weekly copy of everything, and the way back (UEP-98). */
 export default function BackupFiles() {
   const { data, error, reload } = useReads([{ url: URL }])
   const [asking, setAsking] = useState(false)

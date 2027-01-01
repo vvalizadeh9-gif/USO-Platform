@@ -1,4 +1,4 @@
-"""Admin > System > Backup: the nightly copies of UEP, and putting one back (UEP-98).
+"""Admin > System > Backup: the weekly copies of UEP, and putting one back (UEP-98).
 
 Every route needs ``backup_files``, which only Admin has. The link of a download
 works only for an Admin who is signed in.

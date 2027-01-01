@@ -277,8 +277,11 @@ test('Change password: opens in the card, survives a reload, and leads back to s
 test('both card links sit on one line, help left and Change password right', async ({ page }) => {
   await mockApi(page)
   await page.goto('/login?motion=reduce')
-  const help = await page.getByRole('button', { name: 'Ask your UEP administrator' }).boundingBox()
-  const change = await page.getByRole('button', { name: 'Change password' }).boundingBox()
+  await expect(page.getByRole('button', { name: 'Change password' })).toBeVisible()
+  // Until Inter has loaded, a wider font can put the second link on a line of its own.
+  await page.evaluate(() => document.fonts.ready)
+  const [help, change] = await page.getByRole('button', { name: /^(Ask your UEP administrator|Change password)$/ })
+    .evaluateAll((links) => links.map((link) => link.getBoundingClientRect().toJSON()))
   expect(change.y).toBe(help.y)
   expect(change.x).toBeGreaterThan(help.x + help.width)
 })

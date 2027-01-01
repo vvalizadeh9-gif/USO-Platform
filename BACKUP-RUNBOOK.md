@@ -43,10 +43,10 @@ Two levels of retention because problems are found at two speeds. Someone
 noticing a bad CPM import the next morning needs yesterday's; someone noticing
 in March that acceptance figures went wrong in January needs the weekly set.
 
-### The nightly copy an Admin downloads
+### The weekly copy an Admin downloads
 
-Admin > System > Backup. Every night after 02:00 (Tehran) UEP makes a copy of its
-whole database. When an Admin downloads it, every uploaded file is added on the
+Admin > System > Backup. Every Saturday after 02:00 (Tehran) UEP makes a copy of its
+whole database, kept 14 days; *Make a copy now* makes one at any time. When an Admin downloads it, every uploaded file is added on the
 way, so one `.uepcopy` file has everything: sites, villages, all work, users and
 their passwords (as hashes), settings, history and documents. It works on
 Kubernetes and needs nothing else.
@@ -55,7 +55,7 @@ Kubernetes and needs nothing else.
   not the password. Lost password: that file cannot be opened by anyone.
 - **Download it.** Until then the copy lies in the database it is a copy of, and
   is lost with it. Keep the last few files, and one of each month.
-- It is as large as UEP's uploaded files. At tens of gigabytes the daily download
+- It is as large as UEP's uploaded files. At tens of gigabytes the download
   gets slow; then the backup of the database team matters more.
 
 **Putting one back:** same page, *Choose a file*, the password, and the words the
@@ -71,7 +71,7 @@ version of UEP works; one from a newer version does not.
 
 `scripts/restore.sh` does not read these files, and this page does not read the
 files of `scripts/backup.sh`. **This does not replace the backups below:** it is
-made once a day, and somebody has to download it.
+made once a week, and somebody has to download it.
 
 ### What is backed up
 

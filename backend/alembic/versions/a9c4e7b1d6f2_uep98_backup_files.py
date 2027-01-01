@@ -78,7 +78,7 @@ def upgrade() -> None:
     if bind.execute(sa.select(FEATURES.c.key).where(FEATURES.c.key == KEY)).first() is None:
         bind.execute(sa.insert(FEATURES).values(
             key=KEY, app="Admin", label="Copies of UEP",
-            description="Download the nightly copy of everything in UEP, and put one back", levels="edit", sort_order=415))
+            description="Download a copy of everything in UEP, and put one back", levels="edit", sort_order=415))
         for role_id in bind.execute(sa.select(ROLES.c.id).where(ROLES.c.name == "Admin")).scalars().all():
             bind.execute(sa.insert(GRANTS).values(role_id=role_id, feature_key=KEY, level="edit", hidden_in_menus=False))
     bind.execute(sa.text("UPDATE access_version SET version = version + 1"))

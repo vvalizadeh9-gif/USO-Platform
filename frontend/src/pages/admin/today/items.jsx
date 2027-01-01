@@ -91,11 +91,11 @@ function Backup({ data, reload }) {
 }
 
 const COPY = {
-  password: ['The nightly copy has not started', 'Choose its password once. Then UEP makes a copy of everything each night.', 'Choose the password'],
-  late: ['The nightly copy stopped', 'UEP tries again every hour. If this stays, tell IT.', 'Open'],
-  download: ['Last night’s copy is ready', 'Keep it on your own computer. Inside UEP it protects nothing.', 'Open the download'],
+  password: ['The weekly copy has not started', 'Choose its password once. Then UEP makes a copy of everything each week.', 'Choose the password'],
+  late: ['The weekly copy stopped', 'UEP tries again every hour. If this stays, tell IT.', 'Open'],
+  download: ['A new copy of UEP is ready', 'Keep it on your own computer. Inside UEP it protects nothing.', 'Open the download'],
 }
-function NightCopy({ data }) {
+function WeekCopy({ data }) {
   const navigate = useNavigate()
   const [title, note, act] = COPY[data.copy.kind]
   return <Row icon="download" title={title} note={note} acts={<Go onClick={() => navigate('/admin/system?view=backup')}>{act}</Go>} />
@@ -126,4 +126,4 @@ function QuietPeople({ data, reload, open, onOpen }) {
 }
 
 /** By kind (shell/adminToday.js), as rows. The two that need choices open. */
-export const ITEMS = { passwords: CannotSignIn, unknown: Unknown, changes: Differences, copy: NightCopy, backup: Backup, quiet: QuietPeople }
+export const ITEMS = { passwords: CannotSignIn, unknown: Unknown, changes: Differences, copy: WeekCopy, backup: Backup, quiet: QuietPeople }

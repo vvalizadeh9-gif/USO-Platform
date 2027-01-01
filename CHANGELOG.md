@@ -2,10 +2,11 @@
 
 ## Unreleased
 
-- **UEP-98: a copy of the whole UEP every night, to download, and a way to put it back.** User note: "i want to have a copy of UEP every night and UEP give me a download link", "if i erase everything and use this backup file then everything from site village, users and even all uploaded files should be there"
-  - **Admin > System > Backup**: last night's copy with one *Download*, the earlier ones of the week, and *Put a copy back*. One file has the database and every uploaded file. Admin only.
+- **UEP-98: a copy of the whole UEP every week, to download, and a way to put it back.** User note: "i want to have a copy of UEP every night and UEP give me a download link", "if i erase everything and use this backup file then everything from site village, users and even all uploaded files should be there", "can u make the backup weekly ? ... or add a button for manual backup creation"
+  - UEP makes one every Saturday after 02:00 and keeps it 14 days. *Make a copy now* makes one at any time.
+  - **Admin > System > Backup**: the newest copy with one *Download*, the earlier ones, and *Put a copy back*. One file has the database and every uploaded file. Admin only.
   - It is locked with a password an Admin chooses once. UEP does not know it.
-  - **Admin > Today** asks every morning to download it and says when it stopped. With a mail server each Admin also gets an email.
+  - **Admin > Today** asks to download it and says when it stopped. With a mail server each Admin also gets an email.
   - *Put a copy back* checks the whole file first, keeps a copy of UEP as it is, and then replaces everything in one step, or nothing.
   - **Deploy:** backend and frontend images together; one migration (`a9c4e7b1d6f2`), no environment change. The backend image now has PostgreSQL 16's own tools.
 

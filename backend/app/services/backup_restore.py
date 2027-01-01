@@ -6,7 +6,7 @@ pod:
 1. **The whole file is read and checked.** Every byte is authenticated, and
    every uploaded document is compared with its SHA-256. Documents UEP does not
    have are added now: that changes nothing anybody sees.
-2. **A copy of UEP as it is now** is made, kept for a week like any other.
+2. **A copy of UEP as it is now** is made, kept for two weeks like any other.
 3. **The data is replaced in one transaction.** Until its last moment everyone
    sees the old UEP, and if anything fails the old UEP simply stays.
 4. A copy from an older version of UEP is brought to this version.
