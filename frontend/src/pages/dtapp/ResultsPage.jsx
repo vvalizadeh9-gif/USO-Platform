@@ -37,7 +37,8 @@ function BatchRow({ batch, chosen, onOpen }) {
   return (
     <button type="button" role="option" aria-selected={chosen} tabIndex={chosen ? 0 : -1} onClick={() => onOpen(batch.id)}>
       <span className="dta-line"><b>{batch.code}</b>{batch.round > 1 && <Chip>Round {batch.round}</Chip>}</span>
-      <span className="dta-line"><Marks parts={partsOf(batch.counts)} /><BatchDue batch={batch} /></span>
+      <Marks parts={partsOf(batch.counts)} />
+      <span><BatchDue batch={batch} /></span>
     </button>
   )
 }

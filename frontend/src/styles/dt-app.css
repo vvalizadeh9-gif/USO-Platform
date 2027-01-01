@@ -514,15 +514,10 @@ html[data-uep-motion='reduce'] :is(.dta-split i, .dta-grow, .dta-act, .dta-wide,
 .dta-picked b { color: var(--uep-hm-ink); }
 .ik-page .dta-picked .ik-second-button { display: inline-flex; align-items: center; gap: 6px; height: 29px; padding: 0 10px; border-radius: var(--uep-hm-r-tile); background: var(--uep-hm-card); }
 
-/* ---- Batches: a roomy list, and the open batch beside it ---- */
+/* ---- Batches: the rows of To assign, and the open batch beside them ---- */
 .dta-page .wk-work.dta-by-batch { --act: 372px; }
 .dta-c-few { width: 66px; font-variant-numeric: tabular-nums; }
 .dta-c-few.is-wider { width: 92px; }
-.dta-roomy .wk-rows thead th { height: 40px; color: var(--uep-hm-sub); }
-.dta-roomy .wk-rows tbody td { height: 60px; border-bottom: 1px solid var(--uep-hm-line); border-radius: 0; }
-.dta-roomy .wk-rows tbody tr:first-child td { border-top: 0; }
-.dta-roomy .wk-rows tbody tr.is-chosen td:first-child { box-shadow: inset 3px 0 var(--uep-hm-ink); }
-.dta-roomy .wk-rows tbody td:first-child > b { font-size: 14px; }
 .dta-batch-head { flex: none; padding: 16px 16px 14px; }
 .dta-batch-head > div { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .ik-page .dta-batch-head h2 { font: var(--uep-weight-semibold) 18px/24px var(--uep-font-title); }
@@ -593,29 +588,29 @@ html[data-uep-motion='reduce'] :is(.dta-split i, .dta-grow, .dta-act, .dta-wide,
 .dta-marks .is-good svg { color: var(--uep-hm-good); }
 .dta-marks .is-bad svg { color: var(--uep-hm-late); }
 .dta-marks .is-start, .dta-marks .is-start svg { color: var(--uep-hm-sub); }
-.ik-page .dta-inbox .dta-batches { gap: 0; padding: 0; }
-.ik-page .dta-inbox .dta-batches button { gap: 6px; padding: 12px 16px; border-bottom: 1px solid var(--uep-hm-line); border-radius: 0; }
-.ik-page .dta-inbox .dta-batches button[aria-selected='true'] { box-shadow: inset 3px 0 var(--uep-hm-ink); }
+.ik-page .dta-inbox .dta-batches { gap: 0; padding: 4px 10px 10px; }
+.ik-page .dta-inbox .dta-batches button { grid-template-columns: minmax(0, 1fr) 84px minmax(78px, auto); align-items: center; gap: 8px; height: 32px; padding: 0 6px; white-space: nowrap; }
+.dta-inbox .dta-batches .dta-marks { gap: 8px; }
+.dta-inbox .dta-batches button > :last-child { text-align: end; }
 
 /* ---- Health check review: the sites by result, each kind with its decision ---- */
 .rg-all { flex: 1; min-height: 0; padding: 0 0 12px; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--uep-ik-scrollbar) transparent; }
-.rg > header { position: sticky; z-index: 2; top: 0; display: flex; flex-wrap: wrap; align-items: center; min-height: 60px; padding: 0 16px; border-top: 1px solid var(--uep-hm-line); background: var(--uep-hm-fill); }
+.rg > header { position: sticky; z-index: 2; top: 0; display: flex; flex-wrap: wrap; align-items: center; min-height: 44px; padding: 0 16px; background: var(--uep-hm-fill); }
 .rg-tick { flex: none; display: flex; width: 32px; }
-.rg > header > h3 { min-height: 46px; }
-.ik-page .rg h3 { display: flex; align-items: center; gap: 8px; margin: 0; font: var(--uep-weight-semibold) 15px/20px var(--uep-font-text); }
+.rg > header > h3 { min-height: 44px; }
+.ik-page .rg h3 { display: flex; align-items: center; gap: 8px; margin: 0; font: var(--uep-weight-semibold) 14px/20px var(--uep-font-text); }
 .rg h3 span { color: var(--uep-hm-sub); font-weight: var(--uep-weight-regular); }
 .rg.is-good h3 svg { color: var(--uep-hm-good); }
 .rg.is-bad h3 svg { color: var(--uep-hm-late); }
 .rg.is-wait h3 svg { color: var(--uep-hm-sub); }
 .rg > header > .dta-do { gap: 8px; margin-inline-start: auto; }
-.ik-page .rg .dta-do button { height: 38px; padding: 0 16px; }
+.ik-page .rg .dta-do button { height: 32px; padding: 0 14px; }
 .rg-ask { flex: 1 0 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 10px 16px; padding: 0 0 16px 32px; }
 .rg-ask > b { grid-column: 1 / -1; }
 .ik-page .rg-ask .dta-picks { gap: 8px; }
 .ik-page .rg-ask .dta-picks button { height: 34px; padding: 0 14px; }
 .rg ul { margin: 0; padding: 0; }
-.rg li { display: grid; grid-template-columns: 32px 176px 138px 92px minmax(0, 1fr) auto; align-items: center; min-height: 46px; padding: 0 16px; transition: background-color var(--uep-hm-fast), opacity 320ms, transform 320ms var(--uep-ease-calm); }
-.rg li + li { border-top: 1px solid var(--uep-hm-line); }
+.rg li { display: grid; grid-template-columns: 32px 176px 138px 92px minmax(0, 1fr) auto; align-items: center; min-height: 32px; padding: 0 16px; transition: background-color var(--uep-hm-fast), opacity 320ms, transform 320ms var(--uep-ease-calm); }
 .rg li.can-tick { cursor: pointer; }
 .rg li.can-tick:hover { background: var(--uep-hm-fill); }
 .rg li .rg-tick { width: auto; }
@@ -627,12 +622,13 @@ html[data-uep-motion='reduce'] :is(.dta-split i, .dta-grow, .dta-act, .dta-wide,
 .rg-why { display: flex; align-items: center; gap: 8px; }
 .rg-why bdi { overflow: hidden; text-overflow: ellipsis; }
 
-/* ---- Drive test review: two lines for a site, twelve KPIs on one screen ---- */
-.dta-page .dta-drive:has(.is-review, .is-tall) .wk-rows tbody td { height: 54px; border-top: 1px solid var(--uep-hm-line); border-radius: 0; }
-.dta-page .dta-drive:has(.is-review, .is-tall) .wk-rows .dta-c-villages { width: 92px; }
-.dta-page .dta-drive:has(.is-review, .is-tall) .wk-rows :is(th, td):last-child { width: 118px; }
-.dta-stack { display: grid; gap: 1px; }
-.dta-stack small { overflow: hidden; color: var(--uep-hm-sub); font-size: 13px; line-height: 17px; text-overflow: ellipsis; }
+/* ---- Drive test review: one line for a site, twelve KPIs on one screen ---- */
+.dta-page .dta-drive:has(.is-review, .is-tall) .wk-rows .dta-c-villages { width: 88px; }
+.dta-page .dta-drive:has(.is-review, .is-tall) .wk-rows :is(th, td):last-child { width: 106px; }
+.dta-page .wk-work.dta-drive:has(> .is-review) { grid-template-columns: 388px minmax(0, 1fr); }
+.dta-stack { display: flex; align-items: center; gap: 8px; }
+.dta-stack > .dta-site { flex: none; }
+.dta-stack small { overflow: hidden; color: var(--uep-hm-sub); font-size: 13px; text-overflow: ellipsis; }
 .sp-review .sp-panel.is-good { background: var(--uep-sz-good-soft); }
 .sp-review .sp-panel.is-bad { background: var(--uep-hm-late-soft); }
 .ik-page .is-review > .wk-foot .dta-do { flex: none; min-width: 0; gap: 8px; }

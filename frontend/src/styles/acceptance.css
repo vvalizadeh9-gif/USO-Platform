@@ -44,12 +44,12 @@
 .av-c-who { width: 15%; }
 .wk-rows td.av-c-who { text-overflow: ellipsis; white-space: nowrap; }
 .av-c-tech { width: 153px; }
-.av-c-status { width: 158px; }
+.av-c-status { width: 210px; }
 .av-c-days { width: 71px; font-variant-numeric: tabular-nums; }
 .wk-rows th.av-c-days { text-align: end; }
 .wk-rows td.av-c-days { padding-right: 22px; font-weight: var(--uep-weight-semibold); text-align: end; }
-.av-c-letter { width: 108px; }
-.av-c-filed { width: 108px; }
+.av-c-letter { width: 150px; }
+.av-c-filed { width: 190px; }
 .av-c-round { width: 158px; }
 .av-c-pick { width: 104px; }
 .wk-rows td.av-c-pick { padding-inline: 6px; }
@@ -57,6 +57,15 @@
 .av-c-out { width: 56px; }
 .av-c-note { width: 48px; }
 .wk-rows td.av-c-note { padding-inline: 4px; }
+
+/* One line for a village, as tall as the rows of the assignment pages: the
+   quiet word stands beside the main one, in a column of its own. */
+.av-page .wk-rows tbody td { height: 32px; }
+.av-page .wk-rows .wk-two { display: flex; align-items: center; gap: 8px; }
+.av-page .wk-rows .wk-two > small { min-width: 0; }
+.av-page .wk-rows .wk-two:has(> .wk-state) > small { padding: 0; }
+.av-page .wk-rows button.wk-two { display: grid; grid-template-columns: minmax(0, 1fr) 62px; }
+.av-page .wk-rows .av-c-site .wk-two { display: grid; grid-template-columns: 56px minmax(0, 1fr); }
 
 /* ---- 3. Village form ---- */
 .av-form { display: contents; }
@@ -137,10 +146,10 @@
 
 /* ---- 5. Validation ---- */
 .av-page {
-  --av-check: 16px minmax(0, 1fr) auto 29px 29px;
+  --av-check: 16px minmax(0, 1.15fr) minmax(0, 1fr);
 }
 /* The list is as wide as its rows need; the letter has the rest. */
-.wk-work.av-checks { grid-template-columns: 342px minmax(0, 1fr); }
+.wk-work.av-checks { grid-template-columns: 384px minmax(0, 1fr); }
 .av-checks .wk-tabs.is-strip { gap: 0; }
 .av-checks .wk-tabs.is-strip > button { padding-inline: 8px; }
 .av-checks .wk-foot:not(.av-foot-form) { flex-wrap: wrap; padding-inline: 16px; }
@@ -150,21 +159,18 @@
 .av-groups section + section { border-top: 1px solid var(--uep-hm-line); }
 .av-group-line { display: flex; align-items: center; gap: 10px; padding-left: 10px; }
 .av-groups .is-open .av-group-line { position: sticky; top: -4px; z-index: 2; background: var(--uep-hm-card); }
-.ik-page .av-group-line button { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto 13px; align-items: center; column-gap: 10px; height: 42px; margin: 4px 0; padding: 0 10px 0 6px; border: 0; border-radius: var(--uep-hm-r-tile); background: none; text-align: start; white-space: nowrap; transition: background-color var(--uep-hm-fast); }
+.ik-page .av-group-line button { flex: 1; min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr) auto 13px; align-items: center; column-gap: 8px; height: 34px; margin: 4px 0; padding: 0 10px 0 6px; border: 0; border-radius: var(--uep-hm-r-tile); background: none; text-align: start; white-space: nowrap; transition: background-color var(--uep-hm-fast); }
 .ik-page .av-group-line button:hover { background: var(--uep-hm-fill); }
 .av-group-line b { overflow: hidden; font-size: 14px; line-height: 19px; text-overflow: ellipsis; }
-.av-group-line b + .av-from { grid-area: 2 / 1; }
-.av-group-line .av-from ~ * { grid-row: 1 / span 2; }
 .av-group-line svg { flex: none; rotate: 90deg; transition: rotate 240ms var(--uep-ease-calm); }
 .is-open > .av-group-line svg { rotate: -90deg; }
 .av-from { min-width: 0; color: var(--uep-hm-sub); line-height: 18px; overflow: hidden; text-overflow: ellipsis; }
 
 .ik-page .av-groups ul { margin: 0; padding: 0 0 6px; overflow: clip; }
-.av-check { display: grid; grid-template-columns: var(--av-check); align-items: center; gap: 0 8px; min-height: 42px; padding: 0 6px 0 10px; scroll-margin: 51px 0 6px; border-radius: var(--uep-hm-r-tile); cursor: pointer; transition: background-color var(--uep-hm-fast), opacity 320ms, transform 320ms var(--uep-ease-calm); }
-.av-check > .av-why-cell { grid-area: 2 / 2 / auto / -1; }
-.av-check:has(.av-why) { padding-block: 5px; }
-.ik-page .av-check .av-why.wk-two { display: flex; align-items: center; gap: 6px; height: 22px; padding: 0; }
-.ik-page .av-check button.av-why.wk-two { width: auto; max-width: 100%; margin-top: 4px; padding: 0 8px; }
+.av-check { display: grid; grid-template-columns: var(--av-check); align-items: center; gap: 0 10px; min-height: 32px; padding: 0 6px 0 10px; scroll-margin: 51px 0 6px; border-radius: var(--uep-hm-r-tile); cursor: pointer; transition: background-color var(--uep-hm-fast), opacity 320ms, transform 320ms var(--uep-ease-calm); }
+.av-check > .av-why-cell { min-width: 0; }
+.ik-page .av-check .av-why.wk-two { display: flex; align-items: center; gap: 6px; height: 24px; padding: 0; }
+.ik-page .av-check button.av-why.wk-two { width: auto; max-width: 100%; padding: 0 8px; }
 .av-check:hover { background: var(--uep-hm-fill); }
 .av-check.is-chosen { background: var(--uep-hm-soft); }
 .av-check:is(.is-leaving-on, .is-leaving-back) { opacity: 0; }
@@ -215,21 +221,23 @@
   .av-c-province { width: 84px; }
   .av-c-pick { width: 89px; }
   .av-c-out { width: 48px; }
-  .av-c-status { width: 147px; }
+  .av-c-status { width: 192px; }
   .av-techs { gap: 6px; }
   .av-picks .av-was span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 @media (max-width: 1400px) {
-  .av-history .av-c-filed { display: none; }
+  .av-history :is(.av-c-filed, .av-c-site small) { display: none; }
+  .av-history .av-c-site { width: 84px; }
+  .av-history .av-c-letter { width: 142px; }
 }
 @media (max-width: 1340px) {
   .av-letter-form > .wk-pair:first-child { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); }
-  .wk-work.av-checks { grid-template-columns: 317px minmax(0, 1fr); }
+  .wk-work.av-checks { grid-template-columns: 360px minmax(0, 1fr); }
   .av-check { column-gap: 6px; }
   .av-refused { display: grid; grid-template-columns: minmax(0, 1fr) 19px; gap: 0 5px; padding-block: 4px; }
   .av-refused > button { grid-area: 1 / 2 / 3; }
   .av-c-tech { width: 141px; }
-  .av-c-status { width: 140px; }
+  .av-c-status { width: 176px; }
   .av-picks, .av-picks > div { gap: 5px; }
   .ik-page .av-pick button { width: 30px; }
 }
