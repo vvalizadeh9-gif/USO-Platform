@@ -711,9 +711,37 @@ def test_several_reasons_open_together_as_others_does(client, actors):
     assert [f["label"] for f in panel["filters"]] == ["Drive test not done", *names]
 
 
+@pytest.mark.parametrize("stage", ["ict", "cra"])
+def test_what_needs_only_this_approval_is_counted_and_opens(client, actors, stage):
+    """UEP-124: the other authority has approved the village already."""
+    status = _status(client, actors["pm"])
+    done = _chain(status)["cra_approved" if stage == "ict" else "ict_approved"]["villages"]
+    only = status["columns"][stage]["only"]
+    assert only == done - _chain(status)["both_approved"]["villages"]
+    assert _panel(client, actors["pm"], [f"col:{stage}", "only:1"])["villages"] == only
+
+
+@pytest.mark.parametrize("stage", ["on_air", "dt_done"])
+def test_a_step_with_a_day_has_its_persian_years_newest_first(client, actors, stage):
+    rows = _sections(_panel(client, actors["pm"], [f"col:{stage}"])).get("year", [])
+    years = [r["key"] for r in rows if r["key"] != "none"]
+    assert years == sorted(years, reverse=True) and all(1390 < int(y) < 1420 for y in years)
+    assert "none" not in [r["key"] for r in rows[:-1]]
+
+
+def test_the_holders_of_one_waiting_time_are_its_part_of_the_column(client, actors):
+    columns = _status(client, actors["pm"])["columns"]
+    for band in columns["ict"]["ages"]:
+        totals = _holders(client, actors["pm"], group_by="province", age=band["key"])["totals"]
+        for key in ("dt", "ict", "cra"):
+            assert totals[key] == next(a["count"] for a in columns[key]["ages"] if a["key"] == band["key"])
+    _holders(client, actors["pm"], status=422, group_by="province", age="old")
+
+
 def test_a_panel_refuses_what_it_does_not_know(client, actors):
     for f in ([], ["nonsense"], ["col:nope"], ["reason:Pending"], ["col:dt", "col:ict"],
-              ["col:dt", "age:old"], ["col:dt", *(f"reason:{n}" for n in range(80))]):
+              ["col:dt", "age:old"], ["col:dt", "only:1"], ["col:ict", "only:2"], ["col:ict", "year:1405"],
+              ["col:on_air", "year:soon"], ["col:dt", *(f"reason:{n}" for n in range(80))]):
         _panel(client, actors["pm"], f, status=422)
 
 

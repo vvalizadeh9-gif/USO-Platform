@@ -20,17 +20,21 @@ from sqlalchemy.orm import Session
 
 from app.services.performance import groupings as G
 from app.services.performance import status as S
+from app.services.performance import waiting
 
 #: One entry with its column and its holders.
 Tagged = tuple[str, S.Entry, dict[str, str]]
 
 
-def _tagged(db: Session, s: S.Status) -> list[Tagged]:
+def _tagged(db: Session, s: S.Status, age: str | None) -> list[Tagged]:
+    """Every entry, or (``age``) those that have waited so long in their
+    column: the panel's own bands, so its count is the number clicked."""
     tag = G.tagger(db)
     return [
         (column, e, tag(e.village.site.province_fa, e.village.site.contractor))
         for column in S.COLUMNS
         for e in s.columns[column].entries
+        if age is None or waiting.band_of(S.age_days(e.place.since, s.today)) == age
     ]
 
 
@@ -63,7 +67,7 @@ def _sorted_rows(rows: list[dict]) -> list[dict]:
 
 
 def holders(db: Session, user, scope_text: str | None, group_by: str,
-            expand: str | None = None) -> dict:
+            expand: str | None = None, age: str | None = None) -> dict:
     """The Who holds it table. With ``expand`` (a province key, and
     ``group_by=province``): that province's contractor sub-rows instead."""
     G.require(user, group_by)
@@ -71,8 +75,10 @@ def holders(db: Session, user, scope_text: str | None, group_by: str,
         if group_by != G.G_PROVINCE:
             raise HTTPException(422, "expand needs group_by=province")
         G.require(user, G.G_CONTRACTOR)
+    if age is not None and age not in {key for _, key, _ in waiting.AGE_BANDS}:
+        raise HTTPException(422, "age must be one of the waiting bands")
     s = S.build(db, user, scope_text)
-    found = _tagged(db, s)
+    found = _tagged(db, s, age)
     group = group_by
     if expand is not None:
         found = [item for item in found if item[2][G.G_PROVINCE] == expand]

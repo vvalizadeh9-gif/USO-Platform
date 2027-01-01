@@ -29,8 +29,9 @@ from tests.conftest import create_schema, login_as_role  # noqa: E402
 DB_FILE = "/tmp/uep_daybook_pytest.db"
 API = "/api/v1/kpi/daybook"
 NO_CONTRACTOR, NO_COORDINATOR, NO_PROVINCE = "No contractor", "No coordinator", "No province"
+NO_RM = "No regional manager"
 METRICS = ("dt", "filed", "ict", "cra")
-LENSES = ("contractor", "coordinator", "province")
+LENSES = ("contractor", "coordinator", "rm", "province")
 MONDAY = {"from": "2026-11-30"}
 
 
@@ -211,7 +212,7 @@ def test_everyone_is_listed_also_with_nothing_done(client, actors, lens):
     assert not any(row[m] for row in rows.values() for m in METRICS)
 
 
-@pytest.mark.parametrize("lens, nobody", zip(LENSES, (NO_CONTRACTOR, NO_COORDINATOR, NO_PROVINCE), strict=True))
+@pytest.mark.parametrize("lens, nobody", zip(LENSES, (NO_CONTRACTOR, NO_COORDINATOR, NO_RM, NO_PROVINCE), strict=True))
 def test_work_without_an_owner_is_the_last_row(client, actors, lens, nobody):
     rows = _get(client, actors["pm"], "summary", period="day", lens=lens, **MONDAY)["rows"]
     assert (rows[-1]["key"], rows[-1]["dt"], rows[-1]["nobody"]) == (nobody, 1, True)
@@ -245,6 +246,73 @@ def test_every_table_adds_up_and_every_number_opens_its_list(client, actors, who
 def test_the_filter_never_changes_the_cards_or_the_table(client, actors):
     plain = _get(client, actors["pm"], "summary", period="day", lens="province")
     assert _get(client, actors["pm"], "summary", period="day", lens="province", province=fx.TEHRAN, type="dt") == plain
+
+
+# ----- The page's table (UEP-124) ------------------------------------------------------------
+
+#: The numbers of a row of each tab, and the figure the list's answer holds.
+TABS = {
+    "all": {"dt": ["dt_villages"], "filed": ["filed"], "ict": ["ict"], "cra": ["cra"],
+            "rejected": ["ict_rejected", "cra_rejected"]},
+    "dt": {"dt": ["dt_villages", "dt"]},
+    "ict": {"filed": ["filed_ict"], "ict": ["ict"], "rejected": ["ict_rejected"]},
+    "cra": {"filed": ["filed_cra"], "cra": ["cra"], "rejected": ["cra_rejected"]},
+}
+
+
+@pytest.mark.parametrize("who", ["pm", "coordinator", "alpha"])
+@pytest.mark.parametrize("work", TABS)
+def test_every_number_of_a_row_opens_what_it_counts(client, actors, who, work):
+    params = {"period": "last7", "work": work}
+    for lens in _get(client, actors[who], "table", **params)["lenses"]:
+        payload = _get(client, actors[who], "table", lens=lens, **params)
+        for step, figures in TABS[work].items():
+            for figure in figures:
+                assert sum(r[figure] for r in payload["rows"]) == payload["totals"][figure]
+            for row in payload["rows"]:
+                behind = _feed(client, actors[who], **{**params, "step": step, lens: row["key"]})
+                assert [behind["counts"][f] for f in figures] == [row[f] for f in figures], (lens, row["key"], step)
+
+
+def test_a_row_has_its_last_14_days_without_rejections_and_its_last_work(client, actors):
+    payload = _get(client, actors["pm"], "table", period="day", lens="contractor")
+    assert (len(payload["days"]), payload["days"][-1], payload["period"]["last"]) == (14, "2026-12-02", "2026-12-02")
+    alpha, beta = (_rows(payload)[name] for name in (fx.ALPHA, fx.BETA))
+    # Alpha today: S1 tested (3 villages), 5 filed, and S6's 2 approved by ICT.
+    assert alpha["days"][-1] == 10 and alpha["days"][-3] == 0 and alpha["last"].startswith("2026-12-02T")
+    # Beta on Monday: the later of two filings of one village.
+    assert beta["days"][-3] == 1
+    only_dt = _rows(_get(client, actors["pm"], "table", period="day", work="dt"))[fx.ALPHA]
+    assert only_dt["days"][-1] == 3
+    early = _get(client, actors["pm"], "table", period="day", **{"from": "2026-09-25"})
+    assert early["days"][0] == "2026-09-23" and len(early["days"]) == 3
+
+
+def test_any_days_can_be_asked_for(client, actors):
+    days = {"period": "custom", "from": "2026-11-30", "to": "2026-12-02"}
+    table = _get(client, actors["pm"], "table", **days)
+    assert table["period"]["label"] == "30 Nov to 2 Dec 2026"
+    each = [_get(client, actors["pm"], "table", period="day", **{"from": f"2026-{d}"})["totals"]
+            for d in ("11-30", "12-01", "12-02")]
+    assert table["totals"]["dt"] == sum(t["dt"] for t in each)
+    _get(client, actors["pm"], "table", status=422, period="custom", **{"from": "2026-11-30"})
+    _get(client, actors["pm"], "table", status=422, period="custom", **{"from": "2026-12-02", "to": "2026-11-30"})
+    _get(client, actors["pm"], "table", status=422, work="nope")
+    _get(client, actors["pm"], "feed", status=422, step="nope")
+
+
+def test_the_files_follow_the_tab_and_the_step(client, actors):
+    book = _book(client, actors["pm"], "export.xlsx", work="cra")
+    assert [c.value for c in book.worksheets[0][1]] == [
+        "Contractor", "Filed at CRA (villages)", "CRA approved (villages)", "CRA rejected (villages)"]
+    rows = _lines(_book(client, actors["pm"], "feed.xlsx", work="ict", step="rejected").active)
+    assert {r["Activity"] for r in rows} == {"ICT rejected"}
+
+
+def test_the_table_has_the_scope_of_the_page(client, actors):
+    alpha = _get(client, actors["alpha"], "table")
+    assert alpha["lenses"] == ["province"]
+    _get(client, actors["alpha"], "table", status=403, lens="rm")
 
 
 # ----- The list -------------------------------------------------------------------------------
@@ -308,14 +376,14 @@ def _lines(sheet):
 
 def test_the_page_file_has_every_grouping_and_every_village(client, actors):
     book = _book(client, actors["pm"], "export.xlsx")
-    assert book.sheetnames == ["Contractors", "Coordinators", "Provinces", "Activity by village"]
-    for sheet in book.worksheets[:3]:
+    assert book.sheetnames == ["Contractors", "Coordinators", "Regional managers", "Provinces", "Activity by village"]
+    for sheet in book.worksheets[:4]:
         assert sheet["A1"].fill.fgColor.rgb.endswith("FFCC00") and sheet.freeze_panes == "B2"
         *rows, total = sheet.iter_rows(min_row=2, values_only=True)
-        assert total == ("Total", 3, 7, 5, 1)
+        assert total == ("Total", 6, 3, 5, 5, 1, 2, 1, 0)
         assert tuple(sum(column) for column in list(zip(*rows, strict=True))[1:]) == total[1:]
-        assert sheet.auto_filter.ref == f"A1:E{len(rows) + 1}"  # not the total
-    assert book["Activity by village"].auto_filter.ref == "A1:J21"
+        assert sheet.auto_filter.ref == f"A1:I{len(rows) + 1}"  # not the total
+    assert book["Activity by village"].auto_filter.ref == "A1:K21"
 
 
 @pytest.mark.parametrize("params", [{}, {"type": "ict"}, {"contractor": fx.ALPHA}, {"period": "month"},

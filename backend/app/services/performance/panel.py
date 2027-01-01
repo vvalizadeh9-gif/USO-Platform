@@ -6,6 +6,7 @@ is) -- narrowed by any of the other filters. The panel, "Open village list"
 and the Excel file all read :func:`_select`, so their counts are equal.
 
 * The same key given twice means either value ("Others" is several reasons).
+* On air and Drive-tested have a section by Persian year (UEP-124).
 * A drive-test selection counts sites in every section, everything else
   villages, as the card that was clicked does (UEP-56).
 * A section with one row says nothing and is left out.
@@ -18,13 +19,20 @@ from dataclasses import dataclass, field
 from fastapi import HTTPException, status as http
 from sqlalchemy.orm import Session
 
+from app.core import jalali
 from app.services.performance import facts as F
 from app.services.performance import groupings as G
 from app.services.performance import status as S
 from app.services.performance import village_rows, waiting
 
 F_COLUMN, F_REASON, F_AGE, F_ON_AIR = "col", "reason", "age", "onair"
-FILTER_KEYS = (F_COLUMN, F_REASON, F_AGE, F_ON_AIR, *G.GROUPINGS)
+F_YEAR, F_ONLY = "year", "only"
+FILTER_KEYS = (F_COLUMN, F_REASON, F_AGE, F_ON_AIR, F_YEAR, F_ONLY, *G.GROUPINGS)
+#: UEP-124: ``only`` keeps the villages that miss just this one approval.
+ONLY_LABELS = {"1": "Only this is missing"}
+#: The steps that have a day of their own: the Persian year they happened in.
+YEAR_STAGES = {"on_air": lambda site: site.on_air_day, "dt_done": lambda site: site.dt_day}
+NO_YEAR = "none"
 #: UEP-77: the Map's drive test counts on-air sites only. A staff "dt" column
 #: is on air already; a contractor's is every site not drive-tested.
 ON_AIR_LABELS = {"yes": "On air", "no": "Not on air"}
@@ -32,6 +40,7 @@ ON_AIR_LABELS = {"yes": "On air", "no": "Not on air"}
 MAX_FILTERS = 80
 #: The panel's sections, in the order it shows them.
 SECTIONS = (
+    (F_YEAR, "By year"),
     (F_REASON, "By reason"), (F_AGE, "Waiting time"), (G.G_CONTRACTOR, "By contractor"),
     (G.G_COORDINATOR, "By coordinator"), (G.G_RM, "By regional manager"),
     (G.G_REGION, "By CRA region"), (G.G_PROVINCE, "By province"),
@@ -86,6 +95,12 @@ def parse_filters(raw: list[str] | None) -> Filters:
         raise HTTPException(422, f"One col is needed, one of {', '.join(stages)}")
     if any(age not in AGE_LABELS for age in out.get(F_AGE, ())):
         raise HTTPException(422, f"age must be one of {', '.join(AGE_LABELS)}")
+    if any(value not in ONLY_LABELS for value in out.get(F_ONLY, ())) or (
+            F_ONLY in out and out[F_COLUMN][0] not in (S.COLUMN_ICT, S.COLUMN_CRA)):
+        raise HTTPException(422, "only must be 1, with col ict or cra")
+    if F_YEAR in out and (out[F_COLUMN][0] not in YEAR_STAGES
+                          or any(y != NO_YEAR and not y.isdecimal() for y in out[F_YEAR])):
+        raise HTTPException(422, f"year must be a Persian year or {NO_YEAR}, with col {' or '.join(YEAR_STAGES)}")
     if any(value not in ON_AIR_LABELS for value in out.get(F_ON_AIR, ())):
         raise HTTPException(422, f"onair must be one of {', '.join(ON_AIR_LABELS)}")
     return out
@@ -103,13 +118,20 @@ def _items(db: Session, s: S.Status, stage: str) -> list[Item]:
     def holders_of(v: F.VillageNow) -> dict[str, str]:
         return {**tag(v.site.province_fa, v.site.contractor), F_ON_AIR: "yes" if v.site.on_air else "no"}
 
+    def year_of(v: F.VillageNow) -> dict[str, str]:
+        if stage not in YEAR_STAGES:
+            return {}
+        day = YEAR_STAGES[stage](v.site)
+        return {F_YEAR: str(jalali.to_shamsi(day)[0]) if day else NO_YEAR}
+
     if stage in S.STAGES:
-        return [Item(v, holders_of(v)) for v in s.stages[stage]]
+        return [Item(v, {**holders_of(v), **year_of(v)}) for v in s.stages[stage]]
     entries = s.columns[stage].entries
     ages = S.village_ages(entries, s.today)
     return [
         Item(e.village, {**holders_of(e.village), F_REASON: e.place.label,
-                         F_AGE: waiting.band_of(ages[e.village.id])})
+                         F_AGE: waiting.band_of(ages[e.village.id]),
+                         F_ONLY: "1" if S.only_missing(stage, e.village) else ""})
         for e in entries
     ]
 
@@ -134,7 +156,7 @@ def _select(db: Session, user, scope_text: str | None, raw: list[str] | None) ->
 
 
 def _wanted_sections(user, sel: Selection) -> list[tuple[str, str]]:
-    allowed = {F_REASON, F_AGE, *G.allowed(user)}
+    allowed = {F_YEAR, F_REASON, F_AGE, *G.allowed(user)}
     if sel.status.own and sel.stage == S.COLUMN_DT:
         # Their reasons are their provinces, which have a section already.
         allowed.discard(F_REASON)
@@ -147,6 +169,10 @@ def _value_label(key: str, value: str) -> str:
         return AGE_LABELS[value]
     if key == F_ON_AIR:
         return ON_AIR_LABELS[value]
+    if key == F_ONLY:
+        return ONLY_LABELS[value]
+    if key == F_YEAR:
+        return "No date" if value == NO_YEAR else value
     return G.label(key, value) if key in G.GROUPINGS else value
 
 
@@ -158,6 +184,8 @@ def _section_rows(sel: Selection, key: str) -> list[dict]:
     rows = [{"key": k, "label": _value_label(key, k), "count": len(ids)} for k, ids in groups.items()]
     if key == F_AGE:
         return sorted(rows, key=lambda r: _AGE_ORDER.index(r["key"]))
+    if key == F_YEAR:  # newest first, what has no date last
+        return sorted(rows, key=lambda r: 0 if r["key"] == NO_YEAR else int(r["key"]), reverse=True)
     return sorted(rows, key=lambda r: (-r["count"], r["label"].casefold()))
 
 

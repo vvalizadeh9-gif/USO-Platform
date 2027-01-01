@@ -245,7 +245,7 @@ def roles_status_xlsx(
 _GROUP_BY = Query("province", description="province | region | contractor | coordinator | rm")
 _EXPAND = Query(None, description="with group_by=province: that province's contractor rows")
 _FILTERS = Query(None, alias="f", description="key:value, repeated. Keys: col (once: dt, ict, cra or a "
-                 "chain step), reason, age, province, region, contractor, coordinator, rm. The same "
+                 "chain step), reason, age, year, only, province, region, contractor, coordinator, rm. The same "
                  "key twice means either value")
 
 
@@ -253,13 +253,14 @@ _FILTERS = Query(None, alias="f", description="key:value, repeated. Keys: col (o
 def roles_status_holders(
     group_by: str = _GROUP_BY,
     expand: str | None = _EXPAND,
+    age: str | None = Query(None, description="only what has waited this long: lt_1m, m1_3, m3_6 or gt_6m"),
     scope: str | None = _SCOPE,
     db: Session = Depends(get_db),
     user: User = Depends(require_access(F.INSIGHTS_STATUS)),
 ) -> dict:
     """What is left, by holder: drive test, ICT and CRA not done, each split by
     state. The totals equal Status's."""
-    return perf_holders.holders(db, user, scope, group_by, expand)
+    return perf_holders.holders(db, user, scope, group_by, expand, age)
 
 
 @router.get("/status/national")

@@ -28,7 +28,7 @@ def _members(db: Session, lens: str, access: Q.Access, people: F.Directory) -> s
     if lens == Q.LENS_CONTRACTOR:
         return _worked_together(db, Contractor.name, Province.name.in_(access.provinces))
     held = (people.ownership.at(province, None) for province in access.provinces)
-    return {owner.coordinator for owner in held if owner}
+    return {owner.rm if lens == Q.LENS_RM else owner.coordinator for owner in held if owner}
 
 
 def _worked_together(db: Session, column, *where) -> set[str]:
@@ -61,7 +61,7 @@ def rows(db: Session, lens: str, access: Q.Access, people: F.Directory,
 
 def _row(key: str, label: str, counted: dict[C.Unit, F.Event]) -> dict:
     found = C.figures(counted)
-    return {"key": key, "label": label, **{m: found[m] for m in C.METRICS}}
+    return {"key": key, "label": label, **found}
 
 
 def summary(db: Session, user, query: Q.Query) -> dict:
