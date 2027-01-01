@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import Icon from '../../components/Icon'
+import PauseMotion from '../../components/band/PauseMotion'
 import NotificationCenter from '../../components/NotificationCenter'
 import AccountButton from '../../shell/AccountButton'
 import GlobalSearch from '../../shell/GlobalSearch'
@@ -26,18 +27,19 @@ function ExportButton({ queues }) {
 }
 
 /**
- * Home's top bar (UEP-73, UEP-124): the MTN logo, UEP, and the controls: Home has no side bar and no
+ * Home's top bar (UEP-73, UEP-127): the MTN logo, UEP, how fresh the page is, and the controls: Home has no side bar and no
  * page header, so the app-wide controls live here.
  *
  * `exportQueues` is the list of queue keys to export, or null when the user
  * may not export or nothing has loaded.
  */
-export default function HomeTopBar({ user, apps, exportQueues, onSignOut, children }) {
+export default function HomeTopBar({ user, apps, exportQueues, onSignOut, paused, onPause, children }) {
   return (
     <header className="uh-top uep-chrome" data-testid="home-top-bar">
       <Link to="/home" className="uh-brand" aria-label="UEP Home"><h1>UEP</h1></Link>
       {children}
       <span className="uh-spacer" />
+      <PauseMotion paused={paused} onToggle={onPause} />
       <GlobalSearch apps={apps} compact brief />
       {exportQueues && <ExportButton queues={exportQueues} />}
       <NotificationCenter user={user} />

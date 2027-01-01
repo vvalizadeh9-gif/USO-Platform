@@ -81,14 +81,15 @@ On sign-in only the links under the card are 13px, the rest is 14px or more. Cou
 - Side panels: in from the side 0.24s, out again 0.15s (`useLeave`). Buttons: down and up in 0.12s, one rule in `shell.css`.
 - Messages: `WorkToast` only, at the foot of the page in the middle.
 - Only `transform` and `opacity` move (`useGlidingPill`, `GrowBar`). A new press goes on from where the eye sees the thing, it never waits for the move before.
-- Nothing moves in the background (UEP-124).
+- Nothing moves in the background of a work page (UEP-124). Home alone has the moving lines of the sign-in page, in its yellow band, with a pause button this browser remembers (UEP-127).
+- **Home is alive, and true:** it reads itself every minute, says how old its figures are, names a task that came in for five seconds, and the digits roll. It never shows an event that did not happen.
 - Motion that runs for more than 5 seconds needs a pause button. Reduced motion turns all of it off.
 - Changing page on a computer is one view transition (`shell/pageTurn.js`): the old page stays until the next one is drawn, at most 0.32s, then fades in 0.18s over it, and the side bar slides in 0.26s. It is the page's one entrance: the page's own entrance does not play after it.
 - A page seen before opens with its last answer while the new one is read (`lib/readMemory.js`). A list page passes a `memo` name to `useLoad`; a write in the tab, sign-out or an access change forgets everything.
 - Not allowed: bounce, shake, floating objects, 3D scenes, lifting on hover.
 
 ## Backgrounds already rejected
-3D village, drawn towers or networks, hexagon cells, radio arcs, radio wave, ovals, warm light, slanted folds, horizon curve, and a fully still page.
+3D village, drawn towers or networks, hexagon cells, radio arcs, radio wave, ovals, warm light, slanted folds, horizon curve, and a fully still page. On 1 January 2027 also: gradients ("1 + 7"), a warm grey `#e3e1dc`, a white or black top bar, a live map of Iran and large numbers on the yellow.
 
 ## Work pages (decided on Home, 21 December 2026)
 Example: https://claude.ai/artifact/QaiPjYrGaGxYVwgRHRn5wG, source `../home-unity-9/`.
@@ -215,7 +216,7 @@ Confirmed by Vahid on 31 December 2026. Code: `pages/reports/accDashboard/`, `st
 
 ### The other Insights pages (UEP-124): the newer look everywhere
 Status, Map, Activity, Ranking, Lifecycle gaps, Contractors, Budget and Admin's User activity. `InsightsPage` with the class `is-calm`; the rules stand at the end of `insights-kit.css`, the colours are `--uep-lk-*`. Vahid's decisions, 31 December 2026 and 1 January 2027:
-- **Background 1 + 7** on all pages: one slow fade `#f3f5f7` to `#e0e5e9` (`--uep-hm-fade`), no band. Home alone has the MTN yellow on top (`--uep-hm-sunrise`), fading into the same grey. No greeting on Home.
+- **Background** (UEP-127, in place of 1 + 7): one even grey `#dde2e7` on all pages (`--uep-hm-ground`), no gradient, no band. A white field in the top bar has a thin edge (`--uep-hm-ground-edge`). Home alone has the yellow band of the sign-in page: round lower corners (24px, the one place that is rounder than 8px), a paler layer 12px below it, and the cards on its edge. No greeting on Home.
 - **MTN logo:** `assets/mtn.svg`, traced from the real one. Never draw it by hand. On Home beside the word UEP, and pale, 84px, at the foot of the side bar.
 - **Orange only for what needs a look.** Contractors is blue greys.
 - **Map:** names only, no totals, no "behind" sentence, no column for what is short. Four colours cut between the lowest and the highest place. Done is green, pending orange.

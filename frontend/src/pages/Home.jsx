@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Icon from '../components/Icon'
+import BandWaves from '../components/band/BandWaves'
 import { useAuth } from '../context/AuthContext'
 import { FEATURE, can, landingFor } from '../lib/access'
 import { homeFor } from '../lib/roles'
@@ -10,11 +11,14 @@ import { useHomeData } from '../shell/HomeData'
 import { useShell } from '../shell/shellContext'
 import AppsPanel from './home/AppsPanel'
 import DrillPanel from './home/DrillPanel'
+import HomeLive from './home/HomeLive'
 import HomeOverview, { OverviewNote } from './home/HomeOverview'
 import HomeTopBar from './home/HomeTopBar'
 import RegionSummary from './home/RegionSummary'
 import SummaryCard from './home/SummaryCard'
 import WorkCard from './home/WorkCard'
+import useHomeNews from './home/useHomeNews'
+import useHomeWaves from './home/useHomeWaves'
 import { hasUnfinished, summaryCard } from './home/progressModel'
 import { WAITING, allTickets, statusLabel } from './home/homeLogic'
 import { useRpData } from './insights/shared/hooks'
@@ -22,8 +26,8 @@ import { formatNumber } from '../lib/numbers'
 import '../styles/home.css'
 
 /**
- * UEP Home (UEP-73): MTN yellow fading into the page, with the top bar and the
- * key numbers; "Your work" as a white card per area; and the Apps list on the
+ * UEP Home (UEP-73, UEP-127): the yellow band of the sign-in page with its moving
+ * lines, and on it the top bar and the key numbers; "Your work" as a white card per area; and the Apps list on the
  * right -- from one GET /me/home that the whole shell shares. No side bar and
  * no page header. Light only. Never scaled with the screen.
  * See docs/design/uep-home.md.
@@ -96,7 +100,7 @@ function WorkSection({ children, chip }) {
 }
 
 /** Unfiltered, a card shows its unfinished work; a filter shows its queues. */
-function WorkCards({ groups, progress, contractor, quiet, filter, onOpenQueue }) {
+function WorkCards({ groups, progress, contractor, quiet, filter, news, onOpenQueue }) {
   const summaries = filter ? null : progress
   // A card shows when it has a live queue, or unfinished work to count.
   const cards = groups.filter((g) => g.tickets.some((t) => t.count > 0)
@@ -115,7 +119,7 @@ function WorkCards({ groups, progress, contractor, quiet, filter, onOpenQueue })
       {cards.map((g, i) => {
         const summary = filter ? null : summaryCard(g, summaries, contractor)
         return summary
-          ? <SummaryCard key={g.key} group={g} summary={summary} index={i} onOpenQueue={onOpenQueue} />
+          ? <SummaryCard key={g.key} group={g} summary={summary} index={i} isNew={news?.groups.includes(g.key)} onOpenQueue={onOpenQueue} />
           : <WorkCard key={g.key} group={g} index={i} filter={filter} onOpenQueue={onOpenQueue} />
       })}
     </div>
@@ -124,13 +128,16 @@ function WorkCards({ groups, progress, contractor, quiet, filter, onOpenQueue })
 
 /** The page around either variant: the top bar,
  * the numbers when there are any, the work, the Apps list and the footer. */
-function HomeFrame({ user, scope, exportQueues = null, numbers, expand, busy, footer, children }) {
+function HomeFrame({ user, scope, exportQueues = null, live, numbers, expand, busy, footer, children }) {
   const { apps } = useShell()
   const { logout } = useAuth()
+  const [paused, togglePaused] = useHomeWaves()
   return (
     <div className="uep-home-page">
+      <div className={`uh-band${numbers ? '' : ' is-short'}`}><BandWaves paused={paused} /></div>
       <div className="uh-page" aria-busy={busy}>
-        <HomeTopBar user={user} apps={apps} exportQueues={exportQueues} onSignOut={logout}>
+        <HomeTopBar user={user} apps={apps} exportQueues={exportQueues} onSignOut={logout} paused={paused} onPause={togglePaused}>
+          {live}
           {scope && <p className="uh-scope" data-testid="home-scope">{scope}</p>}
         </HomeTopBar>
         {numbers}
@@ -214,7 +221,7 @@ function useHomeInteractions() {
 }
 
 /** The numbers and the work, for each state of GET /me/home. */
-function homeParts({ user, data, error, reload, quiet, ui }) {
+function homeParts({ user, data, error, reload, quiet, news, ui }) {
   if (error === 'forbidden') {
     return {
       numbers: null,
@@ -244,7 +251,7 @@ function homeParts({ user, data, error, reload, quiet, ui }) {
     work: (
       <WorkSection chip={ui.filter && <FilterChip filter={ui.filter} onClear={ui.clearFilter} />}>
         <WorkCards groups={data.groups} progress={data.progress} contractor={user?.role?.name === 'Contractor'}
-          quiet={quiet} filter={ui.filter} onOpenQueue={ui.openQueue} />
+          quiet={quiet} filter={ui.filter} news={news} onOpenQueue={ui.openQueue} />
       </WorkSection>
     ),
   }
@@ -252,7 +259,8 @@ function homeParts({ user, data, error, reload, quiet, ui }) {
 
 export default function Home() {
   const { user } = useAuth()
-  const { data, error, reload } = useHomeData()
+  const { data, error, readAt, reload } = useHomeData()
+  const news = useHomeNews(data)
   const landing = landingFor(user)
   const ui = useHomeInteractions()
   const footer = <AppFooter data={data} failed={Boolean(error) && !data} />
@@ -260,10 +268,11 @@ export default function Home() {
 
   const canExport = can(user, FEATURE.EXPORTS)
   const mine = allTickets(data).filter((t) => t.holder === 'self' && t.count > 0)
-  const { numbers, work } = homeParts({ user, data, error, reload, quiet: landing === 'work', ui })
+  const { numbers, work } = homeParts({ user, data, error, reload, quiet: landing === 'work', news, ui })
   return (
     <>
       <HomeFrame user={user} footer={footer} busy={!data && !error} numbers={numbers}
+        live={data && readAt && <HomeLive readAt={readAt} news={news} />}
         exportQueues={data && canExport ? mine.map((t) => t.queue_key) : null}>
         {work}
       </HomeFrame>

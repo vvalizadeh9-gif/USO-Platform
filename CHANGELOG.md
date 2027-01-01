@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **UEP-127: a living Home and one even grey behind every page.** User note: "add some live motions like login page", "always user should refresh the page to see the new task added?", "grey 4 is approved", "B like login and background colors is approved, create pr and merge it"
+  - **Home** has the yellow band of the sign-in page, with its moving lines and a pause button that this browser remembers. The numbers stand on the yellow, without the white box.
+  - Beside the logo: **"Live, updated 20 s ago"**. When a task comes in, it says "1 new task, Drive test" for five seconds, the digits roll and the line lights up. Nobody has to refresh: Home reads itself every minute, as before.
+  - **Every computer page** has one grey, `#dde2e7`, in place of the fade from white. The fields in the top bar have a thin edge.
+  - Reduced motion turns all of it off. The phone pages are as they were.
+  - **Deploy:** frontend image only.
+
 - **UEP-126: less rounded corners on every computer page.** User note: "all squares are rounded, what if we reduce the rounded corners?", "ok make all 8 px"
   - Cards, side panels and lists 8px (before up to 26), buttons, fields and menus 6px, labels and checkboxes 4px, chart bars 2px. Sign-in too. Round things (dots, switches, faces) stay round.
   - The phone pages keep their own, rounder corners; the small bars they share with the computer are 2px there too.

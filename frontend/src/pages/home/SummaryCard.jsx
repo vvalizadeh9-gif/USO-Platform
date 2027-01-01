@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { formatNumber } from '../../lib/numbers'
+import RollingNumber from './RollingNumber'
 import { extraTickets } from './progressModel'
 import { CardHeader, TicketRow } from './WorkCard'
 
@@ -17,11 +18,14 @@ function PartText({ part }) {
   )
 }
 
+/** The viewer's own line is the one that lights up when a task comes in. */
+const rowClass = (part) => `uh-row uh-part${part.tone === 'own' ? ' is-own' : ''}`
+
 /** One holder's share. It opens its list, its page, or the rows behind it. */
 function PartRow({ part, onOpenQueue, onShowSteps }) {
-  if (part.to) return <Link className="uh-row uh-part" to={part.to}><PartText part={part} /></Link>
+  if (part.to) return <Link className={rowClass(part)} to={part.to}><PartText part={part} /></Link>
   const open = part.ticket ? () => onOpenQueue(part.ticket) : onShowSteps
-  return <button type="button" className="uh-row uh-part" onClick={open}><PartText part={part} /></button>
+  return <button type="button" className={rowClass(part)} onClick={open}><PartText part={part} /></button>
 }
 
 /** The queues behind "Your action" on a card without steps. */
@@ -50,15 +54,15 @@ function Steps({ id, steps }) {
  * words and numbers. The only colour is red, for what is late. A card with steps swaps the holders for them on request.
  * Queues the total does not count keep their own row underneath.
  */
-export default function SummaryCard({ group, summary, index = 0, onOpenQueue }) {
+export default function SummaryCard({ group, summary, index = 0, isNew = false, onOpenQueue }) {
   const [showSteps, setShowSteps] = useState(false)
   const headingId = `home-card-${group.key}`
   const stepsId = `home-steps-${group.key}`
   const { note, total, unit, aside, parts, steps, extra = extraTickets(group) } = summary
   return (
-    <article className="uh-card uh-work-card" aria-labelledby={headingId} data-card={group.key} style={{ '--i': index }}>
+    <article className="uh-card uh-work-card" aria-labelledby={headingId} data-card={group.key} data-new={isNew || undefined} style={{ '--i': index }}>
       <CardHeader groupKey={group.key} headingId={headingId} note={note} />
-      <p className="uh-total"><b data-testid={`total-${group.key}`}>{formatNumber(total)}</b> {unit}{aside && <small>{aside}</small>}</p>
+      <p className="uh-total"><RollingNumber value={total} testId={`total-${group.key}`} /> {unit}{aside && <small>{aside}</small>}</p>
       {showSteps && steps
         ? <Steps id={stepsId} steps={steps} />
         : parts.map((part) => <PartRow key={part.key} part={part} onOpenQueue={onOpenQueue} onShowSteps={() => setShowSteps((v) => !v)} />)}

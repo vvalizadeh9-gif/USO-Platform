@@ -742,12 +742,15 @@ body.dark {
   --uep-hm-line: #e6e6e1;
   --uep-hm-fill: #f7f7f4;
   --uep-hm-card: #fff;
-  /* The page behind the cards (UEP-124): one slow fade from white to grey on every
-     page, MTN yellow into the same grey on Home. */
-  --uep-hm-ground: #e0e5e9;
-  --uep-hm-ground-over: #d9dfe4;  /* hover on the page itself */
-  --uep-hm-fade: linear-gradient(#f3f5f7, #eaeef1 38%, #e0e5e9);
-  --uep-hm-sunrise: linear-gradient(#ffcc00, #ffe06a 90px, #fff0b8 190px, rgba(255, 246, 214, 0) 340px);
+  /* The page behind the cards (UEP-127): one even grey on every page. */
+  --uep-hm-ground: #dde2e7;
+  --uep-hm-ground-over: #cdd3da;  /* hover on the page itself */
+  --uep-hm-ground-edge: #aeb7c0;  /* the line round a white field on it */
+  --uep-hm-band: 150px;           /* Home's yellow: behind the top of the cards */
+  --uep-hm-band-short: 112px;     /* without the key numbers */
+  --uep-hm-band-over: rgba(255, 255, 255, .4);
+  --uep-hm-late-band: #a3121a;    /* late, on the yellow */
+  --uep-hm-live: #157f3c;
   --uep-hm-late-over: #fdeeee;
   --uep-hm-brand-line: rgba(26, 26, 26, .3);
   --uep-hm-card-shade: rgba(26, 26, 26, .16);
@@ -761,6 +764,7 @@ body.dark {
 
   --uep-hm-t-title: 21px;
   --uep-hm-t-count: 16px;
+  --uep-hm-t-key: 22px;           /* Home's key numbers */
   --uep-hm-t-card: 14px;
   --uep-hm-t-heading: 13px;
   --uep-hm-t-name: 13px;
@@ -777,7 +781,8 @@ body.dark {
   --uep-hm-line-max: 54px;
   --uep-hm-t-figure: 26px;
 
-  --uep-hm-r-band: 0 0 8px 8px;
+  --uep-hm-r-band: 0 0 24px 24px;       /* as on the sign-in page */
+  --uep-hm-r-band-under: 0 0 28px 28px;
   --uep-hm-r-sheet: 8px;
   --uep-hm-r-card: 8px;
   --uep-hm-r-box: 6px;

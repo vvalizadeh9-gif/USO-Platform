@@ -93,15 +93,14 @@ const row = (key) => document.querySelector(`[data-queue="${key}"]`)
 const lateLabel = (el) => el.querySelector('.uh-late')
 
 describe('the key numbers', () => {
-  it('shows To do, what is late and due soon, and With others in its own box', async () => {
+  it('shows To do, what is late and due soon, and With others', () => {
     as('PM')
     draw()
     expect(within(overview()).getAllByRole('button').map((b) => b.getAttribute('aria-label')))
       .toEqual(['35 To do', '6 Late', '10 Due soon', '49 With others'])
     expect(number('35 To do')).toHaveAttribute('aria-pressed', 'true')
-    // The figures count up once, then rest on the value.
-    await waitFor(() => expect(screen.getByTestId('todo-number')).toHaveTextContent('35'), { timeout: 2000 })
-    await waitFor(() => expect(screen.getByTestId('waiting-number')).toHaveTextContent('49'), { timeout: 2000 })
+    expect(screen.getByTestId('todo-number')).toHaveTextContent('35')
+    expect(screen.getByTestId('waiting-number')).toHaveTextContent('49')
   })
 
   it('leaves out a zero, and says in words that nothing is due', () => {
@@ -109,17 +108,6 @@ describe('the key numbers', () => {
     draw()
     expect(within(overview()).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['19 To do'])
     expect(screen.getByTestId('nothing-due')).toHaveTextContent('Nothing due today')
-  })
-
-  it('shows the figures at once, with no count-up, when motion is reduced', () => {
-    document.documentElement.dataset.uepMotion = 'reduce'
-    try {
-      as('PM')
-      draw()
-      expect(screen.getByTestId('todo-number')).toHaveTextContent('35')
-    } finally {
-      delete document.documentElement.dataset.uepMotion
-    }
   })
 
   it('no longer shows Done this week, the change or the contractor PIP', () => {
@@ -278,11 +266,23 @@ describe('the top bar', () => {
     expect(screen.queryByRole('button', { name: 'Export to Excel' })).not.toBeInTheDocument()
   })
 
-  it('has no moving background, so it needs no pause button', () => {
+  it('has the moving lines of the sign-in page, and a pause this browser remembers (UEP-127)', () => {
+    localStorage.removeItem('uep_home_waves')
     as('PM')
-    const { container } = draw()
-    expect(container.querySelector('.uep-band-waves')).toBeNull()
-    expect(screen.queryByRole('button', { name: /background motion/ })).toBeNull()
+    const first = draw()
+    fireEvent.click(screen.getByRole('button', { name: 'Pause background motion' }))
+    expect(first.container.querySelector('.uep-band-waves')).toHaveClass('is-paused')
+    first.unmount()
+    draw()
+    fireEvent.click(screen.getByRole('button', { name: 'Play background motion' }))
+    expect(document.querySelector('.uep-band-waves')).not.toHaveClass('is-paused')
+  })
+
+  it('says how fresh the numbers are once they are there', () => {
+    as('PM')
+    home.current.readAt = Date.now()
+    draw()
+    expect(screen.getByTestId('home-live')).toHaveTextContent('Live, updated just now')
   })
 })
 

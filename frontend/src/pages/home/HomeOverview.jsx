@@ -1,10 +1,9 @@
 import { formatNumber } from '../../lib/numbers'
 import { WAITING, urgentParts } from './homeLogic'
-import useCountUp from './useCountUp'
+import RollingNumber from './RollingNumber'
 
 /** One key number: a toggle that filters the work cards. */
 function KeyNumber({ count, label, mark, filterKey, filter, onFilter, testId }) {
-  const shown = useCountUp(count)
   return (
     <button
       type="button"
@@ -15,15 +14,15 @@ function KeyNumber({ count, label, mark, filterKey, filter, onFilter, testId }) 
       aria-label={`${formatNumber(count)} ${label}`}
       onClick={() => onFilter(filterKey)}
     >
-      <b data-testid={testId}>{formatNumber(shown)}</b>
+      <RollingNumber value={count} testId={testId} rollIn />
       <span>{mark && <i className={`uh-mark ${mark}`} aria-hidden="true" />}{label}</span>
     </button>
   )
 }
 
 /**
- * Home's numbers: To do, then how much of it is late or due soon, and With
- * others in its own box. Each filters the cards; To do shows everything again.
+ * Home's numbers, straight on the yellow: To do, then how much of it is late or
+ * due soon, and With others. Each filters the cards; To do shows everything again.
  * A zero is not drawn: a day with nothing due says so in words instead.
  */
 export default function HomeOverview({ totals, filter, onFilter }) {
@@ -47,7 +46,7 @@ export default function HomeOverview({ totals, filter, onFilter }) {
   )
 }
 
-/** The numbers box while Home loads, or when it could not. */
+/** In place of the numbers while Home loads, or when it could not. */
 export function OverviewNote({ children, testId }) {
   return (
     <div className="uh-numbers" data-testid={testId}>
