@@ -1,5 +1,7 @@
 # UEP Home — design
 
+> **UEP-124 (1 January 2027):** Home has no greeting and no date any more. Its top is the MTN logo and UEP (the page's `h1`) on the sunrise background. Parts below that name the greeting are history.
+
 Status: **built**. The current screen is **UEP-73**, the next section. The
 UEP-49 and UEP-27 layouts below it are replaced; what UEP-27 says about the
 list panel, its search, grouping and export still holds. Source brief: `uep-home-landing-prompt.md`;
