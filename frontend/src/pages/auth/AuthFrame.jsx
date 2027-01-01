@@ -46,7 +46,7 @@ export function AuthFooter() {
 export function SignedInCurtain() {
   return (
     <div className="uep-signin-curtain" role="status">
-      <UepMark size={72} className="uep-signin-curtain-mark" />
+      <UepMark size={72} ink className="uep-signin-curtain-mark" />
       <p>Opening Home</p>
     </div>
   )
@@ -67,7 +67,7 @@ export default function AuthFrame({ children, overlay = null }) {
       </div>
       <header className="uep-signin-top">
         <span className="uep-signin-brand">
-          <UepMark size={40} bare animated className="uep-signin-mark" />
+          <UepMark size={40} ink animated className="uep-signin-mark" />
           <span className="uep-signin-wordmark">UEP</span>
         </span>
         <PauseMotion paused={paused} onToggle={() => setPaused((p) => !p)} />

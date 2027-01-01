@@ -535,8 +535,8 @@ nothing animates, the arcs stay and the pause button is hidden. A successful
 sign-in shows green, opens the yellow circle and navigates within 900ms.
 
 **The UEP mark** is a golden telecom tower with its signal (`components/UepMark.jsx`),
-in the style of the app icons: a dark tile on the yellow bands, `yellow` in white
-and dark places, and a simpler drawing up to 28px. The sign-in draws its waves in.
+in the style of the app icons, with no tile behind it: golden in white and dark
+places, `ink` on the yellow bands, and a simpler drawing up to 28px. The sign-in draws its waves in.
 `assets/uep-mark.svg` (browser tab) and `public/icons/` (phone) are the same drawing;
 change them together. Inputs use
 `--uep-signin-input-edge` (#85857D, 3.5:1 on the field).

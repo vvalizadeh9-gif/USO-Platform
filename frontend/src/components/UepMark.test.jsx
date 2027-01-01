@@ -7,7 +7,7 @@ const lines = (root) => [...root.querySelectorAll('path')].map((p) => p.getAttri
 
 describe('UepMark', () => {
   it('is decorative, and two on one page do not share colours', () => {
-    const { container } = render(<><UepMark size={40} /><UepMark size={40} yellow /></>)
+    const { container } = render(<><UepMark size={40} /><UepMark size={40} ink /></>)
     for (const svg of container.querySelectorAll('svg')) {
       expect(svg).toHaveAttribute('aria-hidden', 'true')
       expect(svg).toHaveAttribute('focusable', 'false')
@@ -16,6 +16,11 @@ describe('UepMark', () => {
     expect(new Set(ids).size).toBe(ids.length)
     const used = [...container.innerHTML.matchAll(/url\(#([^)]+)\)/g)].map((m) => m[1])
     expect(used.filter((name) => !ids.includes(name))).toEqual([])
+  })
+
+  it('has no tile behind it', () => {
+    const { container } = render(<><UepMark size={40} /><UepMark size={22} ink /></>)
+    expect(container.querySelector('rect')).toBeNull()
   })
 
   it('draws two waves, and one in small sizes', () => {

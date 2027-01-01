@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **UEP-128: the logo without a frame.** User note: "the logo without yellow and black frame is approved"
+  - The Golden tower stands alone, with no dark or yellow square behind it: browser tab, side bar, error page and sign-in. On the yellow bands it is the dark tower.
+  - On the phone's home screen it is on white, because a phone icon cannot be see-through.
+  - **Deploy:** frontend image only. A phone that already has UEP on its home screen may keep the old icon until UEP is added again.
+
 - **UEP-127: a living Home and one even grey behind every page.** User note: "add some live motions like login page", "always user should refresh the page to see the new task added?", "grey 4 is approved", "B like login and background colors is approved, create pr and merge it"
   - **Home** has the yellow band of the sign-in page, with its moving lines and a pause button that this browser remembers. The numbers stand on the yellow, without the white box.
   - Beside the logo: **"Live, updated 20 s ago"**. When a task comes in, it says "1 new task, Drive test" for five seconds, the digits roll and the line lights up. Nobody has to refresh: Home reads itself every minute, as before.
