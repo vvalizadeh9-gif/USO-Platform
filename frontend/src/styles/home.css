@@ -129,11 +129,16 @@
 .uep-home-page {
   position: relative;
   flex: 1 0 auto;
-  background: var(--uep-hm-sunrise) 0 0 / 100% 340px no-repeat var(--uep-hm-ground);
+  background: var(--uep-hm-ground);
   color: var(--uep-hm-ink);
   font: var(--uep-weight-regular) var(--uep-hm-t-text) / 16px var(--uep-font-text);
 }
-/* The yellow band: a paler layer 18px below it, then the band with its arcs. */
+/* The band of the sign-in page (UEP-127): a paler layer 12px below it, then the
+   yellow with the moving lines. The cards stand on its lower edge. */
+.uh-band { --uep-band-arc-opacity: .24; position: absolute; inset: 0 0 auto; height: var(--uep-hm-band); }
+.uh-band.is-short { height: var(--uep-hm-band-short); }
+.uh-band::before { content: ''; position: absolute; inset: 0 0 -12px; border-radius: var(--uep-hm-r-band-under); background: var(--uep-hm-pale); }
+.uh-band .uep-band-waves { border-radius: var(--uep-hm-r-band); background: var(--uep-hm-yellow); }
 
 .uh-page {
   --uh-row: var(--uep-hm-row);
@@ -200,29 +205,24 @@
 .uh-top .uh-avatar:hover { background: var(--uep-hm-ink-over); }
 .uh-top .uep-pop { top: calc(100% - 4px); right: 0; }
 
-/* ---- Numbers: one white box. ---- */
-.uh-numbers { grid-column: 1 / -1; grid-row: 2; display: grid; grid-template-columns: var(--uh-cols); gap: var(--uep-space-16); margin-bottom: 11px; }
-.uh-glass {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 1fr;
-  gap: 4px;
-  box-sizing: border-box;
-  min-height: 42px;
-  padding: 4px;
-  border-radius: var(--uep-hm-r-box);
-  background: var(--uep-hm-card);
-  box-shadow: var(--uep-ik-shadow);
-}
-.uh-glass.is-own { grid-column: 1 / 4; grid-template-columns: repeat(3, minmax(0, 1fr)); } /* a number keeps its place when another is zero */
-.uh-glass.is-all { grid-column: 1 / -1; place-items: center; }
+/* How fresh the page is, and for five seconds what came in. */
+.uh-live { flex: none; display: inline-flex; align-items: center; gap: 7px; height: 24px; margin-left: 6px; padding: 0 9px; border-radius: var(--uep-hm-r-tile); font-size: var(--uep-hm-t-text); font-weight: var(--uep-weight-medium); line-height: 16px; font-variant-numeric: tabular-nums; white-space: nowrap; transition: background-color 200ms, color 200ms; }
+.uh-live i { width: 7px; height: 7px; border-radius: var(--uep-dtx-r-round); background: var(--uep-hm-live); }
+.uh-live.is-old i { background: var(--uep-hm-sub); }
+.uh-live.is-news { background: var(--uep-hm-ink); color: var(--uep-hm-card); }
+.uh-live.is-news i { background: var(--uep-hm-yellow); }
+
+/* ---- Numbers: straight on the yellow, in line with the cards. ---- */
+.uh-numbers { grid-column: 1 / -1; grid-row: 2; display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px -10px; }
+.uh-glass { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 36px; }
+.uh-glass.is-all { padding: 0 10px; }
 .uh-number {
+  flex: none;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 0 8px;
-  min-width: 0;
-  padding: 0 var(--uep-space-16);
+  gap: 8px;
+  height: 36px;
+  padding: 0 10px;
   border: 0;
   border-radius: var(--uep-hm-r-tile);
   background: none;
@@ -232,21 +232,31 @@
   cursor: pointer;
   transition: background-color var(--uep-hm-fast);
 }
-.uh-number:hover { background: var(--uep-hm-fill); }
+.uh-number:hover { background: var(--uep-hm-band-over); }
 /* Late is the number to act on, so it alone is red. A chosen filter
    is ink; To do, the whole, stays quiet. */
-.uh-number[data-hot] { background: var(--uep-hm-late-over); }
-.uh-number[data-hot] b { color: var(--uep-hm-late); }
+.uh-number[data-hot] b { color: var(--uep-hm-late-band); }
 .uh-number[aria-pressed='true']:not([data-status='all']) { background: var(--uep-hm-ink); color: var(--uep-hm-card); }
 .uh-number[aria-pressed='true'][data-hot] b { color: inherit; }
-.uh-calm { grid-column: auto / span 2; align-self: center; padding: 0 var(--uep-space-16); font-size: var(--uep-hm-t-name); font-weight: var(--uep-weight-semibold); }
-.uh-number > span { display: flex; align-items: center; gap: var(--uep-space-8); font-size: var(--uep-hm-t-sub); font-weight: var(--uep-weight-medium); line-height: 19px; white-space: nowrap; }
-:is(.uh-number b, .uh-count) { font: var(--uep-weight-semibold) var(--uep-hm-t-count) / 24px var(--uep-font-title); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.uh-calm { padding: 0 10px; font-size: var(--uep-hm-t-name); font-weight: var(--uep-weight-semibold); }
+.uh-number > span { display: flex; align-items: center; gap: var(--uep-space-8); font-size: var(--uep-hm-t-name); font-weight: var(--uep-weight-semibold); line-height: 19px; white-space: nowrap; }
+.uh-number b { font: var(--uep-weight-semibold) var(--uep-hm-t-key) / 28px var(--uep-font-title); letter-spacing: -0.02em; }
+.uh-count { font: var(--uep-weight-semibold) var(--uep-hm-t-count) / 24px var(--uep-font-title); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .uh-mark { flex: none; box-sizing: border-box; width: 8px; height: 8px; border-radius: var(--uep-dtx-r-round); }
 .uh-mark.hs-late { background: var(--uep-hm-late); }
 .uh-mark.hs-due { border: 2.5px solid var(--uep-hm-due); }
 .uh-mark.hs-on-time { background: var(--uep-hm-sub); }
 .uh-mark.hs-no-date { border: 1.5px dashed var(--uep-hm-sub); }
+
+/* A figure on wheels: each digit rolls to its new place. An unseen copy of the
+   digit gives the wheel its width. */
+.uh-roll { position: relative; white-space: nowrap; }
+.uh-roll [data-char]::before { content: attr(data-char); }
+.uh-roll i { font-style: normal; }
+.uh-wheel { position: relative; display: inline-block; clip-path: inset(0); }
+.uh-wheel::before { visibility: hidden; }
+.uh-wheel > span { position: absolute; inset: 0 auto auto 0; transition: transform 600ms var(--uep-ease-calm); }
+.uh-wheel i { display: block; }
 
 /* ---- Your work ---- */
 .uh-work { grid-column: 1 / 4; grid-row: 3; display: flex; flex-direction: column; }
@@ -334,6 +344,8 @@
 .uh-gap .is-behind { color: var(--uep-hm-late); font-weight: var(--uep-weight-semibold); }
 .uh-row.uh-part { flex: none; justify-content: flex-start; gap: 12px; min-height: var(--uep-hm-row-min); padding-block: 8px; text-decoration: none; color: inherit; }
 .uh-part .uh-row-text { flex: 1; }
+/* A task came in: the viewer's own line lights up once. */
+.uh-work-card[data-new] .uh-part.is-own::after { content: ''; position: absolute; inset: 1px 10px; border-radius: var(--uep-hm-r-tile); background: var(--uep-hm-yellow); opacity: 0; pointer-events: none; animation: uh-lit 1.8s ease-out; }
 .uh-count.is-zero, .uh-step.is-zero { color: var(--uep-hm-edge); }
 .uh-steps { list-style: none; margin: 0; padding: 0 var(--uep-space-16); }
 .uh-step { position: relative; display: flex; align-items: center; gap: 12px; height: 36px; color: inherit; text-decoration: none; border-radius: var(--uep-hm-r-chip); }
@@ -406,6 +418,7 @@
    entrance fills backwards only, so no card keeps a transform. ---- */
 @keyframes uh-rise { from { opacity: 0; transform: translateY(var(--uep-hm-rise)); } }
 @keyframes uh-fade { from { opacity: 0; } }
+@keyframes uh-lit { from { opacity: 0.4; } }
 @keyframes uh-pulse { from { opacity: 0.5; } }
 .uh-numbers { animation: uh-fade var(--uep-mo-enter) backwards; }
 .uh-cards > .uh-card, .uh-work > .uh-card, .uh-app-list { animation: uh-rise var(--uep-mo-enter) calc(var(--i, 0) * 20ms) var(--uep-ease-calm) backwards; }

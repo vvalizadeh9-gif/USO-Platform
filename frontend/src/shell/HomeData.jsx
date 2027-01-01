@@ -14,13 +14,14 @@ import { queueCounts, queueLate } from './appRegistry'
  * per user for a few seconds and empties that cache on every commit.
  */
 const REFRESH_MS = 60000
-const HomeDataContext = createContext({ data: null, error: null, counts: {}, late: {}, reload: () => {}, enabled: false })
+const HomeDataContext = createContext({ data: null, error: null, readAt: null, counts: {}, late: {}, reload: () => {}, enabled: false })
 
 export function HomeDataProvider({ children }) {
   const { user, mustChangePassword } = useAuth()
   const enabled = Boolean(user) && !mustChangePassword && hasHome(user?.role?.name)
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
+  const [readAt, setReadAt] = useState(null)
 
   // `background` for the timer: a refresh nobody asked for must not keep an
   // unattended session alive (lib/session.js).
@@ -30,6 +31,7 @@ export function HomeDataProvider({ children }) {
       .get('/me/home', background === true ? { headers: BACKGROUND_HEADERS } : undefined)
       .then((r) => {
         setData(r.data)
+        setReadAt(Date.now())
         setError(null)
       })
       .catch((e) => setError(e?.response?.status === 403 ? 'forbidden' : 'failed'))
@@ -65,8 +67,8 @@ export function HomeDataProvider({ children }) {
   }, [enabled, reload])
 
   const value = useMemo(
-    () => ({ data, error, counts: queueCounts(data), late: queueLate(data), reload, enabled }),
-    [data, error, reload, enabled],
+    () => ({ data, error, readAt, counts: queueCounts(data), late: queueLate(data), reload, enabled }),
+    [data, error, readAt, reload, enabled],
   )
   return <HomeDataContext.Provider value={value}>{children}</HomeDataContext.Provider>
 }

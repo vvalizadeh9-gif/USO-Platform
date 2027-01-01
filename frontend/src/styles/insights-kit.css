@@ -21,6 +21,7 @@
   padding: 10px 8px;
   overflow: auto;
   background: var(--uep-hm-card);
+  box-shadow: inset -1px 0 color-mix(in srgb, var(--uep-hm-ground-edge) 55%, transparent);
   color: var(--uep-hm-ink);
   font: var(--uep-weight-regular) 13px/18px var(--uep-font-text);
 }
@@ -91,7 +92,7 @@
   min-height: 0;
   display: grid;
   grid-template-rows: var(--top) minmax(0, 1fr);
-  background: var(--uep-hm-fade) var(--uep-hm-ground);
+  background: var(--uep-hm-ground);
   color: var(--uep-hm-ink);
   font: var(--uep-weight-regular) 13px/18px var(--uep-font-text);
   -webkit-font-smoothing: antialiased;
@@ -127,6 +128,7 @@
 .ik-spacer { flex: 1; }
 .ik-top .uep-search-zone.is-compact .uep-search,
 .ik-top .uep-search-zone.is-compact .uep-search.is-open { width: 288px; height: 32px; border-radius: var(--uep-hm-r-box); }
+.ik-top .uep-search:not(.is-open, .is-set) { border-color: var(--uep-hm-ground-edge); }
 .ik-top .uep-search-panel { border-radius: var(--uep-ik-r-list); }
 :is(.ik-icon-button, .ik-avatar), .ik-top .uep-icon-btn {
   flex: none;
@@ -207,6 +209,8 @@ button.ik-field {
 .ik-select.is-set .ik-field { background-color: var(--uep-hm-card); }
 .ik-field:hover, .ik-field[aria-expanded='true'] { border-color: var(--uep-hm-ink); background-color: var(--uep-hm-card); }
 .ik-field[aria-expanded='true'] svg { rotate: -90deg; }
+/* On the grey, a white field of the top bar has a thin edge. */
+.ik-top .ik-field:not(:hover, [aria-expanded='true']) { box-shadow: inset 0 0 0 1px var(--uep-hm-ground-edge); }
 .ik-own { padding: 0 13px; border-radius: var(--uep-hm-r-box); background: var(--uep-ik-field); font-weight: var(--uep-weight-medium); line-height: 32px; }
 .ik-clear { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: var(--uep-hm-r-box); background: none; }
 .ik-clear:hover { background: var(--uep-ik-field); }

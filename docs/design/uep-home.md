@@ -1,6 +1,8 @@
 # UEP Home — design
 
-> **UEP-124 (1 January 2027):** Home has no greeting and no date any more. Its top is the MTN logo and UEP (the page's `h1`) on the sunrise background. Parts below that name the greeting are history.
+> **UEP-127 (1 January 2027):** the top of Home is the yellow band of the sign-in page with its moving lines. The key numbers stand straight on it, with no white box. Beside UEP: "Live, updated 20 s ago", and "1 new task, Drive test" when one comes in (`useHomeNews`, from two reads of `/me/home`). A Regional manager has no such label: the region's figures are read once.
+
+> **UEP-124 (1 January 2027):** Home has no greeting and no date any more. Its top is the MTN logo and UEP (the page's `h1`) on yellow. Parts below that name the greeting are history.
 
 Status: **built**. The current screen is **UEP-73**, the next section. The
 UEP-49 and UEP-27 layouts below it are replaced; what UEP-27 says about the
