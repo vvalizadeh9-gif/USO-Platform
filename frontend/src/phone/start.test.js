@@ -20,8 +20,9 @@ describe('where a phone starts', () => {
     expect(tabsFor(person(role)).map((tab) => tab.id)).toEqual(tabs)
   })
 
-  it('leaves Admin on the page that says it is on the computer', () => {
-    expect(phoneHomeFor(person('Admin'))).toBe('/admin')
+  it('takes Admin to Insights, which has Activity', () => {
+    expect(reports('Admin')).toEqual(['activity'])
+    expect(phoneHomeFor(person('Admin'))).toBe('/insights')
   })
 
   it('takes the first tab when somebody’s start page is a work page', () => {
@@ -32,8 +33,8 @@ describe('where a phone starts', () => {
 })
 
 describe('the reports of each role', () => {
-  it('gives the PM all eight', () => {
-    expect(reports('PM')).toEqual(['dashboards', 'acceptance-dashboard', 'status', 'map', 'activity', 'ranking', 'gaps', 'budget'])
+  it('gives the PM all but Activity, which is for Admin', () => {
+    expect(reports('PM')).toEqual(['dashboards', 'acceptance-dashboard', 'status', 'map', 'ranking', 'gaps', 'budget'])
   })
   it('follows the access of the computer', () => {
     expect(reports('RegionalManager')).not.toContain('dashboards')

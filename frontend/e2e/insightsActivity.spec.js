@@ -5,9 +5,13 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 import { feed, feedNew, table } from './activityFixtures.js'
-import { CONTRACTOR, PM } from './fixtures.js'
-import { signIn } from './mockApi.js'
+import { CONTRACTOR as COMPANY, PM } from './fixtures.js'
+import { seededAccess, signIn } from './mockApi.js'
 
+// The page is Admin's; a contractor sees their own work if Admin > Access gives it to them.
+const ADMIN = { ...PM, username: 'admin', full_name: 'Administrator', role: { name: 'Admin' } }
+const given = seededAccess('Contractor')
+const CONTRACTOR = { ...COMPANY, access: { ...given, features: { ...given.features, insights_activity: 'view' } } }
 const ACTIVITY = '/reports/activity'
 const PROVINCES = `${ACTIVITY}?period=month&lens=province`
 const VIEWS = [
@@ -20,7 +24,7 @@ const VIEWS = [
 const SCREENS = [[1280, 585], [1280, 720], [1366, 768], [1536, 730], [1920, 1080], [2560, 1440]]
 const ANSWERS = { table, feed, new: feedNew }
 
-async function open(page, path = ACTIVITY, { errors = [], user = PM } = {}) {
+async function open(page, path = ACTIVITY, { errors = [], user = ADMIN } = {}) {
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
   page.on('pageerror', (e) => errors.push(e.message))
   await signIn(page, user)

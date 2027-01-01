@@ -12,12 +12,14 @@ const REPORTS = {
   'Drive test': '/reports/drive-test', Acceptance: '/reports/acceptance', Status: '/reports/status', Map: '/reports/map',
   Activity: '/reports/activity', Ranking: '/reports/ranking', 'Lifecycle gaps': '/reports/gaps', Budget: '/reports/budget',
 }
+const without = (...names) => Object.keys(REPORTS).filter((name) => !['Activity', ...names].includes(name))
 const OF_ROLE = {
-  pm: Object.keys(REPORTS),
-  coordinator: Object.keys(REPORTS).filter((name) => name !== 'Budget'),
-  contractor: Object.keys(REPORTS).filter((name) => !['Budget', 'Ranking'].includes(name)),
-  viewer: Object.keys(REPORTS).filter((name) => name !== 'Budget'),
-  'regional-manager': ['Status', 'Map', 'Activity', 'Lifecycle gaps'],
+  pm: without(),
+  coordinator: without('Budget'),
+  contractor: without('Budget', 'Ranking'),
+  viewer: without('Budget'),
+  'regional-manager': ['Status', 'Map', 'Lifecycle gaps'],
+  admin: ['Activity'],
 }
 /** The pages for work, and who has them. */
 const WORK = {

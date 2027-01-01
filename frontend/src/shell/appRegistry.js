@@ -197,7 +197,7 @@ export const APPS = Object.freeze([
     icon: 'insights',
     group: 'reports',
     // No app-level list: each page names its roles, so a role with none of
-    // them (Admin, the problem-category owners) has no Insights at all.
+    // them (the problem-category owners) has no Insights at all; Admin has Activity and PO calculation alone.
     // UEP-48: a flat list. Roles performance's tabs are pages of their own;
     // Acceptance baskets is gone (Status › Who holds it answers it); Exports
     // moved to Data › Province owners.
@@ -214,6 +214,7 @@ export const APPS = Object.freeze([
       { id: 'gaps', label: 'Lifecycle gaps', route: '/reports/gaps', need: F.LIFECYCLE_GAPS, icon: 'gaps', description: 'Where approvals are still waiting' },
       { id: 'contractors', label: 'Contractors', route: '/reports/contractors', need: F.INSIGHTS_CONTRACTORS, icon: 'contractors', computerOnly: true, description: 'Progress, late work and months of each contractor' },
       { id: 'budget', label: 'Budget', route: '/reports/budget', need: F.INSIGHTS_BUDGET, icon: 'budget', description: 'Allocated budget against assigned, used, accepted and depreciated' },
+      { id: 'po', label: 'PO calculation', route: '/po', need: F.PO_CALCULATION, icon: 'budget', computerOnly: true, description: 'POs to issue, their price, and what IFS already has' },
     ],
   },
   {

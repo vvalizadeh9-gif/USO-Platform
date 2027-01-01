@@ -22,7 +22,9 @@ export const PHONE_ROLES = [
   ...PROBLEM_OWNERS.map(([role, user]) => [role, user, problemOwnerHome(role)]),
   ['CpgPso', person(9, 'cpgpso', 'Nima Rahimi', 'CpgPso'), problemOwnerHome('CpgPso')],
 ]
-export const roleOf = (name) => PHONE_ROLES.find(([key]) => key === name)
+/** Admin works on the computer; the phone has their one report. */
+const ADMIN_ROLE = ['admin', person(10, 'admin', 'Administrator', 'Admin'), F.homeSummaryPm]
+export const roleOf = (name) => [...PHONE_ROLES, ADMIN_ROLE].find(([key]) => key === name)
 
 /** Signs in on a phone; `errors` collects what the page throws. */
 export async function signInPhone(page, name = 'pm') {

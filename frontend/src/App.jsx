@@ -44,6 +44,7 @@ const AcceptanceDashboard = bothPages(() => import('./pages/reports/AcceptanceDa
 const RolloutToday = bothPages(() => import('./pages/rollout/RolloutToday.jsx'), () => import('./phone/home/RolloutPage'))
 const StatusPage = bothPages(() => import('./pages/insights/status/StatusPage.jsx'), () => import('./phone/insights/status/StatusReport'))
 const MapPage = bothPages(() => import('./pages/insights/map/MapPage.jsx'), () => import('./phone/insights/map/MapReport'))
+const PoPage = lazyPage(() => import('./pages/po/PoPage.jsx'))
 const BudgetPage = bothPages(() => import('./pages/budget/BudgetPage.jsx'), () => import('./phone/insights/budget/BudgetReport'))
 const ContractorsPage = computerPage(() => import('./pages/insights/contractors/ContractorsPage.jsx'))
 const InsightsActivity = bothPages(() => import('./pages/insights/activity/ActivityPage.jsx'), () => import('./phone/insights/activity/ActivityReport'))
@@ -144,7 +145,7 @@ const CHANGE_PASSWORD_PATH = '/change-password'
 // { any: [...] } or a function of the user. Read from GET /me/access, so a
 // tick in Admin › Access opens or closes the page without a deploy.
 /** Rollout today reads the numbers every one of these pages reads. */
-const KPI_PAGE = { any: [F.INSIGHTS_STATUS, F.INSIGHTS_MAP, F.INSIGHTS_ACTIVITY, F.INSIGHTS_RANKING] }
+const KPI_PAGE = { any: [F.INSIGHTS_STATUS, F.INSIGHTS_MAP, F.INSIGHTS_RANKING] }
 
 /** UEP-48: an old /reports/kpi/<tab> link, query kept, to its new page. */
 function LegacyKpiRedirect({ page }) {
@@ -280,6 +281,7 @@ export default function App() {
           />
           <Route path="/reports/status" element={<Protected need={F.INSIGHTS_STATUS}><StatusPage /></Protected>} />
           <Route path="/reports/contractors" element={<Protected need={F.INSIGHTS_CONTRACTORS}><ContractorsPage /></Protected>} />
+          <Route path="/po" element={<Protected need={F.PO_CALCULATION}><PoPage /></Protected>} />
           <Route path="/reports/budget" element={<Protected need={F.INSIGHTS_BUDGET}><BudgetPage /></Protected>} />
           <Route path="/reports/map" element={<Protected need={F.INSIGHTS_MAP}><MapPage /></Protected>} />
           <Route path="/reports/activity" element={<Protected need={F.INSIGHTS_ACTIVITY}><InsightsActivity /></Protected>} />

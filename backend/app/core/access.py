@@ -70,6 +70,7 @@ class Feature(StrEnum):
     INSIGHTS_ACCEPTANCE = "insights_acceptance"
     INSIGHTS_STATUS = "insights_status"
     INSIGHTS_MAP = "insights_map"
+    #: Who did what, day by day. Admin only.
     INSIGHTS_ACTIVITY = "insights_activity"
     INSIGHTS_RANKING = "insights_ranking"
     #: The Budget page, for people who see all Iran (UEP-92), and its files.
@@ -78,6 +79,8 @@ class Feature(StrEnum):
     #: a contractor, province or region role (see services/access_admin.py).
     INSIGHTS_CONTRACTORS = "insights_contractors"
     BUDGET_SOURCES = "budget_sources"
+    #: The PO calculation page: prices, new POs, contractors. Admin only.
+    PO_CALCULATION = "po_calculation"
     LIFECYCLE_GAPS = "lifecycle_gaps"
     #: The "ICT vs CRA vs Mojri tracker" card on Lifecycle Gaps and its exports.
     MOJRI_SECTION = "mojri_section"
@@ -155,7 +158,7 @@ class Feature(StrEnum):
     ADMIN_OVERVIEW = "admin_overview"
     SYSTEM_HEALTH = "system_health"
     AUDIT_LOG = "audit_log"
-    #: Admin > User activity (UEP-48): sign-ins and actions by day. PM, Viewer.
+    #: Admin > User activity (UEP-48): sign-ins and actions by day. PM only.
     USER_ACTIVITY = "user_activity"
 
 
@@ -164,9 +167,8 @@ Area = Feature
 
 #: The tabs that read delivery and acceptance numbers through services/kpi.
 #: What they share (the "whose?" picker, a region's Home) needs any one of them.
-KPI_TABS = (
-    Feature.INSIGHTS_STATUS, Feature.INSIGHTS_MAP, Feature.INSIGHTS_ACTIVITY, Feature.INSIGHTS_RANKING,
-)
+#: Activity reads none of it, and its Admin gets nothing else with it.
+KPI_TABS = (Feature.INSIGHTS_STATUS, Feature.INSIGHTS_MAP, Feature.INSIGHTS_RANKING)
 #: Each authority's own tab.
 RESULTS_TAB = {"ICT": Feature.ICT_RESULTS, "CRA": Feature.CRA_RESULTS}
 VALIDATION_TAB = {"ICT": Feature.ICT_VALIDATION, "CRA": Feature.CRA_VALIDATION}

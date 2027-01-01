@@ -13,15 +13,17 @@ os.environ["DATABASE_URL"] = "sqlite:////tmp/uep_daybook_pytest.db"
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import sqlalchemy.dialects.postgresql as _pg  # noqa: E402
-from sqlalchemy import JSON  # noqa: E402
+from sqlalchemy import JSON, select  # noqa: E402
 
 _pg.JSONB = JSON
 
 from fastapi.testclient import TestClient  # noqa: E402
 from openpyxl import load_workbook  # noqa: E402
 
-from app.core import jalali  # noqa: E402
+from app.core import access, jalali  # noqa: E402
 from app.core.database import SessionLocal  # noqa: E402
+from app.models.access import RoleFeatureGrant  # noqa: E402
+from app.models.reference import Role  # noqa: E402
 from app.services.activity import periods as P  # noqa: E402
 from tests import activity_fixture as fx  # noqa: E402
 from tests.conftest import create_schema, login_as_role  # noqa: E402
@@ -58,11 +60,19 @@ def actors(client):
     token = admin_h["Authorization"].split()[1]
     pm = login_as_role(client, token, "PM")
     coordinator = login_as_role(client, token, "Coordinator")
+    # Activity is Admin's alone. What the others would see stays tested, for
+    # the day Admin > Access gives it to one of them.
+    with SessionLocal() as db:
+        names = ("PM", "Viewer", "Coordinator", "Contractor")
+        for role_id in db.scalars(select(Role.id).where(Role.name.in_(names))):
+            db.add(RoleFeatureGrant(role_id=role_id, feature_key="insights_activity", level="view"))
+        access.bump_version(db)
+        db.commit()
     coordinator_id = next(u["id"] for u in client.get("/api/v1/admin/users", headers=admin_h).json()
                           if u["username"] == "test_coordinator")
     client.put(f"/api/v1/kpi/mapping/links/{coordinator_id}", headers=pm, json={"kpi_person_name": "Amir"})
     ids = {
-        "pm": pm, "viewer": login_as_role(client, token, "Viewer"),
+        "admin": admin_h, "pm": pm, "viewer": login_as_role(client, token, "Viewer"),
         "coordinator": coordinator,
     }
     base = fx.make_contractors()
@@ -88,6 +98,13 @@ def _rows(payload):
 
 def _table(client, who, lens, **params):
     return _rows(_get(client, who, "summary", **{"period": "day", "lens": lens, **params}))
+
+
+@pytest.mark.parametrize("lens", LENSES)
+def test_admin_sees_everything(client, actors, lens):
+    table = _table(client, actors["admin"], lens, period="month")
+    assert table and table == _table(client, actors["pm"], lens, period="month")
+    _get(client, actors["admin"], "table", lens=lens, period="month")
 
 
 def _feed(client, who, **params):
@@ -441,10 +458,11 @@ def test_a_coordinator_sees_their_own_provinces(client, actors):
     _get(client, actors["coordinator"], "feed", status=403, period="day", province=outside)
 
 
-def test_viewer_sees_everything_and_admin_nothing(client, actors):
+def test_viewer_sees_everything_and_a_basket_team_nothing(client, actors):
     assert _totals(client, actors["viewer"])["dt"] == 3
+    team = login_as_role(client, actors["admin"]["Authorization"].split()[1], "CpgPower")
     for path in ("summary", "feed", "feed.xlsx", "export.xlsx"):
-        _get(client, fx.admin(client), path, status=403, period="day")
+        _get(client, team, path, status=403, period="day")
 
 
 def test_the_files_need_the_exports_permission(client, actors, monkeypatch):

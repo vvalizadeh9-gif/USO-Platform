@@ -379,7 +379,7 @@ TABS = {
     "insights_acceptance": ("Viewer", "/acceptance/overview"),
     "insights_status": ("Viewer", "/kpi/status"),
     "insights_map": ("Viewer", "/gaps/map"),
-    "insights_activity": ("Viewer", "/kpi/daybook/summary"),
+    "insights_activity": ("Admin", "/kpi/daybook/summary"),
     "insights_ranking": ("Viewer", "/kpi/ranking/grade"),
     "lifecycle_gaps": ("Viewer", "/gaps/overview"),
     "insights_contractors": ("Viewer", "/contractor-progress"),
@@ -400,6 +400,30 @@ TABS = {
     "user_activity": ("PM", "/admin/activity/summary"),
     "admin_overview": ("Admin", "/admin/today"),
 }
+
+
+@pytest.mark.parametrize("feature, level", [("po_calculation", "edit"), ("insights_activity", "view")])
+def test_po_calculation_and_activity_are_for_admin_only(world, feature, level):
+    from app.core.database import SessionLocal
+    from app.models.access import RoleFeatureGrant
+    from app.models.reference import Role
+
+    with SessionLocal() as db:
+        granted = db.query(Role.name, RoleFeatureGrant.level).join(
+            RoleFeatureGrant, RoleFeatureGrant.role_id == Role.id).filter(
+            RoleFeatureGrant.feature_key == feature).all()
+        assert [tuple(row) for row in granted] == [("Admin", level)]
+
+
+def test_po_calculation_is_never_for_a_scoped_role(world):
+    from app.core.database import SessionLocal
+    from app.models.reference import Role
+    from app.services import access_admin
+
+    with SessionLocal() as db:
+        role = db.query(Role).filter_by(name="Contractor").one()
+        with pytest.raises(access_admin.AccessRuleError, match="all provinces"):
+            access_admin.validate_role(db, role, {"po_calculation": "view"}, "contractor")
 
 
 @pytest.mark.parametrize("feature", TABS)
