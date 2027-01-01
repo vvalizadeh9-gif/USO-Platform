@@ -114,7 +114,7 @@ function PageError({ errorId, newVersion }) {
 function AppError({ errorId }) {
   return (
     <div className="uep-error-app" role="alert">
-      <UepMark size={48} yellow />
+      <UepMark size={48} />
       <h1 className="uep-error-title">UEP couldn&rsquo;t start</h1>
       <div className="uep-error-actions">
         <button type="button" className="btn btn-primary" onClick={reload}>

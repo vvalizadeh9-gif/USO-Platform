@@ -1,7 +1,7 @@
-// The UEP mark (UEP-119): a golden telecom tower with its signal, in the
-// style of the app icons (art/AppArt.jsx). Inline rather than an <img> so the
-// signal can draw in. assets/uep-mark.svg (browser tab) and public/icons/
-// (phone) are the same drawing.
+// The UEP mark (UEP-119, frameless since UEP-128): a golden telecom tower with
+// its signal, in the style of the app icons (art/AppArt.jsx). No tile behind it.
+// Inline rather than an <img> so the signal can draw in. assets/uep-mark.svg
+// (browser tab) and public/icons/ (phone) are the same drawing.
 //
 // Decorative: it always sits beside the "UEP" wordmark, which names it.
 import { useId } from 'react'
@@ -9,15 +9,13 @@ import { useId } from 'react'
 /** Gradients on the 48 grid: x1 y1 x2 y2, then the colours. */
 const INK = [10, 6, 38, 44, '#4a4f5e', '#1b1d24']
 const LOOKS = {
-  dark: {
-    tile: [6, 0, 40, 48, '#4a4f5e', '#24262e', '#15161b'],
+  gold: {
     legs: [12, 8, 36, 44, '#ffe88f', '#ffc61a', '#ffae00'],
     steel: [14, 20, 34, 44, '#ffb51f', '#ee7a00'],
     signal: [8, 4, 40, 26, '#ffc53d', '#f28a00'],
-    light: [16, 6, 32, 34, '#ffffff', '#e4e7ef'],
+    light: INK,
   },
-  yellow: {
-    tile: [6, 0, 40, 48, '#ffe27a', '#ffcc00', '#ffb300'],
+  ink: {
     legs: INK,
     steel: [14, 20, 34, 44, '#8a6a10', '#5c4300'],
     signal: INK,
@@ -45,32 +43,28 @@ const SMALL = {
 }
 
 /**
- * @param {{ size?: number, yellow?: boolean, animated?: boolean, className?: string }} props
- *   yellow: a dark tower on a yellow tile, for white and dark places. Without
- *     it, the golden tower on a dark tile, for the yellow bands.
- *   bare: that dark tower without its tile, for the yellow bands, where the
- *     band itself is the tile.
+ * @param {{ size?: number, ink?: boolean, animated?: boolean, className?: string }} props
+ *   ink: the dark tower, for the yellow bands. Without it, the golden tower,
+ *     for white and dark places.
  *   animated: each wave carries `uep-mark-arc` and its index, for the draw-in.
  */
-export default function UepMark({ size = 30, yellow = false, bare = false, animated = false, className }) {
+export default function UepMark({ size = 30, ink = false, animated = false, className }) {
   const key = useId().replaceAll(':', '')
   const paint = (name) => `url(#${key}${name})`
-  const onYellow = yellow || bare
   const { signal, steel, legs, light, width } = size <= 28 ? SMALL : FULL
   return (
-    <svg className={className} width={size} height={size} viewBox={bare ? '3 1 42 42' : '0 0 48 48'} aria-hidden="true" focusable="false">
+    <svg className={className} width={size} height={size} viewBox="3 1 42 42" aria-hidden="true" focusable="false">
       <defs>
-        {Object.entries(LOOKS[onYellow ? 'yellow' : 'dark']).map(([name, [x1, y1, x2, y2, ...colours]]) => (
+        {Object.entries(LOOKS[ink ? 'ink' : 'gold']).map(([name, [x1, y1, x2, y2, ...colours]]) => (
           <linearGradient key={name} id={key + name} gradientUnits="userSpaceOnUse" {...{ x1, y1, x2, y2 }}>
             {colours.map((c, i) => <stop key={c} offset={i / (colours.length - 1)} stopColor={c} />)}
           </linearGradient>
         ))}
       </defs>
-      {!bare && <rect width="48" height="48" rx="11.5" fill={paint('tile')} />}
       <g transform="translate(1.44 .97) scale(.94)" fill="none" strokeLinecap="round" strokeLinejoin="round">
         {signal.map((d, i) => (
           <path key={d} d={d} stroke={paint('signal')} strokeWidth={width.signal}
-            opacity={i === 1 ? (onYellow ? 0.45 : 0.6) : undefined}
+            opacity={i === 1 ? (ink ? 0.45 : 0.6) : undefined}
             className={animated ? 'uep-mark-arc' : undefined}
             style={animated ? { '--uep-arc': i } : undefined} />
         ))}

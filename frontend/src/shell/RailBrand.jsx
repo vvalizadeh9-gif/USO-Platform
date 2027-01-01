@@ -4,7 +4,7 @@ import Icon from '../components/Icon'
 import UepMark from '../components/UepMark'
 import AppLauncher from './AppLauncher'
 
-/** The rail's brand block (UEP-47 §4): the yellow UEP mark linking Home,
+/** The rail's brand block (UEP-47 §4): the UEP mark linking Home,
  * the app launcher beside it and the collapse toggle. */
 export default function RailBrand({ apps, collapsed, onToggle }) {
   const [open, setOpen] = useState(false)
@@ -13,7 +13,7 @@ export default function RailBrand({ apps, collapsed, onToggle }) {
   return (
     <div className="uep-rail-brand">
       <Link to="/home" className="uep-rail-logo" aria-label="UEP Home" data-tip="Home">
-        <UepMark yellow size={22} />
+        <UepMark size={22} />
         <span className="uep-rail-row-label">UEP</span>
       </Link>
       <button
