@@ -106,8 +106,8 @@
   --uep-radius-control: 6px;  /* inputs, buttons */
   --uep-radius-logo: 6px;
   --uep-radius-tile: 6px;     /* tiles, rail items, KPI tiles */
-  --uep-radius-card: 10px;
-  --uep-radius-avatar: 10px;  /* the 44px coordinator tile (UEP-17) */
+  --uep-radius-card: 8px;
+  --uep-radius-avatar: 6px;  /* the 44px coordinator tile (UEP-17) */
   --uep-radius-pill: 999px;
   --uep-border-width: 1px;
 
@@ -215,7 +215,7 @@
   --uep-home-drawer-shadow: -10px 0 26px rgba(20, 23, 31, 0.10);
   --uep-dur-home-filter: 150ms;
   --uep-home-radius-mark: 2px;    /* strips, tracks, small swatches */
-  --uep-home-radius-chip: 5px;    /* legend items, segmented buttons, tooltips */
+  --uep-home-radius-chip: 4px;    /* legend items, segmented buttons, tooltips */
   --uep-home-excel: #1D6F42;      /* Excel's green, on the export icon only */
   --uep-spark-height: 22px;
   --uep-progress-height: 5px;
@@ -286,8 +286,8 @@
   --uep-row-selected: #EDF2FD;             /* a checked row */
   --uep-search-mark: #FDF0C4;              /* soft yellow under matched text */
   /* Record: the passport, the ribbon and the village table. */
-  --uep-radius-box: 8px;                  /* the village table box, menus, the bulk bar */
-  --uep-radius-option: 5px;                /* menu options, tech tags, small buttons */
+  --uep-radius-box: 6px;                  /* the village table box, menus, the bulk bar */
+  --uep-radius-option: 4px;                /* menu options, tech tags, small buttons */
   --uep-dur-explorer-bulk: 180ms;          /* the bulk bar rising */
 
   /* ---- Yellow band, shared (UEP-72): fonts, easing, waves, pause button.
@@ -304,7 +304,7 @@
   --uep-band-once-ring: 3.8s;
   --uep-band-once-delay: 800ms;
   --uep-band-pause-size: 35px;
-  --uep-band-pause-radius: 13px;
+  --uep-band-pause-radius: 8px;
   --uep-band-pause-hover: rgba(26, 26, 26, .14);
 
   /* ---- Component: sign-in (UEP-26, restyled by UEP-72) ----
@@ -317,13 +317,13 @@
   --uep-signin-card-width: 460px;  /* room for the footer on one line where text is drawn wider */
   --uep-signin-card-pad-y: 26px;
   --uep-signin-card-pad-x: 32px;
-  --uep-signin-radius-check: 7px;
-  --uep-signin-radius-link: 8px;
-  --uep-signin-radius-small: 12px;
-  --uep-signin-radius-control: 12px;
-  --uep-signin-radius-card: 24px;
-  --uep-signin-radius-band: 32px;
-  --uep-signin-radius-under: 40px;
+  --uep-signin-radius-check: 4px;
+  --uep-signin-radius-link: 6px;
+  --uep-signin-radius-small: 6px;
+  --uep-signin-radius-control: 6px;
+  --uep-signin-radius-card: 8px;
+  --uep-signin-radius-band: 8px;
+  --uep-signin-radius-under: 8px;
   --uep-signin-focus-ring: inset 0 0 0 1px var(--uep-signin-focus), 0 0 0 4px var(--uep-signin-halo);
   --uep-signin-error-ring: inset 0 0 0 1px var(--uep-signin-error);
   --uep-signin-error-focus-ring: var(--uep-signin-error-ring), 0 0 0 4px var(--uep-signin-error-halo);
@@ -352,7 +352,7 @@
   --uep-signin-title-below: clamp(20px, 4vh, 44px);
   --uep-signin-rule-width: 56px;
   --uep-signin-rule-height: 4px;
-  --uep-signin-rule-radius: 5px;
+  --uep-signin-rule-radius: 2px;
   --uep-signin-rule-above: clamp(8px, 1.6vh, 18px);
   --uep-signin-band-drop: 800ms;
   --uep-signin-arc-draw: 900ms;
@@ -559,20 +559,20 @@ body.dark {
 }
 :root {
   /* Radii by pixel value, shared with the chrome and Home. */
-  --uep-dtx-r-6: 5px;
-  --uep-dtx-r-7: 6px;
-  --uep-dtx-r-9: 7px;
-  --uep-dtx-r-12: 10px;
-  --uep-dtx-r-14: 11px;
-  --uep-dtx-r-18: 14px;
+  --uep-dtx-r-6: 4px;
+  --uep-dtx-r-7: 4px;
+  --uep-dtx-r-9: 6px;
+  --uep-dtx-r-12: 8px;
+  --uep-dtx-r-14: 8px;
+  --uep-dtx-r-18: 8px;
   --uep-dtx-r-999: 799px;
   --uep-dtx-r-round: 50%;
 }
 :root {
   /* Shape and spacing (UEP-50). Type is --uep-t-12…32, motion --uep-m-*. */
-  --uep-r-16: 13px;          /* cards and stat tiles */
+  --uep-r-16: 8px;          /* cards and stat tiles */
   --uep-r-2: 2px;            /* swatches and dots */
-  --uep-r-4: 4px;            /* bars */
+  --uep-r-4: 2px;            /* bars */
   --uep-ins-page-pad: 13px 16px;
   --uep-ins-gap: 10px;       /* tile rows and the page grid */
   --uep-ins-card-pad: 13px 14px;
@@ -668,9 +668,9 @@ body.dark {
   --uep-t-32: 24px;
 
   /* Shape and motion (UEP-49). */
-  --uep-r-card-lg: 19px;
+  --uep-r-card-lg: 8px;
   --uep-r-control-8: 6px;
-  --uep-r-row: 8px;
+  --uep-r-row: 6px;
   --uep-m-ease: cubic-bezier(.2, 0, 0, 1);
   --uep-m-120: 120ms;
   --uep-m-150: 150ms;
@@ -777,22 +777,22 @@ body.dark {
   --uep-hm-line-max: 54px;
   --uep-hm-t-figure: 26px;
 
-  --uep-hm-r-band: 0 0 26px 26px;
-  --uep-hm-r-sheet: 22px;
-  --uep-hm-r-card: 19px;
-  --uep-hm-r-box: 13px;
-  --uep-hm-r-tile: 10px;
-  --uep-hm-r-chip: 8px;
-  --uep-hm-r-label: 6px;
+  --uep-hm-r-band: 0 0 8px 8px;
+  --uep-hm-r-sheet: 8px;
+  --uep-hm-r-card: 8px;
+  --uep-hm-r-box: 6px;
+  --uep-hm-r-tile: 6px;
+  --uep-hm-r-chip: 4px;
+  --uep-hm-r-label: 4px;
 
   --uep-hm-fast: 120ms;
   --uep-hm-rise: 8px;
 }
 /* Home's own corners, for its smaller cards; the Insights pages keep the above. */
 :is(.uep-home-page, .hd-root.is-home) {
-  --uep-hm-r-card: 16px;
-  --uep-hm-r-box: 10px;
-  --uep-hm-r-tile: 8px;
+  --uep-hm-r-card: 8px;
+  --uep-hm-r-box: 6px;
+  --uep-hm-r-tile: 6px;
 }
 
 /* ---------- Insights pages (UEP-75): side bar, yellow band, cards and charts.
@@ -849,11 +849,11 @@ body.dark {
   --uep-ik-sum-over: #fff3cf;
   --uep-ik-sum-line: #e9dfc0;
 
-  --uep-ik-r-list: 16px;
-  --uep-ik-r-sheet: 26px;        /* one card that fills the page */
-  --uep-ik-r-bar: 5px;
-  --uep-ik-r-slim: 4px;
-  --uep-ik-r-line: 3px;
+  --uep-ik-r-list: 8px;
+  --uep-ik-r-sheet: 8px;        /* one card that fills the page */
+  --uep-ik-r-bar: 2px;
+  --uep-ik-r-slim: 2px;
+  --uep-ik-r-line: 2px;
   /* Budget (UEP-92): the five amounts next to --uep-ik-air and --uep-ik-done */
   --uep-bu-assigned: #aebec6;
   --uep-bu-assigned-ink: #5b717c;  /* its line over the budget map */
@@ -905,8 +905,8 @@ body.dark {
   --uep-ik-side-told: 192px;      /* the side bar that says what each page shows */
   --uep-ik-switch-off: #74746d;
   --uep-ik-shadow-pill: 0 10px 18px -10px rgba(26, 26, 26, .8);
-  --uep-ik-r-nav: 11px;
-  --uep-ik-r-icon: 9px;
+  --uep-ik-r-nav: 6px;
+  --uep-ik-r-icon: 4px;
 }
 
 /* ---------- The map (UEP-77): six steps of one colour, light to dark: blue on

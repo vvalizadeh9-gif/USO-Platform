@@ -383,9 +383,12 @@ App identity (tiles: white icon on the colour; tint for card headers):
 
 ## 4. Shape, spacing, elevation, focus
 
-- Radius: `--uep-radius-control` 6 (inputs, buttons) · `--uep-radius-tile` 8
-  (tiles, rail items, KPI tiles) · `--uep-radius-card` 12 · `--uep-radius-pill`
-  999.
+- Radius, one scale since UEP-126: **8** cards, side panels, lists · **6**
+  buttons, fields, menus, tiles · **4** labels, checkboxes, small marks · **2**
+  bars of charts · `--uep-radius-pill` 999 for dots, switches and faces. Every
+  `--uep-*-r-*` and `--uep-*-radius-*` token holds one of these; larger corners
+  named elsewhere in these documents are older. The phone keeps its own
+  (`--uep-pn-r-*`).
 - Spacing (`--uep-space-N`, N in px): 4 · 8 · 12 · 16 · 20 · 24 · 32 · 40 · 48
   · 56 · 64.
 - Popovers and menus: `--uep-shadow-popover`. Card hover: border to

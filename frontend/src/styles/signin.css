@@ -33,7 +33,7 @@
   --uep-space-20: 20px;
   --uep-space-24: 24px;
   --uep-band-pause-size: 44px;
-  --uep-band-pause-radius: 16px;
+  --uep-band-pause-radius: 8px;
 
   color-scheme: light;
   color: var(--uep-text);

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **UEP-126: less rounded corners on every computer page.** User note: "all squares are rounded, what if we reduce the rounded corners?", "ok make all 8 px"
+  - Cards, side panels and lists 8px (before up to 26), buttons, fields and menus 6px, labels and checkboxes 4px, chart bars 2px. Sign-in too. Round things (dots, switches, faces) stay round.
+  - The phone pages keep their own, rounder corners; the small bars they share with the computer are 2px there too.
+  - **Deploy:** frontend image only.
+
 - **UEP-125: Explorer has the side bar of every page**: Home, *All sites* and the stages, one press each; the other filters stay. The MTN logo moves from the title to the foot of the side bar. User note: "the logo is not in a good place", "explorer page doesn't have left side bar". **Deploy:** frontend image only.
 
 - **UEP-124: the rest of Insights in the new look, compact lists, a new background and faster motion.** User note: "big numbers [...] there is too big. Make it like to assign", "1+7 is confirmed", "i just want to know what they did", "I need a very fast application with smooth transition and motion"

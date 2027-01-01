@@ -30,8 +30,8 @@
 .ik-mail { flex: none; display: flex; align-items: center; gap: 8px; box-sizing: border-box; width: 100%; min-height: 40px; margin-top: auto; padding: 5px 10px; border: 0; border-radius: var(--uep-ik-r-list); background: var(--uep-hm-card); box-shadow: 0 0 0 1px var(--uep-hm-line); color: var(--uep-hm-ink); font: inherit; text-align: left; cursor: pointer; }
 .ik-mail:hover { background: var(--uep-hm-soft); }
 .ik-mail .ik-nav-tile { background: var(--uep-hm-ink); color: var(--uep-hm-yellow); }
-.ik-mail s { flex: none; box-sizing: border-box; width: 32px; height: 19px; margin-left: auto; padding: 3px; border-radius: var(--uep-hm-r-tile); background: var(--uep-ik-switch-off); transition: background-color var(--uep-hm-fast); }
-.ik-mail s::before { content: ''; display: block; width: 14px; height: 14px; border-radius: var(--uep-hm-r-chip); background: var(--uep-hm-card); transition: translate var(--uep-hm-fast) var(--uep-ease-calm); }
+.ik-mail s { flex: none; box-sizing: border-box; width: 32px; height: 19px; margin-left: auto; padding: 3px; border-radius: var(--uep-radius-pill); background: var(--uep-ik-switch-off); transition: background-color var(--uep-hm-fast); }
+.ik-mail s::before { content: ''; display: block; width: 14px; height: 14px; border-radius: var(--uep-radius-pill); background: var(--uep-hm-card); transition: translate var(--uep-hm-fast) var(--uep-ease-calm); }
 .ik-mail[aria-checked='true'] s { background: var(--uep-hm-good); }
 .ik-mail[aria-checked='true'] s::before { translate: 13px; }
 
