@@ -80,11 +80,12 @@ The images are built on GitHub — you never need Docker.
 2. Click the newest run with a **green tick**.
    *You should see:* a summary with **Image tag** (seven characters, such as `1a2b3c4`) and **Artifact to download** `uep-1a2b3c4`.
 3. Scroll to **Artifacts** at the bottom and download `uep-<tag>`. Unzip it.
+   The download is kept for **2 days**; after that, start **Build images** again with **Run workflow** (that builds the newest `main`, so the tag can differ). The images in the registry stay.
    *You should see:* `uep-k8s-<tag>.yaml`, `uep-k8s-<tag>-no-ingress.yaml`, `uep-images-<tag>.tar.gz` and `uep-images-<tag>.tar.gz.sha256`.
 
 **If `REGISTRY` is GitHub's (`ghcr.io/vvalizadeh9-gif`)** — the default — the run has already pushed both images there. Two one-time checks:
 
-4. **Make both packages public (once).** On GitHub: your profile picture → **Your profile** → **Packages** → `uep-backend` → **Package settings** → **Danger Zone** → **Change visibility** → **Public**. Repeat for `uep-frontend`. The images hold no secrets (passwords only ever live in the cluster's Secret), and the code is already public.
+4. **Make both packages public (once).** On GitHub: your profile picture → **Your profile** → **Packages** → `uep-backend` → **Package settings** → **Danger Zone** → **Change visibility** → **Public**. Repeat for `uep-frontend`. The images hold no secrets (passwords only ever live in the cluster's Secret). The source code itself is in a private repository.
    *You should see:* the package page no longer says **Private**.
 5. **Check the cluster can reach GitHub.** This is what your small test app on 23 Nov checks. If the cluster cannot reach `ghcr.io`, pods will show `ImagePullBackOff` ([section 14](#14-common-problems)) — then use IT's registry below.
 
@@ -236,23 +237,43 @@ Changing `FIRST_ADMIN_PASSWORD` in the Secret later does **not** change the acco
 
 ## 9. Update to a new version, or roll back
 
-**Update**
+**Before you start**
 
-1. Wait for the **Build images** run of the new version to turn green; note its tag.
-2. Get the images into the registry ([section 3](#3-get-the-images)) — automatic for GitHub's registry.
-3. Import the new `uep-k8s-<tag>.yaml` (or the `-no-ingress` file, if there is no Ingress yet) exactly as in [section 5](#5-deploy).
-4. **Workloads → Deployments**: both roll one pod at a time. Old pods keep serving until each new one is ready.
-   *You should see:* `backend 2/2`, `frontend 2/2` again, and the pods' image ending in the new tag.
+1. Wait for the **Build images** run of the new version to turn green; note its tag (seven characters). With GitHub's registry the images are already where the cluster finds them; with IT's registry, copy them first ([section 3](#3-get-the-images)).
+2. Read the **Deploy** lines in [CHANGELOG.md](CHANGELOG.md) for every version since the one you run now: they name the database migrations and anything to do afterwards.
+3. Ask the database team for a fresh backup of `uep_prd`, and for the time it finished. If the new version has a migration, this backup is the only full way back.
 
-If a new backend pod never becomes ready (its log shows a `✘` or an error), the old pods **keep serving** — nothing is broken for users. Roll back:
+**Update: change only the image tags** (the normal way)
+
+Your settings, the database address and the web address stay as they are.
+
+1. **Workloads → Deployments → backend → ⋮ → Edit Config**. In the container's **Image** field change only the part after the last `:` to the new tag. **Save**.
+   *You should see:* a new `backend-…` pod starting, and the old ones still running.
+2. Open the new pod's log (**⋮ → View Logs**) and wait for `[entrypoint] Migrations applied.`, then for the Deployment to show **2/2**. Migrations run by themselves; there is no separate step.
+3. Only then do the same for **frontend**, with the **same tag**.
+   *You should see:* `backend 2/2`, `frontend 2/2`, both images ending in the new tag.
+
+*kubectl:*
+```powershell
+kubectl set image -n prd-uep deploy/backend backend=ghcr.io/vvalizadeh9-gif/uep-backend:<tag>
+kubectl get pods -n prd-uep
+kubectl set image -n prd-uep deploy/frontend frontend=ghcr.io/vvalizadeh9-gif/uep-frontend:<tag>
+```
+
+**Update: import the whole file** (only when the files in `deploy/k8s` changed in a way the release needs)
+
+Import the new `uep-k8s-<tag>.yaml` as in [section 5](#5-deploy).
+
+> ⚠️ The file replaces the settings in Rancher with its own. If it still contains `CHANGE_ME_DB_HOST`, the new backend cannot find the database. Search the file for `CHANGE_ME` first and fill in every one, and copy over any setting you changed by hand in `uep-config`.
+
+**If the new version does not start**
+
+If a new backend pod never becomes ready (its log shows a `✘` or an error), the old pods **keep serving**. Leave them running, do not press Redeploy, and read the log: most causes are in [section 14](#14-common-problems).
 
 **Roll back**
 
-- Rancher: **Workloads → Deployments → backend → ⋮ → Rollback**, choose the previous revision, **Rollback**. Do the same for `frontend` if needed.
-  *You should see:* the Deployment rolls back to the previous image tag.
-- *kubectl:* `kubectl rollout undo -n prd-uep deploy/backend` (and `deploy/frontend`).
-
-A rollback goes back to the previous **images**. Database migrations are not undone. Usually the older version works with the newer tables; if a release cannot be rolled back, its CHANGELOG entry says so.
+- **The new version has no database migration:** **Workloads → Deployments → backend → ⋮ → Rollback**, choose the previous revision, **Rollback**. The same for `frontend`. *kubectl:* `kubectl rollout undo -n prd-uep deploy/backend` (and `deploy/frontend`).
+- **The new version has a migration, and it has run:** do **not** roll the backend back. The older image does not know the newer database and stops at start with `Can't locate revision identified by …`. The normal way is a corrected new version. The last resort is to stop the backend (scale to 0), have the database team put back the backup from before the update, and then set both images to the old tag. Everything entered after that backup is lost.
 
 ---
 
@@ -353,6 +374,7 @@ Practice deploys use the real database `uep_prd` (there is no test database), so
 | Import refused: `must specify limits.ephemeral-storage` (or `requests.…`), or `exceeded quota … ephemeral-storage` | The cluster wants pods to declare disk use | Ask IT for the values (and to raise the ephemeral-storage quota from 0), then use `deploy/k8s/optional/ephemeral-storage.yaml` as its header explains. |
 | kubectl: `Unauthorized` / `You must be logged in to the server` | Your kubeconfig token expired | Download a fresh kubeconfig from Rancher (section 1.6). |
 | Rancher **Kubectl Shell** or **Execute Shell** says *Disconnected* after a few seconds | Live connections do not work over the VPN | Use the Rancher screens and task pods in this guide, or the Admin server. |
-| Upload fails with **413** | A file is larger than the limit somewhere on the way | UEP allows 20 MB (`MAX_UPLOAD_MB`) 50 MB for one village's drive test report (`MAX_REPORT_MB`) and 250 MB for a site ZIP (`MAX_SITE_ZIP_MB`, sent in 8 MB parts, so no larger body limit is needed); nginx 25 MB and 55 MB. If the Ingress refuses first, ask IT to set its body limit to 55 MB (section 7). |
+| Upload fails with **413** | A file is larger than the limit somewhere on the way | UEP allows 20 MB (`MAX_UPLOAD_MB`), 50 MB for one village's drive test report (`MAX_REPORT_MB`) and 250 MB for a site ZIP (`MAX_SITE_ZIP_MB`, sent in 8 MB parts, so no larger body limit is needed); nginx 25 MB and 55 MB. If the Ingress refuses first, ask IT to set its body limit to 55 MB (section 7). |
+| Backend log: `Can't locate revision identified by …` | An older image was started on a database that a newer version already changed | Set the backend image back to the newer tag (section 9, *Roll back*). |
 | CPM import ends with **504** | The Ingress gave up waiting | Ask IT to set the Ingress read/send timeouts to 600 s (section 7). The import may still finish in the background; check Import History before retrying. |
 | Backend pods **Running** but **0/1** ready | They cannot reach the database right now | Usually temporary; they become ready on their own. If it lasts, check the database with the task pod (`app.scripts.db_preflight`). |
