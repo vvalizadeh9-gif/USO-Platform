@@ -7,14 +7,12 @@
    =================================================================== */
 
 /* ---- 1. Frame and top bar ---- */
-/* There is no side bar: the page keeps to the middle of a wide screen. */
+/* The page keeps to the middle of a wide screen. */
 .xp-page { --uep-ik-max: 1280px; }
 :is(.xp-page, .xp-panel) :is(em, s) { font-style: normal; text-decoration: none; }
 :is(.xp-page, .xp-panel) small { font-size: 13px; }
 :is(.xp-page, .xp-panel) mark { border-radius: var(--uep-ik-r-slim); background: var(--uep-hm-pale); color: inherit; }
 .uep-shell .xp-page :is(input, [tabindex='0']):focus-visible { outline: 3px solid var(--uep-hm-ink); outline-offset: 2px; }
-.xp-top .ik-brand { flex: none; margin: 0 6px 0 0; padding: 0; border-radius: var(--uep-hm-r-chip); }
-.ik-brand-logo { width: 58px; height: 32px; border-radius: var(--uep-hm-r-chip); background: url('../assets/mtn.svg') 50% / 48px auto no-repeat var(--uep-mtn-yellow); }
 .xp-title { flex: 1 1 auto; min-width: 0; }
 /* The search keeps a small place in the row and opens over the filters. */
 .xp-search { position: relative; z-index: 8; flex: none; width: 176px; height: 32px; }
@@ -235,9 +233,9 @@
 .xp-panel.is-letter .ik-drawer-body > * { flex: 1; min-height: 0; }
 .xp-panel .xp-files { margin-right: auto; overflow-x: auto; }
 /* A press is felt at once; the pointer's hover is for a mouse only. */
-.xp-page :is(.ik-second-button, .ik-main-button, .ik-icon-button, .ik-round, .xf-open, .ik-brand) { transition: transform var(--uep-hm-fast) var(--uep-ease-calm), background-color var(--uep-hm-fast) ease, color var(--uep-hm-fast) ease; }
-.xp-page :is(.ik-second-button, .ik-main-button, .ik-icon-button, .ik-round, .xf-open, .ik-brand):active:not(:disabled) { transform: scale(var(--uep-press-scale)); }
-html[data-uep-motion='reduce'] .xp-page :is(.ik-second-button, .ik-main-button, .ik-icon-button, .ik-round, .xf-open, .ik-brand):active { transform: none; }
+.xp-page :is(.ik-second-button, .ik-main-button, .ik-icon-button, .ik-round, .xf-open) { transition: transform var(--uep-hm-fast) var(--uep-ease-calm), background-color var(--uep-hm-fast) ease, color var(--uep-hm-fast) ease; }
+.xp-page :is(.ik-second-button, .ik-main-button, .ik-icon-button, .ik-round, .xf-open):active:not(:disabled) { transform: scale(var(--uep-press-scale)); }
+html[data-uep-motion='reduce'] .xp-page :is(.ik-second-button, .ik-main-button, .ik-icon-button, .ik-round, .xf-open):active { transform: none; }
 /* The history: a block per round, a line per step. */
 .xp-panel .xp-story h3 { margin-bottom: 6px; padding: 0; color: var(--uep-hm-sub); font: var(--uep-weight-semibold) 13px/18px var(--uep-font-text); letter-spacing: 0; }
 .xp-story section + section { margin-top: 4px; padding-top: 10px; border-top: 1px solid var(--uep-hm-line); }

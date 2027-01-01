@@ -16,9 +16,9 @@ const COLUMNS = Object.freeze([
   { key: 'site', label: 'Site', width: 15 },
   { key: 'province', label: 'Province', width: 15 },
   { key: 'villages', label: 'Villages', width: 10 },
-  { key: 'dt_contractor', label: 'Drive test contractor', width: 16 },
+  { key: 'dt_contractor', label: 'Drive test contractor', width: 18 },
   { key: 'stage', label: 'Stage', width: 21 },
-  { key: 'ssv', label: 'SSV letter', width: 17 },
+  { key: 'ssv', label: 'SSV letter', width: 15 },
 ])
 const SORT_KEYS = new Set(COLUMNS.map((c) => c.key))
 

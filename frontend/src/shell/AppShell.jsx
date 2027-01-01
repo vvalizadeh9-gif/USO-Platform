@@ -6,6 +6,7 @@ import ErrorBoundary from '../components/ErrorBoundary'
 import PageHeader from '../components/PageHeader'
 import { useAuth } from '../context/AuthContext'
 import AppRail from './AppRail'
+import { explorerSideBar } from './explorerStages'
 import InsightsSideBar from './InsightsSideBar'
 import MondayMail from './MondayMail'
 import { withQuestions } from './pageGroups'
@@ -107,6 +108,7 @@ export default function AppShell() {
   const lastApp = useRef(readLastApp())
   const preferAppId = location.state?.app ?? lastApp.current
   const { app, page } = locate(apps, location.pathname, location.search, preferAppId)
+  const side = app?.id === 'explorer' ? explorerSideBar(app, location.pathname, location.search) : { app, page }
   // UEP-52: the Drive test app takes Home's palette, so it follows the theme.
   const skinned = !onHome && SKINNED_APPS.has(app?.id)
   useEffect(() => {
@@ -132,7 +134,7 @@ export default function AppShell() {
       <a className="uep-skip" href="#content" onClick={(e) => { e.preventDefault(); document.getElementById('content')?.focus() }}>Skip to content</a>
       <ShellContext.Provider value={shell}>
         <div className="uep-shell-body">
-          {frame?.sideBar && <InsightsSideBar app={rollout ? apps.find((a) => a.id === 'insights') : app} activePage={page} counts={counts} home={startsOnRollout ? 'Rollout today' : 'Home'} onHome={rollout && startsOnRollout} foot={(rollout || startsOnRollout) && <MondayMail />} />}
+          {frame?.sideBar && <InsightsSideBar app={rollout ? apps.find((a) => a.id === 'insights') : side.app} activePage={side.page} counts={counts} home={startsOnRollout ? 'Rollout today' : 'Home'} onHome={rollout && startsOnRollout} foot={(rollout || startsOnRollout) && <MondayMail />} />}
           {!onHome && !framed && (
             <AppRail app={app} activePage={page} counts={counts} late={late} apps={apps} user={user} onSignOut={logout} />
           )}

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, Outlet, useMatch, useSearchParams } from 'react-router-dom'
+import { Outlet, useMatch, useSearchParams } from 'react-router-dom'
 import DetailsDrawer from '../../components/insights-kit/DetailsDrawer'
 import Glyph from '../../components/insights-kit/Glyph'
 import { TipProvider } from '../../components/insights-kit/tip'
@@ -50,9 +50,6 @@ function TopBar({ placeRef, onHistory }) {
   const { user, logout } = useAuth()
   return (
     <header className="ik-top uep-chrome xp-top" data-testid="explorer-top-bar">
-      <Link to="/home" className="ik-brand" aria-label="UEP Home">
-        <i className="ik-brand-logo" aria-hidden="true" />
-      </Link>
       <div ref={placeRef} className="xp-title" />
       <ExplorerSearch />
       <button type="button" className="ik-icon-button" aria-label="Your recent actions" title="Your recent actions" onClick={onHistory}><Glyph name="undo" /></button>
@@ -66,7 +63,7 @@ function TopBar({ placeRef, onHistory }) {
 /**
  * The frame of Explorer's two pages (UEP-81, UEP-91): one
  * row with the page's title and filters (TitleRow) and Explorer's own search.
- * No side bar. It stays while the person goes from the list to a site and
+ * It stays while the person goes from the list to a site and
  * back, so the search keeps the keyboard.
  */
 export default function ExplorerFrame() {
