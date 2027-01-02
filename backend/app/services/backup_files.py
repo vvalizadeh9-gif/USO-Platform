@@ -97,6 +97,9 @@ def environment(url: URL, options: str = "") -> dict[str, str]:
     folder = _image_tools()
     if folder:
         env["LD_LIBRARY_PATH"] = f"{folder}/lib"
+    fix = f"{IMAGE_TOOLS}/pg_version_fix.so"  # backend/pg_version_fix.c
+    if os.path.exists(fix):
+        env["LD_PRELOAD"] = fix
     return env
 
 

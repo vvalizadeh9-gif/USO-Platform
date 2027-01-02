@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **UEP-98 fix: the copy works on a server that says "18.6.0".** User note: after the PostgreSQL 18 fix the copy still failed with `server version mismatch` (server 18.6.0, pg_dump 18.7).
+  - PostgreSQL's tools read three numbers as a version far newer than 18. A few lines loaded in front of them (`backend/pg_version_fix.c`) read it as 18.6.
+  - **Deploy:** the backend image only; no migration.
+
 - **UEP-98 fix: the copy works on PostgreSQL 18.** User note: "the last try did not work" on Admin > System > Backup; the log said `server version mismatch`.
   - The backend image now has the tools of PostgreSQL 16 and 18, and uses the set that fits the database. A file made on 18 goes back into 18 or newer, not into 16.
   - **Deploy:** the backend image only; no migration.

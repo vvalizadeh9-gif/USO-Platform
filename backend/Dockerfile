@@ -3,6 +3,13 @@
 # 18 tools write, a 16 server refuses. UEP takes the set that fits its database
 # (services/backup_files.py). All images are Debian 13, so the libraries fit;
 # the C library itself is not taken.
+#
+# pg_version_fix.c is for a server that words its version as "18.6.0".
+#   gcc:14-trixie  (fetched 2027-01-02)
+FROM gcc@sha256:5a07fd96b737548c7e4a006560bbec0b7b9ee49903d23b25d0241def7d372567 AS versionfix
+COPY pg_version_fix.c /src/
+RUN gcc -shared -fPIC -O2 -Wall -Werror -o /pg_version_fix.so /src/pg_version_fix.c -ldl
+
 #   postgres:16-trixie  (fetched 2026-12-25)
 FROM postgres@sha256:8c56a5f8982cf54400049fdfa1887ac6c3894f9a3c2e1c96646a69a7b9751084 AS pg16
 RUN mkdir -p /opt/pgtools/16/lib \
@@ -13,6 +20,7 @@ RUN mkdir -p /opt/pgtools/16/lib \
 #   postgres:18-trixie  (fetched 2027-01-01)
 FROM postgres@sha256:6ffe8a1f493d046f17c6ba72238347d9b9c63bf90d1dd385ecee394942eaf8bc AS postgres
 COPY --from=pg16 /opt/pgtools /opt/pgtools
+COPY --from=versionfix /pg_version_fix.so /opt/pgtools/
 RUN mkdir -p /opt/pgtools/18/lib \
     && cd /usr/lib/postgresql/18/bin && cp pg_dump pg_restore psql /opt/pgtools/18/ \
     && ldd pg_dump pg_restore psql | awk '$2 == "=>" { print $3 }' | sort -u \
