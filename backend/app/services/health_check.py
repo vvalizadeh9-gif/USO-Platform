@@ -15,10 +15,11 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import ColumnElement, Select, and_, exists, false, func, or_, select
 from sqlalchemy.orm import Session, aliased, lazyload, selectinload
 
-from app.core.deps import CONTRACTOR
+from app.core.deps import CONTRACTOR, PM
 from app.core.jalali import parse_shamsi, start_of_day
 from app.models.health_check import (
     HcAssignment,
+    HcFixMove,
     HcRemediation,
     HcTask,
     HcTaskTechnology,
@@ -411,6 +412,7 @@ def _in_play() -> ColumnElement[bool]:
     return or_(
         WorkItem.dt_status.is_(None),
         WorkItem.dt_status != C.DT_STATUS_DONE,
+        WorkItem.repeat_test_open.is_(True),
         and_(
             there_is(Assignment, Assignment.is_active.is_(True)),
             or_(
@@ -959,14 +961,22 @@ def _sync_remediations(
     db.flush()
 
 
+#: How long the PM has for a fix a team could not place (UEP-130).
+PM_DECIDES_DAYS = 3
+
+
+def with_pm(remediation: HcRemediation) -> bool:
+    """The team chose "Other" or resolved it, so it waits for the PM or the assignment owner."""
+    return remediation.owner_role is not None and remediation.owner_role.name == PM
+
+
 def close_remediation(
     db: Session, *, remediation: HcRemediation, note: str | None, user
 ) -> HcRemediation:
-    """An owner marks their fix done. May put the site back in the basket.
+    """The problem is resolved, and confirmed (``hc_fixes.resolve``).
 
     Closing the *last* open fix on a task is what returns the site for
-    re-check — there is no separate PM step, because the next health check is
-    itself the verification.
+    re-check.
     """
     if remediation.closed_at is not None:
         raise ValueError("This fix is already closed.")
@@ -974,13 +984,11 @@ def close_remediation(
     remediation.status = HcRemediation.STATUS_FIXED
     remediation.closed_at = _now()
     # Frozen at close so a later SLA change never rewrites closed history.
-    remediation.sla_days_applied = category_sla_days(remediation.category)
+    remediation.sla_days_applied = PM_DECIDES_DAYS if with_pm(remediation) else category_sla_days(remediation.category)
     due = _as_aware(remediation.due_at)
     remediation.on_time = due is None or remediation.closed_at <= due
     remediation.closed_by = user.id
     remediation.resolution_note = (note or "").strip() or None
-    # A closed fix supersedes any pending "not my area" proposal on it.
-    remediation.reroute_to_category_id = None
     db.flush()
     return remediation
 
@@ -996,143 +1004,6 @@ def returns_to_basket(task: HcTask) -> bool:
     if task.overall_result != "NotReady" or not task.remediations:
         return False
     return all(r.closed_at is not None for r in task.remediations)
-
-
-def propose_reroute(
-    db: Session,
-    *,
-    remediation: HcRemediation,
-    to_category_name: str,
-    reason: str,
-    user,
-) -> HcRemediation:
-    """Owner says a fix belongs to a different category; a PM decides.
-
-    The owner keeps the fix (and its clock) until a PM approves, so a disputed
-    site can never fall between two owners while the argument is settled.
-    """
-    if remediation.closed_at is not None:
-        raise ValueError("This fix is already closed.")
-    if not (reason and reason.strip()):
-        raise ValueError("Say why this is not your area so a PM can decide.")
-
-    target = _resolve_categories(db, [to_category_name])[0]
-    if target.id == remediation.problem_category_id:
-        raise ValueError("Pick a different category than the current one.")
-
-    remediation.reroute_to_category_id = target.id
-    remediation.reroute_reason = reason.strip()
-    remediation.reroute_by = user.id
-    remediation.reroute_at = _now()
-    db.flush()
-    return remediation
-
-
-def decide_reroute(
-    db: Session, *, remediation: HcRemediation, approve: bool, user
-) -> HcRemediation:
-    """PM approves or rejects a proposed re-route.
-
-    On approval the fix moves to the new category and owner and its clock
-    restarts, because the new owner has not had the site until now.
-    """
-    if remediation.reroute_to_category_id is None:
-        raise ValueError("There is no re-route request on this fix.")
-
-    if approve:
-        target = db.get(ProblemCategory, remediation.reroute_to_category_id)
-        if target is None:
-            raise ValueError("The requested category no longer exists.")
-        # Only one *open* fix per category on a task. A closed one is history
-        # and does not stand in the way.
-        clash = next(
-            (
-                r
-                for r in remediation.task.remediations
-                if r.id != remediation.id
-                and r.problem_category_id == target.id
-                and r.is_open
-            ),
-            None,
-        )
-        if clash is not None:
-            raise ValueError(
-                f"This site already has an open {target.name} fix. "
-                "Close or reject that one first."
-            )
-        now = _now()
-        remediation.problem_category_id = target.id
-        remediation.owner_role_id = target.owner_role_id
-        remediation.opened_at = now
-        remediation.due_at = now + timedelta(days=category_sla_days(target))
-
-    remediation.reroute_to_category_id = None
-    remediation.reroute_reason = None
-    remediation.reroute_by = None
-    remediation.reroute_at = None
-    db.flush()
-    return remediation
-
-
-def owner_queue(db: Session, user: User) -> list[dict]:
-    """Every open fix routed to this user's role, worst-overdue first."""
-    rows = (
-        db.query(HcRemediation)
-        .join(HcTask, HcRemediation.hc_task_id == HcTask.id)
-        .filter(
-            HcRemediation.owner_role_id == user.role_id,
-            HcRemediation.closed_at.is_(None),
-        )
-        .options(
-            selectinload(HcRemediation.task).selectinload(HcTask.technologies),
-            selectinload(HcRemediation.task).selectinload(HcTask.remediations),
-            selectinload(HcRemediation.category),
-        )
-        .all()
-    )
-
-    now = _now()
-    out = []
-    for rem in rows:
-        task = rem.task
-        wi = db.get(WorkItem, rem.work_item_id)
-        site = wi.site if wi else None
-        due = _as_aware(rem.due_at)
-        days_open = max((now - _as_aware(rem.opened_at)).days, 0) if rem.opened_at else 0
-        days_late = max((now - due).days, 0) if due else 0
-
-        failed = [
-            t for t in task.technologies if t.result == "NotNormal" and t.comment
-        ]
-        # Other owners still holding this same site — the owner needs to know
-        # that finishing their part alone will not send it back for re-check.
-        blocking = [
-            r.category.name
-            for r in task.remediations
-            if r.id != rem.id and r.is_open and r.category is not None
-        ]
-
-        out.append(
-            {
-                "id": rem.id,
-                "work_item_id": rem.work_item_id,
-                "site_code": site.site_code if site else None,
-                "province": site.province.name if site and site.province else None,
-                "category": rem.category.name if rem.category else None,
-                "round_no": task.round_no,
-                "technologies": [t.technology for t in failed],
-                "issue": failed[0].comment if failed else None,
-                "days_open": days_open,
-                "days_late": days_late,
-                "opened_at": _as_aware(rem.opened_at),
-                "due_at": due,
-                "also_waiting_on": blocking,
-                "reroute_pending": rem.reroute_to_category_id is not None,
-            }
-        )
-
-    out.sort(key=lambda r: (-r["days_late"], -r["days_open"]))
-    return out
 
 
 def imported_actor(db: Session, record, actor: str | None) -> str | None:
@@ -1173,6 +1044,8 @@ def site_history(
         .options(
             selectinload(HcTask.technologies),
             selectinload(HcTask.remediations).selectinload(HcRemediation.category),
+            selectinload(HcTask.remediations).selectinload(HcRemediation.moves).options(
+                selectinload(HcFixMove.from_category), selectinload(HcFixMove.to_category)),
             selectinload(HcTask.assignment),
         )
         .all()
@@ -1257,27 +1130,20 @@ def site_history(
                 )
 
         for rem in task.remediations:
-            if rem.reroute_at is None:
-                continue
-            target = (
-                rem.reroute_to_category.name
-                if rem.reroute_to_category is not None
-                else "another team"
-            )
-            events.append(
-                {
-                    "at": _as_aware(rem.reroute_at),
-                    "round_no": rnd,
-                    "kind": "reroute",
-                    "title": (
-                        f"{rem.category.name if rem.category else 'A team'} "
-                        f"says this belongs to {target}"
-                    ),
-                    "detail": rem.reroute_reason,
-                    "subject": target,
-                    "actor": users.get(rem.reroute_by),
-                }
-            )
+            for move in rem.moves:
+                target = "the PM" if move.kind in (HcFixMove.ASKED, HcFixMove.FIXED) else move.to_category.name
+                verb = {HcFixMove.SENT: "sent to", HcFixMove.FIXED: "resolved, to confirm by"}.get(move.kind, "moved to")
+                events.append(
+                    {
+                        "at": _as_aware(move.moved_at),
+                        "round_no": rnd,
+                        "kind": "reroute",
+                        "title": f"{move.from_category.name}: {verb} {target}",
+                        "detail": move.comment,
+                        "subject": target,
+                        "actor": users.get(move.moved_by),
+                    }
+                )
 
         for rem in task.remediations:
             if rem.closed_at is None:
@@ -1557,6 +1423,7 @@ def build_assignment_out(assignment: HcAssignment) -> dict:
                 "overall_result": task.overall_result,
                 "problem_category": task.problem_category,
                 # A team can hold a closed and a later fix: named once.
+                "file": task.file,
                 "problem_categories": list(dict.fromkeys(
                     r.category.name for r in task.remediations if r.category is not None
                 )),

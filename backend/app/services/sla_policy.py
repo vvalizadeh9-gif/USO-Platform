@@ -20,6 +20,7 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core.deps import PM
 from app.models.health_check import HcRemediation
 from app.models.reference import ProblemCategory, User
 from app.models.sla_policy import SlaPolicy, SlaPolicyHistory
@@ -217,7 +218,8 @@ def _reschedule_open_fixes(db: Session, category_id: int, days: int) -> None:
             HcRemediation.closed_at.is_(None),
         )
     ).scalars():
-        if rem.opened_at is not None:
+        # One that waits for the PM has the PM's days, not the team's.
+        if rem.opened_at is not None and not (rem.owner_role and rem.owner_role.name == PM):
             rem.due_at = rem.opened_at + timedelta(days=days)
 
 

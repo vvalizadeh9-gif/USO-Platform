@@ -51,9 +51,10 @@ from app.services import acceptance_workflow as acceptance_flow
 from app.services import assignment_owner, evidence_store
 from app.services import hc_queues
 from app.services import health_check as hc
-from app.services import drive_test_completion, dt_result_sheet, dt_site_zip, dt_ssv, dt_workflow, undo, workflow_reasons
+from app.services import drive_test_completion, dt_assignment_history, dt_result_sheet, dt_site_zip, dt_ssv, dt_workflow, repeat_tests, undo, workflow_reasons
 from app.models.workflow_reason import DT_SEND_BACK
 from app.services.audit import notify, notify_roles, record_audit
+from app.services.drive_test_analytics import is_dt_done
 from app.services.visibility import apply_work_item_scope, visible_work_item_ids
 from app.services.workflow import refresh_stage, was_sent_back
 
@@ -162,6 +163,20 @@ def _assert_free(wi: WorkItem) -> None:
         )
 
 
+def _assert_may_assign(db: Session, wi: WorkItem, assignment_type: str, new_villages: dict, user: User) -> None:
+    """A site waiting for a repeat drive test needs no other health check
+    (UEP-130). One whose contractor gets villages CPM added may be held."""
+    if wi.repeat_test_open:
+        _assert_free(wi)
+    elif wi.id in new_villages and is_dt_done(wi):
+        added = list(db.scalars(select(Village).where(Village.id.in_(new_villages[wi.id]))))
+        repeat_tests.open_for(db, wi, added, villages_before=len(wi.villages) - len(added), user_id=user.id,
+                              reason="Assigned for villages CPM added to a drive-tested site (UEP-130)")
+    elif wi.id not in new_villages:
+        _assert_assignable(db, wi, assignment_type)
+        _assert_free(wi)
+
+
 def _assert_contractor(db: Session, contractor_id: int) -> None:
     if db.get(Contractor, contractor_id) is None:
         raise HTTPException(404, "Contractor not found")
@@ -198,9 +213,7 @@ def create_assignment(
     _assert_contractor(db, payload.contractor_id)
     dt_workflow.lock_sites(db, [work_item_id])
     wi = _load_work_item(work_item_id, db, user)
-    _assert_assignable(db, wi, payload.assignment_type)
-    if wi.id not in dt_workflow.new_village_ids(db, [wi.id]):
-        _assert_free(wi)
+    _assert_may_assign(db, wi, payload.assignment_type, dt_workflow.new_village_ids(db, [wi.id]), user)
     dt_workflow.hand_over(db, wi)
 
     # Associate through the relationship so the loaded collection stays
@@ -321,9 +334,7 @@ def bulk_assign(
     villages_recorded = 0
     for wid in ids:
         wi = _load_work_item(wid, db, user)
-        if wid not in new_villages:
-            _assert_assignable(db, wi, payload.assignment_type)
-            _assert_free(wi)
+        _assert_may_assign(db, wi, payload.assignment_type, new_villages, user)
         replaced[str(wi.id)] = dt_workflow.hand_over(db, wi)
         # Associate through the relationship (not a raw db.add) so the loaded
         # collection stays consistent and refresh_stage sees the new row.
@@ -355,10 +366,11 @@ def bulk_assign(
     )
     db.flush()
     db.commit()
+    numbers = dt_assignment_history.codes(db)
     # ``batch_id`` names this assignment for POST /work-items/assign/{id}/undo.
     return {
         "status": "ok", "assigned": assigned, "batch_id": entry.id,
-        "villages": villages_recorded, "batch_code": f"DT-{entry.id}",
+        "villages": villages_recorded, "batch_code": numbers[min(created.values())] if created else None,
     }
 
 

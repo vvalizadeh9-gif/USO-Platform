@@ -419,10 +419,10 @@ def test_trends_are_fourteen_days_ending_today_with_gaps(client):
 def _home_keys(role):
     """Every queue this role's Home reads -- what the snapshot job writes,
     zero counts included. A coordinator who is not the assignment owner has no
-    drive tests to assign (UEP-114)."""
+    drive tests to assign (UEP-114) and no problem sites to send (UEP-130)."""
     from app.services.action_queues.registry import home_queues_for
 
-    return [q.key for q in home_queues_for(role) if role == "PM" or q.key != "dt_assign"]
+    return [q.key for q in home_queues_for(role) if role == "PM" or q.key not in ("dt_assign", "hc_reroutes")]
 
 
 def test_the_week_change_reads_the_snapshot_of_every_queue_home_shows(client):

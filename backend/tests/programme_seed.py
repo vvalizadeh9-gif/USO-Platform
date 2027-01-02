@@ -35,6 +35,7 @@ def seed_programme(db, rng, sites=160):
     home, away = db.query(Province).order_by(Province.id).limit(2).all()
     categories = db.query(ProblemCategory).order_by(ProblemCategory.id).all()
     roles = {r.name: r for r in db.query(Role).all()}
+    pm_role = roles["PM"].id
 
     def user(username, role, **kw):
         u = User(
@@ -105,13 +106,9 @@ def seed_programme(db, rng, sites=160):
                 for cat in rng.sample(categories, rng.randint(1, 2)):
                     db.add(HcRemediation(
                         hc_task_id=task.id, work_item_id=wi.id,
-                        problem_category_id=cat.id, owner_role_id=cat.owner_role_id,
+                        problem_category_id=cat.id, owner_role_id=pm_role if rng.random() < 0.3 else cat.owner_role_id,
                         opened_at=when, due_at=when + timedelta(days=7),
                         closed_at=when if rng.random() < 0.5 else None,
-                        reroute_to_category_id=(
-                            rng.choice(categories).id if rng.random() < 0.3 else None
-                        ),
-                        reroute_at=when,
                     ))
         if rng.random() < 0.3:
             db.add(HcTask(

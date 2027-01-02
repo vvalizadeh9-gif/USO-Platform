@@ -38,7 +38,7 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session, object_session
 
 from app.core.database import get_db
-from app.core.deps import get_current_user
+from app.core.deps import COORDINATOR, get_current_user
 from app.models.access import (
     ASSIGN_EVERYWHERE,
     LEVEL_EDIT,
@@ -403,6 +403,28 @@ def is_assignment_owner(user: User, db: Session | None = None) -> bool:
 def may_assign(user: User, page: str, db: Session | None = None) -> bool:
     """Whether ``user`` assigns on this page: at Edit there, or the owner."""
     return has(user, page, LEVEL_EDIT, db) or is_assignment_owner(user, db)
+
+
+def moves_problem_sites(user: User, db: Session | None = None, level: str = LEVEL_VIEW) -> bool:
+    """Whether ``user`` follows the problem sites and moves them between teams
+    (UEP-130): the PM and the assignment owner. It is part of assigning, so
+    another coordinator has no part in it whatever their page says."""
+    if is_assignment_owner(user, db):
+        return True
+    return user.role.name != COORDINATOR and has(user, Feature.HC_PROBLEMATIC, level, db)
+
+
+def require_problem_sites(level: str = LEVEL_VIEW) -> Callable[..., User]:
+    """The routes of the problem sites; the assignment owner sees every province."""
+    allowed = require_any((Feature.HC_PROBLEMATIC, Feature.ASSIGN_ALL_PROVINCES), LEVEL_VIEW)
+
+    def guard(current_user: User = Depends(allowed), db: Session = Depends(get_db)) -> User:
+        if not moves_problem_sites(current_user, db, level):
+            raise HTTPException(status.HTTP_403_FORBIDDEN, FORBIDDEN)
+        current_user.assigns_everywhere = is_assignment_owner(current_user, db)
+        return current_user
+
+    return guard
 
 
 def require_assign(*pages: str, level: str = LEVEL_VIEW) -> Callable[..., User]:

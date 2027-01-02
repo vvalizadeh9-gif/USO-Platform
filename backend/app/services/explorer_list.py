@@ -466,14 +466,14 @@ def export_villages(db: Session, user: User, query: ListQuery, rows: list[dict])
     villages: dict[int, list[dict]] = defaultdict(list)
     for v in db.execute(
         select(Village.id, Village.work_item_id, Village.village_code, Village.village_name,
-               Village.ict_status, Village.cra_status, WorkItem.dt_status,
+               Village.ict_status, Village.cra_status, WorkItem.dt_status, Village.awaiting_test,
                open_request_clause(Village.id, ("ICT",)).label("ict_asked"),
                open_request_clause(Village.id, ("CRA",)).label("cra_asked"))
         .join(WorkItem, Village.work_item_id == WorkItem.id)
         .where(hadaf, Village.work_item_id.in_(sites.with_only_columns(WorkItem.id)))
         .order_by(Village.village_code, Village.id)
     ):
-        tested = v.dt_status == DT_STATUS_DONE
+        tested = v.dt_status == DT_STATUS_DONE and not v.awaiting_test
         villages[v.work_item_id].append({
             "village_id": v.id, "village_code": v.village_code, "village_name": v.village_name,
             "is_tested": tested,

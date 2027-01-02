@@ -11,7 +11,7 @@ ticket              the screen's read
 ==================  ========================================================
 hc_assign           the HC Pool, "Ready to assign" filter
 hc_review           ``GET /hc/results?reviewed=false``
-hc_reroutes         the Re-routes tab
+hc_reroutes         Health check Review, Waiting for you
 hc_submit           the contractor's open HC tasks
 hc_fixes            My Fix Queue
 dt_assign / review  the Drive Test tabs
@@ -194,7 +194,7 @@ def _my_work_count(db, user, authority, tab):
 
 def _screen_count(db, user, key):  # noqa: C901 -- one branch per screen
     from app.api.health_check import hc_results
-    from app.services import hc_queues
+    from app.services import hc_fixes, hc_queues
     from app.services import health_check as hc
     from app.services.action_queues.sources import plans
     from app.services.action_queues.sources.lifecycle import SENT_BACK, WITH_CONTRACTOR
@@ -206,7 +206,7 @@ def _screen_count(db, user, key):  # noqa: C901 -- one branch per screen
     if key == "hc_review":
         return len(hc_results(reviewed=False, limit=500, offset=0, db=db, user=user))
     if key == "hc_reroutes":
-        return len(hc_queues.reroutes(db, user))
+        return sum(r["with_pm"] for r in hc_fixes.open_problems(db, user))
     if key == "hc_submit":
         from app.models.health_check import HcAssignment, HcTask
 
@@ -216,7 +216,7 @@ def _screen_count(db, user, key):  # noqa: C901 -- one branch per screen
             .count()
         )
     if key == "hc_fixes":
-        return len(hc.owner_queue(db, user))
+        return len(hc_fixes.team_queue(db, user))
     if key == "dt_assign":
         return len(hc_queues.dt_assignment(db, user))
     if key == "dt_review":
@@ -234,7 +234,8 @@ def _screen_count(db, user, key):  # noqa: C901 -- one branch per screen
     if key == "dt_with_contractors":
         return len(hc_queues.dt_in_progress(db, user))
     if key == "fixes_open":
-        return len(hc_queues.remediations(db, user))
+        # One that waits for the PM is a ticket of its own (hc_reroutes).
+        return sum(not r["with_pm"] for r in hc_fixes.open_problems(db, user))
     if key == "acceptance_team_baskets":
         from app.core.deps import TEAM_BASKET_ROLES
         from app.services.acceptance_cases import counts as case_counts

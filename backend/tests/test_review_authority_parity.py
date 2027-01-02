@@ -89,7 +89,6 @@ def _headers(client, role_name):
 LIFECYCLE_WRITES = [
     ("post", "/api/v1/drive-tests/999999/coordinator-review",
      {"decision": "Approved", "report_checked_outside": True}),
-    ("post", "/api/v1/hc/fixes/999999/reroute/decide", {"approve": True}),
     ("post", "/api/v1/hc/tasks/999999/review", {"problem_categories": []}),
 ]
 
@@ -170,7 +169,7 @@ def test_returned_drive_test_goes_back_to_the_contractor():
         return SimpleNamespace(
             drive_tests=[SimpleNamespace(id=1, is_active=True, status=dt_status)],
             assignments=[SimpleNamespace(id=1, is_active=True, returned_at=None)],
-            hc_tasks=[], health_checks=[], dt_status="Ongoing",
+            hc_tasks=[], health_checks=[], dt_status="Ongoing", repeat_test_open=False,
         )
 
     assert derive_stage(work_item("Submitted")) == STAGE_DT_SUBMITTED

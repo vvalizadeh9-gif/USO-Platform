@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.core import audit_actions
-from app.core.access import FORBIDDEN, Feature as F, has, is_assignment_owner, require_access
+from app.core.access import FORBIDDEN, Feature as F, has, is_assignment_owner, moves_problem_sites, require_access, require_assign
 from app.core.database import get_db
 from app.models.reference import User
 from app.services import dt_app_export
@@ -26,11 +26,11 @@ MAX_SITES = 20_000
 
 #: Each list needs what its page needs.
 _FEATURES = {
-    "hc-assign": F.HC_ASSIGN, "problematic": F.HC_PROBLEMATIC, "dt-assign": F.DT_ASSIGNMENT,
+    "hc-assign": F.HC_ASSIGN, "dt-assign": F.DT_ASSIGNMENT,
     "dt-review": F.DT_REVIEW, "dt-with": F.DT_REVIEW, "dt-reviewed": F.DT_REVIEW,
 }
 
-_ASSIGN_LISTS = frozenset({"hc-assign", "dt-assign"})
+_ASSIGN_LISTS = frozenset({"hc-assign", "dt-assign", "problematic"})
 
 
 class ListExportRequest(BaseModel):
@@ -63,6 +63,13 @@ def export_history(
     return _send(db, user, "Site history", file, {"list": "history", "rejected": rejected})
 
 
+@router.get("/repeat/export.xlsx", dependencies=[EXPORTER])
+def export_repeats(db: Session = Depends(get_db), user: User = Depends(require_assign(F.DT_ASSIGNMENT))) -> Response:
+    """UEP-130: every site drive tested a second time."""
+    file = dt_app_export.build_repeats(db, user)
+    return _send(db, user, dt_app_export.REPEAT_TITLE, file, {"list": "repeat"})
+
+
 @router.post("/{key}/export", dependencies=[EXPORTER])
 def export_list(
     key: str,
@@ -73,7 +80,8 @@ def export_list(
     """One row per village of the chosen sites."""
     if key not in dt_app_export.LISTS:
         raise HTTPException(404, "There is no such list.")
-    if not has(user, _FEATURES[key], db=db):
+    may_read = moves_problem_sites(user, db) if key == "problematic" else has(user, _FEATURES[key], db=db)
+    if not may_read:
         raise HTTPException(403, FORBIDDEN)
     # The assignment owner's Assign lists hold every province; the others do not.
     user.assigns_everywhere = key in _ASSIGN_LISTS and is_assignment_owner(user, db)

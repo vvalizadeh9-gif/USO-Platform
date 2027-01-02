@@ -5,6 +5,7 @@ Subcontractor: my assignments, submit per-site result, download/upload template.
 """
 from collections import defaultdict
 from datetime import timedelta
+from urllib.parse import quote
 
 from fastapi import (
     APIRouter,
@@ -19,7 +20,16 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.core import audit_actions
-from app.core.access import Feature as F, check, is_assignment_owner, require_access, require_any, require_assign
+from app.core.access import (
+    Feature as F,
+    check,
+    is_assignment_owner,
+    moves_problem_sites,
+    require_access,
+    require_any,
+    require_assign,
+    require_problem_sites,
+)
 from app.core.database import get_db
 from app.core.deps import (
     CONTRACTOR,
@@ -28,7 +38,7 @@ from app.core.deps import (
     PM,
     get_current_user,
 )
-from app.models.health_check import HcAssignment, HcRemediation, HcTask
+from app.models.health_check import HcAssignment, HcFixMove, HcRemediation, HcTask
 from app.models.reference import Contractor, User
 from app.models.workitem import Site, WorkItem
 from app.schemas import (
@@ -47,11 +57,14 @@ from app.schemas import (
     HcInProgressRow,
     HcQueueCounts,
     HcRemediationClose,
-    HcRemediationOut,
+    HcFixHome,
+    HcFixPass,
+    HcFixSend,
+    HcJourney,
+    HcProblemHistoryRow,
     HcRemediationRow,
-    HcRerouteDecision,
-    HcRerouteRow,
-    HcRerouteRequest,
+    HcSiteFile,
+    HcTeamHistoryRow,
     HcResultRow,
     HcReviewSubmit,
     HcTaskResultSubmit,
@@ -59,13 +72,13 @@ from app.schemas import (
     SiteCardOut,
     SiteHistoryPage,
 )
-from app.services import hc_queues
+from app.services import assignment_owner, hc_fixes, hc_queues
 from app.services import health_check as hc
 from app.services import site_history_list as site_list
 from app.services import contractor_load, dt_workflow, evidence_store, pipeline, undo
 from app.services.action_queues import sla
 from app.services.action_queues.context import QueueContext
-from app.services.audit import record_audit
+from app.services.audit import notify, notify_roles, record_audit
 from app.services.tech_parser import parse_technologies
 from app.services.visibility import visible_work_item_ids
 from app.services.hc_template import (
@@ -98,6 +111,9 @@ EXPORTER = Depends(require_access(F.EXPORTS))
 # not be able to map which task ids belong to a competitor by reading the
 # difference between "no" and "not yours".
 #: One batch: assigning it, its results, and the contractor working it.
+#: What the contractor may add for the whole site.
+SITE_FILE_TYPES = ("pdf", "zip", "jpg", "jpeg", "xlsx", "xls")
+
 _BATCH_TABS = (F.HC_ASSIGN, F.HC_RESULTS, F.MY_HEALTH_CHECK)
 
 
@@ -446,21 +462,16 @@ def queue_in_progress(
 
 
 @router.get("/queues/remediations", response_model=list[HcRemediationRow])
-def queue_remediations(
-    db: Session = Depends(get_db),
-    user: User = Depends(require_access(F.HC_PROBLEMATIC, "view")),
-):
-    """Every open fix in scope — the board the people who routed them lacked."""
-    return hc_queues.remediations(db, user)
+def queue_remediations(db: Session = Depends(get_db), user: User = Depends(require_problem_sites())):
+    """Every problem that is not resolved yet and who has it, for the PM and
+    the assignment owner (UEP-130)."""
+    return hc_fixes.open_problems(db, user)
 
 
-@router.get("/queues/reroutes", response_model=list[HcRerouteRow])
-def queue_reroutes(
-    db: Session = Depends(get_db),
-    user: User = Depends(require_access(F.HC_PROBLEMATIC, "view")),
-):
-    """Fixes whose owner disputes the category, awaiting a decision."""
-    return hc_queues.reroutes(db, user)
+@router.get("/queues/remediations/history", response_model=list[HcProblemHistoryRow])
+def queue_remediations_history(db: Session = Depends(get_db), user: User = Depends(require_problem_sites())):
+    """The resolved ones, and what the next health check said."""
+    return hc_fixes.problem_history(db, user)
 
 
 @router.get("/queues/dt-assignment", response_model=list[DtAssignmentRow])
@@ -695,13 +706,66 @@ def undo_confirm_ready(
 
 
 # ---------------- Category owners: the fix queue ----------------
-@router.get("/my/fixes", response_model=list[HcRemediationOut])
+@router.get("/my/fixes", response_model=list[HcRemediationRow])
 def my_fix_queue(
     db: Session = Depends(get_db),
     user: User = Depends(require_access(F.FIX_QUEUE, "view")),
 ):
-    """Every open fix routed to the signed-in owner's role."""
-    return hc.owner_queue(db, user)
+    """Every site this person's team has to fix."""
+    return hc_fixes.team_queue(db, user)
+
+
+@router.get("/my/fixes/home", response_model=HcFixHome)
+def my_fixes_home(
+    db: Session = Depends(get_db),
+    user: User = Depends(require_access(F.FIX_QUEUE, "view")),
+):
+    """The team's totals and its ten oldest sites, for their Home."""
+    oldest = sorted(hc_fixes.team_queue(db, user), key=lambda r: (r["opened_at"], r["id"]))
+    return {"totals": hc_fixes.team_totals(db, user), "sites": oldest[:10]}
+
+
+@router.get("/my/fixes/history", response_model=list[HcTeamHistoryRow])
+def my_fixes_history(
+    db: Session = Depends(get_db),
+    user: User = Depends(require_access(F.FIX_QUEUE, "view")),
+):
+    """Every site the team resolved or passed on, newest first."""
+    return hc_fixes.team_history(db, user)
+
+
+def _load_fix(db: Session, user: User, remediation_id: int, *, to_read: bool = False, lock: bool = False) -> HcRemediation:
+    """A problem its team, the PM or the assignment owner works on. Reading also
+    takes a team that passed it on. Locked while one of them answers, so the
+    second of two people hears that it has moved."""
+    stmt = select(HcRemediation).where(HcRemediation.id == remediation_id)
+    fix = db.scalars(stmt.with_for_update().execution_options(populate_existing=True) if lock else stmt).one_or_none()
+    if fix is None:
+        raise HTTPException(404, "Fix not found")
+    is_theirs = hc_fixes.worked_by(db, user, fix) if to_read else (
+        user.role.is_category_owner and fix.owner_role_id == user.role_id)
+    if is_theirs:
+        return fix
+    # An open page of a team whose site has moved since says what happened.
+    if hc_fixes.worked_by(db, user, fix):
+        raise HTTPException(409, "This site has left your queue. Refresh the page.")
+    if not moves_problem_sites(user, db, "view" if to_read else "edit"):
+        raise HTTPException(403, "This fix is not assigned to your team")
+    user.assigns_everywhere = is_assignment_owner(user, db)
+    if fix.work_item_id not in set(db.scalars(visible_work_item_ids(user, db).where(WorkItem.id == fix.work_item_id))):
+        raise HTTPException(404, "Fix not found")
+    return fix
+
+
+@router.get("/fixes/{remediation_id}/journey", response_model=HcJourney)
+def fix_journey(
+    remediation_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """Who had this site, person by person, with the date and the comment, and
+    who has it now."""
+    return hc_fixes.journey(db, _load_fix(db, user, remediation_id, to_read=True))
 
 
 @router.post("/fixes/{remediation_id}/close")
@@ -711,21 +775,17 @@ def close_fix(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    """Owner marks their fix done.
-
-    Closing the last open fix on a site is what returns it to the basket for
-    re-check, so this endpoint is the hinge of the whole loop.
-    """
-    rem = db.get(HcRemediation, remediation_id)
-    if rem is None:
-        raise HTTPException(404, "Fix not found")
-    _assert_may_work_fix(user, rem)
-
+    """Resolved. From its team it waits for the PM or the assignment owner to
+    confirm; from them it is final, and when it was the site's last open
+    problem, the site goes back to the health check assignment."""
+    rem = _load_fix(db, user, remediation_id, lock=True)
     try:
-        hc.close_remediation(db, remediation=rem, note=payload.note, user=user)
+        move = hc_fixes.resolve(db, rem, payload.note, user)
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from None
 
+    if move is not None:
+        return {**_moved(db, user, rem, move), "returned_to_basket": False}
     returned = hc.returns_to_basket(rem.task)
     record_audit(
         db, user_id=user.id, action=audit_actions.UPDATED,
@@ -737,68 +797,132 @@ def close_fix(
     return {"status": "ok", "returned_to_basket": returned}
 
 
-@router.post("/fixes/{remediation_id}/reroute")
-def request_reroute(
-    remediation_id: int,
-    payload: HcRerouteRequest,
-    db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
-):
-    """Owner proposes that a fix belongs to a different category."""
-    rem = db.get(HcRemediation, remediation_id)
-    if rem is None:
-        raise HTTPException(404, "Fix not found")
-    _assert_may_work_fix(user, rem)
+def _tell_about_move(db: Session, fix: HcRemediation, move: HcFixMove) -> None:
+    site = fix.task.work_item.site.site_code if fix.task.work_item and fix.task.work_item.site else fix.work_item_id
+    notice = {"type": "ProblemSiteMoved", "entity_type": "WorkItem", "entity_id": fix.work_item_id}
+    if move.kind not in (HcFixMove.ASKED, HcFixMove.FIXED):
+        if fix.owner_role is not None:
+            notify_roles(db, role_names=[fix.owner_role.name], message=f"{site} was sent to your team: {fix.category.name}", **notice)
+        return
+    message = (f"{site} is fixed by {fix.category.name}: confirm it" if move.kind == HcFixMove.FIXED
+               else f"{site} waits for you: no team could be named ({move.comment})")
+    notify_roles(db, role_names=[PM], message=message, **notice)
+    owner = assignment_owner.owner(db)
+    if owner is not None and owner.active:
+        notify(db, user_id=owner.id, message=message, **notice)
 
-    try:
-        hc.propose_reroute(
-            db,
-            remediation=rem,
-            to_category_name=payload.to_category,
-            reason=payload.reason,
-            user=user,
-        )
-    except ValueError as exc:
-        raise HTTPException(400, str(exc)) from None
 
+def _moved(db: Session, user: User, fix: HcRemediation, move: HcFixMove) -> dict:
+    to = None if move.kind in (HcFixMove.ASKED, HcFixMove.FIXED) else fix.category.name
     record_audit(
         db, user_id=user.id, action=audit_actions.SUBMITTED,
         module="HealthCheck", entity_type="HcRemediation",
-        entity_id=rem.id, new_value={"reroute_to": payload.to_category},
+        entity_id=fix.id, new_value={"moved": move.kind, "moved_to": to, "comment": move.comment},
     )
+    _tell_about_move(db, fix, move)
     db.commit()
-    return {"status": "ok"}
+    return {"status": "ok", "to": to}
 
 
-@router.post("/fixes/{remediation_id}/reroute/decide")
-def decide_reroute(
+@router.post("/fixes/{remediation_id}/pass")
+def pass_fix(
     remediation_id: int,
-    payload: HcRerouteDecision,
+    payload: HcFixPass,
     db: Session = Depends(get_db),
-    user: User = Depends(require_access(F.HC_PROBLEMATIC, "edit")),
+    user: User = Depends(require_access(F.FIX_QUEUE, "edit")),
 ):
-    """PM or Coordinator approves or rejects a proposed re-route.
-
-    The Coordinator was excluded here while being trusted to choose the
-    category in the first place, which is the larger decision. Adjudicating a
-    team's objection to that choice belongs to the same authority.
-    """
-    rem = db.get(HcRemediation, remediation_id)
-    if rem is None:
-        raise HTTPException(404, "Fix not found")
+    """"Not my area": straight to the team they choose, or to the PM and the
+    assignment owner for "Other" (UEP-130)."""
+    fix = _load_fix(db, user, remediation_id, lock=True)
     try:
-        hc.decide_reroute(db, remediation=rem, approve=payload.approve, user=user)
+        move = hc_fixes.pass_on(db, fix, payload.to_category, payload.reason, user)
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from None
+    return _moved(db, user, fix, move)
 
-    record_audit(
-        db, user_id=user.id,
-        action=audit_actions.APPROVED if payload.approve else audit_actions.REJECTED,
-        module="HealthCheck", entity_type="HcRemediation",
-        entity_id=rem.id, new_value={"reroute_approved": payload.approve},
-    )
+
+@router.post("/fixes/{remediation_id}/send")
+def send_fix(
+    remediation_id: int,
+    payload: HcFixSend,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_problem_sites("edit")),
+):
+    """The PM or the assignment owner sends a problem to any team."""
+    fix = _load_fix(db, user, remediation_id, lock=True)
+    try:
+        move = hc_fixes.send(db, fix, payload.to_category, payload.comment, user)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from None
+    return _moved(db, user, fix, move)
+
+
+# ---------------- The file of a whole site ----------------
+@router.put("/tasks/{task_id}/file", response_model=HcSiteFile)
+def put_site_file(
+    task_id: int,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    user: User = Depends(require_access(F.FIELD_RESULTS, "edit")),
+):
+    """One file for the whole site, if the contractor wants to add one. It can
+    be added or replaced until the result is reviewed (UEP-130)."""
+    task = _own_task_for_file(db, user, task_id)
+    name = evidence_store.safe_filename(file.filename or "")
+    try:
+        if name.rsplit(".", 1)[-1].lower() not in SITE_FILE_TYPES:
+            raise evidence_store.EvidenceError("Add a PDF, ZIP, JPG or Excel file.")
+        stored = evidence_store.store(db, name, evidence_store.read_capped(file.file))
+    except evidence_store.EvidenceError as exc:
+        raise HTTPException(400, str(exc)) from None
+    task.file_sha256, task.file_path = stored["sha256"], stored["stored_path"]
+    task.file_name, task.file_size = name, stored["size_bytes"]
+    record_audit(db, user_id=user.id, action=audit_actions.SUBMITTED, module="HealthCheck",
+                 entity_type="HcTask", entity_id=task.id, new_value={"file": name})
     db.commit()
-    return {"status": "ok"}
+    return task.file
+
+
+@router.delete("/tasks/{task_id}/file", status_code=204)
+def remove_site_file(
+    task_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_access(F.FIELD_RESULTS, "edit")),
+):
+    task = _own_task_for_file(db, user, task_id)
+    task.file_sha256 = task.file_path = task.file_name = task.file_size = None
+    db.commit()
+
+
+def _own_task_for_file(db: Session, user: User, task_id: int) -> HcTask:
+    _check_own_tab(user)
+    task = _load_task(db, user, task_id)
+    if task.reviewed_at is not None:
+        raise HTTPException(409, "This result is already reviewed, so its file can't be changed.")
+    return task
+
+
+@router.get("/tasks/{task_id}/file")
+def get_site_file(
+    task_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """The contractor, the people who review, and the team that has or had the
+    site. A team sees a task through its fix, not through a province."""
+    task = db.get(HcTask, task_id)
+    if task is None or task.file_sha256 is None:
+        raise HTTPException(404, "This site has no file")
+    if not any(hc_fixes.worked_by(db, user, fix) for fix in task.remediations):
+        user.assigns_everywhere = is_assignment_owner(user, db)
+        _load_task(db, user, task_id)
+    try:
+        content = evidence_store.read(db, task.file_path)
+    except evidence_store.FileMissing:
+        raise HTTPException(404, "The file is not in UEP any more") from None
+    return Response(content=content, media_type=evidence_store.media_type_for(task.file_path), headers={
+        "Content-Disposition": f"attachment; filename*=UTF-8''{quote(task.file_name or 'file')}",
+        "X-Content-Type-Options": "nosniff"})
 
 
 @router.get("/sites/history", response_model=SiteHistoryPage)
@@ -862,21 +986,6 @@ def site_history(
     _assert_site_in_scope(db, user, work_item_id)
     return hc.site_history(db, work_item_id, with_start=start,
                            for_contractor=user.role.name == CONTRACTOR)
-
-
-def _assert_may_work_fix(user: User, rem: HcRemediation) -> None:
-    """Only the owning role, or a PM/Coordinator acting on their behalf.
-
-    Coordinator joins PM here for the same reason as everywhere else in this
-    module: the two roles are peers over this lifecycle, and a rule that lets
-    one of them close a fix on an owner's behalf but not the other is a
-    difference nobody chose.
-    """
-    if user.role.name in (ADMIN, PM, COORDINATOR):
-        return
-    if user.role.is_category_owner and rem.owner_role_id == user.role_id:
-        return
-    raise HTTPException(403, "This fix is not assigned to your team")
 
 
 @router.get("/assignments/{assignment_id}/template")

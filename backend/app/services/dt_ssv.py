@@ -46,13 +46,14 @@ def site_villages(db: Session, wi: WorkItem) -> dict[int, Village]:
 def report_villages(db: Session, work_item_ids: Iterable[int]) -> dict[int, dict[int, Village]]:
     """work item -> the villages that need a report: its target (هدف) villages,
     one per village code. A site without a target village needs one for each of
-    its villages. The forms list these and the server asks for the same ones."""
+    its villages. A repeat drive test asks only for the villages it is about
+    (UEP-130). The forms list these and the server asks for the same ones."""
     found: dict[int, list[Village]] = {}
     for v in db.execute(select(Village).where(Village.work_item_id.in_(list(work_item_ids)), Village.deleted_at.is_(None))).scalars():
         found.setdefault(v.work_item_id, []).append(v)
     out = {}
     for work_item_id, villages in found.items():
-        targets = [v for v in villages if cpm_columns.is_pure_target(v.target_classification)] or villages
+        targets = [v for v in villages if v.awaiting_test] or [v for v in villages if cpm_columns.is_pure_target(v.target_classification)] or villages
         one_each = one_per_village([(v.id, v.work_item_id, v.village_code, v) for v in targets])
         out[work_item_id] = {row[0]: row[3] for row in sorted(one_each, key=lambda r: (r[2] or "", r[0]))}
     return out

@@ -17,6 +17,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    false,
     text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -118,6 +119,10 @@ class WorkItem(Base):
     lifecycle_stage: Mapped[int | None] = mapped_column(SmallInteger)
     lifecycle_stage_since: Mapped[date | None] = mapped_column(Date)
 
+    # UEP-130: villages CPM added after the drive test are being tested. The site
+    # stays DT done with its first date; the second test is a RepeatDriveTest.
+    repeat_test_open: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false(), nullable=False)
+
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     site: Mapped[Site] = relationship(back_populates="work_items")
@@ -204,6 +209,10 @@ class Village(Base):
         String(20), default="NotFiled", server_default="NotFiled",
         nullable=False, index=True,
     )
+
+    # UEP-130: waits for its site's repeat drive test, so it is not
+    # drive-tested yet although the site is.
+    awaiting_test: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false(), nullable=False)
 
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # When the CPM import first stored this village (UEP-14 §4). A village
@@ -397,6 +406,49 @@ class DriveTestEvidence(Base):
     report_check: Mapped[dict | None] = mapped_column(JSON)
 
     drive_test: Mapped[DriveTest] = relationship(back_populates="evidence")
+
+
+class RepeatDriveTest(Base):
+    """A second drive test of a finished site, for the villages CPM added after
+    the first (UEP-130). The site stays drive tested and counts once; this row
+    is the record of the second one. At most one is open per site."""
+
+    __tablename__ = "repeat_drive_tests"
+    __table_args__ = (
+        Index("uq_repeat_drive_test_open", "work_item_id", unique=True,
+              postgresql_where=text("closed_at IS NULL"), sqlite_where=text("closed_at IS NULL")),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    work_item_id: Mapped[int] = mapped_column(
+        ForeignKey("work_items.id", ondelete="CASCADE"), nullable=False, index=True)
+    opened_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    villages_before: Mapped[int] = mapped_column(Integer, nullable=False)
+    #: The first drive test: its day and who did it. They decide the PO.
+    first_test_on: Mapped[date | None] = mapped_column(Date)
+    first_contractor_id: Mapped[int | None] = mapped_column(ForeignKey("contractors.id"))
+    #: Closed with ``drive_test_id`` once approved; without one when it was
+    #: called off, because CPM took the villages back.
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    second_test_on: Mapped[date | None] = mapped_column(Date)
+    contractor_id: Mapped[int | None] = mapped_column(ForeignKey("contractors.id"))
+    drive_test_id: Mapped[int | None] = mapped_column(ForeignKey("drive_tests.id"))
+
+    villages: Mapped[list[RepeatDriveTestVillage]] = relationship(
+        lazy="selectin", cascade="all, delete-orphan")
+
+
+class RepeatDriveTestVillage(Base):
+    """One village of a repeat drive test."""
+
+    __tablename__ = "repeat_drive_test_villages"
+
+    repeat_id: Mapped[int] = mapped_column(
+        ForeignKey("repeat_drive_tests.id", ondelete="CASCADE"), primary_key=True)
+    village_id: Mapped[int] = mapped_column(
+        ForeignKey("villages.id", ondelete="CASCADE"), primary_key=True)
+    #: CPM listed it as Aghmari before: part of the first job, so no new PO.
+    was_aghmari: Mapped[bool] = mapped_column(Boolean, nullable=False)
 
 
 class DriveTestReport(Base):

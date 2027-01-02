@@ -31,7 +31,7 @@ def _places(s: S.Status) -> Places:
 
 def _drive_test(v: F.VillageNow, place: S.Place | None, own: bool) -> tuple[str, str | None]:
     if place is None:
-        return (DONE if v.site.dt_done else NOT_ON_AIR), None
+        return (DONE if v.dt_done else NOT_ON_AIR), None
     if own:
         return _OWN_DT_STATES[place.state], None
     return _DT_STATES[place.state], place.labels

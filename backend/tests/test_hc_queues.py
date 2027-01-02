@@ -345,36 +345,32 @@ def test_remediation_board_holds_a_fix_until_the_owner_closes_it(client):
         f"/api/v1/hc/fixes/{fix['id']}/close", headers=_h(client, "power"),
         json={"note": "Battery replaced"},
     )
+    assert next(r for r in _queue(client, "remediations") if r["site_code"] == code)["to_confirm"] is True
+    client.post(f"/api/v1/hc/fixes/{fix['id']}/close", headers=_h(client, "pm"), json={})
     assert code not in _codes(_queue(client, "remediations"))
 
 
-def test_reroutes_holds_a_dispute_until_it_is_decided(client):
+def test_a_problem_with_no_team_waits_for_the_pm(client):
     wi_id, code = _fresh_site()
     task_id = _assign_hc(client, wi_id)
     _submit(client, task_id, ok=False)
     _review(client, task_id, [POWER])
 
-    fix = next(r for r in _queue(client, "remediations") if r["site_code"] == code)
-    assert code not in _codes(_queue(client, "reroutes"))
+    def row():
+        return next(r for r in _queue(client, "remediations") if r["site_code"] == code)
 
-    client.post(
-        f"/api/v1/hc/fixes/{fix['id']}/reroute", headers=_h(client, "power"),
-        json={"to_category": PLANNING, "reason": "This is a planning issue"},
-    )
-
-    rows = _queue(client, "reroutes")
-    dispute = next(r for r in rows if r["site_code"] == code)
-    assert dispute["from_category"] == POWER
-    assert dispute["to_category"] == PLANNING
-    assert dispute["reason"] == "This is a planning issue"
-
-    # A Coordinator may decide it — they choose the category in the first place.
-    r = client.post(
-        f"/api/v1/hc/fixes/{fix['id']}/reroute/decide",
-        headers=_h(client, "coord"), json={"approve": True},
-    )
+    fix = row()
+    assert fix["with_pm"] is False
+    r = client.post(f"/api/v1/hc/fixes/{fix['id']}/pass", headers=_h(client, "power"),
+                    json={"to_category": None, "reason": "Nobody's area"})
     assert r.status_code == 200, r.text
-    assert code not in _codes(_queue(client, "reroutes"))
+    assert row()["with_pm"] is True and row()["moved_why"] == "Nobody's area"
+
+    # A coordinator who was not chosen in Admin does not decide it (UEP-130).
+    body = {"to_category": PLANNING}
+    assert client.post(f"/api/v1/hc/fixes/{fix['id']}/send", headers=_h(client, "coord"), json=body).status_code == 403
+    assert client.post(f"/api/v1/hc/fixes/{fix['id']}/send", headers=_h(client, "pm"), json=body).status_code == 200
+    assert row()["with_pm"] is False and row()["category"] == PLANNING
 
 
 # ---------------- drive test ----------------
@@ -659,7 +655,7 @@ def test_counts_match_the_lists_behind_them(client):
     """A badge that disagrees with its list teaches people to ignore badges."""
     counts = _counts(client)
     assert counts["remediation"] == len(_queue(client, "remediations"))
-    assert counts["reroutes"] == len(_queue(client, "reroutes"))
+    assert counts["reroutes"] == sum(r["with_pm"] for r in _queue(client, "remediations"))
     assert counts["dt_assignment"] == len(_queue(client, "dt-assignment"))
     assert counts["dt_in_progress"] == len(_queue(client, "dt-in-progress"))
     assert counts["dt_review"] == len(_queue(client, "dt-review"))

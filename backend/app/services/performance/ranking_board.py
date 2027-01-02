@@ -137,7 +137,7 @@ def approval_of(village: F.VillageNow, work: str) -> tuple[bool, date | None]:
 def _items(work: str, facts: F.Facts, assigned: dict[int, date | None], who) -> list[Item]:
     if work == WORK_DT:
         return [Item(s, s.dt_done, s.dt_day, assigned[s.id], who(s)) for s in facts.sites if s.contractor]
-    return [Item(v, *approval_of(v, work), v.site.dt_day, who(v)) for v in facts.villages if v.site.dt_done]
+    return [Item(v, *approval_of(v, work), v.dt_day, who(v)) for v in facts.villages if v.dt_done]
 
 
 @dataclass(frozen=True, slots=True)

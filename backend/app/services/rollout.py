@@ -152,7 +152,7 @@ def _approvals(villages: list[F.VillageNow], region_of: dict[str, str]) -> dict:
 
     for v in villages:
         fa = v.site.province_fa
-        if fa is None or not v.site.dt_done:
+        if fa is None or not v.dt_done:
             continue
         add(provinces, fa, kpi.province_label(fa), v)
         if region := region_of.get(fa):

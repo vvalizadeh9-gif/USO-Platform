@@ -514,7 +514,7 @@ def _build_history(b, province, drive, people):
             fix = b.add(HcRemediation(hc_task_id=t.id, work_item_id=wi.id,
                                       problem_category_id=category.id, status="Fixed",
                                       opened_at=day(start + 2), closed_at=day(start + 3), closed_by=staff.id))
-            b.audit(staff, "SUBMITTED", "HcRemediation", fix.id, {"reroute_to": "Temp Power"}, day(start + 2, 12))
+            b.audit(staff, "SUBMITTED", "HcRemediation", fix.id, {"moved": "PASSED", "moved_to": "Temp Power"}, day(start + 2, 12))
         else:  # uploaded in the assignment's Excel file
             b.audit(sc, "UPDATED", "HcAssignment", a.id, {"bulk_applied": 1}, day(start + 1))
 

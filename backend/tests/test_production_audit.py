@@ -183,13 +183,12 @@ def test_a_fix_moves_to_a_team_that_already_closed_one(client, pm, field):
                                owner_role_id=first.owner_role_id, status="Fixed", opened_at=NOW, closed_at=NOW)
         moving = HcRemediation(hc_task_id=task.id, work_item_id=field["site"], problem_category_id=second.id,
                                owner_role_id=second.owner_role_id, status="Open", opened_at=NOW,
-                               due_at=NOW + timedelta(days=3), reroute_to_category_id=first.id,
-                               reroute_reason="Theirs", reroute_at=NOW)
+                               due_at=NOW + timedelta(days=3))
         db.add_all([closed, moving])
         db.commit()
-        closed_id, moving_id, target = closed.id, moving.id, first.id
+        closed_id, moving_id, target, name = closed.id, moving.id, first.id, first.name
 
-    moved = client.post(f"/api/v1/hc/fixes/{moving_id}/reroute/decide", headers=pm, json={"approve": True})
+    moved = client.post(f"/api/v1/hc/fixes/{moving_id}/send", headers=pm, json={"to_category": name})
     assert moved.status_code == 200, moved.text
     with SessionLocal() as db:
         assert db.get(HcRemediation, moving_id).problem_category_id == target

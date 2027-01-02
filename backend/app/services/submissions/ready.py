@@ -24,7 +24,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass
 from datetime import date, datetime
 
-from sqlalchemy import exists, func, select
+from sqlalchemy import exists, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.models.reference import User
@@ -35,7 +35,7 @@ from app.models.submission import (
     REASON_RESEND,
     SubmissionItem,
 )
-from app.models.workitem import DriveTest, Village, WorkItem
+from app.models.workitem import DriveTest, RepeatDriveTest, Village, WorkItem
 from app.services.mojri_tracker import match_key
 from app.services.submissions import package, scope, sightings
 
@@ -93,11 +93,31 @@ def approved_in_app(db: Session, work_item_ids: set[int]) -> set[int]:
         db.execute(
             select(DriveTest.work_item_id).where(
                 DriveTest.work_item_id.in_(work_item_ids),
-                DriveTest.is_active.is_(True),
+                # The first test of a site with a repeat test is not active
+                # any more, but what it approved stays approved (UEP-130).
+                or_(DriveTest.is_active.is_(True),
+                    DriveTest.work_item_id.in_(select(RepeatDriveTest.work_item_id))),
                 DriveTest.status == APPROVED,
             )
         ).scalars()
     )
+
+
+def _only_repeated(db: Session, work_item_ids: set[int]) -> dict[int, set[int]]:
+    """Sites whose first drive test is known from CPM alone: UEP approved the
+    villages of their repeat tests, and no others."""
+    repeats = db.scalars(select(RepeatDriveTest).where(
+        RepeatDriveTest.work_item_id.in_(work_item_ids), RepeatDriveTest.drive_test_id.isnot(None))).all()
+    if not repeats:
+        return {}
+    first = set(db.scalars(select(DriveTest.work_item_id).where(
+        DriveTest.work_item_id.in_({r.work_item_id for r in repeats}), DriveTest.status == APPROVED,
+        DriveTest.id.not_in({r.drive_test_id for r in repeats}))))
+    out: dict[int, set[int]] = defaultdict(set)
+    for r in repeats:
+        if r.work_item_id not in first:
+            out[r.work_item_id] |= {v.village_id for v in r.villages}
+    return out
 
 
 def _with_active_items(db: Session, work_item_ids: set[int]) -> set[int]:
@@ -142,6 +162,8 @@ def ready_villages(db: Session, user: User) -> list[ReadyVillage]:
     # UEP-63: counted = the Mojri tracker lists it as sent, so never Ready.
     rows = [r for r in rows if r.counted is None and (r.work_item_id in in_uep or not UEP_ONLY)]
     sites = {r.work_item_id for r in rows}
+    only = _only_repeated(db, sites) if UEP_ONLY else {}
+    rows = [r for r in rows if r.work_item_id not in only or r.village_id in only[r.work_item_id]]
     resent = _resent(db, [r.village_id for r in rows])
     sighted = sightings.known_keys(db)
     new_dt_sites = (in_uep & sites) - _with_active_items(db, sites)

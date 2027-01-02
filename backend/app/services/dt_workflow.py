@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session, selectinload
 from app.models.health_check import HcAssignment, HcTask, HcTaskVillage
 from app.models.reference import Contractor, User
 from app.models.workitem import Assignment, AssignmentVillage, DriveTest, Site, Village, WorkItem
-from app.services import pipeline
+from app.services import pipeline, repeat_tests
 from app.services.action_queues import sla
 from app.services.tech_parser import parse_technologies
 from app.services.visibility import visible_work_item_ids
@@ -92,10 +92,16 @@ def record_assignment_villages(db: Session, assignment: Assignment, only: list[i
 
 def new_village_ids(db: Session, work_item_ids) -> dict[int, list[int]]:
     """Per site: villages no DT assignment has covered yet that CPM added
-    after the site's first DT assignment (UEP-14 §4)."""
+    after the site's first DT assignment (UEP-14 §4). For a site with an open
+    repeat drive test, the villages of that test (UEP-130)."""
     ids = set(work_item_ids)
     if not ids:
         return {}
+    repeats = {wi_id: [v.village_id for v in r.villages] for wi_id, r in repeat_tests.open_of(db, ids).items()}
+    return {**_added_since_assigned(db, ids - set(repeats)), **repeats}
+
+
+def _added_since_assigned(db: Session, ids: set[int]) -> dict[int, list[int]]:
     first_assigned: dict[int, datetime] = {}
     for wi_id, at in db.execute(
         select(Assignment.work_item_id, Assignment.assigned_at).where(
@@ -302,6 +308,7 @@ def batch_detail(db: Session, user: User, assignment: HcAssignment) -> dict:
                     x.reason_category for x in t.technologies
                     if x.result == "NotNormal" and x.reason_category
                 }),
+                "file": t.file,
                 "submitted_at": sla.as_datetime(t.completed_at),
                 "hours_taken": hours,
                 "late": hours is not None and hours > sla_hours,
@@ -365,6 +372,9 @@ def tests_list(
     contractors = _names(db, Contractor, [a.contractor_id for wi in items for a in wi.assignments])
     users = _names(db, User, [a.assigned_by for wi in items for a in wi.assignments])
 
+    from app.services import dt_assignment_history
+
+    numbers = dt_assignment_history.codes(db)
     buckets: dict[str, list[dict]] = {t: [] for t in TEST_TABS}
     for wi in items:
         active = [a for a in wi.assignments if a.is_active]
@@ -396,7 +406,7 @@ def tests_list(
             "province": site.province.name if site and site.province else None,
             "contractor_id": assignment.contractor_id,
             "contractor": contractors.get(assignment.contractor_id),
-            "batch": f"DT-{assignment.id}",
+            "batch": numbers.get(assignment.id) or f"DT-{assignment.id}",
             "round": assignment.round_no or 1,
             "aging_days": round(aging, 2) if aging is not None else None,
             "sla_days": days,
@@ -523,6 +533,8 @@ def reopen_for_new_villages(db: Session, wi: WorkItem) -> dict:
     wi.dt_status = None
     wi.dt_date_gregorian = None
     wi.dt_problem_category = None
+    # The whole site is tested again, so nothing is left for a repeat test.
+    repeat_tests.call_off(db, wi, whole_site=True)
     refresh_stage(wi)
     db.flush()
     return before

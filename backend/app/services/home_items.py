@@ -28,7 +28,7 @@ from app.core.access import is_assignment_owner
 from app.models.reference import User
 from app.services.action_queues import details, done, sla
 from app.services.action_queues.context import QueueContext
-from app.services.action_queues.registry import ASSIGN_PAGE, home_queues_for, owned_by
+from app.services.action_queues.registry import ASSIGN_PAGE, PROBLEM_SITES, home_queues_for, owned_by
 from app.services.action_queues.types import PM, PendingItem, QueueDefinition, SlaKind
 from app.services.home import NO_DONE_ROLES, require_home_role
 
@@ -139,7 +139,7 @@ def _build_rows(db: Session, user: User, queue: QueueDefinition) -> list[dict]:
     configured = sla.sla_days_by_queue(db, [queue.key])[queue.key]
     described = details.describe(db, queue.entity, [i.entity_id for i in items])
     window = sla.window_for(sla.due_soon_window(), queue.sla, configured, user.role.name)
-    anywhere = queue.key in ASSIGN_PAGE and is_assignment_owner(user, db)
+    anywhere = (queue.key in ASSIGN_PAGE or queue.key == PROBLEM_SITES) and is_assignment_owner(user, db)
     return [_row(i, queue, described[i.entity_id], configured, ctx.now, window, anywhere) for i in items]
 
 

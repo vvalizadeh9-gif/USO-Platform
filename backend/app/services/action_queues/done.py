@@ -29,7 +29,7 @@ from sqlalchemy.orm import Session
 from app.models.acceptance import CpmChangeRequest
 from app.models.acceptance_case import EVENT_FIXED, EVENT_RECOVERY_RETURNED, AcceptanceCaseEvent
 from app.models.acceptance_workflow import AUTHORITIES, AcceptanceSubmission
-from app.models.health_check import HcAssignment, HcRemediation, HcTask
+from app.models.health_check import HcAssignment, HcFixMove, HcRemediation, HcTask
 from app.models.coordinator_pip import PIP_APPROVED, CoordinatorPip
 from app.models.monthly_plan import ContractorMonthlyPlan
 from app.models.reference import User
@@ -77,6 +77,10 @@ RULES: tuple[DoneRule, ...] = (
     DoneRule("fixes_closed", frozenset({"hc_fixes"}), lambda u, since: [
         select(HcRemediation.id, HcRemediation.closed_at)
         .where(HcRemediation.closed_by == u.id, HcRemediation.closed_at >= since),
+        # A team's own "Resolved", which the PM confirms (UEP-130).
+        select(HcRemediation.id, HcFixMove.moved_at)
+        .join(HcFixMove, HcFixMove.hc_remediation_id == HcRemediation.id)
+        .where(HcFixMove.moved_by == u.id, HcFixMove.kind == HcFixMove.FIXED, HcFixMove.moved_at >= since),
     ], action="Fix closed", entity="remediation"),
     DoneRule("dt_assigned", frozenset({"dt_assign"}), lambda u, since: [
         select(Assignment.id, Assignment.assigned_at)

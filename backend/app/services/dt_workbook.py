@@ -9,7 +9,7 @@ were taken at the same moment.
 
 **Every figure comes from an existing service call.** ``DriveTestAnalytics``
 for the KPIs and breakdowns, ``dt_site_list`` for the site rows,
-``DriveTestAnalytics.scorecard`` for the ledger, ``hc_queues.remediations``
+``DriveTestAnalytics.scorecard`` for the ledger, ``hc_fixes.open_problems``
 for the open fixes. Nothing is counted a second time here, because a workbook
 that computes its own version of a dashboard figure is a workbook that will
 one day disagree with the dashboard, in a meeting, with no way to tell which
@@ -41,7 +41,7 @@ from openpyxl.utils import get_column_letter
 from sqlalchemy.orm import Session
 
 from app.core import jalali
-from app.services import dt_site_export, dt_site_list, hc_queues, pip_export
+from app.services import dt_site_export, dt_site_list, hc_fixes, pip_export
 from app.services import monthly_plan as plans
 from app.services.drive_test_analytics import DriveTestAnalytics, own_contractor_id
 
@@ -183,7 +183,7 @@ def _open_fixes(db: Session, user, province_name: str | None) -> list[dict]:
     differently-scoped query keeps the fixes in the file to the ones whose
     sites are in the file.
     """
-    rows = hc_queues.remediations(db, user)
+    rows = hc_fixes.open_problems(db, user)
     if province_name is None:
         return rows
     return [r for r in rows if r["province"] == province_name]
@@ -338,7 +338,7 @@ _FIX_COLUMNS = [
     ("Days open", 11, "days_open"),
     ("Due", 14, "due_shamsi"),
     ("Days late", 11, "days_late"),
-    ("Re-route pending", 17, "reroute"),
+    ("Waits for the PM", 17, "pm"),
 ]
 
 
@@ -356,7 +356,7 @@ def _fixes_sheet(ws, rows: list[dict]) -> None:
         values = {
             **row,
             "due_shamsi": jalali.format_shamsi(due.date()) if due else "",
-            "reroute": "Yes" if row.get("reroute_pending") else "No",
+            "pm": "Yes" if row["with_pm"] else "No",
         }
         for c, (_, _, key) in enumerate(_FIX_COLUMNS, start=1):
             cell = ws.cell(

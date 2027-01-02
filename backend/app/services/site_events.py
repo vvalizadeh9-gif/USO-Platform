@@ -41,7 +41,7 @@ from app.models.acceptance_workflow import (
     AcceptanceSubmission,
 )
 from app.models.data_import import ImportBatch
-from app.models.health_check import HcRemediation, HcTask
+from app.models.health_check import HcFixMove, HcRemediation, HcTask
 from app.models.record_correction import RecordCorrection
 from app.models.reference import Contractor, User
 from app.models.submission import BATCH_SENT, SubmissionBatch, SubmissionItem
@@ -244,17 +244,23 @@ def _review_event(f: _Facts, task: HcTask) -> Iterator[Event]:
 
 
 def _fix_events(f: _Facts, fix: HcRemediation, round_no: int) -> Iterator[Event]:
-    # A decided request to move is cleared from the fix; the audit log keeps it.
-    moves = f.audit.moves(fix)
-    for row in moves:
+    # Requests to move from before UEP-130 are in the audit log only.
+    known = [(m.moved_by, _aware(m.moved_at)) for m in fix.moves]
+    for row in f.audit.moves(fix):
+        if any(who == row.user_id and abs(at - _aware(row.created_at)) < timedelta(minutes=1) for who, at in known):
+            continue
         yield Event(_aware(row.created_at), BLOCK_CHECK, "move_asked", round_no, row.user_id,
                     detail=row.new_value["reroute_to"])
-    if fix.reroute_at is not None and not moves:
-        target = fix.reroute_to_category.name if fix.reroute_to_category else None
-        yield Event(_aware(fix.reroute_at), BLOCK_CHECK, "move_asked", round_no, fix.reroute_by,
-                    detail=target)
+    for move in fix.moves:
+        if move.kind == HcFixMove.FIXED:
+            yield Event(_aware(move.moved_at), BLOCK_CHECK, "fix_reported", round_no, move.moved_by,
+                        detail=move.from_category.name)
+            continue
+        asked = move.kind == HcFixMove.ASKED
+        yield Event(_aware(move.moved_at), BLOCK_CHECK, "move_asked" if asked else "moved", round_no, move.moved_by,
+                    detail="PM" if asked else move.to_category.name)
     if fix.closed_at is not None:
-        yield Event(_aware(fix.closed_at), BLOCK_CHECK, "fixed", round_no, fix.closed_by,
+        yield Event(_aware(fix.closed_at), BLOCK_CHECK, "fix_confirmed" if fix.moves and fix.moves[-1].kind == HcFixMove.FIXED else "fixed", round_no, fix.closed_by,
                     detail=fix.category.name if fix.category else None)
 
 
@@ -405,7 +411,8 @@ def _work_item(db: Session, user: User, work_item_id: int) -> WorkItem:
                 selectinload(HcTask.assignment),
                 selectinload(HcTask.remediations).options(
                     selectinload(HcRemediation.category),
-                    selectinload(HcRemediation.reroute_to_category),
+                    selectinload(HcRemediation.moves).options(
+                        selectinload(HcFixMove.to_category), selectinload(HcFixMove.from_category)),
                 ),
             ),
         )

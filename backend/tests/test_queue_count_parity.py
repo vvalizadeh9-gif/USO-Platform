@@ -56,7 +56,7 @@ def db():
 
 
 def _by_lists(db, user):
-    from app.services import hc_queues
+    from app.services import hc_fixes, hc_queues
     from app.services.health_check import get_basket
 
     basket = get_basket(db, user)
@@ -70,8 +70,8 @@ def _by_lists(db, user):
             if r["days_outstanding"] > hc_queues.HC_LATE_AFTER_DAYS
         ),
         "hc_review": hc_queues._hc_review_count(db, user),
-        "remediation": len(hc_queues.remediations(db, user)),
-        "reroutes": len(hc_queues.reroutes(db, user)),
+        "remediation": len(hc_fixes.open_problems(db, user)),
+        "reroutes": sum(r["with_pm"] for r in hc_fixes.open_problems(db, user)),
         "dt_assignment": len(hc_queues.dt_assignment(db, user)),
         "dt_in_progress": len(hc_queues.dt_in_progress(db, user)),
         "dt_review": len(hc_queues.dt_review(db, user)),

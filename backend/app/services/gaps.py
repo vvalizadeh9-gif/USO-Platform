@@ -204,7 +204,7 @@ def _grid(db: Session, only: Select | None = None) -> dict[tuple[str | None, str
     targets = kpi.target_values(db)
     approved = kpi.APPROVED
 
-    dt_done = WorkItem.dt_status.in_(done or [""])
+    dt_done = and_(WorkItem.dt_status.in_(done or [""]), Village.awaiting_test.is_(False))
 
     stmt: Select = (
         select(

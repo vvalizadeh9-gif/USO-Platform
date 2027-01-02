@@ -99,6 +99,11 @@ class HcTask(Base):
     import_batch_id: Mapped[int | None] = mapped_column(
         ForeignKey("import_batches.id"), index=True
     )
+    # UEP-130: one file for the whole site, if the contractor adds one.
+    file_sha256: Mapped[str | None] = mapped_column(String(64))
+    file_path: Mapped[str | None] = mapped_column(String(500))
+    file_name: Mapped[str | None] = mapped_column(String(255))
+    file_size: Mapped[int | None] = mapped_column(Integer)
 
     assignment: Mapped[HcAssignment] = relationship(back_populates="tasks")
     work_item = relationship("WorkItem", back_populates="hc_tasks")
@@ -108,6 +113,10 @@ class HcTask(Base):
     remediations: Mapped[list[HcRemediation]] = relationship(
         back_populates="task", lazy="selectin", cascade="all, delete-orphan"
     )
+
+    @property
+    def file(self) -> dict | None:
+        return {"name": self.file_name, "size": self.file_size} if self.file_sha256 else None
 
 
 class HcRemediation(Base):
@@ -166,27 +175,50 @@ class HcRemediation(Base):
     on_time: Mapped[bool | None] = mapped_column(Boolean)
     resolution_note: Mapped[str | None] = mapped_column(Text)
 
-    # "Not my area": the owner proposes a different category and gives a
-    # reason; a PM approves or rejects. Kept on the same row (rather than a
-    # separate table) so the proposal travels with the fix it disputes, and so
-    # a rejected proposal leaves an auditable trace instead of vanishing.
-    reroute_to_category_id: Mapped[int | None] = mapped_column(
-        ForeignKey("problem_categories.id")
-    )
-    reroute_reason: Mapped[str | None] = mapped_column(Text)
-    reroute_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
-    reroute_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-
     task: Mapped[HcTask] = relationship(back_populates="remediations")
     category = relationship("ProblemCategory", foreign_keys=[problem_category_id])
-    reroute_to_category = relationship(
-        "ProblemCategory", foreign_keys=[reroute_to_category_id]
-    )
     owner_role = relationship("Role")
+    moves: Mapped[list[HcFixMove]] = relationship(
+        cascade="all, delete-orphan", order_by="HcFixMove.id")
 
     @property
     def is_open(self) -> bool:
         return self.closed_at is None
+
+
+class HcFixMove(Base):
+    """A fix that went from one owner to the next (UEP-130): a team passed it
+    on, or the PM sent it. With the fix itself this is the site's journey."""
+
+    __tablename__ = "hc_fix_moves"
+
+    #: A team said "not my area" and chose the next team.
+    PASSED = "passed"
+    #: A team chose "Other": the PM and the assignment owner decide.
+    ASKED = "asked"
+    #: The PM or the assignment owner sent it to a team.
+    SENT = "sent"
+    #: The team resolved it: the PM or the assignment owner confirms.
+    FIXED = "fixed"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    hc_remediation_id: Mapped[int] = mapped_column(
+        ForeignKey("hc_remediations.id", ondelete="CASCADE"), nullable=False, index=True)
+    kind: Mapped[str] = mapped_column(String(10), nullable=False)
+    from_category_id: Mapped[int] = mapped_column(ForeignKey("problem_categories.id"), nullable=False)
+    from_role_id: Mapped[int | None] = mapped_column(ForeignKey("roles.id"), index=True)
+    to_category_id: Mapped[int] = mapped_column(ForeignKey("problem_categories.id"), nullable=False)
+    to_role_id: Mapped[int | None] = mapped_column(ForeignKey("roles.id"))
+    #: When the owner it leaves had got it.
+    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    moved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    moved_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    comment: Mapped[str | None] = mapped_column(Text)
+
+    from_category = relationship("ProblemCategory", foreign_keys=[from_category_id])
+    to_category = relationship("ProblemCategory", foreign_keys=[to_category_id])
+    from_role = relationship("Role", foreign_keys=[from_role_id])
+    to_role = relationship("Role", foreign_keys=[to_role_id])
 
 
 class HcTaskTechnology(Base):

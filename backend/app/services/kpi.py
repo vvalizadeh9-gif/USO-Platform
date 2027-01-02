@@ -47,7 +47,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 
 from fastapi import HTTPException, status
-from sqlalchemy import Select, case, func, select
+from sqlalchemy import Select, and_, case, func, select
 from sqlalchemy.orm import Session
 
 from app.core.access import KPI_TABS, Area, allows_any
@@ -495,7 +495,7 @@ def _village_aggregate(db: Session, scope: Scope | None) -> dict[str | None, Tot
             Province.name,
             func.count(Village.id),
             count_if(WorkItem.last_stage.in_(onair or [""])),
-            count_if(WorkItem.dt_status.in_(done or [""])),
+            count_if(and_(WorkItem.dt_status.in_(done or [""]), Village.awaiting_test.is_(False))),
             count_if(Village.ict_status == APPROVED),
             count_if(Village.ict_status == REJECTED),
             count_if(Village.cra_status == APPROVED),

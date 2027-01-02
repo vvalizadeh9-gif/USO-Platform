@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.core import jalali
 from app.models.reference import Contractor, User
-from app.models.workitem import Assignment, DriveTest, Site, WorkItem
+from app.models.workitem import Assignment, DriveTest, RepeatDriveTest, Site, WorkItem
 from app.services import pipeline
 from app.services.action_queues import sla
 from app.services.dt_workflow import DT_TEST_QUEUE, villages_of
@@ -41,7 +41,7 @@ _DECIDED = {"Approved": DONE, "Submitted": REVIEW, "Rejected": SENT_BACK, "Retur
 class _Given:
     """One site given to one contractor, with the rounds that followed."""
 
-    site: WorkItem
+    site: WorkItem | None
     first: Assignment
     last: Assignment
     until: datetime | None = None
@@ -51,10 +51,10 @@ class _Given:
         return sla.as_datetime(self.first.assigned_at)
 
 
-def _given(site: WorkItem) -> list[_Given]:
+def _given(site: WorkItem | None, rows: list[Assignment] | None = None) -> list[_Given]:
     """The site's assignments in order, each with its later rounds."""
     out: list[_Given] = []
-    for row in sorted(site.assignments, key=lambda a: a.id):
+    for row in sorted(site.assignments if rows is None else rows, key=lambda a: a.id):
         opened_by_send_back = (
             out and (row.round_no or 1) > (out[-1].last.round_no or 1)
             and row.contractor_id == out[-1].last.contractor_id
@@ -125,17 +125,46 @@ def _names(db: Session, column, ids: set[int | None]) -> dict[int, str]:
     return dict(db.execute(select(model.id, column).where(model.id.in_(ids - {None}))).all())
 
 
+def codes(db: Session) -> dict[int, str]:
+    """Every assignment's batch number. It comes from the whole batch, so the
+    PM, a coordinator of some provinces and the contractor read the same one."""
+    by_site: dict[int, list[Assignment]] = defaultdict(list)
+    for row in db.scalars(select(Assignment)):
+        by_site[row.work_item_id].append(row)
+    given = [(one, _Outcome(WAITING)) for rows in by_site.values() for one in _given(None, rows)]
+    return {
+        row_id: f"DT-{batch[0][0].first.id}"
+        for batch in _in_batches(given) for one, _ in batch for row_id in {one.first.id, one.last.id}
+    }
+
+
 def history(db: Session, user: User) -> list[dict]:
     """The batches, newest first, with the sites this person may see."""
+    return _batches(db, WorkItem.id.in_(visible_work_item_ids(user, db)))
+
+
+def mine(db: Session, user: User) -> list[dict]:
+    """The batches a contractor was given, without the sites that went back or
+    to another contractor since (UEP-130)."""
+    if user.contractor_id is None:
+        return []
+    return _batches(db, WorkItem.id.in_(
+        select(Assignment.work_item_id).where(Assignment.contractor_id == user.contractor_id)), user.contractor_id)
+
+
+def _batches(db: Session, scope, contractor_id: int | None = None) -> list[dict]:
     sites = db.execute(
         select(WorkItem)
-        .where(WorkItem.id.in_(visible_work_item_ids(user, db)), WorkItem.id.in_(select(Assignment.work_item_id)))
+        .where(scope, WorkItem.id.in_(select(Assignment.work_item_id)))
         .options(
             selectinload(WorkItem.site).selectinload(Site.province),
             selectinload(WorkItem.assignments), selectinload(WorkItem.drive_tests),
         )
     ).scalars()
     given = [(one, _outcome(one, i == 0)) for site in sites for i, one in enumerate(_given(site))]
+    if contractor_id is not None:
+        given = [(one, outcome) for one, outcome in given
+                 if one.first.contractor_id == contractor_id and outcome.state not in (RETURNED, MOVED)]
     batches = sorted(_in_batches(given), key=lambda batch: batch[0][0].at, reverse=True)[:MAX_BATCHES]
 
     firsts = [batch[0][0].first for batch in batches]
@@ -143,7 +172,21 @@ def history(db: Session, user: User) -> list[dict]:
     people = dict(db.execute(select(User.id, User.full_name).where(User.id.in_({a.assigned_by for a in firsts} - {None}))).all())
     villages = villages_of(db, {one.site.id for batch in batches for one, _ in batch})
     days = pipeline.sla_days_for(db, [DT_TEST_QUEUE])[DT_TEST_QUEUE]
-    return [_batch(batch, contractors, people, villages, days) for batch in batches]
+    numbers = codes(db)
+    again = _repeated(db, [one for batch in batches for one, _ in batch])
+    return [_batch(batch, contractors, people, villages, days, numbers, again) for batch in batches]
+
+
+def _repeated(db: Session, given: list[_Given]) -> set[int]:
+    """The assignments that were for villages CPM added to a tested site."""
+    opened: dict[int, list[tuple[datetime, datetime | None]]] = defaultdict(list)
+    for work_item_id, at, closed in db.execute(
+        select(RepeatDriveTest.work_item_id, RepeatDriveTest.opened_at, RepeatDriveTest.closed_at)
+        .where(RepeatDriveTest.work_item_id.in_({one.site.id for one in given}))
+    ):
+        opened[work_item_id].append((sla.as_datetime(at), sla.as_datetime(closed)))
+    return {one.first.id for one in given
+            if any(at <= one.at and (closed is None or one.at < closed) for at, closed in opened[one.site.id])}
 
 
 def _aging_days(at: datetime, outcomes: list[_Outcome]) -> int | None:
@@ -158,7 +201,8 @@ def _aging_days(at: datetime, outcomes: list[_Outcome]) -> int | None:
     return max((end - at).days, 0)
 
 
-def _batch(batch: list[tuple[_Given, _Outcome]], contractors: dict, people: dict, villages: dict, days: int | None) -> dict:
+def _batch(batch: list[tuple[_Given, _Outcome]], contractors: dict, people: dict, villages: dict, days: int | None,
+           numbers: dict[int, str], again: set[int]) -> dict:
     first = batch[0][0].first
     counts: dict[str, int] = defaultdict(int)
     for _, one in batch:
@@ -166,7 +210,7 @@ def _batch(batch: list[tuple[_Given, _Outcome]], contractors: dict, people: dict
     at = batch[0][0].at
     return {
         "id": first.id,
-        "code": f"DT-{first.id}",
+        "code": numbers[first.id],
         "contractor_id": first.contractor_id,
         "contractor": contractors.get(first.contractor_id),
         # Written by the CPM import: nobody in UEP assigned it.
@@ -177,6 +221,8 @@ def _batch(batch: list[tuple[_Given, _Outcome]], contractors: dict, people: dict
         "done": counts[DONE],
         "review": counts[REVIEW],
         "owed": sum(counts[state] for state in OWED),
+        # Some of it is a second test, for villages CPM added (UEP-130).
+        "from_cpm": any(one.first.id in again for one, _ in batch),
         "sites": sorted(({
             "work_item_id": one.site.id,
             "site_code": one.site.site.site_code if one.site.site else None,

@@ -1026,6 +1026,12 @@ class HcTechnologyOut(ORMModel):
     comment: str | None
 
 
+class HcSiteFile(BaseModel):
+    """The contractor's file for the whole site (UEP-130)."""
+    name: str
+    size: int
+
+
 class HcTaskOut(ORMModel):
     id: int
     work_item_id: int
@@ -1038,6 +1044,7 @@ class HcTaskOut(ORMModel):
     problem_categories: list[str] = []
     round_no: int = 1
     reviewed: bool = False
+    file: HcSiteFile | None = None
     technologies: list[HcTechnologyOut] = []
 
 
@@ -1060,34 +1067,19 @@ class HcReviewSubmit(BaseModel):
         return [self.problem_category] if self.problem_category else []
 
 
-class HcRemediationOut(BaseModel):
-    """One open fix in a category owner's queue."""
-    id: int
-    work_item_id: int
-    site_code: str | None = None
-    province: str | None = None
-    category: str | None = None
-    round_no: int = 1
-    technologies: list[str] = []
-    issue: str | None = None
-    days_open: int = 0
-    days_late: int = 0
-    due_at: datetime | None = None
-    also_waiting_on: list[str] = []
-    reroute_pending: bool = False
-
-
 class HcRemediationClose(BaseModel):
     note: str | None = None
 
 
-class HcRerouteRequest(BaseModel):
+class HcFixPass(BaseModel):
+    """"Not my area". No category is "Other": the PM and the assignment owner."""
+    to_category: str | None = None
+    reason: str = Field(min_length=1, max_length=1000)
+
+
+class HcFixSend(BaseModel):
     to_category: str
-    reason: str
-
-
-class HcRerouteDecision(BaseModel):
-    approve: bool
+    comment: str | None = Field(None, max_length=1000)
 
 
 # ---------- The active queues ----------
@@ -1143,33 +1135,107 @@ class HcInProgressRow(BaseModel):
     pending: list[HcPendingSite] = []
 
 
+class HcProblem(BaseModel):
+    technology: str
+    comment: str | None = None
+
+
 class HcRemediationRow(BaseModel):
+    """One problem that is not resolved yet: a team's queue, and the PM's view."""
     id: int
+    task_id: int
     work_item_id: int
     site_code: str | None = None
     province: str | None = None
     category: str | None = None
     owner_role: str | None = None
+    with_pm: bool = False
+    #: Its team resolved it, and it waits for the PM to confirm.
+    to_confirm: bool = False
+    #: The PM returned it to the team as not fixed yet.
+    sent_back: bool = False
     round_no: int = 1
     technologies: list[str] = []
+    problems: list[HcProblem] = []
     issue: str | None = None
+    # With whoever has it now, and since the first team got it.
     days_open: int = 0
     days_late: int = 0
+    total_days: int = 0
+    opened_at: datetime | None = None
     due_at: datetime | None = None
-    reroute_pending: bool = False
+    moves: int = 0
+    moved_by: str | None = None
+    moved_why: str | None = None
+    file: HcSiteFile | None = None
+    also_waiting_on: list[str] = []
 
 
-class HcRerouteRow(BaseModel):
-    id: int
+class HcFixTotals(BaseModel):
+    assigned: int
+    resolved: int
+    sent_on: int
+    basket: int
+    late: int
+    days_to_fix: float | None = None
+
+
+class HcFixHome(BaseModel):
+    """A fix team's Home: its totals and its ten oldest sites."""
+    totals: HcFixTotals
+    sites: list[HcRemediationRow]
+
+
+class HcFinishedFix(BaseModel):
+    id: str | int
+    fix_id: int
     work_item_id: int
     site_code: str | None = None
     province: str | None = None
-    from_category: str | None = None
-    to_category: str | None = None
-    reason: str | None = None
-    proposed_by: str | None = None
-    proposed_at: datetime | None = None
-    days_open: int = 0
+    category: str | None = None
+    received_at: datetime
+    finished_at: datetime
+    days: int
+    comment: str | None = None
+    next_check: str | None = None
+
+
+class HcTeamHistoryRow(HcFinishedFix):
+    resolved: bool
+    sent_to: str | None = None
+
+
+class HcProblemHistoryRow(HcFinishedFix):
+    owner_role: str | None = None
+    resolved_by: str | None = None
+    moves: int = 0
+
+
+class HcJourneyStep(BaseModel):
+    at: datetime | None = None
+    text: str
+    person: str | None = None
+    role: str | None = None
+    team: str | None = None
+    comment: str | None = None
+    kind: str = "step"
+
+
+class HcJourneyNow(BaseModel):
+    role: str | None = None
+    team: str | None = None
+    since: datetime | None = None
+    days: int = 0
+    days_late: int = 0
+    due_at: datetime | None = None
+
+
+class HcJourney(BaseModel):
+    """Who had the site, person by person, and who has it now."""
+    steps: list[HcJourneyStep]
+    now: HcJourneyNow | None = None
+    total_days: int = 0
+    file: HcSiteFile | None = None
 
 
 class DtAssignmentRow(BaseModel):
@@ -1190,6 +1256,11 @@ class DtAssignmentRow(BaseModel):
     # Villages CPM added after the site's drive test was assigned or done;
     # the site is back in Assign for those alone (UEP-14 §4).
     new_villages: int = 0
+    # UEP-130: a second test of a finished site, who did the first one, and
+    # whether that company needs a new PO for it.
+    repeat_test: bool = False
+    first_contractor_id: int | None = None
+    needs_po: bool = False
     villages: list[SiteVillage] = []
 
 
