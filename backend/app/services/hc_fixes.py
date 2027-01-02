@@ -17,7 +17,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.deps import PM
@@ -429,11 +429,11 @@ def _fix_steps(db: Session, task: HcTask, fix: HcRemediation, by) -> list[dict]:
 def count_open(db: Session, scoped) -> Counter:
     """How many problems are open, and how many wait for the PM."""
     rows = db.execute(
-        select(or_(Role.name == PM, False), func.count(HcRemediation.id))
+        select(Role.name, func.count(HcRemediation.id))
         .outerjoin(Role, HcRemediation.owner_role_id == Role.id)
-        .where(HcRemediation.closed_at.is_(None), HcRemediation.work_item_id.in_(scoped)).group_by(Role.name == PM))
+        .where(HcRemediation.closed_at.is_(None), HcRemediation.work_item_id.in_(scoped)).group_by(Role.name))
     out: Counter = Counter()
-    for is_pm, n in rows:
+    for owner, n in rows:
         out["all"] += n
-        out["with_pm"] += n if is_pm else 0
+        out["with_pm"] += n if owner == PM else 0
     return out
