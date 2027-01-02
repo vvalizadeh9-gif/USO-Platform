@@ -51,20 +51,19 @@ test('a site goes the whole way, and its history tells it', async ({ browser }) 
     await press(pm, 'Send 1 to problematic')
     await press(pm, 'Temp Power')
     await press(pm, 'Send 1 site')
-    await said(pm, 'sent to problematic: Temp Power')
+    await said(pm, 'sent to Temp Power')
   })
 
-  await test.step('the basket shows the category in the list and the words are one press away; it is fixed', async () => {
-    await pm.goto('/health-check?tab=remediation')
-    await expect(pm.locator('.wk-rows')).toContainText('Temp Power')
-    await expect(pm.locator('.wk-rows')).not.toContainText('No power on site')
+  await test.step('the list says who has it and the words are one press away; it is fixed', async () => {
+    await pm.goto('/health-check?tab=checks&view=teams')
+    await expect(pm.locator('.wk-rows')).toContainText('CPG Power')
     await press(pm, `History of ${SITE.site_code}`)
     await expect(pm.getByRole('dialog')).toContainText('4G: No power on site')
     await pm.keyboard.press('Escape')
-    await press(pm, /^Mark fixed for/)
-    await pm.getByLabel('What was done?').fill('Power is back')
-    await press(pm, 'Mark fixed')
-    await said(pm, 'fixed, back to a health check')
+    await press(pm, 'Mark resolved')
+    await pm.getByLabel(/^Comment/).fill('Power is back')
+    await press(pm, 'Mark resolved')
+    await said(pm, 'resolved, back to the health check assignment')
   })
 
   await test.step('it is checked again; the contractor sees what was wrong', async () => {
@@ -79,7 +78,7 @@ test('a site goes the whole way, and its history tells it', async ({ browser }) 
   })
 
   const sendTest = async (withZip) => {
-    await contractor.goto('/my-drive-tests')
+    await contractor.goto('/my-drive-tests?tab=todo')
     if (withZip) await contractor.getByLabel('Site ZIP file').setInputFiles({ name: 'site.zip', mimeType: 'application/zip', buffer: Buffer.from('x') })
     await expect(contractor.getByText('All 2 villages passed')).toBeVisible()
     await press(contractor, 'Pick a day')

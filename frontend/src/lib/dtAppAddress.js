@@ -17,8 +17,8 @@ export const PATHS = Object.freeze({ hc: '/health-check', dt: '/drive-test' })
 
 /** Every page with its views, the first of them the default. */
 const TABS = {
-  hc: { assign: ['', 'paste', 'history'], checks: ['decide', 'done'], remediation: ['all', 'moves', 'history'] },
-  dt: { assign: ['', 'paste', 'history'], tests: ['review', 'history'], history: ['sites', 'mine'] },
+  hc: { assign: ['', 'paste', 'history'], checks: ['decide', 'yours', 'teams', 'moved', 'done', 'fixed'] },
+  dt: { assign: ['', 'paste', 'history'], tests: ['review', 'history'], repeat: [''], history: ['sites', 'mine'] },
 }
 const DEFAULT_TAB = 'assign'
 
@@ -30,7 +30,7 @@ const OLD_TABS = {
     pool: { tab: 'assign' }, basket: { tab: 'assign' },
     running: GIVEN,
     review: { tab: 'checks', view: 'decide' }, results: { tab: 'checks', view: 'decide' },
-    reroutes: { tab: 'remediation', view: 'moves' },
+    remediation: { tab: 'checks', view: 'teams' }, reroutes: { tab: 'checks', view: 'yours' },
     history: { path: 'dt', tab: 'history', view: 'checks' },
     'dt-assign': { path: 'dt', tab: 'assign' }, 'dt-review': { path: 'dt', tab: 'tests', view: 'review' },
   },

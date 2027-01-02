@@ -16,6 +16,7 @@ import HomeOverview, { OverviewNote } from './home/HomeOverview'
 import HomeTopBar from './home/HomeTopBar'
 import RegionSummary from './home/RegionSummary'
 import SummaryCard from './home/SummaryCard'
+import { TeamNumbers, TeamSites, useTeamHome } from './home/TeamHome'
 import WorkCard from './home/WorkCard'
 import useHomeNews from './home/useHomeNews'
 import useHomeWaves from './home/useHomeWaves'
@@ -42,8 +43,8 @@ import '../styles/home.css'
  * - **region** (Regional manager): no numbers and no work cards -- they own
  *   no tasks -- but their region today, from Roles performance › My area, and
  *   the Insights pages listed as apps.
- * - **work** (the five problem-category owners): the standard Home, counting
- *   only their own items; with nothing waiting, one quiet line.
+ * - **work** (the five problem-category owners, UEP-130): their numbers, the ten
+ *   sites that wait longest and the way to the Fix queue. No apps.
  */
 
 /** A white card with one centred message: an error, or nothing to do. */
@@ -100,14 +101,11 @@ function WorkSection({ children, chip }) {
 }
 
 /** Unfiltered, a card shows its unfinished work; a filter shows its queues. */
-function WorkCards({ groups, progress, contractor, quiet, filter, news, onOpenQueue }) {
+function WorkCards({ groups, progress, contractor, filter, news, onOpenQueue }) {
   const summaries = filter ? null : progress
   // A card shows when it has a live queue, or unfinished work to count.
   const cards = groups.filter((g) => g.tickets.some((t) => t.count > 0)
     || (g.key !== 'plans' && hasUnfinished(summaries)))
-  if (cards.length === 0 && quiet) {
-    return <MessageCard><p data-testid="work-empty">Nothing is waiting on you.</p></MessageCard>
-  }
   if (cards.length === 0) {
     return (
       <MessageCard icon="checkmark--outline" title="You're all caught up">
@@ -128,7 +126,7 @@ function WorkCards({ groups, progress, contractor, quiet, filter, news, onOpenQu
 
 /** The page around either variant: the top bar,
  * the numbers when there are any, the work, the Apps list and the footer. */
-function HomeFrame({ user, scope, exportQueues = null, live, numbers, expand, busy, footer, children }) {
+function HomeFrame({ user, scope, exportQueues = null, live, numbers, expand, hasApps = true, busy, footer, children }) {
   const { apps } = useShell()
   const { logout } = useAuth()
   const [paused, togglePaused] = useHomeWaves()
@@ -142,7 +140,7 @@ function HomeFrame({ user, scope, exportQueues = null, live, numbers, expand, bu
         </HomeTopBar>
         {numbers}
         {children}
-        <AppsPanel user={user} expand={expand} />
+        {hasApps && <AppsPanel user={user} expand={expand} />}
         {footer}
       </div>
     </div>
@@ -189,6 +187,21 @@ function LinkedRegionHome({ user, footer }) {
   )
 }
 
+/** Home for a fix team (landing 'work'): a summary, and nothing to answer. */
+function TeamHome({ user, home, live, footer }) {
+  const { readAt } = useHomeData()
+  const team = useTeamHome(readAt)
+  let body = <section className="uh-work is-full"><CardsSkeleton /></section>
+  if (team.data) body = <TeamSites sites={team.data.sites} total={team.data.totals.basket} home={home} />
+  else if (team.error) body = <section className="uh-work is-full"><LoadError title="Your sites didn't load" onRetry={team.reload} /></section>
+  return (
+    <HomeFrame user={user} footer={footer} live={live} hasApps={false} busy={!team.data && !team.error}
+      numbers={team.data ? <TeamNumbers totals={team.data.totals} /> : <OverviewNote>{team.error ? "Your numbers didn't load" : 'Getting your numbers'}</OverviewNote>}>
+      {body}
+    </HomeFrame>
+  )
+}
+
 /** The app a ticket's page belongs to, for the panel's crumb. */
 function appNameOf(ticket) {
   const [path, search = ''] = ticket.url.split('?')
@@ -221,7 +234,7 @@ function useHomeInteractions() {
 }
 
 /** The numbers and the work, for each state of GET /me/home. */
-function homeParts({ user, data, error, reload, quiet, news, ui }) {
+function homeParts({ user, data, error, reload, news, ui }) {
   if (error === 'forbidden') {
     return {
       numbers: null,
@@ -251,7 +264,7 @@ function homeParts({ user, data, error, reload, quiet, news, ui }) {
     work: (
       <WorkSection chip={ui.filter && <FilterChip filter={ui.filter} onClear={ui.clearFilter} />}>
         <WorkCards groups={data.groups} progress={data.progress} contractor={user?.role?.name === 'Contractor'}
-          quiet={quiet} filter={ui.filter} news={news} onOpenQueue={ui.openQueue} />
+          filter={ui.filter} news={news} onOpenQueue={ui.openQueue} />
       </WorkSection>
     ),
   }
@@ -266,13 +279,16 @@ export default function Home() {
   const footer = <AppFooter data={data} failed={Boolean(error) && !data} />
   if (landing === 'region') return <RegionHome user={user} footer={footer} />
 
+  const live = data && readAt && <HomeLive readAt={readAt} news={news} />
+  if (landing === 'work') return <TeamHome user={user} home={data} live={live} footer={footer} />
+
   const canExport = can(user, FEATURE.EXPORTS)
   const mine = allTickets(data).filter((t) => t.holder === 'self' && t.count > 0)
-  const { numbers, work } = homeParts({ user, data, error, reload, quiet: landing === 'work', news, ui })
+  const { numbers, work } = homeParts({ user, data, error, reload, news, ui })
   return (
     <>
       <HomeFrame user={user} footer={footer} busy={!data && !error} numbers={numbers}
-        live={data && readAt && <HomeLive readAt={readAt} news={news} />}
+        live={live}
         exportQueues={data && canExport ? mine.map((t) => t.queue_key) : null}>
         {work}
       </HomeFrame>

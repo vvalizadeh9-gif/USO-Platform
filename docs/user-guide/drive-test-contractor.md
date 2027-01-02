@@ -8,8 +8,10 @@ you see your work, Explorer and Insights, and export lists ([phone.md](phone.md)
 - **Health check.** Choose a site, mark each technology *Normal* or *Not normal*
   (then say what is wrong), and *Send result*. For many sites, download the
   *Template* of the batch and *Upload results*. A site that was rejected before
-  shows what was wrong and what was fixed.
-- **Drive tests.** Choose a site and add its ZIP. When every village has passed,
+  shows what was wrong and what was fixed. You can add one file for the whole site,
+  such as a photo or a report: the fix team can download it.
+- **Drive tests** opens with your batches: number, date, how many sites, how many are
+  done. The number is the same as the PM's. Press one to see its sites, then choose a site and add its ZIP. When every village has passed,
   *Pick a day* and *Send for approval*. See below.
 - **After the drive test.** Open the site in Explorer: its journey shows when it
   went to ICT, the three letters with their number, date and PDF, and the days
@@ -18,6 +20,12 @@ you see your work, Explorer and Insights, and export lists ([phone.md](phone.md)
 
 The clock on a card opens the history of the site: every round, from the first
 health check to the submission.
+
+## A site that is tested again
+
+CPM can add villages to a site you already tested. The card says which ones, and
+whether a new PO is due. Send reports for the new villages only; the earlier ones
+are shown to read.
 
 ## The report of a village
 

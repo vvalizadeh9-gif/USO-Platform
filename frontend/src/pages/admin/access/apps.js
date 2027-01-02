@@ -7,7 +7,7 @@ const LIST = [
   { id: 'explorer', name: 'Explorer', icon: 'explorer', does: 'Every site and village, with its full record', tabs: [
     [['explorer', 'Sites and villages'], ['explorer_all_sites', 'Sites outside their provinces']]] },
   { id: 'drive', name: 'Drive test', icon: 'drive-test', does: 'Health checks and drive tests', tabs: [
-    [['hc_assign', 'Health check: assign'], ['hc_results', 'Health check: results'], ['dt_assignment', 'Drive test: assign'], ['dt_review', 'Drive test: review'], ['submissions', 'Submissions to ICT'], ['hc_problematic', 'Problematic'], ['dt_history', 'History']],
+    [['hc_assign', 'Health check: assign'], ['hc_results', 'Health check: results'], ['dt_assignment', 'Drive test: assign'], ['dt_review', 'Drive test: review'], ['submissions', 'Submissions to ICT'], ['hc_problematic', 'Health check: problem sites'], ['dt_history', 'History']],
     [['my_health_check', 'My health checks'], ['my_drive_tests', 'My drive tests'], ['my_submissions', 'My submissions'], ['fix_queue', 'Fix queue']],
     [['field_results', 'Send field results'], ['dt_evidence', 'Drive test files'], ['reassign_work', 'Move work to another contractor']]] },
   { id: 'acceptance', name: 'Acceptance', icon: 'acceptance', does: 'ICT and CRA acceptance of each village', tabs: [

@@ -28,6 +28,7 @@ from datetime import datetime, timezone
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
+from app.core.read_once import read_once
 from app.core import count_cache
 from app.models.data_import import SOURCE_IMPORT
 from app.models.health_check import HcAssignment, HcTask
@@ -914,10 +915,8 @@ def _active_drive_test_by_work_item(db: Session, user: User) -> dict[int, object
 
 
 def _contractor_names(db: Session) -> dict[int, str]:
-    return {
-        c.id: c.name
-        for c in db.execute(select(Contractor)).scalars().all()
-    }
+    return read_once(db, "contractor.names", lambda: dict(
+        db.execute(select(Contractor.id, Contractor.name)).tuples().all()))
 
 
 def _dt_contractor_by_work_item(

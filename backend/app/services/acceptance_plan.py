@@ -36,6 +36,7 @@ from datetime import datetime, timezone
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.read_once import read_once
 from app.core import jalali
 from app.models.acceptance_plan import (
     STREAM_ACCEPTANCE,
@@ -76,14 +77,14 @@ def get_current_target(
     target reads exactly what it always read.
     """
     _check_stream(stream)
-    return db.execute(
-        select(AcceptanceMonthlyTarget).where(
+    of_year = read_once(db, ("pip.targets", stream, year), lambda: {
+        t.shamsi_month: t for t in db.scalars(select(AcceptanceMonthlyTarget).where(
             AcceptanceMonthlyTarget.stream == stream,
             AcceptanceMonthlyTarget.shamsi_year == year,
-            AcceptanceMonthlyTarget.shamsi_month == month,
             AcceptanceMonthlyTarget.is_current.is_(True),
-        )
-    ).scalar_one_or_none()
+        ))
+    })
+    return of_year.get(month)
 
 
 def _next_version(db: Session, year: int, month: int, stream: str) -> int:
@@ -355,7 +356,9 @@ def scoped_village_pairs(
     count needs the work item to know whose village it is.
     """
     pairs: list[tuple] = []
-    for wi in acceptance_universe.load(db, user, programme=programme):
+    sites = read_once(db, ("acceptance.sites", user.id, programme),
+                      lambda: acceptance_universe.load(db, user, programme=programme))
+    for wi in sites:
         if province_ids is not None and wi.province_id not in province_ids:
             continue
         if contractor_id is not None and wi.dt_sc_contractor_id != contractor_id:
@@ -582,26 +585,11 @@ def _percent(num: int, den: int) -> float | None:
 def _acceptance_universe(
     db: Session, year: int, month: int, own: int | None, stream: str = STREAM_ACCEPTANCE
 ) -> dict[int, str]:
-    """Contractors expected to have a plan for this acceptance stream this month.
+    """Contractors expected to have a plan for this acceptance stream this
+    month: the same rule as the DT scorecard's and the PM queue's."""
+    from app.services.monthly_plan import expected_contractors
 
-    The same rule as the DT scorecard's and the PM queue's: every active
-    DT contractor, plus an inactive one that filed for the month. Narrowed to the
-    caller's own company in the query for a contractor account.
-    """
-    from app.models.reference import Contractor
-    from app.services.monthly_plan import is_dt_contractor
-
-    with_a_plan = select(ContractorMonthlyPlan.contractor_id).where(
-        ContractorMonthlyPlan.stream == stream,
-        ContractorMonthlyPlan.shamsi_year == year,
-        ContractorMonthlyPlan.shamsi_month == month,
-    )
-    stmt = select(Contractor.id, Contractor.name).where(
-        (Contractor.active.is_(True) & is_dt_contractor()) | Contractor.id.in_(with_a_plan)
-    )
-    if own is not None:
-        stmt = stmt.where(Contractor.id == own)
-    return {cid: name for cid, name in db.execute(stmt).all()}
+    return expected_contractors(db, year, month, stream, own)
 
 
 def acceptance_scorecard(

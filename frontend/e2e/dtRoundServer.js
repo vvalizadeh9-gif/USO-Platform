@@ -65,7 +65,8 @@ export class DtRoundServer {
     [/^\/hc\/batches\/5$/, () => this.hcBatch],
     [/^\/reference\/problem-categories$/, () => problemCategories],
     [/^\/hc\/queues\/remediations$/, () => this.at('fixing', { ...ROW, ...this.fix, round_no: this.round })],
-    [/^\/hc\/queues\/reroutes$/, () => []],
+    [/^\/hc\/queues\/remediations\/history$/, () => []],
+    [/^\/hc\/fixes\/71\/journey$/, () => ({ steps: [], now: null, total_days: 0, file: null })],
     [/^\/hc\/queues\/dt-assignment$/, () => this.at('dt_assign', { ...ROW, days_waiting: 1, hc_contractor: CONTRACTOR.name })],
     [/^\/drive-tests\/my\/queue$/, () => this.at('dt_test', { ...ROW, sla_days: 14, days_since_assigned: 1, on_air_date: '2026-01-01', status: this.sentBack ? 'sent_back' : 'with_contractor', sent_back_comment: this.sentBack, ssv_kept: this.sentBack ? VILLAGES.map((v) => v.id) : [] })],
     [/^\/drive-test\/tests$/, () => ({ rows: this.at('dt_review', { ...ROW, ...this.test, drive_test_id: 31, round: this.dtRound, contractor: CONTRACTOR.name, submitted_at: now(), reports: VILLAGES.map((v) => ({ id: v.id, village_id: v.id, name: `SSV_${v.code}.zip`, size: 1000, check: checkOf(SITE.requested_technologies) })) }) })],
@@ -93,12 +94,12 @@ export class DtRoundServer {
     }],
     [/^\/hc\/results\/review-bulk$/, (body) => {
       const [category] = body.problem_categories
-      this.fix = { id: 71, category, owner_role: 'CpgPower', days_open: 0, days_late: 0, opened_at: now(), due_at: new Date(Date.now() + 7 * DAY).toISOString() }
+      this.fix = { id: 71, category, owner_role: 'CpgPower', task_id: 21, with_pm: false, to_confirm: false, problems: [], also_waiting_on: [], file: null, moves: 0, total_days: 0, days_open: 0, days_late: 0, opened_at: now(), due_at: new Date(Date.now() + 7 * DAY).toISOString() }
       this.step = 'fixing'
       this.log('routed', 'health_check', { subject: category })
       return {}
     }],
-    [/^\/hc\/fixes\/71\/close$/, (body) => { this.log('fixed', 'health_check', { subject: this.fix.category, detail: body.note }); this.step = 'hc_assign'; this.round += 1; return {} }],
+    [/^\/hc\/fixes\/71\/close$/, (body) => { this.log('fixed', 'health_check', { subject: this.fix.category, detail: body.note }); this.step = 'hc_assign'; this.round += 1; return { returned_to_basket: true } }],
     [/^\/hc\/results\/confirm$/, () => { this.step = 'dt_assign'; this.log('confirmed', 'health_check'); return { batch_id: 1 } }],
     [/^\/work-items\/assign$/, () => { this.step = 'dt_test'; this.log('dt_assigned', 'drive_test', { subject: CONTRACTOR.name }); return { batch_id: 2 } }],
     [/^\/work-items\/1\/site-zip\/parts$/, () => ({ part: 'a'.repeat(64) })],

@@ -287,51 +287,98 @@ describe('Drive test assignment history', () => {
   })
 })
 
-describe('Problematic basket', () => {
-  it('shows the category, and the words of the contractor only in the history', async () => {
-    await draw('/health-check?tab=remediation')
-    expect(headers()).toEqual(['Site', 'Province', 'Owning team', 'Problem', 'Open'])
-    expect(within(rows()[0]).getByText('Temp Power')).toBeInTheDocument()
-    expect(list()).not.toHaveTextContent('برق سایت قطع است')
-    await press(card('Fix of SITE-70000').getByRole('button', { name: /history/i }))
-    expect(within(await screen.findByRole('dialog')).getByText('4G: برق سایت قطع است')).toBeInTheDocument()
+describe('Problem sites in Review', () => {
+  const problem = () => card('Problem of SITE-70000')
+
+  it('lists who has each problem and for how long, ten on a page, with its words and its file', async () => {
+    await draw('/health-check?tab=checks&view=teams')
+    expect(headers()).toEqual(['Site', 'Now with', 'With them', 'In total', 'Moves'])
+    expect(rows()).toHaveLength(10)
+    expect(problem().getByText('برق سایت قطع است')).toBeInTheDocument()
+    expect(problem().getByRole('button', { name: /site-photos.zip/ })).toBeInTheDocument()
+    await press('Next')
+    expect(screen.getByText('11 to 20 of 28')).toBeInTheDocument()
+  })
+
+  it('shows the journey, person by person', async () => {
+    await draw('/health-check?tab=checks&view=teams')
+    const journey = card('Journey of SITE-70000')
+    expect(journey.getByText('20 days in total')).toBeInTheDocument()
+    expect(journey.getByText('این مورد مربوط به برق است')).toBeInTheDocument()
+    expect(journey.getByText(/^Now with /)).toBeInTheDocument()
   })
 
   it('has the whole history of the site: rejected, fixed, checked again', async () => {
-    await draw('/health-check?tab=remediation')
-    await press(card('Fix of SITE-70000').getByRole('button', { name: /history/i }))
+    await draw('/health-check?tab=checks&view=teams')
+    await press(problem().getByRole('button', { name: /history/i }))
     const story = within(await screen.findByRole('dialog'))
     expect(story.getByText('Rejected: 2G not normal')).toBeInTheDocument()
     expect(story.getByText('Fixed by Managed Service')).toBeInTheDocument()
     expect(story.getByText('Health check, round 2')).toBeInTheDocument()
   })
 
-  it('marks a fix as done for its team, with what was done', async () => {
-    await draw('/health-check?tab=remediation')
-    await press(/^Mark fixed for/)
-    expect(button('Mark fixed')).toBeDisabled()
-    expect(screen.getByText('SITE-70000 goes back to Health check assignment, as round 2.')).toBeInTheDocument()
-    type('What was done?', ' Power is back ')
-    await press('Mark fixed')
-    expect(posts(api)).toEqual([['/hc/fixes/1/close', { note: 'Power is back' }]])
-    expect(said()).toContain('SITE-70000 fixed, back to a health check')
+  it('confirms that a problem is fixed', async () => {
+    await draw('/health-check?tab=checks&view=yours')
+    expect(codes()).toEqual(['SITE-70002', 'SITE-70003'])
+    expect(screen.getByRole('note')).toHaveTextContent('Managed Service says it is fixed')
+    api.post.mockResolvedValue({ data: { returned_to_basket: true } })
+    await press('Confirm as fixed')
+    expect(posts(api)).toEqual([['/hc/fixes/3/close', { note: '' }]])
+    expect(said()).toContain('SITE-70002 confirmed as fixed, back to the health check assignment')
   })
 
-  it('answers a request to move, and asks once more before a new deadline', async () => {
-    await draw('/health-check?tab=remediation&view=moves')
-    expect(codes()).toEqual(['SITE-70002'])
-    await press(/^Move to /)
-    expect(api.post).not.toHaveBeenCalled()
-    await press('Yes, new deadline')
-    expect(posts(api)).toEqual([['/hc/fixes/3/reroute/decide', { approve: true }]])
-    expect(said()).toContain('SITE-70002 moved to CPG Project')
+  it('sends one that is not fixed back to its team, with the reason', async () => {
+    await draw('/health-check?tab=checks&view=yours')
+    await press('Not fixed')
+    expect(button('Send')).toBeDisabled()
+    type('What is not fixed yet?', ' 4G is still down ')
+    await press('Send')
+    expect(posts(api)).toEqual([['/hc/fixes/3/send', { to_category: 'Managed Service', comment: '4G is still down' }]])
+    expect(said()).toContain('SITE-70002 is now with Managed Service')
   })
 
-  it('keeps a fix where it is', async () => {
-    await draw('/health-check?tab=reroutes')
-    expect(place()).toBe('/health-check?tab=remediation&view=moves')
-    await press('Keep')
-    expect(posts(api)[0][1]).toEqual({ approve: false })
+  it('sends a problem to any team, with or without a comment', async () => {
+    await draw('/health-check?tab=checks&view=teams')
+    await press('Send to a team')
+    expect(button('Send')).toBeDisabled()
+    fireEvent.click(screen.getByRole('radio', { name: 'CPG Project' }))
+    await press('Send')
+    expect(posts(api)).toEqual([['/hc/fixes/1/send', { to_category: 'CPG Project', comment: '' }]])
+  })
+
+  it('lists the sites that moved three times or more', async () => {
+    await draw('/health-check?tab=checks&view=moved')
+    expect(codes()).toEqual(['SITE-70000', 'SITE-70001'])
+  })
+
+  it.each([['remediation', 'teams'], ['reroutes', 'yours']])('opens the older address of %s', async (tab, view) => {
+    await draw(`/health-check?tab=${tab}`)
+    expect(place()).toBe(`/health-check?tab=checks&view=${view}`)
+  })
+
+  it('is not there for a coordinator who is not the one chosen in Admin', async () => {
+    role.name = 'Coordinator'
+    await draw('/health-check?tab=checks')
+    expect(screen.queryByText('With fix teams')).toBeNull()
+    expect(api.get.mock.calls.map(([path]) => path)).not.toContain('/hc/queues/remediations')
+  })
+})
+
+describe('Repeat drive tests', () => {
+  it('counts the sites tested twice once, and says why and who has the PO', async () => {
+    await draw('/drive-test?tab=repeat')
+    expect(screen.getByText('Of them tested twice, counted once').closest('div')).toHaveTextContent('4')
+    expect(headers()).toEqual(['Site', 'Province', 'Villages', 'Added by CPM', 'Contractor', 'First test', 'Second test', 'PO', 'Why'])
+    expect(rows()).toHaveLength(9)
+    expect(screen.getAllByText('New PO')).toHaveLength(5)
+  })
+
+  it('sends the finished sites that were left out', async () => {
+    await draw('/drive-test?tab=repeat')
+    api.post.mockResolvedValue({ data: { sites: 3 } })
+    await press('Send 3 sites to assignment')
+    expect(posts(api)).toEqual([['/assignments/drive-tests/repeat/missed', undefined]])
+    expect(said()).toContain('3 sites sent to the drive test assignment')
   })
 })
 
@@ -356,9 +403,9 @@ describe('History', () => {
     expect(place()).toBe('/health-check?tab=checks&view=done')
   })
 
-  it('has the past problems in the History of Problematic sites', async () => {
-    await draw('/health-check?tab=remediation')
-    await press('History')
+  it('has the past problems in Resolved', async () => {
+    await draw('/health-check?tab=checks')
+    await press('Resolved')
     expect(within(rows()[0]).getByText('Temp Power')).toBeInTheDocument()
   })
 
@@ -374,7 +421,7 @@ describe('History', () => {
 })
 
 describe('every page', () => {
-  const PAGES = ['/health-check', '/health-check?tab=checks', '/health-check?tab=remediation', '/drive-test', '/drive-test?tab=tests', '/drive-test?tab=history']
+  const PAGES = ['/health-check', '/health-check?tab=checks', '/health-check?tab=checks&view=teams', '/drive-test', '/drive-test?tab=tests', '/drive-test?tab=repeat', '/drive-test?tab=history']
 
   it.each(PAGES)('%s has no accessibility problems', async (address) => {
     await draw(address)
@@ -383,10 +430,10 @@ describe('every page', () => {
 
   it.each([
     ['/health-check', '/hc/basket', 'Nothing to assign'],
-    ['/health-check?tab=remediation', '/hc/queues/remediations', 'No problematic sites'],
+    ['/health-check?tab=checks&view=teams', '/hc/queues/remediations', 'No sites with the fix teams'],
     ['/drive-test', '/hc/queues/dt-assignment', 'Nothing to assign'],
   ])('%s says when nothing waits', async (address, path, title) => {
-    await draw(address, { [path]: [], '/hc/queues/reroutes': [] })
+    await draw(address, { [path]: [] })
     expect(screen.getByText(title)).toBeInTheDocument()
     expect(screen.queryByRole('table')).toBeNull()
   })

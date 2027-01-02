@@ -1,4 +1,4 @@
-import { Suspense, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { Navigate, Route, Routes, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { TODAY_NEED } from './shell/adminToday'
 import { DATA_NEED, PEOPLE_NEED, SYSTEM_NEED } from './shell/appRegistry'
@@ -7,6 +7,7 @@ import { HomeDataProvider } from './shell/HomeData'
 import { useAuth } from './context/AuthContext'
 import { Loading } from './components/ui'
 import { lazyPage } from './lib/lazyPage'
+import { warmPages } from './lib/warmPages'
 import { bothPages, computerPage } from './phone/routes'
 import { usePhone } from './phone/phoneOs'
 import { phoneHomeFor, reportsFor } from './phone/start'
@@ -64,6 +65,12 @@ const Data = lazyPage(() => import('./pages/admin/Data'))
 const SignInPage = lazyPage(() => import('./pages/admin/SignInPage'))
 const System = lazyPage(() => import('./pages/admin/System'))
 const ChangePassword = lazyPage(() => import('./pages/ChangePassword'))
+
+/** The pages of the daily work, fetched while Home is read (UEP-130). */
+const DAILY_PAGES = [
+  [F.MY_FIX_QUEUE, MyFixQueue], [F.MY_HEALTH_CHECK, MyHealthCheck], [F.MY_DRIVE_TESTS, MyDriveTests], [F.HC_ASSIGN, HealthCheck], [F.DT_ASSIGNMENT, DriveTest],
+  [F.ICT_RESULTS, ResultsPage], [F.INSIGHTS_DRIVE_TEST, DriveTestProject], [F.INSIGHTS_ACCEPTANCE, AcceptanceDashboard], [F.EXPLORER, ExplorerList],
+]
 
 // UEP-32: ICT results and CRA results are /filing/ict and /filing/cra; a basket
 // team's old Filing is /acceptance/basket. My Work's old addresses and
@@ -212,7 +219,10 @@ function StartPage() {
 
 /** The frame around every signed-in page. */
 function Shell() {
-  return usePhone() ? <PhoneShell /> : <AppShell />
+  const { user } = useAuth()
+  const isOnPhone = usePhone()
+  useEffect(() => (isOnPhone ? undefined : warmPages(DAILY_PAGES.filter(([need]) => meets(user, need)).map(([, page]) => page.warm))), [user, isOnPhone])
+  return isOnPhone ? <PhoneShell /> : <AppShell />
 }
 
 /** The phone's list of reports; the computer has them in its side bar. */
@@ -224,7 +234,7 @@ function InsightsRoute() {
 }
 
 // After a successful sign-in the page shows its "Opening Home" curtain and
-// navigates itself (at most 900 ms later); until then this route must not
+// navigates itself a moment later; until then this route must not
 // redirect on the user appearing, or the curtain would never be seen.
 function LoginRoute() {
   const { user } = useAuth()
@@ -316,12 +326,12 @@ export default function App() {
               to the dashboard; it is now the drive test work screen, which is
               what a person typing it is looking for. The dashboard keeps its
               own path under Reports and its sidebar item. */}
-          <Route path="/drive-test" element={<Protected need={{ any: [F.DT_ASSIGNMENT, F.DT_REVIEW, F.DT_HISTORY] }}><DriveTest /></Protected>} />
+          <Route path="/drive-test" element={<Protected need={{ any: [F.DT_ASSIGNMENT, F.DT_REVIEW, F.DT_HISTORY, F.ASSIGN_ALL_PROVINCES] }}><DriveTest /></Protected>} />
           {/* The dashboard's drill-through: the sites behind any figure on it.
               A deeper path than /drive-test, which is exact and does not
               swallow it. */}
           <Route path="/drive-test/sites" element={<Protected need={F.INSIGHTS_DRIVE_TEST}><DriveTestSiteList /></Protected>} />
-          <Route path="/health-check" element={<Protected need={{ any: [F.HC_ASSIGN, F.HC_RESULTS, F.HC_PROBLEMATIC] }}><HealthCheck /></Protected>} />
+          <Route path="/health-check" element={<Protected need={{ any: [F.HC_ASSIGN, F.HC_RESULTS, F.ASSIGN_ALL_PROVINCES] }}><HealthCheck /></Protected>} />
           <Route path="/my-health-check" element={<Protected need={F.MY_HEALTH_CHECK}><MyHealthCheck /></Protected>} />
           <Route path="/my-drive-tests" element={<Protected need={F.MY_DRIVE_TESTS}><MyDriveTests /></Protected>} />
           <Route path="/my-submissions" element={<Navigate to="/explorer" replace />} />

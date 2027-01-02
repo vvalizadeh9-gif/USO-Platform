@@ -4,6 +4,7 @@ import { useTip } from '../../components/insights-kit/tip'
 import TickBox from '../../components/work-kit/TickBox'
 import ProvinceCell from '../../components/ProvinceCell'
 import { Chip, Fa, RoundChip, SiteCell, VillagesCell } from './cells'
+import { SiteFile } from './fixes/FixParts'
 import { plural, shortDay, teamLabel } from './words'
 
 /** What is wrong with the ticked sites. The categories the contractor gave
@@ -77,7 +78,7 @@ function Group({ tone, title, sites, ticking, leaving, categories, busy, onConfi
               <SiteCell site={site}><RoundChip site={site} round={site.round} /></SiteCell>
               <span className="rg-place"><ProvinceCell name={site.province} /></span>
               <span className="rg-villages"><VillagesCell villages={site.villages} /> {site.villages?.length === 1 ? 'village' : 'villages'}</span>
-              <span className="rg-said"><Said site={site} /></span>
+              <span className="rg-said"><Said site={site} />{site.file && <span onClick={(e) => e.stopPropagation()}><SiteFile taskId={site.task_id} file={site.file} /></span>}</span>
               <span className="dta-quiet">{site.submitted_at ? shortDay(site.submitted_at) : ''}</span>
             </li>
           )

@@ -14,6 +14,7 @@ from functools import cached_property
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.read_once import read_once
 from app.core.access import is_assignment_owner
 from app.models.reference import Contractor, Province, User
 from app.models.workitem import Site, WorkItem
@@ -111,7 +112,8 @@ class QueueContext:
 
     @cached_property
     def _contractor_names(self) -> dict[int, str]:
-        return dict(self.db.execute(select(Contractor.id, Contractor.name)).all())
+        return read_once(self.db, "contractor.names", lambda: dict(
+            self.db.execute(select(Contractor.id, Contractor.name)).tuples().all()))
 
     @cached_property
     def _coordinators_by_province(self) -> dict[int, OwnerRef]:

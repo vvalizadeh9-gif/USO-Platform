@@ -376,6 +376,34 @@
 .uh-message.is-bad > svg { color: var(--uep-hm-late); }
 .uh-second-btn { height: var(--uep-hm-control); margin-top: 8px; padding: 0 14px; border: 1px solid var(--uep-hm-edge); border-radius: var(--uep-hm-r-box); background: var(--uep-hm-card); color: var(--uep-hm-ink); font: inherit; font-weight: var(--uep-weight-semibold); cursor: pointer; }
 .uh-second-btn:hover { background: var(--uep-hm-soft); }
+/* ---- A fix team's Home (UEP-130): its numbers on the yellow, and the ten
+   sites that wait longest. ---- */
+.uh-team-numbers { align-items: center; gap: 20px; margin-left: 0; }
+.uh-team-numbers dl { flex: 1; display: flex; flex-wrap: wrap; gap: 4px 30px; margin: 0; }
+.uh-team-numbers dd { margin: 0; font: var(--uep-weight-semibold) var(--uep-hm-t-key) / 28px var(--uep-font-title); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.uh-team-numbers dt { font-size: var(--uep-hm-t-sub); line-height: 16px; }
+.uh-team-numbers [data-hot] dd { color: var(--uep-hm-late-band); }
+.uh-main-btn { flex: none; display: inline-flex; align-items: center; height: 36px; padding: 0 16px; border-radius: var(--uep-hm-r-box); background: var(--uep-hm-ink); color: var(--uep-hm-card); font-size: var(--uep-hm-t-name); font-weight: var(--uep-weight-semibold); text-decoration: none; }
+.uh-main-btn:hover { background: var(--uep-hm-ink-over); }
+.uh-work.is-full { grid-column: 1 / -1; }
+.uh-team > header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 12px 16px 8px; }
+.uh-team h2 { font: var(--uep-weight-semibold) var(--uep-hm-t-card) / 20px var(--uep-font-title); }
+.uh-team > header p, .uh-team > footer span { color: var(--uep-hm-sub); font-size: var(--uep-hm-t-sub); }
+.uh-team ul { padding: 0 6px; list-style: none; }
+.uh-team li a { display: grid; grid-template-columns: 90px 120px minmax(0, 1.4fr) minmax(90px, 1fr) 62px; align-items: center; gap: 14px; min-height: 40px; padding: 0 10px; border-top: 1px solid var(--uep-hm-line); color: inherit; font-size: var(--uep-hm-t-name); text-decoration: none; }
+.uh-team li a:hover { border-radius: var(--uep-hm-r-tile); background: var(--uep-hm-soft); }
+.uh-team li a > :last-child { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.uh-team .is-late { color: var(--uep-hm-late); }
+.uh-problem { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.uh-aging { position: relative; height: 8px; border-radius: var(--uep-ik-r-slim); background: var(--uep-hm-fill); }
+.uh-aging i { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: var(--uep-ik-start); }
+.uh-aging[data-late] i { background: var(--uep-hm-late); }
+.uh-aging u { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--uep-hm-ink); }
+.uh-team-none { padding: 20px 16px 26px; color: var(--uep-hm-sub); }
+.uh-team > footer { display: flex; align-items: center; gap: 12px; padding: 6px 16px 12px; border-top: 1px solid var(--uep-hm-line); }
+.uh-team > footer span { margin-inline-end: auto; }
+a.uh-second-btn { display: inline-flex; align-items: center; margin-top: 0; font-size: var(--uep-hm-t-name); text-decoration: none; }
+
 .uh-bones { display: grid; align-content: start; gap: 10px; padding: 16px; }
 .uh-bones .h-skel { height: 35px; border-radius: var(--uep-hm-r-tile); background: var(--uep-hm-line); animation: uh-pulse 1s ease-in-out infinite alternate; }
 
@@ -409,7 +437,7 @@
 .uh-page > .hf-footer { grid-column: 1 / -1; grid-row: 4; align-self: end; margin-top: var(--uep-space-24); padding: 0 0 10px; border-top: 0; color: var(--uep-hm-sub); font-size: var(--uep-hm-t-text); }
 
 /* ---- Focus ---- */
-.uep-shell .uh-page :is(.uh-number, .uh-chip, .uh-open, .uh-step, .uh-more, .uh-row, .uh-app, .uh-second-btn, .uh-message a):focus-visible { outline: 3px solid var(--uep-hm-ink); outline-offset: 2px; }
+.uep-shell .uh-page :is(.uh-number, .uh-chip, .uh-open, .uh-step, .uh-more, .uh-row, .uh-app, .uh-second-btn, .uh-main-btn, .uh-team li a, .uh-message a):focus-visible { outline: 3px solid var(--uep-hm-ink); outline-offset: 2px; }
 .uep-shell .uh-page .uh-row:focus-visible { outline-offset: -4px; border-radius: var(--uep-hm-r-tile); }
 /* The shell's press effect would shift a whole row. */
 .uep-shell .uh-page :is(.uh-number, .uh-row, .uh-app):active { transform: none; }

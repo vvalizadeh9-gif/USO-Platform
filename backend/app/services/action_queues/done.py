@@ -23,7 +23,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta, timezone
 
-from sqlalchemy import Select, select
+from sqlalchemy import Select, literal, select, union_all
 from sqlalchemy.orm import Session
 
 from app.models.acceptance import CpmChangeRequest
@@ -163,22 +163,13 @@ def done_per_day(
 ) -> dict[date, int]:
     """Acts this user finished on each Tehran day from ``first`` to ``last``.
 
-    Every day in the range is a key, zero included. One query per select of
-    each rule that applies -- a fixed handful, whatever the size of the
-    programme or the length of the range.
+    Every day in the range is a key, zero included.
     """
     counts = {first + timedelta(days=n): 0 for n in range((last - first).days + 1)}
-    since = start_of_day(first)
-    for rule in rules_for(board_role):
-        seen: set = set()
-        for stmt in rule.selects(user, since):
-            for row_id, when in db.execute(stmt).all():
-                if row_id in seen or when is None:
-                    continue
-                seen.add(row_id)
-                day = sla.as_datetime(when).astimezone(sla.TEHRAN).date()
-                if day in counts:
-                    counts[day] += 1
+    for act in _acts(db, user, board_role, start_of_day(first)):
+        day = act.when.astimezone(sla.TEHRAN).date()
+        if day in counts:
+            counts[day] += 1
     return counts
 
 
@@ -195,14 +186,21 @@ def done_acts(db: Session, user: User, board_role: str, first: date) -> list[Don
     """Every act this user finished from ``first`` on, newest first -- the
     same rules and rows :func:`done_per_day` counts, so the list and the
     number cannot disagree."""
-    since = start_of_day(first)
-    acts: list[DoneAct] = []
-    for rule in rules_for(board_role):
-        seen: set = set()
-        for stmt in rule.selects(user, since):
-            for row_id, when in db.execute(stmt).all():
-                if row_id in seen or when is None:
-                    continue
-                seen.add(row_id)
-                acts.append(DoneAct(rule, row_id, sla.as_datetime(when)))
-    return sorted(acts, key=lambda a: a.when, reverse=True)
+    return sorted(_acts(db, user, board_role, start_of_day(first)), key=lambda a: a.when, reverse=True)
+
+
+def _acts(db: Session, user: User, board_role: str, since: datetime) -> list[DoneAct]:
+    """The rows of every rule that applies, in one question to the database;
+    a row that two selects of a rule both reach counts once."""
+    rules = rules_for(board_role)
+    parts = [
+        stmt.add_columns(literal(at).label("rule"), literal(n).label("part"))
+        for at, rule in enumerate(rules) for n, stmt in enumerate(rule.selects(user, since))
+    ]
+    if not parts:
+        return []
+    found: dict[tuple, DoneAct] = {}
+    for row_id, when, at, _part in sorted(db.execute(union_all(*parts)).all(), key=lambda row: row[2:]):
+        if when is not None:
+            found.setdefault((at, row_id), DoneAct(rules[at], row_id, sla.as_datetime(when)))
+    return list(found.values())

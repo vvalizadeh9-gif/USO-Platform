@@ -26,8 +26,9 @@ import UsernameStep from './auth/UsernameStep'
 import { useLockout } from './auth/useLockout'
 import { useSignInSettings } from './auth/useSignInSettings'
 
-/** How long the "Opening Home" curtain shows before navigating (at most 900 ms). */
-const ARRIVAL_MS = 900
+/** How long the "Opening Home" curtain shows before navigating. Short on
+ * purpose: nobody waits for an animation (UEP-130). */
+const ARRIVAL_MS = 350
 
 const STEP = Object.freeze({ USERNAME: 'username', PASSWORD: 'password', HELP: 'help', CHANGE: 'change' })
 

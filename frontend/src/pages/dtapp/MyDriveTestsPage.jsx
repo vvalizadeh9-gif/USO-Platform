@@ -52,17 +52,23 @@ const columnsOf = (view, reportsOf) => (view === 'sent' ? [
   { key: 'date', label: 'Sent on', className: 'dta-c-tested', cell: (row) => formatDtDate(tehranDayOf(row.submitted_at)) },
   { key: 'answer', label: 'Answer', className: 'dta-c-answer', cell: (row) => <AnswerCell row={row} /> },
 ] : [
-  { ...siteColumn((row) => row.status === 'sent_back' && <Chip title={row.sent_back_comment || undefined}>Sent back</Chip>), className: 'dta-c-note' },
+  { ...siteColumn((row) => (row.status === 'sent_back' ? <Chip title={row.sent_back_comment || undefined}>Sent back</Chip> : row.repeat_test && <Chip title="CPM added villages to it">Repeat</Chip>)), className: 'dta-c-note' },
   { ...VILLAGES_COLUMN, label: 'Passed', cell: (row) => <PassedCell row={row} reports={reportsOf(row)} /> },
   { key: 'due', label: 'Due', cell: (row) => <DueChip row={row} /> },
 ])
 
 /** A contractor's drive tests: choose a site, give the date and one SSV
  * report per village, send for approval (UEP-83).
- * @param {{ view: 'todo' | 'sent', onView: Function, itemId?: number, status?: string, late?: boolean, find?: string }} props */
-export default function MyDriveTestsPage({ view, onView, itemId, status, late, find }) {
+ * @param {{ view: 'todo' | 'sent', onView: Function, itemId?: number, status?: string, late?: boolean, find?: string,
+ *   batch?: { code: string, sites: { work_item_id: number }[] } | null }} props  batch: only the sites of this one */
+export default function MyDriveTestsPage({ view, onView, itemId, status, late, find, batch = null }) {
   const list = useLoad(() => api.get('/drive-tests/my/queue', { params: { tab: TAB[view] } }).then((r) => r.data), view, { memo: `dt:my-tests:${view}` })
-  const rows = list.data ?? NO_ROWS
+  const all = list.data ?? NO_ROWS
+  const rows = useMemo(() => {
+    if (!batch) return all
+    const ids = new Set(batch.sites.map((site) => site.work_item_id))
+    return all.filter((row) => ids.has(row.work_item_id))
+  }, [all, batch])
   const picked = useMemo(() => (STATUS_NAMES[status] ? { status } : {}), [status])
   const table = useListView(rows, { selects: SELECTS[view], values: VALUES, sort: FIRST_SORT[view], isLate: view === 'todo' ? isLate : undefined, find, late, picked })
   const [openId, setOpenId] = useState(itemId ?? null)
@@ -98,7 +104,7 @@ export default function MyDriveTestsPage({ view, onView, itemId, status, late, f
   })
 
   return (
-    <DtAppPage title="Drive tests" views={{ value: view, onChange: (next) => leave(() => onView(next)), options: OPTIONS }} filters={table.filters} load={list} message={decisions.message}
+    <DtAppPage title={batch ? `Drive tests, batch ${batch.code}` : 'Drive tests'} back={{ to: '/my-drive-tests', label: 'All batches' }} views={{ value: view, onChange: (next) => leave(() => onView(next)), options: OPTIONS }} filters={table.filters} load={list} message={decisions.message}
       flag={{ count: table.lateCount, on: table.late, onToggle: table.toggleLate }}>
       {rows.length === 0 ? <NothingHere title={EMPTY[view]} /> : (
         <div className="wk-work dta-drive">

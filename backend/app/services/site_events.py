@@ -459,7 +459,7 @@ _BLOCK_ORDER = {BLOCK_START: 0, BLOCK_CHECK: 1, BLOCK_TEST: 2, BLOCK_ACCEPTANCE:
 _EVENT_ORDER = {name: n for n, name in enumerate((
     "referral", "on_air", "imported", "villages_added", "villages_removed",
     "check_assigned", "check_passed", "check_failed", "check_confirmed", "sent_to_team",
-    "move_asked", "fixed",
+    "move_asked", "moved", "fix_reported", "fix_confirmed", "fixed",
     # A drive test sent back opens the next round's assignment in one request.
     "test_sent", "test_approved", "test_handed_back", "test_sent_back", "test_assigned",
     "sent_to_ict", "sent_outside", "request_sent", "letter_filed", "letter_returned",

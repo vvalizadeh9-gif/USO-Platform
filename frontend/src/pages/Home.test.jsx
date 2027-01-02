@@ -4,6 +4,7 @@
 import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { fixHome } from '../../e2e/fixFixtures.js'
 
 vi.mock('../api/client', () => ({ default: { get: vi.fn() } }))
 
@@ -113,27 +114,33 @@ describe('the region landing (Regional Manager)', () => {
 })
 
 describe('the work landing (problem-category owners)', () => {
+  const serve = (data) => api.get.mockResolvedValue({ data })
+
   it.each(['NwgPlanning', 'ManagedService', 'HuaweiCleanup', 'CpgPower', 'CpgRolloutPM'])(
-    'gives %s the numbers at zero, one quiet line, and no Insights',
-    (role) => {
+    'gives %s their numbers, the way to the Fix queue, and no apps', async (role) => {
       as(role)
+      serve({ totals: { assigned: 0, resolved: 0, sent_on: 0, basket: 0, late: 0, days_to_fix: null }, sites: [] })
       draw()
-      expect(screen.getByRole('region', { name: 'Your numbers' })).toBeInTheDocument()
+      const numbers = within(await screen.findByRole('region', { name: 'Your numbers' }))
+      expect(numbers.getByText('In your basket').previousSibling).toHaveTextContent('0')
+      expect(numbers.getByText('Days to fix, average').previousSibling).toHaveTextContent('–')
+      expect(numbers.getByRole('link', { name: 'Go to the fix queue' })).toHaveAttribute('href', '/my-fix-queue')
       expect(screen.getByTestId('work-empty')).toHaveTextContent('Nothing is waiting on you.')
-      expect(screen.queryByText("You're all caught up")).not.toBeInTheDocument()
-      // UEP-22: a team basket role also works Acceptance › Filing.
-      expect(appNames()).toEqual(role === 'HuaweiCleanup' ? ['Drive test', 'Explorer'] : ['Drive test', 'Acceptance', 'Explorer'])
+      expect(screen.queryByRole('complementary', { name: 'Apps' })).not.toBeInTheDocument()
     },
   )
 
-  it('shows only the cards with something in them', () => {
-    as('CpgPower', homeData([
-      { key: 'drive_test', label: 'Drive test', tickets: [{ queue_key: 'hc_fixes', holder: 'self', short_label: 'Fixes', count: 3, url: '/my-fix-queue' }] },
-      { key: 'acceptance', label: 'Acceptance', tickets: [{ queue_key: 'x', holder: 'self', short_label: 'X', count: 0, url: '/' }] },
-    ]))
+  it('lists the ten oldest sites, each opening in the Fix queue, and the way to all of them', async () => {
+    as('CpgPower', homeData([{ key: 'acceptance', label: 'Acceptance', tickets: [{ queue_key: 'case_team_basket', holder: 'self', short_label: 'Recover', count: 3, url: '/acceptance/basket' }] }]))
+    serve(fixHome)
     draw()
-    expect(screen.getByRole('heading', { name: 'Drive test' })).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'Acceptance' })).not.toBeInTheDocument()
+    const card = within((await screen.findByRole('heading', { name: 'Your sites, oldest first' })).closest('section'))
+    expect(card.getAllByRole('listitem')).toHaveLength(10)
+    expect(card.getAllByRole('listitem')[0]).toHaveTextContent('30 days, late')
+    expect(card.getByRole('link', { name: /SITE-70000/ })).toHaveAttribute('href', '/my-fix-queue?site=9000')
+    expect(card.getByText('The line marks the 7 days you have')).toBeInTheDocument()
+    expect(card.getByRole('link', { name: 'See all 23 sites' })).toHaveAttribute('href', '/my-fix-queue')
+    expect(card.getByRole('link', { name: '3 villages to recover in Acceptance' })).toHaveAttribute('href', '/acceptance/basket')
   })
 })
 

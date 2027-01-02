@@ -10,15 +10,15 @@ const ComputerOnly = phonePage(() => import('./ComputerOnly'))
 /** @returns {React.ComponentType} draws the page made for this screen */
 export function bothPages(computer, phone) {
   const Computer = lazyPage(computer), Phone = phonePage(phone)
-  return function Page(props) {
+  return Object.assign(function Page(props) {
     return createElement(usePhone() ? Phone : Computer, props)
-  }
+  }, { warm: computer })
 }
 
 /** A page for work: a phone says where to do it. */
 export function computerPage(computer) {
   const Computer = lazyPage(computer)
-  return function Page(props) {
+  return Object.assign(function Page(props) {
     return createElement(usePhone() ? ComputerOnly : Computer, props)
-  }
+  }, { warm: computer })
 }

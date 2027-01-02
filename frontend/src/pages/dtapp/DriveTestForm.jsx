@@ -5,6 +5,7 @@ import Glyph from '../../components/insights-kit/Glyph'
 import { dtDateError, formatDtDate, parseDtDate, tehranDayOf, tehranTodayIso } from '../../lib/dtDate'
 import { CardBody, CardButtons, Note, SiteHead } from './CardParts'
 import { DueChip } from './DueChip'
+import RepeatNote from './RepeatNote'
 import { rowsSent, rowsToSend } from './reportRows'
 import { ANSWERS, answerOf } from './sentAnswer'
 import { useSaveFile } from './useSaveFile'
@@ -79,6 +80,7 @@ export default function DriveTestForm({ row, form, pack, packs, busy, onChange, 
         )}
         foot={(passed || busy) && <SendBar form={form} dateError={dateError} needsComment={again} today={today} isReady={passed} isSending={Boolean(busy)} onChange={onChange} onSend={send} />}>
         {again && row.sent_back_comment && <Note icon="back" title={`Sent back: ${row.sent_back_comment}`} />}
+        {row.repeat_test && <RepeatNote again={row.repeat_test} />}
         <SiteZip site={row} pack={pack} rows={rows} technologies={technologiesOf(row)} isEditable={!busy} hasDate={!dateError}
           onChoose={() => picker.current.click()} onContinue={() => packs.resume(row.work_item_id)} onStop={() => packs.remove(row.work_item_id)} onHelp={() => setHelp('errors')} />
       </WorkCard>

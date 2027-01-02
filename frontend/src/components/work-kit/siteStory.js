@@ -16,7 +16,7 @@ const KINDS = {
   passed: { icon: 'tick', tone: 'good', title: () => 'Passed' },
   routed: { icon: 'basket', title: (e) => `Sent to ${e.subject}` },
   confirmed: { icon: 'arrow', title: () => 'Ready for drive test' },
-  reroute: { icon: 'arrow', title: (e) => `Asked to move it to ${e.subject}` },
+  reroute: { icon: 'arrow', title: same },
   fixed: { icon: 'renew', tone: 'good', title: (e) => `Fixed by ${e.subject || 'the team'}` },
   dt_assigned: { icon: 'assign', title: () => 'Assigned for a drive test', note: (e) => e.subject },
   dt_returned: { icon: 'back', title: () => 'Returned by the contractor' },

@@ -45,6 +45,50 @@ afterEach(() => vi.useRealTimers())
 
 const sendButton = () => screen.queryByRole('button', { name: 'Send for approval' })
 
+describe('The batches of drive tests', () => {
+  const codesOf = () => rows().map((row) => row.querySelector('.dta-code').textContent)
+
+  it('opens with the batches: the ones that owe something first, then the finished', async () => {
+    await draw('/my-drive-tests')
+    expect(headers()).toEqual(['Batch', 'Assigned', 'Sites', 'Sent', 'To do', 'Due'])
+    expect(codesOf()).toEqual(['DT-901', 'DT-905', 'DT-906', 'DT-880'])
+    expect(within(rows()[1]).getByText('New villages from CPM')).toBeInTheDocument()
+    expect(await accessibilityProblems()).toBe('')
+  })
+
+  it('opens one batch to its own sites, and goes back', async () => {
+    await draw('/my-drive-tests')
+    await press('DT-901')
+    expect(place()).toBe('/my-drive-tests?batch=901&tab=todo')
+    expect(screen.getByRole('heading', { name: 'Drive tests, batch DT-901' })).toBeInTheDocument()
+    expect(codes()).toEqual(['KR-0001', 'KR-0002'])
+    await press('Sent')
+    expect(rows()).toHaveLength(2)
+    expect(screen.getByRole('link', { name: 'All batches' })).toHaveAttribute('href', '/my-drive-tests')
+  })
+
+  it('says why a tested site is here again, and who pays', async () => {
+    await draw('/my-drive-tests?batch=905')
+    expect(screen.getByRole('note')).toHaveTextContent('CPM added 4 villages. Test only these villages.')
+    expect(screen.getByRole('note')).toHaveTextContent('New PO for 1 village.')
+    expect(screen.getByText('Tested before, nothing to do: 2 villages')).toBeInTheDocument()
+  })
+})
+
+describe('The file of a health check', () => {
+  it('is sent when it is chosen, and can be removed', async () => {
+    await draw('/my-health-check')
+    api.put.mockResolvedValue({ data: { name: 'photos.zip', size: 2 } })
+    const field = screen.getByLabelText('File for the whole site')
+    await act(async () => { fireEvent.change(field, { target: { files: [zip('photos.zip')] } }) })
+    expect(api.put.mock.calls[0][0]).toMatch(/^\/hc\/tasks\/\d+\/file$/)
+    api.delete.mockResolvedValue({})
+    await press('Remove photos.zip')
+    expect(api.delete).toHaveBeenCalled()
+    expect(screen.getByLabelText('File for the whole site')).toBeInTheDocument()
+  })
+})
+
 describe('My drive tests', () => {
   const site = (id, more) => ({
     work_item_id: id, site_code: `SITE-${id}`, province: 'کرمان', site_type: 'New site', requested_technologies: ['3G', '4G'], on_air_date: '2026-10-05',
@@ -61,7 +105,7 @@ describe('My drive tests', () => {
   const form = () => card('Drive test form')
 
   it('puts the late sites first and opens the first', async () => {
-    await draw('/my-drive-tests', own)
+    await draw('/my-drive-tests?tab=todo', own)
     expect(headers()).toEqual(['Site', 'Passed', 'Due'])
     expect(codes()).toEqual(['SITE-2', 'SITE-3', 'SITE-1'])
     expect(form().getByRole('heading', { name: 'SITE-2' })).toBeInTheDocument()
@@ -171,7 +215,7 @@ describe('My drive tests', () => {
   })
 
   it('keeps what was typed for each site, and asks before it is lost', async () => {
-    await draw('/my-drive-tests', passedOn(2))
+    await draw('/my-drive-tests?tab=todo', passedOn(2))
     type('Drive test date', '28 Nov 2026')
     fireEvent.click(within(list()).getByText('SITE-1').closest('tr'))
     expect(screen.queryByRole('textbox', { name: 'Drive test date' })).toBeNull()
@@ -179,7 +223,7 @@ describe('My drive tests', () => {
     expect(screen.getByRole('textbox', { name: 'Drive test date' })).toHaveValue('28 Nov 2026')
     await press('Sent')
     expect(screen.getByText('Leave this drive test?')).toBeInTheDocument()
-    expect(place()).toBe('/my-drive-tests')
+    expect(place()).toBe('/my-drive-tests?tab=todo')
   })
 
   it('shows the server’s reason and keeps the form', async () => {
@@ -257,7 +301,8 @@ describe('My health check', () => {
 
 describe('every page', () => {
   it.each([
-    ['/my-drive-tests', '/drive-tests/my/queue', [], 'No drive tests to do'],
+    ['/my-drive-tests', '/assignments/drive-tests/mine', [], 'No drive tests to do'],
+    ['/my-drive-tests?tab=todo', '/drive-tests/my/queue', [], 'No drive tests to do'],
     ['/my-drive-tests?tab=submitted', '/drive-tests/my/queue', [], 'No drive tests sent yet'],
     ['/my-health-check', '/hc/my/assignments', [], 'No health checks to do'],
   ])('%s says when it is empty', async (address, path, data, title) => {
@@ -265,7 +310,7 @@ describe('every page', () => {
     expect(screen.getByText(title)).toBeInTheDocument()
   })
 
-  it.each(['/my-drive-tests', '/my-health-check'])('%s has no accessibility problems', async (address) => {
+  it.each(['/my-drive-tests?tab=todo', '/my-health-check'])('%s has no accessibility problems', async (address) => {
     await draw(address)
     expect(await accessibilityProblems()).toBe('')
   }, 20000)

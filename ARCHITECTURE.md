@@ -1861,7 +1861,7 @@ queue held together by a parity test.
 |---|---|---|---|---|
 | HC | Assign sites | PM, Coord | pool waiting-since (on-air, or last fix closed) | HC Pool, "Ready to assign" |
 | HC | Review HC results | PM, Coord | `hc_tasks.completed_at` | HC Review |
-| HC | Decide re-routes | PM, Coord | `reroute_at` | Re-routes |
+| HC | Send problem sites to a team | PM, assignment owner | when it came to them | Health check → Review, *Waiting for you* |
 | HC | Submit health checks | Contractor | `hc_assignments.assigned_at` | My Health Check |
 | HC | Fix assigned problems | Problem owner | `opened_at`; late after `due_at` (the category's SLA) | My Fix Queue |
 | DT | Assign drive tests | PM, Coord | HC review, or `returned_at` if handed back | Drive Test → Assignment |
@@ -3339,7 +3339,9 @@ Services worth knowing:
 |---|---|
 | `cpm_import.py` | Reading the workbook, the هدف filter, raising change requests |
 | `cpm_columns.py` | Column positions, Persian normalisation, the canonical 31 provinces |
-| `health_check.py` | The basket, assignments, results, the remediation loop |
+| `health_check.py` | The basket, assignments, results |
+| `hc_fixes.py` | The problem sites: moves from team to team (`hc_fix_moves`), confirmation, journey, a team's numbers (UEP-130) |
+| `repeat_tests.py` | A second drive test for villages CPM added; the site stays done (UEP-130) |
 | `visibility.py` | Row-level scoping — the single source of truth |
 | `acceptance_analytics.py` | ICT/CRA reporting (the Acceptance Dashboard) |
 | `acceptance_workflow.py` | Acceptance submission, review, the derived verdicts and the queue-status cache |

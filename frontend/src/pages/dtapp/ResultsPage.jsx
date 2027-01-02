@@ -15,7 +15,6 @@ import { useReadOnly } from './useReadOnly'
 import { useTicks } from './useTicks'
 import { matchesFind, plural, shortDay, timeLeft } from './words'
 
-const VIEWS = [{ value: 'decide', label: 'To decide' }, { value: 'done', label: 'History' }]
 /** View -> the server's name for it. */
 const STATUS = { decide: 'to_decide', done: 'completed' }
 const NO_ROWS = []
@@ -75,7 +74,7 @@ function BatchCard({ batch, sites, load, decisions, readOnly }) {
     way: 'back',
     call: async () => {
       await api.post('/hc/results/review-bulk', { task_ids: chosen.map(keyOf), problem_categories: names })
-      return { text: `${plural(chosen.length, 'site')} sent to problematic: ${names.join(', ')}` }
+      return { text: `${plural(chosen.length, 'site')} sent to ${names.join(', ')}` }
     },
   })
 
@@ -96,8 +95,8 @@ function BatchCard({ batch, sites, load, decisions, readOnly }) {
 
 /** Health check results: the batches at the left, the open one and its
  * decision at the right (UEP-83).
- * @param {{ view: string, onView: Function, find?: string, late?: boolean, batchId: number | null, onBatch: (id: number) => void }} props */
-export default function ResultsPage({ view, onView, find: firstFind = '', late: firstLate = false, batchId, onBatch }) {
+ * @param {{ view: string, views: object, onSent?: Function, find?: string, late?: boolean, batchId: number | null, onBatch: (id: number) => void }} props */
+export default function ResultsPage({ view, views, onSent, find: firstFind = '', late: firstLate = false, batchId, onBatch }) {
   const readOnly = useReadOnly(FEATURE.HC_RESULTS)
   const [find, setFind] = useState(firstFind)
   const [late, setLate] = useState(firstLate)
@@ -107,12 +106,12 @@ export default function ResultsPage({ view, onView, find: firstFind = '', late: 
   const batches = late ? all.filter(isLate) : all
   const batch = batches.find((b) => b.id === batchId) ?? batches[0] ?? null
   const load = useLoad(() => (batch ? api.get(`/hc/batches/${batch.id}`).then((r) => r.data) : Promise.resolve(null)), String(batch?.id))
-  const decisions = useDecisions(() => Promise.all([list.reload(), load.reload()]))
+  const decisions = useDecisions(() => Promise.all([list.reload(), load.reload(), onSent?.()]))
   const shown = useMemo(() => (load.data?.site_rows ?? NO_ROWS).filter((site) => matchesFind(site, find)), [load.data, find])
   const { onExport, exporting } = useExport(() => ({ url: `/hc/assignments/${batch.id}/export`, name: `${batch.code}.xlsx` }))
 
   return (
-    <DtAppPage title="Health check review" views={{ value: view, onChange: onView, options: VIEWS }} load={list} message={decisions.message}
+    <DtAppPage title="Health check review" views={views} load={list} message={decisions.message}
       filters={{ find, onFind: setFind, changed: Boolean(find || late), onClear: () => { setFind(''); setLate(false) } }}
       flag={{ count: lateCount, on: late, onToggle: () => setLate(!late) }} onExport={onExport} exporting={exporting} exportOff={!batch}>
       {!batch ? <NothingHere title="No batches here" /> : (

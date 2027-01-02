@@ -23,6 +23,7 @@ from fastapi import HTTPException
 from sqlalchemy import ColumnElement, func, or_, select
 from sqlalchemy.orm import Session
 
+from app.core.read_once import read_once
 from app.core import jalali
 from app.models.mojri import IN_TRACKER, MojriImportRun, MojriTrackerStatus
 from app.models.reference import User
@@ -40,7 +41,7 @@ def follow_up_days(db: Session) -> int:
 
 def latest_file_date(db: Session) -> date | None:
     """The newest Mojri file's date; a run without one is dated on its import day."""
-    rows = db.execute(select(MojriImportRun.file_date, MojriImportRun.created_at)).all()
+    rows = read_once(db, "mojri.files", lambda: db.execute(select(MojriImportRun.file_date, MojriImportRun.created_at)).all())
     dates = [r.file_date or tehran_day(r.created_at) for r in rows]
     return max(dates) if dates else None
 

@@ -8,6 +8,7 @@ import { SitePanelProvider } from './SitePanel'
 import { ViewReadyContext } from './viewReady'
 import '../../styles/work-kit.css'
 import '../../styles/dt-app.css'
+import '../../styles/fixes.css'
 
 /** How long after one page of the app has gone the next one still follows it. */
 const FOLLOWS_MS = 3000

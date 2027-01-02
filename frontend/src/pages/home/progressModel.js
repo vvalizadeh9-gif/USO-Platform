@@ -9,7 +9,7 @@ const STAFF_STEPS = [
   { key: 'hc_assign', label: 'To assign for health check', tone: 'own', to: '/health-check?tab=assign' },
   { key: 'hc_check', label: 'In health check', tone: 'other', to: '/health-check?tab=checks' },
   { key: 'hc_review', label: 'Health check to review', tone: 'own', to: '/health-check?tab=checks&filter=to_decide' },
-  { key: 'fix', label: 'Problem being fixed', tone: 'rest', to: '/health-check?tab=remediation' },
+  { key: 'fix', label: 'Problem being fixed', tone: 'rest', to: '/health-check?tab=checks&view=teams' },
   { key: 'dt_assign', label: 'To assign for drive test', tone: 'own', to: '/drive-test?tab=assign' },
   { key: 'dt_test', label: 'With drive test contractor', tone: 'other', to: '/drive-test?tab=in-progress' },
   { key: 'dt_review', label: 'Drive test to review', tone: 'own', to: '/drive-test?tab=tests&view=review' },
