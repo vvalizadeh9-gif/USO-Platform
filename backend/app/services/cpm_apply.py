@@ -18,20 +18,18 @@ from __future__ import annotations
 import json
 from datetime import date, datetime, timezone
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.core import audit_actions
 from app.models.acceptance import CpmChangeRequest
 from app.models.workitem import Village, WorkItem
-from app.services import acceptance_workflow, cpm_kept
+from app.services import acceptance_workflow, cpm_kept, repeat_tests
 from app.services.audit import record_audit
 from app.services.cpm_columns import is_pure_target, is_unnumbered
 from app.services.drive_test_analytics import is_dt_done
 from app.services.explorer_village_history import removed_code
 from app.services.dt_workflow import reopen_for_new_villages
-from app.services.mojri_tracker import match_key
-from app.services.submissions import sightings
 from app.services.tech_parser import parse_technologies
 
 SITE_REMOVED = "site_removed"
@@ -171,7 +169,8 @@ def _apply_village_qty(db: Session, cr: CpmChangeRequest, user_id: int | None, r
         return
     payload = json.loads(cr.payload_json)
 
-    brand_new = bool(untested_villages(db, wi, cr))
+    untested = {v["village_code"] for v in untested_villages(db, wi, cr)}
+    before = len(wi.villages)
     for v in payload.get("added", []):
         exists = any(x.village_code == v["village_code"] for x in wi.villages)
         if exists:
@@ -182,9 +181,11 @@ def _apply_village_qty(db: Session, cr: CpmChangeRequest, user_id: int | None, r
     db.expire(wi, ["villages"])
 
     remove_villages(db, wi, {removed_code(entry) for entry in payload.get("removed", [])})
-    wanted = brand_new if retest is None else retest and bool(payload.get("added"))
-    if wanted and is_dt_done(wi):
-        _reopen_drive_test(db, wi, cr, user_id, "New هدف village on a drive-tested site: back to drive test (UEP-21)")
+    repeat_tests.drop_gone(db, wi)
+    if retest is not False and is_dt_done(wi):
+        new = [v for v in wi.villages if v.village_code in untested]
+        repeat_tests.open_for(db, wi, new, villages_before=before, user_id=user_id,
+                              reason="CPM added villages to a drive-tested site (UEP-130)")
 
 
 def _retire_if_unnumbered(db: Session, wi: WorkItem) -> None:
@@ -202,18 +203,17 @@ def untested_villages(db: Session, wi: WorkItem, cr: CpmChangeRequest) -> list[d
     added = json.loads(cr.payload_json or "{}").get("added", [])
     if not added:
         return []
-    known = set(db.scalars(select(Village.village_code).where(Village.work_item_id == wi.id)))
-    return [v for v in added if v["village_code"] not in known and _is_brand_new_target(db, wi, v)]
+    known = set(db.scalars(select(Village.village_code).where(
+        Village.work_item_id == wi.id,
+        # One that CPM took back before its repeat test was never tested.
+        or_(Village.deleted_at.is_(None), Village.awaiting_test.is_(False)))))
+    return [v for v in added if v["village_code"] not in known and _is_target(v)]
 
 
-def _is_brand_new_target(db: Session, wi: WorkItem, v: dict) -> bool:
-    """A pure هدف village whose key no CPM file ever listed as non-هدف
-    (UEP-21 §5.6). A village that was اقماری before is not new: the drive
-    test covered it, and Submissions lists it as "Became هدف"."""
-    if not is_pure_target(v.get("target_classification")):
-        return False
-    key = match_key(wi.site.site_code if wi.site else None, wi.site_type, v.get("village_code"))
-    return not sightings.was_sighted(db, key)
+def _is_target(v: dict) -> bool:
+    """A pure هدف village. One that was اقماری before is tested too, because no
+    drive test of its own covered it; it only needs no new PO (UEP-130)."""
+    return is_pure_target(v.get("target_classification"))
 
 
 def _reopen_drive_test(db: Session, wi: WorkItem, cr: CpmChangeRequest, user_id: int | None, reason: str) -> None:

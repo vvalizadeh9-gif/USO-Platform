@@ -25,6 +25,9 @@ const FIRST_SORT = { key: 'waiting', dir: -1 }
 const VALUES = { ...BASE_VALUES, waiting: (row) => row.days_waiting ?? 0, type: (row) => typeLabel(row.site_type) || '', checked: (row) => row.hc_contractor || '' }
 const keyOf = (row) => row.work_item_id
 
+const NEW_PO = 'The completely new villages need a new PO.'
+const NO_PO = 'No new PO if the same contractor tests it again.'
+
 /** The words after a site's code, and the column that tells who: per process. */
 const OWN_COLUMNS = {
   hc: {
@@ -32,7 +35,12 @@ const OWN_COLUMNS = {
     column: { key: 'type', label: 'Site type', className: 'dta-c-con', cell: (row) => typeLabel(row.site_type) || '' },
   },
   dt: {
-    chip: (row) => row.returned_reason && <Chip title={row.returned_reason}>Returned</Chip>,
+    chip: (row) => (
+      <>
+        {row.returned_reason && <Chip title={row.returned_reason}>Returned</Chip>}
+        {row.repeat_test && <Chip title={`CPM added villages after the first test. ${row.needs_po ? NEW_PO : NO_PO}`}>Repeat{row.needs_po ? ', new PO' : ''}</Chip>}
+      </>
+    ),
     column: { key: 'checked', label: 'Checked by', className: 'dta-c-con', cell: (row) => <Fa>{row.hc_contractor}</Fa> },
   },
 }

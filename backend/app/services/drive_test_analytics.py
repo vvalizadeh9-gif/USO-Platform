@@ -36,17 +36,16 @@ from __future__ import annotations
 from collections import Counter, defaultdict
 from datetime import date
 
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core import jalali
 from app.core.deps import CONTRACTOR
-from app.models.monthly_plan import STREAM_DT, ContractorMonthlyPlan
+from app.models.monthly_plan import STREAM_DT
 from app.models.reference import Contractor, Province
 from app.models.workitem import WorkItem
 from app.services import cpm_columns as C
 from app.services import dt_universe
-from app.services.monthly_plan import approved_pip_in_force, is_dt_contractor
+from app.services.monthly_plan import approved_pip_in_force, expected_contractors
 from app.services.workflow import (
     STAGE_ASSIGNED,
     STAGE_DT_SUBMITTED,
@@ -1300,20 +1299,11 @@ class DriveTestAnalytics:
         returns a plan and a previous-month figure per contractor, neither of
         which this needs, at one query each.
         """
-        with_a_plan = select(ContractorMonthlyPlan.contractor_id).where(
-            ContractorMonthlyPlan.stream == STREAM_DT,
-            ContractorMonthlyPlan.shamsi_year == year,
-            ContractorMonthlyPlan.shamsi_month == month,
-        )
-        stmt = select(Contractor.id, Contractor.name).where(
-            (Contractor.active.is_(True) & is_dt_contractor()) | Contractor.id.in_(with_a_plan)
-        )
-        own = self._own_contractor_id()
-        if own is not None:
-            stmt = stmt.where(Contractor.id == own)
         return {
             cid: name
-            for cid, name in self._db.execute(stmt).all()
+            for cid, name in expected_contractors(
+                self._db, year, month, STREAM_DT, self._own_contractor_id()
+            ).items()
             if not C.is_status_word(name)
         }
 

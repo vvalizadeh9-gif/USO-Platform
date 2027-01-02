@@ -94,9 +94,9 @@ export default function MyHealthCheckPage({ view, onView, taskId, batchId, find 
               leaving={decisions.leaving} empty="No sites match these filters." chosen={task?.id} onChoose={(row) => setOpenId(row.id)} />
           </WorkCard>
           {task && (view === 'todo' ? (
-            <HealthCheckForm key={task.id} task={task} answers={answers[task.id] ?? {}} busy={decisions.busy} onSend={send}
+            <HealthCheckForm key={task.id} task={task} answers={answers[task.id] ?? {}} busy={decisions.busy} onSend={send} onFile={list.reload}
               onAnswer={(form) => setAnswers((old) => ({ ...old, [task.id]: form }))} />
-          ) : <SentCheck key={task.id} task={task} />)}
+          ) : <SentCheck key={task.id} task={task} onFile={list.reload} />)}
         </div>
       )}
       {dialog}

@@ -23,6 +23,7 @@ from datetime import date, datetime, timedelta, timezone
 
 from sqlalchemy.orm import Session
 
+from app.core.read_once import reading
 from app.core import count_cache, jalali
 from app.models.reference import User
 from app.services import home_progress, home_trends
@@ -417,4 +418,5 @@ def summary_for(db: Session, user: User) -> dict:
 
     ensure_synced(db)
     key = ("home", user.id, user.role_id, user.contractor_id)
-    return count_cache.get_or_compute(key, lambda: build(db, user))
+    with reading(db):
+        return count_cache.get_or_compute(key, lambda: build(db, user))

@@ -5,6 +5,8 @@ import { eventWords } from '../../components/work-kit/siteStory'
 import { typeLabel } from '../explorer/listModel'
 import { CardBody, Note, SiteHead } from './CardParts'
 import { Fa, Facts, Outcome, RoundChip } from './cells'
+import { SiteFile } from './fixes/FixParts'
+import SiteFileField from './SiteFileField'
 import { useSiteHistory } from './useSiteHistory'
 import { shortDay } from './words'
 import { provinceName } from '../../lib/provinceNames'
@@ -47,7 +49,7 @@ function Technology({ name, answer, onChange }) {
 const HeadOf = ({ task }) => <SiteHead site={task} history><RoundChip site={task} round={task.round_no} /></SiteHead>
 
 /** One site's result, technology by technology. It is locked once sent. */
-export default function HealthCheckForm({ task, answers, busy, onAnswer, onSend }) {
+export default function HealthCheckForm({ task, answers, busy, onAnswer, onSend, onFile }) {
   const technologies = task.requested_technologies
   const missing = technologies.filter((name) => !isAnswered(answers[name]))
   const send = () => onSend(technologies.map((technology) => {
@@ -69,17 +71,18 @@ export default function HealthCheckForm({ task, answers, busy, onAnswer, onSend 
         <ul className="dta-techs">
           {technologies.map((name) => <Technology key={name} name={name} answer={answers[name] ?? NO_ANSWER} onChange={(answer) => onAnswer({ ...answers, [name]: answer })} />)}
         </ul>
+        <SiteFileField task={task} onChange={onFile} />
       </CardBody>
     </WorkCard>
   )
 }
 
 /** A result that was sent: what it said, and that it is locked. */
-export function SentCheck({ task }) {
+export function SentCheck({ task, onFile }) {
   const ready = task.overall_result === 'Ready'
   return (
     <WorkCard label="Result" className="dta-act is-tall" head={<HeadOf task={task} />}
-      foot={<p>{task.reviewed ? 'Locked. The coordinator has decided.' : 'Locked. The coordinator decides the next step.'}</p>}>
+      foot={<p>{task.reviewed ? 'Locked. The coordinator has decided.' : 'Locked. You can still add a file until the coordinator decides.'}</p>}>
       <CardBody label="Technologies">
         <Facts facts={[['Site type', typeLabel(task.site_type)], ['Province', provinceName(task.province)], ['Batch', task.batch.code], ['Result', <Outcome key="r" good={ready}>{ready ? 'Ready' : 'Not ready'}</Outcome>]]} />
         <h3 className="dta-label">Result per technology</h3>
@@ -88,6 +91,7 @@ export function SentCheck({ task }) {
             <li key={row.technology}><b>{row.technology}</b><Outcome good={row.result === 'Normal'} note={row.comment && <Fa>{row.comment}</Fa>}>{row.result === 'Normal' ? 'Normal' : 'Not normal'}</Outcome></li>
           ))}
         </ul>
+        {task.reviewed ? <SiteFile taskId={task.id} file={task.file} /> : <SiteFileField task={task} onChange={onFile} />}
       </CardBody>
     </WorkCard>
   )

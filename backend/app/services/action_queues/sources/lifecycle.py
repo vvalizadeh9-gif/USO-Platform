@@ -7,7 +7,7 @@ opens.
 """
 from __future__ import annotations
 
-from app.services import hc_queues
+from app.services import hc_fixes, hc_queues
 from app.services import health_check as hc
 from app.services.action_queues.context import QueueContext
 from app.services.action_queues.types import OwnerRef, PendingItem
@@ -46,7 +46,7 @@ def hc_results_to_review(ctx: QueueContext) -> list[PendingItem]:
 
 def reroute_decisions(ctx: QueueContext) -> list[PendingItem]:
     return _coordinator_owned(
-        ctx, hc_queues.reroutes(ctx.db, ctx.user), "id", "proposed_at"
+        ctx, [r for r in ctx.open_problems if r["with_pm"]], "id", "opened_at"
     )
 
 
@@ -64,9 +64,9 @@ def fixes(ctx: QueueContext) -> list[PendingItem]:
     fix was opened.
     """
     rows = (
-        hc.owner_queue(ctx.db, ctx.user)
+        hc_fixes.team_queue(ctx.db, ctx.user)
         if ctx.is_problem_owner
-        else hc_queues.remediations(ctx.db, ctx.user)
+        else [r for r in ctx.open_problems if not r["with_pm"]]
     )
     return [
         PendingItem(

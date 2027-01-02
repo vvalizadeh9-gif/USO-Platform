@@ -39,6 +39,7 @@ from app.models.acceptance_workflow import AcceptanceEvidence
 from app.models.budget import BudgetFile
 from app.models.cpm_comparison import CpmComparison
 from app.models.data_import import ImportBatch
+from app.models.health_check import HcTask
 from app.models.stored_file import StoredFile
 from app.models.submission import SubmissionLetterFile
 from app.models.workitem import DriveTestEvidence, DriveTestReport
@@ -100,6 +101,8 @@ FILE_REFERENCES = (
     # UEP-85: checked, and waiting for its drive test to be sent.
     DriveTestReport.sha256,
     SubmissionLetterFile.sha256,
+    # UEP-130: the file of a whole site in the health check.
+    HcTask.file_sha256,
     CpmImportBatch.source_sha256,
     # UEP-29: the uploaded Data import file, kept (retained) for History.
     ImportBatch.file_sha256,

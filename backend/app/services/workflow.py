@@ -85,6 +85,10 @@ def derive_stage(work_item: WorkItem) -> str:
     The function is intentionally small and pure: it reads the aggregate's
     children and returns a stage string. No database writes here.
     """
+    # UEP-130: tested already; only the villages CPM added later are being
+    # tested. The site stays done, and the second test has its own list.
+    if work_item.repeat_test_open:
+        return STAGE_DT_DONE
     active_dt = _latest_active_dt(work_item)
     if active_dt is not None:
         if active_dt.status == "Approved":

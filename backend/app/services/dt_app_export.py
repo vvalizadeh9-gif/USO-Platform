@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.core import jalali
 from app.models.reference import User
-from app.services import dt_workflow, gap_export, hc_queues, health_check, site_history_list
+from app.services import dt_workflow, gap_export, hc_fixes, hc_queues, health_check, repeat_tests, site_history_list
 from app.services.insights_sheet import Column, add_sheet
 
 _COMMON = (
@@ -78,7 +78,7 @@ LISTS: dict[str, ListExport] = {
     "dt-reviewed": ListExport("Reviewed drive tests", _tests("reviewed"), (
         *_COMMON, _TECHNOLOGY, *_TESTS, Column("Outcome", lambda r: r.get("outcome"), 14),
     )),
-    "problematic": ListExport("Problematic sites", hc_queues.remediations, (
+    "problematic": ListExport("Problematic sites", hc_fixes.open_problems, (
         *_COMMON,
         Column("Problem", lambda r: r.get("category"), 20),
         Column("Contractor's comment", lambda r: r.get("comments"), 40),
@@ -134,6 +134,28 @@ def build_history(db: Session, user: User, *, q: str | None, rejected: bool) -> 
     """Every site of the History page that matches, not only the rows loaded."""
     page = site_history_list.site_list(db, user, q=q, rejected=rejected, limit=None)
     return _book("Site history", _HISTORY, page["rows"])
+
+
+REPEAT_TITLE = "Repeat drive tests"
+_REPEAT = (
+    Column("Site ID", lambda r: r["site_code"], 14),
+    Column("Province", lambda r: r["province"], 22),
+    Column("Villages before", lambda r: r["villages_before"], 15),
+    Column("Villages after", lambda r: r["villages_after"], 14),
+    Column("Added villages", lambda r: ", ".join(f"{v['code']} {v['name'] or ''}".strip() for v in r["added"]), 44),
+    Column("First contractor", lambda r: r["first_contractor"], 20),
+    Column("First drive test", lambda r: r["first_test_on"], 16),
+    Column("Second contractor", lambda r: r["contractor"], 20),
+    Column("Second drive test", lambda r: r["second_test_on"] or "Open", 17),
+    Column("PO", lambda r: "New PO" if r["po"] == repeat_tests.NEW_PO else "No new PO", 12),
+    Column("New PO for", lambda r: ", ".join(str(v["code"]) for v in r["added"] if v["new_po"]), 30),
+    Column("Why", lambda r: r["reason"], 34),
+)
+
+
+def build_repeats(db: Session, user: User) -> gap_export.BuiltWorkbook:
+    """UEP-130: the sites drive tested a second time, one row per site."""
+    return _book(REPEAT_TITLE, _REPEAT, repeat_tests.report(db, user)["rows"])
 
 
 def filename(title: str) -> str:

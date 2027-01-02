@@ -302,9 +302,11 @@ ALLOW_LIST = {
     "/api/v1/drive-tests/{drive_test_id}/result.xlsx",
     "/api/v1/drive-tests/evidence/{evidence_id}/download",
     "/api/v1/acceptance/evidence/{evidence_id}/download",
-    # Fix closing and re-routing: the owner of the remediation's category,
+    # Fix closing and its journey: the owner of the remediation's category,
     # decided against the row (a workflow rule, not a feature).
-    "/api/v1/hc/fixes/{remediation_id}/close", "/api/v1/hc/fixes/{remediation_id}/reroute",
+    "/api/v1/hc/fixes/{remediation_id}/close", "/api/v1/hc/fixes/{remediation_id}/journey",
+    # The file of a site: whoever may see the health check, checked inside.
+    "/api/v1/hc/tasks/{task_id}/file",
     # Dashboards and KPI reads that check their area inside (services/kpi.py,
     # services/gaps.py) or via a router-level DASHBOARD_READER dependency.
     "/api/v1/gaps/overview", "/api/v1/gaps/villages",
@@ -449,7 +451,7 @@ def test_a_tab_that_is_off_is_refused_by_the_api(world, feature):
 @pytest.mark.parametrize("feature, who, method, path, body", [
     ("hc_assign", "PM", "post", "/hc/assignments", {}),
     ("hc_results", "PM", "post", "/hc/results/confirm", {}),
-    ("hc_problematic", "PM", "post", "/hc/fixes/1/reroute/decide", {}),
+    ("hc_problematic", "PM", "post", "/hc/fixes/1/send", {"to_category": "Temp Power"}),
     ("ict_results", "PM", "post", "/acceptance/cases/update",
      {"authority": "ICT", "village_ids": [1], "choice": "filed", "comment": "x"}),
     ("ict_validation", "PM", "post", "/acceptance/letters/review",

@@ -135,5 +135,7 @@ def meaning_of(f: Facts) -> Meaning:
     if out.can_retest:
         is_one = len(f.plus) + f.untested == 1
         out.retest_why = f"{listed(new)} {'was' if is_one else 'were'} not tested yet."
+        if f.untested and not f.plus:
+            out.retest_why += " The site stays drive tested, and only what is new is tested."
     out.short = "Got its site ID" if f.got_id and not new else _short(f, out.can_retest)
     return out

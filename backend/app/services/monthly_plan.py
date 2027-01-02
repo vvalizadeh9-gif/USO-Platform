@@ -15,6 +15,7 @@ from datetime import date, timezone
 from sqlalchemy import ColumnElement, and_, or_, select
 from sqlalchemy.orm import Session
 
+from app.core.read_once import read_once
 from app.core import jalali
 from app.models.monthly_plan import (
     PLAN_STREAMS,
@@ -193,13 +194,14 @@ def approved_pip_in_force(
     """
     stmt = (
         select(
+            ContractorMonthlyPlan.shamsi_month,
             ContractorMonthlyPlan.contractor_id,
             ContractorMonthlyPlan.committed_count,
         )
+        # The year at once: a page that reads twelve months asks one time.
         .where(
             ContractorMonthlyPlan.stream == stream,
             ContractorMonthlyPlan.shamsi_year == year,
-            ContractorMonthlyPlan.shamsi_month == month,
             ContractorMonthlyPlan.status == STATUS_APPROVED,
         )
         # Ascending, so the highest approved version is the one left standing
@@ -208,10 +210,50 @@ def approved_pip_in_force(
     )
     if contractor_id is not None:
         stmt = stmt.where(ContractorMonthlyPlan.contractor_id == contractor_id)
-    out: dict[int, int] = {}
-    for cid, count in db.execute(stmt).all():
-        out[cid] = count or 0
-    return out
+    rows = read_once(db, ("pip.approved", stream, year, contractor_id), lambda: db.execute(stmt).all())
+    return {cid: count or 0 for of_month, cid, count in rows if of_month == month}
+
+
+def expected_contractors(
+    db: Session, year: int, month: int, stream: str, own: int | None = None
+) -> dict[int, str]:
+    """{id: name} of the contractors who are expected to have a plan.
+
+    Every active DT contractor, plus any other one that filed for the month:
+    deactivating a company must not make its commitment disappear. ``own``
+    narrows it in the query for a contractor account.
+    """
+    active = select(Contractor.id).where(Contractor.active.is_(True), is_dt_contractor())
+    offered = read_once(db, "pip.offered", lambda: set(db.scalars(active)))
+    filed = select(ContractorMonthlyPlan.shamsi_month, ContractorMonthlyPlan.contractor_id).where(
+        ContractorMonthlyPlan.stream == stream, ContractorMonthlyPlan.shamsi_year == year
+    ).distinct()
+    rows = read_once(db, ("pip.filed", stream, year), lambda: db.execute(filed).all())
+    ids = offered | {cid for of_month, cid in rows if of_month == month}
+    if own is not None:
+        ids &= {own}
+    names = read_once(db, "contractor.names", lambda: dict(db.execute(select(Contractor.id, Contractor.name)).tuples().all()))
+    return {cid: names[cid] for cid in sorted(ids)}
+
+
+def _plans_of_month(db: Session, year: int, month: int, stream: str) -> list[ContractorMonthlyPlan]:
+    """Every contractor's plans of one month, the lowest version first."""
+    return list(db.scalars(
+        select(ContractorMonthlyPlan)
+        .where(
+            ContractorMonthlyPlan.stream == stream,
+            ContractorMonthlyPlan.shamsi_year == year,
+            ContractorMonthlyPlan.shamsi_month == month,
+        )
+        .order_by(ContractorMonthlyPlan.version)
+    ))
+
+
+def in_force_plans(
+    db: Session, year: int, month: int, stream: str = STREAM_DT
+) -> dict[int, ContractorMonthlyPlan]:
+    """:func:`in_force_plan` of every contractor, in one question."""
+    return {p.contractor_id: p for p in _plans_of_month(db, year, month, stream) if p.status == STATUS_APPROVED}
 
 
 def approved_pip_totals(
@@ -425,12 +467,13 @@ def queue_rows(
         .all()
     )
 
-    rows = []
-    for contractor in contractors:
-        plan = current_plan(db, contractor.id, year, month, stream)
-        previous = previous_approved_count(db, contractor.id, year, month, stream)
-        rows.append((contractor, plan, previous))
-    return rows
+    current = {p.contractor_id: p for p in _plans_of_month(db, year, month, stream) if p.is_current}
+    previous = in_force_plans(db, *jalali.previous_period(year, month), stream)
+    return [
+        (contractor, current.get(contractor.id),
+         previous[contractor.id].committed_count if contractor.id in previous else None)
+        for contractor in contractors
+    ]
 
 
 def acts_for_contractor(user: User) -> int:

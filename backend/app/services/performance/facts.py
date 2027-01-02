@@ -107,6 +107,16 @@ class VillageNow:
     cra: bool
     ict_day: date | None
     cra_day: date | None
+    #: CPM added it after the site's drive test: it is not tested yet (UEP-130).
+    awaiting_test: bool = False
+
+    @property
+    def dt_done(self) -> bool:
+        return self.site.dt_done and not self.awaiting_test
+
+    @property
+    def dt_day(self) -> date | None:
+        return None if self.awaiting_test else self.site.dt_day
 
     @property
     def fully(self) -> bool:
@@ -210,7 +220,7 @@ def load(db: Session, rows: list | None = None) -> Facts:
 
     approvals = _approval_days(db)
     villages = []
-    for vid, work_item_id, ict_status, cra_status in _target_villages(db):
+    for vid, work_item_id, ict_status, cra_status, awaiting_test in _target_villages(db):
         site = sites.get(work_item_id)
         if site is None:
             continue
@@ -221,6 +231,7 @@ def load(db: Session, rows: list | None = None) -> Facts:
             cra=cra_status == APPROVED,
             ict_day=approvals.get((vid, AUTHORITY_ICT)) if ict_status == APPROVED else None,
             cra_day=approvals.get((vid, AUTHORITY_CRA)) if cra_status == APPROVED else None,
+            awaiting_test=awaiting_test,
         )
         villages.append(village)
         events.extend(_village_events(village, first_seen))
@@ -326,7 +337,8 @@ def _first_seen_on_air(db: Session) -> dict[tuple[str, int], date]:
 def _target_villages(db: Session):
     targets = kpi.target_values(db)
     return db.execute(
-        select(Village.id, Village.work_item_id, Village.ict_status, Village.cra_status)
+        select(Village.id, Village.work_item_id, Village.ict_status, Village.cra_status,
+               Village.awaiting_test)
         .join(WorkItem, Village.work_item_id == WorkItem.id)
         .where(
             Village.deleted_at.is_(None),
@@ -363,8 +375,8 @@ def _village_events(village: VillageNow, first_seen) -> Iterator[Fact]:
         day = site.on_air_day or first_seen.get((ENTITY_VILLAGE, village.id))
         if day is not None:
             yield fact(D.ON_AIR.key, day)
-    if site.dt_day is not None:
-        yield fact(D.DT_DONE.key, site.dt_day)
+    if village.dt_day is not None:
+        yield fact(D.DT_DONE.key, village.dt_day)
     if village.ict_day is not None:
         yield fact(D.ICT_APPROVED.key, village.ict_day)
     if village.cra_day is not None:
@@ -393,15 +405,15 @@ def _fold_cells(sites: list[SiteNow], villages: list[VillageNow]) -> dict[CellKe
         c = cell(site)
         c.villages += 1
         c.villages_on_air += site.on_air
-        c.villages_dt_done += site.dt_done
+        c.villages_dt_done += village.dt_done
         c.ict_approved += village.ict
         c.cra_approved += village.cra
         c.fully_approved += village.fully
         c.not_on_air += not site.on_air
-        c.waiting_dt += site.on_air and not site.dt_done
-        c.ict_open += site.dt_done and not village.ict
-        c.cra_open += site.dt_done and not village.cra
-        c.full_open += site.dt_done and not village.fully
+        c.waiting_dt += site.on_air and not village.dt_done
+        c.ict_open += village.dt_done and not village.ict
+        c.cra_open += village.dt_done and not village.cra
+        c.full_open += village.dt_done and not village.fully
     return cells
 
 

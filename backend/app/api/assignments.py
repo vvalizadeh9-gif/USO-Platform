@@ -11,11 +11,11 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field, StringConstraints
 from sqlalchemy.orm import Session
 
-from app.core.access import FORBIDDEN, Feature as F, may_assign, require_assign
+from app.core.access import FORBIDDEN, Feature as F, may_assign, require_access, require_assign
 from app.core.database import get_db
 from app.models.reference import Contractor, User
 from app.schemas import MAX_BULK_IDS, SiteVillage
-from app.services import assign_check, assignment_move, dt_assignment_history
+from app.services import assign_check, assignment_move, dt_assignment_history, repeat_tests
 
 router = APIRouter(prefix="/assignments", tags=["assignments"])
 
@@ -85,6 +85,8 @@ class DriveTestBatch(BaseModel):
     done: int
     review: int
     owed: int
+    #: A second drive test, for villages CPM added (UEP-130).
+    from_cpm: bool = False
     sites: list[AssignedSite]
 
 
@@ -122,6 +124,33 @@ def drive_test_batches(
     """The drive test assignment history: to whom, by whom, which sites, and
     what became of each. Health checks have ``GET /hc/assignments``."""
     return dt_assignment_history.history(db, user)
+
+
+@router.get("/drive-tests/mine", response_model=list[DriveTestBatch])
+def my_drive_test_batches(
+    db: Session = Depends(get_db), user: User = Depends(require_access(F.MY_DRIVE_TESTS)),
+) -> list[dict]:
+    """A contractor's own batches, with the numbers the PM sees."""
+    return dt_assignment_history.mine(db, user)
+
+
+@router.get("/drive-tests/repeat")
+def repeat_drive_tests(
+    db: Session = Depends(get_db), user: User = Depends(require_assign(F.DT_ASSIGNMENT)),
+) -> dict:
+    """The sites drive tested again because CPM added villages (UEP-130)."""
+    return repeat_tests.report(db, user)
+
+
+@router.post("/drive-tests/repeat/missed")
+def send_missed_repeats(
+    db: Session = Depends(get_db), user: User = Depends(require_assign(F.DT_ASSIGNMENT, level="edit")),
+) -> dict:
+    """Put the finished sites whose later villages were never tested on the
+    Assign list, each for those villages only."""
+    sites = repeat_tests.send_missed(db, user)
+    db.commit()
+    return {"sites": sites}
 
 
 @router.post("/move")

@@ -79,7 +79,7 @@ def full(client, pm):
     _fail(client, pm, wi_id, names)
     seen = {"fixing": _row(client, pm, wi_id)}
     first, second = _open_fixes(client, pm, wi_id)
-    r = client.post(f"/api/v1/hc/fixes/{first['id']}/close", headers=flow._h(client, "coord"), json={"note": "Done"})
+    r = client.post(f"/api/v1/hc/fixes/{first['id']}/close", headers=pm, json={"note": "Done"})
     assert r.json()["returned_to_basket"] is False  # the other team still holds it
     seen["one_left"] = _row(client, pm, wi_id)
     r = client.post(f"/api/v1/hc/fixes/{second['id']}/close", headers=pm, json={"note": "Done too"})

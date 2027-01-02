@@ -119,10 +119,10 @@ def build(db: Session, user: User) -> dict:
         site = village.site
         row = rows[site.id]
         cid = dta.effective_contractor_id(row)
-        if cid not in names or not site.dt_done:
+        if cid not in names or not village.dt_done:
             continue
         name, ict_status, cra_status = villages[village.id]
-        age = max((today - site.dt_day).days, 0) if site.dt_day else None
+        age = max((today - village.dt_day).days, 0) if village.dt_day else None
         for step, approved, day, rejected in (
             ("ict", village.ict, village.ict_day, ict_status == kpi.REJECTED),
             ("cra", village.cra, village.cra_day, cra_status == kpi.REJECTED),
@@ -131,7 +131,7 @@ def build(db: Session, user: User) -> dict:
             tally = tallies[cid][step]
             tally.total += 1
             if approved:
-                tally.finished(day, site.dt_day)
+                tally.finished(day, village.dt_day)
             else:
                 tally.rejected += rejected
                 tally.waiting.append((age, row.id, _code(row), name))

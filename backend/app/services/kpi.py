@@ -47,9 +47,10 @@ from dataclasses import dataclass, field
 from datetime import datetime
 
 from fastapi import HTTPException, status
-from sqlalchemy import Select, case, func, select
+from sqlalchemy import Select, and_, case, func, select
 from sqlalchemy.orm import Session
 
+from app.core.read_once import read_once
 from app.core.access import KPI_TABS, Area, allows_any
 from app.core.deps import COORDINATOR, CONTRACTOR, PM, REGIONAL, VIEWER
 from app.core.province_directory import ENGLISH_BY_PERSIAN, UNKNOWN_PROVINCE_LABEL
@@ -424,12 +425,12 @@ def _regions_for(db: Session, province_names_fa) -> list[str]:
 
 
 def onair_values(db: Session) -> list[str]:
-    values = db.execute(select(WorkItem.last_stage).distinct()).scalars().all()
+    values = read_once(db, "kpi.stages", lambda: db.execute(select(WorkItem.last_stage).distinct()).scalars().all())
     return [v for v in values if v is not None and C.is_onair_stage(v)]
 
 
 def dt_done_values(db: Session) -> list[str]:
-    values = db.execute(select(WorkItem.dt_status).distinct()).scalars().all()
+    values = read_once(db, "kpi.dt_statuses", lambda: db.execute(select(WorkItem.dt_status).distinct()).scalars().all())
     return [
         v
         for v in values
@@ -438,7 +439,7 @@ def dt_done_values(db: Session) -> list[str]:
 
 
 def target_values(db: Session) -> list[str]:
-    values = db.execute(select(Village.target_classification).distinct()).scalars().all()
+    values = read_once(db, "kpi.targets", lambda: db.execute(select(Village.target_classification).distinct()).scalars().all())
     return [v for v in values if C.is_pure_target(v)]
 
 
@@ -495,7 +496,7 @@ def _village_aggregate(db: Session, scope: Scope | None) -> dict[str | None, Tot
             Province.name,
             func.count(Village.id),
             count_if(WorkItem.last_stage.in_(onair or [""])),
-            count_if(WorkItem.dt_status.in_(done or [""])),
+            count_if(and_(WorkItem.dt_status.in_(done or [""]), Village.awaiting_test.is_(False))),
             count_if(Village.ict_status == APPROVED),
             count_if(Village.ict_status == REJECTED),
             count_if(Village.cra_status == APPROVED),

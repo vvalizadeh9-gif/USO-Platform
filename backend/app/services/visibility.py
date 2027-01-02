@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.core.access import Area, allows
 from app.core.deps import CONTRACTOR
-from app.models.health_check import HcRemediation
+from app.models.health_check import HcFixMove, HcRemediation
 from app.models.reference import ProblemCategory, User
 from app.models.workitem import Assignment, Site, WorkItem
 
@@ -28,11 +28,11 @@ def visible_province_ids(user: User) -> list[int] | None:
 
 
 @contextmanager
-def assigning_everywhere(user: User) -> Iterator[None]:
+def assigning_everywhere(user: User, on: bool = True) -> Iterator[None]:
     """Read as the assignment owner for one block: Home's assign counts, which
     are national for the owner while the rest of Home is not (UEP-114)."""
     before = user.assigns_everywhere
-    user.assigns_everywhere = True
+    user.assigns_everywhere = before or on
     try:
         yield
     finally:
@@ -81,7 +81,13 @@ def apply_work_item_scope(stmt: Select, user: User, db: Session) -> Select:
             )
             .where(HcRemediation.owner_role_id == user.role_id)
         )
-        return stmt.where(WorkItem.id.in_(owned))
+        # And one the team passed on: its history keeps naming it (UEP-130).
+        passed = (
+            select(HcRemediation.work_item_id)
+            .join(HcFixMove, HcFixMove.hc_remediation_id == HcRemediation.id)
+            .where(HcFixMove.from_role_id == user.role_id)
+        )
+        return stmt.where(or_(WorkItem.id.in_(owned), WorkItem.id.in_(passed)))
 
     if user.role.name == CONTRACTOR and user.contractor_id is not None:
         # Every work item this contractor has *ever* held, not just the

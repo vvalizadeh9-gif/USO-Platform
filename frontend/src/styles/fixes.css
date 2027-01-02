@@ -1,0 +1,87 @@
+/* The problems of a health check, and what came with them in UEP-130: the Fix
+   queue, the Review lists, a contractor's batches and the repeat drive tests.
+   Colours and sizes are tokens; docs/design/fix-queue.md says why. */
+
+/* Three cards of one height: the list, the answer, the journey. */
+.dta-page .wk-work.fx-board { align-items: stretch; }
+.dta-page .wk-work.fx-three { grid-template-columns: minmax(0, 1fr) 300px 280px; }
+.fx-board > .wk-card { display: flex; flex-direction: column; }
+.fx-board .dta-body { flex: 1; min-height: 0; }
+.fx-board > .wk-card > .wk-foot { margin-top: auto; }
+.fx-pager { flex: 1; display: flex; align-items: center; gap: 8px; min-height: 32px; font-variant-numeric: tabular-nums; }
+.fx-pager > :first-child { margin-inline-end: auto; }
+.fx-count { color: var(--uep-hm-sub); font-variant-numeric: tabular-nums; }
+.ik-page .wk-rows .fx-c-days { width: 78px; font-variant-numeric: tabular-nums; }
+.ik-page .wk-rows .fx-c-due { width: 112px; }
+.fx-with { display: inline-flex; align-items: center; gap: 6px; }
+.dta-chip.is-good { background: var(--uep-ik-done-soft); color: var(--uep-hm-good); }
+.fx-kinds { flex: none; display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 10px 6px; }
+.ik-page .fx-kinds button { height: 28px; padding: 0 10px; border: 0; border-radius: var(--uep-hm-r-tile); background: var(--uep-ik-off); color: inherit; font: inherit; cursor: pointer; }
+.ik-page .fx-kinds button:hover { background: var(--uep-hm-soft); }
+.ik-page .fx-kinds button[aria-pressed='true'] { background: var(--uep-hm-ink); color: var(--uep-hm-card); }
+
+.fx-problems { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.fx-problems li { display: grid; gap: 2px; }
+.fx-teams > * { display: flex; flex-wrap: wrap; height: auto; gap: 6px; }
+.ik-page .fx-teams button { flex: none; white-space: nowrap; }
+
+/* A file is one line: what it is, its size, and what pressing it does. */
+.fx-file { display: flex; align-items: center; gap: 8px; box-sizing: border-box; width: 100%; min-width: 0; min-height: 40px; padding: 4px 10px; border: 1px solid var(--uep-hm-line); border-radius: var(--uep-hm-r-tile); background: var(--uep-hm-card); color: inherit; font: inherit; text-align: left; }
+button.fx-file { cursor: pointer; transition: background-color var(--uep-hm-fast); }
+button.fx-file:hover { background: var(--uep-hm-soft); }
+.fx-file svg { flex: none; }
+.fx-file > span { flex: 1; display: grid; min-width: 0; }
+.fx-file bdi { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fx-file small { color: var(--uep-hm-sub); font-size: 12px; }
+.fx-file > b { flex: none; font-weight: var(--uep-weight-semibold); }
+.fx-upload { gap: 4px; }
+.fx-upload p { margin: 0; }
+
+/* The journey, person by person. */
+.fx-journey { display: grid; margin: 0; padding: 0; list-style: none; }
+.fx-journey li { position: relative; display: grid; gap: 1px; padding: 0 0 14px 20px; }
+.fx-journey li::before { content: ''; position: absolute; left: 0; top: 5px; width: 9px; height: 9px; border-radius: var(--uep-radius-pill); background: var(--uep-ik-start); }
+.fx-journey li:not(:last-child)::after { content: ''; position: absolute; left: 4px; top: 18px; bottom: 0; width: 1px; background: var(--uep-hm-line); }
+.fx-journey .is-done::before { background: var(--uep-ik-done); }
+.fx-journey .is-now::before { background: var(--uep-hm-yellow); box-shadow: 0 0 0 1px var(--uep-hm-ink); }
+.fx-journey p { margin: 0; }
+.fx-said { padding: 4px 8px; border-radius: var(--uep-hm-r-label); background: var(--uep-hm-fill); overflow-wrap: anywhere; }
+.fx-earlier { align-self: start; margin-bottom: 8px; }
+
+/* How much of a batch is sent. */
+.fx-share { display: flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
+.fx-share u { flex: 1; max-width: 160px; height: 8px; border-radius: var(--uep-ik-r-slim); background: var(--uep-ik-rest); text-decoration: none; }
+.fx-share i { display: block; height: 100%; border-radius: inherit; background: var(--uep-ik-done); }
+
+/* Why a tested site is here again. */
+.fx-repeat { flex: none; display: grid; gap: 4px; margin: 0 10px 6px; }
+.fx-repeat summary { width: fit-content; cursor: pointer; font-weight: var(--uep-weight-semibold); }
+.fx-repeat ul { display: flex; flex-wrap: wrap; gap: 4px 14px; max-height: 88px; overflow: auto; margin: 6px 0 0; padding: 0; list-style: none; }
+.fx-repeat li { display: flex; align-items: center; gap: 6px; }
+
+/* Repeat drive tests: four numbers over the list. */
+.fx-stack { display: flex; flex-direction: column; gap: 10px; height: 100%; min-height: 0; }
+.fx-stack > :not(.wk-work) { flex: none; }
+.fx-stack > .wk-work { flex: 1; min-height: 0; }
+.ik-page .fx-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 0; }
+.fx-tiles > div { padding: 10px 14px; }
+.ik-page .fx-tiles dd { margin: 0; font: var(--uep-weight-semibold) 22px/28px var(--uep-font-title); font-variant-numeric: tabular-nums; }
+.fx-tiles dt { color: var(--uep-hm-sub); }
+
+/* Six tabs in the narrow card: a shorter name is drawn, the whole one is read. */
+.ik-page .fx-three .wk-tabs { gap: 0 13px; }
+@media (max-width: 1500px) {
+  .ik-page .fx-three .wk-tabs { gap: 0 10px; font-size: 13px; }
+  .ik-page .fx-three .wk-tabs > button { font-size: 13px; }
+}
+@media (max-width: 1400px) {
+  .fx-three .fx-name { display: inline-flex; align-items: baseline; font-size: 0; }
+  .fx-three .fx-name::before { content: attr(data-short) / ''; font-size: 13px; }
+}
+@media (max-width: 1340px) {
+  .dta-page .wk-work.fx-three { grid-template-columns: minmax(0, 1fr) 280px 250px; }
+}
+@media (max-width: 1000px) {
+  .dta-page .wk-work.fx-three { grid-template-columns: minmax(0, 1fr); }
+  .ik-page .fx-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

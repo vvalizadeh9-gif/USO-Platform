@@ -7,6 +7,7 @@
 // ROLE_CAPTURE_DIR is set:
 //   ROLE_CAPTURE_DIR=<out-dir> npx playwright test e2e/roleAccess.spec.js
 import { expect, test } from '@playwright/test'
+import { fixHome } from './fixFixtures.js'
 import { HOME_ROLES, PROBLEM_OWNERS, REGIONAL_MANAGER, problemOwnerHome, serveHome } from './homeRoles.js'
 import { rpArea } from './rolesFixtures.js'
 import { signIn } from './mockApi.js'
@@ -34,6 +35,7 @@ async function signInAsRm(page) {
 async function signInAsOwner(page, who, fixes = 7) {
   await signIn(page, who)
   await serveHome(page, problemOwnerHome(who.role.name, { fixes }))
+  await page.route('**/api/v1/hc/my/fixes/home', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(fixes ? fixHome : { ...fixHome, sites: [], totals: { ...fixHome.totals, basket: 0, late: 0 } }) }))
 }
 
 const appsPanelNames = (page) =>
@@ -94,16 +96,17 @@ test.describe('Regional manager', () => {
 
 test.describe('problem-category owners', () => {
   for (const [role, who] of PROBLEM_OWNERS) {
-    test(`${role} signs in to the work landing: own fixes, no Insights, Explorer`, async ({ page }) => {
+    test(`${role} signs in to the work landing: its numbers and sites, no apps, no Insights`, async ({ page }) => {
       await page.setViewportSize({ width: 1440, height: 900 })
       await signInAsOwner(page, who)
       await page.goto('/')
       await expect(page).toHaveURL(/\/home$/)
       await expect(page.getByRole('region', { name: 'Your numbers' })).toBeVisible()
-      await expect(page.locator('.uh-work-card[data-card="drive_test"]')).toBeVisible()
-      // UEP-22: a team basket role also works Acceptance › Filing.
-      const acceptance = role === 'HuaweiCleanup' ? [] : ['Acceptance']
-      expect(await appsPanelNames(page)).toEqual(['Drive test', ...acceptance, 'Explorer'])
+      // UEP-130: the sites that wait longest and the way to the Fix queue; no apps.
+      const sites = page.getByRole('region', { name: 'Your sites, oldest first' })
+      await expect(sites.getByRole('listitem')).toHaveCount(10)
+      await expect(page.getByRole('link', { name: 'Go to the fix queue' })).toHaveAttribute('href', '/my-fix-queue')
+      await expect(page.getByRole('complementary', { name: 'Apps' })).toHaveCount(0)
       for (const path of ['/reports/status', '/reports/gaps', '/reports/drive-test']) {
         await page.goto(path)
         await expect(page.getByText("You don't have access to this page")).toBeVisible()
@@ -111,12 +114,12 @@ test.describe('problem-category owners', () => {
     })
   }
 
-  test('with nothing waiting: one quiet line and no number', async ({ page }) => {
+  test('with nothing waiting: one quiet line and no site', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await signInAsOwner(page, PROBLEM_OWNERS[0][1], 0)
     await page.goto('/home')
     await expect(page.getByTestId('work-empty')).toHaveText('Nothing is waiting on you.')
-    await expect(page.getByTestId('todo-number')).toHaveCount(0)
+    await expect(page.locator('.uh-team li')).toHaveCount(0)
     await expect(page.getByText("You're all caught up")).toHaveCount(0)
   })
 
@@ -125,7 +128,7 @@ test.describe('problem-category owners', () => {
       await page.setViewportSize(viewport)
       await signInAsOwner(page, PROBLEM_OWNERS[0][1])
       await page.goto('/home')
-      await expect(page.locator('.uh-cards')).toBeVisible()
+      await expect(page.locator('.uh-team li')).toHaveCount(10)
       await page.waitForTimeout(out ? 1500 : 400)
       await expectNoPageScroll(page)
       if (out && viewport.width === 1440) await page.screenshot({ path: `${out}/home-nwg-planning-after.png` })

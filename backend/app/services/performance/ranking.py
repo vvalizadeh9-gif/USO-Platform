@@ -197,7 +197,7 @@ def _village_raws(village: F.VillageNow):
         yield Raw("cra", village.cra_day, village)
     if village.fully:
         yield Raw("both", village.fully_day, village)
-    if not village.site.dt_done:
+    if not village.dt_done:
         return
     for tech, approved, day in (
         ("ict", village.ict, village.ict_day),
@@ -205,9 +205,9 @@ def _village_raws(village: F.VillageNow):
         ("both", village.fully, village.fully_day),
     ):
         if not approved:
-            yield Raw(REMAINING + tech, village.site.dt_day, village)
+            yield Raw(REMAINING + tech, village.dt_day, village)
         elif day is not None:
-            yield Raw(REMAINING + tech, village.site.dt_day, village, stop=day)
+            yield Raw(REMAINING + tech, village.dt_day, village, stop=day)
 
 
 def _rejections(db: Session, villages: dict[int, F.VillageNow]):

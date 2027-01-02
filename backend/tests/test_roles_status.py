@@ -1000,7 +1000,7 @@ def test_rollout_region_adds_up_its_provinces_and_skips_what_it_cannot_place():
     from app.services import rollout
 
     def village(province, ict, cra, dt_done=True):
-        return NS(site=NS(province_fa=province, dt_done=dt_done), ict=ict, cra=cra)
+        return NS(site=NS(province_fa=province), dt_done=dt_done, ict=ict, cra=cra)
 
     rows = [
         village("گیلان", True, True), village("مازندران", True, False), village("قم", False, True),

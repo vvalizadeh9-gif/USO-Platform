@@ -43,6 +43,7 @@ class VillageRow:
         "id",
         "village_name",
         "target_classification",
+        "awaiting_test",
         "ict_status",
         "cra_status",
         "deleted_at",
@@ -55,6 +56,7 @@ class VillageRow:
         id: int,
         village_name: str | None,
         target_classification: str | None,
+        awaiting_test: bool,
         ict_status: str,
         cra_status: str,
         deleted_at: datetime | None,
@@ -63,6 +65,7 @@ class VillageRow:
         self.id = id
         self.village_name = village_name
         self.target_classification = target_classification
+        self.awaiting_test = awaiting_test
         self.ict_status = ict_status
         self.cra_status = cra_status
         self.deleted_at = deleted_at
@@ -117,7 +120,8 @@ def in_dt_done_universe(work_item: WorkItemRow, village: VillageRow) -> bool:
 
     هدف, drive test Done, not soft-deleted -- and nothing about whether the
     site is on air. A site whose drive test is done is waiting on the
-    authorities whatever stage CPM last recorded for it.
+    authorities whatever stage CPM last recorded for it. A village CPM added
+    after the drive test waits for its own test first (UEP-130).
 
     Takes the rows :func:`load` returns, which has already dropped deleted
     work items and villages; the deleted check stays so the rule reads whole.
@@ -127,6 +131,7 @@ def in_dt_done_universe(work_item: WorkItemRow, village: VillageRow) -> bool:
     return (
         village.deleted_at is None
         and work_item.dt_status == DT_DONE
+        and not village.awaiting_test
         and C.is_pure_target(village.target_classification)
     )
 
@@ -143,6 +148,7 @@ def dt_done_universe(db: Session) -> ColumnElement[bool]:
         Village.deleted_at.is_(None),
         WorkItem.deleted_at.is_(None),
         WorkItem.dt_status == DT_DONE,
+        Village.awaiting_test.is_(False),
         Village.target_classification.in_(kpi.target_values(db) or [""]),
     )
 
@@ -223,6 +229,7 @@ def load(
             Village.work_item_id,
             Village.village_name,
             Village.target_classification,
+            Village.awaiting_test,
             Village.ict_status,
             Village.cra_status,
         )
@@ -236,6 +243,7 @@ def load(
             r.id,
             r.village_name,
             r.target_classification,
+            r.awaiting_test,
             r.ict_status,
             r.cra_status,
             None,

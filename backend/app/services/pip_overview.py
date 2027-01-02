@@ -33,6 +33,7 @@ from datetime import date
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core.read_once import reading
 from app.core import jalali
 from app.core.deps import CONTRACTOR
 from app.models.acceptance_plan import AcceptanceMonthlyTarget
@@ -253,11 +254,11 @@ def plan_status(plan: ContractorMonthlyPlan | None, in_force: ContractorMonthlyP
 
 def _plan_states(db: Session, year: int, month: int, stream: str):
     """[(contractor, status dict)] for every contractor the queue lists."""
-    out = []
-    for contractor, plan, _previous in plans.queue_rows(db, year, month, stream):
-        in_force = plans.in_force_plan(db, contractor.id, year, month, stream)
-        out.append((contractor, plan_status(plan, in_force)))
-    return out
+    in_force = plans.in_force_plans(db, year, month, stream)
+    return [
+        (contractor, plan_status(plan, in_force.get(contractor.id)))
+        for contractor, plan, _previous in plans.queue_rows(db, year, month, stream)
+    ]
 
 
 # ---------------------------------------------------------------------------
@@ -453,7 +454,13 @@ def _stream(
     return out
 
 
-def overview(
+def overview(db: Session, user: User, **asked) -> dict:
+    """:func:`_overview`, each question to the database asked once."""
+    with reading(db):
+        return _overview(db, user, **asked)
+
+
+def _overview(
     db: Session,
     user: User,
     *,

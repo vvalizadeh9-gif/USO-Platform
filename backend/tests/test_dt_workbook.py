@@ -40,7 +40,7 @@ from openpyxl import load_workbook  # noqa: E402
 
 from app.core import jalali  # noqa: E402
 from app.core.database import SessionLocal  # noqa: E402
-from app.services import hc_queues  # noqa: E402
+from app.services import hc_fixes  # noqa: E402
 from app.services.workflow import (  # noqa: E402
     STAGE_ASSIGNED,
     STAGE_HEALTH_PROBLEM,
@@ -388,7 +388,7 @@ def test_the_open_fixes_sheet_matches_the_queue_service(client, world):
         from app.models.reference import User
 
         admin = db.query(User).filter(User.username == "admin").one()
-        expected = hc_queues.remediations(db, admin)
+        expected = hc_fixes.open_problems(db, admin)
     finally:
         db.close()
 

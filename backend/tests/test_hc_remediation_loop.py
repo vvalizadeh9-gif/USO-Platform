@@ -8,7 +8,7 @@ Covers the cycle that makes a Not-Ready site come back by itself:
 
 Plus the guards around it: an owner only sees their own category, a site with
 two owners does not return until both are done, and "not my area" moves a fix
-only once a PM approves.
+straight to the next team.
 
 Data is seeded directly rather than via a CPM import so these run everywhere,
 including environments without the sample spreadsheet.
@@ -80,7 +80,7 @@ def _seed_fixtures() -> None:
                 )
 
         # One on-air site per test that consumes one, plus headroom.
-        for n in range(14):
+        for n in range(20):
             code = f"LOOP-{n:04d}"
             if db.query(Site).filter(Site.site_code == code).first():
                 continue
@@ -353,7 +353,11 @@ def test_site_returns_only_after_every_fix_closes(client):
         json={"note": "Microwave plan re-issued"},
     )
     assert r.status_code == 200, r.text
-    assert r.json()["returned_to_basket"] is True
+    # Both teams are done: the PM confirms before the site comes back (UEP-130).
+    assert r.json()["returned_to_basket"] is False
+    assert _pool_state(client, h, wid) == "Fix in progress"
+    assert client.post(f"/api/v1/hc/fixes/{power_fix['id']}/close", headers=h, json={}).json()["returned_to_basket"] is False
+    assert client.post(f"/api/v1/hc/fixes/{nwg_fix['id']}/close", headers=h, json={}).json()["returned_to_basket"] is True
 
     # Back in the basket by itself, flagged as round 2 with a reason.
     row = _in_basket(client, h, wid)
@@ -383,59 +387,136 @@ def test_untriaged_failure_reads_as_awaiting_triage(client):
     assert _pool_state(client, h, site["work_item_id"]) == "Awaiting triage"
 
 
-# --------------------------------------------------------------- reroute ----
-def test_reroute_moves_the_fix_only_after_pm_approves(client):
-    h = _headers(client)
+# ------------------------------------------------- from team to team ------
+def _problem(client, h, category=POWER):
+    """A site that failed its check and is with one team: (site, task, fix)."""
     site, task = _take_site(client, h)
-    wid = site["work_item_id"]
     _fail(client, h, task, site["requested_technologies"])
-    client.post(
-        f"/api/v1/hc/tasks/{task['id']}/review",
-        headers=h,
-        json={"problem_categories": [POWER]},
-    )
+    client.post(f"/api/v1/hc/tasks/{task['id']}/review", headers=h, json={"problem_categories": [category]})
+    fixes = client.get("/api/v1/hc/queues/remediations", headers=h).json()
+    return site, task, next(f for f in fixes if f["work_item_id"] == site["work_item_id"])
 
-    power_h = _headers(client, "cpgpower", "Owner@12345")
-    nwg_h = _headers(client, "nwgplanning", "Owner@12345")
-    fix = [
-        f for f in client.get("/api/v1/hc/my/fixes", headers=power_h).json()
-        if f["work_item_id"] == wid
-    ][0]
 
-    # A reason is mandatory — "not mine" alone is not actionable.
-    r = client.post(
-        f"/api/v1/hc/fixes/{fix['id']}/reroute",
-        headers=power_h,
-        json={"to_category": PLANNING, "reason": "   "},
-    )
-    assert r.status_code == 400
+def _queue_ids(client, headers):
+    return {f["id"] for f in client.get("/api/v1/hc/my/fixes", headers=headers).json()}
 
-    r = client.post(
-        f"/api/v1/hc/fixes/{fix['id']}/reroute",
-        headers=power_h,
-        json={"to_category": PLANNING, "reason": "Transmission design never issued"},
-    )
+
+def test_not_my_area_goes_straight_to_the_chosen_team(client):
+    h = _headers(client)
+    power_h, nwg_h = _headers(client, "cpgpower"), _headers(client, "nwgplanning")
+    site, _task, fix = _problem(client, h)
+    url = f"/api/v1/hc/fixes/{fix['id']}"
+
+    for body in ({"to_category": PLANNING, "reason": "  "}, {"to_category": POWER, "reason": "x"}):
+        assert client.post(f"{url}/pass", headers=power_h, json=body).status_code == 400
+    r = client.post(f"{url}/pass", headers=power_h, json={"to_category": PLANNING, "reason": "No transmission design"})
     assert r.status_code == 200, r.text
 
-    # Until a PM decides, the fix stays with the proposing owner.
-    still_mine = client.get("/api/v1/hc/my/fixes", headers=power_h).json()
-    assert any(f["work_item_id"] == wid and f["reroute_pending"] for f in still_mine)
-    assert not any(f["work_item_id"] == wid
-                   for f in client.get("/api/v1/hc/my/fixes", headers=nwg_h).json())
+    assert fix["id"] not in _queue_ids(client, power_h)
+    moved = next(f for f in client.get("/api/v1/hc/my/fixes", headers=nwg_h).json() if f["id"] == fix["id"])
+    assert (moved["category"], moved["moves"], moved["moved_why"]) == (PLANNING, 1, "No transmission design")
+    # A new team gets its own full days.
+    assert (moved["days_open"], moved["days_late"]) == (0, 0)
+    # An open page of the first team is told, and can still read the journey.
+    assert client.post(f"{url}/close", headers=power_h, json={}).status_code == 409
+    journey = client.get(f"{url}/journey", headers=power_h).json()
+    assert [s["text"] for s in journey["steps"]] == [
+        f"Health check not normal: {site['requested_technologies'][0]}", "Sent to", "Not my area, sent to"]
+    assert [s["team"] for s in journey["steps"]] == [None, POWER, PLANNING]
+    assert journey["steps"][-1]["person"] == "CpgPower User"
+    assert (journey["now"]["team"], journey["now"]["role"]) == (PLANNING, NWG_PLANNING)
 
-    r = client.post(
-        f"/api/v1/hc/fixes/{fix['id']}/reroute/decide",
-        headers=h,
-        json={"approve": True},
-    )
-    assert r.status_code == 200, r.text
+    past = client.get("/api/v1/hc/my/fixes/history", headers=power_h).json()
+    assert next(r for r in past if r["fix_id"] == fix["id"])["sent_to"] == PLANNING
+    top = client.get("/api/v1/hc/my/fixes/home", headers=power_h).json()["totals"]
+    assert top["assigned"] == top["resolved"] + top["sent_on"] + top["basket"]
+    assert top["sent_on"] >= 1
 
-    assert not any(f["work_item_id"] == wid
-                   for f in client.get("/api/v1/hc/my/fixes", headers=power_h).json())
-    moved = [f for f in client.get("/api/v1/hc/my/fixes", headers=nwg_h).json()
-             if f["work_item_id"] == wid]
-    assert len(moved) == 1
-    assert moved[0]["category"] == PLANNING
+
+def test_other_waits_for_the_pm_who_sends_it_on(client):
+    h = _headers(client)
+    power_h, nwg_h = _headers(client, "cpgpower"), _headers(client, "nwgplanning")
+    _site, _task, fix = _problem(client, h)
+    url = f"/api/v1/hc/fixes/{fix['id']}"
+
+    assert client.post(f"{url}/pass", headers=power_h, json={"reason": "Nobody I know"}).status_code == 200
+    assert fix["id"] not in _queue_ids(client, power_h) | _queue_ids(client, nwg_h)
+    row = next(f for f in client.get("/api/v1/hc/queues/remediations", headers=h).json() if f["id"] == fix["id"])
+    assert (row["with_pm"], row["moved_why"], row["moved_by"]) == (True, "Nobody I know", "CpgPower User")
+    assert client.get(f"{url}/journey", headers=h).json()["now"]["role"] == PM_ROLE
+
+    # A team can't use the PM's way, and the comment of the PM is optional.
+    assert client.post(f"{url}/send", headers=power_h, json={"to_category": PLANNING}).status_code == 403
+    assert client.post(f"{url}/send", headers=h, json={"to_category": PLANNING}).status_code == 200
+    assert client.post(f"{url}/send", headers=h, json={"to_category": PLANNING}).status_code == 400
+    assert fix["id"] in _queue_ids(client, nwg_h)
+    # The PM may also close it, and History says so.
+    assert client.post(f"{url}/close", headers=h, json={}).status_code == 200
+    past = client.get("/api/v1/hc/queues/remediations/history", headers=h).json()
+    done = next(r for r in past if r["fix_id"] == fix["id"])
+    assert (done["moves"], done["resolved_by"], done["next_check"]) == (2, "PM User", "waiting")
+
+
+def test_the_pm_confirms_what_a_team_resolved(client):
+    h, power_h = _headers(client), _headers(client, "cpgpower")
+    _site, _task, fix = _problem(client, h)
+    url = f"/api/v1/hc/fixes/{fix['id']}"
+
+    def row(headers, path="/api/v1/hc/queues/remediations"):
+        return next((f for f in client.get(path, headers=headers).json() if f["id"] == fix["id"]), None)
+
+    assert client.post(f"{url}/close", headers=power_h, json={"note": "New battery"}).status_code == 200
+    assert row(power_h, "/api/v1/hc/my/fixes") is None
+    waiting = row(h)
+    assert (waiting["to_confirm"], waiting["with_pm"], waiting["moved_why"], waiting["moves"]) == (True, True, "New battery", 0)
+    past = client.get("/api/v1/hc/my/fixes/history", headers=power_h).json()
+    assert [(r["resolved"], r["next_check"]) for r in past if r["fix_id"] == fix["id"]] == [(True, "to_confirm")]
+
+    # Not fixed: back to the same team, which hears why.
+    assert client.post(f"{url}/send", headers=h, json={"to_category": POWER}).status_code == 400
+    assert client.post(f"{url}/send", headers=h, json={"to_category": POWER, "comment": "Still down"}).status_code == 200
+    again = row(power_h, "/api/v1/hc/my/fixes")
+    assert (again["sent_back"], again["moved_why"], again["moves"]) == (True, "Still down", 0)
+    past = client.get("/api/v1/hc/my/fixes/history", headers=power_h).json()
+    assert not [r for r in past if r["fix_id"] == fix["id"]]
+
+    assert client.post(f"{url}/close", headers=power_h, json={"note": "Rectifier too"}).status_code == 200
+    assert client.post(f"{url}/close", headers=h, json={}).json()["returned_to_basket"] is True
+    steps = client.get(f"{url}/journey", headers=power_h).json()["steps"]
+    assert [s["text"] for s in steps][2:] == ["Resolved, waits for the PM to confirm", "Not fixed yet, back to",
+                                              "Resolved, waits for the PM to confirm", "Confirmed as fixed"]
+    past = client.get("/api/v1/hc/my/fixes/history", headers=power_h).json()
+    assert [(r["resolved"], r["next_check"]) for r in past if r["fix_id"] == fix["id"]] == [(True, "waiting")]
+
+
+def test_a_site_does_not_go_to_a_team_that_has_it(client):
+    h, power_h = _headers(client), _headers(client, "cpgpower")
+    site, task = _take_site(client, h)
+    _fail(client, h, task, site["requested_technologies"])
+    client.post(f"/api/v1/hc/tasks/{task['id']}/review", headers=h, json={"problem_categories": [POWER, PLANNING]})
+    fix = next(f for f in client.get("/api/v1/hc/my/fixes", headers=power_h).json() if f["work_item_id"] == site["work_item_id"])
+    r = client.post(f"/api/v1/hc/fixes/{fix['id']}/pass", headers=power_h, json={"to_category": PLANNING, "reason": "Theirs"})
+    assert r.status_code == 400 and "already" in r.json()["detail"]
+
+
+def test_one_file_for_the_site(client):
+    h, power_h, nwg_h = _headers(client), _headers(client, "cpgpower"), _headers(client, "nwgplanning")
+    site, task = _take_site(client, h)
+    url = f"/api/v1/hc/tasks/{task['id']}/file"
+    assert client.put(url, headers=h, files={"file": ("a.exe", b"MZ")}).status_code == 400
+    assert client.put(url, headers=h, files={"file": ("a.pdf", b"not a pdf")}).status_code == 400
+    sent = client.put(url, headers=h, files={"file": ("سایت.pdf", b"%PDF-1.4 x")})
+    assert sent.status_code == 200, sent.text
+    _fail(client, h, task, site["requested_technologies"])
+    assert client.get(url, headers=power_h).status_code == 404  # not their site yet
+    client.post(f"/api/v1/hc/tasks/{task['id']}/review", headers=h, json={"problem_categories": [POWER]})
+    got = client.get(url, headers=power_h)
+    assert (got.status_code, got.content) == (200, b"%PDF-1.4 x")
+    assert client.get(url, headers=nwg_h).status_code == 404
+    mine = next(f for f in client.get("/api/v1/hc/my/fixes", headers=power_h).json() if f["work_item_id"] == site["work_item_id"])
+    assert mine["file"] == {"name": "سایت.pdf", "size": 10}
+    # Reviewed: what was judged stays as it was.
+    assert client.put(url, headers=h, files={"file": ("b.pdf", b"%PDF-1.4 y")}).status_code == 409
 
 
 # --------------------------------------------------------------- history ----
@@ -458,6 +539,7 @@ def test_site_history_covers_every_round(client):
         headers=power_h,
         json={"note": "Rectifier replaced"},
     )
+    client.post(f"/api/v1/hc/fixes/{fix['id']}/close", headers=h, json={})
 
     events = client.get(
         f"/api/v1/hc/sites/{site['work_item_id']}/history", headers=h

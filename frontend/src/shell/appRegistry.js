@@ -100,7 +100,7 @@ export const APPS = Object.freeze([
     // Insights › Dashboards, so the app opens on its first queue.
     //
     // UEP-83: the staff side bar runs Health check (Assign, Results), Drive
-    // test (Assign, Review, Submissions) and Exceptions (Problematic, History);
+    // test (Assign, Review, Submissions) and Sites (History);
     // a contractor has one group, Your work. `also` keeps the right item marked
     // while an older address is on its way to its new one (lib/dtAppAddress.js).
     pages: [
@@ -111,9 +111,9 @@ export const APPS = Object.freeze([
         also: ['/health-check', '/health-check?tab=pool', '/health-check?tab=basket'],
       },
       {
-        id: 'hc-checks', section: 'Health check', label: 'Review', title: 'Health check review', route: '/health-check?tab=checks', need: F.HC_RESULTS, queues: ['hc_review'],
+        id: 'hc-checks', section: 'Health check', label: 'Review', title: 'Health check review', route: '/health-check?tab=checks', need: { any: [F.HC_RESULTS, F.ASSIGN_ALL_PROVINCES] }, queues: ['hc_review', 'hc_reroutes'],
         icon: 'hc-review', tile: '--uep-accent',
-        also: ['/health-check?tab=running', '/health-check?tab=review', '/health-check?tab=results'],
+        also: ['/health-check?tab=running', '/health-check?tab=review', '/health-check?tab=results', '/health-check?tab=remediation', '/health-check?tab=reroutes'],
       },
       {
         id: 'dt-assign', section: 'Drive test', label: 'Assignment', title: 'Drive test assignment', route: '/drive-test?tab=assign', need: F.DT_ASSIGNMENT, queues: ['dt_assign'],
@@ -125,17 +125,18 @@ export const APPS = Object.freeze([
         icon: 'dt-review', tile: '--uep-app-drive-test',
         also: ['/drive-test?tab=in-progress', '/drive-test?tab=review', '/drive-test?tab=sent-back'],
       },
+      // UEP-130: a finished site that CPM added villages to is tested again for
+      // those only. It is counted once, and this page says where and why.
+      {
+        id: 'dt-repeat', section: 'Drive test', label: 'Repeat drive tests', route: '/drive-test?tab=repeat', need: { any: [F.DT_ASSIGNMENT, F.ASSIGN_ALL_PROVINCES] },
+        icon: 'dt-repeat', tile: '--uep-app-drive-test',
+      },
       // UEP-21: DT-done villages go to ICT HQ from here, the step after the
       // test. The count is Home's submit_to_ict queue, which only the PM and
       // the owner coordinator have.
       {
         id: 'submissions', section: 'Drive test', label: 'Submissions', route: '/submissions', need: F.SUBMISSIONS, queues: ['submit_to_ict'],
         icon: 'submissions', tile: '--uep-app-drive-test',
-      },
-      {
-        id: 'remediation', section: 'Sites', label: 'Problematic sites', route: '/health-check?tab=remediation', need: F.HC_PROBLEMATIC, queues: ['hc_reroutes'],
-        icon: 'problematic', tile: '--uep-app-monthly-plan',
-        also: ['/health-check?tab=reroutes'],
       },
       {
         id: 'history', section: 'Sites', label: 'Site history', route: '/drive-test?tab=history', need: F.DT_HISTORY,

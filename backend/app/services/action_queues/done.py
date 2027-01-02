@@ -23,13 +23,13 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta, timezone
 
-from sqlalchemy import Select, select
+from sqlalchemy import Select, literal, select, union_all
 from sqlalchemy.orm import Session
 
 from app.models.acceptance import CpmChangeRequest
 from app.models.acceptance_case import EVENT_FIXED, EVENT_RECOVERY_RETURNED, AcceptanceCaseEvent
 from app.models.acceptance_workflow import AUTHORITIES, AcceptanceSubmission
-from app.models.health_check import HcAssignment, HcRemediation, HcTask
+from app.models.health_check import HcAssignment, HcFixMove, HcRemediation, HcTask
 from app.models.coordinator_pip import PIP_APPROVED, CoordinatorPip
 from app.models.monthly_plan import ContractorMonthlyPlan
 from app.models.reference import User
@@ -77,6 +77,10 @@ RULES: tuple[DoneRule, ...] = (
     DoneRule("fixes_closed", frozenset({"hc_fixes"}), lambda u, since: [
         select(HcRemediation.id, HcRemediation.closed_at)
         .where(HcRemediation.closed_by == u.id, HcRemediation.closed_at >= since),
+        # A team's own "Resolved", which the PM confirms (UEP-130).
+        select(HcRemediation.id, HcFixMove.moved_at)
+        .join(HcFixMove, HcFixMove.hc_remediation_id == HcRemediation.id)
+        .where(HcFixMove.moved_by == u.id, HcFixMove.kind == HcFixMove.FIXED, HcFixMove.moved_at >= since),
     ], action="Fix closed", entity="remediation"),
     DoneRule("dt_assigned", frozenset({"dt_assign"}), lambda u, since: [
         select(Assignment.id, Assignment.assigned_at)
@@ -159,22 +163,13 @@ def done_per_day(
 ) -> dict[date, int]:
     """Acts this user finished on each Tehran day from ``first`` to ``last``.
 
-    Every day in the range is a key, zero included. One query per select of
-    each rule that applies -- a fixed handful, whatever the size of the
-    programme or the length of the range.
+    Every day in the range is a key, zero included.
     """
     counts = {first + timedelta(days=n): 0 for n in range((last - first).days + 1)}
-    since = start_of_day(first)
-    for rule in rules_for(board_role):
-        seen: set = set()
-        for stmt in rule.selects(user, since):
-            for row_id, when in db.execute(stmt).all():
-                if row_id in seen or when is None:
-                    continue
-                seen.add(row_id)
-                day = sla.as_datetime(when).astimezone(sla.TEHRAN).date()
-                if day in counts:
-                    counts[day] += 1
+    for act in _acts(db, user, board_role, start_of_day(first)):
+        day = act.when.astimezone(sla.TEHRAN).date()
+        if day in counts:
+            counts[day] += 1
     return counts
 
 
@@ -191,14 +186,21 @@ def done_acts(db: Session, user: User, board_role: str, first: date) -> list[Don
     """Every act this user finished from ``first`` on, newest first -- the
     same rules and rows :func:`done_per_day` counts, so the list and the
     number cannot disagree."""
-    since = start_of_day(first)
-    acts: list[DoneAct] = []
-    for rule in rules_for(board_role):
-        seen: set = set()
-        for stmt in rule.selects(user, since):
-            for row_id, when in db.execute(stmt).all():
-                if row_id in seen or when is None:
-                    continue
-                seen.add(row_id)
-                acts.append(DoneAct(rule, row_id, sla.as_datetime(when)))
-    return sorted(acts, key=lambda a: a.when, reverse=True)
+    return sorted(_acts(db, user, board_role, start_of_day(first)), key=lambda a: a.when, reverse=True)
+
+
+def _acts(db: Session, user: User, board_role: str, since: datetime) -> list[DoneAct]:
+    """The rows of every rule that applies, in one question to the database;
+    a row that two selects of a rule both reach counts once."""
+    rules = rules_for(board_role)
+    parts = [
+        stmt.add_columns(literal(at).label("rule"), literal(n).label("part"))
+        for at, rule in enumerate(rules) for n, stmt in enumerate(rule.selects(user, since))
+    ]
+    if not parts:
+        return []
+    found: dict[tuple, DoneAct] = {}
+    for row_id, when, at, _part in sorted(db.execute(union_all(*parts)).all(), key=lambda row: row[2:]):
+        if when is not None:
+            found.setdefault((at, row_id), DoneAct(rules[at], row_id, sla.as_datetime(when)))
+    return list(found.values())

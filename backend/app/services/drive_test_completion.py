@@ -14,6 +14,7 @@ from app.core import audit_actions
 from app.models.reference import User
 from app.models.workitem import Assignment, DriveTest, WorkItem
 from app.services import cpm_columns as C
+from app.services import repeat_tests
 from app.services.acceptance_cases import sync
 from app.services.action_queues import sla
 from app.services.audit import record_audit
@@ -61,6 +62,12 @@ def complete_drive_test(db: Session, work_item: WorkItem, drive_test: DriveTest,
     Safe to run twice: the second run changes nothing and creates nothing.
     With no assignment the site keeps its current contractor. Caller commits.
     """
+    if repeat_tests.complete(db, work_item, drive_test, submitting_assignment(work_item, drive_test), actor):
+        # A second test, for villages CPM added: the site keeps its first date
+        # and counts once; only its new villages start acceptance (UEP-130).
+        db.flush()
+        sync.ensure_cases(db, work_item_ids=[work_item.id])
+        return
     before = _fields(work_item)
     work_item.dt_status = C.DT_STATUS_DONE
     work_item.dt_date_gregorian = drive_test.execution_date

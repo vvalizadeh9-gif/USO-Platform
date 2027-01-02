@@ -14,7 +14,7 @@ from sqlalchemy import Select, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.core import jalali
-from app.models.health_check import HcAssignment, HcRemediation, HcTask
+from app.models.health_check import HcAssignment, HcFixMove, HcRemediation, HcTask
 from app.models.reference import ProblemCategory, Province, User
 from app.models.submission import SubmissionItem
 from app.models.workitem import Assignment, DriveTest, Site, Village, WorkItem
@@ -66,7 +66,8 @@ def _last_events(scoped: Select) -> tuple[Select, ...]:
     return (
         checks.join(HcAssignment, HcTask.hc_assignment_id == HcAssignment.id)
         .where(HcTask.work_item_id.in_(scoped)).group_by(HcTask.work_item_id),
-        select(HcRemediation.work_item_id, func.max(HcRemediation.closed_at), func.max(HcRemediation.reroute_at))
+        select(HcRemediation.work_item_id, func.max(HcRemediation.closed_at), func.max(HcFixMove.moved_at))
+        .outerjoin(HcFixMove, HcFixMove.hc_remediation_id == HcRemediation.id)
         .where(HcRemediation.work_item_id.in_(scoped)).group_by(HcRemediation.work_item_id),
         select(Assignment.work_item_id, func.max(Assignment.assigned_at), func.max(Assignment.returned_at))
         .where(Assignment.work_item_id.in_(scoped)).group_by(Assignment.work_item_id),

@@ -42,8 +42,8 @@ describe('app registry role filtering', () => {
     ['/health-check', '', 'hc-assign'],
     ['/health-check', '?tab=assign', 'hc-assign'],
     ['/health-check', '?tab=checks', 'hc-checks'],
-    ['/health-check', '?tab=remediation', 'remediation'],
-    ['/health-check', '?tab=reroutes', 'remediation'],
+    ['/health-check', '?tab=remediation', 'hc-checks'],
+    ['/health-check', '?tab=reroutes', 'hc-checks'],
     ['/drive-test', '', 'dt-assign'],
     ['/drive-test', '?tab=assign', 'dt-assign'],
     ['/drive-test', '?tab=tests', 'dt-tests'],
@@ -178,7 +178,7 @@ describe('Acceptance rail', () => {
   it('puts Submissions in the Drive test app, after Tests, counted by submit_to_ict (UEP-21)', () => {
     const dt = appsFor('PM').find((a) => a.id === 'drive-test')
     const ids = dt.pages.map((p) => p.id)
-    expect(ids.indexOf('submissions')).toBe(ids.indexOf('dt-tests') + 1)
+    expect(ids.slice(ids.indexOf('dt-tests'), ids.indexOf('submissions') + 1)).toEqual(['dt-tests', 'dt-repeat', 'submissions'])
     expect(dt.pages.find((p) => p.id === 'submissions')).toMatchObject({ section: 'Drive test', route: '/submissions', queues: ['submit_to_ict'], icon: 'submissions' })
     expect(locate(appsFor('PM'), '/submissions/batches/40', '').app.id).toBe('drive-test')
     expect(appsFor('Contractor').find((a) => a.id === 'drive-test').pages.map((p) => p.id)).not.toContain('submissions')

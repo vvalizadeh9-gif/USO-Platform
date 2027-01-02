@@ -36,6 +36,7 @@ from app.models.action_center import ActionDailySnapshot, ActionQueueSla, Digest
 from app.models.auth import LoginAttempt, PasswordResetRequest, SpentCaptcha
 from app.models.health_check import (
     HcAssignment,
+    HcFixMove,
     HcRemediation,
     HcTask,
     HcTaskTechnology,
@@ -85,6 +86,8 @@ from app.models.workitem import (
     DriveTest,
     DriveTestEvidence,
     DriveTestReport,
+    RepeatDriveTest,
+    RepeatDriveTestVillage,
     HealthCheck,
     Site,
     Village,
@@ -153,6 +156,7 @@ __all__ = [
     "MonthlySnapshot",
     "SnapshotContractorCompletion",
     "HcAssignment",
+    "HcFixMove",
     "HcRemediation",
     "LoginAttempt",
     "PasswordResetRequest",
@@ -179,6 +183,8 @@ __all__ = [
     "DriveTest",
     "DriveTestEvidence",
     "DriveTestReport",
+    "RepeatDriveTest",
+    "RepeatDriveTestVillage",
     "HealthCheck",
     "Site",
     "Village",

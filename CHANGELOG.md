@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- **UEP-130: fix teams, repeat drive tests, batches, and faster pages.** User note: "not my area goes directly to the other team", "site journey person by person", "after fixing an issue by any owner, then pm / coordinator must confirm", "make the landing page better for them", "it is approved, dont change cpm speed"
+  - **Fix queue:** *Resolved*, or *Not my area* straight to another team with a reason. *Other* goes to the PM. The journey of the site, the contractor's file and a History are beside it.
+  - **A fix is confirmed.** When a team says *Resolved*, the PM or the coordinator chosen in Admin confirms it; then the site goes back to Health check assignment. *Not fixed* returns it to the team with a reason.
+  - **Problematic sites is no page any more.** It is in Health check > Review: Waiting for you, With fix teams, Moved 3+, Resolved. Only for the PM and the coordinator chosen in Admin.
+  - **Home of a fix team:** total assigned, resolved, sent to others, in the basket, late and average days; then the ten oldest sites. No apps.
+  - **Health check:** the contractor can add one file for the whole site.
+  - **Repeat drive tests:** when CPM adds villages to a tested site, the site stays done and is counted once. Only the new villages are tested, and the contractor sees them with *New PO* or *No new PO*. The PM has a page for them, with Excel, and can send the sites that were passed over before.
+  - **Batches:** a contractor's Drive tests opens with the batches: number, date, sites and how many are done.
+  - **Speed:** the yellow screen after sign-in is 0.35 s, not 0.9 s. Home shows the last numbers at once and then the new ones. Home and Monthly plan ask the database far fewer questions. CPM compare and import are as they were.
+  - **Deploy:** backend and frontend images together; one migration (`b4d8f2a6c9e3`), no environment change.
+
 - **UEP-98 fix: the copy works on a server that says "18.6.0".** User note: after the PostgreSQL 18 fix the copy still failed with `server version mismatch` (server 18.6.0, pg_dump 18.7).
   - PostgreSQL's tools read three numbers as a version far newer than 18. A few lines loaded in front of them (`backend/pg_version_fix.c`) read it as 18.6.
   - **Deploy:** the backend image only; no migration.

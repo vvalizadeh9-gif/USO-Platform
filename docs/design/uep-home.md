@@ -1,5 +1,7 @@
 # UEP Home — design
 
+> **UEP-130 (2 January 2027):** a fix team's Home has no apps and no cards. On the yellow: assigned in total, resolved, sent to others, in the basket, late, average days to fix. Under it the ten sites that wait longest (`GET /hc/my/fixes/home`), each opening its place in the Fix queue. Every Home first shows this person's last answer, kept in the browser tab only, and then the new one.
+
 > **UEP-127 (1 January 2027):** the top of Home is the yellow band of the sign-in page with its moving lines. The key numbers stand straight on it, with no white box. Beside UEP: "Live, updated 20 s ago", and "1 new task, Drive test" when one comes in (`useHomeNews`, from two reads of `/me/home`). A Regional manager has no such label: the region's figures are read once.
 
 > **UEP-124 (1 January 2027):** Home has no greeting and no date any more. Its top is the MTN logo and UEP (the page's `h1`) on yellow. Parts below that name the greeting are history.

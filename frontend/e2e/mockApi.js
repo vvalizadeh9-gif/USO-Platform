@@ -4,6 +4,7 @@
 // a function of the request URL, for an answer that depends on its query.
 import * as F from './fixtures.js'
 import * as W from './workFixtures.js'
+import * as FX from './fixFixtures.js'
 import * as ASG from './assignFixtures.js'
 import * as DTA from './dtAppFixtures.js'
 import { villagesXlsx } from './xlsx.js'
@@ -89,7 +90,12 @@ const ROUTES = {
   '/hc/results': W.hcResults,
   '/hc/queues/dt-review': W.dtReview,
   '/hc/queues/remediations': W.remediations,
-  '/hc/queues/reroutes': W.reroutes,
+  '/hc/queues/remediations/history': FX.problemHistory,
+  '/hc/my/fixes': FX.myFixes,
+  '/hc/my/fixes/home': FX.fixHome,
+  '/hc/my/fixes/history': FX.teamHistory,
+  '/assignments/drive-tests/mine': DTA.myBatches,
+  '/assignments/drive-tests/repeat': FX.repeatTests,
   '/hc/batches': W.hcBatches,
   '/hc/assignments': W.hcAssignments,
   '/assignments/drive-tests': ASG.driveTestBatches,
@@ -128,6 +134,7 @@ const PATTERNS = [
   [/^\/explorer\/sites\/\d+\/villages$/, () => siteVillages(3)],
   [/^\/explorer\/sites\/\d+$/, explorerSite],
   [/^\/explorer\/sites\/\d+\/history$/, explorerHistory],
+  [/^\/hc\/fixes\/\d+\/journey$/, () => FX.journey],
   [/^\/explorer\/sites\/\d+\/letters\/files\/\d+\/sheet$/, () => letterSheet],
   [/^\/explorer\/sites\/\d+\/letters\/files\/\d+\/email$/, () => letterEmail],
   [/^\/submissions\/batches\/\d+$/, (url) => SB.batch(Number(url.split('/').pop()))],

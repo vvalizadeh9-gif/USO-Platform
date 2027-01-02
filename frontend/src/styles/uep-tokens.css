@@ -370,8 +370,8 @@
   --uep-signin-icon-nudge: 3px;
   --uep-signin-nudge-duration: 240ms;
   --uep-signin-busy-cycle: 1s;
-  --uep-signin-curtain-delay: 250ms;  /* the green "Signed in" is seen first */
-  --uep-signin-curtain: 550ms;        /* delay + this stays under ARRIVAL_MS */
+  --uep-signin-curtain-delay: 50ms;   /* the green "Signed in" is seen first */
+  --uep-signin-curtain: 300ms;        /* delay + this stays under ARRIVAL_MS */
   --uep-signin-curtain-mark: 72px;
 
   /* ---- Migrated from the retired Cobalt block in app.css (UEP-13) ----

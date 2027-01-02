@@ -165,17 +165,21 @@ URL's `?tab=`, a list on it `?view=` (`lib/dtAppAddress.js`):
 | Section | Entry | Route | Views | Count |
 |---|---|---|---|---|
 | Health check | Assignment | `/health-check?tab=assign` | to assign, `history` (batches) | `hc_assign` |
-| | Review | `/health-check?tab=checks` | `decide`, `history` | `hc_review` |
+| | Review | `/health-check?tab=checks` | `decide`, `yours`, `teams`, `moved`, `done`, `fixed` | `hc_review`, `hc_reroutes` |
 | Drive test | Assignment | `/drive-test?tab=assign` | to assign, `history` (batches) | `dt_assign` |
 | | Review | `/drive-test?tab=tests` | `review`, `history` | `dt_review` |
 | | Submissions | `/submissions` | `ready`, `batches` (`villages` for a coordinator who only reads); `follow-up` and `no-ssv` open them filtered; a batch is `/submissions/batches/:number` | `submit_to_ict` |
-| Sites | Problematic sites | `/health-check?tab=remediation` | `all`, `moves`, `history` | `hc_reroutes` |
-| | Site history | `/drive-test?tab=history` | `sites`, `mine` | |
+| | Repeat drive tests | `/drive-test?tab=repeat` | | |
+| Sites | Site history | `/drive-test?tab=history` | `sites`, `mine` | |
 | Your work (contractor) | Health check | `/my-health-check` | | `hc_submit` |
-| | Drive tests | `/my-drive-tests` | | `dt_todo`, `dt_redo` |
+| | Drive tests | `/my-drive-tests` | batches, `?tab=todo` (sites), sent | `dt_todo`, `dt_redo` |
 
 Page names only, no page icons, in rows of 36px (UEP-120). A contractor reads what went to
 ICT in Explorer; `/my-submissions` goes there.
+
+The problem sites are views of Review since UEP-130 (`yours`, `teams`, `moved`,
+`fixed`), only for the PM and the assignment owner; `remediation` and `reroutes`
+go there. See `fix-queue.md`.
 
 Older addresses go to the page they mean and keep `?q=` and late: `pool`,
 `basket`, `running`, `review`, `results`, `reroutes`, `history`, `dt-assign`
@@ -254,7 +258,7 @@ own count, never under the same name (`pool_total` in an API).
 |---|---|---|
 | `hc_assign` | Health check assignment | Sites on air with no health check assigned, in the user's scope |
 | `hc_review` | Health check review | Submitted health-check results nobody has reviewed |
-| `hc_reroutes` | Re-routes | Fixes whose owner disputes the category |
+| `hc_reroutes` | Waiting for you (Review) | Problem sites that wait for the PM or the assignment owner: sent with no team, or reported fixed and to confirm |
 | `hc_submit` | HC check (contractor) | Health checks assigned to the contractor and not submitted |
 | `hc_fixes` | Fix queue | Open fixes owned by the user's role |
 | `dt_assign` | Drive test assignment | Confirmed-Ready sites with no official drive-test assignment |

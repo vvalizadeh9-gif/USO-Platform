@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from sqlalchemy.orm import Session
 
-from app.core.access import Feature, may_assign
+from app.core.access import Feature, may_assign, moves_problem_sites
 from app.models.acceptance_workflow import AUTHORITIES
 from app.models.reference import User
 from app.services import my_work_status as S
@@ -118,8 +118,8 @@ QUEUES: tuple[QueueDefinition, ...] = (
     _q("hc_review", Stage.HC, "Health check review", "Health check review",
        "/health-check?tab=checks&filter=to_decide", _STAFF, lifecycle.hc_results_to_review,
        holder=SELF, entity="hc_task"),
-    _q("hc_reroutes", Stage.HC, "Decide re-routes", "Re-routes",
-       "/health-check?tab=reroutes", _STAFF, lifecycle.reroute_decisions,
+    _q("hc_reroutes", Stage.HC, "Send problem sites to a team", "Waiting for you",
+       "/health-check?tab=checks&view=yours", _STAFF, lifecycle.reroute_decisions,
        holder=SELF, entity="remediation"),
     _q("hc_submit", Stage.HC, "Submit health checks", "Health checks",
        "/my-health-check", {CONTRACTOR}, lifecycle.hc_to_submit,
@@ -211,6 +211,9 @@ QUEUES: tuple[QueueDefinition, ...] = (
 #: the assignment owner. Another coordinator sees them on the Assign pages.
 ASSIGN_PAGE: dict[str, Feature] = {"hc_assign": Feature.HC_ASSIGN, "dt_assign": Feature.DT_ASSIGNMENT}
 
+#: Problem sites that wait for the PM or the assignment owner (UEP-130).
+PROBLEM_SITES = "hc_reroutes"
+
 QUEUES_BY_KEY: dict[str, QueueDefinition] = {q.key: q for q in QUEUES}
 
 assert len(QUEUES_BY_KEY) == len(QUEUES), "queue keys must be unique"
@@ -226,8 +229,13 @@ def queues_for(role: str, *, home_only: bool = False) -> list[QueueDefinition]:
 
 
 def owned_by(user: User, queues: list[QueueDefinition], db: Session) -> list[QueueDefinition]:
-    """Without the assign queues, for a person who does not assign."""
-    return [q for q in queues if q.key not in ASSIGN_PAGE or may_assign(user, ASSIGN_PAGE[q.key], db)]
+    """Without the assign queues and the problem sites, for a person who does
+    not assign."""
+    return [
+        q for q in queues
+        if (q.key not in ASSIGN_PAGE or may_assign(user, ASSIGN_PAGE[q.key], db))
+        and (q.key != PROBLEM_SITES or moves_problem_sites(user, db))
+    ]
 
 
 def rail_queues_for(role: str) -> list[QueueDefinition]:

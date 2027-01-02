@@ -14,6 +14,7 @@ from functools import cached_property
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.read_once import read_once
 from app.core.access import is_assignment_owner
 from app.models.reference import Contractor, Province, User
 from app.models.workitem import Site, WorkItem
@@ -87,6 +88,15 @@ class QueueContext:
             return scoped_work_items(self.db, self.user)
 
     @cached_property
+    def open_problems(self) -> list[dict]:
+        """The problem sites not resolved yet, in every province for the
+        assignment owner, who moves them with the PM (UEP-130)."""
+        from app.services import hc_fixes
+
+        with assigning_everywhere(self.user, is_assignment_owner(self.user, self.db)):
+            return hc_fixes.open_problems(self.db, self.user)
+
+    @cached_property
     def ready_villages(self) -> list:
         """Submissions' Ready villages: a queue counts them, its line names them."""
         from app.services.submissions import counts
@@ -102,7 +112,8 @@ class QueueContext:
 
     @cached_property
     def _contractor_names(self) -> dict[int, str]:
-        return dict(self.db.execute(select(Contractor.id, Contractor.name)).all())
+        return read_once(self.db, "contractor.names", lambda: dict(
+            self.db.execute(select(Contractor.id, Contractor.name)).tuples().all()))
 
     @cached_property
     def _coordinators_by_province(self) -> dict[int, OwnerRef]:

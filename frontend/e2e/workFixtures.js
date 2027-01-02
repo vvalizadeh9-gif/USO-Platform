@@ -59,27 +59,33 @@ export const dtReview = Array.from({ length: 30 }, (_, i) => ({
   evidence: i % 4 ? [{ id: i, original_filename: `report-${i}.pdf`, content_type: 'application/pdf', size_bytes: 120000, uploaded_at: null }] : [],
 }))
 
+/** Problems that are not resolved yet. The third was called fixed by its team
+ * and waits for the PM, the fourth waits for a team to be chosen. */
 export const remediations = Array.from({ length: 30 }, (_, i) => ({
   id: i + 1,
+  task_id: 5000 + i,
   work_item_id: 9000 + i,
   site_code: `SITE-${70000 + i}`,
   province: PROVINCES[i % PROVINCES.length],
   category: ['Temp Power', 'CPG Project', 'Managed Service'][i % 3],
-  owner_role: ['CpgPower', 'CpgRolloutPM', 'ManagedService'][i % 3],
+  owner_role: i === 2 || i === 3 ? 'PM' : ['CpgPower', 'CpgRolloutPM', 'ManagedService'][i % 3],
+  with_pm: i === 2 || i === 3,
+  to_confirm: i === 2,
+  sent_back: false,
   round_no: 1,
   technologies: ['4G'],
+  problems: [{ technology: '4G', comment: 'برق سایت قطع است' }],
   issue: 'برق سایت قطع است',
   days_open: 30 - i,
   days_late: i < 5 ? 5 - i : 0,
+  total_days: 34 - i,
   opened_at: '2026-10-01T08:00:00Z',
   due_at: ['2026-10-08T08:00:00Z', '2026-10-08T08:00:00Z', '2026-10-11T08:00:00Z'][i % 3],
-  reroute_pending: i === 2,
-}))
-
-export const reroutes = [1, 2].map((i) => ({
-  id: i, work_item_id: 9500 + i, site_code: `SITE-${75000 + i}`, province: PROVINCES[i],
-  from_category: 'Temp Power', to_category: 'CPG Project', reason: 'این مورد مربوط به پروژه است',
-  proposed_by: 'CPG Owner', proposed_at: null, days_open: 3,
+  moves: i < 2 ? 3 : i % 3,
+  moved_by: null,
+  moved_why: i === 2 ? 'Power is back' : i === 3 ? 'Nobody knows the owner of this' : null,
+  file: i % 2 ? null : { name: 'site-photos.zip', size: 3400000 },
+  also_waiting_on: [],
 }))
 
 const STAGES = ['HC In Progress', 'HC Review', 'Ready for Assignment', 'Assigned', 'Returned by Contractor', 'DT Submitted', 'DT Done', 'Problematic']

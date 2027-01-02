@@ -7,6 +7,7 @@ import { forgetReasons } from '../lib/reasons'
 import { ToastProvider } from '../context/ToastContext'
 import * as D from '../../e2e/dtAppFixtures.js'
 import * as ASG from '../../e2e/assignFixtures.js'
+import * as FX from '../../e2e/fixFixtures.js'
 import * as W from '../../e2e/workFixtures.js'
 
 const LISTS = {
@@ -18,7 +19,11 @@ const LISTS = {
   '/hc/basket': W.hcBasket.slice(0, 40),
   '/hc/queues/dt-assignment': W.dtAssignment,
   '/hc/queues/remediations': W.remediations,
-  '/hc/queues/reroutes': [{ ...W.reroutes[0], id: 3 }],
+  '/hc/queues/remediations/history': FX.problemHistory,
+  '/hc/my/fixes': FX.myFixes,
+  '/hc/my/fixes/history': FX.teamHistory,
+  '/assignments/drive-tests/mine': D.myBatches,
+  '/assignments/drive-tests/repeat': FX.repeatTests,
   '/hc/batches': W.hcBatches,
   '/hc/assignments': W.hcAssignments,
   '/assignments/drive-tests': ASG.driveTestBatches,
@@ -35,6 +40,7 @@ const LISTS = {
 const BY_SHAPE = [
   [/^\/hc\/assignments\/(\d+)$/, (url, id) => W.hcAssignmentDetail(Number(id))],
   [/^\/hc\/batches\/(\d+)$/, (url, id) => W.hcBatchDetail(Number(id))],
+  [/^\/hc\/fixes\/\d+\/journey$/, () => FX.journey],
   [/^\/hc\/sites\/\d+\/card$/, D.siteCard],
   [/^\/hc\/sites\/\d+\/history$/, () => D.siteEvents],
 ]

@@ -116,6 +116,8 @@ const TODO = [
   mineRow(0, { status: 'sent_back', sent_back_comment: 'The route did not cover the village centre.', villages: villagesOf(1, 8) }),
   ...Array.from({ length: 29 }, (_, i) => mineRow(i + 1)),
 ]
+// CPM added two villages to this tested site: only those are tested (UEP-130).
+TODO[2].repeat_test = { added: TODO[2].villages.length, po: 'new', po_villages: [TODO[2].villages[0].id], first_test_on: day(200), passed: villagesOf(900, 2) }
 const SENT = Array.from({ length: 5 }, (_, i) => {
   const villages = villagesOf(41 + i, 2)
   const answer = ['waiting', 'approved', 'sent_back'][i % 3]
@@ -127,6 +129,14 @@ const SENT = Array.from({ length: 5 }, (_, i) => {
 
 /** GET /drive-tests/my/queue?tab= and /drive-tests/my/counts */
 export const myQueue = (url) => (new URL(url).searchParams.get('tab') === 'submitted' ? SENT : TODO)
+const batchOf = (id, daysAgo, todo, sent, more) => ({
+  id, code: `DT-${id}`, from_cpm: false, assigned_at: iso(daysAgo), due_at: iso(daysAgo - 14), owed: todo.length, review: sent.filter((r) => r.answer === 'waiting').length,
+  done: sent.filter((r) => r.answer === 'approved').length,
+  sites: [...todo, ...sent].map(({ work_item_id, site_code, province, villages, status }) => ({ work_item_id, site_code, province, villages, state: status })), ...more,
+})
+/** GET /assignments/drive-tests/mine: a late one, one from CPM, one finished. */
+export const myBatches = [batchOf(901, 20, TODO.slice(0, 2), [SENT[0], SENT[1]]), batchOf(905, 3, [TODO[2]], [], { from_cpm: true }), batchOf(906, 2, TODO.slice(3), []), batchOf(880, 40, [], [SENT[4]])]
+
 export const myCounts = { todo: TODO.length, submitted: SENT.filter((row) => row.answer === 'waiting').length }
 
 /** GET /submissions/mine */

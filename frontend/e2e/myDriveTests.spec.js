@@ -4,11 +4,13 @@ import { expect, test } from '@playwright/test'
 import { axe, checkPages, expectOneScreen, open } from './dtAppChecks.js'
 import { CONTRACTOR } from './fixtures.js'
 
-const TESTS = { name: 'My drive tests', path: '/my-drive-tests', title: 'Drive tests', user: CONTRACTOR }
+const TESTS = { name: 'My drive tests', path: '/my-drive-tests?tab=todo', title: 'Drive tests', user: CONTRACTOR }
+const BATCHES = { ...TESTS, name: 'My batches', path: '/my-drive-tests' }
+const AGAIN = { ...TESTS, name: 'A batch with new villages', path: '/my-drive-tests?batch=905&tab=todo', title: 'Drive tests, batch DT-905' }
 const CHECKS = { name: 'My health check', path: '/my-health-check', title: 'Health check', user: CONTRACTOR }
 
 checkPages([
-  TESTS, CHECKS,
+  BATCHES, TESTS, AGAIN, CHECKS,
   { ...TESTS, name: 'My sent drive tests', path: '/my-drive-tests?tab=submitted' },
   { ...CHECKS, name: 'My sent results', path: '/my-health-check?view=sent' },
 ])

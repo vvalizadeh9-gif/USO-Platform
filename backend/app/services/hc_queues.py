@@ -10,7 +10,7 @@ Each function answers one question about live state:
 ===========================  ==================================================
 ``in_progress``              health checks out with a subcontractor
 ``remediations``             open fixes, across every category
-``reroutes``                 fixes whose owner disputes the category
+``reroutes``                 fixes a team could not place, for the PM
 ``dt_assignment``            confirmed-Ready sites awaiting an official DT
 ``dt_in_progress``           assigned sites the contractor still owes a DT for
 ``dt_review``                drive tests awaiting approval
@@ -28,12 +28,13 @@ from datetime import datetime, timezone
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
+from app.core.read_once import read_once
 from app.core import count_cache
 from app.models.data_import import SOURCE_IMPORT
-from app.models.health_check import HcAssignment, HcRemediation, HcTask
+from app.models.health_check import HcAssignment, HcTask
 from app.models.reference import Contractor, User
 from app.models.workitem import Assignment, DriveTest, Site, Village, WorkItem
-from app.services import dt_ssv
+from app.services import dt_ssv, hc_fixes, repeat_tests
 from app.services.health_check import build_assignment_stats, scoped_work_items
 from app.services.tech_parser import parse_technologies
 from app.services.visibility import visible_work_item_ids
@@ -150,114 +151,6 @@ def in_progress(db: Session, user: User) -> list[dict]:
 
 
 # --------------------------------------------------------------------------
-# Remediation board
-# --------------------------------------------------------------------------
-def remediations(db: Session, user: User) -> list[dict]:
-    """Every open fix in scope, worst-overdue first.
-
-    The owner's own queue already exists; this is the view the people who
-    routed the work never had. A PM or Coordinator saw remediation only as
-    individual overdue nudges in the Action Center, so the shape of what was
-    outstanding across categories was not visible anywhere.
-    """
-    rows = (
-        db.query(HcRemediation)
-        .filter(
-            HcRemediation.closed_at.is_(None),
-            HcRemediation.work_item_id.in_(visible_work_item_ids(user, db)),
-        )
-        .options(
-            selectinload(HcRemediation.category),
-            selectinload(HcRemediation.owner_role),
-            selectinload(HcRemediation.task).selectinload(HcTask.technologies),
-        )
-        .all()
-    )
-
-    work_items = _work_items_by_id(db, [r.work_item_id for r in rows])
-
-    out = []
-    for rem in rows:
-        wi = work_items.get(rem.work_item_id)
-        site_code, province = _site_of(wi)
-        due = _aware(rem.due_at)
-        failed = [
-            t for t in rem.task.technologies if t.result == "NotNormal"
-        ] if rem.task else []
-        out.append(
-            {
-                "id": rem.id,
-                "work_item_id": rem.work_item_id,
-                "site_code": site_code,
-                "province": province,
-                "category": rem.category.name if rem.category else None,
-                "owner_role": rem.owner_role.name if rem.owner_role else None,
-                "round_no": rem.task.round_no if rem.task else 1,
-                "technologies": [t.technology for t in failed],
-                "issue": failed[0].comment if failed else None,
-                "comments": "; ".join(f"{t.technology}: {t.comment}" for t in failed if t.comment) or None,
-                "days_open": _days_since(rem.opened_at) or 0,
-                "days_late": max((_now() - due).days, 0) if due else 0,
-                "opened_at": _aware(rem.opened_at),
-                "due_at": due,
-                "reroute_pending": rem.reroute_to_category_id is not None,
-            }
-        )
-    out.sort(key=lambda r: (-r["days_late"], -r["days_open"]))
-    return out
-
-
-def reroutes(db: Session, user: User) -> list[dict]:
-    """Fixes whose owner says the category is wrong, awaiting a decision.
-
-    The endpoint that decides these has always existed, and the Action Center
-    has always deep-linked to ``?tab=reroutes``. The destination was never
-    built, so the link resolved to nothing.
-    """
-    rows = (
-        db.query(HcRemediation)
-        .filter(
-            HcRemediation.reroute_to_category_id.isnot(None),
-            HcRemediation.closed_at.is_(None),
-            HcRemediation.work_item_id.in_(visible_work_item_ids(user, db)),
-        )
-        .options(
-            selectinload(HcRemediation.category),
-            selectinload(HcRemediation.reroute_to_category),
-            selectinload(HcRemediation.owner_role),
-        )
-        .order_by(HcRemediation.reroute_at.asc())
-        .all()
-    )
-
-    work_items = _work_items_by_id(db, [r.work_item_id for r in rows])
-    users = _user_names(db, [r.reroute_by for r in rows])
-
-    out = []
-    for rem in rows:
-        site_code, province = _site_of(work_items.get(rem.work_item_id))
-        out.append(
-            {
-                "id": rem.id,
-                "work_item_id": rem.work_item_id,
-                "site_code": site_code,
-                "province": province,
-                "from_category": rem.category.name if rem.category else None,
-                "to_category": (
-                    rem.reroute_to_category.name
-                    if rem.reroute_to_category
-                    else None
-                ),
-                "reason": rem.reroute_reason,
-                "proposed_by": users.get(rem.reroute_by),
-                "proposed_at": _aware(rem.reroute_at),
-                "days_open": _days_since(rem.opened_at) or 0,
-            }
-        )
-    return out
-
-
-# --------------------------------------------------------------------------
 # Drive test
 # --------------------------------------------------------------------------
 def dt_assignment(
@@ -276,26 +169,29 @@ def dt_assignment(
     contractors = _contractor_names(db)
     from app.services.dt_workflow import new_village_ids
 
-    fresh = new_village_ids(db, [wi.id for wi in work_items if wi.assignments])
+    repeats = repeat_tests.open_of(db, [wi.id for wi in work_items if wi.repeat_test_open])
+    fresh = new_village_ids(db, [wi.id for wi in work_items if wi.assignments or wi.id in repeats])
     out = []
     for wi in work_items:
+        repeat = repeats.get(wi.id)
         completed = [t for t in wi.hc_tasks if t.completed_at is not None]
-        if not completed:
-            continue
-        latest = max(completed, key=lambda t: _aware(t.completed_at))
-        if latest.overall_result != "Ready" or latest.reviewed_at is None:
+        latest = max(completed, key=lambda t: _aware(t.completed_at), default=None)
+        # A repeat drive test needs no other health check: the site works, and
+        # was tested (UEP-130).
+        if repeat is None and (latest is None or latest.overall_result != "Ready" or latest.reviewed_at is None):
             continue
         # An active assignment means the drive test is already in someone's
         # hands; a returned one means it is back and needs re-assigning, which
         # is the same action, so those stay.
         active = next((a for a in wi.assignments if a.is_active), None)
-        if active is not None and active.returned_at is None and wi.id not in fresh:
+        if active is not None and active.returned_at is None and (repeat is not None or wi.id not in fresh):
             continue
+        since = repeat.opened_at if repeat is not None else latest.reviewed_at
 
         site_code, province = _site_of(wi)
         hc_contractor = (
             contractors.get(latest.assignment.contractor_id)
-            if latest.assignment
+            if latest is not None and latest.assignment
             else None
         )
         out.append(
@@ -307,15 +203,19 @@ def dt_assignment(
                 "requested_technologies": parse_technologies(
                     wi.requested_technology
                 ),
-                "rounds_taken": latest.round_no,
+                "rounds_taken": latest.round_no if latest else 1,
                 "hc_contractor": hc_contractor,
-                "ready_since": _aware(latest.reviewed_at),
-                "days_waiting": _days_since(latest.reviewed_at) or 0,
+                "ready_since": _aware(since),
+                "days_waiting": _days_since(since) or 0,
                 "returned_reason": active.return_reason if active else None,
                 # When the contractor handed it back, if they did: the clock
                 # for a returned site restarts there, not at the HC review.
                 "returned_at": _aware(active.returned_at) if active else None,
                 "new_villages": len(fresh.get(wi.id, [])),
+                # UEP-130: a repeat drive test, and who did the first one.
+                "repeat_test": repeat is not None,
+                "first_contractor_id": repeat.first_contractor_id if repeat else None,
+                "needs_po": repeat is not None and repeat_tests.po_of(repeat, None)[0] == repeat_tests.NEW_PO,
             }
         )
     out.sort(key=lambda r: -r["days_waiting"])
@@ -525,7 +425,9 @@ def contractor_dt_todo(db: Session, user: User) -> list[dict]:
     sla_days = _dt_test_sla_days(db)
     by_id = {wi.id: wi for wi in work_items}
     ready = dt_ssv.ready_rows(db, listed)
+    repeats = repeat_tests.facts(db, {wi_id: user.contractor_id for wi_id in listed if by_id[wi_id].repeat_test_open})
     for row in rows:
+        row["repeat_test"] = repeats.get(row["work_item_id"])
         dt = latest_dt.get(row["work_item_id"])
         row["active_drive_test_id"] = dt.id if dt else None
         row.update(facts[row["work_item_id"]], sla_days=sla_days)
@@ -734,22 +636,21 @@ def _counts(db: Session, user: User) -> dict[str, int]:
     )
 
     # --- Remediation board and re-route decisions -----------------------
-    open_fixes = select(func.count(HcRemediation.id)).where(
-        HcRemediation.closed_at.is_(None),
-        HcRemediation.work_item_id.in_(scoped),
-    )
-    remediation = db.execute(open_fixes).scalar_one()
-    reroute_count = db.execute(
-        open_fixes.where(HcRemediation.reroute_to_category_id.isnot(None))
-    ).scalar_one()
+    open_fixes = hc_fixes.count_open(db, scoped)
 
     # --- Drive-test assignment and in-progress ---------------------------
     assignments = _active_assignments(db, scoped)
     latest_task = _latest_completed_task_facts(db, scoped)
     latest_dt = _active_drive_test_by_work_item(db, user)
 
-    dt_assignment_count = 0
+    repeats = set(db.scalars(select(WorkItem.id).where(WorkItem.repeat_test_open.is_(True), WorkItem.id.in_(scoped))))
+    dt_assignment_count = sum(
+        1 for wi_id in repeats
+        if assignments.get(wi_id, [None])[0] is None or assignments[wi_id][0].returned_at is not None
+    )
     for wi_id, task in latest_task.items():
+        if wi_id in repeats:
+            continue
         if task.overall_result != "Ready" or task.reviewed_at is None:
             continue
         # ``dt_assignment`` takes the *first* active assignment, not the
@@ -781,8 +682,8 @@ def _counts(db: Session, user: User) -> dict[str, int]:
         "in_progress": in_progress_sites,
         "hc_in_progress_late": in_progress_late,
         "hc_review": _hc_review_count(db, user),
-        "remediation": remediation,
-        "reroutes": reroute_count,
+        "remediation": open_fixes["all"],
+        "reroutes": open_fixes["with_pm"],
         "dt_assignment": dt_assignment_count,
         "dt_in_progress": dt_in_progress_count,
         "dt_review": dt_review_count,
@@ -1014,10 +915,8 @@ def _active_drive_test_by_work_item(db: Session, user: User) -> dict[int, object
 
 
 def _contractor_names(db: Session) -> dict[int, str]:
-    return {
-        c.id: c.name
-        for c in db.execute(select(Contractor)).scalars().all()
-    }
+    return read_once(db, "contractor.names", lambda: dict(
+        db.execute(select(Contractor.id, Contractor.name)).tuples().all()))
 
 
 def _dt_contractor_by_work_item(

@@ -273,7 +273,7 @@ def build(db: Session, user, scope_text: str | None) -> Status:
 
     stages = _stages(villages, own)
     done = stages["dt_done"]
-    dt_pending = [v for v in villages if (not v.site.dt_done if own else v.site.on_air and not v.site.dt_done)]
+    dt_pending = [v for v in villages if (not v.dt_done if own else v.site.on_air and not v.dt_done)]
     by_id = {r.id: r for r in rows}
     columns = {
         COLUMN_DT: Column(COLUMN_DT, dt_pending, "assigned" if own else "on_air",
@@ -290,12 +290,12 @@ def _stages(villages: list[F.VillageNow], own: bool) -> dict[str, list[F.Village
     return {
         "assigned": villages,
         "on_air": [v for v in villages if v.site.on_air],
-        "dt_done": [v for v in villages if v.site.dt_done],
+        "dt_done": [v for v in villages if v.dt_done],
         "ict_approved": [v for v in villages if v.ict],
         "cra_approved": [v for v in villages if v.cra],
         "both_approved": [v for v in villages if v.fully],
         STAGE_NOT_ON_AIR: [v for v in villages if not v.site.on_air],
-        STAGE_NOT_BOTH: [v for v in villages if v.site.dt_done and not v.fully],
+        STAGE_NOT_BOTH: [v for v in villages if v.dt_done and not v.fully],
     }
 
 
@@ -565,7 +565,7 @@ def _uep_acceptance_place(village: F.VillageNow, authority: str, facts: _Accepta
     """Read a village's position from its case and its latest filing. A
     village with no case yet waits from its drive test date."""
     case = facts.cases.get((village.id, authority))
-    since = case.since if case else village.site.dt_day
+    since = case.since if case else village.dt_day
     note = NOTE_IMPORTED if case and case.legacy else None
     cpm = facts.cpm.get((village.id, authority))
     if case is not None and case.state == STATE_REJECTED:
@@ -817,7 +817,7 @@ def _progress_state(village: F.VillageNow) -> str:
         return "Approved by both"
     if village.ict or village.cra:
         return "ICT approved" if village.ict else "CRA approved"
-    if village.site.dt_done:
+    if village.dt_done:
         return "Drive-tested"
     return "On air" if village.site.on_air else "Not on air"
 

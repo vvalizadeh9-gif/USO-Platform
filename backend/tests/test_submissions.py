@@ -489,7 +489,7 @@ def _change_request(work_item_id, code):
         db.close()
 
 
-def test_a_brand_new_village_on_a_dt_done_site_reopens_the_drive_test(client):
+def test_a_brand_new_village_on_a_dt_done_site_gets_a_repeat_drive_test(client):
     from app.models.acceptance import CpmChangeRequest
     from app.models.workitem import WorkItem
     from app.services.cpm_apply import apply_change_request
@@ -499,12 +499,13 @@ def test_a_brand_new_village_on_a_dt_done_site_reopens_the_drive_test(client):
     try:
         apply_change_request(db, db.get(CpmChangeRequest, cr_id))
         db.commit()
-        assert db.get(WorkItem, W["fars"]).dt_status is None
+        site = db.get(WorkItem, W["fars"])
+        assert site.dt_status == "Done" and site.repeat_test_open
     finally:
         db.close()
 
 
-def test_a_village_once_eghmari_does_not_reopen_and_is_ready_as_became_target(client, who):
+def test_a_village_once_eghmari_is_drive_tested_too_before_it_is_ready(client, who):
     from app.models.acceptance import CpmChangeRequest
     from app.models.submission import CpmVillageSighting
     from app.models.workitem import Village, WorkItem
@@ -523,11 +524,12 @@ def test_a_village_once_eghmari_does_not_reopen_and_is_ready_as_became_target(cl
     try:
         apply_change_request(db, db.get(CpmChangeRequest, cr_id))
         db.commit()
-        assert db.get(WorkItem, W["notdt"]).dt_status == "Done"
+        site = db.get(WorkItem, W["notdt"])
+        assert site.dt_status == "Done" and site.repeat_test_open
         moved = db.query(Village).filter(Village.village_code == "moved").one().id
     finally:
         db.close()
-    assert _reasons(_ready(client, who["pm"]))[moved] == "became_target"
+    assert moved not in _reasons(_ready(client, who["pm"]))
 
 
 # ----- SLA defaults -------------------------------------------------------------
